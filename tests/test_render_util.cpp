@@ -1,3 +1,4 @@
+#include <cmath>
 #include "render/render_util.h"
 
 #include <doctest/doctest.h>
@@ -31,4 +32,30 @@ TEST_CASE("letterbox: window smaller than target still fits") {
     auto vp = computeLetterbox(320, 200, 160, 100, true);
     CHECK(vp.width == 160);
     CHECK(vp.height == 100);
+}
+
+#include "core/frame_timing.h"
+
+TEST_CASE("frame timing: jittery vsync frames snap to the refresh period without drift") {
+    const double period = 1.0 / 60.0;
+    double residual = 0.0, game = 0.0, real = 0.0;
+    // Measured-style jitter around a 60 Hz vsync: averages exactly one interval per frame.
+    const double offsets[] = {-0.0015, -0.0003, 0.0016, -0.0002, -0.0015, 0.0016, -0.0033, 0.0017, 0.0014, 0.0005};
+    for (int rep = 0; rep < 10; ++rep) {
+        for (double off : offsets) {
+            const double dt = period + off;
+            const double step = dangine::snapFrameTime(dt, period, residual);
+            const double intervals = step / period;
+            CHECK(std::abs(intervals - std::round(intervals)) < 1e-9); // whole intervals only
+            game += step;
+            real += dt;
+        }
+    }
+    CHECK(std::abs(game - real) < period); // carried residual: no drift
+
+    residual = 0.0;
+    CHECK(dangine::snapFrameTime(0.0333, period, residual) == doctest::Approx(2 * period)); // a missed vsync
+    CHECK(dangine::snapFrameTime(0.5, period, residual) == 0.5);  // a stall stays a stall
+    CHECK(residual == 0.0);
+    CHECK(dangine::snapFrameTime(0.016, 0.0, residual) == 0.016); // unknown refresh: unchanged
 }

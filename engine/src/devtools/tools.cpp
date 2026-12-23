@@ -64,6 +64,14 @@ json statusJson(const EngineState& e) {
         {"frame_ms_avg", std::round(e.stats.average() * 100.0f) / 100.0f},
         {"frame_ms_max", std::round(e.stats.maximum() * 100.0f) / 100.0f},
         {"frame_hitches", std::format("{} of {} frames", e.stats.hitches, e.stats.frames)},
+        {"frame_ms_recent", [&] {
+             json recent = json::array();
+             for (std::size_t i = 0; i < std::min<std::size_t>(e.stats.count, 40); ++i) {
+                 const std::size_t k = (e.stats.next + FrameStats::kHistory - 1 - i) % FrameStats::kHistory;
+                 recent.push_back(std::round(e.stats.ms[k] * 10.0f) / 10.0f);
+             }
+             return recent;
+         }()},
         {"frame_index", e.frameIndex},
         {"real_time_s", e.realTime},
         {"game_time_s", e.gameTime},
