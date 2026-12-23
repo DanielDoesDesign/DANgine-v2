@@ -148,6 +148,17 @@ struct Squash {
 // Dropped when the entity dies.
 struct Loot {
     std::string prefab;
+    int count = 1;
+};
+
+// Monster level (1..5): set from the danger where it spawns; stats are scaled once.
+struct Level {
+    int value = 1;
+};
+
+// Colour multiplier on top of lighting (variants of one model or sprite).
+struct Tint {
+    glm::vec3 color{1.0f};
 };
 
 // Walking into `trigger` takes the player to `level`, at that level's spawn point `spawn`.

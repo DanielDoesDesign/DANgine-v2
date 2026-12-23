@@ -412,10 +412,139 @@ def merchant():
     return cv.outline()
 
 
+def ellipse(cv, cx, cy, rx, ry, color_fn):
+    for y in range(int(cy - ry) - 1, int(cy + ry) + 2):
+        for x in range(int(cx - rx) - 1, int(cx + rx) + 2):
+            dx, dy = (x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry
+            if dx * dx + dy * dy <= 1.0:
+                cv.set(x, y, color_fn(dx, dy))
+
+
+def frames(gen, count, w, h):
+    """Run gen(cv, ox, frame) for each frame into one horizontal strip."""
+    cv = Canvas(w * count, h)
+    for f in range(count):
+        gen(cv, f * w, f)
+    return cv.outline()
+
+
+# Monsters (front-facing: they come at you), 2-frame strips.
+def wolf():
+    fur = [(52, 52, 58), (84, 84, 92), (118, 116, 122), (150, 148, 150)]
+
+    def draw(cv, ox, f):
+        step = 1 if f else -1
+        for side, lx in ((-1, 10), (1, 21)):                       # legs, alternating stride
+            lift = 1 if side == step else 0
+            cv.rect(ox + lx, 23 - lift, ox + lx + 2, 30 - lift, fur[0])
+        ellipse(cv, ox + 16, 20, 10, 6, lambda dx, dy: pick(fur, 0.75 - dy * 0.3 - abs(dx) * 0.3))  # body
+        ellipse(cv, ox + 16, 13, 6.5, 5.5, lambda dx, dy: pick(fur, 0.8 - dy * 0.35))  # head
+        for ex in (10, 19):                                         # ears
+            cv.poly([(ox + ex, 9), (ox + ex + 3, 9), (ox + ex + 1.5, 3)], lambda x, y: fur[1])
+        ellipse(cv, ox + 16, 16.5, 3, 2.2, lambda dx, dy: fur[3])  # muzzle
+        cv.rect(ox + 15, 15, ox + 16, 16, (20, 16, 16))            # nose
+        cv.set(ox + 13, 12, (255, 210, 60)); cv.set(ox + 18, 12, (255, 210, 60))  # eyes
+        cv.rect(ox + 14, 18, ox + 17, 18, (220, 220, 210))          # teeth
+    return frames(draw, 2, 32, 32)
+
+
+def skeleton():
+    bone, dark = [(150, 142, 120), (196, 188, 164), (226, 220, 200)], (40, 34, 30)
+
+    def draw(cv, ox, f):
+        sway = 1 if f else -1
+        ellipse(cv, ox + 16, 9, 5, 5.5, lambda dx, dy: pick(bone, 0.8 - dy * 0.3 - dx * 0.2))  # skull
+        cv.rect(ox + 13, 8, ox + 14, 9, dark); cv.rect(ox + 17, 8, ox + 18, 9, dark)           # sockets
+        cv.set(ox + 13, 8, (255, 90, 40)); cv.set(ox + 18, 8, (255, 90, 40))
+        cv.rect(ox + 14, 13, ox + 17, 14, bone[1])                                              # jaw
+        cv.rect(ox + 15, 15, ox + 16, 40, bone[1])                                               # spine
+        for i in range(5):                                                                     # ribs
+            cv.line(ox + 10, 19 + i * 3, ox + 21, 19 + i * 3, bone[2 - i % 2])
+        cv.line(ox + 9, 17, ox + 22, 17, bone[2])                                                # collarbone
+        cv.line(ox + 9, 17, ox + 6 + sway, 30, bone[1], 2); cv.line(ox + 6 + sway, 30, ox + 7 + sway, 40, bone[0], 2)
+        cv.line(ox + 22, 17, ox + 25 - sway, 30, bone[1], 2); cv.line(ox + 25 - sway, 30, ox + 24 - sway, 40, bone[0], 2)
+        cv.line(ox + 26 - sway, 41, ox + 29 - sway, 22, (120, 120, 128), 2)                    # rusty blade
+        cv.rect(ox + 11, 40, ox + 20, 43, bone[1])                                               # pelvis
+        cv.line(ox + 12, 44, ox + 11 + sway, 62, bone[1], 2); cv.line(ox + 19, 44, ox + 20 - sway, 62, bone[1], 2)
+    return frames(draw, 2, 32, 64)
+
+
+def wraith():
+    robe = [(20, 16, 30), (40, 32, 58), (64, 52, 88)]
+
+    def draw(cv, ox, f):
+        for y in range(6, 47):                                      # robe, widening, tattered hem
+            half = 5 + (y - 6) * 0.22
+            for x in range(32):
+                dx = x - 15.5
+                hem = y > 38 and ((x + f * 2) % 5 < 2) and y > 42 - (x % 3)
+                if abs(dx) <= half and not hem:
+                    cv.set(ox + x, y, pick(robe, 0.7 - dx / (half * 2.5) - (y - 6) / 120))
+        ellipse(cv, ox + 16, 12, 5, 5, lambda dx, dy: (8, 6, 12))   # void under the hood
+        cv.rect(ox + 13, 11, ox + 14, 12, (120, 240, 255)); cv.rect(ox + 17, 11, ox + 18, 12, (120, 240, 255))
+        for side in (-1, 1):                                        # reaching claws
+            x0 = 16 + side * (9 + f)
+            cv.line(ox + x0, 22, ox + x0 + side * 3, 30, (190, 200, 210))
+            cv.line(ox + x0 + side * 3, 30, ox + x0 + side * 2, 33, (190, 200, 210))
+    return frames(draw, 2, 32, 48)
+
+
+# Biome props.
+def dead_tree():
+    cv = Canvas(32, 64)
+    bark = [(46, 38, 34), (70, 58, 50), (92, 80, 70)]
+    cv.line(16, 63, 15, 20, None, 4, bark)
+    for (x0, y0, x1, y1) in ((15, 34, 5, 22), (16, 28, 27, 16), (15, 22, 9, 8), (15, 22, 20, 4), (8, 26, 2, 20),
+                             (24, 20, 29, 12), (12, 14, 8, 10), (20, 10, 24, 6)):
+        cv.line(x0, y0, x1, y1, None, 2, bark)
+    return cv.outline()
+
+
+def reeds():
+    cv = Canvas(32, 24)
+    rng = random.Random(61)
+    for i in range(14):
+        x = 3 + i * 2 + rng.random()
+        top = 4 + rng.random() * 10
+        lean = (rng.random() - 0.5) * 6
+        cv.line(x, 23, x + lean, top, pick([(70, 86, 40), (96, 108, 52), (124, 120, 64)], rng.random()))
+        if i % 4 == 1:
+            cv.rect(int(x + lean) - 1, int(top) - 1, int(x + lean), int(top) + 3, (86, 54, 30))  # cattail
+    return cv.outline()
+
+
+def grave():
+    cv = Canvas(16, 24)
+    stone = [(70, 70, 76), (98, 98, 104), (124, 122, 126)]
+    for y in range(3, 24):
+        for x in range(2, 14):
+            dx, dy = (x - 7.5) / 5.5, (y - 8) / 5.5
+            if y >= 8 or dx * dx + dy * dy <= 1:
+                moss = random.Random(x * 31 + y).random() < 0.12 + y / 80
+                cv.set(x, y, (64, 82, 52) if moss else pick(stone, 0.75 - (x - 2) / 20 - y / 60))
+    cv.rect(7, 7, 8, 15, (52, 52, 58)); cv.rect(5, 9, 10, 10, (52, 52, 58))     # carved cross
+    return cv.outline()
+
+
+def pillar():
+    cv = Canvas(24, 48)
+    stone = [(118, 112, 100), (150, 144, 130), (176, 170, 156)]
+    cv.rect(2, 42, 21, 47, stone[0]); cv.rect(3, 40, 20, 41, stone[1])           # plinth
+    for y in range(10, 40):
+        for x in range(5, 19):
+            if y < 14 and x > 5 + (14 - y) * 1.6:                                 # broken top
+                continue
+            fl = (x - 5) % 4 == 0
+            cv.set(x, y, stone[0] if fl else pick(stone, 0.85 - (x - 5) / 18))
+    return cv.outline()
+
+
 def main():
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent / "game/sandbox/assets/textures"
     for name, gen in (("sword", sword), ("dagger", dagger), ("axe", axe), ("hammer", hammer), ("bow", bow),
-                      ("arrow", arrow), ("quiver", quiver), ("potion", potion), ("merchant", merchant)):
+                      ("arrow", arrow), ("quiver", quiver), ("potion", potion), ("merchant", merchant),
+                      ("wolf", wolf), ("skeleton", skeleton), ("wraith", wraith), ("dead_tree", dead_tree),
+                      ("reeds", reeds), ("grave", grave), ("pillar", pillar)):
         pixels, w, h = gen()
         write_png(out / f"{name}.png", pixels, w, h)
         print("wrote", out / f"{name}.png")

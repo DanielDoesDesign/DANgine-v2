@@ -56,6 +56,16 @@ public:
             return a ? static_cast<double>(a->owned.size()) : 0.0;
         }, "weapons carried (fists count)");
         watch("sb_shop", [this] { return ctx_.openShop ? 1.0 : 0.0; }, "1 while talking to a merchant");
+        watch("sb_danger", [this] {
+            const Transform* t = ctx_.registry.get<Transform>(ctx_.playerEntity);
+            return t ? static_cast<double>(dangerAt(ctx_, t->position)) : 0.0;
+        }, "danger level where the player stands");
+        watch("sb_region", [this] { return static_cast<double>(ctx_.region); }, "biome index (-1 underground)");
+        watch("sb_level_max", [this] {
+            int m = 0;
+            ctx_.registry.each<Level>([&](dangine::Entity, Level& l) { m = std::max(m, l.value); });
+            return static_cast<double>(m);
+        }, "highest monster level in the level");
         watch("sb_outdoors", [this] { return ctx_.terrain ? 1.0 : 0.0; }, "1 in the overworld, 0 underground");
         registerCommands();
         return true;
@@ -78,6 +88,7 @@ public:
         townSystem(ctx_);
         updateLoadout();
         portalSystem(ctx_);
+        regionSystem(ctx_, dt);
         hud_.observe(player_, time_);
         if (ctx_.travel) {
             const Travel travel = *ctx_.travel;
@@ -187,6 +198,7 @@ private:
                              out += "\n";
                              return;
                          }
+                         levelMonsters(ctx_);
                          if (ctx_.registry.has<SpriteVisual>(e)) {
                              ctx_.registry.add<LitTint>(e, {sampleGridLight(map_, ctx_.lighting, at + glm::vec3(0, 0.5f, 0))});
                          }

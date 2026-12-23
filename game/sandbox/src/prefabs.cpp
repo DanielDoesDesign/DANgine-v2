@@ -64,6 +64,37 @@ void addPickup(GameContext& ctx, Entity e, dangine::TextureHandle texture, glm::
     ctx.registry.add<Pickup>(e, {std::move(item), 0.8f, count});
 }
 
+// What makes a monster: a body that walks with character physics, a brain, health, a bite.
+// Level scaling (biomes.cpp) multiplies these once the monster is placed.
+struct MonsterStats {
+    float hp = 30.0f, damage = 8.0f, range = 1.2f, cooldown = 1.1f;
+    float walk = 2.4f, jump = 3.6f, halfWidth = 0.35f, height = 0.65f, sight = 9.0f;
+};
+
+void addMonster(GameContext& ctx, Entity e, const MonsterStats& s) {
+    Body body;
+    body.settings.walkSpeed = s.walk;
+    body.settings.jumpSpeed = s.jump;
+    body.settings.airAccel = 6.0f;
+    body.settings.halfWidth = s.halfWidth;
+    body.settings.height = s.height;
+    body.settings.eyeHeight = s.height * 0.8f;
+    body.controller.position = ctx.registry.get<Transform>(e)->position;
+    ctx.registry.add<Body>(e, body);
+    ctx.registry.add<Health>(e, {.hp = s.hp, .max = s.hp});
+    ctx.registry.add<Brain>(e, {.sightRange = s.sight, .rng = 0x9E3779B9u ^ e});
+    ctx.registry.add<Attacker>(e, {.damage = s.damage, .range = s.range, .cooldown = s.cooldown});
+    ctx.registry.add<Loot>(e, {"gem"});
+}
+
+// A billboard with a fixed collider (trees, graves, pillars); halfWidth 0 = walk through it.
+void addProp(GameContext& ctx, Entity e, const char* texture, glm::vec2 size, float halfWidth, float height) {
+    ctx.registry.add<SpriteVisual>(e, {.texture = ctx.assets.texture(*ctx.renderer, texture), .size = size});
+    if (halfWidth > 0.0f) addSolid(ctx, e, boxAround(ctx.registry.get<Transform>(e)->position, halfWidth, height));
+}
+
+dangine::TextureHandle tex(GameContext& ctx, const char* path) { return ctx.assets.texture(*ctx.renderer, path); }
+
 using Recipe = std::function<void(GameContext&, Entity)>;
 
 const std::map<std::string_view, Recipe>& recipes() {
@@ -170,21 +201,42 @@ const std::map<std::string_view, Recipe>& recipes() {
         {"slime",
          [](GameContext& ctx, Entity e) {
              ctx.registry.add<ModelVisual>(e, {&ctx.assets.slime});
-             Body body;
-             body.settings.walkSpeed = 2.4f;
-             body.settings.jumpSpeed = 3.6f;
-             body.settings.airAccel = 6.0f; // slimes steer mid-hop
-             body.settings.halfWidth = 0.35f;
-             body.settings.height = 0.65f;
-             body.settings.eyeHeight = 0.5f;
-             body.controller.position = ctx.registry.get<Transform>(e)->position;
-             ctx.registry.add<Body>(e, body);
-             ctx.registry.add<Health>(e, {.hp = 30.0f, .max = 30.0f});
-             ctx.registry.add<Brain>(e, {.rng = 0x9E3779B9u ^ e});
-             ctx.registry.add<Attacker>(e, {.damage = 8.0f, .range = 1.2f, .cooldown = 1.1f});
+             addMonster(ctx, e, {});
              ctx.registry.add<Squash>(e);
-             ctx.registry.add<Loot>(e, {"gem"});
          }},
+        {"bog_slime", // the slime's swamp cousin: murkier, tougher
+         [](GameContext& ctx, Entity e) {
+             ctx.registry.add<ModelVisual>(e, {&ctx.assets.slime});
+             ctx.registry.add<Tint>(e, {{0.55f, 0.72f, 0.4f}});
+             ctx.registry.get<Transform>(e)->scale = glm::vec3(1.25f);
+             addMonster(ctx, e, {.hp = 38.0f, .damage = 9.0f, .range = 1.4f, .walk = 2.2f, .halfWidth = 0.45f, .height = 0.8f});
+             ctx.registry.add<Squash>(e);
+         }},
+        {"wolf",
+         [](GameContext& ctx, Entity e) {
+             ctx.registry.add<SpriteVisual>(e, {.texture = tex(ctx, "assets/textures/wolf.png"), .size = {1.3f, 1.3f},
+                                                .frames = 2, .fps = 6.0f});
+             addMonster(ctx, e, {.hp = 24.0f, .damage = 7.0f, .range = 1.3f, .cooldown = 0.8f, .walk = 4.0f,
+                                 .halfWidth = 0.4f, .height = 0.9f, .sight = 12.0f});
+         }},
+        {"skeleton",
+         [](GameContext& ctx, Entity e) {
+             ctx.registry.add<SpriteVisual>(e, {.texture = tex(ctx, "assets/textures/skeleton.png"), .size = {1.1f, 2.2f},
+                                                .frames = 2, .fps = 3.0f});
+             addMonster(ctx, e, {.hp = 34.0f, .damage = 11.0f, .range = 1.5f, .cooldown = 1.2f, .walk = 2.6f,
+                                 .halfWidth = 0.35f, .height = 1.8f, .sight = 10.0f});
+         }},
+        {"wraith",
+         [](GameContext& ctx, Entity e) {
+             ctx.registry.add<SpriteVisual>(e, {.texture = tex(ctx, "assets/textures/wraith.png"), .size = {1.3f, 1.95f},
+                                                .frames = 2, .fps = 2.5f, .lift = 0.25f, .bob = 0.12f, .minLight = 0.3f});
+             addMonster(ctx, e, {.hp = 30.0f, .damage = 13.0f, .range = 1.5f, .cooldown = 1.3f, .walk = 3.0f,
+                                 .halfWidth = 0.4f, .height = 1.8f, .sight = 14.0f});
+         }},
+        {"dead_tree", [](GameContext& ctx, Entity e) { addProp(ctx, e, "assets/textures/dead_tree.png", {3.0f, 6.0f}, 0.25f, 3.0f); }},
+        {"reeds", [](GameContext& ctx, Entity e) { addProp(ctx, e, "assets/textures/reeds.png", {1.8f, 1.35f}, 0.0f, 0.0f); }},
+        {"grave", [](GameContext& ctx, Entity e) { addProp(ctx, e, "assets/textures/grave.png", {0.7f, 1.05f}, 0.3f, 1.0f); }},
+        {"pillar", [](GameContext& ctx, Entity e) { addProp(ctx, e, "assets/textures/pillar.png", {1.3f, 2.6f}, 0.45f, 2.4f); }},
     };
     // One pickup per weapon (its id is the prefab name), straight from the weapons table.
     for (const WeaponDef& w : weaponDefs()) {

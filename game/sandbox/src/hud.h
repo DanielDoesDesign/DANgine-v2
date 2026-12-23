@@ -18,6 +18,12 @@ public:
     void setPrompt(std::string text) { prompt_ = std::move(text); }
     void setPanel(std::vector<std::string> lines) { panel_ = std::move(lines); }
     void setLoadout(std::string weapon, std::string items) { weapon_ = std::move(weapon); items_ = std::move(items); }
+    // Large centred title (entering a region): fades after a few seconds.
+    void banner(std::string title, std::string subtitle) {
+        bannerTitle_ = std::move(title);
+        bannerSub_ = std::move(subtitle);
+        bannerAt_ = now_;
+    }
     void fadeIn(double seconds) { fadeUntil_ = now_ + seconds; fadeLength_ = seconds; } // from black
     // Watches the player for events worth a log line (jumps, landings, arrivals, mode changes).
     void observe(const Player& player, double time);
@@ -33,6 +39,8 @@ private:
     std::string title_ = "DANGINE // SANDBOX";
     std::string prompt_, weapon_, items_;
     std::vector<std::string> panel_;
+    std::string bannerTitle_, bannerSub_;
+    double bannerAt_ = -100.0;
     double fadeUntil_ = 0.0, fadeLength_ = 1.0;
 
     bool wasOnGround_ = true;

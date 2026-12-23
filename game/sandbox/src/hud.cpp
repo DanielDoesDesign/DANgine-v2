@@ -129,6 +129,15 @@ void Hud::draw(dangine::Renderer& r, const Player& p, double time, float hp, boo
         }
     }
 
+    if (const double age = time - bannerAt_; age >= 0.0 && age < 4.0 && !bannerTitle_.empty()) {
+        const float a = static_cast<float>(std::clamp(std::min(age / 0.4, (4.0 - age) / 1.0), 0.0, 1.0));
+        const float by = std::floor(h * 0.22f);
+        const float tw = dangine::textWidth(bannerTitle_), sw = dangine::textWidth(bannerSub_);
+        r.drawRect(0, by - 4, w, 26, {0.0f, 0.0f, 0.0f, 0.45f * a});
+        shadowText(r, std::floor((w - tw) / 2), by, bannerTitle_, {kStatusColor.r, kStatusColor.g, kStatusColor.b, a});
+        shadowText(r, std::floor((w - sw) / 2), by + 11, bannerSub_, {kDim.r, kDim.g, kDim.b, a});
+    }
+
     if (time < fadeUntil_) { // arriving in a level: fade in from black
         const float a = static_cast<float>(std::clamp((fadeUntil_ - time) / fadeLength_, 0.0, 1.0));
         r.drawRect(0, 0, w, h, {0.0f, 0.0f, 0.0f, a});

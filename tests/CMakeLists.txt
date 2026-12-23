@@ -29,7 +29,7 @@ if(TARGET sandbox)
     foreach(scenario IN LISTS scenario_files)
         get_filename_component(scenario_name ${scenario} NAME_WE)
         add_test(NAME scenario.${scenario_name}
-                 COMMAND sandbox --no-mcp +r_vsync 0 --script ${scenario} --script-exit
+                 COMMAND sandbox --no-mcp +r_vsync 0 --script ${scenario} --script-exit --hidden
                  WORKING_DIRECTORY ${CMAKE_RUNTIME_OUTPUT_DIRECTORY})
         set_tests_properties(scenario.${scenario_name} PROPERTIES LABELS "scenario" TIMEOUT 120)
     endforeach()

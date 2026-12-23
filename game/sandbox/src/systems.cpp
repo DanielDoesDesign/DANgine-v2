@@ -97,8 +97,8 @@ void pickupSystem(GameContext& ctx) {
         if (!giveItem(ctx, p.item, p.count)) return; // e.g. a weapon already carried: leave it lying
         if (p.item == "gem") {
             gemsLeft -= p.count;
-            ctx.hud->message(gemsLeft == 0 ? std::format("You pick up a gem. ({} gems; none left here)", inv->gems)
-                                           : std::format("You pick up a gem. ({} gems)", inv->gems));
+            ctx.hud->message(std::format("You pick up {}. ({} gems{})", itemLabel(p.item, p.count), inv->gems,
+                                         gemsLeft == 0 ? "; none left here" : ""));
         } else if (!p.item.starts_with("weapon:")) { // weapons announce themselves when readied
             ctx.hud->message(std::format("You pick up {}.", itemLabel(p.item, p.count)));
         }
@@ -225,10 +225,12 @@ void combatSystem(GameContext& ctx, float dt) {
         ctx.hud->message(std::format("The {} bursts!", reg.get<Name>(e)->kind));
         if (const Loot* loot = reg.get<Loot>(e)) {
             const std::string prefab = loot->prefab;
+            const int count = loot->count;
             const glm::vec3 at = t.position;
             reg.destroy(e);
             const Entity drop = spawnPrefab(ctx, prefab, at);
             if (drop != dangine::kNoEntity) {
+                if (Pickup* p = reg.get<Pickup>(drop)) p->count = count;
                 reg.add<LitTint>(drop, {dangine::sampleGridLight(*ctx.map, ctx.lighting, at + glm::vec3(0, 0.5f, 0))});
             }
             return;
@@ -254,6 +256,7 @@ void portalSystem(GameContext& ctx) {
 void renderSystem(GameContext& ctx, dangine::Renderer& r, double time) {
     auto& reg = ctx.registry;
     const auto hurt = [&](Entity e, glm::vec3 c) {
+        if (const Tint* tint = reg.get<Tint>(e)) c *= tint->color;
         const Health* h = reg.get<Health>(e);
         return (h && h->hurtFlash > 0.0f) ? glm::vec3(1.6f, 0.4f, 0.4f) : c;
     };

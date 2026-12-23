@@ -1,5 +1,7 @@
 #include "levels.h"
 
+#include "biomes.h"
+
 #include "player.h"
 #include "prefabs.h"
 #include "systems.h"
@@ -29,6 +31,12 @@ float distanceToPath(const std::vector<glm::vec2>& path, glm::vec2 p) {
     return best;
 }
 
+float distanceToPaths(const std::vector<std::vector<glm::vec2>>& paths, glm::vec2 p) {
+    float best = 1e30f;
+    for (const auto& path : paths) best = std::min(best, distanceToPath(path, p));
+    return best;
+}
+
 float hash01(float x, float z) {
     const float h = std::sin(x * 12.9898f + z * 78.233f) * 43758.5453f;
     return h - std::floor(h);
@@ -47,6 +55,9 @@ void clearLevel(GameContext& ctx) {
     ctx.terrain.reset();
     ctx.lighting = {};
     ctx.openShop = kNoEntity;
+    ctx.biomes = {};
+    ctx.region = -1;
+    ctx.danger = 1;
 }
 
 void spawnMapEntities(GameContext& ctx) {
@@ -66,6 +77,7 @@ bool loadDungeon(GameContext& ctx, const std::string& text) {
     addGridMapColliders(*ctx.collision, *ctx.map);
     ctx.spawns["start"] = {ctx.map->spawn, 0.0f};
     spawnMapEntities(ctx);
+    levelMonsters(ctx);
     lightingSystem(ctx);
     const GridMapMeshes meshes = buildGridMapMeshes(*ctx.map, ctx.lighting);
     Renderer& r = *ctx.renderer;
@@ -89,19 +101,31 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
     ts.wavelength = t.value("wavelength", 60.0f);
     ts.octaves = t.value("octaves", 4);
     Heightfield hf = makeNoiseHeightfield(ts);
+    ctx.biomes = parseBiomes(j.value("biomes", json::array()));
+    const json& border = j.value("border", json::object());
+    const float borderWidth = border.value("width", 0.0f);
+    const float wallInset = border.value("wall", 0.0f); // walkable distance from the edge stops here
+    shapeTerrain(hf, ctx.biomes, borderWidth, border.value("height", 0.0f));
 
     // Shape: flat plots (buildings, the start) and a gentle path between them.
     for (const json& f : j.value("flatten", json::array())) {
         const glm::vec2 c(f["pos"][0].get<float>(), f["pos"][1].get<float>());
         flattenHeightfield(hf, c, f.value("radius", 10.0f), hf.heightAt(c.x, c.y));
     }
-    std::vector<glm::vec2> path;
-    for (const json& p : j.value("path", json::array())) path.emplace_back(p[0].get<float>(), p[1].get<float>());
-    for (std::size_t i = 0; i + 1 < path.size(); ++i) {
-        const float len = glm::length(path[i + 1] - path[i]);
-        for (float s = 0.0f; s < len; s += 3.0f) {
-            const glm::vec2 c = glm::mix(path[i], path[i + 1], s / len);
-            flattenHeightfield(hf, c, 4.0f, hf.heightAt(c.x, c.y), 0.3f);
+    std::vector<std::vector<glm::vec2>> paths; // "path": one polyline; "paths": several
+    const auto readPath = [&](const json& list) {
+        auto& path = paths.emplace_back();
+        for (const json& p : list) path.emplace_back(p[0].get<float>(), p[1].get<float>());
+    };
+    if (j.contains("path")) readPath(j["path"]);
+    for (const json& p : j.value("paths", json::array())) readPath(p);
+    for (const auto& path : paths) {
+        for (std::size_t i = 0; i + 1 < path.size(); ++i) {
+            const float len = glm::length(path[i + 1] - path[i]);
+            for (float s = 0.0f; s < len; s += 3.0f) {
+                const glm::vec2 c = glm::mix(path[i], path[i + 1], s / len);
+                flattenHeightfield(hf, c, 4.0f, hf.heightAt(c.x, c.y), 0.3f);
+            }
         }
     }
     ctx.terrain = std::move(hf);
@@ -115,7 +139,12 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
     map.tileSize = ts.cellSize;
     const int tiles = ts.cols - 1;
     map.rows.assign(tiles, std::string(tiles, '.'));
-    for (int i = 0; i < tiles; ++i) map.rows[0][i] = map.rows[tiles - 1][i] = map.rows[i][0] = map.rows[i][tiles - 1] = '#';
+    const int wallTiles = std::max(1, static_cast<int>(std::ceil(wallInset / ts.cellSize)));
+    for (int r = 0; r < tiles; ++r) {
+        for (int c = 0; c < tiles; ++c) {
+            if (std::min({r, c, tiles - 1 - r, tiles - 1 - c}) < wallTiles) map.rows[r][c] = '#'; // mountains
+        }
+    }
     map.ambient = vec3Of(j.value("ambient", json()), glm::vec3(0.5f));
     for (const json& e : j.value("entities", json::array())) {
         map.entities.push_back({e["type"].get<std::string>(), {e["pos"][0].get<float>(), 0.0f, e["pos"][1].get<float>()},
@@ -131,14 +160,23 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
     spawnMapEntities(ctx);
     std::vector<glm::vec2> taken;
     for (const json& f : j.value("flatten", json::array())) taken.emplace_back(f["pos"][0].get<float>(), f["pos"][1].get<float>());
+    const std::size_t plots = taken.size(); // the first `plots` entries are building plots (keep clear)
     std::mt19937 rng(ts.seed * 7919u);
-    const float margin = 6.0f, size = ground.width();
+    const float margin = std::max(6.0f, wallInset + 3.0f), size = ground.width();
     for (const json& sc : j.value("scatter", json::array())) {
         const std::string type = sc["type"];
         const int count = sc.value("count", 10);
         const float spacing = sc.value("spacing", 3.0f);
         const float clearance = sc.value("clearance", 14.0f); // from plots
         glm::vec2 near(size * 0.5f), range(size * 0.5f - margin);
+        int biome = -1; // "biome": only inside that region (sampled around its seed)
+        if (sc.contains("biome")) {
+            for (std::size_t b = 0; b < ctx.biomes.biomes.size(); ++b) {
+                if (ctx.biomes.biomes[b].name == sc["biome"].get<std::string>()) biome = static_cast<int>(b);
+            }
+            if (biome < 0) log::warn("sandbox: scatter: no biome '{}'", sc["biome"].get<std::string>());
+            else near = ctx.biomes.biomes[static_cast<std::size_t>(biome)].centre, range = glm::vec2(sc.value("radius", 60.0f));
+        }
         if (sc.contains("near")) {
             near = {sc["near"][0].get<float>(), sc["near"][1].get<float>()};
             range = glm::vec2(sc.value("radius", 20.0f));
@@ -146,10 +184,11 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
         std::uniform_real_distribution<float> ux(near.x - range.x, near.x + range.x), uz(near.y - range.y, near.y + range.y);
         for (int placed = 0, tries = 0; placed < count && tries < count * 40; ++tries) {
             const glm::vec2 p(std::clamp(ux(rng), margin, size - margin), std::clamp(uz(rng), margin, size - margin));
-            if (distanceToPath(path, p) < 3.5f) continue;
+            if (distanceToPaths(paths, p) < 3.5f) continue;
+            if (biome >= 0 && ctx.biomes.at(p) != biome) continue;
             bool ok = true;
             for (std::size_t k = 0; k < taken.size() && ok; ++k) {
-                const float need = k < j.value("flatten", json::array()).size() ? clearance : spacing;
+                const float need = k < plots ? clearance : spacing;
                 ok = glm::length(p - taken[k]) >= need;
             }
             if (!ok) continue;
@@ -159,6 +198,8 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
             ++placed;
         }
     }
+    levelMonsters(ctx); // their level is the danger where they stand
+
     // Large solids (buildings) block the walk grid.
     ctx.registry.each<Solid>([&](Entity, Solid& s) {
         if (s.box.max.x - s.box.min.x < 1.5f && s.box.max.z - s.box.min.z < 1.5f) return; // trees, rocks: steer around
@@ -184,9 +225,9 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
     map.rows[st.y][st.x] = 'S';
 
     // Invisible walls at the edge of the world.
-    const float w = ground.width(), hi = 200.0f;
-    for (const AABB& b : {AABB{{-1, -hi, -1}, {0, hi, w + 1}}, AABB{{w, -hi, -1}, {w + 1, hi, w + 1}},
-                          AABB{{-1, -hi, -1}, {w + 1, hi, 0}}, AABB{{-1, -hi, w}, {w + 1, hi, w + 1}}}) {
+    const float w = ground.width(), hi = 200.0f, in = wallInset;
+    for (const AABB& b : {AABB{{in - 1, -hi, -1}, {in, hi, w + 1}}, AABB{{w - in, -hi, -1}, {w - in + 1, hi, w + 1}},
+                          AABB{{-1, -hi, in - 1}, {w + 1, hi, in}}, AABB{{-1, -hi, w - in}, {w + 1, hi, w - in + 1}}}) {
         ctx.collision->addBox(b);
     }
 
@@ -198,11 +239,19 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
 
     const glm::vec3 pathColor = vec3Of(t.value("pathColor", json()), glm::vec3(0.62f, 0.5f, 0.36f));
     const glm::vec3 grassTint = vec3Of(t.value("grassTint", json()), glm::vec3(1.0f));
+    const float snowLine = t.value("snowLine", 1e9f);
     const MeshData mesh = buildHeightfieldMesh(ground, t.value("uvScale", 4.0f), [&](const glm::vec3& p, const glm::vec3& n) {
-        glm::vec3 tint = grassTint * (0.9f + 0.2f * hash01(std::floor(p.x / 6.0f), std::floor(p.z / 6.0f))); // patchy
-        const float onPath = 1.0f - std::clamp((distanceToPath(path, {p.x, p.z}) - 1.2f) / 1.5f, 0.0f, 1.0f);
+        glm::vec3 turf = grassTint;
+        if (!ctx.biomes.empty()) { // each region's turf, blended across borders
+            const std::vector<float> wt = ctx.biomes.weights({p.x, p.z});
+            turf = glm::vec3(0.0f);
+            for (std::size_t i = 0; i < wt.size(); ++i) turf += wt[i] * ctx.biomes.biomes[i].groundTint;
+        }
+        glm::vec3 tint = turf * (0.9f + 0.2f * hash01(std::floor(p.x / 6.0f), std::floor(p.z / 6.0f))); // patchy
+        const float onPath = 1.0f - std::clamp((distanceToPaths(paths, {p.x, p.z}) - 1.2f) / 1.5f, 0.0f, 1.0f);
         tint = glm::mix(tint, pathColor * 1.4f, onPath);
         if (n.y < 0.8f) tint = glm::mix(tint, glm::vec3(0.75f, 0.72f, 0.7f), 0.6f); // steep: rocky
+        if (p.y > snowLine) tint = glm::mix(tint, glm::vec3(1.6f), std::clamp((p.y - snowLine) / 4.0f, 0.0f, 0.85f));
         return glm::vec4(sampleGridLight(map, ctx.lighting, p, n) * tint, 1.0f);
     });
     Renderer& r = *ctx.renderer;
@@ -223,6 +272,13 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
     ctx.view.fog.end = j.value("fog", json::object()).value("end", 230.0f);
     ctx.view.clearColor = sky.horizon;
     ctx.view.viewDistance = ctx.view.fog.end + 20.0f;
+    for (const Biome& b : ctx.biomes.biomes) ctx.view.viewDistance = std::max(ctx.view.viewDistance, b.fogEnd + 20.0f);
+    if (const int start = ctx.biomes.at({map.spawn.x, map.spawn.z}); start >= 0) { // begin in the start region's air
+        ctx.view.fog.color = ctx.biomes.biomes[static_cast<std::size_t>(start)].fogColor;
+        ctx.view.fog.end = ctx.biomes.biomes[static_cast<std::size_t>(start)].fogEnd;
+        ctx.view.clearColor = ctx.view.fog.color;
+        ctx.view.sky->horizon = ctx.view.fog.color * 1.1f;
+    }
     ctx.levelTitle = map.name;
     return true;
 }
@@ -255,6 +311,7 @@ bool loadLevel(GameContext& ctx, const std::string& name, const std::string& spa
     if (const Inventory* i = ctx.registry.get<Inventory>(ctx.playerEntity)) inventory = *i;
     clearLevel(ctx);
 
+    ctx.danger = j.value("danger", 1);
     try {
         ok = j.contains("terrain") ? loadOutdoors(ctx, j) : loadDungeon(ctx, file);
     } catch (const json::exception& e) {

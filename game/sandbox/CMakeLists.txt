@@ -3,6 +3,7 @@ find_package(nlohmann_json CONFIG REQUIRED)
 
 add_executable(sandbox
     src/assets.cpp
+    src/biomes.cpp
     src/hud.cpp
     src/levels.cpp
     src/main.cpp

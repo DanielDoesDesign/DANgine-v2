@@ -1,6 +1,7 @@
 #pragma once
 // Everything the sandbox's systems share: the registry, the level, shared assets and the
 // player. Systems take this instead of reaching for globals.
+#include "biomes.h"
 #include "components.h"
 
 #include <dangine/dangine.h>
@@ -72,4 +73,7 @@ struct GameContext {
     std::map<std::string, SpawnPoint> spawns;   // named arrival points ("start", "crypt_door", ...)
     std::optional<Travel> travel;               // set by portalSystem
     dangine::Entity openShop = dangine::kNoEntity; // the merchant being talked to
+    BiomeMap biomes; // outdoors: regions and their danger
+    int danger = 1;  // underground: the level's monster level
+    int region = -1; // biome the player is in (-1 = none yet)
 };
