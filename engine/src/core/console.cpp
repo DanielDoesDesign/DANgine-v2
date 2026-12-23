@@ -1,0 +1,99 @@
+#include <dangine/console.h>
+#include <dangine/cvar.h>
+
+#include <format>
+
+namespace dangine {
+
+void Console::addCommand(std::string_view name, std::string_view help, Command fn) {
+    commands_[std::string(name)] = Entry{std::string(help), std::move(fn)};
+}
+
+Console::Args Console::tokenize(std::string_view line) {
+    Args args;
+    std::string current;
+    bool inQuotes = false;
+    bool hasToken = false;
+    for (char c : line) {
+        if (c == '"') {
+            inQuotes = !inQuotes;
+            hasToken = true;
+        } else if (!inQuotes && (c == ' ' || c == '\t' || c == '\r' || c == '\n')) {
+            if (hasToken) {
+                args.push_back(std::move(current));
+                current.clear();
+                hasToken = false;
+            }
+        } else {
+            current += c;
+            hasToken = true;
+        }
+    }
+    if (hasToken) {
+        args.push_back(std::move(current));
+    }
+    return args;
+}
+
+static std::vector<std::string_view> splitStatements(std::string_view line) {
+    std::vector<std::string_view> parts;
+    bool inQuotes = false;
+    std::size_t start = 0;
+    for (std::size_t i = 0; i < line.size(); ++i) {
+        if (line[i] == '"') {
+            inQuotes = !inQuotes;
+        } else if (line[i] == ';' && !inQuotes) {
+            parts.push_back(line.substr(start, i - start));
+            start = i + 1;
+        }
+    }
+    parts.push_back(line.substr(start));
+    return parts;
+}
+
+std::string Console::exec(std::string_view line) {
+    std::string out;
+    for (std::string_view statement : splitStatements(line)) {
+        Args args = tokenize(statement);
+        if (args.empty()) {
+            continue;
+        }
+        const std::string& name = args[0];
+        if (auto it = commands_.find(name); it != commands_.end()) {
+            it->second.fn(args, out);
+            continue;
+        }
+        if (CVar* var = cvars().find(name)) {
+            if (args.size() == 1) {
+                out += std::format("{} = \"{}\" (default \"{}\") - {}\n", var->name, var->value,
+                                   var->defaultValue, var->description);
+            } else {
+                auto result = cvars().set(name, args[1]);
+                if (result == CVarRegistry::SetResult::ReadOnly) {
+                    out += std::format("{} is read-only\n", name);
+                } else {
+                    out += std::format("{} = \"{}\"{}\n", name, var->value,
+                                       (var->flags & CVAR_LATCHED) ? " (takes effect on restart)" : "");
+                }
+            }
+            continue;
+        }
+        out += std::format("unknown command or cvar: {}\n", name);
+    }
+    return out;
+}
+
+std::vector<std::pair<std::string, std::string>> Console::commandList() const {
+    std::vector<std::pair<std::string, std::string>> list;
+    for (const auto& [name, entry] : commands_) {
+        list.emplace_back(name, entry.help);
+    }
+    return list;
+}
+
+Console& console() {
+    static Console instance;
+    return instance;
+}
+
+} // namespace dangine

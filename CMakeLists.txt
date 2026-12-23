@@ -1,0 +1,24 @@
+cmake_minimum_required(VERSION 3.25)
+project(DANgine VERSION 0.1.0 LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+# All executables land next to each other, with the compiled shaders.
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+set(DANGINE_SHADER_OUT_DIR ${CMAKE_BINARY_DIR}/bin/shaders)
+
+option(DANGINE_BUILD_TESTS "Build unit tests" ON)
+option(DANGINE_BUILD_SANDBOX "Build the sandbox game" ON)
+
+add_subdirectory(engine)
+
+if(DANGINE_BUILD_SANDBOX)
+    add_subdirectory(game/sandbox)
+endif()
+
+if(DANGINE_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(tests)
+endif()

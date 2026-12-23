@@ -1,0 +1,269 @@
+// Engine entry point and main loop.
+#include "core/engine_state.h"
+#include "devtools/mcp_server.h"
+#include "devtools/tools.h"
+#include "ui/overlay.h"
+
+#include <dangine/app.h>
+#include <dangine/console.h>
+#include <dangine/cvar.h>
+#include <dangine/log.h>
+
+#include <SDL3/SDL.h>
+#include <imgui.h>
+#include <imgui_impl_sdl3.h>
+
+#include <format>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace dangine {
+namespace {
+
+struct EngineCVars {
+    CVar* backend;
+    CVar* width;
+    CVar* height;
+    CVar* vsync;
+    CVar* integerScale;
+    CVar* overlay;
+    CVar* mcpEnable;
+    CVar* mcpPort;
+};
+
+EngineCVars registerEngineCVars() {
+    CVarRegistry& r = cvars();
+    return {
+        r.add("r_backend", "gl", "renderer backend: gl | sdlgpu", CVAR_LATCHED),
+        r.add("r_width", "320", "internal (low-res) render width"),
+        r.add("r_height", "200", "internal (low-res) render height"),
+        r.add("r_vsync", "1", "wait for vertical sync"),
+        r.add("r_integer_scale", "1", "upscale by whole numbers only (crisp pixels)"),
+        r.add("dev_overlay", "1", "show the developer overlay (F1)"),
+        r.add("mcp_enable", "1", "run the MCP dev server", CVAR_LATCHED),
+        r.add("mcp_port", "7777", "MCP dev server port on 127.0.0.1", CVAR_LATCHED),
+    };
+}
+
+void registerEngineCommands(EngineState& e) {
+    Console& c = console();
+    c.addCommand("help", "list commands", [](const Console::Args&, std::string& out) {
+        for (const auto& [name, help] : console().commandList()) {
+            out += std::format("{:12} {}\n", name, help);
+        }
+        out += "Type a cvar name to see it, 'name value' to set it; 'cvar_list' lists cvars.\n";
+    });
+    c.addCommand("echo", "print the arguments", [](const Console::Args& a, std::string& out) {
+        for (std::size_t i = 1; i < a.size(); ++i) {
+            out += a[i] + (i + 1 < a.size() ? " " : "");
+        }
+        out += '\n';
+    });
+    c.addCommand("cvar_list", "list all cvars", [](const Console::Args&, std::string& out) {
+        for (const CVar* v : cvars().list()) {
+            out += std::format("{:18} \"{}\"  {}\n", v->name, v->value, v->description);
+        }
+    });
+    c.addCommand("set", "set <cvar> <value>", [](const Console::Args& a, std::string& out) {
+        if (a.size() < 3) {
+            out += "usage: set <cvar> <value>\n";
+            return;
+        }
+        out += console().exec(std::format("{} \"{}\"", a[1], a[2]));
+    });
+    c.addCommand("quit", "exit the engine", [&e](const Console::Args&, std::string& out) {
+        e.quit = true;
+        out += "quitting\n";
+    });
+    c.addCommand("pause", "toggle pause (or 'pause 0|1')", [&e](const Console::Args& a, std::string& out) {
+        e.paused = a.size() > 1 ? (a[1] != "0") : !e.paused;
+        e.stepFrames = 0;
+        out += e.paused ? "paused\n" : "running\n";
+    });
+    c.addCommand("step", "advance N game frames while paused", [&e](const Console::Args& a, std::string& out) {
+        int n = a.size() > 1 ? std::max(1, std::atoi(a[1].c_str())) : 1;
+        e.paused = true;
+        e.stepFrames += n;
+        out += std::format("stepping {} frame(s)\n", n);
+    });
+}
+
+// --backend X, --no-mcp, +cvar value. Returns "+cvar value" pairs for cvars not yet known.
+std::vector<std::pair<std::string, std::string>> parseCommandLine(int argc, char** argv) {
+    std::vector<std::pair<std::string, std::string>> deferred;
+    for (int i = 1; i < argc; ++i) {
+        std::string arg = argv[i];
+        if (arg == "--backend" && i + 1 < argc) {
+            cvars().set("r_backend", argv[++i]);
+        } else if (arg == "--no-mcp") {
+            cvars().set("mcp_enable", "0");
+        } else if (arg.size() > 1 && arg[0] == '+' && i + 1 < argc) {
+            std::string name = arg.substr(1);
+            std::string value = argv[++i];
+            if (cvars().set(name, value) == CVarRegistry::SetResult::Unknown) {
+                deferred.emplace_back(std::move(name), std::move(value));
+            }
+        } else {
+            log::warn("ignoring unknown argument: {}", arg);
+        }
+    }
+    return deferred;
+}
+
+void applyRetroImGuiStyle() {
+    ImGui::StyleColorsDark();
+    ImGuiStyle& s = ImGui::GetStyle();
+    s.WindowRounding = 0.0f;
+    s.FrameRounding = 0.0f;
+    s.GrabRounding = 0.0f;
+    s.ScrollbarRounding = 0.0f;
+    s.WindowBorderSize = 1.0f;
+}
+
+} // namespace
+
+int run(App& app, const AppConfig& config, int argc, char** argv) {
+    EngineState e;
+    e.app = &app;
+    EngineCVars cv = registerEngineCVars();
+    registerEngineCommands(e);
+    auto deferredArgs = parseCommandLine(argc, argv);
+
+    log::info("DANgine 0.1.0 starting ({})", config.title);
+    SDL_SetMainReady();
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS)) {
+        log::error("SDL_Init failed: {}", SDL_GetError());
+        return 1;
+    }
+    log::info("SDL {}.{}.{}", SDL_VERSIONNUM_MAJOR(SDL_GetVersion()), SDL_VERSIONNUM_MINOR(SDL_GetVersion()),
+              SDL_VERSIONNUM_MICRO(SDL_GetVersion()));
+
+    const std::string backendName = cv.backend->value;
+    if (backendName == "sdlgpu") {
+        e.renderer = createSDLGPUBackend();
+    } else {
+        if (backendName != "gl") {
+            log::warn("unknown r_backend '{}', using gl", backendName);
+        }
+        e.renderer = createGLBackend();
+    }
+
+    e.window = SDL_CreateWindow(config.title.c_str(), config.windowWidth, config.windowHeight,
+                                e.renderer->windowFlags() | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+    if (!e.window) {
+        log::error("SDL_CreateWindow failed: {}", SDL_GetError());
+        SDL_Quit();
+        return 1;
+    }
+    if (!e.renderer->init(e.window)) {
+        log::error("renderer '{}' failed to initialise (try --backend {})", backendName,
+                   backendName == "sdlgpu" ? "gl" : "sdlgpu");
+        e.renderer->shutdown();
+        SDL_DestroyWindow(e.window);
+        SDL_Quit();
+        return 1;
+    }
+    e.renderer->setVsync(cv.vsync->asBool());
+    std::uint64_t vsyncMod = cv.vsync->modificationCount;
+
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+    ImGui::GetIO().IniFilename = nullptr;
+    applyRetroImGuiStyle();
+    if (!e.renderer->imguiInit()) {
+        log::error("ImGui backend init failed");
+        return 1;
+    }
+
+    if (!app.onInit()) {
+        log::error("App::onInit failed");
+        e.quit = true;
+    }
+    for (const auto& [name, value] : deferredArgs) { // game cvars now exist
+        if (cvars().set(name, value) == CVarRegistry::SetResult::Unknown) {
+            log::warn("unknown cvar on command line: +{}", name);
+        }
+    }
+
+    mcp::Server mcpServer;
+    if (cv.mcpEnable->asBool()) {
+        e.mcpPort = cv.mcpPort->asInt();
+        e.mcpRunning = mcpServer.start(e.mcpPort, engineToolDefinitions());
+    }
+    const mcp::ToolInvoker executor = [&e](const std::string& name, const mcp::json& args) {
+        return executeEngineTool(e, name, args);
+    };
+
+    const std::uint64_t freq = SDL_GetPerformanceFrequency();
+    std::uint64_t last = SDL_GetPerformanceCounter();
+    while (!e.quit) {
+        const std::uint64_t now = SDL_GetPerformanceCounter();
+        const double realDt = static_cast<double>(now - last) / static_cast<double>(freq);
+        last = now;
+
+        SDL_Event event;
+        while (SDL_PollEvent(&event)) {
+            ImGui_ImplSDL3_ProcessEvent(&event);
+            if (event.type == SDL_EVENT_QUIT) {
+                e.quit = true;
+            } else if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
+                if (event.key.key == SDLK_ESCAPE) {
+                    e.quit = true;
+                } else if (event.key.key == SDLK_F1) {
+                    cvars().set("dev_overlay", cv.overlay->asBool() ? "0" : "1");
+                }
+            }
+        }
+
+        if (e.mcpRunning) {
+            mcpServer.pump(executor); // tool calls run here, between frames
+        }
+        if (cv.vsync->modificationCount != vsyncMod) {
+            vsyncMod = cv.vsync->modificationCount;
+            e.renderer->setVsync(cv.vsync->asBool());
+        }
+
+        float dt = 0.0f;
+        if (!e.paused) {
+            dt = static_cast<float>(std::min(realDt, 0.25)); // avoid huge steps after stalls
+        } else if (e.stepFrames > 0) {
+            dt = 1.0f / 60.0f;
+            --e.stepFrames;
+        }
+        if (dt > 0.0f) {
+            e.gameTime += dt;
+            app.onUpdate(dt);
+        }
+
+        e.renderer->beginFrame(cv.width->asInt(), cv.height->asInt());
+        FrameContext frame{e.gameTime, dt, *e.renderer};
+        app.onRender(frame);
+
+        e.renderer->imguiNewFrame();
+        ImGui_ImplSDL3_NewFrame();
+        ImGui::NewFrame();
+        if (cv.overlay->asBool()) {
+            drawDebugOverlay(e);
+        }
+        ImGui::Render();
+        e.renderer->endFrame(ImGui::GetDrawData(), cv.integerScale->asBool());
+
+        e.realTime += realDt;
+        e.stats.push(static_cast<float>(realDt * 1000.0));
+        ++e.frameIndex;
+    }
+
+    log::info("shutting down");
+    mcpServer.stop();
+    app.onShutdown();
+    e.renderer->imguiShutdown();
+    ImGui_ImplSDL3_Shutdown();
+    ImGui::DestroyContext();
+    e.renderer->shutdown();
+    SDL_DestroyWindow(e.window);
+    SDL_Quit();
+    return 0;
+}
+
+} // namespace dangine

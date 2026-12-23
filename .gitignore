@@ -1,0 +1,8 @@
+build/
+out/
+vcpkg_installed/
+.cache/
+.vs/
+*.user
+imgui.ini
+captures/

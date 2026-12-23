@@ -1,0 +1,54 @@
+#include "ui/overlay.h"
+
+#include <dangine/cvar.h>
+
+#include <imgui.h>
+
+#include <array>
+
+namespace dangine {
+
+void drawDebugOverlay(EngineState& e) {
+    ImGui::SetNextWindowPos(ImVec2(10, 10), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowBgAlpha(0.75f);
+    const ImGuiWindowFlags flags = ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoFocusOnAppearing |
+                                   ImGuiWindowFlags_NoSavedSettings;
+    if (!ImGui::Begin("DANgine", nullptr, flags)) {
+        ImGui::End();
+        return;
+    }
+    ImGui::Text("%s", e.renderer->apiInfo().c_str());
+    ImGui::Separator();
+    ImGui::Text("FPS %.1f   frame %.2f ms (max %.2f)", e.stats.fps(), e.stats.average(), e.stats.maximum());
+
+    // Frame-time history in chronological order.
+    std::array<float, FrameStats::kHistory> ordered{};
+    for (std::size_t i = 0; i < e.stats.count; ++i) {
+        const std::size_t start = (e.stats.next + FrameStats::kHistory - e.stats.count) % FrameStats::kHistory;
+        ordered[i] = e.stats.ms[(start + i) % FrameStats::kHistory];
+    }
+    ImGui::PlotLines("##frametimes", ordered.data(), static_cast<int>(e.stats.count), 0, "frame ms", 0.0f,
+                     33.0f, ImVec2(260, 40));
+
+    ImGui::Text("Target %dx%d", e.renderer->targetWidth(), e.renderer->targetHeight());
+    ImGui::Text("Game time %.2fs %s", e.gameTime, e.paused ? "[PAUSED]" : "");
+    if (e.mcpRunning) {
+        ImGui::Text("MCP http://127.0.0.1:%d/mcp", e.mcpPort);
+    } else {
+        ImGui::TextDisabled("MCP off");
+    }
+
+    bool paused = e.paused;
+    if (ImGui::Checkbox("Pause", &paused)) {
+        e.paused = paused;
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Step")) {
+        e.paused = true;
+        ++e.stepFrames;
+    }
+    ImGui::TextDisabled("F1 overlay  Esc quit");
+    ImGui::End();
+}
+
+} // namespace dangine

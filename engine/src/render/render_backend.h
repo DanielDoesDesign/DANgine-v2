@@ -1,0 +1,44 @@
+#pragma once
+// Internal backend interface: the public Renderer plus frame/window/ImGui plumbing.
+#include <dangine/renderer.h>
+
+#include <SDL3/SDL_video.h>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+struct ImDrawData;
+
+namespace dangine {
+
+struct CapturedImage {
+    int width = 0;
+    int height = 0;
+    std::vector<std::uint8_t> rgba; // top row first
+};
+
+class RenderBackend : public Renderer {
+public:
+    virtual SDL_WindowFlags windowFlags() const = 0;
+    virtual bool init(SDL_Window* window) = 0;
+    virtual void shutdown() = 0;
+
+    virtual bool imguiInit() = 0;
+    virtual void imguiNewFrame() = 0;
+    virtual void imguiShutdown() = 0;
+
+    // Prepares (and resizes if needed) the low-res target for this frame.
+    virtual void beginFrame(int targetWidth, int targetHeight) = 0;
+    // Scales the low-res target to the window, draws ImGui on top, presents.
+    virtual void endFrame(ImDrawData* imgui, bool integerScale) = 0;
+
+    virtual void setVsync(bool enabled) = 0;
+    // Reads back the low-res target. Call between frames.
+    virtual bool capture(CapturedImage& out) = 0;
+};
+
+std::unique_ptr<RenderBackend> createGLBackend();
+std::unique_ptr<RenderBackend> createSDLGPUBackend();
+
+} // namespace dangine
