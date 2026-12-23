@@ -33,6 +33,7 @@ struct alignas(16) WorldVertexUniforms {
 struct alignas(16) WorldFragmentUniforms {
     float fogColor[4];  // rgb, unused
     float fogParams[4]; // start, end, lightLevels, unused
+    float tint[4];      // multiplies the lit colour (dynamic objects: light at their position)
 };
 
 } // namespace dangine

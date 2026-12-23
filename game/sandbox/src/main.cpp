@@ -1,8 +1,12 @@
 // Sandbox game: a player in a grid-map test room, playable by keyboard/mouse or over MCP.
-#include "entities.h"
+// Level objects are entities built from components (components.h) by prefabs (prefabs.cpp)
+// and driven by systems (systems.cpp).
+#include "game_context.h"
 #include "hud.h"
 #include "player.h"
+#include "prefabs.h"
 #include "sandbox_tools.h"
+#include "systems.h"
 
 #include <dangine/dangine.h>
 
@@ -17,12 +21,25 @@ public:
         testPattern_ = cvars().add("sb_test_pattern", "0", "sandbox: show the diagnostic pattern instead of the room");
         mouseSensitivity_ = cvars().add("sb_mouse_sens", "0.0025", "sandbox: radians per mouse pixel");
         showHud_ = cvars().add("sb_hud", "1", "sandbox: draw the HUD and message log");
+        ctx_.map = &map_;
+        ctx_.collision = &world_;
+        ctx_.renderer = &renderer;
+        ctx_.hud = &hud_;
+        ctx_.player = &player_;
         if (!loadLevel(renderer)) {
             return true; // keep running with the test pattern so the problem is visible
         }
         player_.registerWatches();
-        registerSandboxTools(player_, map_, entities_);
-        dangine::watch("sb_gems", [this] { return static_cast<double>(entities_.gemsTaken()); }, "gems picked up");
+        registerSandboxTools(player_, map_, ctx_);
+        watch("sb_gems", [this] {
+            const Inventory* inv = ctx_.registry.get<Inventory>(ctx_.playerEntity);
+            return inv ? static_cast<double>(inv->gems) : 0.0;
+        }, "gems picked up");
+        watch("sb_hp", [this] {
+            const Health* h = ctx_.registry.get<Health>(ctx_.playerEntity);
+            return h ? static_cast<double>(h->hp) : 0.0;
+        }, "player health");
+        watch("sb_enemies", [this] { return static_cast<double>(ctx_.registry.count<Brain>()); }, "monsters alive");
         registerCommands();
         hud_.message(std::format("Welcome to {}.", map_.name));
         return true;
@@ -31,13 +48,16 @@ public:
     void onUpdate(float dt) override {
         if (!levelOk_) return;
         dangine::Input& in = dangine::input();
-        if (in.pressed(dangine::Key::N)) {
-            player_.setNoclip(!player_.noclip());
-        }
+        if (in.pressed(dangine::Key::N)) player_.setNoclip(!player_.noclip());
         player_.update(dt, in, mouseSensitivity_->asFloat());
+        if (in.pressed(dangine::Key::F)) playerAttack(ctx_);
         time_ += dt;
+        playerSyncSystem(ctx_);
+        brainSystem(ctx_, dt);
+        bodySystem(ctx_, dt);
+        combatSystem(ctx_, dt);
+        pickupSystem(ctx_);
         hud_.observe(player_, time_);
-        entities_.update(player_, hud_);
     }
 
     void onRender(dangine::FrameContext& frame) override {
@@ -55,8 +75,11 @@ public:
         r.drawMesh(floorMesh_, floorTex_, identity);
         r.drawMesh(ceilingMesh_, ceilingTex_, identity);
         r.drawMesh(wallMesh_, wallTex_, identity);
-        entities_.draw(r, time_);
-        if (showHud_->asBool()) hud_.draw(r, player_, time_);
+        renderSystem(ctx_, r, time_);
+        if (showHud_->asBool()) {
+            const Health* h = ctx_.registry.get<Health>(ctx_.playerEntity);
+            hud_.draw(r, player_, time_, h ? h->hp : 0.0f, h && h->hurtFlash > 0.0f);
+        }
     }
 
 private:
@@ -67,34 +90,79 @@ private:
             log::error("sandbox: map load failed: {}", error);
             return false;
         }
-        world_.clear();
-        addGridMapColliders(world_, map_);
-        entities_.load(map_, r, world_);
-        const GridLighting lighting = entities_.lighting(map_);
-        entities_.setLighting(map_, lighting, r);
-        GridMapMeshes meshes = buildGridMapMeshes(map_, lighting);
+        if (!ctx_.assets.load(r)) {
+            log::error("sandbox: asset load failed");
+            return false;
+        }
+        populate();
+        GridMapMeshes meshes = buildGridMapMeshes(map_, ctx_.lighting);
         wallMesh_ = r.createMesh(meshes.walls);
         floorMesh_ = r.createMesh(meshes.floor);
         ceilingMesh_ = r.createMesh(meshes.ceiling);
         wallTex_ = loadTexture(r, map_.wallTexture);
         floorTex_ = loadTexture(r, map_.floorTexture);
         ceilingTex_ = loadTexture(r, map_.ceilingTexture);
-        player_.spawn(map_, world_);
         levelOk_ = wallMesh_ && floorMesh_ && ceilingMesh_;
-        log::info("sandbox: loaded '{}' ({}x{} tiles, {} colliders)", map_.name, map_.width(), map_.height(),
-                  world_.boxes().size());
+        log::info("sandbox: loaded '{}' ({}x{} tiles, {} entities, {} colliders)", map_.name, map_.width(),
+                  map_.height(), ctx_.registry.entities().size(), world_.boxes().size());
         return levelOk_;
+    }
+
+    // (Re)builds the level's entities from the map: player entity, props, monsters, lighting.
+    void populate() {
+        using namespace dangine;
+        ctx_.registry.each<ModelVisual>([&](Entity, ModelVisual& m) {
+            for (MeshHandle h : m.baked) ctx_.renderer->destroyMesh(h);
+        });
+        ctx_.registry.clear();
+        world_.clear();
+        addGridMapColliders(world_, map_);
+        player_.spawn(map_, world_);
+        ctx_.playerEntity = ctx_.registry.create();
+        ctx_.registry.add<Name>(ctx_.playerEntity, {"player"});
+        ctx_.registry.add<Transform>(ctx_.playerEntity, {player_.body().position});
+        ctx_.registry.add<Health>(ctx_.playerEntity);
+        ctx_.registry.add<Inventory>(ctx_.playerEntity);
+        ctx_.registry.add<PlayerTag>(ctx_.playerEntity);
+        for (const MapEntity& me : map_.entities) {
+            if (spawnPrefab(ctx_, me.type, me.position, me.yawDeg) == kNoEntity) {
+                log::warn("sandbox: unknown entity type '{}' ignored", me.type);
+            }
+        }
+        lightingSystem(ctx_);
     }
 
     void registerCommands() {
         using namespace dangine;
         Console& c = console();
-        c.addCommand("respawn", "return the player to the map spawn", [this](const Console::Args&, std::string& out) {
-            player_.spawn(map_, world_);
-            entities_.reset();
-            hud_.message("You are back at the entrance.");
-            out += "ok\n";
-        });
+        c.addCommand("respawn", "restart the level: player to the spawn, items and monsters back",
+                     [this](const Console::Args&, std::string& out) {
+                         populate();
+                         hud_.message("You are back at the entrance.");
+                         out += "ok\n";
+                     });
+        c.addCommand("spawn", "spawn <prefab> [distance=2]: create a prefab in front of the player",
+                     [this](const Console::Args& a, std::string& out) {
+                         if (a.size() < 2) {
+                             out += "usage: spawn <prefab> [distance]\n";
+                             return;
+                         }
+                         const float dist = a.size() > 2 ? std::stof(a[2]) : 2.0f;
+                         const glm::vec3 f = player_.camera().forward();
+                         const glm::vec3 at = player_.body().position +
+                                              glm::normalize(glm::vec3(f.x, 0.0f, f.z)) * dist;
+                         const Entity e = spawnPrefab(ctx_, a[1], at);
+                         if (e == kNoEntity) {
+                             out += "unknown prefab; try:";
+                             for (auto n : prefabNames()) out += std::format(" {}", n);
+                             out += "\n";
+                             return;
+                         }
+                         if (ctx_.registry.has<SpriteVisual>(e)) {
+                             ctx_.registry.add<LitTint>(e, {sampleGridLight(map_, ctx_.lighting, at + glm::vec3(0, 0.5f, 0))});
+                         }
+                         out += std::format("spawned {} #{} at ({:.1f}, {:.1f})\n", a[1], e, at.x, at.z);
+                     });
         c.addCommand("say", "say <text>: print a line in the HUD message log",
                      [this](const Console::Args& a, std::string& out) {
                          std::string text;
@@ -121,7 +189,7 @@ private:
     dangine::CollisionWorld world_;
     Player player_;
     Hud hud_;
-    Entities entities_;
+    GameContext ctx_;
     double time_ = 0.0;
     dangine::CVar* showHud_ = nullptr;
     dangine::CVar* testPattern_ = nullptr;

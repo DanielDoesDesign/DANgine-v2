@@ -11,6 +11,7 @@ layout(binding = 0) uniform sampler2D uTex;
 layout(std140, binding = 2) uniform WorldFS {
     vec4 uFogColor;  // rgb
     vec4 uFogParams; // x = start, y = end, z = light levels (0 = smooth)
+    vec4 uTint;      // per draw: light/colour for dynamic objects
 };
 
 void main() {
@@ -18,7 +19,7 @@ void main() {
     if (tex.a < 0.5) {
         discard; // cut-out transparency
     }
-    vec3 color = tex.rgb * vColor.rgb;
+    vec3 color = tex.rgb * vColor.rgb * uTint.rgb;
 
     float fog = clamp((vDepth - uFogParams.x) / max(uFogParams.y - uFogParams.x, 0.001), 0.0, 1.0);
     float levels = uFogParams.z;

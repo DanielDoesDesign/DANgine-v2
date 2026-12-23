@@ -13,7 +13,7 @@ public:
     void message(std::string text);
     // Watches the player for events worth a log line (jumps, landings, arrivals, mode changes).
     void observe(const Player& player, double time);
-    void draw(dangine::Renderer& r, const Player& player, double time);
+    void draw(dangine::Renderer& r, const Player& player, double time, float hp, bool hurt);
 
 private:
     struct Line {

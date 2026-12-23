@@ -2,6 +2,8 @@
 // and an ASCII top-down map that is far cheaper to read than a screenshot.
 #include "sandbox_tools.h"
 
+#include "systems.h"
+
 #include <glm/gtc/constants.hpp>
 #include <nlohmann/json.hpp>
 #include <cmath>
@@ -70,31 +72,49 @@ json stateJson(const Player& p, const dangine::GridMap& map) {
 
 } // namespace
 
-void registerSandboxTools(Player& player, const dangine::GridMap& map, const Entities& entities) {
+void registerSandboxTools(Player& player, const dangine::GridMap& map, GameContext& ctx) {
     using dangine::ToolSpec;
     Player* p = &player;
     const dangine::GridMap* m = &map;
-    const Entities* ents = &entities;
+    GameContext* c = &ctx;
 
     dangine::addTool(ToolSpec{
         "entity_list",
-        "Map entities (torch, barrel = solid, gem = pickup) with position, tile, distance from the "
-        "player and whether still present; plus the gem count. Optional \"type\" filter. Sorted by distance.",
-        R"json({"type":"object","properties":{"type":{"type":"string"}}})json", false,
-        [p, m, ents](std::string_view text) {
-            const std::string type = parseArgs(text).value("type", "");
+        "Entities in the level with their components: kind, position, tile, distance from the player, "
+        "and when present hp, AI state, pickup item, solid, light. Optional \"kind\" filter. Sorted by distance.",
+        R"json({"type":"object","properties":{"kind":{"type":"string"}}})json", false,
+        [p, m, c](std::string_view text) {
+            const std::string kind = parseArgs(text).value("kind", "");
             const glm::vec3 feet = p->body().position;
             json list = json::array();
-            for (const Entity& e : ents->list()) {
-                if (!type.empty() && e.type != type) continue;
-                const glm::ivec2 tile = dangine::gridTileAt(*m, e.position);
-                const float d = std::hypot(e.position.x - feet.x, e.position.z - feet.z);
-                list.push_back({{"type", e.type}, {"pos", vec(e.position)}, {"tile", {tile.x, tile.y}},
-                                {"distance", std::round(d * 100.0f) / 100.0f}, {"present", e.active}});
-            }
+            c->registry.each<Name, Transform>([&](dangine::Entity e, Name& n, Transform& t) {
+                if (e == c->playerEntity || (!kind.empty() && n.kind != kind)) return;
+                const glm::ivec2 tile = dangine::gridTileAt(*m, t.position);
+                const float d = std::hypot(t.position.x - feet.x, t.position.z - feet.z);
+                json j = {{"id", e}, {"kind", n.kind}, {"pos", vec(t.position)}, {"tile", {tile.x, tile.y}},
+                          {"distance", std::round(d * 100.0f) / 100.0f}};
+                if (const Health* h = c->registry.get<Health>(e)) j["hp"] = h->hp;
+                if (const Brain* b = c->registry.get<Brain>(e)) j["state"] = brainStateName(b->state);
+                if (const Pickup* pk = c->registry.get<Pickup>(e)) j["pickup"] = pk->item;
+                if (c->registry.has<Solid>(e)) j["solid"] = true;
+                if (c->registry.has<LightSource>(e)) j["light"] = true;
+                list.push_back(j);
+            });
             std::sort(list.begin(), list.end(),
                       [](const json& a, const json& b) { return a["distance"].get<float>() < b["distance"].get<float>(); });
-            return ok({{"gems", std::format("{}/{}", ents->gemsTaken(), ents->gemsTotal())}, {"entities", list}});
+            const Inventory* inv = c->registry.get<Inventory>(c->playerEntity);
+            const Health* hp = c->registry.get<Health>(c->playerEntity);
+            return ok({{"player", {{"hp", hp ? hp->hp : 0.0f}, {"gems", inv ? inv->gems : 0}}}, {"entities", list}});
+        }});
+
+    dangine::addTool(ToolSpec{
+        "player_attack",
+        "Swing at whatever is in front of the player within reach (same as pressing F). Returns what was hit.",
+        R"json({"type":"object","properties":{}})json", true, [c](std::string_view) {
+            const dangine::Entity hit = playerAttack(*c);
+            if (hit == dangine::kNoEntity) return ok({{"hit", nullptr}});
+            const Health* h = c->registry.get<Health>(hit);
+            return ok({{"hit", c->registry.get<Name>(hit)->kind}, {"id", hit}, {"hp_left", h ? h->hp : 0.0f}});
         }});
 
     dangine::addTool(ToolSpec{

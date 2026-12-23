@@ -2,11 +2,13 @@
 find_package(nlohmann_json CONFIG REQUIRED)
 
 add_executable(sandbox
-    src/entities.cpp
+    src/assets.cpp
     src/hud.cpp
     src/main.cpp
+    src/prefabs.cpp
     src/player.cpp
     src/sandbox_tools.cpp
+    src/systems.cpp
 )
 target_link_libraries(sandbox PRIVATE DANgine::engine nlohmann_json::nlohmann_json)
 

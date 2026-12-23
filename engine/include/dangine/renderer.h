@@ -65,7 +65,10 @@ public:
     virtual void setFog(const FogSettings& fog) = 0;
     // Light is quantised to this many levels for a banded, old-school look (0 = smooth).
     virtual void setLightLevels(int levels) = 0;
-    virtual void drawMesh(MeshHandle mesh, TextureHandle texture, const glm::mat4& model) = 0;
+    // `tint` multiplies the mesh's vertex colours: use it to light moving objects
+    // (e.g. with sampleGridLight at their position).
+    virtual void drawMesh(MeshHandle mesh, TextureHandle texture, const glm::mat4& model,
+                          const glm::vec4& tint = glm::vec4(1.0f)) = 0;
 
     // Billboard sprite (Doom-style): an upright quad standing on `position` (bottom centre),
     // turned about the vertical axis to face the camera. Uses the texture's alpha as a cut-out

@@ -1,0 +1,156 @@
+#pragma once
+// Entity registry: composition, not inheritance. An entity is just an id; behaviour comes
+// from which plain-struct components it has and which systems (free functions) run over them.
+//
+//   dangine::Registry reg;
+//   auto e = reg.create();
+//   reg.add<Transform>(e, {...});
+//   reg.add<Sprite>(e, {...});
+//   reg.each<Transform, Sprite>([](dangine::Entity e, Transform& t, Sprite& s) { ... });
+//
+// Components live in one dense store per type (contiguous, cache friendly). Iteration walks
+// the first listed type's store and skips entities missing any of the others. Removing a
+// component or destroying an entity during each() is safe: it is applied after the loop.
+#include <algorithm>
+#include <cassert>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <tuple>
+#include <typeindex>
+#include <unordered_map>
+#include <vector>
+
+namespace dangine {
+
+using Entity = std::uint32_t;
+inline constexpr Entity kNoEntity = 0;
+
+class Registry {
+public:
+    Entity create() {
+        const Entity e = nextId_++;
+        alive_.push_back(e);
+        return e;
+    }
+
+    bool alive(Entity e) const { return std::find(alive_.begin(), alive_.end(), e) != alive_.end(); }
+    const std::vector<Entity>& entities() const { return alive_; }
+
+    // Destroys now, or after the current each() if one is running.
+    void destroy(Entity e) {
+        if (iterating_ > 0) {
+            pendingDestroy_.push_back(e);
+            return;
+        }
+        for (auto& [type, store] : stores_) store->remove(e);
+        std::erase(alive_, e);
+    }
+
+    template <class T> T& add(Entity e, T component = {}) { return store<T>().add(e, std::move(component)); }
+    template <class T> bool has(Entity e) const {
+        const Store<T>* s = findStore<T>();
+        return s && s->index.contains(e);
+    }
+    template <class T> T* get(Entity e) {
+        Store<T>* s = findStoreMut<T>();
+        if (!s) return nullptr;
+        auto it = s->index.find(e);
+        return it == s->index.end() ? nullptr : &s->items[it->second];
+    }
+    template <class T> void remove(Entity e) {
+        if (iterating_ > 0) {
+            pendingRemove_.push_back([this, e] { store<T>().remove(e); });
+            return;
+        }
+        store<T>().remove(e);
+    }
+    template <class T> std::size_t count() const {
+        const Store<T>* s = findStore<T>();
+        return s ? s->items.size() : 0;
+    }
+
+    // fn(Entity, First&, Rest&...) for every entity that has all the listed components.
+    template <class First, class... Rest, class Fn> void each(Fn&& fn) {
+        Store<First>* first = findStoreMut<First>();
+        if (!first) return;
+        ++iterating_;
+        for (std::size_t i = 0; i < first->items.size(); ++i) {
+            const Entity e = first->owners[i];
+            if constexpr (sizeof...(Rest) == 0) {
+                fn(e, first->items[i]);
+            } else {
+                auto ptrs = std::make_tuple(get<Rest>(e)...);
+                const bool all = std::apply([](auto*... p) { return ((p != nullptr) && ...); }, ptrs);
+                if (all) std::apply([&](auto*... p) { fn(e, first->items[i], *p...); }, ptrs);
+            }
+        }
+        if (--iterating_ == 0) flushPending();
+    }
+
+    void clear() {
+        stores_.clear();
+        alive_.clear();
+    }
+
+private:
+    struct StoreBase {
+        virtual ~StoreBase() = default; // type erasure for the store map only
+        virtual void remove(Entity e) = 0;
+    };
+    template <class T> struct Store final : StoreBase {
+        std::vector<T> items;
+        std::vector<Entity> owners;
+        std::unordered_map<Entity, std::size_t> index;
+
+        T& add(Entity e, T&& c) {
+            if (auto it = index.find(e); it != index.end()) return items[it->second] = std::move(c);
+            index[e] = items.size();
+            items.push_back(std::move(c));
+            owners.push_back(e);
+            return items.back();
+        }
+        void remove(Entity e) override { // swap-and-pop keeps the store dense
+            auto it = index.find(e);
+            if (it == index.end()) return;
+            const std::size_t i = it->second, last = items.size() - 1;
+            if (i != last) {
+                items[i] = std::move(items[last]);
+                owners[i] = owners[last];
+                index[owners[i]] = i;
+            }
+            items.pop_back();
+            owners.pop_back();
+            index.erase(e);
+        }
+    };
+
+    template <class T> Store<T>& store() {
+        auto& slot = stores_[std::type_index(typeid(T))];
+        if (!slot) slot = std::make_unique<Store<T>>();
+        return static_cast<Store<T>&>(*slot);
+    }
+    template <class T> const Store<T>* findStore() const {
+        auto it = stores_.find(std::type_index(typeid(T)));
+        return it == stores_.end() ? nullptr : static_cast<const Store<T>*>(it->second.get());
+    }
+    template <class T> Store<T>* findStoreMut() {
+        auto it = stores_.find(std::type_index(typeid(T)));
+        return it == stores_.end() ? nullptr : static_cast<Store<T>*>(it->second.get());
+    }
+    void flushPending() {
+        auto removes = std::move(pendingRemove_);
+        for (auto& r : removes) r();
+        auto destroys = std::move(pendingDestroy_);
+        for (Entity e : destroys) destroy(e);
+    }
+
+    std::unordered_map<std::type_index, std::unique_ptr<StoreBase>> stores_;
+    std::vector<Entity> alive_;
+    std::vector<Entity> pendingDestroy_;
+    std::vector<std::function<void()>> pendingRemove_;
+    Entity nextId_ = 1;
+    int iterating_ = 0;
+};
+
+} // namespace dangine
