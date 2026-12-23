@@ -75,6 +75,8 @@ bool loadGridMap(const std::string& relativePath, GridMap& out, std::string& err
 GridMapMeshes buildGridMapMeshes(const GridMap& map, const GridLighting& lighting = {});
 // Light arriving at `point` (ambient + visible lights). With a zero `normal` the surface angle
 // is ignored (for sprites, which always face the camera).
+// True when no wall tile lies between the two points (sampled every 0.2 m over the grid).
+bool gridLineOfSight(const GridMap& map, const glm::vec3& from, const glm::vec3& to);
 // Sets each vertex colour to the light at its position/normal after `model` (placed props).
 void bakeGridLighting(MeshData& mesh, const GridMap& map, const GridLighting& lighting, const glm::mat4& model);
 glm::vec3 sampleGridLight(const GridMap& map, const GridLighting& lighting, const glm::vec3& point,

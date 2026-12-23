@@ -1,0 +1,20 @@
+{
+  "name": "a slime attacks the player; three hits kill it",
+  "steps": [
+    {"exec": "respawn"},
+    {"expect": "sb_enemies", "eq": 3},
+    {"expect": "sb_hp", "eq": 100},
+    {"exec": "spawn slime 1.0"},
+    {"expect": "sb_enemies", "eq": 4},
+    {"step": 90},
+    {"note": "it sees the player at arm's length and bites"},
+    {"expect": "sb_hp", "lt": 100},
+    {"tool": "player_attack"},
+    {"step": 90},
+    {"tool": "player_attack"},
+    {"step": 90},
+    {"tool": "player_attack"},
+    {"step": 5},
+    {"expect": "sb_enemies", "eq": 3}
+  ]
+}

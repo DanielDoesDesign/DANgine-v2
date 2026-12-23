@@ -59,9 +59,21 @@ void Hud::observe(const Player& p, double time) {
     lastGoal_ = goal;
 }
 
-void Hud::draw(dangine::Renderer& r, const Player& p, double time) {
+void Hud::draw(dangine::Renderer& r, const Player& p, double time, float hp, bool hurt) {
     const float w = std::floor(r.uiSize().x);
     const float h = std::floor(r.uiSize().y);
+    if (hurt) r.drawRect(0, 0, w, h, {0.8f, 0.0f, 0.0f, 0.25f}); // pain flash
+
+    // Health, top right: a bar of blocks and the number.
+    const glm::vec4 hpColor = hp > 50.0f ? glm::vec4(0.55f, 1.0f, 0.55f, 1.0f)
+                              : hp > 25.0f ? glm::vec4(1.0f, 0.8f, 0.3f, 1.0f)
+                                           : glm::vec4(1.0f, 0.35f, 0.3f, 1.0f);
+    const std::string hpText = std::format("HP {:3.0f}", hp);
+    shadowText(r, w - dangine::textWidth(hpText) - 4, 3, hpText, hpColor);
+    for (int i = 0; i < 10; ++i) {
+        const float x = w - 4 - 10 * 5 + static_cast<float>(i) * 5, y = 14;
+        r.drawRect(x, y, 4, 3, hp > static_cast<float>(i) * 10.0f ? hpColor : glm::vec4(0.2f, 0.2f, 0.2f, 0.8f));
+    }
 
     // Crosshair: a small plus, 1 px lines.
     const float cx = std::floor(w / 2), cy = std::floor(h / 2);

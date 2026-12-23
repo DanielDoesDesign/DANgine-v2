@@ -166,18 +166,6 @@ constexpr float kShadeWallX = 1.0f;  // walls facing east/west
 
 constexpr float kMaxLight = 1.6f; // allow a little over-bright near torches
 
-bool lineOfSight(const GridMap& map, const glm::vec3& from, const glm::vec3& to) {
-    const glm::vec3 d = to - from;
-    const float len = glm::length(d);
-    const int steps = static_cast<int>(len / 0.2f);
-    for (int i = 1; i < steps; ++i) {
-        const glm::vec3 p = from + d * (static_cast<float>(i) / static_cast<float>(steps));
-        const glm::ivec2 t = gridTileAt(map, p);
-        if (!map.isOpen(t.x, t.y)) return false;
-    }
-    return true;
-}
-
 // Builds one face as an n x n grid of cells (n = 1 without lights: the plain shaded quad).
 // p0..p3 counter-clockwise seen from the front; uv per corner.
 struct QuadBuilder {
@@ -228,10 +216,22 @@ glm::vec3 sampleGridLight(const GridMap& map, const GridLighting& lighting, cons
             if (facing <= 0.0f) continue;
             falloff *= 0.35f + 0.65f * facing; // soft: grazing surfaces still catch some light
         }
-        if (!lineOfSight(map, l.position, probe)) continue;
+        if (!gridLineOfSight(map, l.position, probe)) continue;
         total += l.color * falloff;
     }
     return glm::min(total, glm::vec3(kMaxLight));
+}
+
+bool gridLineOfSight(const GridMap& map, const glm::vec3& from, const glm::vec3& to) {
+    const glm::vec3 d = to - from;
+    const float len = glm::length(d);
+    const int steps = static_cast<int>(len / 0.2f);
+    for (int i = 1; i < steps; ++i) {
+        const glm::vec3 p = from + d * (static_cast<float>(i) / static_cast<float>(steps));
+        const glm::ivec2 t = gridTileAt(map, p);
+        if (!map.isOpen(t.x, t.y)) return false;
+    }
+    return true;
 }
 
 void bakeGridLighting(MeshData& mesh, const GridMap& map, const GridLighting& lighting, const glm::mat4& model) {

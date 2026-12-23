@@ -278,12 +278,13 @@ public:
     void setFog(const FogSettings& fog) override { fog_ = fog; }
     void setLightLevels(int levels) override { lightLevels_ = levels; }
 
-    void drawMesh(MeshHandle meshHandle, TextureHandle textureHandle, const glm::mat4& model) override {
+    void drawMesh(MeshHandle meshHandle, TextureHandle textureHandle, const glm::mat4& model,
+                  const glm::vec4& tint) override {
         GLMesh* mesh = meshes_.get(meshHandle);
         if (!mesh) return;
         GLuint* tex = textures_.get(textureHandle);
 
-        setWorldUniforms(model);
+        setWorldUniforms(model, tint);
         glEnable(GL_DEPTH_TEST);
         glDepthFunc(GL_LESS);
         glDepthMask(GL_TRUE);
@@ -382,11 +383,12 @@ private:
         attrib(3, 4, offsetof(Vertex, color));
     }
 
-    void setWorldUniforms(const glm::mat4& model) {
+    void setWorldUniforms(const glm::mat4& model, const glm::vec4& tint = glm::vec4(1.0f)) {
         const float aspect = static_cast<float>(width_) / static_cast<float>(std::max(height_, 1));
         const WorldVertexUniforms vs{cameraProjection(camera_, aspect) * camera_.view(), model};
         const WorldFragmentUniforms fs{{fog_.color.r, fog_.color.g, fog_.color.b, 1.0f},
-                                       {fog_.start, fog_.end, static_cast<float>(lightLevels_), 0.0f}};
+                                       {fog_.start, fog_.end, static_cast<float>(lightLevels_), 0.0f},
+                                       {tint.r, tint.g, tint.b, tint.a}};
         glNamedBufferSubData(worldVsUbo_, 0, sizeof(vs), &vs);
         glNamedBufferSubData(worldFsUbo_, 0, sizeof(fs), &fs);
     }

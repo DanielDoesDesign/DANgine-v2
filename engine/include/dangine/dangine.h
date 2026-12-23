@@ -6,6 +6,7 @@
 #include <dangine/devtools.h>
 #include <dangine/log.h>
 #include <dangine/player_controller.h>
+#include <dangine/registry.h>
 #include <dangine/camera.h>
 #include <dangine/collision.h>
 #include <dangine/grid_map.h>

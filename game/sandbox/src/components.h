@@ -1,0 +1,116 @@
+#pragma once
+// Sandbox components: plain data, no behaviour. An entity is whatever set of these it has;
+// prefabs.cpp assembles them, systems.cpp gives them behaviour. Add a feature by adding a
+// component and a system, not by subclassing.
+#include <dangine/dangine.h>
+
+#include <string>
+#include <vector>
+
+struct ModelAsset;
+
+// What it is (prefab name), for tools, logs and messages.
+struct Name {
+    std::string kind;
+};
+
+struct Transform {
+    glm::vec3 position{0.0f}; // feet / base
+    float yawDeg = 0.0f;
+    glm::vec3 scale{1.0f};
+};
+
+// Billboard sprite, optionally an animated strip of `frames`.
+struct SpriteVisual {
+    dangine::TextureHandle texture = 0;
+    glm::vec2 size{1.0f};
+    int frames = 1;
+    float fps = 0.0f;
+    float lift = 0.0f;  // height above the transform
+    float bob = 0.0f;   // up/down amplitude
+    float phase = 0.0f; // desync identical props
+    float minLight = 0.0f; // never darker than this (glinting pickups)
+    bool fullbright = false; // ignores lighting (flames)
+};
+
+// A model drawn at the transform. Static models get per-instance baked lighting; moving ones
+// are tinted with the light at their position every frame.
+struct ModelVisual {
+    const ModelAsset* model = nullptr;
+    std::vector<dangine::MeshHandle> baked; // static only: one lit mesh per part
+};
+
+// Light at the entity (static, sampled once after the lighting bake).
+struct LitTint {
+    glm::vec3 light{1.0f};
+};
+
+// Casts baked light into the level.
+struct LightSource {
+    glm::vec3 color{1.4f, 0.85f, 0.4f};
+    float radius = 8.5f;
+    float height = 1.4f;
+};
+
+// Blocks movement (added to the static collision world at spawn).
+struct Solid {
+    dangine::AABB box;
+};
+
+// Collected by walking over it.
+struct Pickup {
+    std::string item;
+    float radius = 0.7f;
+};
+
+struct Inventory {
+    int gems = 0;
+};
+
+struct Health {
+    float hp = 100.0f;
+    float max = 100.0f;
+    float hurtFlash = 0.0f; // seconds of red tint left
+};
+
+// Moves with the engine's character physics (gravity, collide-and-slide), driven by
+// a PlayerInput that a Brain (or anything else) fills in.
+struct Body {
+    dangine::PlayerController controller;
+    dangine::PlayerMoveSettings settings;
+    dangine::PlayerInput input;
+};
+
+// Simple monster mind: wander, chase what it can see, stop to attack.
+struct Brain {
+    enum class State { Wander, Chase, Attack };
+    State state = State::Wander;
+    float sightRange = 9.0f;
+    float attackRange = 1.1f;
+    float thinkTimer = 0.0f;
+    std::vector<glm::vec3> path;
+    std::size_t waypoint = 0;
+    std::uint32_t rng = 1;
+};
+
+struct Attacker {
+    float damage = 10.0f;
+    float range = 1.2f;
+    float cooldown = 1.0f;
+    float timer = 0.0f;
+};
+
+// Squash and stretch from vertical speed (slimes).
+struct Squash {
+    float amount = 0.06f;
+};
+
+// Dropped when the entity dies.
+struct Loot {
+    std::string prefab;
+};
+
+// Marks the player's entity (mirrors the Player object: transform, health, inventory).
+struct PlayerTag {};
+
+const char* brainStateName(Brain::State s);
