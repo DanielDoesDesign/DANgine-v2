@@ -15,6 +15,7 @@
 #include <dangine/renderer.h>
 
 #include <glm/vec2.hpp>
+#include <glm/mat4x4.hpp>
 #include <glm/vec3.hpp>
 #include <string>
 #include <vector>
@@ -74,6 +75,8 @@ bool loadGridMap(const std::string& relativePath, GridMap& out, std::string& err
 GridMapMeshes buildGridMapMeshes(const GridMap& map, const GridLighting& lighting = {});
 // Light arriving at `point` (ambient + visible lights). With a zero `normal` the surface angle
 // is ignored (for sprites, which always face the camera).
+// Sets each vertex colour to the light at its position/normal after `model` (placed props).
+void bakeGridLighting(MeshData& mesh, const GridMap& map, const GridLighting& lighting, const glm::mat4& model);
 glm::vec3 sampleGridLight(const GridMap& map, const GridLighting& lighting, const glm::vec3& point,
                           const glm::vec3& normal = glm::vec3(0.0f));
 

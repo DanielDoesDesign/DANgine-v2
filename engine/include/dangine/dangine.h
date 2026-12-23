@@ -10,4 +10,5 @@
 #include <dangine/collision.h>
 #include <dangine/grid_map.h>
 #include <dangine/input.h>
+#include <dangine/model.h>
 #include <dangine/renderer.h>

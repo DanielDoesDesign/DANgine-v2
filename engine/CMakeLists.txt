@@ -22,6 +22,7 @@ add_library(dangine STATIC
     src/render/render_util.cpp
     src/render/ui_batch.cpp
     src/render/sprite_batch.cpp
+    src/assets/obj_model.cpp
     src/render/gl/gl_backend.cpp
     src/ui/overlay.cpp
     src/devtools/mcp_protocol.cpp

@@ -234,6 +234,16 @@ glm::vec3 sampleGridLight(const GridMap& map, const GridLighting& lighting, cons
     return glm::min(total, glm::vec3(kMaxLight));
 }
 
+void bakeGridLighting(MeshData& mesh, const GridMap& map, const GridLighting& lighting, const glm::mat4& model) {
+    const glm::mat3 normalMatrix(model);
+    for (Vertex& v : mesh.vertices) {
+        const glm::vec3 pos = glm::vec3(model * glm::vec4(v.position, 1.0f));
+        glm::vec3 n = normalMatrix * v.normal;
+        if (glm::dot(n, n) > 0.0f) n = glm::normalize(n);
+        v.color = glm::vec4(sampleGridLight(map, lighting, pos, n), 1.0f);
+    }
+}
+
 GridMapMeshes buildGridMapMeshes(const GridMap& map, const GridLighting& lighting) {
     GridMapMeshes out;
     const QuadBuilder quad{map, lighting, lighting.lights.empty() ? 1 : std::max(1, lighting.subdivisions)};
