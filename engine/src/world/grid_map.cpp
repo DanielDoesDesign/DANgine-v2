@@ -5,6 +5,8 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <cmath>
+#include <deque>
 
 namespace dangine {
 
@@ -20,6 +22,47 @@ bool GridMap::isOpen(int col, int row) const {
     if (col >= static_cast<int>(r.size())) return false;
     const char t = r[static_cast<std::size_t>(col)];
     return t == '.' || t == 'S';
+}
+
+glm::ivec2 gridTileAt(const GridMap& map, const glm::vec3& p) {
+    return {static_cast<int>(std::floor(p.x / map.tileSize)), static_cast<int>(std::floor(p.z / map.tileSize))};
+}
+
+glm::vec3 gridTileCenter(const GridMap& map, glm::ivec2 t) {
+    return {(t.x + 0.5f) * map.tileSize, 0.0f, (t.y + 0.5f) * map.tileSize};
+}
+
+std::vector<glm::ivec2> findGridPath(const GridMap& map, glm::ivec2 from, glm::ivec2 to) {
+    if (!map.isOpen(from.x, from.y) || !map.isOpen(to.x, to.y)) return {};
+    const int w = map.width(), h = map.height();
+    std::vector<int> cameFrom(static_cast<std::size_t>(w * h), -1);
+    auto index = [w](glm::ivec2 t) { return t.y * w + t.x; };
+    std::deque<glm::ivec2> frontier{from};
+    cameFrom[static_cast<std::size_t>(index(from))] = index(from);
+    static constexpr glm::ivec2 kDirs[8] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
+    while (!frontier.empty()) {
+        const glm::ivec2 cur = frontier.front();
+        frontier.pop_front();
+        if (cur == to) break;
+        for (glm::ivec2 d : kDirs) {
+            const glm::ivec2 next = cur + d;
+            if (!map.isOpen(next.x, next.y)) continue;
+            if (d.x != 0 && d.y != 0 && (!map.isOpen(cur.x + d.x, cur.y) || !map.isOpen(cur.x, cur.y + d.y)))
+                continue; // diagonal would clip a wall corner
+            int& seen = cameFrom[static_cast<std::size_t>(index(next))];
+            if (seen != -1) continue;
+            seen = index(cur);
+            frontier.push_back(next);
+        }
+    }
+    if (cameFrom[static_cast<std::size_t>(index(to))] == -1) return {};
+    std::vector<glm::ivec2> path{to};
+    for (int i = index(to); i != index(from);) {
+        i = cameFrom[static_cast<std::size_t>(i)];
+        path.push_back({i % w, i / w});
+    }
+    std::reverse(path.begin(), path.end());
+    return path;
 }
 
 bool parseGridMap(const std::string& text, GridMap& out, std::string& error) {

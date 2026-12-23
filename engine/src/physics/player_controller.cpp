@@ -69,8 +69,16 @@ void PlayerController::step(const CollisionWorld& world, const PlayerInput& inpu
     }
 
     // Sweep down a little: only surfaces below the feet count (touching a wall mid-air does not).
-    onGround = velocity.y <= 0.0f && world.move(bounds(s), {0.0f, -kGroundProbe, 0.0f}).blocked[1];
-    if (onGround) velocity.y = 0.0f;
+    // When it hits, snap onto the surface so the player never hovers a few millimetres up.
+    onGround = false;
+    if (velocity.y <= 0.0f) {
+        const MoveResult probe = world.move(bounds(s), {0.0f, -kGroundProbe, 0.0f});
+        if (probe.blocked[1]) {
+            onGround = true;
+            position.y += probe.moved.y;
+            velocity.y = 0.0f;
+        }
+    }
 }
 
 } // namespace dangine

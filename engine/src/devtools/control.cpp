@@ -42,8 +42,9 @@ Change update(ControlState& c, double now, double timeoutSeconds) {
 }
 
 bool isMutatingTool(const std::string& toolName) {
-    static constexpr std::array<std::string_view, 6> kMutating = {
-        "console_exec", "cvar_set", "engine_pause", "engine_step", "control_acquire", "input_inject"};
+    static constexpr std::array<std::string_view, 7> kMutating = {
+        "console_exec", "cvar_set",     "engine_pause", "engine_step",
+        "control_acquire", "input_inject", "run_script"};
     for (std::string_view name : kMutating) {
         if (toolName == name) {
             return true;

@@ -1,0 +1,15 @@
+{
+  "name": "walk into a wall",
+  "steps": [
+    {"note": "spawn at (5, 13) facing north; the wall north of the corridor is at z = 2"},
+    {"exec": "respawn"},
+    {"step": 5},
+    {"expect": "pl_ground", "eq": 1},
+    {"hold": ["W"], "frames": 240},
+    {"step": 240},
+    {"expect": "pl_z", "near": 2.3, "tol": 0.01, "note": "stopped half a body width from the wall"},
+    {"expect": "pl_x", "near": 5.0, "tol": 0.01},
+    {"expect": "pl_speed", "lt": 0.01},
+    {"expect": "pl_ground", "eq": 1}
+  ]
+}

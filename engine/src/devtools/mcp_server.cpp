@@ -15,7 +15,7 @@
 namespace dangine::mcp {
 
 namespace {
-constexpr auto kToolTimeout = std::chrono::seconds(10);
+constexpr auto kToolTimeout = std::chrono::seconds(180); // scripts may run for a while
 
 // DNS-rebinding protection recommended by the MCP spec: only local origins.
 bool originAllowed(const httplib::Request& req) {
@@ -81,17 +81,21 @@ void Server::stop() {
     if (!running_) {
         return;
     }
+    {
+        // Fail queued calls first: their HTTP handlers are blocked waiting, and the server
+        // joins its worker threads on stop.
+        std::lock_guard lock(mutex_);
+        stopping_ = true;
+        for (auto& job : jobs_) {
+            job->result.set_value(Protocol::textResult("engine shutting down", true));
+        }
+        jobs_.clear();
+    }
     http_->stop();
     if (thread_.joinable()) {
         thread_.join();
     }
     running_ = false;
-    // Fail anything still queued so no HTTP handler waits forever.
-    std::lock_guard lock(mutex_);
-    for (auto& job : jobs_) {
-        job->result.set_value(Protocol::textResult("engine shutting down", true));
-    }
-    jobs_.clear();
 }
 
 json Server::enqueue(const std::string& name, const json& arguments) {
@@ -101,6 +105,9 @@ json Server::enqueue(const std::string& name, const json& arguments) {
     std::future<json> future = job->result.get_future();
     {
         std::lock_guard lock(mutex_);
+        if (stopping_) {
+            return Protocol::textResult("engine shutting down", true);
+        }
         jobs_.push_back(job);
     }
     if (future.wait_for(kToolTimeout) != std::future_status::ready) {
@@ -109,17 +116,23 @@ json Server::enqueue(const std::string& name, const json& arguments) {
     return future.get();
 }
 
-void Server::pump(const ToolInvoker& executor) {
+void Server::pump(const AsyncInvoker& executor) {
     std::deque<std::shared_ptr<Job>> batch;
     {
         std::lock_guard lock(mutex_);
         batch.swap(jobs_);
     }
     for (auto& job : batch) {
+        auto replied = std::make_shared<bool>(false);
+        Reply reply = [job, replied](json result) {
+            if (*replied) return;
+            *replied = true;
+            job->result.set_value(std::move(result));
+        };
         try {
-            job->result.set_value(executor(job->name, job->arguments));
+            executor(job->name, job->arguments, reply);
         } catch (const std::exception& e) {
-            job->result.set_value(Protocol::textResult(std::string("tool failed: ") + e.what(), true));
+            reply(Protocol::textResult(std::string("tool failed: ") + e.what(), true));
         }
     }
 }

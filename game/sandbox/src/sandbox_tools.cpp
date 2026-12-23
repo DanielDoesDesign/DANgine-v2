@@ -1,0 +1,188 @@
+// MCP tools for playing the sandbox: query the player, walk somewhere, look, jump,
+// and an ASCII top-down map that is far cheaper to read than a screenshot.
+#include "sandbox_tools.h"
+
+#include <glm/gtc/constants.hpp>
+#include <nlohmann/json.hpp>
+#include <cmath>
+#include <format>
+
+using nlohmann::json;
+
+namespace {
+
+json parseArgs(std::string_view text) {
+    json j = json::parse(text, nullptr, false);
+    return j.is_object() ? j : json::object();
+}
+
+dangine::ToolReply ok(const json& j) { return {j.dump(2), false}; }
+dangine::ToolReply err(std::string message) { return {std::move(message), true}; }
+
+json vec(const glm::vec3& v) {
+    auto r = [](float x) { return std::round(x * 1000.0f) / 1000.0f; };
+    return json::array({r(v.x), r(v.y), r(v.z)});
+}
+
+// Resolves {"x":..,"z":..} or {"tile":[c,r]} to a floor position.
+bool targetFromArgs(const json& a, const dangine::GridMap& map, glm::vec3& out, std::string& error) {
+    if (a.contains("tile") && a["tile"].is_array() && a["tile"].size() == 2) {
+        out = dangine::gridTileCenter(map, {a["tile"][0].get<int>(), a["tile"][1].get<int>()});
+        return true;
+    }
+    if (a.contains("x") && a.contains("z")) {
+        out = {a["x"].get<float>(), a.value("y", 0.0f), a["z"].get<float>()};
+        return true;
+    }
+    error = "give either \"x\" and \"z\" (world units) or \"tile\": [column, row]";
+    return false;
+}
+
+char headingGlyph(float yaw) {
+    // yaw 0 faces -Z (up on the map), 90 deg faces -X (left).
+    const int octant = static_cast<int>(std::lround(yaw / glm::half_pi<float>())) & 3;
+    static constexpr char kGlyphs[4] = {'^', '<', 'v', '>'};
+    return kGlyphs[octant];
+}
+
+json stateJson(const Player& p, const dangine::GridMap& map) {
+    const auto& b = p.body();
+    const glm::ivec2 tile = dangine::gridTileAt(map, b.position);
+    json goal = {{"status", Player::statusName(p.goalStatus())}};
+    if (p.goalStatus() != Player::GoalStatus::Idle) {
+        goal["target"] = vec(p.goalTarget());
+        goal["distance"] = std::round(p.goalDistance() * 1000.0f) / 1000.0f;
+        goal["waypoint"] = std::format("{}/{}", p.waypointIndex() + 1, p.waypoints().size());
+    }
+    return {
+        {"feet", vec(b.position)},
+        {"eye", vec(p.camera().position)},
+        {"velocity", vec(b.velocity)},
+        {"speed", std::round(std::hypot(b.velocity.x, b.velocity.z) * 1000.0f) / 1000.0f},
+        {"yaw_deg", std::round(glm::degrees(p.camera().yaw) * 10.0f) / 10.0f},
+        {"pitch_deg", std::round(glm::degrees(p.camera().pitch) * 10.0f) / 10.0f},
+        {"on_ground", b.onGround},
+        {"noclip", p.noclip()},
+        {"tile", {tile.x, tile.y}},
+        {"goal", goal},
+    };
+}
+
+} // namespace
+
+void registerSandboxTools(Player& player, const dangine::GridMap& map) {
+    using dangine::ToolSpec;
+    Player* p = &player;
+    const dangine::GridMap* m = &map;
+
+    dangine::addTool(ToolSpec{
+        "player_state",
+        "Player position (feet/eye), velocity, speed, view angles, ground contact, map tile and the "
+        "autopilot goal status. World: +X east, +Z south, yaw 0 faces north (-Z), 90 faces west.",
+        R"json({"type":"object","properties":{}})json", false,
+        [p, m](std::string_view) { return ok(stateJson(*p, *m)); }});
+
+    dangine::addTool(ToolSpec{
+        "player_goto",
+        "Walk the player to a position using real movement physics (grid path-finding + steering). "
+        "Returns immediately; the walk happens over the following game updates. Poll player_state, "
+        "or in run_script use {\"until\":{\"watch\":\"pl_goal_active\",\"eq\":0}}. Moving keys cancel it.",
+        R"json({"type":"object","properties":{
+            "x":{"type":"number"},"z":{"type":"number"},
+            "tile":{"type":"array","items":{"type":"integer"},"description":"[column, row] from map_view"},
+            "run":{"type":"boolean","description":"run instead of walk (default false)"}}})json",
+        true,
+        [p, m](std::string_view text) {
+            const json a = parseArgs(text);
+            glm::vec3 target;
+            std::string error;
+            if (!targetFromArgs(a, *m, target, error)) return err(error);
+            if (!p->goTo(target, a.value("run", false), error)) return err(error);
+            return ok({{"status", "moving"},
+                       {"target", vec(target)},
+                       {"waypoints", p->waypoints().size()},
+                       {"distance", std::round(p->goalDistance() * 1000.0f) / 1000.0f}});
+        }});
+
+    dangine::addTool(ToolSpec{
+        "player_look",
+        "Set the view: {\"yaw\": deg, \"pitch\": deg} or {\"at\": [x, y, z]}.",
+        R"json({"type":"object","properties":{"yaw":{"type":"number"},"pitch":{"type":"number"},
+            "at":{"type":"array","items":{"type":"number"}}}})json",
+        true,
+        [p](std::string_view text) {
+            const json a = parseArgs(text);
+            if (a.contains("at") && a["at"].size() == 3) {
+                p->lookAt({a["at"][0].get<float>(), a["at"][1].get<float>(), a["at"][2].get<float>()});
+            } else {
+                p->lookAngles(a.value("yaw", glm::degrees(p->camera().yaw)),
+                              a.value("pitch", glm::degrees(p->camera().pitch)));
+            }
+            return ok({{"yaw_deg", glm::degrees(p->camera().yaw)}, {"pitch_deg", glm::degrees(p->camera().pitch)}});
+        }});
+
+    dangine::addTool(ToolSpec{"player_jump", "Jump on the next game update (only works when on the ground).",
+                              R"json({"type":"object","properties":{}})json", true, [p](std::string_view) {
+                                  p->requestJump();
+                                  return ok({{"jump", "requested"}, {"on_ground", p->body().onGround}});
+                              }});
+
+    dangine::addTool(ToolSpec{"player_stop", "Cancel the current player_goto.", R"json({"type":"object","properties":{}})json",
+                              true, [p](std::string_view) {
+                                  p->stop();
+                                  return ok({{"goal", Player::statusName(p->goalStatus())}});
+                              }});
+
+    dangine::addTool(ToolSpec{
+        "player_teleport", "Place the player's feet at {\"x\",\"z\"[,\"y\"]} or {\"tile\": [c, r]}, velocity zeroed.",
+        R"json({"type":"object","properties":{"x":{"type":"number"},"y":{"type":"number"},"z":{"type":"number"},
+            "tile":{"type":"array","items":{"type":"integer"}}}})json",
+        true, [p, m](std::string_view text) {
+            glm::vec3 target;
+            std::string error;
+            if (!targetFromArgs(parseArgs(text), *m, target, error)) return err(error);
+            p->teleport(target);
+            return ok(stateJson(*p, *m));
+        }});
+
+    dangine::addTool(ToolSpec{"player_noclip", "Fly through walls on/off: {\"on\": true|false}.",
+                              R"json({"type":"object","properties":{"on":{"type":"boolean"}},"required":["on"]})json", true,
+                              [p](std::string_view text) {
+                                  p->setNoclip(parseArgs(text).value("on", false));
+                                  return ok({{"noclip", p->noclip()}});
+                              }});
+
+    dangine::addTool(ToolSpec{
+        "map_view",
+        "ASCII top-down map: # wall, . floor, player as ^ < v > (facing), X goto target, * path. "
+        "Row 0 is north (-Z); tile [c, r] spans x [c, c+1) and z [r, r+1) times tileSize.",
+        R"json({"type":"object","properties":{}})json", false, [p, m](std::string_view) {
+            std::vector<std::string> rows = m->rows;
+            for (auto& row : rows) {
+                row.resize(static_cast<std::size_t>(m->width()), ' ');
+                for (char& c : row) {
+                    if (c == 'S') c = '.';
+                }
+            }
+            auto plot = [&](glm::ivec2 t, char c) {
+                if (t.y >= 0 && t.y < m->height() && t.x >= 0 && t.x < m->width()) {
+                    rows[static_cast<std::size_t>(t.y)][static_cast<std::size_t>(t.x)] = c;
+                }
+            };
+            if (p->goalActive()) {
+                for (std::size_t i = p->waypointIndex(); i < p->waypoints().size(); ++i) {
+                    plot(dangine::gridTileAt(*m, p->waypoints()[i]), '*');
+                }
+                plot(dangine::gridTileAt(*m, p->goalTarget()), 'X');
+            }
+            plot(dangine::gridTileAt(*m, p->body().position), headingGlyph(p->camera().yaw));
+
+            std::string header = "    ";
+            for (int c = 0; c < m->width(); ++c) header += static_cast<char>('0' + c % 10);
+            std::string out = std::format("{} (tileSize {})\n{}\n", m->name, m->tileSize, header);
+            for (int r = 0; r < m->height(); ++r) {
+                out += std::format("{:3} {}\n", r, rows[static_cast<std::size_t>(r)]);
+            }
+            return dangine::ToolReply{out, false};
+        }});
+}

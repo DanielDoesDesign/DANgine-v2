@@ -10,6 +10,7 @@
 // x in [c, c+1) * tileSize and z in [r, r+1) * tileSize. Floor at y = 0.
 #include <dangine/renderer.h>
 
+#include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 #include <string>
 #include <vector>
@@ -33,6 +34,14 @@ struct GridMap {
 struct GridMapMeshes {
     MeshData walls, floor, ceiling;
 };
+
+// Tile containing a world position (may be outside the grid).
+glm::ivec2 gridTileAt(const GridMap& map, const glm::vec3& position);
+glm::vec3 gridTileCenter(const GridMap& map, glm::ivec2 tile); // at floor height
+
+// Shortest path over open tiles (8 directions, no cutting past wall corners), including
+// both ends. Empty if either end is not open or no path exists.
+std::vector<glm::ivec2> findGridPath(const GridMap& map, glm::ivec2 from, glm::ivec2 to);
 
 bool parseGridMap(const std::string& json, GridMap& out, std::string& error);
 bool loadGridMap(const std::string& relativePath, GridMap& out, std::string& error);

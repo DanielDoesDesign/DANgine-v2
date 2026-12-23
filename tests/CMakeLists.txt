@@ -17,3 +17,17 @@ target_link_libraries(dangine_tests PRIVATE DANgine::engine doctest::doctest nlo
 
 include(${doctest_DIR}/doctest.cmake)
 doctest_discover_tests(dangine_tests)
+
+# Scenario tests: each tests/scenarios/*.json runs in the real sandbox (window + GPU),
+# driving the player with injected input / autopilot and asserting on watched values.
+# The same files can be run live over MCP with run_script {"file": ...}.
+if(TARGET sandbox)
+    file(GLOB scenario_files CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/*.json)
+    foreach(scenario IN LISTS scenario_files)
+        get_filename_component(scenario_name ${scenario} NAME_WE)
+        add_test(NAME scenario.${scenario_name}
+                 COMMAND sandbox --no-mcp +r_vsync 0 --script ${scenario} --script-exit
+                 WORKING_DIRECTORY ${CMAKE_RUNTIME_OUTPUT_DIRECTORY})
+        set_tests_properties(scenario.${scenario_name} PROPERTIES LABELS "scenario" TIMEOUT 120)
+    endforeach()
+endif()

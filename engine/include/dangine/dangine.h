@@ -3,6 +3,7 @@
 #include <dangine/app.h>
 #include <dangine/console.h>
 #include <dangine/cvar.h>
+#include <dangine/devtools.h>
 #include <dangine/log.h>
 #include <dangine/player_controller.h>
 #include <dangine/camera.h>

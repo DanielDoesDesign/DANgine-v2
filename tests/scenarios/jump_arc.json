@@ -1,0 +1,17 @@
+{
+  "name": "jump arc and landing",
+  "steps": [
+    {"exec": "respawn"},
+    {"step": 5},
+    {"expect": "pl_ground", "eq": 1},
+    {"tool": "player_jump"},
+    {"step": 1},
+    {"expect": "pl_ground", "eq": 0},
+    {"step": 17, "record": ["pl_y", "pl_vy"], "every": 3},
+    {"note": "0.3 s after take-off: y = 6.5*0.3 - 10*0.09 = 1.05 (analytic)"},
+    {"expect": "pl_y", "near": 1.05, "tol": 0.05},
+    {"until": {"watch": "pl_ground", "eq": 1}, "max": 120},
+    {"expect": "pl_y", "near": 0.0, "tol": 0.001},
+    {"expect": "pl_vy", "eq": 0}
+  ]
+}

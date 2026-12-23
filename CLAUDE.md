@@ -7,6 +7,8 @@ simple graphics, but craftly made. Old school vibes.
 - `docs/BRIEF.md` — what this project is, its premise, theme, goals and constraints.
 - `docs/STACK.md` — the chosen technologies and why.
 - `docs/KICKOFF.md` — the first planning task to do.
+- `docs/DEVTOOLS.md` — how to drive and test the running engine over MCP (tools, scenarios).
+- `docs/milestones/` — what each milestone built and how it was verified.
 
 ## Stack at a glance
 

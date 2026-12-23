@@ -26,6 +26,8 @@ add_library(dangine STATIC
     src/devtools/mcp_server.cpp
     src/devtools/tools.cpp
     src/devtools/control.cpp
+    src/devtools/watch.cpp
+    src/devtools/script.cpp
     src/ui/control_indicator.cpp
 )
 add_library(DANgine::engine ALIAS dangine)

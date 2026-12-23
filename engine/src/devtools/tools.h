@@ -10,7 +10,10 @@
 namespace dangine {
 
 std::vector<mcp::ToolDef> engineToolDefinitions();
+// Updates the control state for a call (state-changing tools take control), then runs it.
 mcp::json executeEngineTool(EngineState& engine, const std::string& name, const mcp::json& args);
+void applyToolControl(EngineState& engine, const std::string& name, const mcp::json& args);
+mcp::json runEngineTool(EngineState& engine, const std::string& name, const mcp::json& args); // no control change
 
 // Logs a control hand-over and updates the window title. Call after any control:: change.
 void notifyControlChange(EngineState& engine, int change /* control::Change */);

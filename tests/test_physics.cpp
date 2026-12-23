@@ -137,3 +137,12 @@ TEST_CASE("grid map colliders enclose the open area") {
     simulate(p, w, in, 2.0f);
     CHECK(p.position.z - 0.3f == doctest::Approx(2.0f).epsilon(0.001)); // stopped by the north wall
 }
+
+TEST_CASE("player: snaps onto the floor instead of hovering inside the ground probe") {
+    CollisionWorld w = roomWithWall();
+    PlayerController p;
+    p.position = {0.0f, 0.005f, 0.0f}; // within the 2 cm ground probe
+    p.update(w, {}, 1.0f / 60.0f, {});
+    CHECK(p.onGround);
+    CHECK(p.position.y == 0.0f);
+}

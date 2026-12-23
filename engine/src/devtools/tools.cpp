@@ -1,6 +1,7 @@
 #include "devtools/tools.h"
 #include "devtools/control.h"
 #include "core/input_impl.h"
+#include "devtools/watch.h"
 
 #include <dangine/console.h>
 #include <dangine/cvar.h>
@@ -125,7 +126,7 @@ json captureFrame(EngineState& e, const json& args) {
 } // namespace
 
 std::vector<mcp::ToolDef> engineToolDefinitions() {
-    return {
+    std::vector<mcp::ToolDef> defs = {
         {"engine_status", "Live engine stats: fps, frame times, resolution, backend/API, pause state.", schema()},
         {"engine_log",
          "Recent engine log lines (oldest first).",
@@ -166,7 +167,33 @@ std::vector<mcp::ToolDef> engineToolDefinitions() {
          "Capture the low-res game frame as a PNG (nearest-upscaled), returned inline and saved to disk.",
          schema({{"scale", {{"type", "integer"}, {"description", "integer upscale 1-8 (default 2)"}}},
                  {"save", {{"type", "boolean"}, {"description", "also write to bin/captures (default true)"}}}})},
+        {"watch_get",
+         "Read live values the game exposes (e.g. pl_x, pl_vy, pl_ground). Omit names for all, with descriptions.",
+         schema({{"names", {{"type", "array"}, {"items", {{"type", "string"}}}}}})},
+        {"run_script",
+         "Run a test scenario in the live engine and return pass/fail, a log and recordings. Pass `steps` "
+         "inline or `file` (path to a scenario JSON). Steps (one key each, run in order):\n"
+         "  {\"exec\": \"console cmd\"}  {\"tool\": \"player_goto\", \"args\": {...}}\n"
+         "  {\"hold\": [\"W\"], \"frames\": 60, \"mouse\": [dx, dy]}   (input for the next N game updates)\n"
+         "  {\"step\": 60, \"record\": [\"pl_y\"], \"every\": 5}   (advance N fixed 1/60 s updates)\n"
+         "  {\"until\": {\"watch\": \"pl_ground\", \"eq\": 1}, \"max\": 300}   (step until true; fails on max)\n"
+         "  {\"expect\": \"pl_z\", \"near\": 2.3, \"tol\": 0.01}   ops: eq near(tol) lt le gt ge\n"
+         "  {\"capture\": \"label\"}  {\"note\": \"text\"}\n"
+         "Values are watches, falling back to cvars. The engine is paused while the script runs and "
+         "restored afterwards.",
+         schema({{"steps", {{"type", "array"}, {"items", {{"type", "object"}}}}},
+                 {"file", {{"type", "string"}}},
+                 {"name", {{"type", "string"}}}})},
     };
+    for (const ToolSpec& t : gametools::all()) {
+        json inputSchema = json::parse(t.inputSchemaJson, nullptr, false);
+        if (inputSchema.is_discarded() || !inputSchema.is_object()) {
+            log::error("game tool '{}' has an invalid input schema; using an empty one", t.name);
+            inputSchema = schema();
+        }
+        defs.push_back({t.name, t.description, inputSchema});
+    }
+    return defs;
 }
 
 void notifyControlChange(EngineState& e, int changeValue) {
@@ -183,7 +210,49 @@ void notifyControlChange(EngineState& e, int changeValue) {
     }
 }
 
+void applyToolControl(EngineState& e, const std::string& name, const json& args) {
+    const ToolSpec* game = gametools::find(name);
+    const bool changesState = game ? game->changesState : control::isMutatingTool(name);
+    if (name == "control_release" || !changesState) {
+        control::observe(e.control, e.realTime);
+        return;
+    }
+    std::string reason = name == "control_acquire" ? args.value("reason", "driving the engine")
+                       : name == "console_exec"    ? "console: " + args.value("command", "")
+                       : name == "cvar_set"        ? "set " + args.value("name", "")
+                       : name == "run_script"      ? "script " + args.value("name", args.value("file", "(inline)"))
+                                                   : name;
+    notifyControlChange(e, static_cast<int>(control::acquire(e.control, e.realTime, reason)));
+}
+
 json executeEngineTool(EngineState& e, const std::string& name, const json& args) {
+    applyToolControl(e, name, args);
+    return runEngineTool(e, name, args);
+}
+
+json runEngineTool(EngineState& e, const std::string& name, const json& args) {
+    if (const ToolSpec* game = gametools::find(name)) {
+        ToolReply reply = game->handler(args.dump());
+        return Protocol::textResult(reply.text, reply.isError);
+    }
+    if (name == "watch_get") {
+        json out = json::object();
+        if (args.contains("names") && args["names"].is_array() && !args["names"].empty()) {
+            for (const auto& n : args["names"]) {
+                const std::string key = n.get<std::string>();
+                auto v = watches::read(key);
+                out[key] = v ? json(*v) : json(nullptr);
+            }
+        } else {
+            for (const auto& [n, desc, value] : watches::list()) {
+                out[n] = {{"value", value}, {"description", desc}};
+            }
+        }
+        return Protocol::textResult(out.dump(2));
+    }
+    if (name == "run_script") {
+        return Protocol::textResult("run_script cannot be nested inside a script", true);
+    }
     if (name == "control_release") {
         control::observe(e.control, e.realTime);
         const auto change = control::release(e.control, e.realTime, "released by Claude");
@@ -191,19 +260,8 @@ json executeEngineTool(EngineState& e, const std::string& name, const json& args
         return Protocol::textResult(change == control::Change::Released ? "control released"
                                                                          : "was not in control");
     }
-    if (control::isMutatingTool(name)) {
-        std::string reason = name == "control_acquire" ? args.value("reason", "driving the engine")
-                           : name == "console_exec"    ? "console: " + args.value("command", "")
-                           : name == "cvar_set"        ? "set " + args.value("name", "")
-                                                       : name;
-        const auto change = control::acquire(e.control, e.realTime, reason);
-        notifyControlChange(e, static_cast<int>(change));
-        if (name == "control_acquire") {
-            return Protocol::textResult(change == control::Change::Acquired ? "control acquired"
-                                                                             : "already in control");
-        }
-    } else {
-        control::observe(e.control, e.realTime);
+    if (name == "control_acquire") {
+        return Protocol::textResult("control held: " + e.control.reason);
     }
     if (name == "engine_status") {
         json s = statusJson(e);

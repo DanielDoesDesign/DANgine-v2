@@ -70,3 +70,26 @@ TEST_CASE("grid map: wall normals point into the open tile and winding is CCW fr
         CHECK(glm::dot(n, toCentre) > 0.0f);
     }
 }
+
+TEST_CASE("grid map: path finding around walls, no corner cutting") {
+    GridMap m = parse(R"({"grid":[
+        "#####",
+        "#S#.#",
+        "#..##",
+        "#...#",
+        "#####"]})");
+    auto path = findGridPath(m, {1, 1}, {3, 3});
+    REQUIRE_FALSE(path.empty());
+    CHECK(path.front() == glm::ivec2(1, 1));
+    CHECK(path.back() == glm::ivec2(3, 3));
+    CHECK(path.size() == 4); // (1,1) (1,2) (2,3) (3,3): the diagonal step has both sides open
+    for (std::size_t i = 1; i < path.size(); ++i) {
+        const glm::ivec2 d = path[i] - path[i - 1];
+        CHECK(std::abs(d.x) <= 1);
+        CHECK(std::abs(d.y) <= 1);
+        CHECK(m.isOpen(path[i].x, path[i].y));
+    }
+    CHECK(findGridPath(m, {1, 1}, {3, 1}).empty()); // (3,1) is walled off
+    CHECK(findGridPath(m, {1, 1}, {0, 0}).empty()); // target is a wall
+    CHECK(gridTileAt(m, {3.9f, 0.0f, 2.1f}) == glm::ivec2(1, 1));
+}

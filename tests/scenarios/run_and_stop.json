@@ -1,0 +1,16 @@
+{
+  "name": "run speed and friction stop",
+  "steps": [
+    {"exec": "respawn; cam_look -90 0"},
+    {"step": 5},
+    {"hold": ["W", "Left Shift"], "frames": 30},
+    {"step": 30},
+    {"note": "run speed = walkSpeed 4.5 x runMultiplier 1.7"},
+    {"expect": "pl_speed", "near": 7.65, "tol": 0.1},
+    {"expect": "pl_ground", "eq": 1},
+    {"step": 90},
+    {"expect": "pl_speed", "lt": 0.01},
+    {"expect": "pl_x", "lt": 13.7, "note": "stopped before the east wall"},
+    {"expect": "pl_y", "eq": 0, "note": "standing exactly on the floor"}
+  ]
+}

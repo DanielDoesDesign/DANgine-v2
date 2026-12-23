@@ -1,0 +1,18 @@
+{
+  "name": "autopilot walks across the map",
+  "steps": [
+    {"exec": "respawn"},
+    {"step": 5},
+    {"tool": "player_goto", "args": {"tile": [13, 10], "run": true}},
+    {"until": {"watch": "pl_goal_active", "eq": 0}, "max": 1200, "record": ["pl_x", "pl_z"], "every": 30},
+    {"expect": "pl_goal_arrived", "eq": 1},
+    {"expect": "pl_x", "near": 27.0, "tol": 0.2},
+    {"expect": "pl_z", "near": 21.0, "tol": 0.2},
+    {"note": "no overshoot: still on target after the player has fully settled"},
+    {"step": 60},
+    {"expect": "pl_x", "near": 27.0, "tol": 0.2},
+    {"expect": "pl_z", "near": 21.0, "tol": 0.2},
+    {"expect": "pl_speed", "lt": 0.01},
+    {"capture": "arrived"}
+  ]
+}

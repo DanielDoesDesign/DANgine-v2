@@ -1,0 +1,45 @@
+# Devtools: driving and testing the engine over MCP
+
+The engine runs an MCP server on `http://127.0.0.1:7777/mcp` (see `.mcp.json`; disable with
+`--no-mcp`). From a shell, `python tools/mcp.py <tool> '<json args>'` calls any tool.
+While Claude drives the engine, the window shows an amber **CLAUDE IN CONTROL** banner;
+F2 takes control back.
+
+## Engine tools
+| Tool | Use |
+|---|---|
+| `engine_status`, `engine_log` | fps, frame times, draw stats, control state; recent log lines |
+| `console_exec`, `cvar_get`, `cvar_set` | console commands and settings |
+| `engine_pause`, `engine_step` | freeze the game; advance exact fixed 1/60 s updates |
+| `input_inject` | hold keys (SDL names: `W`, `Space`, `Left Shift`) / mouse delta for N game updates |
+| `capture_frame` | the low-res frame as a PNG |
+| `watch_get` | live values published by the game (`dangine::watch`) |
+| `run_script` | run a scenario (inline `steps` or `file`) and get pass/fail, log, recordings |
+| `control_acquire`, `control_release` | explicit control hand-over |
+
+Games add their own tools with `dangine::addTool` (see `engine/include/dangine/devtools.h`).
+
+## Sandbox tools (playing the game)
+`player_state`, `player_goto` (grid path-finding + real movement physics), `player_look`,
+`player_jump`, `player_stop`, `player_teleport`, `player_noclip`, and `map_view` (ASCII map:
+cheapest way to see where the player is). Watches: `pl_x/y/z`, `pl_vx/vy/vz`, `pl_speed`,
+`pl_ground`, `pl_yaw`, `pl_pitch`, `pl_noclip`, `pl_goal_active`, `pl_goal_arrived`, `pl_goal_dist`.
+
+## Scenario tests
+`tests/scenarios/*.json` are run by `ctest` (label `scenario`) in the real sandbox and can be
+run live with `run_script {"file": ...}`. Steps, one key each:
+
+```
+{"exec": "respawn"}                                  console command
+{"tool": "player_goto", "args": {"tile": [13, 10]}}  any MCP tool (tool errors fail the script)
+{"hold": ["W"], "frames": 60, "mouse": [dx, dy]}     input for the next N game updates
+{"step": 60, "record": ["pl_y"], "every": 5}         advance N fixed updates, optionally sampling
+{"until": {"watch": "pl_ground", "eq": 1}, "max": 300}  step until true (fails at max)
+{"expect": "pl_z", "near": 2.3, "tol": 0.01}         ops: eq near lt le gt ge
+{"capture": "label"}   {"note": "text"}
+```
+Scripts pause the game and advance it only through fixed steps, so results are deterministic.
+Command line: `sandbox --script file.json --script-exit` (exit code 0 = pass).
+
+**Rule of thumb:** every new gameplay feature gets watches for its state and at least one
+scenario; verify it live over MCP before merging.

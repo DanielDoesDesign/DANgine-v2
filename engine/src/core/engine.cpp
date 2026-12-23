@@ -3,6 +3,7 @@
 #include "core/input_impl.h"
 #include "devtools/control.h"
 #include "devtools/mcp_server.h"
+#include "devtools/script.h"
 #include "devtools/tools.h"
 #include "ui/control_indicator.h"
 #include "ui/overlay.h"
@@ -18,6 +19,7 @@
 #include <imgui.h>
 #include <imgui_impl_sdl3.h>
 
+#include <cstdio>
 #include <format>
 #include <string>
 #include <utility>
@@ -101,13 +103,24 @@ void registerEngineCommands(EngineState& e) {
     });
 }
 
-// --no-mcp, +cvar value. Returns "+cvar value" pairs for cvars not yet known.
-std::vector<std::pair<std::string, std::string>> parseCommandLine(int argc, char** argv) {
-    std::vector<std::pair<std::string, std::string>> deferred;
+struct CommandLine {
+    std::vector<std::pair<std::string, std::string>> deferredCvars; // "+cvar value" for cvars not yet known
+    std::string scriptPath;                                          // --script <file>
+    bool scriptExit = false;                                         // --script-exit
+};
+
+// --no-mcp, --script <file>, --script-exit, +cvar value.
+CommandLine parseCommandLine(int argc, char** argv) {
+    CommandLine cl;
+    auto& deferred = cl.deferredCvars;
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
         if (arg == "--no-mcp") {
             cvars().set("mcp_enable", "0");
+        } else if (arg == "--script" && i + 1 < argc) {
+            cl.scriptPath = argv[++i];
+        } else if (arg == "--script-exit") {
+            cl.scriptExit = true;
         } else if (arg.size() > 1 && arg[0] == '+' && i + 1 < argc) {
             std::string name = arg.substr(1);
             std::string value = argv[++i];
@@ -118,7 +131,7 @@ std::vector<std::pair<std::string, std::string>> parseCommandLine(int argc, char
             log::warn("ignoring unknown argument: {}", arg);
         }
     }
-    return deferred;
+    return cl;
 }
 
 void applyRetroImGuiStyle() {
@@ -139,7 +152,8 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
     e.baseTitle = config.title;
     EngineCVars cv = registerEngineCVars();
     registerEngineCommands(e);
-    auto deferredArgs = parseCommandLine(argc, argv);
+    const CommandLine cmdLine = parseCommandLine(argc, argv);
+    int exitCode = 0;
 
     log::info("DANgine 0.1.0 starting ({})", config.title);
     SDL_SetMainReady();
@@ -183,7 +197,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         log::error("App::onInit failed");
         e.quit = true;
     }
-    for (const auto& [name, value] : deferredArgs) { // game cvars now exist
+    for (const auto& [name, value] : cmdLine.deferredCvars) { // game cvars now exist
         if (cvars().set(name, value) == CVarRegistry::SetResult::Unknown) {
             log::warn("unknown cvar on command line: +{}", name);
         }
@@ -194,9 +208,37 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         e.mcpPort = cv.mcpPort->asInt();
         e.mcpRunning = mcpServer.start(e.mcpPort, engineToolDefinitions());
     }
-    const mcp::ToolInvoker executor = [&e](const std::string& name, const mcp::json& args) {
-        return executeEngineTool(e, name, args);
+    ScriptRunner scripts;
+    const mcp::Server::AsyncInvoker executor = [&](const std::string& name, const mcp::json& args,
+                                                   mcp::Server::Reply reply) {
+        applyToolControl(e, name, args);
+        if (name != "run_script") {
+            reply(runEngineTool(e, name, args));
+            return;
+        }
+        std::string error;
+        if (!scripts.start(e, args, [reply](const mcp::json& result) {
+                reply(mcp::Protocol::textResult(result.dump(2), !result.value("passed", false)));
+            }, error)) {
+            reply(mcp::Protocol::textResult(error, true));
+        }
     };
+
+    if (!cmdLine.scriptPath.empty()) {
+        std::string error;
+        const bool exitAfter = cmdLine.scriptExit;
+        auto onDone = [&e, &exitCode, exitAfter](const mcp::json& result) {
+            const bool passed = result.value("passed", false);
+            std::printf("%s\n", result.dump(2).c_str());
+            exitCode = passed ? 0 : 1;
+            if (exitAfter) e.quit = true;
+        };
+        if (!scripts.start(e, {{"file", cmdLine.scriptPath}}, onDone, error)) {
+            log::error("--script: {}", error);
+            exitCode = 2;
+            if (exitAfter) e.quit = true;
+        }
+    }
 
     const std::uint64_t freq = SDL_GetPerformanceFrequency();
     std::uint64_t last = SDL_GetPerformanceCounter();
@@ -236,6 +278,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         if (e.mcpRunning) {
             mcpServer.pump(executor); // tool calls run here, between frames
         }
+        scripts.update(e); // may pause the game and schedule fixed steps
         notifyControlChange(e, static_cast<int>(control::update(e.control, e.realTime,
                                                                  cv.controlTimeout->asFloat())));
         if (cv.vsync->modificationCount != vsyncMod) {
@@ -254,6 +297,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
             e.gameTime += dt;
             app.onUpdate(dt);
             in.afterUpdate();
+            scripts.afterUpdate(e);
         }
 
         e.renderer->beginFrame(cv.width->asInt(), cv.height->asInt());
@@ -277,6 +321,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
 
     log::info("shutting down");
     in.setMouseCaptured(false);
+    scripts.abort("engine shutting down");
     mcpServer.stop();
     app.onShutdown();
     e.renderer->imguiShutdown();
@@ -285,7 +330,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
     e.renderer->shutdown();
     SDL_DestroyWindow(e.window);
     SDL_Quit();
-    return 0;
+    return exitCode;
 }
 
 } // namespace dangine
