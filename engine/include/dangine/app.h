@@ -20,14 +20,14 @@ struct FrameContext {
 class App {
 public:
     virtual ~App() = default;
-    virtual bool onInit() { return true; }
+    // Load resources here; the renderer is ready.
+    virtual bool onInit(Renderer& /*renderer*/) { return true; }
     virtual void onUpdate(float /*dt*/) {}
     virtual void onRender(FrameContext& frame) = 0;
     virtual void onShutdown() {}
 };
 
 // Runs the engine until quit. Command line:
-//   --backend gl|sdlgpu   choose renderer (same as +r_backend)
 //   --no-mcp              disable the MCP dev server
 //   +name value           set any cvar, e.g. +r_width 160
 int run(App& app, const AppConfig& config, int argc, char** argv);

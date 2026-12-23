@@ -1,0 +1,31 @@
+#pragma once
+// Keyboard / mouse state for games. Key values match USB HID usage codes (= SDL scancodes),
+// so they map 1:1 without exposing SDL types.
+#include <glm/vec2.hpp>
+#include <cstdint>
+
+namespace dangine {
+
+enum class Key : std::uint16_t {
+    A = 4, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S, T, U, V, W, X, Y, Z,
+    Num1 = 30, Num2, Num3, Num4, Num5, Num6, Num7, Num8, Num9, Num0,
+    Return = 40, Escape = 41, Backspace = 42, Tab = 43, Space = 44,
+    Grave = 53,
+    F1 = 58, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12,
+    Right = 79, Left = 80, Down = 81, Up = 82,
+    LCtrl = 224, LShift = 225, LAlt = 226, RCtrl = 228, RShift = 229, RAlt = 230,
+};
+
+class Input {
+public:
+    virtual ~Input() = default;
+    virtual bool down(Key key) const = 0;    // held this frame
+    virtual bool pressed(Key key) const = 0; // went down this frame
+    virtual glm::vec2 mouseDelta() const = 0; // pixels moved this frame (while captured)
+    virtual bool mouseCaptured() const = 0;
+    virtual void setMouseCaptured(bool captured) = 0;
+};
+
+Input& input(); // engine-owned, valid while dangine::run() is running
+
+} // namespace dangine

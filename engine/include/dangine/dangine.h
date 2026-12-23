@@ -4,4 +4,7 @@
 #include <dangine/console.h>
 #include <dangine/cvar.h>
 #include <dangine/log.h>
+#include <dangine/camera.h>
+#include <dangine/grid_map.h>
+#include <dangine/input.h>
 #include <dangine/renderer.h>

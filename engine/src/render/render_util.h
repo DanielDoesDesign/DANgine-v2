@@ -16,3 +16,23 @@ Viewport computeLetterbox(int targetW, int targetH, int windowW, int windowH, bo
 std::string readAssetFile(const std::string& relativePath, bool* ok = nullptr);
 
 } // namespace dangine
+
+#include <dangine/camera.h>
+#include <glm/mat4x4.hpp>
+
+namespace dangine {
+
+// Right-handed perspective with 0..1 clip depth (the GL renderer sets glClipControl to match).
+glm::mat4 cameraProjection(const Camera& camera, float aspect);
+
+// Uniform blocks (std140 layouts, must match world.vert / world.frag).
+struct alignas(16) WorldVertexUniforms {
+    glm::mat4 viewProj;
+    glm::mat4 model;
+};
+struct alignas(16) WorldFragmentUniforms {
+    float fogColor[4];  // rgb, unused
+    float fogParams[4]; // start, end, lightLevels, unused
+};
+
+} // namespace dangine

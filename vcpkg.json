@@ -3,14 +3,13 @@
   "version": "0.1.0",
   "builtin-baseline": "5e7b2816be2a4e2046bab384277689402e32f2c9",
   "dependencies": [
-    { "name": "sdl3", "features": ["vulkan"] },
-    { "name": "imgui", "features": ["sdl3-binding", "opengl3-binding", "sdlgpu3-binding"] },
+    "sdl3",
+    { "name": "imgui", "features": ["sdl3-binding", "opengl3-binding"] },
     "glm",
     { "name": "glad", "features": ["gl-api-46"] },
     "stb",
     "nlohmann-json",
     { "name": "cpp-httplib", "default-features": false },
-    "doctest",
-    { "name": "glslang", "host": true, "features": ["tools"] }
+    "doctest"
   ]
 }

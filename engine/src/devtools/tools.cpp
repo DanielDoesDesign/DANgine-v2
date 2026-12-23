@@ -65,11 +65,12 @@ json statusJson(const EngineState& e) {
         {"real_time_s", e.realTime},
         {"game_time_s", e.gameTime},
         {"paused", e.paused},
-        {"backend", e.renderer->backendName()},
         {"api", e.renderer->apiInfo()},
         {"target_resolution", std::format("{}x{}", e.renderer->targetWidth(), e.renderer->targetHeight())},
         {"window_resolution", std::format("{}x{}", ww, wh)},
         {"control", e.control.controlled ? "claude" : "human"},
+        {"draw_calls", e.renderer->lastFrameStats().drawCalls},
+        {"triangles", e.renderer->lastFrameStats().triangles},
     };
 }
 

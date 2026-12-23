@@ -1,8 +1,9 @@
+#version 460 core
 // Diagnostic pattern: scrolling palette bands, checker, moving disc, 1px white border.
-LOC(0) in vec2 vUV;
-LOC(0) out vec4 oColor;
+layout(location = 0) in vec2 vUV;
+layout(location = 0) out vec4 oColor;
 
-UBO(3, 0) uniform Params {
+layout(std140, binding = 0) uniform Params {
     vec4 uTimeRes; // x = time, y = width, z = height
 };
 

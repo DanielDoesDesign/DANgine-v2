@@ -40,3 +40,13 @@ std::string readAssetFile(const std::string& relativePath, bool* ok) {
 }
 
 } // namespace dangine
+
+#include <glm/gtc/matrix_transform.hpp>
+
+namespace dangine {
+
+glm::mat4 cameraProjection(const Camera& camera, float aspect) {
+    return glm::perspectiveRH_ZO(camera.fovY, aspect, camera.nearPlane, camera.farPlane);
+}
+
+} // namespace dangine

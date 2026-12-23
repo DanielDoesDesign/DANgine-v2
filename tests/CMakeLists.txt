@@ -6,6 +6,7 @@ add_executable(dangine_tests
     test_render_util.cpp
     test_mcp.cpp
     test_control.cpp
+    test_grid_map.cpp
 )
 # Tests may reach into engine internals (src/) for pure-logic units.
 target_include_directories(dangine_tests PRIVATE ${PROJECT_SOURCE_DIR}/engine/src)

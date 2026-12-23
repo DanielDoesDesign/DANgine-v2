@@ -1,5 +1,6 @@
 #pragma once
-// Internal backend interface: the public Renderer plus frame/window/ImGui plumbing.
+// Engine-side renderer interface: the public Renderer plus frame/window/ImGui plumbing.
+// One implementation (OpenGL 4.6); the interface keeps GL types out of the rest of the engine.
 #include <dangine/renderer.h>
 
 #include <SDL3/SDL_video.h>
@@ -20,7 +21,7 @@ struct CapturedImage {
 
 class RenderBackend : public Renderer {
 public:
-    virtual SDL_WindowFlags windowFlags() const = 0;
+    // Creates the GL context on `window` (which must have SDL_WINDOW_OPENGL).
     virtual bool init(SDL_Window* window) = 0;
     virtual void shutdown() = 0;
 
@@ -38,7 +39,6 @@ public:
     virtual bool capture(CapturedImage& out) = 0;
 };
 
-std::unique_ptr<RenderBackend> createGLBackend();
-std::unique_ptr<RenderBackend> createSDLGPUBackend();
+std::unique_ptr<RenderBackend> createGLRenderer();
 
 } // namespace dangine

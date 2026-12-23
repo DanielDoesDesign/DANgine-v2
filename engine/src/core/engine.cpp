@@ -1,5 +1,6 @@
 // Engine entry point and main loop.
 #include "core/engine_state.h"
+#include "core/input_impl.h"
 #include "devtools/control.h"
 #include "devtools/mcp_server.h"
 #include "devtools/tools.h"
@@ -26,7 +27,6 @@ namespace dangine {
 namespace {
 
 struct EngineCVars {
-    CVar* backend;
     CVar* width;
     CVar* height;
     CVar* vsync;
@@ -40,7 +40,6 @@ struct EngineCVars {
 EngineCVars registerEngineCVars() {
     CVarRegistry& r = cvars();
     return {
-        r.add("r_backend", "gl", "renderer backend: gl | sdlgpu", CVAR_LATCHED),
         r.add("r_width", "320", "internal (low-res) render width"),
         r.add("r_height", "200", "internal (low-res) render height"),
         r.add("r_vsync", "1", "wait for vertical sync"),
@@ -102,14 +101,12 @@ void registerEngineCommands(EngineState& e) {
     });
 }
 
-// --backend X, --no-mcp, +cvar value. Returns "+cvar value" pairs for cvars not yet known.
+// --no-mcp, +cvar value. Returns "+cvar value" pairs for cvars not yet known.
 std::vector<std::pair<std::string, std::string>> parseCommandLine(int argc, char** argv) {
     std::vector<std::pair<std::string, std::string>> deferred;
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
-        if (arg == "--backend" && i + 1 < argc) {
-            cvars().set("r_backend", argv[++i]);
-        } else if (arg == "--no-mcp") {
+        if (arg == "--no-mcp") {
             cvars().set("mcp_enable", "0");
         } else if (arg.size() > 1 && arg[0] == '+' && i + 1 < argc) {
             std::string name = arg.substr(1);
@@ -153,32 +150,24 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
     log::info("SDL {}.{}.{}", SDL_VERSIONNUM_MAJOR(SDL_GetVersion()), SDL_VERSIONNUM_MINOR(SDL_GetVersion()),
               SDL_VERSIONNUM_MICRO(SDL_GetVersion()));
 
-    const std::string backendName = cv.backend->value;
-    if (backendName == "sdlgpu") {
-        e.renderer = createSDLGPUBackend();
-    } else {
-        if (backendName != "gl") {
-            log::warn("unknown r_backend '{}', using gl", backendName);
-        }
-        e.renderer = createGLBackend();
-    }
-
+    e.renderer = createGLRenderer();
     e.window = SDL_CreateWindow(config.title.c_str(), config.windowWidth, config.windowHeight,
-                                e.renderer->windowFlags() | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+                                SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
     if (!e.window) {
         log::error("SDL_CreateWindow failed: {}", SDL_GetError());
         SDL_Quit();
         return 1;
     }
     if (!e.renderer->init(e.window)) {
-        log::error("renderer '{}' failed to initialise (try --backend {})", backendName,
-                   backendName == "sdlgpu" ? "gl" : "sdlgpu");
+        log::error("renderer failed to initialise (OpenGL 4.6 core required)");
         e.renderer->shutdown();
         SDL_DestroyWindow(e.window);
         SDL_Quit();
         return 1;
     }
     e.renderer->setVsync(cv.vsync->asBool());
+    InputImpl& in = inputImpl();
+    in.attach(e.window);
     std::uint64_t vsyncMod = cv.vsync->modificationCount;
 
     IMGUI_CHECKVERSION();
@@ -190,7 +179,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         return 1;
     }
 
-    if (!app.onInit()) {
+    if (!app.onInit(*e.renderer)) {
         log::error("App::onInit failed");
         e.quit = true;
     }
@@ -216,14 +205,23 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         const double realDt = static_cast<double>(now - last) / static_cast<double>(freq);
         last = now;
 
+        in.beginFrame();
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
             ImGui_ImplSDL3_ProcessEvent(&event);
+            in.handleEvent(event);
             if (event.type == SDL_EVENT_QUIT) {
                 e.quit = true;
+            } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && !in.mouseCaptured() &&
+                       !ImGui::GetIO().WantCaptureMouse) {
+                in.setMouseCaptured(true); // click into the game to look around
             } else if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
                 if (event.key.key == SDLK_ESCAPE) {
-                    e.quit = true;
+                    if (in.mouseCaptured()) {
+                        in.setMouseCaptured(false); // first Esc frees the mouse
+                    } else {
+                        e.quit = true;
+                    }
                 } else if (event.key.key == SDLK_F1) {
                     cvars().set("dev_overlay", cv.overlay->asBool() ? "0" : "1");
                 } else if (event.key.key == SDLK_F2) {
@@ -232,6 +230,8 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
                 }
             }
         }
+
+        in.endEvents(ImGui::GetIO().WantCaptureKeyboard && !in.mouseCaptured());
 
         if (e.mcpRunning) {
             mcpServer.pump(executor); // tool calls run here, between frames
@@ -275,6 +275,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
     }
 
     log::info("shutting down");
+    in.setMouseCaptured(false);
     mcpServer.stop();
     app.onShutdown();
     e.renderer->imguiShutdown();

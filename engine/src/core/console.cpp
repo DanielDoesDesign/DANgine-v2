@@ -60,7 +60,11 @@ std::string Console::exec(std::string_view line) {
         }
         const std::string& name = args[0];
         if (auto it = commands_.find(name); it != commands_.end()) {
-            it->second.fn(args, out);
+            try {
+                it->second.fn(args, out);
+            } catch (const std::exception& e) {
+                out += std::format("{}: error: {}\n", name, e.what());
+            }
             continue;
         }
         if (CVar* var = cvars().find(name)) {

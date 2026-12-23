@@ -30,7 +30,9 @@ void drawDebugOverlay(EngineState& e) {
     ImGui::PlotLines("##frametimes", ordered.data(), static_cast<int>(e.stats.count), 0, "frame ms", 0.0f,
                      33.0f, ImVec2(260, 40));
 
-    ImGui::Text("Target %dx%d", e.renderer->targetWidth(), e.renderer->targetHeight());
+    const RenderStats rs = e.renderer->lastFrameStats();
+    ImGui::Text("Target %dx%d   %u draws  %u tris", e.renderer->targetWidth(), e.renderer->targetHeight(),
+                rs.drawCalls, rs.triangles);
     ImGui::Text("Game time %.2fs %s", e.gameTime, e.paused ? "[PAUSED]" : "");
     if (e.mcpRunning) {
         ImGui::Text("MCP http://127.0.0.1:%d/mcp", e.mcpPort);
@@ -53,7 +55,7 @@ void drawDebugOverlay(EngineState& e) {
         e.paused = true;
         ++e.stepFrames;
     }
-    ImGui::TextDisabled("F1 overlay  F2 take control  Esc quit");
+    ImGui::TextDisabled("Click: mouse look  F1 overlay  F2 take control  Esc free mouse/quit");
     ImGui::End();
 }
 

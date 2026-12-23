@@ -1,5 +1,7 @@
-// OpenGL backend: requests the highest core context available (4.6 down to 3.3).
-// Shaders are written against GLSL 330 core so every context in that range works.
+// OpenGL 4.6 core renderer. Uses direct state access (DSA) throughout and
+// glClipControl(LOWER_LEFT, ZERO_TO_ONE) for better depth precision.
+// Requires 4.6: no fallback paths until a target machine actually needs one.
+#include "render/handle_pool.h"
 #include "render/render_backend.h"
 #include "render/render_util.h"
 
@@ -13,10 +15,16 @@
 #include <imgui_impl_sdl3.h>
 
 #include <algorithm>
+#include <cstddef>
 #include <format>
 
 namespace dangine {
 namespace {
+
+// Uniform buffer binding points (must match `binding =` in the shaders).
+constexpr GLuint kBindingParams = 0;
+constexpr GLuint kBindingWorldVS = 1;
+constexpr GLuint kBindingWorldFS = 2;
 
 void APIENTRY glDebugCallback(GLenum /*source*/, GLenum type, GLuint id, GLenum severity, GLsizei /*length*/,
                               const GLchar* message, const void* /*user*/) {
@@ -47,19 +55,17 @@ GLuint compileStage(GLenum stage, const std::string& source, const std::string& 
     return shader;
 }
 
-// Loads shaders/<vert> + shaders/<frag>, prepends the GL prefix, links a program.
+// Loads shaders/<vert> + shaders/<frag> from next to the executable and links them.
 GLuint loadProgram(const std::string& vertName, const std::string& fragName) {
-    bool okPrefix = false, okVert = false, okFrag = false;
-    const std::string prefix = readAssetFile("shaders/prefix_gl.glsl", &okPrefix);
+    bool okVert = false, okFrag = false;
     const std::string vert = readAssetFile("shaders/" + vertName, &okVert);
     const std::string frag = readAssetFile("shaders/" + fragName, &okFrag);
-    if (!okPrefix || !okVert || !okFrag) {
+    if (!okVert || !okFrag) {
         log::error("GL: missing shader files ({}, {}) next to the executable", vertName, fragName);
         return 0;
     }
-    const std::string header = prefix + "\n#line 1\n";
-    GLuint vs = compileStage(GL_VERTEX_SHADER, header + vert, vertName);
-    GLuint fs = compileStage(GL_FRAGMENT_SHADER, header + frag, fragName);
+    GLuint vs = compileStage(GL_VERTEX_SHADER, vert, vertName);
+    GLuint fs = compileStage(GL_FRAGMENT_SHADER, frag, fragName);
     if (!vs || !fs) {
         return 0;
     }
@@ -81,32 +87,38 @@ GLuint loadProgram(const std::string& vertName, const std::string& fragName) {
     return program;
 }
 
-class GLBackend final : public RenderBackend {
-public:
-    SDL_WindowFlags windowFlags() const override { return SDL_WINDOW_OPENGL; }
+GLuint makeUniformBuffer(GLsizeiptr size) {
+    GLuint buffer = 0;
+    glCreateBuffers(1, &buffer);
+    glNamedBufferStorage(buffer, size, nullptr, GL_DYNAMIC_STORAGE_BIT);
+    return buffer;
+}
 
+struct GLMesh {
+    GLuint vao = 0, vbo = 0, ibo = 0;
+    GLsizei indexCount = 0;
+};
+
+void deleteMesh(GLMesh& m) {
+    glDeleteVertexArrays(1, &m.vao);
+    glDeleteBuffers(1, &m.vbo);
+    glDeleteBuffers(1, &m.ibo);
+}
+
+class GLRenderer final : public RenderBackend {
+public:
     bool init(SDL_Window* window) override {
         window_ = window;
-        static constexpr int kVersions[][2] = {{4, 6}, {4, 5}, {4, 4}, {4, 3}, {4, 2},
-                                               {4, 1}, {4, 0}, {3, 3}};
-        for (const auto& v : kVersions) {
-            SDL_GL_ResetAttributes();
-            SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, v[0]);
-            SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, v[1]);
-            SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 4);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 6);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
 #ifndef NDEBUG
-            SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_DEBUG_FLAG);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_DEBUG_FLAG);
 #endif
-            SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
-            context_ = SDL_GL_CreateContext(window_);
-            if (context_) {
-                requested_ = std::format("{}.{}", v[0], v[1]);
-                break;
-            }
-            log::debug("GL {}.{} core context unavailable: {}", v[0], v[1], SDL_GetError());
-        }
+        SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+        context_ = SDL_GL_CreateContext(window_);
         if (!context_) {
-            log::error("GL: could not create any core context >= 3.3");
+            log::error("GL: OpenGL 4.6 core context unavailable: {}", SDL_GetError());
             return false;
         }
         SDL_GL_MakeCurrent(window_, context_);
@@ -121,35 +133,29 @@ public:
         };
         renderer_ = str(GL_RENDERER);
         version_ = str(GL_VERSION);
-        log::info("GL context {} (requested {} core)", version_, requested_);
-        log::info("GL renderer: {} / vendor: {}", renderer_, str(GL_VENDOR));
-        log::info("GLSL: {}", str(GL_SHADING_LANGUAGE_VERSION));
+        log::info("GL {} / {} / {}", version_, renderer_, str(GL_VENDOR));
 
-        if (glDebugMessageCallback) {
-            glEnable(GL_DEBUG_OUTPUT);
-            glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS);
-            glDebugMessageCallback(glDebugCallback, nullptr);
-            log::info("GL debug output enabled");
-        }
+#ifndef NDEBUG
+        glEnable(GL_DEBUG_OUTPUT);
+        glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS);
+        glDebugMessageCallback(glDebugCallback, nullptr);
+#endif
+        glClipControl(GL_LOWER_LEFT, GL_ZERO_TO_ONE); // depth 0..1, matches cameraProjection()
 
         testProgram_ = loadProgram("fullscreen.vert", "test_pattern.frag");
         blitProgram_ = loadProgram("fullscreen.vert", "blit.frag");
-        if (!testProgram_ || !blitProgram_) {
+        worldProgram_ = loadProgram("world.vert", "world.frag");
+        if (!testProgram_ || !blitProgram_ || !worldProgram_) {
             return false;
         }
-        GLuint block = glGetUniformBlockIndex(testProgram_, "Params");
-        if (block != GL_INVALID_INDEX) {
-            glUniformBlockBinding(testProgram_, block, 0);
-        }
-        glUseProgram(blitProgram_);
-        glUniform1i(glGetUniformLocation(blitProgram_, "uTex"), 0);
-        glUseProgram(0);
 
-        glGenVertexArrays(1, &vao_); // core profile needs a bound VAO even without attributes
-        glGenBuffers(1, &ubo_);
-        glBindBuffer(GL_UNIFORM_BUFFER, ubo_);
-        glBufferData(GL_UNIFORM_BUFFER, 16, nullptr, GL_DYNAMIC_DRAW);
-        glBindBuffer(GL_UNIFORM_BUFFER, 0);
+        glCreateVertexArrays(1, &emptyVao_); // core profile needs a VAO even without attributes
+        paramsUbo_ = makeUniformBuffer(16);
+        worldVsUbo_ = makeUniformBuffer(sizeof(WorldVertexUniforms));
+        worldFsUbo_ = makeUniformBuffer(sizeof(WorldFragmentUniforms));
+        glBindBufferBase(GL_UNIFORM_BUFFER, kBindingParams, paramsUbo_);
+        glBindBufferBase(GL_UNIFORM_BUFFER, kBindingWorldVS, worldVsUbo_);
+        glBindBufferBase(GL_UNIFORM_BUFFER, kBindingWorldFS, worldFsUbo_);
         return true;
     }
 
@@ -158,16 +164,19 @@ public:
             return;
         }
         destroyTarget();
-        glDeleteBuffers(1, &ubo_);
-        glDeleteVertexArrays(1, &vao_);
-        glDeleteProgram(testProgram_);
-        glDeleteProgram(blitProgram_);
+        meshes_.forEach([](GLMesh& m) { deleteMesh(m); });
+        meshes_.clear();
+        textures_.forEach([](GLuint& t) { glDeleteTextures(1, &t); });
+        textures_.clear();
+        for (GLuint b : {paramsUbo_, worldVsUbo_, worldFsUbo_}) glDeleteBuffers(1, &b);
+        glDeleteVertexArrays(1, &emptyVao_);
+        for (GLuint p : {testProgram_, blitProgram_, worldProgram_}) glDeleteProgram(p);
         SDL_GL_DestroyContext(context_);
         context_ = nullptr;
     }
 
     bool imguiInit() override {
-        return ImGui_ImplSDL3_InitForOpenGL(window_, context_) && ImGui_ImplOpenGL3_Init("#version 330 core");
+        return ImGui_ImplSDL3_InitForOpenGL(window_, context_) && ImGui_ImplOpenGL3_Init("#version 460 core");
     }
     void imguiNewFrame() override { ImGui_ImplOpenGL3_NewFrame(); }
     void imguiShutdown() override { ImGui_ImplOpenGL3_Shutdown(); }
@@ -176,26 +185,109 @@ public:
         ensureTarget(w, h);
         glBindFramebuffer(GL_FRAMEBUFFER, fbo_);
         glViewport(0, 0, width_, height_);
+        stats_ = {};
     }
 
     void clear(const glm::vec4& c) override {
-        glClearColor(c.r, c.g, c.b, c.a);
-        glClear(GL_COLOR_BUFFER_BIT);
+        glDepthMask(GL_TRUE);
+        glClearNamedFramebufferfv(fbo_, GL_COLOR, 0, &c.r);
+        const float depth = 1.0f;
+        glClearNamedFramebufferfv(fbo_, GL_DEPTH, 0, &depth);
     }
 
     void drawTestPattern(float time) override {
         const float params[4] = {time, static_cast<float>(width_), static_cast<float>(height_), 0.0f};
-        glBindBuffer(GL_UNIFORM_BUFFER, ubo_);
-        glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(params), params);
-        glBindBufferBase(GL_UNIFORM_BUFFER, 0, ubo_);
+        glNamedBufferSubData(paramsUbo_, 0, sizeof(params), params);
+        glDisable(GL_DEPTH_TEST);
         glUseProgram(testProgram_);
-        glBindVertexArray(vao_);
+        glBindVertexArray(emptyVao_);
         glDrawArrays(GL_TRIANGLES, 0, 3);
+        ++stats_.drawCalls;
+        ++stats_.triangles;
     }
 
+    MeshHandle createMesh(const MeshData& data) override {
+        GLMesh m;
+        glCreateBuffers(1, &m.vbo);
+        glNamedBufferStorage(m.vbo, static_cast<GLsizeiptr>(data.vertices.size() * sizeof(Vertex)),
+                             data.vertices.data(), 0);
+        glCreateBuffers(1, &m.ibo);
+        glNamedBufferStorage(m.ibo, static_cast<GLsizeiptr>(data.indices.size() * sizeof(std::uint32_t)),
+                             data.indices.data(), 0);
+
+        glCreateVertexArrays(1, &m.vao);
+        glVertexArrayVertexBuffer(m.vao, 0, m.vbo, 0, sizeof(Vertex));
+        glVertexArrayElementBuffer(m.vao, m.ibo);
+        const auto attrib = [&](GLuint index, GLint size, std::size_t offset) {
+            glEnableVertexArrayAttrib(m.vao, index);
+            glVertexArrayAttribFormat(m.vao, index, size, GL_FLOAT, GL_FALSE, static_cast<GLuint>(offset));
+            glVertexArrayAttribBinding(m.vao, index, 0);
+        };
+        attrib(0, 3, offsetof(Vertex, position));
+        attrib(1, 3, offsetof(Vertex, normal));
+        attrib(2, 2, offsetof(Vertex, uv));
+        attrib(3, 4, offsetof(Vertex, color));
+        m.indexCount = static_cast<GLsizei>(data.indices.size());
+        return meshes_.add(m);
+    }
+
+    void destroyMesh(MeshHandle handle) override {
+        if (auto m = meshes_.remove(handle)) deleteMesh(*m);
+    }
+
+    TextureHandle createTexture(int w, int h, const std::uint8_t* rgba) override {
+        GLuint tex = 0;
+        glCreateTextures(GL_TEXTURE_2D, 1, &tex);
+        glTextureStorage2D(tex, 1, GL_RGBA8, w, h);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        // Row 0 of the data lands at t = 0, so v = 0 samples the image's top row.
+        glTextureSubImage2D(tex, 0, 0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+        glTextureParameteri(tex, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTextureParameteri(tex, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTextureParameteri(tex, GL_TEXTURE_WRAP_S, GL_REPEAT);
+        glTextureParameteri(tex, GL_TEXTURE_WRAP_T, GL_REPEAT);
+        return textures_.add(tex);
+    }
+
+    void destroyTexture(TextureHandle handle) override {
+        if (auto t = textures_.remove(handle)) glDeleteTextures(1, &*t);
+    }
+
+    void setCamera(const Camera& camera) override { camera_ = camera; }
+    void setFog(const FogSettings& fog) override { fog_ = fog; }
+    void setLightLevels(int levels) override { lightLevels_ = levels; }
+
+    void drawMesh(MeshHandle meshHandle, TextureHandle textureHandle, const glm::mat4& model) override {
+        GLMesh* mesh = meshes_.get(meshHandle);
+        if (!mesh) return;
+        GLuint* tex = textures_.get(textureHandle);
+
+        const float aspect = static_cast<float>(width_) / static_cast<float>(std::max(height_, 1));
+        const WorldVertexUniforms vs{cameraProjection(camera_, aspect) * camera_.view(), model};
+        const WorldFragmentUniforms fs{{fog_.color.r, fog_.color.g, fog_.color.b, 1.0f},
+                                       {fog_.start, fog_.end, static_cast<float>(lightLevels_), 0.0f}};
+        glNamedBufferSubData(worldVsUbo_, 0, sizeof(vs), &vs);
+        glNamedBufferSubData(worldFsUbo_, 0, sizeof(fs), &fs);
+
+        glEnable(GL_DEPTH_TEST);
+        glDepthFunc(GL_LESS);
+        glDepthMask(GL_TRUE);
+        glDisable(GL_CULL_FACE); // TODO: enable back-face culling (grid map winding is CCW, unit tested)
+        glUseProgram(worldProgram_);
+        glBindTextureUnit(0, tex ? *tex : 0);
+        glBindVertexArray(mesh->vao);
+        glDrawElements(GL_TRIANGLES, mesh->indexCount, GL_UNSIGNED_INT, nullptr);
+        ++stats_.drawCalls;
+        stats_.triangles += static_cast<std::uint32_t>(mesh->indexCount / 3);
+    }
+
+    RenderStats lastFrameStats() const override { return lastStats_; }
+
     void endFrame(ImDrawData* imgui, bool integerScale) override {
+        lastStats_ = stats_;
         int ww = 0, wh = 0;
         SDL_GetWindowSizeInPixels(window_, &ww, &wh);
+        glDisable(GL_DEPTH_TEST);
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         glViewport(0, 0, ww, wh);
         glClearColor(0, 0, 0, 1);
@@ -204,9 +296,8 @@ public:
         const Viewport vp = computeLetterbox(width_, height_, ww, wh, integerScale);
         glViewport(vp.x, vp.y, vp.width, vp.height);
         glUseProgram(blitProgram_);
-        glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D, colorTex_);
-        glBindVertexArray(vao_);
+        glBindTextureUnit(0, colorTex_);
+        glBindVertexArray(emptyVao_);
         glDrawArrays(GL_TRIANGLES, 0, 3);
 
         glViewport(0, 0, ww, wh);
@@ -223,27 +314,25 @@ public:
     }
 
     bool capture(CapturedImage& out) override {
-        if (!fbo_) {
+        if (!colorTex_) {
             return false;
         }
         out.width = width_;
         out.height = height_;
-        out.rgba.resize(static_cast<size_t>(width_) * height_ * 4);
-        std::vector<std::uint8_t> flipped(out.rgba.size());
-        glBindFramebuffer(GL_FRAMEBUFFER, fbo_);
+        const std::size_t row = static_cast<std::size_t>(width_) * 4;
+        std::vector<std::uint8_t> bottomUp(row * static_cast<std::size_t>(height_));
         glPixelStorei(GL_PACK_ALIGNMENT, 1);
-        glReadPixels(0, 0, width_, height_, GL_RGBA, GL_UNSIGNED_BYTE, flipped.data());
-        glBindFramebuffer(GL_FRAMEBUFFER, 0);
-        const size_t row = static_cast<size_t>(width_) * 4;
+        glGetTextureImage(colorTex_, 0, GL_RGBA, GL_UNSIGNED_BYTE, static_cast<GLsizei>(bottomUp.size()),
+                          bottomUp.data());
+        out.rgba.resize(bottomUp.size());
         for (int y = 0; y < height_; ++y) { // GL rows start at the bottom
-            std::copy_n(flipped.data() + (height_ - 1 - y) * row, row, out.rgba.data() + y * row);
+            std::copy_n(bottomUp.data() + (height_ - 1 - y) * row, row, out.rgba.data() + y * row);
         }
         return true;
     }
 
     int targetWidth() const override { return width_; }
     int targetHeight() const override { return height_; }
-    std::string backendName() const override { return "opengl"; }
     std::string apiInfo() const override { return std::format("OpenGL {} / {}", version_, renderer_); }
 
 private:
@@ -256,44 +345,47 @@ private:
         destroyTarget();
         width_ = w;
         height_ = h;
-        glGenTextures(1, &colorTex_);
-        glBindTexture(GL_TEXTURE_2D, colorTex_);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        glGenFramebuffers(1, &fbo_);
-        glBindFramebuffer(GL_FRAMEBUFFER, fbo_);
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorTex_, 0);
-        if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+        glCreateTextures(GL_TEXTURE_2D, 1, &colorTex_);
+        glTextureStorage2D(colorTex_, 1, GL_RGBA8, w, h);
+        glTextureParameteri(colorTex_, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTextureParameteri(colorTex_, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTextureParameteri(colorTex_, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTextureParameteri(colorTex_, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glCreateRenderbuffers(1, &depthRb_);
+        glNamedRenderbufferStorage(depthRb_, GL_DEPTH_COMPONENT32F, w, h);
+        glCreateFramebuffers(1, &fbo_);
+        glNamedFramebufferTexture(fbo_, GL_COLOR_ATTACHMENT0, colorTex_, 0);
+        glNamedFramebufferRenderbuffer(fbo_, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depthRb_);
+        if (glCheckNamedFramebufferStatus(fbo_, GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
             log::error("GL: low-res framebuffer incomplete");
         }
-        glBindFramebuffer(GL_FRAMEBUFFER, 0);
         log::info("Low-res target: {}x{}", w, h);
     }
 
     void destroyTarget() {
-        if (fbo_) {
-            glDeleteFramebuffers(1, &fbo_);
-            fbo_ = 0;
-        }
-        if (colorTex_) {
-            glDeleteTextures(1, &colorTex_);
-            colorTex_ = 0;
-        }
+        glDeleteFramebuffers(1, &fbo_);
+        glDeleteTextures(1, &colorTex_);
+        glDeleteRenderbuffers(1, &depthRb_);
+        fbo_ = colorTex_ = depthRb_ = 0;
     }
 
     SDL_Window* window_ = nullptr;
     SDL_GLContext context_ = nullptr;
-    std::string requested_, version_, renderer_;
-    GLuint testProgram_ = 0, blitProgram_ = 0, vao_ = 0, ubo_ = 0;
-    GLuint fbo_ = 0, colorTex_ = 0;
+    std::string version_, renderer_;
+    GLuint testProgram_ = 0, blitProgram_ = 0, worldProgram_ = 0, emptyVao_ = 0;
+    GLuint paramsUbo_ = 0, worldVsUbo_ = 0, worldFsUbo_ = 0;
+    GLuint fbo_ = 0, colorTex_ = 0, depthRb_ = 0;
+    HandlePool<GLMesh> meshes_;
+    HandlePool<GLuint> textures_;
+    Camera camera_;
+    FogSettings fog_;
+    int lightLevels_ = 8;
+    RenderStats stats_, lastStats_;
     int width_ = 0, height_ = 0;
 };
 
 } // namespace
 
-std::unique_ptr<RenderBackend> createGLBackend() { return std::make_unique<GLBackend>(); }
+std::unique_ptr<RenderBackend> createGLRenderer() { return std::make_unique<GLRenderer>(); }
 
 } // namespace dangine

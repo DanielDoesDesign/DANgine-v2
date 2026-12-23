@@ -1,0 +1,72 @@
+#include <dangine/grid_map.h>
+
+#include <doctest/doctest.h>
+
+using namespace dangine;
+
+namespace {
+GridMap parse(const char* json) {
+    GridMap map;
+    std::string error;
+    REQUIRE_MESSAGE(parseGridMap(json, map, error), error);
+    return map;
+}
+} // namespace
+
+TEST_CASE("grid map: parse fields and spawn") {
+    GridMap m = parse(R"({"name":"t","tileSize":2,"wallHeight":3,
+        "textures":{"wall":"w.png","floor":"f.png","ceiling":"c.png"},
+        "fog":{"color":[0.1,0.2,0.3],"start":1,"end":9},
+        "grid":["###","#S#","###"]})");
+    CHECK(m.name == "t");
+    CHECK(m.width() == 3);
+    CHECK(m.height() == 3);
+    CHECK(m.wallTexture == "w.png");
+    CHECK(m.fog.end == doctest::Approx(9.0f));
+    CHECK(m.spawn.x == doctest::Approx(3.0f)); // centre of column 1 with tileSize 2
+    CHECK(m.spawn.z == doctest::Approx(3.0f));
+    CHECK(m.isOpen(1, 1));
+    CHECK_FALSE(m.isOpen(0, 1));
+    CHECK_FALSE(m.isOpen(5, 1)); // out of bounds is solid
+}
+
+TEST_CASE("grid map: errors") {
+    GridMap m;
+    std::string error;
+    CHECK_FALSE(parseGridMap("not json", m, error));
+    CHECK_FALSE(parseGridMap(R"({"grid":["###"]})", m, error)); // no spawn
+    CHECK(error.find("spawn") != std::string::npos);
+    CHECK_FALSE(parseGridMap(R"({"tileSize":0,"grid":["S"]})", m, error));
+}
+
+TEST_CASE("grid map: single open tile builds a closed box") {
+    GridMap m = parse(R"({"grid":["###","#S#","###"]})");
+    GridMapMeshes meshes = buildGridMapMeshes(m);
+    CHECK(meshes.floor.indices.size() == 6);   // one quad
+    CHECK(meshes.ceiling.indices.size() == 6);
+    CHECK(meshes.walls.indices.size() == 24);  // four walls
+    CHECK(meshes.walls.vertices.size() == 16);
+}
+
+TEST_CASE("grid map: shared edges between open tiles get no wall") {
+    GridMap m = parse(R"({"grid":["####","#S.#","####"]})");
+    GridMapMeshes meshes = buildGridMapMeshes(m);
+    CHECK(meshes.floor.indices.size() == 12);
+    CHECK(meshes.walls.indices.size() == 6 * 6); // 2 north + 2 south + west + east
+}
+
+TEST_CASE("grid map: wall normals point into the open tile and winding is CCW from the front") {
+    GridMap m = parse(R"({"grid":["###","#S#","###"]})");
+    const MeshData& w = buildGridMapMeshes(m).walls;
+    for (std::size_t i = 0; i < w.indices.size(); i += 3) {
+        const glm::vec3 a = w.vertices[w.indices[i]].position;
+        const glm::vec3 b = w.vertices[w.indices[i + 1]].position;
+        const glm::vec3 c = w.vertices[w.indices[i + 2]].position;
+        const glm::vec3 n = w.vertices[w.indices[i]].normal;
+        const glm::vec3 geometric = glm::cross(b - a, c - a);
+        CHECK(glm::dot(geometric, n) > 0.0f);
+        // Normal points toward the tile centre (x = 3, z = 3).
+        const glm::vec3 toCentre = glm::vec3(3.0f, a.y, 3.0f) - a;
+        CHECK(glm::dot(n, toCentre) > 0.0f);
+    }
+}
