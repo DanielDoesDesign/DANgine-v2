@@ -93,20 +93,19 @@ bool loadDungeon(GameContext& ctx, const std::string& text) {
         if (list.empty()) list.push_back(fallback);
         return list;
     };
-    const int size = squares.is_object() ? std::max(1, squares.value("size", 6)) : 1 << 20;
-    const std::vector<std::string> floors = textures("floors", ctx.map->floorTexture);
-    const std::vector<std::string> walls = textures("walls", ctx.map->wallTexture);
-    const std::vector<std::string> ceilings = textures("ceilings", ctx.map->ceilingTexture);
+    SurfaceTextures& tex = ctx.surfaces;
+    tex.size = squares.is_object() ? std::max(1, squares.value("size", 6)) : 1 << 20;
+    tex.floors = textures("floors", ctx.map->floorTexture);
+    tex.walls = textures("walls", ctx.map->wallTexture);
+    tex.ceilings = textures("ceilings", ctx.map->ceilingTexture);
     ctx.view.statics.clear();
-    for (int zr = 0; zr * size < ctx.map->height(); ++zr) {
-        for (int zc = 0; zc * size < ctx.map->width(); ++zc) {
-            const GridTileRect rect{zc * size, zr * size, (zc + 1) * size, (zr + 1) * size};
+    for (int zr = 0; zr * tex.size < ctx.map->height(); ++zr) {
+        for (int zc = 0; zc * tex.size < ctx.map->width(); ++zc) {
+            const glm::ivec2 corner(zc * tex.size, zr * tex.size);
+            const GridTileRect rect{corner.x, corner.y, corner.x + tex.size, corner.y + tex.size};
             const GridMapMeshes meshes = buildGridMapMeshes(*ctx.map, ctx.lighting, rect);
-            const std::size_t k = static_cast<std::size_t>(zc + 2 * zr); // neighbours always differ (3+ textures)
             const std::pair<const MeshData*, const std::string*> parts[] = {
-                {&meshes.floor, &floors[k % floors.size()]},
-                {&meshes.ceiling, &ceilings[k % ceilings.size()]},
-                {&meshes.walls, &walls[(k + 1) % walls.size()]}};
+                {&meshes.floor, &tex.floor(corner)}, {&meshes.ceiling, &tex.ceiling(corner)}, {&meshes.walls, &tex.wall(corner)}};
             for (const auto& [mesh, texture] : parts) {
                 if (!mesh->indices.empty()) ctx.view.statics.push_back({r.createMesh(*mesh), ctx.assets.texture(r, *texture)});
             }

@@ -7,6 +7,7 @@ add_executable(sandbox
     src/dungeons.cpp
     src/errands.cpp
     src/gallery.cpp
+    src/probe.cpp
     src/hud.cpp
     src/levels.cpp
     src/main.cpp

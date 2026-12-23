@@ -19,7 +19,7 @@ using mcp::json;
 
 namespace {
 
-constexpr std::size_t kMaxTextInLog = 400;
+constexpr std::size_t kMaxTextInLog = 20000; // room for a map_view or an entity list
 
 std::string clip(std::string s) {
     while (!s.empty() && (s.back() == '\n' || s.back() == ' ')) s.pop_back();

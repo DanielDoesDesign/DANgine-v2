@@ -21,6 +21,6 @@
     "columns": 6,
     "cell": 3,
     "bigCell": 6,
-    "big": ["crypt", "house"]
+    "big": ["crypt", "house", "stall", "well"]
   }
 }

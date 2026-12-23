@@ -368,12 +368,17 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
     scripts.abort("engine shutting down");
     mcpServer.stop();
     app.onShutdown();
+    log::debug("shutdown: imgui");
     e.renderer->imguiShutdown();
     ImGui_ImplSDL3_Shutdown();
     ImGui::DestroyContext();
+    log::debug("shutdown: renderer");
     e.renderer->shutdown();
+    log::debug("shutdown: window");
     SDL_DestroyWindow(e.window);
+    log::debug("shutdown: sdl");
     SDL_Quit();
+    log::debug("shutdown: done");
     return exitCode;
 }
 

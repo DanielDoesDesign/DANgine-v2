@@ -68,6 +68,17 @@ struct Errand {
     std::string result; // when finished: "done", "sealed", "completed crypt", ...
 };
 
+// Grid levels: the floor/wall/ceiling texture of each tile ("textureSquares": they change in
+// squares of `size` tiles; a wall takes the square of the open tile it faces).
+struct SurfaceTextures {
+    int size = 1 << 20;
+    std::vector<std::string> floors, walls, ceilings;
+    std::size_t square(glm::ivec2 tile) const { return static_cast<std::size_t>(tile.x / size + 2 * (tile.y / size)); }
+    const std::string& floor(glm::ivec2 tile) const { return floors[square(tile) % floors.size()]; }
+    const std::string& wall(glm::ivec2 openTile) const { return walls[(square(openTile) + 1) % walls.size()]; }
+    const std::string& ceiling(glm::ivec2 tile) const { return ceilings[square(tile) % ceilings.size()]; }
+};
+
 struct GameContext {
     dangine::Registry registry;
     dangine::GridMap* map = nullptr;
@@ -92,4 +103,5 @@ struct GameContext {
     std::set<std::string> flags;           // world facts: "cleared:crypt", "quest:crypt:done", ...
     const QuestBook* questBook = nullptr;  // loaded once at start
     Errand errand;
+    SurfaceTextures surfaces; // grid levels
 };

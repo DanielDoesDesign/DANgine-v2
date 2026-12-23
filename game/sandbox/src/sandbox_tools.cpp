@@ -2,6 +2,7 @@
 // and an ASCII top-down map that is far cheaper to read than a screenshot.
 #include "sandbox_tools.h"
 
+#include "probe.h"
 #include "systems.h"
 #include "weapons.h"
 
@@ -267,6 +268,47 @@ void registerSandboxTools(Player& player, const dangine::GridMap& map, GameConte
                                   p->setNoclip(parseArgs(text).value("on", false));
                                   return ok({{"noclip", p->noclip()}});
                               }});
+
+    dangine::addTool(ToolSpec{
+        "probe",
+        "Cast a ray and say what it hits: an entity (kind, id, bounds), a wall (tile, side, texture), "
+        "floor/ceiling (tile, texture) or terrain (biome), with distance and point. Default: from the "
+        "player's eye along the view. Options: \"from\" [x,y,z]; \"yaw\"/\"pitch\" in degrees (as "
+        "player_look); \"at\" [x,y,z] to aim at a point; \"fan\": {\"count\", \"spread\"} for a horizontal "
+        "sweep (spread in degrees, centred on the aim); \"max\" distance (60).",
+        R"json({"type":"object","properties":{"from":{"type":"array","items":{"type":"number"}},
+            "yaw":{"type":"number"},"pitch":{"type":"number"},"at":{"type":"array","items":{"type":"number"}},
+            "fan":{"type":"object","properties":{"count":{"type":"integer"},"spread":{"type":"number"}}},
+            "max":{"type":"number"}}})json",
+        false, [p, c](std::string_view text) {
+            const json a = parseArgs(text);
+            const auto v3 = [](const json& j) { return glm::vec3(j[0].get<float>(), j[1].get<float>(), j[2].get<float>()); };
+            const glm::vec3 from = a.contains("from") ? v3(a["from"]) : p->camera().position;
+            float yaw = p->camera().yaw, pitch = p->camera().pitch;
+            if (a.contains("yaw")) yaw = glm::radians(a["yaw"].get<float>());
+            if (a.contains("pitch")) pitch = glm::radians(a["pitch"].get<float>());
+            if (a.contains("at")) {
+                const glm::vec3 d = v3(a["at"]) - from;
+                yaw = std::atan2(-d.x, -d.z);
+                pitch = std::atan2(d.y, std::hypot(d.x, d.z));
+            }
+            const float maxDistance = a.value("max", 60.0f);
+            const auto cast = [&](float y) {
+                const glm::vec3 dir(-std::sin(y) * std::cos(pitch), std::sin(pitch), -std::cos(y) * std::cos(pitch));
+                json hit = probeRay(*c, from, dir, maxDistance);
+                hit["yaw"] = std::round(glm::degrees(y) * 10.0f) / 10.0f;
+                return hit;
+            };
+            if (!a.contains("fan")) return ok(cast(yaw));
+            const int count = std::clamp(a["fan"].value("count", 9), 1, 181);
+            const float spread = glm::radians(a["fan"].value("spread", 60.0f));
+            json hits = json::array();
+            for (int i = 0; i < count; ++i) {
+                const float k = count == 1 ? 0.0f : static_cast<float>(i) / static_cast<float>(count - 1) - 0.5f;
+                hits.push_back(cast(yaw - k * spread)); // left to right
+            }
+            return ok({{"from", vec(from)}, {"pitch", std::round(glm::degrees(pitch) * 10.0f) / 10.0f}, {"hits", hits}});
+        }});
 
     dangine::addTool(ToolSpec{
         "map_view",
