@@ -208,8 +208,9 @@ void drawViewModel(GameContext& ctx, dangine::Renderer& r, double time) {
     const auto& body = ctx.player->body();
     const float speed = body.onGround ? std::min(1.0f, std::hypot(body.velocity.x, body.velocity.z) / 6.0f) : 0.0f;
     const float phase = static_cast<float>(time) * 9.0f;
-    float x = ui.x * 0.60f + std::sin(phase * 0.5f) * 5.0f * speed;
-    float y = ui.y - size * 0.80f + std::abs(std::cos(phase * 0.5f)) * 4.0f * speed;
+    const float bob = ui.y / 200.0f; // sway in screen terms, whatever the UI scale
+    float x = ui.x * 0.60f + std::sin(phase * 0.5f) * 5.0f * bob * speed;
+    float y = ui.y - size * 0.80f + std::abs(std::cos(phase * 0.5f)) * 4.0f * bob * speed;
 
     // Attack: melee chops up-left and back; the bow kicks back toward the player.
     const float swingTime = std::min(0.3f, w.cooldown * 0.8f);

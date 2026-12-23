@@ -98,7 +98,7 @@ public:
                             const glm::vec4& uvRect = {0.0f, 0.0f, 1.0f, 1.0f},
                             const glm::vec4& tint = glm::vec4(1.0f)) = 0;
 
-    // 2D overlay in UI pixels, origin top-left: a virtual canvas of uiSize() (about 200 lines,
+    // 2D overlay in UI pixels, origin top-left: a virtual canvas of uiSize() (about 400 lines,
     // scaled up by a whole number), so text stays chunky whatever the render resolution. Text is ASCII (stb_easy_font),
     // about 6 px per character and 12 px per line; a newline starts a new line.
     virtual void drawRect(float x, float y, float w, float h, const glm::vec4& color) = 0;

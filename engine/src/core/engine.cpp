@@ -54,7 +54,7 @@ EngineCVars registerEngineCVars() {
         r.add("r_vsync", "1", "wait for vertical sync"),
         r.add("r_integer_scale", "0", "upscale by whole numbers only (crisp pixels, may leave borders)"),
         r.add("r_fit", "1", "internal width follows the window aspect so the image fills the screen"),
-        r.add("ui_scale", "0", "2D overlay pixel size (0 = auto: about 200 UI lines at any resolution)"),
+        r.add("ui_scale", "0", "2D overlay pixel size (0 = auto: about 400 UI lines, never below 1 pixel)"),
         r.add("r_fullscreen", "0", "borderless fullscreen on the current display (F11 / Alt+Enter)"),
         r.add("dev_overlay", "1", "show the developer overlay (F1)"),
         r.add("mcp_enable", "1", "run the MCP dev server", CVAR_LATCHED),
@@ -169,6 +169,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
     registerEngineCommands(e);
     const CommandLine cmdLine = parseCommandLine(argc, argv);
     cvars().add("r_wireframe", "0", "draw the world as lines (debug)");
+    cvars().add("con_font_size", "20", "console text size in pixels");
     cvars().add("script_active", cmdLine.scriptPath.empty() ? "0" : "1",
                 "1 when started with --script (games skip their title menu)", CVAR_READONLY);
     int exitCode = 0;
@@ -370,7 +371,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
             if (ww > 0 && wh > 0) targetW = std::max(1, static_cast<int>(std::lround(double(targetH) * ww / wh)));
         }
         const int uiScale = cv.uiScale->asInt() > 0 ? cv.uiScale->asInt()
-                                                    : std::max(1, static_cast<int>(std::lround(targetH / 200.0)));
+                                                    : std::max(1, static_cast<int>(std::lround(targetH / 400.0)));
         e.renderer->beginFrame(targetW, targetH, uiScale);
         e.renderer->setWireframe(cvars().find("r_wireframe")->asBool());
         FrameContext frame{e.gameTime, dt, *e.renderer};

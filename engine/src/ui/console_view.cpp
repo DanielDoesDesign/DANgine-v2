@@ -98,6 +98,8 @@ void ConsoleView::draw(float dt) {
     ImGui::SetNextWindowSize(ImVec2(io.DisplaySize.x, height));
     ImGui::SetNextWindowBgAlpha(0.92f);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
+    const CVar* fontSize = cvars().find("con_font_size");
+    ImGui::PushFont(nullptr, std::clamp(fontSize ? fontSize->asFloat() : 20.0f, 8.0f, 64.0f));
     const ImGuiWindowFlags flags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
                                    ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings |
                                    ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoFocusOnAppearing;
@@ -149,6 +151,7 @@ void ConsoleView::draw(float dt) {
         }
     }
     ImGui::End();
+    ImGui::PopFont();
     ImGui::PopStyleVar();
 }
 

@@ -77,6 +77,7 @@ Change with `set <name> <value>`, read with `get <name>`.
 
 | Name | Default | What it does |
 |---|---|---|
+| `con_font_size` | `20` | console text size in pixels |
 | `dev_overlay` | `1` | show the developer overlay (F1) |
 | `mcp_control_timeout` | `30` | seconds without MCP activity before control returns to you (0 = never) |
 | `mcp_enable` | `1` | run the MCP dev server (takes effect on restart) |
@@ -96,4 +97,4 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `sb_invert_y` | `0` | sandbox: 1 = mouse up looks down |
 | `sb_mouse_sens` | `0.0025` | sandbox: radians per mouse pixel |
 | `sb_test_pattern` | `0` | sandbox: show the diagnostic pattern instead of the level |
-| `ui_scale` | `0` | 2D overlay pixel size (0 = auto: about 200 UI lines at any resolution) |
+| `ui_scale` | `0` | 2D overlay pixel size (0 = auto: about 400 UI lines, never below 1 pixel) |
