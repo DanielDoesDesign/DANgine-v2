@@ -106,19 +106,37 @@ void registerSandboxTools(Player& player, const dangine::GridMap& map) {
 
     dangine::addTool(ToolSpec{
         "player_look",
-        "Set the view: {\"yaw\": deg, \"pitch\": deg} or {\"at\": [x, y, z]}.",
+        "Set the view: {\"yaw\": deg, \"pitch\": deg} or {\"at\": [x, y, z]}, optionally eased over "
+        "\"duration\" seconds (animated in-game, smooth). {\"track\": [x, y, z]} keeps looking at a point every "
+        "frame (also while moving/gliding) until {\"track\": false} or another look.",
         R"json({"type":"object","properties":{"yaw":{"type":"number"},"pitch":{"type":"number"},
-            "at":{"type":"array","items":{"type":"number"}}}})json",
+            "at":{"type":"array","items":{"type":"number"}},
+            "duration":{"type":"number","description":"seconds to ease the turn (default 0 = instant)"},
+            "track":{"description":"[x, y, z] to follow, or false to stop"}}})json",
         true,
         [p](std::string_view text) {
             const json a = parseArgs(text);
-            if (a.contains("at") && a["at"].size() == 3) {
-                p->lookAt({a["at"][0].get<float>(), a["at"][1].get<float>(), a["at"][2].get<float>()});
+            const float duration = a.value("duration", 0.0f);
+            const auto point = [](const json& v) {
+                return glm::vec3(v[0].get<float>(), v[1].get<float>(), v[2].get<float>());
+            };
+            if (a.contains("track")) {
+                if (a["track"].is_array() && a["track"].size() == 3) {
+                    p->track(point(a["track"]));
+                } else {
+                    p->stopTracking();
+                }
+            } else if (a.contains("at") && a["at"].size() == 3) {
+                p->stopTracking();
+                p->lookAt(point(a["at"]), duration);
             } else {
+                p->stopTracking();
                 p->lookAngles(a.value("yaw", glm::degrees(p->camera().yaw)),
-                              a.value("pitch", glm::degrees(p->camera().pitch)));
+                              a.value("pitch", glm::degrees(p->camera().pitch)), duration);
             }
-            return ok({{"yaw_deg", glm::degrees(p->camera().yaw)}, {"pitch_deg", glm::degrees(p->camera().pitch)}});
+            return ok({{"yaw_deg", glm::degrees(p->camera().yaw)},
+                       {"pitch_deg", glm::degrees(p->camera().pitch)},
+                       {"tracking", p->tracking()}});
         }});
 
     dangine::addTool(ToolSpec{"player_jump", "Jump on the next game update (only works when on the ground).",
@@ -134,15 +152,68 @@ void registerSandboxTools(Player& player, const dangine::GridMap& map) {
                               }});
 
     dangine::addTool(ToolSpec{
-        "player_teleport", "Place the player's feet at {\"x\",\"z\"[,\"y\"]} or {\"tile\": [c, r]}, velocity zeroed.",
+        "player_teleport",
+        "Place the player's feet at {\"x\",\"z\"[,\"y\"]} or {\"tile\": [c, r]}, velocity zeroed. With "
+        "\"duration\" it glides there smoothly in-game (camera moves; physics paused during the glide). "
+        "\"ease\": false gives constant speed, for chaining segments.",
         R"json({"type":"object","properties":{"x":{"type":"number"},"y":{"type":"number"},"z":{"type":"number"},
-            "tile":{"type":"array","items":{"type":"integer"}}}})json",
+            "tile":{"type":"array","items":{"type":"integer"}},
+            "duration":{"type":"number"},"ease":{"type":"boolean"}}})json",
         true, [p, m](std::string_view text) {
+            const json a = parseArgs(text);
             glm::vec3 target;
             std::string error;
-            if (!targetFromArgs(parseArgs(text), *m, target, error)) return err(error);
+            if (!targetFromArgs(a, *m, target, error)) return err(error);
+            if (const float duration = a.value("duration", 0.0f); duration > 0.0f) {
+                p->glideTo(target, duration, a.value("ease", true));
+                return ok({{"status", "gliding"}, {"target", vec(target)}, {"duration", duration}});
+            }
             p->teleport(target);
             return ok(stateJson(*p, *m));
+        }});
+
+    dangine::addTool(ToolSpec{
+        "player_orbit",
+        "Fly the camera around a point, looking at it (computed every frame in-game, perfectly smooth). "
+        "Starts at angle 0 (+Z side of the centre), so glide to {x: cx, y: height - eye, z: cz + rz} first "
+        "for a seamless start. Ends where it finishes; poll player_state or wait lap_seconds * laps.",
+        R"json({"type":"object","properties":{"centre":{"type":"array","items":{"type":"number"}},
+            "radius":{"type":"array","items":{"type":"number"},"description":"[rx, rz]"},
+            "height":{"type":"number","description":"eye height"},"lap_seconds":{"type":"number"},
+            "laps":{"type":"number"}},"required":["centre","radius","height"]})json",
+        true, [p](std::string_view text) {
+            const json a = parseArgs(text);
+            if (!a["centre"].is_array() || a["centre"].size() != 3 || !a["radius"].is_array() || a["radius"].size() != 2) {
+                return err("centre is [x, y, z], radius is [rx, rz]");
+            }
+            const glm::vec3 c(a["centre"][0].get<float>(), a["centre"][1].get<float>(), a["centre"][2].get<float>());
+            const float lap = a.value("lap_seconds", 12.0f), laps = a.value("laps", 1.0f);
+            p->orbit(c, {a["radius"][0].get<float>(), a["radius"][1].get<float>()}, a["height"].get<float>(), lap, laps);
+            return ok({{"status", "orbiting"}, {"seconds", lap * laps}});
+        }});
+
+    dangine::addTool(ToolSpec{
+        "player_flythrough",
+        "Fly the camera through the level along a smooth curve at constant speed, looking ahead (in-game, "
+        "per frame). Give \"tiles\": [[c, r], ...] (flown at \"eye\" height, default 1.6) or \"points\": "
+        "[[x, y, z], ...] camera positions. Mouse look cancels it.",
+        R"json({"type":"object","properties":{
+            "tiles":{"type":"array","items":{"type":"array","items":{"type":"integer"}}},
+            "points":{"type":"array","items":{"type":"array","items":{"type":"number"}}},
+            "eye":{"type":"number"},"speed":{"type":"number","description":"m/s, default 4"}}})json",
+        true, [p, m](std::string_view text) {
+            const json a = parseArgs(text);
+            std::vector<glm::vec3> pts;
+            const float eye = a.value("eye", 1.6f);
+            for (const auto& t : a.value("tiles", json::array())) {
+                pts.push_back(dangine::gridTileCenter(*m, {t[0].get<int>(), t[1].get<int>()}) + glm::vec3(0, eye, 0));
+            }
+            for (const auto& q : a.value("points", json::array())) {
+                pts.emplace_back(q[0].get<float>(), q[1].get<float>(), q[2].get<float>());
+            }
+            if (pts.size() < 2) return err("need at least 2 tiles or points");
+            p->flyThrough(pts, a.value("speed", 4.0f));
+            return ok({{"status", "flying"}, {"points", pts.size()}});
         }});
 
     dangine::addTool(ToolSpec{"player_noclip", "Fly through walls on/off: {\"on\": true|false}.",

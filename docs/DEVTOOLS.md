@@ -23,7 +23,17 @@ Games add their own tools with `dangine::addTool` (see `engine/include/dangine/d
 `player_state`, `player_goto` (grid path-finding + real movement physics), `player_look`,
 `player_jump`, `player_stop`, `player_teleport`, `player_noclip`, and `map_view` (ASCII map:
 cheapest way to see where the player is). Watches: `pl_x/y/z`, `pl_vx/vy/vz`, `pl_speed`,
-`pl_ground`, `pl_yaw`, `pl_pitch`, `pl_noclip`, `pl_goal_active`, `pl_goal_arrived`, `pl_goal_dist`.
+`pl_ground`, `pl_yaw`, `pl_pitch`, `pl_noclip`, `pl_goal_active`, `pl_goal_arrived`, `pl_goal_dist`,
+`pl_flying`.
+
+Camera work for demos runs **in-game, per frame** — never drive the camera by sending many MCP calls
+(HTTP timing is uneven and stutters): `player_look` takes `duration` (eased turn) and `track` (follow a
+point); `player_teleport` takes `duration`/`ease` (glide); `player_orbit` circles a point;
+`player_flythrough` flies a spline through tiles at constant speed. `python tools/demo_tour.py` runs
+the full demo, `python tools/demo_tour.py fly` the fly-through + orbit.
+
+Display: `--fullscreen` / F11 / Alt+Enter (`r_fullscreen`); `r_fit 1` (default) makes the internal width
+follow the window aspect so the image fills the screen; `r_height` sets the line count.
 
 ## Scenario tests
 `tests/scenarios/*.json` are run by `ctest` (label `scenario`) in the real sandbox and can be
