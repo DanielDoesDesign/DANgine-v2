@@ -1,7 +1,9 @@
 // A little stone watchtower, built cube by cube with a slow turntable camera, for watching.
 // Run: node tools/blockbench/bb.mjs -f tools/blockbench/scripts/tower.js
-const STEP_MS = 110;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Hidden window (launch.ps1 -Hidden): no animation, build at full speed.
+const SILENT = globalThis.BB_SILENT === true || document.hidden;
+const STEP_MS = SILENT ? 0 : 120;
+const sleep = (ms) => (ms > 0 ? new Promise((r) => setTimeout(r, ms)) : Promise.resolve());
 const MATERIALS = {
     stone: [128, 126, 120], stone2: [112, 110, 106], stone3: [146, 142, 134], mortar: [70, 68, 66],
     wood: [128, 88, 50], darkwood: [74, 50, 30], roof: [120, 52, 40], roof2: [96, 40, 32],
@@ -44,7 +46,7 @@ async function put(mat, from, to, name = mat) {
     const [sx, sy] = swatch(mat);
     for (const f in cube.faces) cube.faces[f].uv = [sx, sy, sx + 8, sy + 8];
     Canvas.updateAll();
-    try { preview.controls.rotateLeft(0.025); preview.controls.update(); } catch (e) {}
+    if (!SILENT) try { preview.controls.rotateLeft(0.025); preview.controls.update(); } catch (e) {}
     spin++;
     await sleep(STEP_MS);
     return cube;
@@ -103,9 +105,11 @@ await put('banner', [0.4, 53, -0.15], [6, 57.5, 0.15], 'banner');
 await put('gold', [-0.7, 58, -0.7], [0.7, 59.4, 0.7], 'finial');
 
 // Final: a slow lap around it
-for (let i = 0; i < 90; i++) {
+for (let i = 0; i < (SILENT ? 0 : 90); i++) {
     try { preview.controls.rotateLeft(0.035); preview.controls.update(); } catch (e) {}
     await sleep(33);
 }
 Codecs.project.write(Codecs.project.compile(), 'C:/softdev/DANgine/tools/blockbench/models/watchtower.bbmodel');
-return { cubes: Outliner.elements.length, spinSteps: spin };
+const result = { cubes: Outliner.elements.length, saved: 'tools/blockbench/models/watchtower.bbmodel' };
+if (SILENT) { Project.saved = true; await Project.close(true); } // no tabs piling up in the hidden window
+return result;

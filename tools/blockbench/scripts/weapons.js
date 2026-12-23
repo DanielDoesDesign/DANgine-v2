@@ -3,8 +3,10 @@
 // textured from a small pixel-art palette (8x8 swatches with dither and a bevel). Saves the
 // .bbmodel (editable) and exports OBJ + MTL + PNG for the engine.
 const OUT = 'C:/softdev/DANgine/game/sandbox/assets/models/weapons';
-const STEP_MS = 140; // pause per cube so it can be watched
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Hidden window (launch.ps1 -Hidden): no animation, build at full speed.
+const SILENT = globalThis.BB_SILENT === true || document.hidden;
+const STEP_MS = SILENT ? 0 : 120;
+const sleep = (ms) => (ms > 0 ? new Promise((r) => setTimeout(r, ms)) : Promise.resolve());
 
 // Palette: swatch index -> [r, g, b] base. 4 x 4 swatches of 8 px in a 32 px texture.
 const MATERIALS = {
