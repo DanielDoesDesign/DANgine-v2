@@ -71,7 +71,7 @@ private:
         addGridMapColliders(world_, map_);
         entities_.load(map_, r, world_);
         const GridLighting lighting = entities_.lighting(map_);
-        entities_.setLighting(map_, lighting);
+        entities_.setLighting(map_, lighting, r);
         GridMapMeshes meshes = buildGridMapMeshes(map_, lighting);
         wallMesh_ = r.createMesh(meshes.walls);
         floorMesh_ = r.createMesh(meshes.floor);
