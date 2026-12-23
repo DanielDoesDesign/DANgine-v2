@@ -6,7 +6,10 @@
 #include <cmath>
 
 namespace {
-constexpr float kTurnRate = 8.0f;          // rad/s the autopilot can turn
+constexpr float kViewEase = 5.0f;          // 1/s: how quickly the autopilot view settles on its look point
+constexpr float kViewMaxRate = 3.0f;       // rad/s cap on autopilot view turning
+constexpr float kLookAhead = 2.5f;         // m along the path the autopilot view looks at
+constexpr float kViewHoldRadius = 1.0f;    // stop turning the view this close to the final target
 constexpr float kWaypointRadius = 0.45f;   // advance to the next waypoint inside this
 constexpr float kArriveRadius = 0.15f;     // final target tolerance
 constexpr float kArriveSpeed = 0.3f;       // ...and nearly stopped
@@ -23,6 +26,11 @@ float wrapAngle(float a) {
 }
 
 float horizontalDistance(const glm::vec3& a, const glm::vec3& b) { return std::hypot(a.x - b.x, a.z - b.z); }
+
+float smoothstep01(float t) {
+    t = std::clamp(t, 0.0f, 1.0f);
+    return t * t * (3.0f - 2.0f * t);
+}
 } // namespace
 
 const char* Player::statusName(GoalStatus s) {
@@ -53,6 +61,10 @@ void Player::update(float dt, dangine::Input& in, float mouseSensitivity) {
     using dangine::Key;
     // Mouse delta is only non-zero while captured (or injected by devtools).
     const glm::vec2 look = in.mouseDelta() * mouseSensitivity;
+    if (look != glm::vec2(0.0f)) {
+        look_.active = false; // the human's mouse wins over scripted camera moves
+        tracking_ = false;
+    }
     camera_.yaw = wrapAngle(camera_.yaw - look.x);
     camera_.pitch = std::clamp(camera_.pitch - look.y, -kPitchLimit, kPitchLimit);
 
@@ -61,6 +73,8 @@ void Player::update(float dt, dangine::Input& in, float mouseSensitivity) {
     if (goalActive() && keys != glm::vec2(0.0f)) {
         stop(GoalStatus::Cancelled); // the human takes over
     }
+
+    if (updateTweens(dt)) return;
 
     if (noclip_) {
         glm::vec3 move = camera_.forward() * keys.y + camera_.right() * keys.x;
@@ -76,16 +90,77 @@ void Player::update(float dt, dangine::Input& in, float mouseSensitivity) {
 
     dangine::PlayerInput pin;
     if (goalActive()) {
-        pin = autopilot(dt);
+        pin = autopilot(dt); // sets its own movement heading; the view eases separately
+        if (goalActive() && !tracking_ && !look_.active) easeAutopilotView(dt);
     } else {
         pin.move = keys;
         pin.run = in.down(Key::LShift);
+        pin.yaw = camera_.yaw;
     }
-    pin.yaw = camera_.yaw;
     pin.jump = in.down(Key::Space) || jumpRequested_;
     jumpRequested_ = false;
     body_.update(*world_, pin, dt, settings_);
     syncCamera();
+    if (tracking_) lookAt(track_);
+}
+
+bool Player::updateTweens(float dt) {
+    if (look_.active) {
+        look_.t += dt;
+        const float k = smoothstep01(look_.t / look_.duration);
+        camera_.yaw = wrapAngle(look_.fromYaw + wrapAngle(look_.toYaw - look_.fromYaw) * k);
+        camera_.pitch = look_.fromPitch + (look_.toPitch - look_.fromPitch) * k;
+        if (look_.t >= look_.duration) look_.active = false;
+    }
+    if (!glide_.active) return false;
+    glide_.t += dt;
+    const float u = std::clamp(glide_.t / glide_.duration, 0.0f, 1.0f);
+    body_.position = glm::mix(glide_.from, glide_.to, glide_.ease ? smoothstep01(u) : u);
+    body_.velocity = glm::vec3(0.0f);
+    if (u >= 1.0f) glide_.active = false;
+    syncCamera();
+    if (tracking_) lookAt(track_);
+    return true;
+}
+
+void Player::easeAutopilotView(float dt) {
+    const glm::vec3 pos = body_.position;
+    if (horizontalDistance(pos, goalTarget_) < kViewHoldRadius) return; // no spinning on arrival
+    // Look at a point kLookAhead metres further along the remaining path.
+    glm::vec3 from = pos;
+    glm::vec3 point = waypoints_.back();
+    float budget = kLookAhead;
+    for (std::size_t i = waypointIndex_; i < waypoints_.size(); ++i) {
+        const float seg = horizontalDistance(from, waypoints_[i]);
+        if (seg >= budget) {
+            point = from + (waypoints_[i] - from) * (budget / seg);
+            break;
+        }
+        budget -= seg;
+        from = waypoints_[i];
+    }
+    const float desired = std::atan2(-(point.x - pos.x), -(point.z - pos.z));
+    const float diff = wrapAngle(desired - camera_.yaw);
+    const float step = diff * (1.0f - std::exp(-kViewEase * dt));
+    camera_.yaw = wrapAngle(camera_.yaw + std::clamp(step, -kViewMaxRate * dt, kViewMaxRate * dt));
+    camera_.pitch -= camera_.pitch * (1.0f - std::exp(-kViewEase * dt));
+}
+
+bool Player::clearLine(const glm::vec3& a, const glm::vec3& b) const {
+    const float margin = settings_.halfWidth + 0.05f;
+    const float len = horizontalDistance(a, b);
+    const int samples = std::max(1, static_cast<int>(std::ceil(len / 0.1f)));
+    for (int i = 0; i <= samples; ++i) {
+        const glm::vec3 p = glm::mix(a, b, static_cast<float>(i) / samples);
+        for (const glm::vec2 c : {glm::vec2(-1, -1), glm::vec2(1, -1), glm::vec2(-1, 1), glm::vec2(1, 1)}) {
+            const glm::ivec2 t = dangine::gridTileAt(*map_, p + glm::vec3(c.x * margin, 0.0f, c.y * margin));
+            if (t.y < 0 || t.y >= static_cast<int>(map_->rows.size()) || t.x < 0 ||
+                t.x >= static_cast<int>(map_->rows[t.y].size()) || map_->rows[t.y][t.x] == '#') {
+                return false;
+            }
+        }
+    }
+    return true;
 }
 
 dangine::PlayerInput Player::autopilot(float dt) {
@@ -100,17 +175,15 @@ dangine::PlayerInput Player::autopilot(float dt) {
         stop(GoalStatus::Arrived);
         return pin;
     }
-    if (!last && dist < kWaypointRadius) {
+    // Cut corners: skip ahead to the furthest waypoint in a clear straight line.
+    if (!last && (dist < kWaypointRadius || clearLine(pos, waypoints_[waypointIndex_ + 1]))) {
         ++waypointIndex_;
         return autopilot(dt);
     }
 
-    // Turn toward the waypoint at a limited rate, walk when roughly facing it.
-    const float desiredYaw = std::atan2(-(target.x - pos.x), -(target.z - pos.z));
-    const float diff = wrapAngle(desiredYaw - camera_.yaw);
-    camera_.yaw = wrapAngle(camera_.yaw + std::clamp(diff, -kTurnRate * dt, kTurnRate * dt));
-    const float facing = std::cos(diff);
-    pin.move.y = facing > 0.5f ? facing : 0.0f;
+    // Move straight at the waypoint; the view follows on its own (easeAutopilotView).
+    pin.yaw = std::atan2(-(target.x - pos.x), -(target.z - pos.z));
+    pin.move.y = 1.0f;
     pin.run = goalRun_;
     if (last) {
         // Arrive, don't overshoot: cap speed so we can stop in the remaining distance.
@@ -170,18 +243,31 @@ float Player::goalDistance() const {
     return goalStatus_ == GoalStatus::Idle ? 0.0f : horizontalDistance(body_.position, goalTarget_);
 }
 
-void Player::lookAngles(float yawDeg, float pitchDeg) {
-    camera_.yaw = wrapAngle(glm::radians(yawDeg));
-    camera_.pitch = std::clamp(glm::radians(pitchDeg), -kPitchLimit, kPitchLimit);
+void Player::lookAngles(float yawDeg, float pitchDeg, float duration) {
+    const float yaw = wrapAngle(glm::radians(yawDeg));
+    const float pitch = std::clamp(glm::radians(pitchDeg), -kPitchLimit, kPitchLimit);
+    if (duration > 0.0f) {
+        look_ = {camera_.yaw, camera_.pitch, yaw, pitch, 0.0f, duration, true};
+    } else {
+        look_.active = false;
+        camera_.yaw = yaw;
+        camera_.pitch = pitch;
+    }
 }
 
-void Player::lookAt(const glm::vec3& point) {
+void Player::lookAt(const glm::vec3& point, float duration) {
     const glm::vec3 d = point - camera_.position;
-    camera_.yaw = std::atan2(-d.x, -d.z);
-    camera_.pitch = std::clamp(std::atan2(d.y, std::hypot(d.x, d.z)), -kPitchLimit, kPitchLimit);
+    lookAngles(glm::degrees(std::atan2(-d.x, -d.z)), glm::degrees(std::atan2(d.y, std::hypot(d.x, d.z))),
+               duration);
+}
+
+void Player::glideTo(const glm::vec3& feet, float duration, bool ease) {
+    stop(GoalStatus::Cancelled);
+    glide_ = {body_.position, feet, 0.0f, duration, ease, true};
 }
 
 void Player::teleport(const glm::vec3& feet) {
+    glide_.active = false;
     body_.position = feet;
     body_.velocity = glm::vec3(0.0f);
     body_.onGround = false;

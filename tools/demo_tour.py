@@ -56,12 +56,12 @@ def goto(tile, run=False, timeout=30):
 
 
 def sweep(yaw_from, yaw_to, seconds, pitch=0.0):
-    steps = int(seconds * 30)
-    for i in range(steps + 1):
-        t = i / steps
-        ease = 0.5 - 0.5 * math.cos(math.pi * t)
-        call("player_look", {"yaw": yaw_from + (yaw_to - yaw_from) * ease, "pitch": pitch})
-        time.sleep(1 / 30)
+    """Eased turn animated inside the game; split into <180 degree legs (shortest-path turns)."""
+    legs = max(1, math.ceil(abs(yaw_to - yaw_from) / 150))
+    for i in range(1, legs + 1):
+        call("player_look", {"yaw": yaw_from + (yaw_to - yaw_from) * i / legs, "pitch": pitch,
+                             "duration": seconds / legs})
+        time.sleep(seconds / legs)
 
 
 def hold(keys, frames, mouse=None):
@@ -85,8 +85,7 @@ def main():
 
     say("Looking around the spawn room")
     yaw = state()["yaw_deg"]
-    sweep(yaw, yaw + 360, 8)
-    sweep(yaw, yaw, 0.1, pitch=0)
+    sweep(yaw, yaw + 360, 9)
     sweep(yaw, yaw - 40, 2, pitch=-25)
     sweep(yaw - 40, yaw + 40, 3, pitch=20)
     sweep(yaw + 40, yaw, 1.5)
@@ -113,9 +112,9 @@ def main():
     pause(1)
 
     say("Wall slide: pushing diagonally into the wall")
-    call("player_look", {"yaw": 45, "pitch": 0})
+    call("player_look", {"yaw": 45, "pitch": 0, "duration": 0.8}); time.sleep(0.8)
     hold(["W"], 150)
-    call("player_look", {"yaw": -45, "pitch": 0})
+    call("player_look", {"yaw": -45, "pitch": 0, "duration": 0.8}); time.sleep(0.8)
     hold(["W", "D"], 150)
     pause(1)
 
@@ -129,7 +128,7 @@ def main():
     for tile in ([3, 9], [5, 9], [7, 9], [9, 9]):
         goto(tile)
     say("Jumping while running")
-    call("player_look", {"yaw": -90, "pitch": 0})
+    call("player_look", {"yaw": -90, "pitch": 0, "duration": 0.8}); time.sleep(0.8)
     call("input_inject", {"keys": ["W", "Left Shift"], "frames": 150})
     time.sleep(0.6)
     call("player_jump")
@@ -153,19 +152,25 @@ def main():
     call("player_noclip", {"on": True})
     s = state()
     x, z = s["feet"][0], s["feet"][2]
-    for i in range(60):
-        call("player_teleport", {"x": x + (16 - x) * i / 60, "y": 0.2 * i, "z": z + (12 - z) * i / 60})
-        call("player_look", {"at": [16, 0, 12]})
-        time.sleep(1 / 30)
+    call("player_look", {"at": [16, 0, 12], "duration": 1.5})
+    time.sleep(1.5)
+    call("player_look", {"track": [16, 0, 12]})
+    call("player_teleport", {"x": 16, "y": 12, "z": 23, "duration": 4})
+    time.sleep(4.2)
     say("Overview: the whole test map from above")
-    for i in range(240):
-        a = 2 * math.pi * i / 240
-        call("player_teleport", {"x": 16 + 14 * math.sin(a), "y": 12, "z": 12 + 11 * math.cos(a)})
-        call("player_look", {"at": [16, 0, 12]})
-        time.sleep(1 / 30)
-    say("Diving back through the wall")
-    call("player_teleport", {"x": 16, "y": 1, "z": 12})
-    call("player_look", {"yaw": 0, "pitch": 0})
+    segments, lap = 24, 16.0
+    for i in range(1, segments + 1):
+        a = 2 * math.pi * i / segments
+        call("player_teleport", {"x": 16 + 14 * math.sin(a), "y": 12, "z": 12 + 11 * math.cos(a),
+                                 "duration": lap / segments, "ease": False})
+        time.sleep(lap / segments * 0.97)
+    time.sleep(0.3)
+    say("Diving back down")
+    call("player_teleport", {"x": 16, "y": 1, "z": 13, "duration": 3})
+    time.sleep(3.2)
+    call("player_look", {"track": False})
+    call("player_look", {"yaw": 0, "pitch": 0, "duration": 1})
+    time.sleep(1)
     hold(["W"], 120)
     call("player_noclip", {"on": False})
     call("console_exec", {"command": "respawn"})
@@ -188,6 +193,7 @@ def main():
 
     say("Demo complete - handing control back")
     pause(4)
+    print(call("engine_status")[1])
     call("control_release")
     print(f"done in {time.time() - T0:.0f}s")
 
