@@ -67,6 +67,14 @@ public:
     virtual void setLightLevels(int levels) = 0;
     virtual void drawMesh(MeshHandle mesh, TextureHandle texture, const glm::mat4& model) = 0;
 
+    // Billboard sprite (Doom-style): an upright quad standing on `position` (bottom centre),
+    // turned about the vertical axis to face the camera. Uses the texture's alpha as a cut-out
+    // and gets the same fog and light bands as the world. `uvRect` = (u0, v0, u1, v1) selects
+    // a frame of a sprite sheet (see spriteFrame). Drawn at the end of the frame.
+    virtual void drawSprite(TextureHandle texture, const glm::vec3& position, glm::vec2 size,
+                            const glm::vec4& uvRect = {0.0f, 0.0f, 1.0f, 1.0f},
+                            const glm::vec4& tint = glm::vec4(1.0f)) = 0;
+
     // 2D overlay in low-res pixels, origin top-left. Drawn over the 3D scene at the end of the
     // frame, inside the low-res target, so it pixelates with the game. Text is ASCII (stb_easy_font),
     // about 6 px per character and 12 px per line; a newline starts a new line.
@@ -78,6 +86,13 @@ public:
     virtual int targetHeight() const = 0;
     virtual std::string apiInfo() const = 0; // e.g. "OpenGL 4.6 ... / Adreno ..."
 };
+
+// uvRect of frame `index` in a sheet of `columns` x `rows` equal frames (row-major, top-left first).
+inline glm::vec4 spriteFrame(int index, int columns, int rows = 1) {
+    const float w = 1.0f / static_cast<float>(columns), h = 1.0f / static_cast<float>(rows);
+    const float u = static_cast<float>(index % columns) * w, v = static_cast<float>((index / columns) % rows) * h;
+    return {u, v, u + w, v + h};
+}
 
 // Size of `text` as drawText would draw it, in low-res pixels.
 float textWidth(std::string_view text);

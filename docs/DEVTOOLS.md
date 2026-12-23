@@ -22,10 +22,10 @@ Games add their own tools with `dangine::addTool` (see `engine/include/dangine/d
 
 ## Sandbox tools (playing the game)
 `player_state`, `player_goto` (grid path-finding + real movement physics), `player_look`,
-`player_jump`, `player_stop`, `player_teleport`, `player_noclip`, and `map_view` (ASCII map:
+`player_jump`, `player_stop`, `player_teleport`, `player_noclip`, `entity_list`, and `map_view` (ASCII map:
 cheapest way to see where the player is). Watches: `pl_x/y/z`, `pl_vx/vy/vz`, `pl_speed`,
 `pl_ground`, `pl_yaw`, `pl_pitch`, `pl_noclip`, `pl_goal_active`, `pl_goal_arrived`, `pl_goal_dist`,
-`pl_flying`.
+`pl_flying`, `sb_gems`.
 
 Camera work for demos runs **in-game, per frame** — never drive the camera by sending many MCP calls
 (HTTP timing is uneven and stutters): `player_look` takes `duration` (eased turn) and `track` (follow a

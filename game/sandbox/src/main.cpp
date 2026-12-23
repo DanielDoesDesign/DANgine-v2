@@ -1,4 +1,5 @@
 // Sandbox game: a player in a grid-map test room, playable by keyboard/mouse or over MCP.
+#include "entities.h"
 #include "hud.h"
 #include "player.h"
 #include "sandbox_tools.h"
@@ -20,7 +21,8 @@ public:
             return true; // keep running with the test pattern so the problem is visible
         }
         player_.registerWatches();
-        registerSandboxTools(player_, map_);
+        registerSandboxTools(player_, map_, entities_);
+        dangine::watch("sb_gems", [this] { return static_cast<double>(entities_.gemsTaken()); }, "gems picked up");
         registerCommands();
         hud_.message(std::format("Welcome to {}.", map_.name));
         return true;
@@ -35,6 +37,7 @@ public:
         player_.update(dt, in, mouseSensitivity_->asFloat());
         time_ += dt;
         hud_.observe(player_, time_);
+        entities_.update(player_, hud_);
     }
 
     void onRender(dangine::FrameContext& frame) override {
@@ -52,6 +55,7 @@ public:
         r.drawMesh(floorMesh_, floorTex_, identity);
         r.drawMesh(ceilingMesh_, ceilingTex_, identity);
         r.drawMesh(wallMesh_, wallTex_, identity);
+        entities_.draw(r, time_);
         if (showHud_->asBool()) hud_.draw(r, player_, time_);
     }
 
@@ -72,6 +76,7 @@ private:
         ceilingTex_ = loadTexture(r, map_.ceilingTexture);
         world_.clear();
         addGridMapColliders(world_, map_);
+        entities_.load(map_, r, world_);
         player_.spawn(map_, world_);
         levelOk_ = wallMesh_ && floorMesh_ && ceilingMesh_;
         log::info("sandbox: loaded '{}' ({}x{} tiles, {} colliders)", map_.name, map_.width(), map_.height(),
@@ -84,6 +89,7 @@ private:
         Console& c = console();
         c.addCommand("respawn", "return the player to the map spawn", [this](const Console::Args&, std::string& out) {
             player_.spawn(map_, world_);
+            entities_.reset();
             hud_.message("You are back at the entrance.");
             out += "ok\n";
         });
@@ -113,6 +119,7 @@ private:
     dangine::CollisionWorld world_;
     Player player_;
     Hud hud_;
+    Entities entities_;
     double time_ = 0.0;
     dangine::CVar* showHud_ = nullptr;
     dangine::CVar* testPattern_ = nullptr;

@@ -21,5 +21,24 @@
     "#.#.#.#.#......#",
     "#..............#",
     "################"
+  ],
+  "entities": [
+    { "type": "torch", "pos": [2.4, 2.4] },
+    { "type": "torch", "pos": [13.6, 2.4] },
+    { "type": "torch", "pos": [16.4, 2.4] },
+    { "type": "torch", "pos": [29.6, 2.4] },
+    { "type": "torch", "pos": [16.4, 12.4] },
+    { "type": "torch", "pos": [29.6, 15.6] },
+    { "type": "torch", "pos": [2.4, 16.4] },
+    { "type": "torch", "pos": [29.6, 21.6] },
+    { "type": "barrel", "pos": [13.4, 11.4] },
+    { "type": "barrel", "pos": [29.4, 9.4] },
+    { "type": "barrel", "pos": [29.4, 16.6] },
+    { "type": "barrel", "pos": [17.0, 21.4] },
+    { "type": "gem", "tile": [5, 4] },
+    { "type": "gem", "tile": [11, 2] },
+    { "type": "gem", "tile": [13, 7] },
+    { "type": "gem", "tile": [6, 10] },
+    { "type": "gem", "tile": [10, 9] }
   ]
 }

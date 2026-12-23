@@ -4,6 +4,7 @@
 #include "render/handle_pool.h"
 #include "render/render_backend.h"
 #include "render/render_util.h"
+#include "render/sprite_batch.h"
 #include "render/ui_batch.h"
 
 #include <dangine/log.h>
@@ -159,6 +160,11 @@ public:
         glBindBufferBase(GL_UNIFORM_BUFFER, kBindingParams, paramsUbo_);
         glBindBufferBase(GL_UNIFORM_BUFFER, kBindingWorldVS, worldVsUbo_);
         glBindBufferBase(GL_UNIFORM_BUFFER, kBindingWorldFS, worldFsUbo_);
+        // Sprites: world vertex layout in one streamed buffer.
+        glCreateBuffers(1, &spriteVbo_);
+        glCreateVertexArrays(1, &spriteVao_);
+        glVertexArrayVertexBuffer(spriteVao_, 0, spriteVbo_, 0, sizeof(Vertex));
+        setWorldAttribs(spriteVao_);
         uiUbo_ = makeUniformBuffer(16);
         glBindBufferBase(GL_UNIFORM_BUFFER, kBindingUI, uiUbo_);
 
@@ -184,8 +190,8 @@ public:
         meshes_.clear();
         textures_.forEach([](GLuint& t) { glDeleteTextures(1, &t); });
         textures_.clear();
-        for (GLuint b : {paramsUbo_, worldVsUbo_, worldFsUbo_, uiUbo_, uiVbo_}) glDeleteBuffers(1, &b);
-        for (GLuint v : {emptyVao_, uiVao_}) glDeleteVertexArrays(1, &v);
+        for (GLuint b : {paramsUbo_, worldVsUbo_, worldFsUbo_, uiUbo_, uiVbo_, spriteVbo_}) glDeleteBuffers(1, &b);
+        for (GLuint v : {emptyVao_, uiVao_, spriteVao_}) glDeleteVertexArrays(1, &v);
         for (GLuint p : {testProgram_, blitProgram_, worldProgram_, uiProgram_}) glDeleteProgram(p);
         SDL_GL_DestroyContext(context_);
         context_ = nullptr;
@@ -235,15 +241,7 @@ public:
         glCreateVertexArrays(1, &m.vao);
         glVertexArrayVertexBuffer(m.vao, 0, m.vbo, 0, sizeof(Vertex));
         glVertexArrayElementBuffer(m.vao, m.ibo);
-        const auto attrib = [&](GLuint index, GLint size, std::size_t offset) {
-            glEnableVertexArrayAttrib(m.vao, index);
-            glVertexArrayAttribFormat(m.vao, index, size, GL_FLOAT, GL_FALSE, static_cast<GLuint>(offset));
-            glVertexArrayAttribBinding(m.vao, index, 0);
-        };
-        attrib(0, 3, offsetof(Vertex, position));
-        attrib(1, 3, offsetof(Vertex, normal));
-        attrib(2, 2, offsetof(Vertex, uv));
-        attrib(3, 4, offsetof(Vertex, color));
+        setWorldAttribs(m.vao);
         m.indexCount = static_cast<GLsizei>(data.indices.size());
         return meshes_.add(m);
     }
@@ -279,13 +277,7 @@ public:
         if (!mesh) return;
         GLuint* tex = textures_.get(textureHandle);
 
-        const float aspect = static_cast<float>(width_) / static_cast<float>(std::max(height_, 1));
-        const WorldVertexUniforms vs{cameraProjection(camera_, aspect) * camera_.view(), model};
-        const WorldFragmentUniforms fs{{fog_.color.r, fog_.color.g, fog_.color.b, 1.0f},
-                                       {fog_.start, fog_.end, static_cast<float>(lightLevels_), 0.0f}};
-        glNamedBufferSubData(worldVsUbo_, 0, sizeof(vs), &vs);
-        glNamedBufferSubData(worldFsUbo_, 0, sizeof(fs), &fs);
-
+        setWorldUniforms(model);
         glEnable(GL_DEPTH_TEST);
         glDepthFunc(GL_LESS);
         glDepthMask(GL_TRUE);
@@ -299,6 +291,11 @@ public:
         stats_.triangles += static_cast<std::uint32_t>(mesh->indexCount / 3);
     }
 
+    void drawSprite(TextureHandle texture, const glm::vec3& position, glm::vec2 size, const glm::vec4& uvRect,
+                    const glm::vec4& tint) override {
+        sprites_.push_back({texture, position, size, uvRect, tint});
+    }
+
     void drawRect(float x, float y, float w, float h, const glm::vec4& color) override { ui_.rect(x, y, w, h, color); }
     void drawText(float x, float y, std::string_view text, const glm::vec4& color) override {
         ui_.text(x, y, text, color);
@@ -308,6 +305,7 @@ public:
     RenderStats lastFrameStats() const override { return lastStats_; }
 
     void endFrame(ImDrawData* imgui, bool integerScale) override {
+        flushSprites();
         flushUI();
         lastStats_ = stats_;
         int ww = 0, wh = 0;
@@ -362,6 +360,51 @@ public:
     std::string apiInfo() const override { return std::format("OpenGL {} / {}", version_, renderer_); }
 
 private:
+    static void setWorldAttribs(GLuint vao) {
+        const auto attrib = [&](GLuint index, GLint size, std::size_t offset) {
+            glEnableVertexArrayAttrib(vao, index);
+            glVertexArrayAttribFormat(vao, index, size, GL_FLOAT, GL_FALSE, static_cast<GLuint>(offset));
+            glVertexArrayAttribBinding(vao, index, 0);
+        };
+        attrib(0, 3, offsetof(Vertex, position));
+        attrib(1, 3, offsetof(Vertex, normal));
+        attrib(2, 2, offsetof(Vertex, uv));
+        attrib(3, 4, offsetof(Vertex, color));
+    }
+
+    void setWorldUniforms(const glm::mat4& model) {
+        const float aspect = static_cast<float>(width_) / static_cast<float>(std::max(height_, 1));
+        const WorldVertexUniforms vs{cameraProjection(camera_, aspect) * camera_.view(), model};
+        const WorldFragmentUniforms fs{{fog_.color.r, fog_.color.g, fog_.color.b, 1.0f},
+                                       {fog_.start, fog_.end, static_cast<float>(lightLevels_), 0.0f}};
+        glNamedBufferSubData(worldVsUbo_, 0, sizeof(vs), &vs);
+        glNamedBufferSubData(worldFsUbo_, 0, sizeof(fs), &fs);
+    }
+
+    void flushSprites() {
+        if (sprites_.empty()) return;
+        buildSpriteVertices(std::move(sprites_), camera_.yaw, spriteVerts_, spriteRanges_);
+        sprites_.clear();
+        glBindFramebuffer(GL_FRAMEBUFFER, fbo_);
+        glViewport(0, 0, width_, height_);
+        glNamedBufferData(spriteVbo_, static_cast<GLsizeiptr>(spriteVerts_.size() * sizeof(Vertex)),
+                          spriteVerts_.data(), GL_STREAM_DRAW);
+        setWorldUniforms(glm::mat4(1.0f));
+        glEnable(GL_DEPTH_TEST);
+        glDepthFunc(GL_LESS);
+        glDepthMask(GL_TRUE);
+        glDisable(GL_CULL_FACE);
+        glUseProgram(worldProgram_);
+        glBindVertexArray(spriteVao_);
+        for (const SpriteRange& range : spriteRanges_) {
+            GLuint* tex = textures_.get(range.texture);
+            glBindTextureUnit(0, tex ? *tex : 0);
+            glDrawArrays(GL_TRIANGLES, range.first, range.count);
+            ++stats_.drawCalls;
+            stats_.triangles += static_cast<std::uint32_t>(range.count / 3);
+        }
+    }
+
     void flushUI() {
         lastText_ = ui_.texts();
         const auto& verts = ui_.vertices();
@@ -423,7 +466,10 @@ private:
     SDL_GLContext context_ = nullptr;
     std::string version_, renderer_;
     GLuint testProgram_ = 0, blitProgram_ = 0, worldProgram_ = 0, uiProgram_ = 0, emptyVao_ = 0;
-    GLuint uiUbo_ = 0, uiVbo_ = 0, uiVao_ = 0;
+    GLuint uiUbo_ = 0, uiVbo_ = 0, uiVao_ = 0, spriteVbo_ = 0, spriteVao_ = 0;
+    std::vector<SpriteItem> sprites_;
+    std::vector<Vertex> spriteVerts_;
+    std::vector<SpriteRange> spriteRanges_;
     UIBatch ui_;
     std::vector<UITextItem> lastText_;
     GLuint paramsUbo_ = 0, worldVsUbo_ = 0, worldFsUbo_ = 0;
