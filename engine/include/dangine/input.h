@@ -14,6 +14,8 @@ enum class Key : std::uint16_t {
     F1 = 58, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12,
     Right = 79, Left = 80, Down = 81, Up = 82,
     LCtrl = 224, LShift = 225, LAlt = 226, RCtrl = 228, RShift = 229, RAlt = 230,
+    // Mouse buttons share the key state (only while the mouse is captured by the game).
+    MouseLeft = 500, MouseRight = 501, MouseMiddle = 502,
 };
 
 class Input {
@@ -22,6 +24,7 @@ public:
     virtual bool down(Key key) const = 0;    // held this frame
     virtual bool pressed(Key key) const = 0; // went down this frame
     virtual glm::vec2 mouseDelta() const = 0; // pixels moved this frame (while captured)
+    virtual float mouseWheel() const = 0;     // wheel notches this frame (+ = away from the user)
     virtual bool mouseCaptured() const = 0;
     virtual void setMouseCaptured(bool captured) = 0;
 };

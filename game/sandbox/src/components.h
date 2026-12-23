@@ -58,14 +58,53 @@ struct Solid {
     dangine::AABB box;
 };
 
-// Collected by walking over it.
+// Collected by walking over it. `item`: "gem", "arrows", "potion" or "weapon:<id>".
 struct Pickup {
     std::string item;
     float radius = 0.7f;
+    int count = 1;
 };
 
 struct Inventory {
     int gems = 0;
+    int arrows = 0;
+    int potions = 0;
+};
+
+// Weapons carried (ids from weaponDefs(); "fists" always first) and the attack rhythm.
+struct Armory {
+    std::vector<std::string> owned{"fists"};
+    int equipped = 0;
+    float cooldown = 0.0f; // until the next attack
+    float swing = 1e9f;    // seconds since the last attack (drives the view-model animation)
+};
+
+// Flies under (light) gravity; hurts the first damageable thing it touches, or sticks in the world.
+struct Projectile {
+    glm::vec3 velocity{0.0f};
+    float damage = 10.0f;
+    float knockback = 3.0f;
+    float life = 4.0f; // seconds left (then removed)
+    bool stuck = false;
+    dangine::Entity owner = dangine::kNoEntity;
+};
+
+// Something the player can use with E when near and facing it.
+struct Interactable {
+    std::string prompt; // shown on the HUD, e.g. "Drink from the well"
+    std::string action; // "heal" or "shop"
+    float radius = 2.4f;
+};
+
+// What a merchant sells. `item` uses Pickup's names; weapons carry their price in weaponDefs().
+struct Shop {
+    struct Offer {
+        std::string item;
+        int count = 1;
+        int price = 1; // gems
+    };
+    std::string greeting;
+    std::vector<Offer> offers;
 };
 
 struct Health {

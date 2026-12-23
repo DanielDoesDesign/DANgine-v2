@@ -1,0 +1,9 @@
+# Made in Blockbench
+newmtl m_stone
+map_Kd crypt_stone.png
+newmtl m_water
+map_Kd town_water.png
+newmtl m_wood
+map_Kd town_wood.png
+newmtl m_thatch
+map_Kd town_thatch.png

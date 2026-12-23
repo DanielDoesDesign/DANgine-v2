@@ -32,7 +32,7 @@ struct alignas(16) WorldVertexUniforms {
 };
 struct alignas(16) SkyUniforms {
     float invViewProj[16];
-    float zenith[4], horizon[4], ground[4], sunDir[4], sunColor[4], clouds[4], cameraPos[4];
+    float zenith[4], horizon[4], ground[4], sunDir[4], sunColor[4], clouds[4], cameraPos[4], cloudColor[4];
 };
 
 struct alignas(16) WorldFragmentUniforms {

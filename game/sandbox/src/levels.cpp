@@ -46,6 +46,7 @@ void clearLevel(GameContext& ctx) {
     ctx.spawns.clear();
     ctx.terrain.reset();
     ctx.lighting = {};
+    ctx.openShop = kNoEntity;
 }
 
 void spawnMapEntities(GameContext& ctx) {
@@ -196,8 +197,9 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
     lightingSystem(ctx);
 
     const glm::vec3 pathColor = vec3Of(t.value("pathColor", json()), glm::vec3(0.62f, 0.5f, 0.36f));
+    const glm::vec3 grassTint = vec3Of(t.value("grassTint", json()), glm::vec3(1.0f));
     const MeshData mesh = buildHeightfieldMesh(ground, t.value("uvScale", 4.0f), [&](const glm::vec3& p, const glm::vec3& n) {
-        glm::vec3 tint(0.9f + 0.2f * hash01(std::floor(p.x / 6.0f), std::floor(p.z / 6.0f))); // patchy meadow
+        glm::vec3 tint = grassTint * (0.9f + 0.2f * hash01(std::floor(p.x / 6.0f), std::floor(p.z / 6.0f))); // patchy
         const float onPath = 1.0f - std::clamp((distanceToPath(path, {p.x, p.z}) - 1.2f) / 1.5f, 0.0f, 1.0f);
         tint = glm::mix(tint, pathColor * 1.4f, onPath);
         if (n.y < 0.8f) tint = glm::mix(tint, glm::vec3(0.75f, 0.72f, 0.7f), 0.6f); // steep: rocky
@@ -212,6 +214,8 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
     sky.horizon = vec3Of(sj.value("horizon", json()), sky.horizon);
     sky.ground = vec3Of(sj.value("ground", json()), sky.ground);
     sky.cloudCover = sj.value("clouds", sky.cloudCover);
+    sky.cloudColor = vec3Of(sj.value("cloudColor", json()), sky.cloudColor);
+    sky.sunColor = vec3Of(sj.value("sunDisc", json()), sky.sunColor);
     sky.sunDirection = ctx.lighting.sunDirection;
     ctx.view.sky = sky;
     ctx.view.fog.color = vec3Of(j.value("fog", json::object()).value("color", json()), sky.horizon * 0.9f);
@@ -244,6 +248,9 @@ bool loadLevel(GameContext& ctx, const std::string& name, const std::string& spa
     // Carry the player's state across levels.
     Health health;
     Inventory inventory;
+    Armory armory;
+    if (const Armory* a = ctx.registry.get<Armory>(ctx.playerEntity)) armory = *a;
+    armory.cooldown = 0.0f;
     if (const Health* h = ctx.registry.get<Health>(ctx.playerEntity)) health = *h;
     if (const Inventory* i = ctx.registry.get<Inventory>(ctx.playerEntity)) inventory = *i;
     clearLevel(ctx);
@@ -270,6 +277,7 @@ bool loadLevel(GameContext& ctx, const std::string& name, const std::string& spa
     ctx.registry.add<Transform>(ctx.playerEntity, {player.body().position});
     ctx.registry.add<Health>(ctx.playerEntity, health);
     ctx.registry.add<Inventory>(ctx.playerEntity, inventory);
+    ctx.registry.add<Armory>(ctx.playerEntity, armory);
     ctx.registry.add<PlayerTag>(ctx.playerEntity);
     log::info("sandbox: level '{}' ({}): {} entities, {} colliders", name, ctx.levelTitle, ctx.registry.entities().size(),
               ctx.collision->boxes().size());

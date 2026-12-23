@@ -75,6 +75,10 @@ void Hud::draw(dangine::Renderer& r, const Player& p, double time, float hp, boo
         r.drawRect(x, y, 4, 3, hp > static_cast<float>(i) * 10.0f ? hpColor : glm::vec4(0.2f, 0.2f, 0.2f, 0.8f));
     }
 
+    // Loadout under the health bar: weapon, then arrows / potions / gems.
+    if (!weapon_.empty()) shadowText(r, w - dangine::textWidth(weapon_) - 4, 21, weapon_, kStatusColor);
+    if (!items_.empty()) shadowText(r, w - dangine::textWidth(items_) - 4, 31, items_, kDim);
+
     // Crosshair: a small plus, 1 px lines.
     const float cx = std::floor(w / 2), cy = std::floor(h / 2);
     const glm::vec4 cross{1.0f, 1.0f, 1.0f, 0.7f};
@@ -96,6 +100,34 @@ void Hud::draw(dangine::Renderer& r, const Player& p, double time, float hp, boo
     const std::string status = std::format("{}  {:4.1f} m/s", mode, speed);
     shadowText(r, w - dangine::textWidth(status) - 4, h - 12, status, kStatusColor);
     shadowText(r, 4, 3, title_, kDim);
+
+    if (!prompt_.empty()) {
+        shadowText(r, std::floor((w - dangine::textWidth(prompt_)) / 2), cy + 12, prompt_, kStatusColor);
+    }
+    if (!panel_.empty()) { // centred box, first line is the heading
+        // A tab splits a line into a left part and a right-aligned part (proportional font).
+        const auto split = [](const std::string& l) {
+            const auto tab = l.find('\t');
+            return tab == std::string::npos ? std::pair{l, std::string()} : std::pair{l.substr(0, tab), l.substr(tab + 1)};
+        };
+        float pw = 0.0f;
+        for (const std::string& l : panel_) {
+            const auto [left, right] = split(l);
+            pw = std::max(pw, dangine::textWidth(left) + (right.empty() ? 0.0f : 16.0f + dangine::textWidth(right)));
+        }
+        const float ph = kLineHeight * static_cast<float>(panel_.size()) + 8;
+        const float px = std::floor((w - pw) / 2) - 6, py = std::floor((h - ph) / 2) - 20;
+        r.drawRect(px, py, pw + 12, ph, {0.03f, 0.03f, 0.05f, 0.85f});
+        r.drawRect(px, py, pw + 12, 1, kStatusColor);
+        r.drawRect(px, py + ph - 1, pw + 12, 1, kStatusColor);
+        for (std::size_t i = 0; i < panel_.size(); ++i) {
+            const auto [left, right] = split(panel_[i]);
+            const float ly = py + 5 + kLineHeight * static_cast<float>(i);
+            const glm::vec4 color = i == 0 ? kStatusColor : i + 1 == panel_.size() ? kDim : kLogColor;
+            shadowText(r, px + 6, ly, left, color);
+            if (!right.empty()) shadowText(r, px + 6 + pw - dangine::textWidth(right), ly, right, color);
+        }
+    }
 
     if (time < fadeUntil_) { // arriving in a level: fade in from black
         const float a = static_cast<float>(std::clamp((fadeUntil_ - time) / fadeLength_, 0.0, 1.0));

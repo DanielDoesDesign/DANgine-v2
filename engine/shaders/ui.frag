@@ -1,7 +1,20 @@
 #version 460 core
 layout(location = 0) in vec4 vColor;
+layout(location = 1) in vec2 vUv;
 layout(location = 0) out vec4 outColor;
 
+layout(binding = 0) uniform sampler2D uTexture;
+
+layout(std140, binding = 3) uniform UI {
+    vec4 uTarget; // xy = target size in pixels, z = 1 when this range is textured
+};
+
 void main() {
-    outColor = vColor;
+    if (uTarget.z > 0.5) {
+        vec4 texel = texture(uTexture, vUv);
+        if (texel.a < 0.5) discard; // cut-out, like sprites
+        outColor = vec4(texel.rgb, 1.0) * vColor;
+    } else {
+        outColor = vColor;
+    }
 }

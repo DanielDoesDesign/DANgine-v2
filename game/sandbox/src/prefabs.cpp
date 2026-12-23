@@ -1,5 +1,7 @@
 #include "prefabs.h"
 
+#include "weapons.h"
+
 #include <glm/gtc/matrix_transform.hpp>
 
 #include <algorithm>
@@ -38,10 +40,35 @@ void addSolid(GameContext& ctx, Entity e, const dangine::AABB& box) {
     ctx.collision->addBox(box);
 }
 
+// A Blockbench building: every cube taller than a step is a collider (walk over floor slabs);
+// the whole footprint blocks the walk grid.
+void addModelColliders(GameContext& ctx, Entity e, const ModelAsset& model) {
+    const Transform t = *ctx.registry.get<Transform>(e);
+    for (const dangine::ObjObject& o : model.obj.objects) {
+        if (o.boundsMax.y - o.boundsMin.y < 0.25f) continue;
+        glm::vec3 lo(1e30f), hi(-1e30f);
+        for (int i = 0; i < 8; ++i) {
+            const glm::vec3 c((i & 1) ? o.boundsMax.x : o.boundsMin.x, (i & 2) ? o.boundsMax.y : o.boundsMin.y,
+                              (i & 4) ? o.boundsMax.z : o.boundsMin.z);
+            lo = glm::min(lo, local(t, c));
+            hi = glm::max(hi, local(t, c));
+        }
+        ctx.collision->addBox({lo, hi});
+    }
+    ctx.registry.add<Solid>(e, {placedBounds(model.obj, t)});
+}
+
+// Something lying on the ground to walk over and take.
+void addPickup(GameContext& ctx, Entity e, dangine::TextureHandle texture, glm::vec2 size, std::string item, int count = 1) {
+    ctx.registry.add<SpriteVisual>(e, {.texture = texture, .size = size, .lift = 0.25f, .bob = 0.06f, .minLight = 0.6f});
+    ctx.registry.add<Pickup>(e, {std::move(item), 0.8f, count});
+}
+
 using Recipe = std::function<void(GameContext&, Entity)>;
 
 const std::map<std::string_view, Recipe>& recipes() {
-    static const std::map<std::string_view, Recipe> table = {
+    static const std::map<std::string_view, Recipe> table = [] {
+    std::map<std::string_view, Recipe> t = {
         {"torch",
          [](GameContext& ctx, Entity e) {
              ctx.registry.add<SpriteVisual>(e, {.texture = ctx.assets.torch, .size = {0.8f, 1.6f}, .frames = 4,
@@ -80,20 +107,8 @@ const std::map<std::string_view, Recipe>& recipes() {
              // A Blockbench model: every cube taller than a step is a collider; the doorway is a
              // portal down to the dungeon; torches flank the door; arrivals from below appear outside.
              const Transform t = *ctx.registry.get<Transform>(e);
-             const ModelAsset& model = ctx.assets.crypt;
-             ctx.registry.add<ModelVisual>(e, {&model});
-             for (const dangine::ObjObject& o : model.obj.objects) {
-                 if (o.boundsMax.y - o.boundsMin.y < 0.25f) continue; // floor slabs: walk over them
-                 glm::vec3 lo(1e30f), hi(-1e30f);
-                 for (int i = 0; i < 8; ++i) {
-                     const glm::vec3 c((i & 1) ? o.boundsMax.x : o.boundsMin.x, (i & 2) ? o.boundsMax.y : o.boundsMin.y,
-                                       (i & 4) ? o.boundsMax.z : o.boundsMin.z);
-                     lo = glm::min(lo, local(t, c));
-                     hi = glm::max(hi, local(t, c));
-                 }
-                 ctx.collision->addBox({lo, hi});
-             }
-             ctx.registry.add<Solid>(e, {placedBounds(model.obj, t)}); // footprint (walk grid)
+             ctx.registry.add<ModelVisual>(e, {&ctx.assets.crypt});
+             addModelColliders(ctx, e, ctx.assets.crypt);
              const glm::vec3 a = local(t, {-0.9f, 0.0f, 0.6f}), b = local(t, {0.9f, 2.8f, 2.6f});
              ctx.registry.add<Portal>(e, {"test_room", "start", {glm::min(a, b), glm::max(a, b)},
                                           "You descend the crypt stairs into the dark...",
@@ -108,6 +123,49 @@ const std::map<std::string_view, Recipe>& recipes() {
              ctx.registry.add<SpriteVisual>(e, {.texture = ctx.assets.stairsUp, .size = {1.8f, 2.2f}, .fullbright = true});
              ctx.registry.add<Portal>(e, {"overworld", "crypt_door", boxAround(p, 0.55f, 2.0f),
                                           "You climb the stairs back into daylight."});
+         }},
+        {"house",
+         [](GameContext& ctx, Entity e) {
+             ctx.registry.add<ModelVisual>(e, {&ctx.assets.house});
+             addModelColliders(ctx, e, ctx.assets.house);
+         }},
+        {"well",
+         [](GameContext& ctx, Entity e) {
+             ctx.registry.add<ModelVisual>(e, {&ctx.assets.well});
+             addModelColliders(ctx, e, ctx.assets.well);
+             ctx.registry.add<Interactable>(e, {"Drink from the well", "heal", 2.4f});
+         }},
+        {"stall",
+         [](GameContext& ctx, Entity e) {
+             // The counter faces +Z; its merchant stands behind it.
+             const Transform t = *ctx.registry.get<Transform>(e);
+             ctx.registry.add<ModelVisual>(e, {&ctx.assets.stall});
+             addModelColliders(ctx, e, ctx.assets.stall);
+             spawnPrefab(ctx, "merchant", local(t, {0.0f, 0.0f, -0.25f}), t.yawDeg);
+         }},
+        {"merchant",
+         [](GameContext& ctx, Entity e) {
+             ctx.registry.add<SpriteVisual>(e, {.texture = ctx.assets.texture(*ctx.renderer, "assets/textures/merchant.png"),
+                                                .size = {1.1f, 2.2f}, .frames = 2, .fps = 1.2f,
+                                                .minLight = 0.55f}); // lantern-lit under the awning
+             ctx.registry.add<LightSource>(e, {.color = {1.1f, 0.8f, 0.45f}, .radius = 5.0f, .height = 1.2f}); // lantern
+             ctx.registry.add<Interactable>(e, {"Trade with the merchant", "shop", 2.8f});
+             ctx.registry.add<Shop>(e, {"\"Steel and arrows, potions for the brave. What'll it be?\"",
+                                        {{"arrows", 10, 1},
+                                         {"potion", 1, 2},
+                                         {"weapon:dagger"},
+                                         {"weapon:sword"},
+                                         {"weapon:axe"},
+                                         {"weapon:bow"},
+                                         {"weapon:hammer"}}});
+         }},
+        {"quiver",
+         [](GameContext& ctx, Entity e) {
+             addPickup(ctx, e, ctx.assets.texture(*ctx.renderer, "assets/textures/quiver.png"), {0.5f, 0.75f}, "arrows", 10);
+         }},
+        {"potion",
+         [](GameContext& ctx, Entity e) {
+             addPickup(ctx, e, ctx.assets.texture(*ctx.renderer, "assets/textures/potion.png"), {0.45f, 0.45f}, "potion");
          }},
         {"slime",
          [](GameContext& ctx, Entity e) {
@@ -128,6 +186,16 @@ const std::map<std::string_view, Recipe>& recipes() {
              ctx.registry.add<Loot>(e, {"gem"});
          }},
     };
+    // One pickup per weapon (its id is the prefab name), straight from the weapons table.
+    for (const WeaponDef& w : weaponDefs()) {
+        if (w.sprite.empty()) continue;
+        t[w.id] = [&w](GameContext& ctx, Entity e) {
+            addPickup(ctx, e, ctx.assets.texture(*ctx.renderer, std::string(w.sprite)), {0.8f, 0.8f},
+                      "weapon:" + std::string(w.id));
+        };
+    }
+    return t;
+    }();
     return table;
 }
 

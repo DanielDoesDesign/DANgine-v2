@@ -21,6 +21,7 @@ public:
     bool down(Key key) const override;
     bool pressed(Key key) const override;
     glm::vec2 mouseDelta() const override { return mouseDelta_ + injectedMouse_; }
+    float mouseWheel() const override { return wheel_; }
     bool mouseCaptured() const override { return captured_; }
     void setMouseCaptured(bool captured) override;
 
@@ -38,6 +39,7 @@ private:
     std::array<int, kKeys> injected_{}; // remaining frames per injected key
     glm::vec2 mouseDelta_{0.0f};
     glm::vec2 injectedMouse_{0.0f};
+    float wheel_ = 0.0f;
     bool captured_ = false;
 };
 

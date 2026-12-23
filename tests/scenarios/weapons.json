@@ -1,0 +1,28 @@
+{
+  "name": "the hammer flattens a slime in one blow; the bow kills one from range",
+  "steps": [
+    {"exec": "level test_room"},
+    {"exec": "respawn"},
+    {"expect": "sb_weapons", "eq": 1},
+    {"exec": "give weapon:hammer"},
+    {"expect": "sb_weapons", "eq": 2},
+    {"exec": "spawn slime 1.2"},
+    {"expect": "sb_enemies", "eq": 4},
+    {"tool": "player_attack"},
+    {"step": 5},
+    {"expect": "sb_enemies", "eq": 3},
+
+    {"step": 80},
+    {"exec": "give weapon:bow"},
+    {"exec": "give arrows 3"},
+    {"tool": "player_look", "args": {"pitch": -14}},
+    {"exec": "spawn slime 4"},
+    {"expect": "sb_enemies", "eq": 4},
+    {"tool": "player_attack"},
+    {"expect": "sb_arrows", "eq": 2},
+    {"step": 50},
+    {"tool": "player_attack"},
+    {"step": 50},
+    {"expect": "sb_enemies", "eq": 3}
+  ]
+}

@@ -58,6 +58,12 @@ public:
         auto it = s->index.find(e);
         return it == s->index.end() ? nullptr : &s->items[it->second];
     }
+    template <class T> const T* get(Entity e) const {
+        const Store<T>* s = findStore<T>();
+        if (!s) return nullptr;
+        auto it = s->index.find(e);
+        return it == s->index.end() ? nullptr : &s->items[it->second];
+    }
     template <class T> void remove(Entity e) {
         if (iterating_ > 0) {
             pendingRemove_.push_back([this, e] { store<T>().remove(e); });

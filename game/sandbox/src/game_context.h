@@ -22,7 +22,7 @@ struct ModelAsset {
 
 struct SandboxAssets {
     dangine::TextureHandle torch = 0, barrel = 0, gem = 0, tree = 0, rock = 0, stairsUp = 0, grass = 0;
-    ModelAsset chest, slime, crypt;
+    ModelAsset chest, slime, crypt, house, well, stall;
     bool load(dangine::Renderer& r);
     // Textures by path, loaded once (levels reload; textures stay).
     dangine::TextureHandle texture(dangine::Renderer& r, const std::string& path);
@@ -71,4 +71,5 @@ struct GameContext {
     std::optional<dangine::Heightfield> terrain; // outdoors only
     std::map<std::string, SpawnPoint> spawns;   // named arrival points ("start", "crypt_door", ...)
     std::optional<Travel> travel;               // set by portalSystem
+    dangine::Entity openShop = dangine::kNoEntity; // the merchant being talked to
 };

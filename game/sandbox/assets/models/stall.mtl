@@ -1,0 +1,5 @@
+# Made in Blockbench
+newmtl m_wood
+map_Kd town_wood.png
+newmtl m_cloth
+map_Kd town_cloth.png

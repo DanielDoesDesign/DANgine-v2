@@ -185,6 +185,9 @@ public:
         glEnableVertexArrayAttrib(uiVao_, 1);
         glVertexArrayAttribFormat(uiVao_, 1, 4, GL_FLOAT, GL_FALSE, offsetof(UIVertex, r));
         glVertexArrayAttribBinding(uiVao_, 1, 0);
+        glEnableVertexArrayAttrib(uiVao_, 2);
+        glVertexArrayAttribFormat(uiVao_, 2, 2, GL_FLOAT, GL_FALSE, offsetof(UIVertex, u));
+        glVertexArrayAttribBinding(uiVao_, 2, 0);
         return true;
     }
 
@@ -250,6 +253,7 @@ public:
         put(u.sunColor, sky.sunColor, 1.0f);
         put(u.clouds, {sky.cloudCover, sky.cloudHeight, sky.time}, static_cast<float>(sky.bands));
         put(u.cameraPos, camera_.position, 1.0f);
+        put(u.cloudColor, sky.cloudColor, 1.0f);
         glNamedBufferSubData(skyUbo_, 0, sizeof(u), &u);
         glBindFramebuffer(GL_FRAMEBUFFER, fbo_);
         glDisable(GL_DEPTH_TEST);
@@ -337,6 +341,10 @@ public:
     void drawRect(float x, float y, float w, float h, const glm::vec4& color) override { ui_.rect(x, y, w, h, color); }
     void drawText(float x, float y, std::string_view text, const glm::vec4& color) override {
         ui_.text(x, y, text, color);
+    }
+    void drawImage(TextureHandle texture, float x, float y, float w, float h, const glm::vec4& uvRect,
+                   const glm::vec4& tint) override {
+        if (texture) ui_.image(texture, x, y, w, h, uvRect, tint);
     }
     std::vector<UITextItem> lastFrameText() const override { return lastText_; }
 
@@ -459,15 +467,19 @@ private:
             glEnable(GL_BLEND);
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
             const glm::vec2 ui = uiSize();
-            const float target[4] = {ui.x, ui.y, 0.0f, 0.0f};
-            glNamedBufferSubData(uiUbo_, 0, sizeof(target), target);
             glNamedBufferData(uiVbo_, static_cast<GLsizeiptr>(verts.size() * sizeof(UIVertex)), verts.data(),
                               GL_STREAM_DRAW);
             glUseProgram(uiProgram_);
             glBindVertexArray(uiVao_);
-            glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(verts.size()));
+            for (const UIRange& range : ui_.ranges()) {
+                const GLuint* tex = range.texture ? textures_.get(range.texture) : nullptr;
+                const float target[4] = {ui.x, ui.y, tex ? 1.0f : 0.0f, 0.0f};
+                glNamedBufferSubData(uiUbo_, 0, sizeof(target), target);
+                glBindTextureUnit(0, tex ? *tex : 0);
+                glDrawArrays(GL_TRIANGLES, range.first, range.count);
+                ++stats_.drawCalls;
+            }
             glDisable(GL_BLEND);
-            ++stats_.drawCalls;
             stats_.triangles += static_cast<std::uint32_t>(verts.size() / 3);
         }
         ui_.clear();

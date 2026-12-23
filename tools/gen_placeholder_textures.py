@@ -224,8 +224,201 @@ def stairs_up():
     return px, SIZE, SIZE
 
 
+class Canvas:
+    """Transparent RGBA canvas with 1-pixel plotting, thick lines and rectangles."""
+
+    def __init__(self, w, h):
+        self.w, self.h = w, h
+        self.px = [CLEAR] * (w * h)
+
+    def set(self, x, y, c):
+        x, y = int(round(x)), int(round(y))
+        if 0 <= x < self.w and 0 <= y < self.h:
+            self.px[y * self.w + x] = (*c[:3], 255)
+
+    def line(self, x0, y0, x1, y1, c, width=1, shade=None):
+        """`shade` (a palette) darkens across the stroke: light edge top-left, dark bottom-right."""
+        n = max(1, int(max(abs(x1 - x0), abs(y1 - y0)) * 2))
+        for i in range(n + 1):
+            x, y = x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n
+            for k in range(width):
+                off = k - (width - 1) / 2
+                col = c if shade is None else pick(shade, 1 - k / max(1, width - 1))
+                self.set(x + off * 0.7, y - off * 0.7, col)
+
+    def rect(self, x0, y0, x1, y1, c):
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                self.set(x, y, c)
+
+    def poly(self, pts, color):
+        """Fill a polygon (even-odd); color(x, y) picks each pixel's colour."""
+        for y in range(self.h):
+            for x in range(self.w):
+                px, py, inside = x + 0.5, y + 0.5, False
+                for (x0, y0), (x1, y1) in zip(pts, pts[1:] + pts[:1]):
+                    if (y0 > py) != (y1 > py) and px < x0 + (py - y0) * (x1 - x0) / (y1 - y0):
+                        inside = not inside
+                if inside:
+                    self.set(x, y, color(x, y))
+
+    def box(self, centre, axis, half_u, half_v, color):
+        """Fill a rotated rectangle; color(u, v) gets the pixel's coordinates in the box frame."""
+        ux, uy = axis
+        vx, vy = -uy, ux
+        for y in range(self.h):
+            for x in range(self.w):
+                dx, dy = x + 0.5 - centre[0], y + 0.5 - centre[1]
+                u, v = dx * ux + dy * uy, dx * vx + dy * vy
+                if abs(u) <= half_u and abs(v) <= half_v:
+                    self.set(x, y, color(u, v))
+
+    def outline(self, c=(16, 12, 10)):
+        """1-pixel dark outline around opaque pixels (reads well at low resolution)."""
+        src = list(self.px)
+        for y in range(self.h):
+            for x in range(self.w):
+                if src[y * self.w + x][3]:
+                    continue
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    nx, ny = x + dx, y + dy
+                    if 0 <= nx < self.w and 0 <= ny < self.h and src[ny * self.w + nx][3] and src[ny * self.w + nx][:3] != c:
+                        self.px[y * self.w + x] = (*c, 255)
+                        break
+        return self.px, self.w, self.h
+
+
+STEEL = [(84, 88, 98), (136, 140, 150), (186, 190, 198), (226, 228, 232)]
+WOOD = [(70, 44, 26), (98, 64, 38), (124, 84, 50)]
+LEATHER = [(56, 34, 24), (84, 52, 34)]
+BRASS = [(140, 104, 40), (196, 156, 64)]
+
+
+# Weapons: 32x32, handle at the bottom right, pointing up-left (held in the right hand).
+def sword():
+    cv = Canvas(32, 32)
+    cv.line(27, 28, 24, 25, LEATHER[1], 3)            # grip
+    cv.line(29, 30, 29, 30, BRASS[1], 2)              # pommel
+    cv.line(19, 26, 26, 19, BRASS[1], 2)              # crossguard
+    cv.line(22, 22, 5, 5, None, 4, STEEL[1:])         # blade
+    cv.line(21, 21, 6, 6, STEEL[3])                   # edge highlight
+    cv.set(4, 4, STEEL[3])
+    return cv.outline()
+
+
+def dagger():
+    cv = Canvas(32, 32)
+    cv.line(27, 28, 24, 25, LEATHER[1], 3)
+    cv.line(21, 26, 26, 21, BRASS[0], 2)
+    cv.line(22, 22, 13, 13, None, 3, STEEL[1:])
+    cv.line(21, 21, 14, 14, STEEL[3])
+    cv.set(12, 12, STEEL[2])
+    return cv.outline()
+
+
+def axe():
+    cv = Canvas(32, 32)
+    cv.line(28, 29, 8, 9, None, 3, WOOD)              # haft
+    blade = [(8, 8), (12, 5), (15, 2), (19, 0), (24, 2), (25, 7), (23, 12), (19, 14), (14, 13), (11, 12)]
+    cv.poly(blade, lambda x, y: pick(STEEL, 0.6 - (y - x * 0.4) / 24))
+    cv.line(19, 0, 25, 7, STEEL[3], 1)                # honed edge
+    cv.line(24, 2, 23, 12, STEEL[3], 1)
+    cv.poly([(8, 8), (5, 9), (4, 13), (8, 12)], lambda x, y: STEEL[1])   # back spike
+    return cv.outline()
+
+
+def hammer():
+    cv = Canvas(32, 32)
+    cv.line(28, 29, 11, 12, None, 3, WOOD)
+    cv.line(27, 28, 24, 25, LEATHER[1], 3)
+    # Heavy block head across the haft's end: long axis (1, -1), short axis along the haft.
+    cv.box((10.5, 10.5), (0.7071, -0.7071), 8.5, 4.0, lambda u, v: pick(STEEL, 0.75 - v / 10 - u / 30))
+    cv.box((10.5, 10.5), (0.7071, -0.7071), 1.2, 4.2, lambda u, v: STEEL[0])  # iron band
+    return cv.outline()
+
+
+def bow():
+    cv = Canvas(32, 32)
+    pts = []
+    for i in range(25):                               # limb arc from top-left to bottom-right, bowed outward
+        t = i / 24
+        x, y = 4 + 24 * t, 4 + 24 * t
+        bulge = 7 * (1 - (2 * t - 1) ** 2)
+        pts.append((x + bulge, y - bulge))
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        cv.line(x0, y0, x1, y1, None, 3, WOOD)
+    cv.line(4, 4, 28, 28, (214, 206, 180))            # string
+    cv.line(17, 13, 21, 17, LEATHER[1], 3)            # grip wrap
+    return cv.outline()
+
+
+def arrow():
+    """16x16 arrow in flight, pointing up-left."""
+    cv = Canvas(16, 16)
+    cv.line(13, 13, 3, 3, WOOD[2], 1)
+    cv.line(2, 2, 4, 2, STEEL[2]); cv.line(2, 2, 2, 4, STEEL[2]); cv.set(3, 3, STEEL[3])
+    for k in range(3):
+        cv.set(12 + k, 11 + k, (220, 220, 210)); cv.set(11 + k, 12 + k, (190, 60, 50))
+    return cv.outline()
+
+
+def quiver():
+    """16x24 leather quiver full of fletched arrows (arrow pickup)."""
+    cv = Canvas(16, 24)
+    cv.rect(4, 9, 11, 22, LEATHER[0]); cv.rect(5, 9, 10, 21, LEATHER[1]); cv.rect(4, 12, 11, 13, BRASS[0])
+    for i, x in enumerate((5, 7, 9, 11)):
+        cv.line(x, 9, x - 1 + i % 2, 2, WOOD[2])
+        cv.set(x - 1 + i % 2, 1, (220, 220, 210)); cv.set(x - 1 + i % 2, 2, (190, 60, 50))
+    return cv.outline()
+
+
+def potion():
+    """16x16 round red flask."""
+    cv = Canvas(16, 16)
+    for y in range(16):
+        for x in range(16):
+            dx, dy = (x - 7.5) / 5.5, (y - 10) / 5
+            if dx * dx + dy * dy <= 1:
+                cv.set(x, y, pick([(110, 16, 24), (170, 30, 36), (220, 60, 60)], 0.9 - (dx + dy) * 0.35 - 0.2))
+    cv.rect(6, 2, 9, 5, (170, 190, 200)); cv.rect(6, 1, 9, 1, WOOD[1])
+    cv.set(5, 8, (255, 200, 200))
+    return cv.outline()
+
+
+def merchant():
+    """32x64 hooded merchant with a lantern, 2 frames (breathing) side by side: 64x64."""
+    w, h = 64, 64
+    cv = Canvas(w, h)
+    cloak = [(40, 36, 52), (58, 52, 74), (78, 70, 96)]
+    for f in range(2):
+        ox, rise = f * 32, f
+        for y in range(18 + rise, 63):                # robe widening to the ground
+            half = 6 + (y - 18) * 0.22
+            for x in range(32):
+                dx = x - 15.5
+                if abs(dx) <= half:
+                    cv.set(ox + x, y, pick(cloak, 0.65 - dx / (half * 3) - (y - 18) / 140))
+        for y in range(8 + rise, 22 + rise):          # hood
+            for x in range(32):
+                dx, dy = (x - 15.5) / 7, (y - 15 - rise) / 7.5
+                if dx * dx + dy * dy <= 1:
+                    cv.set(ox + x, y, pick(cloak, 0.7 - dx * 0.3))
+        cv.rect(ox + 12, 13 + rise, ox + 19, 19 + rise, (22, 18, 20))   # shadowed face
+        cv.set(ox + 14, 15 + rise, (230, 200, 120)); cv.set(ox + 17, 15 + rise, (230, 200, 120))
+        cv.rect(ox + 13, 21 + rise, ox + 18, 26 + rise, (150, 140, 120))  # beard
+        cv.rect(ox + 23, 34, ox + 26, 39, BRASS[1])                     # lantern
+        cv.rect(ox + 24, 35, ox + 25, 38, (255, 214, 120))
+        cv.line(ox + 24, 33, ox + 22, 29, BRASS[0])
+    return cv.outline()
+
+
 def main():
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent / "game/sandbox/assets/textures"
+    for name, gen in (("sword", sword), ("dagger", dagger), ("axe", axe), ("hammer", hammer), ("bow", bow),
+                      ("arrow", arrow), ("quiver", quiver), ("potion", potion), ("merchant", merchant)):
+        pixels, w, h = gen()
+        write_png(out / f"{name}.png", pixels, w, h)
+        print("wrote", out / f"{name}.png")
     write_png(out / "grass.png", grass(), SIZE, SIZE)
     for name, gen in (("tree", tree), ("rock", rock), ("stairs_up", stairs_up)):
         pixels, w, h = gen()

@@ -3,6 +3,7 @@
 #include "sandbox_tools.h"
 
 #include "systems.h"
+#include "weapons.h"
 
 #include <glm/gtc/constants.hpp>
 #include <nlohmann/json.hpp>

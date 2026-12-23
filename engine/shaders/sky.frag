@@ -13,6 +13,7 @@ layout(std140, binding = 4) uniform Sky {
     vec4 uSunColor;   // rgb
     vec4 uClouds;     // x = cover 0..1, y = height, z = time, w = colour bands
     vec4 uCameraPos;  // xyz
+    vec4 uCloudColor; // rgb
 };
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -44,7 +45,7 @@ void main() {
         p = floor(p * 16.0) / 16.0; // pixel-art cloud edges
         float n = noise(p) * 0.65 + noise(p * 2.3) * 0.35;
         float cloud = step(1.0 - uClouds.x, n) * clamp(dir.y * 5.0, 0.0, 1.0);
-        vec3 cloudColor = mix(uHorizon.rgb, vec3(1.0), 0.75) * (0.85 + 0.15 * step(0.5, noise(p * 4.0)));
+        vec3 cloudColor = mix(uHorizon.rgb, uCloudColor.rgb, 0.75) * (0.85 + 0.15 * step(0.5, noise(p * 4.0)));
         color = mix(color, cloudColor, cloud * 0.9);
     }
     oColor = vec4(color, 1.0);

@@ -43,6 +43,8 @@
     { "type": "gem", "tile": [10, 9] },
     { "type": "chest", "pos": [3.0, 6.8], "yaw": 90 },
     { "type": "chest", "pos": [24.5, 2.7], "yaw": 0 },
+    { "type": "axe", "pos": [24.5, 4.3] },
+    { "type": "potion", "pos": [27.4, 19.0] },
     { "type": "chest", "pos": [28.9, 19.0], "yaw": -90 },
     { "type": "exit", "tile": [1, 6] },
     { "type": "slime", "tile": [11, 7] },

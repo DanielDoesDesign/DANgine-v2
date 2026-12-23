@@ -9,9 +9,12 @@
 #include "prefabs.h"
 #include "sandbox_tools.h"
 #include "systems.h"
+#include "town.h"
+#include "weapons.h"
 
 #include <dangine/dangine.h>
 
+#include <cctype>
 #include <format>
 
 namespace {
@@ -44,6 +47,15 @@ public:
             return h ? static_cast<double>(h->hp) : 0.0;
         }, "player health");
         watch("sb_enemies", [this] { return static_cast<double>(ctx_.registry.count<Brain>()); }, "monsters alive");
+        watch("sb_arrows", [this] {
+            const Inventory* inv = ctx_.registry.get<Inventory>(ctx_.playerEntity);
+            return inv ? static_cast<double>(inv->arrows) : 0.0;
+        }, "arrows carried");
+        watch("sb_weapons", [this] {
+            const Armory* a = ctx_.registry.get<Armory>(ctx_.playerEntity);
+            return a ? static_cast<double>(a->owned.size()) : 0.0;
+        }, "weapons carried (fists count)");
+        watch("sb_shop", [this] { return ctx_.openShop ? 1.0 : 0.0; }, "1 while talking to a merchant");
         watch("sb_outdoors", [this] { return ctx_.terrain ? 1.0 : 0.0; }, "1 in the overworld, 0 underground");
         registerCommands();
         return true;
@@ -54,13 +66,17 @@ public:
         dangine::Input& in = dangine::input();
         if (in.pressed(dangine::Key::N)) player_.setNoclip(!player_.noclip());
         player_.update(dt, in, mouseSensitivity_->asFloat());
-        if (in.pressed(dangine::Key::F)) playerAttack(ctx_);
+        handleActions(in);
         time_ += dt;
         playerSyncSystem(ctx_);
         brainSystem(ctx_, dt);
         bodySystem(ctx_, dt);
+        armorySystem(ctx_, dt);
+        projectileSystem(ctx_, dt);
         combatSystem(ctx_, dt);
         pickupSystem(ctx_);
+        townSystem(ctx_);
+        updateLoadout();
         portalSystem(ctx_);
         hud_.observe(player_, time_);
         if (ctx_.travel) {
@@ -90,6 +106,7 @@ public:
         r.setLightLevels(8);
         for (const LevelView::Static& s : view.statics) r.drawMesh(s.mesh, s.texture, glm::mat4(1.0f));
         renderSystem(ctx_, r, time_);
+        drawViewModel(ctx_, r, time_);
         if (showHud_->asBool()) {
             const Health* h = ctx_.registry.get<Health>(ctx_.playerEntity);
             hud_.draw(r, player_, time_, h ? h->hp : 0.0f, h && h->hurtFlash > 0.0f);
@@ -97,6 +114,35 @@ public:
     }
 
 private:
+    // Keys and mouse -> game actions. With a shop open, number keys buy instead of switching weapons.
+    void handleActions(dangine::Input& in) {
+        using dangine::Key;
+        if (in.down(Key::F) || in.down(Key::MouseLeft)) playerAttack(ctx_); // held: attacks at the weapon's rhythm
+        if (in.pressed(Key::E)) interact(ctx_);
+        if (in.pressed(Key::Q)) drinkPotion(ctx_);
+        const Key digits[] = {Key::Num1, Key::Num2, Key::Num3, Key::Num4, Key::Num5, Key::Num6, Key::Num7, Key::Num8, Key::Num9};
+        for (int i = 0; i < 9; ++i) {
+            if (!in.pressed(digits[i])) continue;
+            if (ctx_.openShop) buy(ctx_, i);
+            else selectWeapon(ctx_, i);
+        }
+        if (const float wheel = in.mouseWheel(); wheel != 0.0f) cycleWeapon(ctx_, wheel > 0.0f ? -1 : 1);
+    }
+
+    void updateLoadout() {
+        const Inventory* inv = ctx_.registry.get<Inventory>(ctx_.playerEntity);
+        const WeaponDef& w = equippedWeapon(ctx_);
+        std::string items;
+        if (inv) {
+            if (inv->arrows > 0 || w.arrowSpeed > 0.0f) items += std::format("ARROWS {}  ", inv->arrows);
+            if (inv->potions > 0) items += std::format("POTIONS {}  ", inv->potions);
+            items += std::format("GEMS {}", inv->gems);
+        }
+        std::string name(w.name);
+        for (char& c : name) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        hud_.setLoadout(name, items);
+    }
+
     bool enter(const std::string& level, const std::string& spawn) {
         if (!loadLevel(ctx_, level, spawn)) return false;
         hud_.setTitle(ctx_.levelTitle);
@@ -112,6 +158,7 @@ private:
                      [this](const Console::Args&, std::string& out) {
                          ctx_.registry.remove<Health>(ctx_.playerEntity); // a fresh start, not a level change:
                          ctx_.registry.remove<Inventory>(ctx_.playerEntity); // nothing carries over
+                         ctx_.registry.remove<Armory>(ctx_.playerEntity);
                          enter(ctx_.level, "start");
                          out += "ok\n";
                      });
@@ -145,6 +192,46 @@ private:
                          }
                          out += std::format("spawned {} #{} at ({:.1f}, {:.1f})\n", a[1], e, at.x, at.z);
                      });
+        c.addCommand("give", "give <item> [count]: gem, arrows, potion or weapon:<id> (dagger sword axe bow hammer)",
+                     [this](const Console::Args& a, std::string& out) {
+                         if (a.size() < 2) {
+                             out += "usage: give <item> [count]\n";
+                             return;
+                         }
+                         const int n = a.size() > 2 ? std::stoi(a[2]) : 1;
+                         out += giveItem(ctx_, a[1], n) ? std::format("gave {}\n", itemLabel(a[1], n)) : "cannot give that\n";
+                     });
+        c.addCommand("weapon", "weapon <slot|id>: ready a carried weapon (slot 1 = fists)",
+                     [this](const Console::Args& a, std::string& out) {
+                         const Armory* arm = ctx_.registry.get<Armory>(ctx_.playerEntity);
+                         if (a.size() < 2 || !arm) {
+                             out += std::format("equipped: {}\n", equippedWeapon(ctx_).id);
+                             return;
+                         }
+                         int slot = -1;
+                         for (std::size_t i = 0; i < arm->owned.size(); ++i) {
+                             if (arm->owned[i] == a[1]) slot = static_cast<int>(i);
+                         }
+                         if (slot < 0 && std::isdigit(static_cast<unsigned char>(a[1][0]))) slot = std::stoi(a[1]) - 1;
+                         out += selectWeapon(ctx_, slot) ? std::format("equipped: {}\n", equippedWeapon(ctx_).id)
+                                                         : "not carried\n";
+                     });
+        c.addCommand("use", "use the thing in front of the player (E): well, merchant", [this](const Console::Args&, std::string& out) {
+            out += interact(ctx_) + "\n";
+        });
+        c.addCommand("buy", "buy <n>: buy offer n (1-based) from the open shop", [this](const Console::Args& a, std::string& out) {
+            out += a.size() > 1 && buy(ctx_, std::stoi(a[1]) - 1) ? "bought\n" : "not bought\n";
+        });
+        c.addCommand("hurt", "hurt <hp>: take damage (testing the well and potions)",
+                     [this](const Console::Args& a, std::string& out) {
+                         Health* h = ctx_.registry.get<Health>(ctx_.playerEntity);
+                         if (!h || a.size() < 2) return;
+                         h->hp = std::max(1.0f, h->hp - std::stof(a[1]));
+                         out += std::format("hp {:.0f}\n", h->hp);
+                     });
+        c.addCommand("drink","drink a healing potion (Q)", [this](const Console::Args&, std::string& out) {
+            out += drinkPotion(ctx_) ? "drank\n" : "no\n";
+        });
         c.addCommand("say", "say <text>: print a line in the HUD message log",
                      [this](const Console::Args& a, std::string& out) {
                          std::string text;

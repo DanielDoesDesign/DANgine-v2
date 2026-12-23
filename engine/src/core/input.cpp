@@ -8,11 +8,14 @@ namespace dangine {
 void InputImpl::beginFrame() {
     previous_ = current_;
     mouseDelta_ = glm::vec2(0.0f);
+    wheel_ = 0.0f;
 }
 
 void InputImpl::handleEvent(const SDL_Event& e) {
     if (e.type == SDL_EVENT_MOUSE_MOTION && captured_) {
         mouseDelta_ += glm::vec2(e.motion.xrel, e.motion.yrel);
+    } else if (e.type == SDL_EVENT_MOUSE_WHEEL && captured_) {
+        wheel_ += e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -e.wheel.y : e.wheel.y;
     } else if (e.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
         setMouseCaptured(false);
     }
@@ -25,6 +28,14 @@ void InputImpl::endEvents(bool keyboardBlocked) {
         const bool real = !keyboardBlocked && static_cast<int>(i) < count && state[i];
         current_[i] = real || injected_[i] > 0;
     }
+    const SDL_MouseButtonFlags buttons = captured_ ? SDL_GetMouseState(nullptr, nullptr) : 0;
+    const auto mouse = [&](Key k, SDL_MouseButtonFlags mask) {
+        const auto i = static_cast<std::size_t>(k);
+        current_[i] = (buttons & mask) != 0 || injected_[i] > 0;
+    };
+    mouse(Key::MouseLeft, SDL_BUTTON_LMASK);
+    mouse(Key::MouseRight, SDL_BUTTON_RMASK);
+    mouse(Key::MouseMiddle, SDL_BUTTON_MMASK);
 }
 
 void InputImpl::afterUpdate() {

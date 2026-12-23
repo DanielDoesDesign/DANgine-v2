@@ -33,10 +33,25 @@ float textHeight(std::string_view text) {
     return static_cast<float>(stb_easy_font_height(s.data()));
 }
 
+void UIBatch::push(TextureHandle texture, std::initializer_list<UIVertex> verts) {
+    if (ranges_.empty() || ranges_.back().texture != texture) {
+        ranges_.push_back({texture, static_cast<int>(vertices_.size()), 0});
+    }
+    vertices_.insert(vertices_.end(), verts);
+    ranges_.back().count += static_cast<int>(verts.size());
+}
+
 void UIBatch::rect(float x, float y, float w, float h, const glm::vec4& c) {
     const UIVertex a{x, y, c.r, c.g, c.b, c.a}, b{x + w, y, c.r, c.g, c.b, c.a};
     const UIVertex d{x, y + h, c.r, c.g, c.b, c.a}, e{x + w, y + h, c.r, c.g, c.b, c.a};
-    vertices_.insert(vertices_.end(), {a, d, b, b, d, e});
+    push(0, {a, d, b, b, d, e});
+}
+
+void UIBatch::image(TextureHandle texture, float x, float y, float w, float h, const glm::vec4& uv,
+                    const glm::vec4& c) {
+    const UIVertex a{x, y, c.r, c.g, c.b, c.a, uv.x, uv.y}, b{x + w, y, c.r, c.g, c.b, c.a, uv.z, uv.y};
+    const UIVertex d{x, y + h, c.r, c.g, c.b, c.a, uv.x, uv.w}, e{x + w, y + h, c.r, c.g, c.b, c.a, uv.z, uv.w};
+    push(texture, {a, d, b, b, d, e});
 }
 
 void UIBatch::text(float x, float y, std::string_view text, const glm::vec4& color) {
@@ -51,12 +66,13 @@ void UIBatch::text(float x, float y, std::string_view text, const glm::vec4& col
     for (int q = 0; q < quads; ++q) {
         const EasyFontVertex* p = v + q * 4; // quad corners in order: 0 1 2 3
         const auto mk = [&](const EasyFontVertex& s) { return UIVertex{s.x, s.y, color.r, color.g, color.b, color.a}; };
-        vertices_.insert(vertices_.end(), {mk(p[0]), mk(p[1]), mk(p[2]), mk(p[0]), mk(p[2]), mk(p[3])});
+        push(0, {mk(p[0]), mk(p[1]), mk(p[2]), mk(p[0]), mk(p[2]), mk(p[3])});
     }
 }
 
 void UIBatch::clear() {
     vertices_.clear();
+    ranges_.clear();
     texts_.clear();
 }
 

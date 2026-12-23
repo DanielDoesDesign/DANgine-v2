@@ -13,19 +13,32 @@ namespace dangine {
 struct UIVertex {
     float x, y;
     float r, g, b, a;
+    float u = 0.0f, v = 0.0f;
+};
+
+// Consecutive vertices drawn with one texture (0 = plain colour).
+struct UIRange {
+    TextureHandle texture = 0;
+    int first = 0;
+    int count = 0;
 };
 
 class UIBatch {
 public:
     void rect(float x, float y, float w, float h, const glm::vec4& color);
     void text(float x, float y, std::string_view text, const glm::vec4& color);
+    void image(TextureHandle texture, float x, float y, float w, float h, const glm::vec4& uv, const glm::vec4& tint);
     void clear();
 
     const std::vector<UIVertex>& vertices() const { return vertices_; }
+    const std::vector<UIRange>& ranges() const { return ranges_; }
     const std::vector<UITextItem>& texts() const { return texts_; }
 
 private:
+    void push(TextureHandle texture, std::initializer_list<UIVertex> verts);
+
     std::vector<UIVertex> vertices_;
+    std::vector<UIRange> ranges_;
     std::vector<UITextItem> texts_;
     std::vector<char> scratch_;
 };

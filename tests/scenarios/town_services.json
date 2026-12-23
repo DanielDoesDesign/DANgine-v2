@@ -1,0 +1,33 @@
+{
+  "name": "the town well heals; the merchant sells a bow and arrows for gems",
+  "steps": [
+    {"exec": "level overworld"},
+    {"exec": "respawn"},
+    {"exec": "hurt 60"},
+    {"expect": "sb_hp", "eq": 40},
+    {"tool": "player_teleport", "args": {"x": 60, "z": 204.2}},
+    {"tool": "player_look", "args": {"yaw": 180, "pitch": -10}},
+    {"step": 2},
+    {"exec": "use"},
+    {"expect": "sb_hp", "eq": 100},
+
+    {"exec": "give gem 5"},
+    {"tool": "player_teleport", "args": {"x": 70.6, "z": 198}},
+    {"tool": "player_look", "args": {"yaw": -90, "pitch": -5}},
+    {"step": 2},
+    {"exec": "use"},
+    {"expect": "sb_shop", "eq": 1},
+    {"exec": "buy 6"},
+    {"exec": "buy 1"},
+    {"expect": "sb_weapons", "eq": 2},
+    {"expect": "sb_arrows", "eq": 10},
+    {"expect": "sb_gems", "eq": 0},
+    {"note": "too poor for the hammer"},
+    {"exec": "buy 7"},
+    {"expect": "sb_weapons", "eq": 2},
+    {"note": "walking away ends the conversation"},
+    {"tool": "player_teleport", "args": {"x": 62, "z": 205}},
+    {"step": 2},
+    {"expect": "sb_shop", "eq": 0}
+  ]
+}

@@ -1,8 +1,10 @@
 #include "systems.h"
 
+
 #include "hud.h"
 #include "player.h"
 #include "prefabs.h"
+#include "town.h"
 
 #include <glm/gtc/matrix_transform.hpp>
 
@@ -13,8 +15,6 @@
 using dangine::Entity;
 
 namespace {
-constexpr float kPlayerReach = 1.8f;
-constexpr float kPlayerDamage = 12.0f;
 constexpr float kHurtFlash = 0.25f;
 
 float wrapRad(float a) {
@@ -89,14 +89,18 @@ void pickupSystem(GameContext& ctx) {
     auto& reg = ctx.registry;
     Inventory* inv = reg.get<Inventory>(ctx.playerEntity);
     const Transform* pt = reg.get<Transform>(ctx.playerEntity);
-    if (!inv || !pt || pt->position.y > 1.0f) return;
-    const int total = inv->gems + static_cast<int>(reg.count<Pickup>());
+    if (!inv || !pt) return;
+    int gemsLeft = 0;
+    reg.each<Pickup>([&](Entity, Pickup& p) { gemsLeft += p.item == "gem" ? p.count : 0; });
     reg.each<Pickup, Transform>([&](Entity e, Pickup& p, Transform& t) {
-        if (horizontal(pt->position, t.position) >= p.radius) return;
+        if (horizontal(pt->position, t.position) >= p.radius || std::abs(pt->position.y - t.position.y) > 1.2f) return;
+        if (!giveItem(ctx, p.item, p.count)) return; // e.g. a weapon already carried: leave it lying
         if (p.item == "gem") {
-            ++inv->gems;
-            ctx.hud->message(inv->gems == total ? std::format("You take the last gem! ({0}/{0})", total)
-                                                : std::format("You pick up a gem. ({}/{})", inv->gems, total));
+            gemsLeft -= p.count;
+            ctx.hud->message(gemsLeft == 0 ? std::format("You pick up a gem. ({} gems; none left here)", inv->gems)
+                                           : std::format("You pick up a gem. ({} gems)", inv->gems));
+        } else if (!p.item.starts_with("weapon:")) { // weapons announce themselves when readied
+            ctx.hud->message(std::format("You pick up {}.", itemLabel(p.item, p.count)));
         }
         reg.destroy(e);
     });
@@ -245,39 +249,6 @@ void portalSystem(GameContext& ctx) {
             ctx.travel = Travel{p.level, p.spawn, p.message};
         }
     });
-}
-
-Entity playerAttack(GameContext& ctx) {
-    auto& reg = ctx.registry;
-    const glm::vec3 eye = ctx.player->camera().position;
-    const glm::vec3 fwd = ctx.player->camera().forward();
-    Entity best = dangine::kNoEntity;
-    float bestDist = kPlayerReach;
-    reg.each<Health, Transform>([&](Entity e, Health&, Transform& t) {
-        if (e == ctx.playerEntity) return;
-        const glm::vec3 to = t.position + glm::vec3(0, 0.3f, 0) - eye;
-        const float d = glm::length(glm::vec2(to.x, to.z));
-        const float facing = glm::dot(glm::normalize(glm::vec2(to.x, to.z)), glm::normalize(glm::vec2(fwd.x, fwd.z)));
-        if (d < bestDist && facing > 0.7f) { // within reach and roughly in front (~45 degrees)
-            best = e;
-            bestDist = d;
-        }
-    });
-    if (best == dangine::kNoEntity) {
-        ctx.hud->message("You swing at the air.");
-        return best;
-    }
-    Health* h = reg.get<Health>(best);
-    h->hp -= kPlayerDamage;
-    h->hurtFlash = kHurtFlash;
-    if (Body* body = reg.get<Body>(best)) { // knock back
-        const glm::vec3 away = glm::normalize(glm::vec3(body->controller.position.x - eye.x, 0.0f,
-                                                        body->controller.position.z - eye.z));
-        body->controller.velocity += away * 4.0f + glm::vec3(0, 2.5f, 0);
-        body->controller.onGround = false;
-    }
-    if (h->hp > 0.0f) ctx.hud->message(std::format("You hit the {}.", reg.get<Name>(best)->kind));
-    return best;
 }
 
 void renderSystem(GameContext& ctx, dangine::Renderer& r, double time) {

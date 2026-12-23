@@ -49,6 +49,7 @@ struct SkySettings {
     glm::vec3 sunColor{1.0f, 0.95f, 0.75f};
     float sunSize = 0.9985f;   // cosine of the disc radius
     float cloudCover = 0.45f;  // 0 = clear
+    glm::vec3 cloudColor{1.0f}; // lit side of the clouds (mixed with the horizon)
     float cloudHeight = 80.0f;
     float time = 0.0f;         // drifts the clouds
     int bands = 10;            // gradient steps
@@ -100,6 +101,11 @@ public:
     // about 6 px per character and 12 px per line; a newline starts a new line.
     virtual void drawRect(float x, float y, float w, float h, const glm::vec4& color) = 0;
     virtual void drawText(float x, float y, std::string_view text, const glm::vec4& color) = 0;
+    // A textured quad in UI pixels (held weapons, item icons): alpha is a cut-out, `tint` multiplies.
+    // Layered in call order with rects and text.
+    virtual void drawImage(TextureHandle texture, float x, float y, float w, float h,
+                           const glm::vec4& uvRect = {0.0f, 0.0f, 1.0f, 1.0f},
+                           const glm::vec4& tint = glm::vec4(1.0f)) = 0;
 
     virtual RenderStats lastFrameStats() const = 0;
     virtual int targetWidth() const = 0;

@@ -10,6 +10,8 @@ add_executable(sandbox
     src/player.cpp
     src/sandbox_tools.cpp
     src/systems.cpp
+    src/town.cpp
+    src/weapons.cpp
 )
 target_link_libraries(sandbox PRIVATE DANgine::engine nlohmann_json::nlohmann_json)
 

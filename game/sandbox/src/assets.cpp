@@ -40,6 +40,7 @@ bool SandboxAssets::load(dangine::Renderer& r) {
     barrel = dangine::loadTexture(r, "assets/textures/barrel.png");
     gem = dangine::loadTexture(r, "assets/textures/gem.png");
     const bool models = loadModel(r, "assets/models/chest.obj", chest) && loadModel(r, "assets/models/slime.obj", slime) &&
-                        loadModel(r, "assets/models/crypt.obj", crypt);
+                        loadModel(r, "assets/models/crypt.obj", crypt) && loadModel(r, "assets/models/house.obj", house) &&
+                        loadModel(r, "assets/models/well.obj", well) && loadModel(r, "assets/models/stall.obj", stall);
     return torch && barrel && gem && tree && rock && stairsUp && grass && models;
 }
