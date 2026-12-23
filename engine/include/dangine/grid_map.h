@@ -75,7 +75,13 @@ std::vector<glm::ivec2> findGridPath(const GridMap& map, glm::ivec2 from, glm::i
 
 bool parseGridMap(const std::string& json, GridMap& out, std::string& error);
 bool loadGridMap(const std::string& relativePath, GridMap& out, std::string& error);
-GridMapMeshes buildGridMapMeshes(const GridMap& map, const GridLighting& lighting = {});
+// Tiles [c0, c1) x [r0, r1): lets a game build one mesh per region (e.g. a texture per square).
+struct GridTileRect {
+    int c0 = 0, r0 = 0, c1 = 1 << 30, r1 = 1 << 30;
+    bool contains(int c, int r) const { return c >= c0 && c < c1 && r >= r0 && r < r1; }
+};
+// Only open tiles inside `region` emit faces (their floor, ceiling and the walls they face).
+GridMapMeshes buildGridMapMeshes(const GridMap& map, const GridLighting& lighting = {}, const GridTileRect& region = {});
 // Light arriving at `point` (ambient + visible lights). With a zero `normal` the surface angle
 // is ignored (for sprites, which always face the camera).
 // True when no wall tile lies between the two points (sampled every 0.2 m over the grid).

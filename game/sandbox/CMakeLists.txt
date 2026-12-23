@@ -6,6 +6,7 @@ add_executable(sandbox
     src/biomes.cpp
     src/dungeons.cpp
     src/errands.cpp
+    src/gallery.cpp
     src/hud.cpp
     src/levels.cpp
     src/main.cpp

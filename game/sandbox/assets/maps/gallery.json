@@ -1,0 +1,26 @@
+{
+  "name": "The Gallery",
+  "tileSize": 2.0,
+  "wallHeight": 4.0,
+  "textures": {
+    "wall": "assets/textures/brick.png",
+    "floor": "assets/textures/flagstone.png",
+    "ceiling": "assets/textures/planks.png"
+  },
+  "textureSquares": {
+    "size": 6,
+    "floors": ["assets/textures/flagstone.png", "assets/textures/planks.png", "assets/textures/ground.png",
+               "assets/textures/grass.png", "assets/models/crypt_stone.png", "assets/models/town_wood.png"],
+    "walls": ["assets/textures/brick.png", "assets/models/crypt_stone.png", "assets/models/town_timber.png",
+              "assets/textures/flagstone.png", "assets/models/town_thatch.png", "assets/models/crypt_dark.png"],
+    "ceilings": ["assets/textures/planks.png", "assets/models/crypt_roof.png", "assets/models/town_wood.png"]
+  },
+  "fog": { "color": [0.05, 0.05, 0.06], "start": 30.0, "end": 90.0 },
+  "ambient": [0.8, 0.8, 0.85],
+  "gallery": {
+    "columns": 6,
+    "cell": 3,
+    "bigCell": 6,
+    "big": ["crypt", "house"]
+  }
+}

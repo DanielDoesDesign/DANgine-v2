@@ -58,6 +58,16 @@ TEST_CASE("grid map: shared edges between open tiles get no wall") {
     CHECK(meshes.walls.indices.size() == 6 * 6); // 2 north + 2 south + west + east
 }
 
+TEST_CASE("grid map: a tile region builds only its own faces, and regions add up to the whole") {
+    GridMap m = parse(R"({"grid":["#####","#S..#","#####"]})");
+    const GridMapMeshes all = buildGridMapMeshes(m);
+    const GridMapMeshes left = buildGridMapMeshes(m, {}, {.c0 = 0, .r0 = 0, .c1 = 2, .r1 = 3});
+    const GridMapMeshes right = buildGridMapMeshes(m, {}, {.c0 = 2, .r0 = 0, .c1 = 5, .r1 = 3});
+    CHECK(left.floor.indices.size() == 6);
+    CHECK(right.floor.indices.size() == 12);
+    CHECK(left.walls.indices.size() + right.walls.indices.size() == all.walls.indices.size());
+}
+
 TEST_CASE("grid map: wall normals point into the open tile and winding is CCW from the front") {
     GridMap m = parse(R"({"grid":["###","#S#","###"]})");
     const MeshData& w = buildGridMapMeshes(m).walls;

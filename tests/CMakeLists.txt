@@ -33,4 +33,6 @@ if(TARGET sandbox)
                  WORKING_DIRECTORY ${CMAKE_RUNTIME_OUTPUT_DIRECTORY})
         set_tests_properties(scenario.${scenario_name} PROPERTIES LABELS "scenario" TIMEOUT 120)
     endforeach()
+    # The full level 1-5 run plays ~23k updates (about two minutes alone).
+    set_tests_properties(scenario.playthrough PROPERTIES TIMEOUT 400)
 endif()

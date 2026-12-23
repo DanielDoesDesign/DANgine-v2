@@ -248,7 +248,7 @@ void bakeGridLighting(MeshData& mesh, const GridMap& map, const GridLighting& li
     }
 }
 
-GridMapMeshes buildGridMapMeshes(const GridMap& map, const GridLighting& lighting) {
+GridMapMeshes buildGridMapMeshes(const GridMap& map, const GridLighting& lighting, const GridTileRect& region) {
     GridMapMeshes out;
     const QuadBuilder quad{map, lighting, lighting.lights.empty() ? 1 : std::max(1, lighting.subdivisions)};
     const auto addQuad = [&](MeshData& m, const glm::vec3 (&p)[4], const glm::vec2 (&uv)[4], const glm::vec3& normal,
@@ -259,7 +259,7 @@ GridMapMeshes buildGridMapMeshes(const GridMap& map, const GridLighting& lightin
 
     for (int r = 0; r < map.height(); ++r) {
         for (int c = 0; c < map.width(); ++c) {
-            if (!map.isOpen(c, r)) continue;
+            if (!map.isOpen(c, r) || !region.contains(c, r)) continue;
             const float x0 = c * s, x1 = (c + 1) * s;
             const float z0 = r * s, z1 = (r + 1) * s;
 

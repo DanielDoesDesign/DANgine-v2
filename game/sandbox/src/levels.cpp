@@ -2,6 +2,7 @@
 
 #include "biomes.h"
 #include "dungeons.h"
+#include "gallery.h"
 
 #include "player.h"
 #include "prefabs.h"
@@ -81,11 +82,36 @@ bool loadDungeon(GameContext& ctx, const std::string& text) {
     spawnMapEntities(ctx);
     levelMonsters(ctx);
     lightingSystem(ctx);
-    const GridMapMeshes meshes = buildGridMapMeshes(*ctx.map, ctx.lighting);
     Renderer& r = *ctx.renderer;
-    ctx.view.statics = {{r.createMesh(meshes.floor), ctx.assets.texture(r, ctx.map->floorTexture)},
-                        {r.createMesh(meshes.ceiling), ctx.assets.texture(r, ctx.map->ceilingTexture)},
-                        {r.createMesh(meshes.walls), ctx.assets.texture(r, ctx.map->wallTexture)}};
+    // "textureSquares": the floor and walls change texture in squares of `size` tiles (a wall
+    // takes the texture of the square it faces into).
+    const json level = json::parse(text, nullptr, false);
+    const json squares = level.is_object() ? level.value("textureSquares", json()) : json();
+    const auto textures = [&](const char* key, const std::string& fallback) {
+        std::vector<std::string> list;
+        if (squares.is_object()) list = squares.value(key, std::vector<std::string>{});
+        if (list.empty()) list.push_back(fallback);
+        return list;
+    };
+    const int size = squares.is_object() ? std::max(1, squares.value("size", 6)) : 1 << 20;
+    const std::vector<std::string> floors = textures("floors", ctx.map->floorTexture);
+    const std::vector<std::string> walls = textures("walls", ctx.map->wallTexture);
+    const std::vector<std::string> ceilings = textures("ceilings", ctx.map->ceilingTexture);
+    ctx.view.statics.clear();
+    for (int zr = 0; zr * size < ctx.map->height(); ++zr) {
+        for (int zc = 0; zc * size < ctx.map->width(); ++zc) {
+            const GridTileRect rect{zc * size, zr * size, (zc + 1) * size, (zr + 1) * size};
+            const GridMapMeshes meshes = buildGridMapMeshes(*ctx.map, ctx.lighting, rect);
+            const std::size_t k = static_cast<std::size_t>(zc + 2 * zr); // neighbours always differ (3+ textures)
+            const std::pair<const MeshData*, const std::string*> parts[] = {
+                {&meshes.floor, &floors[k % floors.size()]},
+                {&meshes.ceiling, &ceilings[k % ceilings.size()]},
+                {&meshes.walls, &walls[(k + 1) % walls.size()]}};
+            for (const auto& [mesh, texture] : parts) {
+                if (!mesh->indices.empty()) ctx.view.statics.push_back({r.createMesh(*mesh), ctx.assets.texture(r, *texture)});
+            }
+        }
+    }
     ctx.view.fog = ctx.map->fog;
     ctx.view.clearColor = ctx.map->fog.color;
     ctx.view.viewDistance = 80.0f;
@@ -332,9 +358,12 @@ bool loadLevel(GameContext& ctx, const std::string& name, const std::string& spa
 
     ctx.danger = j.value("danger", 1);
     try {
+        const bool built = j.contains("generate") || j.contains("gallery");
         if (j.contains("generate")) j = buildGeneratedDungeon(j);
-        ok = j.contains("terrain") ? loadOutdoors(ctx, j) : loadDungeon(ctx, j.contains("generate") ? j.dump() : file);
+        if (j.contains("gallery")) j = buildGallery(j);
+        ok = j.contains("terrain") ? loadOutdoors(ctx, j) : loadDungeon(ctx, built ? j.dump() : file);
         if (ok) finishDungeon(ctx, j);
+        if (ok && j.contains("gallery")) finishGallery(ctx, j);
     } catch (const json::exception& e) {
         log::error("sandbox: level '{}': {}", name, e.what());
         ok = false;

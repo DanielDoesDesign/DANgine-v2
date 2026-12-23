@@ -1,0 +1,13 @@
+{
+  "name": "the gallery shows every prefab as a still exhibit, on squares of every texture",
+  "steps": [
+    {"exec": "level gallery"},
+    {"expect": "sb_outdoors", "eq": 0},
+    {"expect": "sb_exhibits_missing", "eq": 0},
+    {"note": "statues: no monster thinks"},
+    {"expect": "sb_enemies", "eq": 0},
+    {"step": 120},
+    {"expect": "sb_hp", "eq": 100},
+    {"expect": "sb_texture_squares", "ge": 6}
+  ]
+}

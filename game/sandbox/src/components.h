@@ -90,6 +90,11 @@ struct Projectile {
 };
 
 // Something the player can use with E when near and facing it.
+// Shown in the gallery: its label appears when you look at it.
+struct Exhibit {
+    std::string label;
+};
+
 struct Interactable {
     std::string prompt; // shown on the HUD, e.g. "Drink from the well"
     std::string action; // "heal" or "shop"

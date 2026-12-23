@@ -9,6 +9,8 @@
 #include <nlohmann/json.hpp>
 #include <cmath>
 #include <format>
+#include <map>
+#include <set>
 
 using nlohmann::json;
 
@@ -269,8 +271,10 @@ void registerSandboxTools(Player& player, const dangine::GridMap& map, GameConte
     dangine::addTool(ToolSpec{
         "map_view",
         "ASCII top-down map: # wall, . floor, player as ^ < v > (facing), X goto target, * path. "
-        "Row 0 is north (-Z); tile [c, r] spans x [c, c+1) and z [r, r+1) times tileSize.",
-        R"json({"type":"object","properties":{}})json", false, [p, m](std::string_view) {
+        "Row 0 is north (-Z); tile [c, r] spans x [c, c+1) and z [r, r+1) times tileSize. Entities are "
+        "letters, one per kind (legend under the map); {\"entities\": false} hides them.",
+        R"json({"type":"object","properties":{"entities":{"type":"boolean"}}})json", false,
+        [p, m, ctx = c](std::string_view text) {
             std::vector<std::string> rows = m->rows;
             for (auto& row : rows) {
                 row.resize(static_cast<std::size_t>(m->width()), ' ');
@@ -283,6 +287,19 @@ void registerSandboxTools(Player& player, const dangine::GridMap& map, GameConte
                     rows[static_cast<std::size_t>(t.y)][static_cast<std::size_t>(t.x)] = c;
                 }
             };
+            // Entities as letters, one per kind (a-z, then A-Z without X: that is the goto target).
+            std::map<std::string, char> letters;
+            if (parseArgs(text).value("entities", true)) {
+                static constexpr std::string_view kGlyphs = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWYZ";
+                std::set<std::string> kinds;
+                ctx->registry.each<Name, Transform>([&](dangine::Entity e, Name& n, Transform&) {
+                    if (e != ctx->playerEntity) kinds.insert(n.kind);
+                });
+                for (const std::string& k : kinds) letters[k] = letters.size() < kGlyphs.size() ? kGlyphs[letters.size()] : '?';
+                ctx->registry.each<Name, Transform>([&](dangine::Entity e, Name& n, Transform& t) {
+                    if (e != ctx->playerEntity) plot(dangine::gridTileAt(*m, t.position), letters[n.kind]);
+                });
+            }
             if (p->goalActive()) {
                 for (std::size_t i = p->waypointIndex(); i < p->waypoints().size(); ++i) {
                     plot(dangine::gridTileAt(*m, p->waypoints()[i]), '*');
@@ -296,6 +313,11 @@ void registerSandboxTools(Player& player, const dangine::GridMap& map, GameConte
             std::string out = std::format("{} (tileSize {})\n{}\n", m->name, m->tileSize, header);
             for (int r = 0; r < m->height(); ++r) {
                 out += std::format("{:3} {}\n", r, rows[static_cast<std::size_t>(r)]);
+            }
+            if (!letters.empty()) {
+                out += "legend:";
+                for (const auto& [kind, ch] : letters) out += std::format(" {}={}", ch, kind);
+                out += "\n";
             }
             return dangine::ToolReply{out, false};
         }});

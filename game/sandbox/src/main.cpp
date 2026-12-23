@@ -5,6 +5,10 @@
 #include "game_context.h"
 #include "hud.h"
 #include "errands.h"
+#include "gallery.h"
+#include "prefabs.h"
+
+#include <set>
 #include "levels.h"
 #include "player.h"
 #include "prefabs.h"
@@ -89,6 +93,14 @@ public:
             ctx_.registry.each<Level>([&](dangine::Entity, Level& l) { m = std::max(m, l.value); });
             return static_cast<double>(m);
         }, "highest monster level in the level");
+        watch("sb_exhibits_missing", [this] {
+            return static_cast<double>(prefabNames().size()) - static_cast<double>(ctx_.registry.count<Exhibit>());
+        }, "gallery: prefabs not on show");
+        watch("sb_texture_squares", [this] {
+            std::set<dangine::TextureHandle> seen;
+            for (const auto& st : ctx_.view.statics) seen.insert(st.texture);
+            return static_cast<double>(seen.size());
+        }, "distinct textures on the level's floor, walls and ceiling");
         watch("sb_outdoors", [this] { return ctx_.terrain ? 1.0 : 0.0; }, "1 in the overworld, 0 underground");
         registerCommands();
         return true;
@@ -110,6 +122,7 @@ public:
         combatSystem(ctx_, dt);
         pickupSystem(ctx_);
         townSystem(ctx_);
+        gallerySystem(ctx_);
         updateLoadout();
         portalSystem(ctx_, dt);
         regionSystem(ctx_, dt);
@@ -287,6 +300,11 @@ private:
                      [this](const Console::Args& a, std::string& out) {
                          if (a.size() > 1) ctx_.flags.insert(a[1]);
                          for (const std::string& f : ctx_.flags) out += f + "\n";
+                     });
+        c.addCommand("look", "what the crosshair is on (exhibit label and use prompt)",
+                     [this](const Console::Args&, std::string& out) {
+                         const std::string t = lookText(ctx_);
+                         out += t.empty() ? "nothing" : t;
                      });
         c.addCommand("quests", "show the quest journal", [this](const Console::Args&, std::string& out) {
             out += questJournal(ctx_, quests_);
