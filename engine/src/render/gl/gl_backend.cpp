@@ -17,6 +17,7 @@
 #include <imgui_impl_sdl3.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <format>
 
@@ -203,8 +204,9 @@ public:
     void imguiNewFrame() override { ImGui_ImplOpenGL3_NewFrame(); }
     void imguiShutdown() override { ImGui_ImplOpenGL3_Shutdown(); }
 
-    void beginFrame(int w, int h) override {
+    void beginFrame(int w, int h, int uiScale) override {
         ensureTarget(w, h);
+        uiScale_ = std::max(1, uiScale);
         glBindFramebuffer(GL_FRAMEBUFFER, fbo_);
         glViewport(0, 0, width_, height_);
         stats_ = {};
@@ -253,11 +255,15 @@ public:
     TextureHandle createTexture(int w, int h, const std::uint8_t* rgba) override {
         GLuint tex = 0;
         glCreateTextures(GL_TEXTURE_2D, 1, &tex);
-        glTextureStorage2D(tex, 1, GL_RGBA8, w, h);
+        const int levels = 1 + static_cast<int>(std::floor(std::log2(std::max(w, h))));
+        glTextureStorage2D(tex, levels, GL_RGBA8, w, h);
         glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
         // Row 0 of the data lands at t = 0, so v = 0 samples the image's top row.
         glTextureSubImage2D(tex, 0, 0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
-        glTextureParameteri(tex, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glGenerateTextureMipmap(tex);
+        // Magnified: hard nearest texels (the low-res look at any screen resolution).
+        // Minified: mipmaps, so distant surfaces do not shimmer.
+        glTextureParameteri(tex, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_LINEAR);
         glTextureParameteri(tex, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         glTextureParameteri(tex, GL_TEXTURE_WRAP_S, GL_REPEAT);
         glTextureParameteri(tex, GL_TEXTURE_WRAP_T, GL_REPEAT);
@@ -357,6 +363,10 @@ public:
 
     int targetWidth() const override { return width_; }
     int targetHeight() const override { return height_; }
+    glm::vec2 uiSize() const override {
+        return {static_cast<float>(width_) / static_cast<float>(uiScale_),
+                static_cast<float>(height_) / static_cast<float>(uiScale_)};
+    }
     std::string apiInfo() const override { return std::format("OpenGL {} / {}", version_, renderer_); }
 
 private:
@@ -415,7 +425,8 @@ private:
             glDisable(GL_CULL_FACE);
             glEnable(GL_BLEND);
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-            const float target[4] = {static_cast<float>(width_), static_cast<float>(height_), 0.0f, 0.0f};
+            const glm::vec2 ui = uiSize();
+            const float target[4] = {ui.x, ui.y, 0.0f, 0.0f};
             glNamedBufferSubData(uiUbo_, 0, sizeof(target), target);
             glNamedBufferData(uiVbo_, static_cast<GLsizeiptr>(verts.size() * sizeof(UIVertex)), verts.data(),
                               GL_STREAM_DRAW);
@@ -471,6 +482,7 @@ private:
     std::vector<Vertex> spriteVerts_;
     std::vector<SpriteRange> spriteRanges_;
     UIBatch ui_;
+    int uiScale_ = 1;
     std::vector<UITextItem> lastText_;
     GLuint paramsUbo_ = 0, worldVsUbo_ = 0, worldFsUbo_ = 0;
     GLuint fbo_ = 0, colorTex_ = 0, depthRb_ = 0;

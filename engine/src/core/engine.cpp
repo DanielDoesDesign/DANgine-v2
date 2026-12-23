@@ -35,6 +35,7 @@ struct EngineCVars {
     CVar* vsync;
     CVar* integerScale;
     CVar* fit;
+    CVar* uiScale;
     CVar* fullscreen;
     CVar* overlay;
     CVar* mcpEnable;
@@ -46,10 +47,11 @@ EngineCVars registerEngineCVars() {
     CVarRegistry& r = cvars();
     return {
         r.add("r_width", "320", "internal (low-res) render width (ignored while r_fit is 1)"),
-        r.add("r_height", "200", "internal (low-res) render height"),
+        r.add("r_height", "400", "internal render height in lines (textures stay chunky at any value)"),
         r.add("r_vsync", "1", "wait for vertical sync"),
         r.add("r_integer_scale", "0", "upscale by whole numbers only (crisp pixels, may leave borders)"),
         r.add("r_fit", "1", "internal width follows the window aspect so the image fills the screen"),
+        r.add("ui_scale", "0", "2D overlay pixel size (0 = auto: about 200 UI lines at any resolution)"),
         r.add("r_fullscreen", "0", "borderless fullscreen on the current display (F11 / Alt+Enter)"),
         r.add("dev_overlay", "1", "show the developer overlay (F1)"),
         r.add("mcp_enable", "1", "run the MCP dev server", CVAR_LATCHED),
@@ -328,7 +330,9 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
             SDL_GetWindowSizeInPixels(e.window, &ww, &wh);
             if (ww > 0 && wh > 0) targetW = std::max(1, static_cast<int>(std::lround(double(targetH) * ww / wh)));
         }
-        e.renderer->beginFrame(targetW, targetH);
+        const int uiScale = cv.uiScale->asInt() > 0 ? cv.uiScale->asInt()
+                                                    : std::max(1, static_cast<int>(std::lround(targetH / 200.0)));
+        e.renderer->beginFrame(targetW, targetH, uiScale);
         FrameContext frame{e.gameTime, dt, *e.renderer};
         app.onRender(frame);
 

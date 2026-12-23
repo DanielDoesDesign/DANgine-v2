@@ -75,8 +75,8 @@ public:
                             const glm::vec4& uvRect = {0.0f, 0.0f, 1.0f, 1.0f},
                             const glm::vec4& tint = glm::vec4(1.0f)) = 0;
 
-    // 2D overlay in low-res pixels, origin top-left. Drawn over the 3D scene at the end of the
-    // frame, inside the low-res target, so it pixelates with the game. Text is ASCII (stb_easy_font),
+    // 2D overlay in UI pixels, origin top-left: a virtual canvas of uiSize() (about 200 lines,
+    // scaled up by a whole number), so text stays chunky whatever the render resolution. Text is ASCII (stb_easy_font),
     // about 6 px per character and 12 px per line; a newline starts a new line.
     virtual void drawRect(float x, float y, float w, float h, const glm::vec4& color) = 0;
     virtual void drawText(float x, float y, std::string_view text, const glm::vec4& color) = 0;
@@ -84,6 +84,7 @@ public:
     virtual RenderStats lastFrameStats() const = 0;
     virtual int targetWidth() const = 0;
     virtual int targetHeight() const = 0;
+    virtual glm::vec2 uiSize() const = 0; // 2D overlay canvas size in UI pixels
     virtual std::string apiInfo() const = 0; // e.g. "OpenGL 4.6 ... / Adreno ..."
 };
 
@@ -94,7 +95,7 @@ inline glm::vec4 spriteFrame(int index, int columns, int rows = 1) {
     return {u, v, u + w, v + h};
 }
 
-// Size of `text` as drawText would draw it, in low-res pixels.
+// Size of `text` as drawText would draw it, in UI pixels.
 float textWidth(std::string_view text);
 float textHeight(std::string_view text);
 

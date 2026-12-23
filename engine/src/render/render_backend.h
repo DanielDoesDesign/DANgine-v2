@@ -29,8 +29,9 @@ public:
     virtual void imguiNewFrame() = 0;
     virtual void imguiShutdown() = 0;
 
-    // Prepares (and resizes if needed) the low-res target for this frame.
-    virtual void beginFrame(int targetWidth, int targetHeight) = 0;
+    // Prepares (and resizes if needed) the low-res target for this frame. The 2D overlay is
+    // drawn with `uiScale` target pixels per UI pixel.
+    virtual void beginFrame(int targetWidth, int targetHeight, int uiScale) = 0;
     // Scales the low-res target to the window, draws ImGui on top, presents.
     virtual void endFrame(ImDrawData* imgui, bool integerScale) = 0;
 

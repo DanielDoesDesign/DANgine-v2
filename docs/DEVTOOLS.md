@@ -35,6 +35,10 @@ the full demo, `python tools/demo_tour.py fly` the fly-through + orbit.
 
 Display: `--fullscreen` / F11 / Alt+Enter (`r_fullscreen`); `r_fit 1` (default) makes the internal width
 follow the window aspect so the image fills the screen; `r_height` sets the line count.
+Default `r_height` is 400: clean geometry edges, while textures stay chunky (nearest-filtered when
+magnified, mipmapped when far away so they do not shimmer). The 2D overlay draws on a virtual
+~200-line canvas (`ui_scale` 0 = auto), so HUD text keeps its retro pixel size. `engine_status`
+reports `frame_hitches` (frames over 1.5x the recent average) for spotting stutter.
 
 ## Scenario tests
 `tests/scenarios/*.json` are run by `ctest` (label `scenario`) in the real sandbox and can be

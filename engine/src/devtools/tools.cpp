@@ -63,6 +63,7 @@ json statusJson(const EngineState& e) {
         {"fps", std::round(e.stats.fps() * 10.0f) / 10.0f},
         {"frame_ms_avg", std::round(e.stats.average() * 100.0f) / 100.0f},
         {"frame_ms_max", std::round(e.stats.maximum() * 100.0f) / 100.0f},
+        {"frame_hitches", std::format("{} of {} frames", e.stats.hitches, e.stats.frames)},
         {"frame_index", e.frameIndex},
         {"real_time_s", e.realTime},
         {"game_time_s", e.gameTime},
@@ -169,7 +170,7 @@ std::vector<mcp::ToolDef> engineToolDefinitions() {
          schema({{"scale", {{"type", "integer"}, {"description", "integer upscale 1-8 (default 2)"}}},
                  {"save", {{"type", "boolean"}, {"description", "also write to bin/captures (default true)"}}}})},
         {"ui_text",
-         "Text on screen last frame (game HUD/menus drawn with drawText): position in low-res pixels "
+         "Text on screen last frame (game HUD/menus drawn with drawText): position in UI pixels "
          "(origin top-left) and string. Optional `contains` filter. Cheaper than capture_frame.",
          schema({{"contains", {{"type", "string"}}}})},
         {"watch_get",
@@ -260,7 +261,7 @@ json runEngineTool(EngineState& e, const std::string& name, const json& args) {
             }
         }
         return Protocol::textResult(
-            json{{"target", {e.renderer->targetWidth(), e.renderer->targetHeight()}}, {"items", items}}.dump(2));
+            json{{"ui_size", {e.renderer->uiSize().x, e.renderer->uiSize().y}}, {"items", items}}.dump(2));
     }
     if (name == "watch_get") {
         json out = json::object();

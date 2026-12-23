@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <memory>
 #include <string>
 
@@ -18,8 +19,12 @@ struct FrameStats {
     std::array<float, kHistory> ms{};
     std::size_t next = 0;
     std::size_t count = 0;
+    std::uint64_t frames = 0;
+    std::uint64_t hitches = 0; // frames over 1.5x the recent average (a dropped vsync interval)
 
     void push(float frameMs) {
+        ++frames;
+        if (count == kHistory && frameMs > average() * 1.5f) ++hitches;
         ms[next] = frameMs;
         next = (next + 1) % kHistory;
         count = std::min(count + 1, kHistory);
