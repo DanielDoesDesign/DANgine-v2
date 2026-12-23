@@ -1,4 +1,5 @@
 // Sandbox game: a player in a grid-map test room, playable by keyboard/mouse or over MCP.
+#include "hud.h"
 #include "player.h"
 #include "sandbox_tools.h"
 
@@ -14,12 +15,14 @@ public:
         using namespace dangine;
         testPattern_ = cvars().add("sb_test_pattern", "0", "sandbox: show the diagnostic pattern instead of the room");
         mouseSensitivity_ = cvars().add("sb_mouse_sens", "0.0025", "sandbox: radians per mouse pixel");
+        showHud_ = cvars().add("sb_hud", "1", "sandbox: draw the HUD and message log");
         if (!loadLevel(renderer)) {
             return true; // keep running with the test pattern so the problem is visible
         }
         player_.registerWatches();
         registerSandboxTools(player_, map_);
         registerCommands();
+        hud_.message(std::format("Welcome to {}.", map_.name));
         return true;
     }
 
@@ -30,6 +33,8 @@ public:
             player_.setNoclip(!player_.noclip());
         }
         player_.update(dt, in, mouseSensitivity_->asFloat());
+        time_ += dt;
+        hud_.observe(player_, time_);
     }
 
     void onRender(dangine::FrameContext& frame) override {
@@ -47,6 +52,7 @@ public:
         r.drawMesh(floorMesh_, floorTex_, identity);
         r.drawMesh(ceilingMesh_, ceilingTex_, identity);
         r.drawMesh(wallMesh_, wallTex_, identity);
+        if (showHud_->asBool()) hud_.draw(r, player_, time_);
     }
 
 private:
@@ -78,8 +84,16 @@ private:
         Console& c = console();
         c.addCommand("respawn", "return the player to the map spawn", [this](const Console::Args&, std::string& out) {
             player_.spawn(map_, world_);
+            hud_.message("You are back at the entrance.");
             out += "ok\n";
         });
+        c.addCommand("say", "say <text>: print a line in the HUD message log",
+                     [this](const Console::Args& a, std::string& out) {
+                         std::string text;
+                         for (std::size_t i = 1; i < a.size(); ++i) text += (i > 1 ? " " : "") + a[i];
+                         hud_.message(text);
+                         out += "ok\n";
+                     });
         c.addCommand("noclip", "toggle flying through walls (N)", [this](const Console::Args&, std::string& out) {
             player_.setNoclip(!player_.noclip());
             out += player_.noclip() ? "noclip on\n" : "noclip off\n";
@@ -98,6 +112,9 @@ private:
     dangine::GridMap map_;
     dangine::CollisionWorld world_;
     Player player_;
+    Hud hud_;
+    double time_ = 0.0;
+    dangine::CVar* showHud_ = nullptr;
     dangine::CVar* testPattern_ = nullptr;
     dangine::CVar* mouseSensitivity_ = nullptr;
     bool levelOk_ = false;

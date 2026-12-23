@@ -4,6 +4,7 @@
 #include "render/handle_pool.h"
 #include "render/render_backend.h"
 #include "render/render_util.h"
+#include "render/ui_batch.h"
 
 #include <dangine/log.h>
 
@@ -25,6 +26,7 @@ namespace {
 constexpr GLuint kBindingParams = 0;
 constexpr GLuint kBindingWorldVS = 1;
 constexpr GLuint kBindingWorldFS = 2;
+constexpr GLuint kBindingUI = 3;
 
 void APIENTRY glDebugCallback(GLenum /*source*/, GLenum type, GLuint id, GLenum severity, GLsizei /*length*/,
                               const GLchar* message, const void* /*user*/) {
@@ -145,7 +147,8 @@ public:
         testProgram_ = loadProgram("fullscreen.vert", "test_pattern.frag");
         blitProgram_ = loadProgram("fullscreen.vert", "blit.frag");
         worldProgram_ = loadProgram("world.vert", "world.frag");
-        if (!testProgram_ || !blitProgram_ || !worldProgram_) {
+        uiProgram_ = loadProgram("ui.vert", "ui.frag");
+        if (!testProgram_ || !blitProgram_ || !worldProgram_ || !uiProgram_) {
             return false;
         }
 
@@ -156,6 +159,19 @@ public:
         glBindBufferBase(GL_UNIFORM_BUFFER, kBindingParams, paramsUbo_);
         glBindBufferBase(GL_UNIFORM_BUFFER, kBindingWorldVS, worldVsUbo_);
         glBindBufferBase(GL_UNIFORM_BUFFER, kBindingWorldFS, worldFsUbo_);
+        uiUbo_ = makeUniformBuffer(16);
+        glBindBufferBase(GL_UNIFORM_BUFFER, kBindingUI, uiUbo_);
+
+        // 2D overlay: one streamed vertex buffer, re-filled each frame.
+        glCreateBuffers(1, &uiVbo_);
+        glCreateVertexArrays(1, &uiVao_);
+        glVertexArrayVertexBuffer(uiVao_, 0, uiVbo_, 0, sizeof(UIVertex));
+        glEnableVertexArrayAttrib(uiVao_, 0);
+        glVertexArrayAttribFormat(uiVao_, 0, 2, GL_FLOAT, GL_FALSE, offsetof(UIVertex, x));
+        glVertexArrayAttribBinding(uiVao_, 0, 0);
+        glEnableVertexArrayAttrib(uiVao_, 1);
+        glVertexArrayAttribFormat(uiVao_, 1, 4, GL_FLOAT, GL_FALSE, offsetof(UIVertex, r));
+        glVertexArrayAttribBinding(uiVao_, 1, 0);
         return true;
     }
 
@@ -168,9 +184,9 @@ public:
         meshes_.clear();
         textures_.forEach([](GLuint& t) { glDeleteTextures(1, &t); });
         textures_.clear();
-        for (GLuint b : {paramsUbo_, worldVsUbo_, worldFsUbo_}) glDeleteBuffers(1, &b);
-        glDeleteVertexArrays(1, &emptyVao_);
-        for (GLuint p : {testProgram_, blitProgram_, worldProgram_}) glDeleteProgram(p);
+        for (GLuint b : {paramsUbo_, worldVsUbo_, worldFsUbo_, uiUbo_, uiVbo_}) glDeleteBuffers(1, &b);
+        for (GLuint v : {emptyVao_, uiVao_}) glDeleteVertexArrays(1, &v);
+        for (GLuint p : {testProgram_, blitProgram_, worldProgram_, uiProgram_}) glDeleteProgram(p);
         SDL_GL_DestroyContext(context_);
         context_ = nullptr;
     }
@@ -283,9 +299,16 @@ public:
         stats_.triangles += static_cast<std::uint32_t>(mesh->indexCount / 3);
     }
 
+    void drawRect(float x, float y, float w, float h, const glm::vec4& color) override { ui_.rect(x, y, w, h, color); }
+    void drawText(float x, float y, std::string_view text, const glm::vec4& color) override {
+        ui_.text(x, y, text, color);
+    }
+    std::vector<UITextItem> lastFrameText() const override { return lastText_; }
+
     RenderStats lastFrameStats() const override { return lastStats_; }
 
     void endFrame(ImDrawData* imgui, bool integerScale) override {
+        flushUI();
         lastStats_ = stats_;
         int ww = 0, wh = 0;
         SDL_GetWindowSizeInPixels(window_, &ww, &wh);
@@ -339,6 +362,30 @@ public:
     std::string apiInfo() const override { return std::format("OpenGL {} / {}", version_, renderer_); }
 
 private:
+    void flushUI() {
+        lastText_ = ui_.texts();
+        const auto& verts = ui_.vertices();
+        if (!verts.empty()) {
+            glBindFramebuffer(GL_FRAMEBUFFER, fbo_);
+            glViewport(0, 0, width_, height_);
+            glDisable(GL_DEPTH_TEST);
+            glDisable(GL_CULL_FACE);
+            glEnable(GL_BLEND);
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+            const float target[4] = {static_cast<float>(width_), static_cast<float>(height_), 0.0f, 0.0f};
+            glNamedBufferSubData(uiUbo_, 0, sizeof(target), target);
+            glNamedBufferData(uiVbo_, static_cast<GLsizeiptr>(verts.size() * sizeof(UIVertex)), verts.data(),
+                              GL_STREAM_DRAW);
+            glUseProgram(uiProgram_);
+            glBindVertexArray(uiVao_);
+            glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(verts.size()));
+            glDisable(GL_BLEND);
+            ++stats_.drawCalls;
+            stats_.triangles += static_cast<std::uint32_t>(verts.size() / 3);
+        }
+        ui_.clear();
+    }
+
     void ensureTarget(int w, int h) {
         w = std::clamp(w, 16, 4096);
         h = std::clamp(h, 16, 4096);
@@ -375,7 +422,10 @@ private:
     SDL_Window* window_ = nullptr;
     SDL_GLContext context_ = nullptr;
     std::string version_, renderer_;
-    GLuint testProgram_ = 0, blitProgram_ = 0, worldProgram_ = 0, emptyVao_ = 0;
+    GLuint testProgram_ = 0, blitProgram_ = 0, worldProgram_ = 0, uiProgram_ = 0, emptyVao_ = 0;
+    GLuint uiUbo_ = 0, uiVbo_ = 0, uiVao_ = 0;
+    UIBatch ui_;
+    std::vector<UITextItem> lastText_;
     GLuint paramsUbo_ = 0, worldVsUbo_ = 0, worldFsUbo_ = 0;
     GLuint fbo_ = 0, colorTex_ = 0, depthRb_ = 0;
     HandlePool<GLMesh> meshes_;

@@ -37,6 +37,8 @@ public:
     virtual void setVsync(bool enabled) = 0;
     // Reads back the low-res target. Call between frames.
     virtual bool capture(CapturedImage& out) = 0;
+    // Text drawn with drawText during the last completed frame.
+    virtual std::vector<UITextItem> lastFrameText() const = 0;
 };
 
 std::unique_ptr<RenderBackend> createGLRenderer();

@@ -13,6 +13,7 @@ F2 takes control back.
 | `engine_pause`, `engine_step` | freeze the game; advance exact fixed 1/60 s updates |
 | `input_inject` | hold keys (SDL names: `W`, `Space`, `Left Shift`) / mouse delta for N game updates |
 | `capture_frame` | the low-res frame as a PNG |
+| `ui_text` | text on screen last frame (HUD, log) with positions; cheaper than a capture |
 | `watch_get` | live values published by the game (`dangine::watch`) |
 | `run_script` | run a scenario (inline `steps` or `file`) and get pass/fail, log, recordings |
 | `control_acquire`, `control_release` | explicit control hand-over |

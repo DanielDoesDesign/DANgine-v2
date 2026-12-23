@@ -168,6 +168,10 @@ std::vector<mcp::ToolDef> engineToolDefinitions() {
          "Capture the low-res game frame as a PNG (nearest-upscaled), returned inline and saved to disk.",
          schema({{"scale", {{"type", "integer"}, {"description", "integer upscale 1-8 (default 2)"}}},
                  {"save", {{"type", "boolean"}, {"description", "also write to bin/captures (default true)"}}}})},
+        {"ui_text",
+         "Text on screen last frame (game HUD/menus drawn with drawText): position in low-res pixels "
+         "(origin top-left) and string. Optional `contains` filter. Cheaper than capture_frame.",
+         schema({{"contains", {{"type", "string"}}}})},
         {"watch_get",
          "Read live values the game exposes (e.g. pl_x, pl_vy, pl_ground). Omit names for all, with descriptions.",
          schema({{"names", {{"type", "array"}, {"items", {{"type", "string"}}}}}})},
@@ -239,6 +243,24 @@ json runEngineTool(EngineState& e, const std::string& name, const json& args) {
     if (const ToolSpec* game = gametools::find(name)) {
         ToolReply reply = game->handler(args.dump());
         return Protocol::textResult(reply.text, reply.isError);
+    }
+    if (name == "ui_text") {
+        const std::string filter = args.value("contains", "");
+        json items = json::array();
+        const std::vector<UITextItem> texts = e.renderer->lastFrameText();
+        for (std::size_t i = 0; i < texts.size(); ++i) {
+            const UITextItem& t = texts[i];
+            // Skip drop shadows: the same string drawn again right after, offset by (-1, -1).
+            if (i + 1 < texts.size() && texts[i + 1].text == t.text && texts[i + 1].x == t.x - 1.0f &&
+                texts[i + 1].y == t.y - 1.0f) {
+                continue;
+            }
+            if (filter.empty() || t.text.find(filter) != std::string::npos) {
+                items.push_back({{"x", t.x}, {"y", t.y}, {"text", t.text}});
+            }
+        }
+        return Protocol::textResult(
+            json{{"target", {e.renderer->targetWidth(), e.renderer->targetHeight()}}, {"items", items}}.dump(2));
     }
     if (name == "watch_get") {
         json out = json::object();

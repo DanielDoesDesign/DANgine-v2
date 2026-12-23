@@ -2,6 +2,7 @@
 find_package(nlohmann_json CONFIG REQUIRED)
 
 add_executable(sandbox
+    src/hud.cpp
     src/main.cpp
     src/player.cpp
     src/sandbox_tools.cpp
