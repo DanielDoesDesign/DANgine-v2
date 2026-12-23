@@ -203,5 +203,47 @@ def fly():
     call("control_release")
 
 
+def nearest(kind):
+    ents = json.loads(call("entity_list", {"kind": kind})[1])["entities"]
+    return ents[0] if ents else None
+
+
+def fight():
+    """Walk into the east room, let a slime come, fight it until it bursts, grab the drop."""
+    call("cvar_set", {"name": "mcp_control_timeout", "value": "120"})
+    say("FIGHT: hunting a slime")
+    call("console_exec", {"command": "respawn"})
+    goto([9, 6], run=True)
+    end = time.time() + 60
+    while time.time() < end:
+        s = nearest("slime")
+        if not s:
+            break
+        x, _, z = s["pos"]
+        if s["distance"] > 1.7:
+            call("player_goto", {"x": x, "z": z, "run": True})
+            time.sleep(0.3)
+            continue
+        call("player_stop")
+        call("player_look", {"at": [x, 0.3, z], "duration": 0.15})
+        time.sleep(0.2)
+        _, text = call("player_attack")
+        print(" ", json.loads(text))
+        time.sleep(0.45)
+        if json.loads(text).get("hp_left", 1) <= 0:
+            say("The slime bursts - grabbing the gem")
+            gem = nearest("gem")
+            if gem and gem["distance"] < 4:
+                call("player_goto", {"x": gem["pos"][0], "z": gem["pos"][2]})
+                time.sleep(2.5)
+            break
+    print(call("engine_status")[1][:0], json.loads(call("entity_list", {"kind": "slime"})[1])["player"])
+    say("Fight over")
+    time.sleep(2)
+    call("control_release")
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["fight"]:
+        sys.exit(fight())
     sys.exit(fly() if sys.argv[1:] == ["fly"] else main())
