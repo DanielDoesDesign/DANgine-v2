@@ -118,6 +118,21 @@ bool parseGridMap(const std::string& text, GridMap& out, std::string& error) {
             error = "no spawn tile 'S' in grid";
             return false;
         }
+        for (const json& ej : j.value("entities", json::array())) {
+            MapEntity ent;
+            ent.type = ej.at("type").get<std::string>();
+            if (ej.contains("tile")) {
+                const int c = ej["tile"].at(0).get<int>(), r = ej["tile"].at(1).get<int>();
+                ent.position = {(c + 0.5f) * map.tileSize, 0.0f, (r + 0.5f) * map.tileSize};
+            } else if (ej.contains("pos")) {
+                ent.position = {ej["pos"].at(0).get<float>(), 0.0f, ej["pos"].at(1).get<float>()};
+            } else {
+                error = "entity '" + ent.type + "' needs \"tile\" or \"pos\"";
+                return false;
+            }
+            ent.yawDeg = ej.value("yaw", 0.0f);
+            map.entities.push_back(std::move(ent));
+        }
         out = std::move(map);
         return true;
     } catch (const json::exception& e) {

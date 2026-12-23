@@ -93,3 +93,18 @@ TEST_CASE("grid map: path finding around walls, no corner cutting") {
     CHECK(findGridPath(m, {1, 1}, {0, 0}).empty()); // target is a wall
     CHECK(gridTileAt(m, {3.9f, 0.0f, 2.1f}) == glm::ivec2(1, 1));
 }
+
+TEST_CASE("grid map: entities by tile and by position") {
+    GridMap m = parse(R"({"tileSize":2,"grid":["####","#S.#","####"],
+        "entities":[{"type":"torch","tile":[2,1]},{"type":"gem","pos":[3.5,2.25],"yaw":90}]})");
+    REQUIRE(m.entities.size() == 2);
+    CHECK(m.entities[0].type == "torch");
+    CHECK(m.entities[0].position == glm::vec3(5.0f, 0.0f, 3.0f));
+    CHECK(m.entities[1].position == glm::vec3(3.5f, 0.0f, 2.25f));
+    CHECK(m.entities[1].yawDeg == 90.0f);
+
+    GridMap bad;
+    std::string error;
+    CHECK_FALSE(parseGridMap(R"({"grid":["S"],"entities":[{"type":"x"}]})", bad, error));
+    CHECK(error.find("tile") != std::string::npos);
+}

@@ -70,10 +70,32 @@ json stateJson(const Player& p, const dangine::GridMap& map) {
 
 } // namespace
 
-void registerSandboxTools(Player& player, const dangine::GridMap& map) {
+void registerSandboxTools(Player& player, const dangine::GridMap& map, const Entities& entities) {
     using dangine::ToolSpec;
     Player* p = &player;
     const dangine::GridMap* m = &map;
+    const Entities* ents = &entities;
+
+    dangine::addTool(ToolSpec{
+        "entity_list",
+        "Map entities (torch, barrel = solid, gem = pickup) with position, tile, distance from the "
+        "player and whether still present; plus the gem count. Optional \"type\" filter. Sorted by distance.",
+        R"json({"type":"object","properties":{"type":{"type":"string"}}})json", false,
+        [p, m, ents](std::string_view text) {
+            const std::string type = parseArgs(text).value("type", "");
+            const glm::vec3 feet = p->body().position;
+            json list = json::array();
+            for (const Entity& e : ents->list()) {
+                if (!type.empty() && e.type != type) continue;
+                const glm::ivec2 tile = dangine::gridTileAt(*m, e.position);
+                const float d = std::hypot(e.position.x - feet.x, e.position.z - feet.z);
+                list.push_back({{"type", e.type}, {"pos", vec(e.position)}, {"tile", {tile.x, tile.y}},
+                                {"distance", std::round(d * 100.0f) / 100.0f}, {"present", e.active}});
+            }
+            std::sort(list.begin(), list.end(),
+                      [](const json& a, const json& b) { return a["distance"].get<float>() < b["distance"].get<float>(); });
+            return ok({{"gems", std::format("{}/{}", ents->gemsTaken(), ents->gemsTotal())}, {"entities", list}});
+        }});
 
     dangine::addTool(ToolSpec{
         "player_state",

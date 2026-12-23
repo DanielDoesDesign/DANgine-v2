@@ -1,0 +1,13 @@
+{
+  "name": "walk over a gem to pick it up; respawn puts it back",
+  "steps": [
+    {"exec": "respawn"},
+    {"expect": "sb_gems", "eq": 0},
+    {"tool": "player_goto", "args": {"tile": [5, 4]}},
+    {"until": {"watch": "pl_goal_active", "eq": 0}, "max": 600},
+    {"expect": "pl_goal_arrived", "eq": 1},
+    {"expect": "sb_gems", "eq": 1},
+    {"exec": "respawn"},
+    {"expect": "sb_gems", "eq": 0}
+  ]
+}

@@ -4,7 +4,10 @@
 //   { "name": "...", "tileSize": 2.0, "wallHeight": 3.0,
 //     "textures": { "wall": "...png", "floor": "...png", "ceiling": "...png" },
 //     "fog": { "color": [r,g,b], "start": 4, "end": 24 },
-//     "grid": [ "#####", "#S..#", "#####" ] }
+//     "grid": [ "#####", "#S..#", "#####" ],
+//     "entities": [ { "type": "torch", "tile": [1, 1] }, { "type": "gem", "pos": [3.5, 2.0] } ] }
+// Entities are placed by tile (centre) or by "pos": [x, z] in world units; "yaw" in degrees is
+// optional. The engine only places them; their meaning (type) belongs to the game.
 // Tiles: '#' wall, '.' floor, 'S' floor + player spawn, anything else = solid void.
 // Row 0 is the far (-Z) edge; column 0 is the -X edge. Tile (c, r) covers
 // x in [c, c+1) * tileSize and z in [r, r+1) * tileSize. Floor at y = 0.
@@ -17,6 +20,12 @@
 
 namespace dangine {
 
+struct MapEntity {
+    std::string type;
+    glm::vec3 position{0.0f}; // at floor height
+    float yawDeg = 0.0f;
+};
+
 struct GridMap {
     std::string name;
     float tileSize = 2.0f;
@@ -25,6 +34,7 @@ struct GridMap {
     FogSettings fog;
     std::vector<std::string> rows;
     glm::vec3 spawn{0.0f}; // centre of the 'S' tile, at floor height
+    std::vector<MapEntity> entities;
 
     int width() const;
     int height() const { return static_cast<int>(rows.size()); }
