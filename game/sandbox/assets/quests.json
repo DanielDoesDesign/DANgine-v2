@@ -1,0 +1,61 @@
+{
+  "quests": [
+    {
+      "id": "crypt", "giver": "elder", "title": "The Old Crypt",
+      "offer": ["Something stirs beneath the old crypt, east of the village.",
+                "I have unbarred its door. Find what festers there and end it."],
+      "goal": "cleared:crypt",
+      "progress": ["The crypt lies east along the road. Do not dawdle."],
+      "done": ["Grubmaw, gone? Then the dead may sleep again.",
+               "There is more wrong in this vale. Seek Tobin, the hermit of Blackpine Wood, to the north."],
+      "reward": { "xp": 40, "gems": 3, "items": [["potion", 1]] }
+    },
+    {
+      "id": "hollow", "giver": "hermit", "requires": "quest:crypt:done", "title": "Wolves of Blackpine Hollow",
+      "offer": ["Maren sent you? Hah. Then listen.",
+                "The wolves den in the hollow under the hill. Their old greyjaw drives them mad.",
+                "Here, the hollow will open to you now."],
+      "goal": "cleared:hollow",
+      "progress": ["The hollow is just north of my fire. Mind the pack."],
+      "done": ["Old Greyjaw is dead? The wood will breathe easier.",
+               "But the rot comes from the east. Mother Sedge in the Mirefen knows more."],
+      "reward": { "xp": 60, "gems": 4, "items": [["weapon:sword", 1]] }
+    },
+    {
+      "id": "temple", "giver": "witch", "requires": "quest:hollow:done", "title": "The Drowned Temple",
+      "offer": ["Tobin's errand-runner. How sweet.",
+                "A temple sank into my bog long ago. Something Mother-shaped broods in it.",
+                "I'll part the reeds for you. Go down, and come back alive if you can."],
+      "goal": "cleared:temple",
+      "progress": ["The temple door is north of here, past the dead trees."],
+      "done": ["You drowned the Drowned Mother. Ha!",
+               "Now: a ghost wails in the Ashen Barrows, south and east. Talk to it. It wants something."],
+      "reward": { "xp": 60, "gems": 5, "items": [["weapon:bow", 1], ["arrows", 20]] }
+    },
+    {
+      "id": "barrow", "giver": "ghost", "requires": "quest:temple:done", "title": "Rest for the Barrow King",
+      "offer": ["...living one... the King beneath will not rest...",
+                "...he holds my name... break his crown... the barrow opens to you..."],
+      "goal": "cleared:barrow",
+      "progress": ["...below... the King waits..."],
+      "done": ["...I remember my name... thank you...",
+               "...the Pale Regent rules the ruins of Vaelmoor... tell Maren..."],
+      "reward": { "xp": 80, "gems": 6, "items": [["potion", 2]] }
+    },
+    {
+      "id": "spire", "giver": "elder", "requires": "quest:barrow:done", "title": "The Spire of Vaelmoor",
+      "offer": ["The Pale Regent. So the old stories were true.",
+                "Every evil you have faced was the Regent's shadow. Climb the spire in the ruins to the south and end this."],
+      "goal": "cleared:spire",
+      "progress": ["The spire stands in the ruins to the south. The vale holds its breath."],
+      "done": ["It is over. Greyhollow will remember you."],
+      "reward": { "xp": 150, "gems": 20 }
+    }
+  ],
+  "idle": {
+    "elder": "The vale is quiet, for now.",
+    "hermit": "Leave an old man to his fire.",
+    "witch": "Mind the mud, dearie.",
+    "ghost": "...cold... so cold..."
+  }
+}

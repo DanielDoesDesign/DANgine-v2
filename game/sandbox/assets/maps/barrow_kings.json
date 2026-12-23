@@ -1,0 +1,48 @@
+{
+  "name": "Barrow of Kings",
+  "danger": 4,
+  "tileSize": 2.0,
+  "wallHeight": 3.0,
+  "textures": {
+    "wall": "assets/textures/flagstone.png",
+    "floor": "assets/textures/flagstone.png",
+    "ceiling": "assets/textures/brick.png"
+  },
+  "fog": {
+    "color": [
+      0.03,
+      0.02,
+      0.02
+    ],
+    "start": 3.0,
+    "end": 24.0
+  },
+  "ambient": [
+    0.36,
+    0.32,
+    0.3
+  ],
+  "generate": {
+    "seed": 41,
+    "width": 38,
+    "height": 28,
+    "rooms": 10
+  },
+  "populate": {
+    "monsters": [
+      "skeleton"
+    ],
+    "count": 6,
+    "gems": 7,
+    "potion": true,
+    "boss": {
+      "type": "skeleton",
+      "title": "The Barrow King"
+    }
+  },
+  "clears": "cleared:barrow",
+  "exit": {
+    "level": "overworld",
+    "spawn": "barrow_door"
+  }
+}

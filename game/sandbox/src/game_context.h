@@ -1,12 +1,14 @@
 #pragma once
 // Everything the sandbox's systems share: the registry, the level, shared assets and the
 // player. Systems take this instead of reaching for globals.
+#include "biomes.h"
 #include "components.h"
 
 #include <dangine/dangine.h>
 
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -54,6 +56,18 @@ struct Travel {
     std::string message;
 };
 
+struct QuestBook;
+
+// The bot's current job (errands.h): hunt, visit or enter.
+struct Errand {
+    bool active = false;
+    std::string kind, what;
+    dangine::Entity target = dangine::kNoEntity;
+    std::string level; // where it started
+    float time = 0.0f, repath = 0.0f;
+    std::string result; // when finished: "done", "sealed", "completed crypt", ...
+};
+
 struct GameContext {
     dangine::Registry registry;
     dangine::GridMap* map = nullptr;
@@ -72,4 +86,10 @@ struct GameContext {
     std::map<std::string, SpawnPoint> spawns;   // named arrival points ("start", "crypt_door", ...)
     std::optional<Travel> travel;               // set by portalSystem
     dangine::Entity openShop = dangine::kNoEntity; // the merchant being talked to
+    BiomeMap biomes; // outdoors: regions and their danger
+    int danger = 1;  // underground: the level's monster level
+    int region = -1; // biome the player is in (-1 = none yet)
+    std::set<std::string> flags;           // world facts: "cleared:crypt", "quest:crypt:done", ...
+    const QuestBook* questBook = nullptr;  // loaded once at start
+    Errand errand;
 };

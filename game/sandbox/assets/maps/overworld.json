@@ -1,12 +1,25 @@
 {
   "name": "Greyhollow Vale",
   "terrain": {
-    "size": 128, "cellSize": 2.0,
-    "seed": 7, "amplitude": 7.0, "wavelength": 70.0, "octaves": 4,
-    "texture": "assets/textures/grass.png", "uvScale": 4.0,
-    "grassTint": [0.7, 0.72, 0.55],
-    "pathColor": [0.5, 0.42, 0.33]
+    "size": 80, "cellSize": 2.0,
+    "seed": 7, "amplitude": 6.0, "wavelength": 55.0, "octaves": 4,
+    "texture": "assets/textures/ground.png", "uvScale": 4.0,
+    "pathColor": [0.52, 0.44, 0.34],
+    "snowLine": 20.0
   },
+  "border": { "width": 26.0, "height": 36.0, "wall": 14.0 },
+  "biomes": [
+    { "name": "Greyhollow Meadows", "danger": 1, "centre": [50.0, 110.0],
+      "tint": [0.45, 0.55, 0.28], "heightScale": 0.7, "fog": [0.36, 0.37, 0.37], "fogEnd": 120.0 },
+    { "name": "Blackpine Wood", "danger": 2, "centre": [70.0, 90.0],
+      "tint": [0.27, 0.37, 0.22], "heightScale": 1.1, "fog": [0.22, 0.27, 0.24], "fogEnd": 70.0 },
+    { "name": "The Mirefen", "danger": 3, "centre": [85.0, 75.0],
+      "tint": [0.37, 0.33, 0.22], "heightScale": 0.25, "heightOffset": -2.5, "fog": [0.27, 0.29, 0.22], "fogEnd": 50.0 },
+    { "name": "Ashen Barrows", "danger": 4, "centre": [105.0, 55.0],
+      "tint": [0.4, 0.38, 0.36], "heightScale": 0.8, "fog": [0.29, 0.26, 0.25], "fogEnd": 75.0 },
+    { "name": "Ruins of Vaelmoor", "danger": 5, "centre": [125.0, 35.0],
+      "tint": [0.57, 0.55, 0.53], "heightScale": 1.5, "heightOffset": 3.0, "fog": [0.4, 0.4, 0.45], "fogEnd": 95.0 }
+  ],
   "sky": {
     "zenith": [0.13, 0.14, 0.17],
     "horizon": [0.4, 0.41, 0.4],
@@ -15,34 +28,72 @@
     "cloudColor": [0.5, 0.5, 0.52],
     "sunDisc": [0.62, 0.55, 0.45]
   },
-  "fog": { "start": 25.0, "end": 140.0, "color": [0.34, 0.35, 0.35] },
+  "fog": { "start": 20.0, "end": 120.0 },
   "sun": { "direction": [0.6, 0.3, 0.35], "color": [0.34, 0.3, 0.26] },
   "ambient": [0.3, 0.32, 0.37],
-  "start": [60.0, 196.0],
-  "startYaw": -39.0,
+  "start": [40.0, 104.0],
+  "startYaw": -60.0,
   "flatten": [
-    { "pos": [151.0, 90.0], "radius": 14.0 },
-    { "pos": [60.0, 206.0], "radius": 22.0 }
+    { "pos": [37.0, 89.0], "radius": 12.0 },
+    { "pos": [51.0, 81.0], "radius": 12.0 },
+    { "pos": [87.0, 75.0], "radius": 12.0 },
+    { "pos": [109.0, 59.0], "radius": 12.0 },
+    { "pos": [123.0, 39.0], "radius": 12.0 },
+    { "pos": [40.0, 116.0], "radius": 22.0 }
   ],
-  "path": [[60.0, 200.0], [85.0, 170.0], [120.0, 135.0], [151.0, 100.0]],
+  "paths": [
+    [[40.0, 104.0], [37.0, 97.0]],
+    [[44.0, 102.0], [51.0, 89.0], [70.0, 86.0], [87.0, 83.0], [100.0, 74.0], [109.0, 67.0], [118.0, 56.0], [123.0, 47.0]]
+  ],
   "entities": [
-    { "type": "crypt", "pos": [151.0, 90.0], "yaw": 0 },
+    { "type": "crypt", "pos": [37.0, 87.0], "yaw": 0, "to": "crypt_depths", "door": "crypt_door",
+      "requires": "quest:crypt:accepted", "sealed": "The crypt door is barred from within. Elder Maren keeps the key." },
+    { "type": "crypt", "pos": [51.0, 79.0], "yaw": 0, "to": "blackpine_hollow", "door": "hollow_door",
+      "requires": "quest:hollow:accepted", "sealed": "Brambles choke the hollow's mouth. The hermit nearby might know a way." },
+    { "type": "crypt", "pos": [87.0, 73.0], "yaw": 0, "to": "drowned_temple", "door": "temple_door",
+      "requires": "quest:temple:accepted", "sealed": "Black water fills the doorway. Someone in the fen must part it." },
+    { "type": "crypt", "pos": [109.0, 57.0], "yaw": 0, "to": "barrow_kings", "door": "barrow_door",
+      "requires": "quest:barrow:accepted", "sealed": "The barrow is sealed with a stone that will not move. A cold voice whispers nearby." },
+    { "type": "crypt", "pos": [123.0, 37.0], "yaw": 0, "to": "vaelmoor_spire", "door": "spire_door",
+      "requires": "quest:spire:accepted", "sealed": "Pale light bars the spire. Only the elder knows its name." },
 
-    { "type": "well", "pos": [60.0, 206.0], "yaw": 0 },
-    { "type": "torch", "pos": [58.0, 204.5], "yaw": 0 },
-    { "type": "house", "pos": [46.0, 196.0], "yaw": 90 },
-    { "type": "house", "pos": [46.0, 213.0], "yaw": 90 },
-    { "type": "house", "pos": [74.0, 213.0], "yaw": 270 },
-    { "type": "house", "pos": [62.0, 223.0], "yaw": 180 },
-    { "type": "stall", "pos": [73.0, 198.0], "yaw": 270 },
-    { "type": "torch", "pos": [70.5, 195.5], "yaw": 0 },
-    { "type": "torch", "pos": [70.5, 200.5], "yaw": 0 },
-    { "type": "dagger", "pos": [62.0, 193.0], "yaw": 0 },
-    { "type": "quiver", "pos": [57.0, 210.0], "yaw": 0 }
+    { "type": "elder", "pos": [36.0, 112.0] },
+    { "type": "hermit", "pos": [57.0, 85.0] },
+    { "type": "witch", "pos": [94.0, 82.0] },
+    { "type": "ghost", "pos": [116.0, 65.0] },
+
+    { "type": "well", "pos": [40.0, 116.0], "yaw": 0 },
+    { "type": "torch", "pos": [38.0, 114.5], "yaw": 0 },
+    { "type": "house", "pos": [26.0, 106.0], "yaw": 90 },
+    { "type": "house", "pos": [26.0, 123.0], "yaw": 90 },
+    { "type": "house", "pos": [54.0, 123.0], "yaw": 270 },
+    { "type": "house", "pos": [42.0, 133.0], "yaw": 180 },
+    { "type": "stall", "pos": [53.0, 108.0], "yaw": 270 },
+    { "type": "torch", "pos": [50.5, 105.5], "yaw": 0 },
+    { "type": "torch", "pos": [50.5, 110.5], "yaw": 0 },
+    { "type": "dagger", "pos": [42.0, 103.0], "yaw": 0 },
+    { "type": "quiver", "pos": [37.0, 120.0], "yaw": 0 }
   ],
   "scatter": [
-    { "type": "tree", "count": 360, "spacing": 4.5 },
-    { "type": "rock", "count": 90, "spacing": 3.0 },
-    { "type": "slime", "count": 6, "near": [130.0, 130.0], "radius": 22.0, "clearance": 10.0 }
+    { "type": "tree", "count": 30, "spacing": 5.0, "biome": "Greyhollow Meadows" },
+    { "type": "rock", "count": 25, "spacing": 3.0, "biome": "Greyhollow Meadows" },
+    { "type": "slime", "count": 6, "spacing": 4.0, "biome": "Greyhollow Meadows", "clearance": 16.0 },
+
+    { "type": "tree", "count": 160, "spacing": 3.3, "biome": "Blackpine Wood" },
+    { "type": "rock", "count": 2, "spacing": 3.0, "biome": "Blackpine Wood" },
+    { "type": "wolf", "count": 6, "spacing": 4.0, "biome": "Blackpine Wood" },
+
+    { "type": "dead_tree", "count": 35, "spacing": 4.0, "biome": "The Mirefen" },
+    { "type": "reeds", "count": 140, "spacing": 1.8, "biome": "The Mirefen" },
+    { "type": "bog_slime", "count": 6, "spacing": 4.0, "biome": "The Mirefen" },
+
+    { "type": "dead_tree", "count": 20, "spacing": 4.0, "biome": "Ashen Barrows" },
+    { "type": "grave", "count": 45, "spacing": 2.5, "biome": "Ashen Barrows" },
+    { "type": "rock", "count": 25, "spacing": 3.0, "biome": "Ashen Barrows" },
+    { "type": "skeleton", "count": 6, "spacing": 4.0, "biome": "Ashen Barrows" },
+
+    { "type": "pillar", "count": 25, "spacing": 4.0, "biome": "Ruins of Vaelmoor" },
+    { "type": "rock", "count": 12, "spacing": 3.0, "biome": "Ruins of Vaelmoor" },
+    { "type": "wraith", "count": 5, "spacing": 5.0, "biome": "Ruins of Vaelmoor" }
   ]
 }

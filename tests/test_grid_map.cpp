@@ -1,6 +1,9 @@
+#include <dangine/dungeon_gen.h>
 #include <dangine/grid_map.h>
 
 #include <doctest/doctest.h>
+
+#include <algorithm>
 
 using namespace dangine;
 
@@ -130,4 +133,34 @@ TEST_CASE("grid lighting: falloff, walls block light, sprites ignore the normal"
     const GridMapMeshes plain = buildGridMapMeshes(m);
     const GridMapMeshes lighted = buildGridMapMeshes(m, lit);
     CHECK(lighted.floor.indices.size() == plain.floor.indices.size() * 16);
+}
+
+TEST_CASE("generated dungeons: walled, connected, deterministic, start and end rooms apart") {
+    for (std::uint32_t seed = 1; seed <= 20; ++seed) {
+        dangine::DungeonGenSettings s;
+        s.seed = seed;
+        const dangine::DungeonLayout d = dangine::generateDungeon(s);
+        REQUIRE(d.rows.size() == static_cast<std::size_t>(s.height));
+        CHECK(d.rooms.size() >= 4);
+        CHECK(d.startRoom != d.endRoom);
+        // Outer wall intact.
+        for (int x = 0; x < s.width; ++x) CHECK((d.rows.front()[x] == '#' && d.rows.back()[x] == '#'));
+        for (const std::string& row : d.rows) CHECK((row.front() == '#' && row.back() == '#'));
+        // Every floor tile reachable from the start room (flood fill).
+        std::vector<std::string> fill = d.rows;
+        std::vector<glm::ivec2> stack{d.rooms[d.startRoom].centre()};
+        int reached = 0, floor = 0;
+        for (const std::string& row : d.rows) floor += static_cast<int>(std::count(row.begin(), row.end(), '.'));
+        while (!stack.empty()) {
+            const glm::ivec2 p = stack.back();
+            stack.pop_back();
+            if (fill[p.y][p.x] != '.') continue;
+            fill[p.y][p.x] = 'x';
+            ++reached;
+            for (glm::ivec2 n : {p + glm::ivec2(1, 0), p - glm::ivec2(1, 0), p + glm::ivec2(0, 1), p - glm::ivec2(0, 1)}) stack.push_back(n);
+        }
+        CHECK(reached == floor);
+        // Same seed, same dungeon.
+        CHECK(dangine::generateDungeon(s).rows == d.rows);
+    }
 }

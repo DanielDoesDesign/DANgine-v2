@@ -115,9 +115,10 @@ struct CommandLine {
     std::vector<std::pair<std::string, std::string>> deferredCvars; // "+cvar value" for cvars not yet known
     std::string scriptPath;                                          // --script <file>
     bool scriptExit = false;                                         // --script-exit
+    bool hidden = false;                                             // --hidden (tests: no window on screen)
 };
 
-// --no-mcp, --script <file>, --script-exit, +cvar value.
+// --no-mcp, --script <file>, --script-exit, --hidden, +cvar value.
 CommandLine parseCommandLine(int argc, char** argv) {
     CommandLine cl;
     auto& deferred = cl.deferredCvars;
@@ -131,6 +132,8 @@ CommandLine parseCommandLine(int argc, char** argv) {
             cl.scriptPath = argv[++i];
         } else if (arg == "--script-exit") {
             cl.scriptExit = true;
+        } else if (arg == "--hidden") {
+            cl.hidden = true;
         } else if (arg.size() > 1 && arg[0] == '+' && i + 1 < argc) {
             std::string name = arg.substr(1);
             std::string value = argv[++i];
@@ -176,7 +179,8 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
 
     e.renderer = createGLRenderer();
     e.window = SDL_CreateWindow(config.title.c_str(), config.windowWidth, config.windowHeight,
-                                SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+                                SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY |
+                                    (cmdLine.hidden ? SDL_WINDOW_HIDDEN : 0));
     if (!e.window) {
         log::error("SDL_CreateWindow failed: {}", SDL_GetError());
         SDL_Quit();

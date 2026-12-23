@@ -1,0 +1,48 @@
+{
+  "name": "The Drowned Temple",
+  "danger": 3,
+  "tileSize": 2.0,
+  "wallHeight": 3.0,
+  "textures": {
+    "wall": "assets/textures/brick.png",
+    "floor": "assets/textures/flagstone.png",
+    "ceiling": "assets/textures/brick.png"
+  },
+  "fog": {
+    "color": [
+      0.02,
+      0.04,
+      0.03
+    ],
+    "start": 3.0,
+    "end": 24.0
+  },
+  "ambient": [
+    0.3,
+    0.38,
+    0.32
+  ],
+  "generate": {
+    "seed": 37,
+    "width": 36,
+    "height": 27,
+    "rooms": 9
+  },
+  "populate": {
+    "monsters": [
+      "bog_slime"
+    ],
+    "count": 6,
+    "gems": 6,
+    "potion": true,
+    "boss": {
+      "type": "bog_slime",
+      "title": "The Drowned Mother"
+    }
+  },
+  "clears": "cleared:temple",
+  "exit": {
+    "level": "overworld",
+    "spawn": "temple_door"
+  }
+}

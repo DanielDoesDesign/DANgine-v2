@@ -64,6 +64,48 @@ void addPickup(GameContext& ctx, Entity e, dangine::TextureHandle texture, glm::
     ctx.registry.add<Pickup>(e, {std::move(item), 0.8f, count});
 }
 
+// What makes a monster: a body that walks with character physics, a brain, health, a bite.
+// Level scaling (biomes.cpp) multiplies these once the monster is placed.
+struct MonsterStats {
+    float hp = 30.0f, damage = 8.0f, range = 1.2f, cooldown = 1.1f;
+    float walk = 2.4f, jump = 3.6f, halfWidth = 0.35f, height = 0.65f, sight = 9.0f;
+    int xp = 10; // bounty at level 1
+};
+
+void addMonster(GameContext& ctx, Entity e, const MonsterStats& s) {
+    Body body;
+    body.settings.walkSpeed = s.walk;
+    body.settings.jumpSpeed = s.jump;
+    body.settings.airAccel = 6.0f;
+    body.settings.halfWidth = s.halfWidth;
+    body.settings.height = s.height;
+    body.settings.eyeHeight = s.height * 0.8f;
+    body.controller.position = ctx.registry.get<Transform>(e)->position;
+    ctx.registry.add<Body>(e, body);
+    ctx.registry.add<Health>(e, {.hp = s.hp, .max = s.hp});
+    ctx.registry.add<Brain>(e, {.sightRange = s.sight, .home = body.controller.position, .rng = 0x9E3779B9u ^ e});
+    ctx.registry.add<Attacker>(e, {.damage = s.damage, .range = s.range, .cooldown = s.cooldown});
+    ctx.registry.add<Loot>(e, {"gem"});
+    ctx.registry.add<Bounty>(e, {s.xp});
+}
+
+// A billboard with a fixed collider (trees, graves, pillars); halfWidth 0 = walk through it.
+void addProp(GameContext& ctx, Entity e, const char* texture, glm::vec2 size, float halfWidth, float height) {
+    ctx.registry.add<SpriteVisual>(e, {.texture = ctx.assets.texture(*ctx.renderer, texture), .size = size});
+    if (halfWidth > 0.0f) addSolid(ctx, e, boxAround(ctx.registry.get<Transform>(e)->position, halfWidth, height));
+}
+
+dangine::TextureHandle tex(GameContext& ctx, const char* path) { return ctx.assets.texture(*ctx.renderer, path); }
+
+// A person: a 2-frame breathing sprite you can talk to (quests name them by id).
+void addNpc(GameContext& ctx, Entity e, const char* id, const char* name, const char* texture) {
+    ctx.registry.add<SpriteVisual>(e, {.texture = tex(ctx, texture), .size = {1.1f, 2.2f}, .frames = 2, .fps = 1.2f,
+                                       .minLight = 0.45f});
+    ctx.registry.add<Npc>(e, {id, name});
+    ctx.registry.add<Interactable>(e, {std::string("Talk to ") + name, "talk", 2.6f});
+    addSolid(ctx, e, boxAround(ctx.registry.get<Transform>(e)->position, 0.3f, 1.8f));
+}
+
 using Recipe = std::function<void(GameContext&, Entity)>;
 
 const std::map<std::string_view, Recipe>& recipes() {
@@ -113,7 +155,7 @@ const std::map<std::string_view, Recipe>& recipes() {
              ctx.registry.add<Portal>(e, {"test_room", "start", {glm::min(a, b), glm::max(a, b)},
                                           "You descend the crypt stairs into the dark...",
                                           local(t, {0.0f, 0.0f, 5.2f})});
-             ctx.spawns["crypt_door"] = {local(t, {0.0f, 0.0f, 5.2f}), t.yawDeg + 180.0f};
+             ctx.spawns["_door"] = {local(t, {0.0f, 0.0f, 5.2f}), t.yawDeg + 180.0f}; // named by applyEntityParams
              for (float side : {-1.7f, 1.7f}) spawnPrefab(ctx, "torch", local(t, {side, 0.0f, 4.0f}));
          }},
         {"exit",
@@ -170,21 +212,52 @@ const std::map<std::string_view, Recipe>& recipes() {
         {"slime",
          [](GameContext& ctx, Entity e) {
              ctx.registry.add<ModelVisual>(e, {&ctx.assets.slime});
-             Body body;
-             body.settings.walkSpeed = 2.4f;
-             body.settings.jumpSpeed = 3.6f;
-             body.settings.airAccel = 6.0f; // slimes steer mid-hop
-             body.settings.halfWidth = 0.35f;
-             body.settings.height = 0.65f;
-             body.settings.eyeHeight = 0.5f;
-             body.controller.position = ctx.registry.get<Transform>(e)->position;
-             ctx.registry.add<Body>(e, body);
-             ctx.registry.add<Health>(e, {.hp = 30.0f, .max = 30.0f});
-             ctx.registry.add<Brain>(e, {.rng = 0x9E3779B9u ^ e});
-             ctx.registry.add<Attacker>(e, {.damage = 8.0f, .range = 1.2f, .cooldown = 1.1f});
+             addMonster(ctx, e, {});
              ctx.registry.add<Squash>(e);
-             ctx.registry.add<Loot>(e, {"gem"});
          }},
+        {"bog_slime", // the slime's swamp cousin: murkier, tougher
+         [](GameContext& ctx, Entity e) {
+             ctx.registry.add<ModelVisual>(e, {&ctx.assets.slime});
+             ctx.registry.add<Tint>(e, {{0.55f, 0.72f, 0.4f}});
+             ctx.registry.get<Transform>(e)->scale = glm::vec3(1.25f);
+             addMonster(ctx, e, {.hp = 38.0f, .damage = 9.0f, .range = 1.4f, .walk = 2.2f, .halfWidth = 0.45f, .height = 0.8f, .xp = 14});
+             ctx.registry.add<Squash>(e);
+         }},
+        {"wolf",
+         [](GameContext& ctx, Entity e) {
+             ctx.registry.add<SpriteVisual>(e, {.texture = tex(ctx, "assets/textures/wolf.png"), .size = {1.3f, 1.3f},
+                                                .frames = 2, .fps = 6.0f});
+             addMonster(ctx, e, {.hp = 24.0f, .damage = 7.0f, .range = 1.3f, .cooldown = 0.8f, .walk = 4.0f,
+                                 .halfWidth = 0.4f, .height = 0.9f, .sight = 12.0f, .xp = 12});
+         }},
+        {"skeleton",
+         [](GameContext& ctx, Entity e) {
+             ctx.registry.add<SpriteVisual>(e, {.texture = tex(ctx, "assets/textures/skeleton.png"), .size = {1.1f, 2.2f},
+                                                .frames = 2, .fps = 3.0f});
+             addMonster(ctx, e, {.hp = 34.0f, .damage = 11.0f, .range = 1.5f, .cooldown = 1.2f, .walk = 2.6f,
+                                 .halfWidth = 0.35f, .height = 1.8f, .sight = 10.0f, .xp = 16});
+         }},
+        {"wraith",
+         [](GameContext& ctx, Entity e) {
+             ctx.registry.add<SpriteVisual>(e, {.texture = tex(ctx, "assets/textures/wraith.png"), .size = {1.3f, 1.95f},
+                                                .frames = 2, .fps = 2.5f, .lift = 0.25f, .bob = 0.12f, .minLight = 0.3f});
+             addMonster(ctx, e, {.hp = 30.0f, .damage = 13.0f, .range = 1.5f, .cooldown = 1.3f, .walk = 3.0f,
+                                 .halfWidth = 0.4f, .height = 1.8f, .sight = 14.0f, .xp = 20});
+         }},
+        {"elder", [](GameContext& ctx, Entity e) { addNpc(ctx, e, "elder", "Elder Maren", "assets/textures/elder.png"); }},
+        {"hermit", [](GameContext& ctx, Entity e) { addNpc(ctx, e, "hermit", "Tobin the hermit", "assets/textures/hermit.png"); }},
+        {"witch", [](GameContext& ctx, Entity e) { addNpc(ctx, e, "witch", "Mother Sedge", "assets/textures/witch.png"); }},
+        {"ghost", [](GameContext& ctx, Entity e) {
+             addNpc(ctx, e, "ghost", "The barrow ghost", "assets/textures/ghost.png");
+             SpriteVisual* s = ctx.registry.get<SpriteVisual>(e);
+             s->lift = 0.3f;
+             s->bob = 0.1f;
+             s->minLight = 0.8f;
+         }},
+        {"dead_tree", [](GameContext& ctx, Entity e) { addProp(ctx, e, "assets/textures/dead_tree.png", {3.0f, 6.0f}, 0.25f, 3.0f); }},
+        {"reeds", [](GameContext& ctx, Entity e) { addProp(ctx, e, "assets/textures/reeds.png", {1.8f, 1.35f}, 0.0f, 0.0f); }},
+        {"grave", [](GameContext& ctx, Entity e) { addProp(ctx, e, "assets/textures/grave.png", {0.7f, 1.05f}, 0.3f, 1.0f); }},
+        {"pillar", [](GameContext& ctx, Entity e) { addProp(ctx, e, "assets/textures/pillar.png", {1.3f, 2.6f}, 0.45f, 2.4f); }},
     };
     // One pickup per weapon (its id is the prefab name), straight from the weapons table.
     for (const WeaponDef& w : weaponDefs()) {

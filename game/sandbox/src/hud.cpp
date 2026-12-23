@@ -75,6 +75,15 @@ void Hud::draw(dangine::Renderer& r, const Player& p, double time, float hp, boo
         r.drawRect(x, y, 4, 3, hp > static_cast<float>(i) * 10.0f ? hpColor : glm::vec4(0.2f, 0.2f, 0.2f, 0.8f));
     }
 
+    // Level and XP bar, top left under the title.
+    if (level_ > 0) {
+        const std::string lv = std::format("LV {}", level_);
+        shadowText(r, 4, 14, lv, kStatusColor);
+        const float bx = 6 + dangine::textWidth(lv), bw = 40;
+        r.drawRect(bx, 18, bw, 3, {0.2f, 0.2f, 0.2f, 0.8f});
+        r.drawRect(bx, 18, std::floor(bw * levelProgress_), 3, {0.95f, 0.8f, 0.35f, 1.0f});
+    }
+
     // Loadout under the health bar: weapon, then arrows / potions / gems.
     if (!weapon_.empty()) shadowText(r, w - dangine::textWidth(weapon_) - 4, 21, weapon_, kStatusColor);
     if (!items_.empty()) shadowText(r, w - dangine::textWidth(items_) - 4, 31, items_, kDim);
@@ -127,6 +136,15 @@ void Hud::draw(dangine::Renderer& r, const Player& p, double time, float hp, boo
             shadowText(r, px + 6, ly, left, color);
             if (!right.empty()) shadowText(r, px + 6 + pw - dangine::textWidth(right), ly, right, color);
         }
+    }
+
+    if (const double age = time - bannerAt_; age >= 0.0 && age < 4.0 && !bannerTitle_.empty()) {
+        const float a = static_cast<float>(std::clamp(std::min(age / 0.4, (4.0 - age) / 1.0), 0.0, 1.0));
+        const float by = std::floor(h * 0.22f);
+        const float tw = dangine::textWidth(bannerTitle_), sw = dangine::textWidth(bannerSub_);
+        r.drawRect(0, by - 4, w, 26, {0.0f, 0.0f, 0.0f, 0.45f * a});
+        shadowText(r, std::floor((w - tw) / 2), by, bannerTitle_, {kStatusColor.r, kStatusColor.g, kStatusColor.b, a});
+        shadowText(r, std::floor((w - sw) / 2), by + 11, bannerSub_, {kDim.r, kDim.g, kDim.b, a});
     }
 
     if (time < fadeUntil_) { // arriving in a level: fade in from black

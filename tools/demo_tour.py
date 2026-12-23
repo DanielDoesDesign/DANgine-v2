@@ -243,7 +243,114 @@ def fight():
     call("control_release")
 
 
+def cmd(command):
+    out = call("console_exec", {"command": command})[1].strip()
+    print(f"  {command} -> {out}")
+    return out
+
+
+def walk_to(x, z, timeout=20):
+    """Walk there with real movement; if the walk grid has no path (next to a building), glide."""
+    err, text = call("player_goto", {"x": x, "z": z})
+    if err:
+        feet = state()["feet"]
+        seconds = max(0.6, math.hypot(x - feet[0], z - feet[2]) / 3.0)
+        call("player_teleport", {"x": x, "z": z, "duration": seconds})
+        time.sleep(seconds + 0.2)
+        return
+    end = time.time() + timeout
+    while time.time() < end and state()["goal"]["status"] == "moving":
+        time.sleep(0.2)
+
+
+def slay(weapon, distance, max_seconds=12):
+    """Ready `weapon`, spawn a slime `distance` ahead and fight it with that weapon until it bursts."""
+    cmd(f"weapon {weapon}")
+    time.sleep(0.6)
+    cmd(f"spawn slime {distance}")
+    end = time.time() + max_seconds
+    while time.time() < end:
+        s = nearest("slime")
+        if not s:
+            break
+        x, y, z = s["pos"]
+        call("player_look", {"at": [x, y + 0.35, z], "duration": 0.2})
+        time.sleep(0.25)
+        if weapon == "bow" or s["distance"] < 1.9:
+            call("player_attack")
+        time.sleep(0.35)
+    time.sleep(0.8)
+
+
+def town():
+    """Quick tour: the grim vale, the town well and merchant, every weapon, three fights."""
+    for _ in range(50):
+        try:
+            call("engine_status")
+            break
+        except OSError:
+            time.sleep(0.2)
+    call("cvar_set", {"name": "mcp_control_timeout", "value": "120"})
+    cmd("level overworld")
+    cmd("respawn")
+    time.sleep(1.0)
+    say("GREYHOLLOW VALE - the road to the crypt")
+    time.sleep(1.5)
+    say("...and the town behind us")
+    call("player_look", {"yaw": 180, "pitch": -3, "duration": 2.0})
+    time.sleep(2.2)
+
+    say("WELL: wounded? drink")
+    cmd("hurt 55")
+    walk_to(60, 203.8)
+    call("player_look", {"at": [60, 0.6, 206], "duration": 0.5})
+    time.sleep(0.8)
+    cmd("use")
+    time.sleep(1.8)
+
+    say("MERCHANT: spending 25 gems")
+    cmd("give gem 25")
+    walk_to(70.4, 198)
+    call("player_look", {"yaw": -90, "pitch": -5, "duration": 0.6})
+    time.sleep(0.8)
+    cmd("use")
+    time.sleep(2.0)
+    for offer in (6, 1, 4, 5, 7):  # bow, arrows, sword, axe, hammer
+        cmd(f"buy {offer}")
+        time.sleep(0.9)
+    time.sleep(1.0)
+    cmd("use")
+
+    say("ARMOURY: dagger, sword, axe, hammer, bow")
+    walk_to(60, 190)
+    call("player_look", {"yaw": 0, "pitch": 0, "duration": 0.8})
+    time.sleep(0.9)
+    cmd("give weapon:dagger")
+    for weapon in ("dagger", "sword", "axe", "hammer", "bow"):
+        cmd(f"weapon {weapon}")
+        time.sleep(0.5)
+        if weapon != "bow":
+            call("player_attack")
+        time.sleep(1.0)
+
+    say("FIGHT: hammer - one blow")
+    slay("hammer", 2.5)
+    say("FIGHT: sword")
+    call("player_look", {"yaw": 0, "pitch": 0, "duration": 0.4})
+    time.sleep(0.5)
+    slay("sword", 2.5)
+    say("FIGHT: bow, from range")
+    call("player_look", {"yaw": 0, "pitch": 0, "duration": 0.4})
+    time.sleep(0.5)
+    slay("bow", 9)
+    say("Demo over - you have control")
+    time.sleep(1.5)
+    call("control_release")
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["town"]:
+        sys.exit(town())
     if sys.argv[1:] == ["fight"]:
         sys.exit(fight())
     sys.exit(fly() if sys.argv[1:] == ["fly"] else main())

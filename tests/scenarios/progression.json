@@ -1,0 +1,28 @@
+{
+  "name": "kills and XP raise the player from level 1; each level adds max HP and heals",
+  "steps": [
+    {"exec": "level test_room"},
+    {"exec": "respawn"},
+    {"expect": "sb_plevel", "eq": 1},
+    {"exec": "hurt 40"},
+    {"exec": "xp 95"},
+    {"expect": "sb_plevel", "eq": 1},
+    {"expect": "sb_hp", "eq": 60},
+    {"note": "a slime (level 1, bounty 10) tips the player over 100 XP"},
+    {"exec": "give weapon:hammer"},
+    {"exec": "spawn slime 1.2"},
+    {"tool": "player_attack"},
+    {"step": 5},
+    {"expect": "sb_xp", "eq": 105},
+    {"expect": "sb_plevel", "eq": 2},
+    {"expect": "sb_hp", "eq": 120},
+    {"exec": "xp 1000"},
+    {"expect": "sb_plevel", "eq": 5},
+    {"expect": "sb_hp", "eq": 180},
+    {"note": "levels carry through doors but a respawn starts over"},
+    {"exec": "level overworld"},
+    {"expect": "sb_plevel", "eq": 5},
+    {"exec": "respawn"},
+    {"expect": "sb_plevel", "eq": 1}
+  ]
+}
