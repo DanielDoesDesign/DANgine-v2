@@ -14,6 +14,7 @@
 #include <dangine/log.h>
 
 #include <SDL3/SDL.h>
+#include <cmath>
 #define SDL_MAIN_HANDLED // the game owns main(); we only need SDL_SetMainReady
 #include <SDL3/SDL_main.h>
 #include <imgui.h>
@@ -33,6 +34,7 @@ struct EngineCVars {
     CVar* height;
     CVar* vsync;
     CVar* integerScale;
+    CVar* fit;
     CVar* fullscreen;
     CVar* overlay;
     CVar* mcpEnable;
@@ -43,10 +45,11 @@ struct EngineCVars {
 EngineCVars registerEngineCVars() {
     CVarRegistry& r = cvars();
     return {
-        r.add("r_width", "320", "internal (low-res) render width"),
+        r.add("r_width", "320", "internal (low-res) render width (ignored while r_fit is 1)"),
         r.add("r_height", "200", "internal (low-res) render height"),
         r.add("r_vsync", "1", "wait for vertical sync"),
-        r.add("r_integer_scale", "1", "upscale by whole numbers only (crisp pixels)"),
+        r.add("r_integer_scale", "0", "upscale by whole numbers only (crisp pixels, may leave borders)"),
+        r.add("r_fit", "1", "internal width follows the window aspect so the image fills the screen"),
         r.add("r_fullscreen", "0", "borderless fullscreen on the current display (F11 / Alt+Enter)"),
         r.add("dev_overlay", "1", "show the developer overlay (F1)"),
         r.add("mcp_enable", "1", "run the MCP dev server", CVAR_LATCHED),
@@ -318,7 +321,14 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
             scripts.afterUpdate(e);
         }
 
-        e.renderer->beginFrame(cv.width->asInt(), cv.height->asInt());
+        int targetW = cv.width->asInt();
+        const int targetH = std::max(1, cv.height->asInt());
+        if (cv.fit->asBool()) {
+            int ww = 0, wh = 0;
+            SDL_GetWindowSizeInPixels(e.window, &ww, &wh);
+            if (ww > 0 && wh > 0) targetW = std::max(1, static_cast<int>(std::lround(double(targetH) * ww / wh)));
+        }
+        e.renderer->beginFrame(targetW, targetH);
         FrameContext frame{e.gameTime, dt, *e.renderer};
         app.onRender(frame);
 

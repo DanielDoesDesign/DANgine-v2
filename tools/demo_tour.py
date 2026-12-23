@@ -77,126 +77,96 @@ def jump_and_land():
     time.sleep(1.4)
 
 
+def orbit(centre=(16, 12), radius=(14, 11), height=12, lap=12.0, segments=24):
+    cx, cz = centre
+    call("player_look", {"track": [cx, 0, cz]})
+    for i in range(1, segments + 1):
+        a = 2 * math.pi * i / segments
+        call("player_teleport", {"x": cx + radius[0] * math.sin(a), "y": height,
+                                 "z": cz + radius[1] * math.cos(a), "duration": lap / segments, "ease": False})
+        time.sleep(lap / segments * 0.97)
+
+
 def main():
     call("cvar_set", {"name": "mcp_control_timeout", "value": "120"})
     say("DEMO: Claude is driving the player over MCP")
     call("console_exec", {"command": "respawn"})
-    pause(3)
-
-    say("Looking around the spawn room")
-    yaw = state()["yaw_deg"]
-    sweep(yaw, yaw + 360, 9)
-    sweep(yaw, yaw - 40, 2, pitch=-25)
-    sweep(yaw - 40, yaw + 40, 3, pitch=20)
-    sweep(yaw + 40, yaw, 1.5)
-
-    say("Walking around the pillar (grid path-finding)")
-    for tile in ([2, 2], [5, 2], [5, 5], [2, 5]):
-        goto(tile)
     pause(1)
-
-    say("Running into the north-east hall")
-    goto([10, 2], run=True)
-    sweep(state()["yaw_deg"], state()["yaw_deg"] - 180, 4)
-    goto([14, 1], run=True)
-    pause(1)
-
-    say("Jumping in place: 6.5 m/s take-off, gravity 10")
-    for _ in range(3):
-        jump_and_land()
-
-    say("Walking down through the gap to the east room")
-    goto([12, 6])
-    goto([14, 7], run=True)
-    goto([9, 7], run=True)
-    pause(1)
-
-    say("Wall slide: pushing diagonally into the wall")
-    call("player_look", {"yaw": 45, "pitch": 0, "duration": 0.8}); time.sleep(0.8)
-    hold(["W"], 150)
-    call("player_look", {"yaw": -45, "pitch": 0, "duration": 0.8}); time.sleep(0.8)
-    hold(["W", "D"], 150)
-    pause(1)
-
-    say("Down to the southern colonnade")
-    goto([9, 10], run=True)
-    goto([1, 10], run=True)
-    goto([1, 8])
-    pause(1)
-
-    say("Weaving between the columns")
-    for tile in ([3, 9], [5, 9], [7, 9], [9, 9]):
-        goto(tile)
-    say("Jumping while running")
-    call("player_look", {"yaw": -90, "pitch": 0, "duration": 0.8}); time.sleep(0.8)
-    call("input_inject", {"keys": ["W", "Left Shift"], "frames": 150})
-    time.sleep(0.6)
-    call("player_jump")
-    time.sleep(2.2)
-    pause(1)
-
-    say("Resolution: 320x200 -> 160x100 (chunky)")
-    call("cvar_set", {"name": "r_width", "value": "160"})
-    call("cvar_set", {"name": "r_height", "value": "100"})
-    sweep(state()["yaw_deg"], state()["yaw_deg"] + 180, 6)
-    say("Resolution: 640x400 (crisp)")
-    call("cvar_set", {"name": "r_width", "value": "640"})
-    call("cvar_set", {"name": "r_height", "value": "400"})
-    sweep(state()["yaw_deg"], state()["yaw_deg"] + 180, 6)
-    say("Back to 320x200")
-    call("cvar_set", {"name": "r_width", "value": "320"})
-    call("cvar_set", {"name": "r_height", "value": "200"})
-    pause(2)
 
     say("Noclip: flying up for an overview")
     call("player_noclip", {"on": True})
-    s = state()
-    x, z = s["feet"][0], s["feet"][2]
-    call("player_look", {"at": [16, 0, 12], "duration": 1.5})
-    time.sleep(1.5)
     call("player_look", {"track": [16, 0, 12]})
-    call("player_teleport", {"x": 16, "y": 12, "z": 23, "duration": 4})
-    time.sleep(4.2)
-    say("Overview: the whole test map from above")
-    segments, lap = 24, 16.0
-    for i in range(1, segments + 1):
-        a = 2 * math.pi * i / segments
-        call("player_teleport", {"x": 16 + 14 * math.sin(a), "y": 12, "z": 12 + 11 * math.cos(a),
-                                 "duration": lap / segments, "ease": False})
-        time.sleep(lap / segments * 0.97)
-    time.sleep(0.3)
-    say("Diving back down")
-    call("player_teleport", {"x": 16, "y": 1, "z": 13, "duration": 3})
-    time.sleep(3.2)
+    call("player_teleport", {"x": 16, "y": 12, "z": 23, "duration": 2.5})
+    time.sleep(2.6)
+    say("Overview: orbiting the whole map")
+    orbit()
+    say("Diving back down to spawn")
+    call("player_teleport", {"x": 5, "y": 0.2, "z": 13, "duration": 2.5})
+    time.sleep(2.6)
     call("player_look", {"track": False})
-    call("player_look", {"yaw": 0, "pitch": 0, "duration": 1})
-    time.sleep(1)
-    hold(["W"], 120)
+    call("player_look", {"yaw": 0, "pitch": 0, "duration": 0.8})
+    time.sleep(0.8)
     call("player_noclip", {"on": False})
-    call("console_exec", {"command": "respawn"})
-    pause(2)
+
+    say("Path-finding: running around the pillar")
+    for tile in ([2, 2], [5, 2], [5, 5]):
+        goto(tile, run=True)
+
+    say("Running into the north-east hall")
+    goto([14, 1], run=True)
+    say("Jumping: 6.5 m/s take-off, gravity 10")
+    for _ in range(2):
+        jump_and_land()
+
+    say("Through the gap to the east room")
+    goto([12, 6], run=True)
+    goto([9, 7], run=True)
+
+    say("Wall slide: pushing diagonally into the wall")
+    call("player_look", {"yaw": 45, "pitch": 0, "duration": 0.6}); time.sleep(0.6)
+    hold(["W"], 90)
+    call("player_look", {"yaw": -45, "pitch": 0, "duration": 0.6}); time.sleep(0.6)
+    hold(["W", "D"], 90)
+
+    say("Southern colonnade: weaving between columns")
+    goto([9, 10], run=True)
+    for tile in ([7, 9], [5, 9], [3, 9], [1, 10]):
+        goto(tile, run=True)
+    say("Running jump")
+    call("player_look", {"yaw": -90, "pitch": 0, "duration": 0.6}); time.sleep(0.6)
+    call("input_inject", {"keys": ["W", "Left Shift"], "frames": 120})
+    time.sleep(0.5)
+    call("player_jump")
+    time.sleep(1.8)
+
+    for lines, label in ((100, "chunky"), (400, "crisp"), (200, "default")):
+        say(f"Resolution: {lines} lines ({label})")
+        call("cvar_set", {"name": "r_height", "value": str(lines)})
+        yaw = state()["yaw_deg"]
+        sweep(yaw, yaw + 120, 3)
 
     for name in ("walk_into_wall", "jump_arc", "run_and_stop", "goto_across_map"):
         say(f"Running test scenario live: {name}")
         err, text = call("run_script", {"file": f"tests/scenarios/{name}.json"})
-        first = text.splitlines()[0] if text else ""
-        print(f"  {name}: {'FAIL' if err else 'PASS'} {first}")
+        print(f"  {name}: {'FAIL' if err else 'PASS'}")
         say(f"Scenario {name}: {'FAILED' if err else 'PASSED'}")
-        pause(3)
+        pause(1.5)
 
-    say("Final lap: running back to spawn the long way")
-    goto([14, 9], run=True)
-    goto([14, 1], run=True)
-    goto([2, 6], run=True)
-    yaw = state()["yaw_deg"]
-    sweep(yaw, yaw + 360, 6)
+    say("Encore: one more orbit")
+    call("player_noclip", {"on": True})
+    call("player_teleport", {"x": 16, "y": 12, "z": 23, "duration": 2.5})
+    call("player_look", {"track": [16, 0, 12]})
+    time.sleep(2.6)
+    orbit(lap=10.0)
+    call("player_look", {"track": False})
+    call("player_noclip", {"on": False})
+    call("console_exec", {"command": "respawn"})
 
     say("Demo complete - handing control back")
-    pause(4)
+    pause(3)
     print(call("engine_status")[1])
     call("control_release")
     print(f"done in {time.time() - T0:.0f}s")
-
 
 if __name__ == "__main__":
     sys.exit(main())
