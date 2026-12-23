@@ -1,5 +1,6 @@
 // Engine entry point and main loop.
 #include "core/engine_state.h"
+#include "core/frame_timing.h"
 #include "core/input_impl.h"
 #include "devtools/control.h"
 #include "devtools/mcp_server.h"
@@ -192,6 +193,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
     InputImpl& in = inputImpl();
     in.attach(e.window);
     std::uint64_t vsyncMod = cv.vsync->modificationCount;
+    double frameResidual = 0.0; // see snapFrameTime
     const auto applyFullscreen = [&] {
         if (!SDL_SetWindowFullscreen(e.window, cv.fullscreen->asBool())) {
             log::warn("fullscreen change failed: {}", SDL_GetError());
@@ -311,7 +313,13 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
 
         float dt = 0.0f;
         if (!e.paused) {
-            dt = static_cast<float>(std::min(realDt, 0.25)); // avoid huge steps after stalls
+            double step = realDt;
+            if (cv.vsync->asBool()) {
+                const SDL_DisplayMode* mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(e.window));
+                const double period = (mode && mode->refresh_rate > 0.0f) ? 1.0 / mode->refresh_rate : 0.0;
+                step = snapFrameTime(realDt, period, frameResidual);
+            }
+            dt = static_cast<float>(std::min(step, 0.25)); // avoid huge steps after stalls
         } else if (e.stepFrames > 0) {
             dt = 1.0f / 60.0f;
             --e.stepFrames;
