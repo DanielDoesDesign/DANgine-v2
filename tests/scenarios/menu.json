@@ -1,0 +1,31 @@
+{
+  "name": "the menu pauses the game, changes settings and starts the gallery",
+  "steps": [
+    {"exec": "level test_room"},
+    {"expect": "sb_menu", "eq": 0},
+    {"exec": "menu open"},
+    {"expect": "sb_menu", "eq": 1},
+    {"note": "paused: holding W does not move the player"},
+    {"tool": "input_inject", "args": {"keys": ["W"], "frames": 30}},
+    {"step": 30},
+    {"expect": "pl_speed", "eq": 0},
+    {"note": "settings: Down moves to the next row, Right changes it (invert mouse: off -> on)"},
+    {"exec": "menu settings"},
+    {"expect": "sb_menu", "eq": 2},
+    {"exec": "set sb_invert_y 0"},
+    {"tool": "input_inject", "args": {"keys": ["Down"], "frames": 1}},
+    {"step": 2},
+    {"tool": "input_inject", "args": {"keys": ["Right"], "frames": 1}},
+    {"step": 2},
+    {"expect": "sb_invert_y", "eq": 1},
+    {"exec": "set sb_invert_y 0"},
+    {"note": "back on the main menu, The gallery starts it and closes the menu"},
+    {"exec": "menu choose gallery"},
+    {"expect": "sb_menu", "eq": 0},
+    {"expect": "sb_exhibits_missing", "eq": 0},
+    {"note": "closed: the game runs again"},
+    {"tool": "input_inject", "args": {"keys": ["W"], "frames": 20}},
+    {"step": 20},
+    {"expect": "pl_speed", "gt": 0.5}
+  ]
+}

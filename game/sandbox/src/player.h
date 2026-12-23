@@ -35,6 +35,9 @@ public:
     bool flying() const { return fly_.active; }
     void setNoclip(bool on);
     void setViewDistance(float metres) { camera_.farPlane = metres; }
+    void setFov(float degrees) { camera_.fovY = glm::radians(degrees); }
+    void setInvertY(bool invert) { invertY_ = invert; }
+    void idleTurn(float radians) { camera_.yaw += radians; } // title-screen drift (no physics)
 
     // State
     const dangine::Camera& camera() const { return camera_; }
@@ -63,6 +66,7 @@ private:
     dangine::PlayerController body_;
     dangine::PlayerMoveSettings settings_;
     dangine::Camera camera_;
+    bool invertY_ = false;
     bool noclip_ = false;
     bool jumpRequested_ = false;
 

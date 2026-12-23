@@ -25,6 +25,12 @@ public:
     virtual void onUpdate(float /*dt*/) {}
     virtual void onRender(FrameContext& frame) = 0;
     virtual void onShutdown() {}
+    // Escape pressed: return true if the game handled it (e.g. opened its menu). Otherwise the
+    // engine frees the mouse, and a second Escape quits.
+    virtual bool onEscape() { return false; }
+    // A click into the window captures the mouse for looking around, unless this says no
+    // (a menu wants the cursor).
+    virtual bool wantsMouseCapture() const { return true; }
 };
 
 // Runs the engine until quit. Command line:

@@ -6,6 +6,8 @@
 #include "hud.h"
 #include "errands.h"
 #include "gallery.h"
+#include "menu.h"
+#include "settings.h"
 #include "prefabs.h"
 
 #include <set>
@@ -33,6 +35,8 @@ public:
         testPattern_ = cvars().add("sb_test_pattern", "0", "sandbox: show the diagnostic pattern instead of the level");
         mouseSensitivity_ = cvars().add("sb_mouse_sens", "0.0025", "sandbox: radians per mouse pixel");
         showHud_ = cvars().add("sb_hud", "1", "sandbox: draw the HUD and message log");
+        fov_ = cvars().add("sb_fov", "75", "sandbox: vertical field of view in degrees");
+        invertY_ = cvars().add("sb_invert_y", "0", "sandbox: 1 = mouse up looks down");
         ctx_.map = &map_;
         ctx_.collision = &world_;
         ctx_.renderer = &renderer;
@@ -103,12 +107,43 @@ public:
         }, "distinct textures on the level's floor, walls and ceiling");
         watch("sb_outdoors", [this] { return ctx_.terrain ? 1.0 : 0.0; }, "1 in the overworld, 0 underground");
         registerCommands();
+        // Player settings, and the title menu (not for test runs: they drive the game directly).
+        scripted_ = cvars().find("script_active") && cvars().find("script_active")->asBool();
+        if (!scripted_) {
+            loadSettings(kSettingsFile);
+            menu_.open(Menu::Screen::Main, false);
+        }
+        watch("sb_menu", [this] { return static_cast<double>(menu_.screen()); }, "0 closed, 1 main menu, 2 settings");
         return true;
     }
+
+    bool onEscape() override {
+        if (!levelOk_) return false;
+        if (menu_.isOpen()) {
+            leaveSettings();
+            apply(menu_.back());
+        } else {
+            menu_.open(Menu::Screen::Main, started_);
+            dangine::input().setMouseCaptured(false);
+        }
+        return true;
+    }
+    bool wantsMouseCapture() const override { return !menu_.isOpen(); }
 
     void onUpdate(float dt) override {
         if (!levelOk_) return;
         dangine::Input& in = dangine::input();
+        player_.setFov(fov_->asFloat());
+        player_.setInvertY(invertY_->asBool());
+        if (menu_.isOpen()) { // paused: only the menu runs (and the title backdrop drifts)
+            const Menu::Screen before = menu_.screen();
+            apply(menu_.update(in));
+            if (before == Menu::Screen::Settings) settingsTouched_ = true;
+            if (menu_.screen() != Menu::Screen::Settings) leaveSettings();
+            if (!started_) player_.idleTurn(dt * 0.05f);
+            time_ += dt;
+            return;
+        }
         if (in.pressed(dangine::Key::N)) player_.setNoclip(!player_.noclip());
         player_.update(dt, in, mouseSensitivity_->asFloat());
         handleActions(in);
@@ -154,14 +189,49 @@ public:
         r.setLightLevels(8);
         for (const LevelView::Static& s : view.statics) r.drawMesh(s.mesh, s.texture, glm::mat4(1.0f));
         renderSystem(ctx_, r, time_);
-        drawViewModel(ctx_, r, time_);
-        if (showHud_->asBool()) {
+        if (!menu_.isOpen()) drawViewModel(ctx_, r, time_);
+        if (menu_.isOpen()) {
+            menu_.draw(r, time_);
+        } else if (showHud_->asBool()) {
             const Health* h = ctx_.registry.get<Health>(ctx_.playerEntity);
             hud_.draw(r, player_, time_, h ? h->hp : 0.0f, h && h->hurtFlash > 0.0f);
         }
     }
 
 private:
+    static constexpr const char* kSettingsFile = "settings.json";
+
+    void leaveSettings() {
+        if (settingsTouched_ && !scripted_) saveSettings(kSettingsFile);
+        settingsTouched_ = false;
+    }
+
+    void closeMenu() {
+        menu_.close();
+        started_ = true;
+        dangine::input().setMouseCaptured(true);
+    }
+
+    void apply(Menu::Action action) {
+        switch (action) {
+        case Menu::Action::None: break;
+        case Menu::Action::Resume: closeMenu(); break;
+        case Menu::Action::NewGame:
+            dangine::console().exec("level overworld");
+            dangine::console().exec("respawn");
+            closeMenu();
+            break;
+        case Menu::Action::Gallery:
+            dangine::console().exec("level gallery");
+            closeMenu();
+            break;
+        case Menu::Action::Quit:
+            leaveSettings();
+            dangine::console().exec("quit");
+            break;
+        }
+    }
+
     // Keys and mouse -> game actions. With a shop open, number keys buy instead of switching weapons.
     void handleActions(dangine::Input& in) {
         using dangine::Key;
@@ -219,6 +289,7 @@ private:
                              out += std::format("{} ({})\n", ctx_.level, ctx_.levelTitle);
                              return;
                          }
+                         if (menu_.isOpen()) menu_.close(), started_ = true; // tests and MCP drive the game directly
                          out += enter(a[1], a.size() > 2 ? a[2] : "start") ? "ok\n" : "failed (see log)\n";
                      });
         c.addCommand("spawn", "spawn <prefab> [distance=2]: create a prefab in front of the player",
@@ -306,6 +377,20 @@ private:
                          const std::string t = lookText(ctx_);
                          out += t.empty() ? "nothing" : t;
                      });
+        c.addCommand("menu", "menu [open|close|settings|choose <item>]: the title/pause menu",
+                     [this](const Console::Args& a, std::string& out) {
+                         const std::string what = a.size() > 1 ? a[1] : "open";
+                         if (what == "open") menu_.open(Menu::Screen::Main, started_);
+                         else if (what == "settings") menu_.open(Menu::Screen::Settings, started_);
+                         else if (what == "close") closeMenu();
+                         else if (what == "choose" && a.size() > 2) {
+                             std::string item;
+                             for (std::size_t i = 2; i < a.size(); ++i) item += (i > 2 ? " " : "") + a[i];
+                             apply(menu_.choose(item));
+                         }
+                         const char* state = !menu_.isOpen() ? "closed" : menu_.screen() == Menu::Screen::Main ? "main" : "settings";
+                         out += std::format("menu: {}\n", state);
+                     });
         c.addCommand("quests", "show the quest journal", [this](const Console::Args&, std::string& out) {
             out += questJournal(ctx_, quests_);
         });
@@ -349,6 +434,12 @@ private:
     QuestBook quests_;
     double time_ = 0.0;
     dangine::CVar* showHud_ = nullptr;
+    dangine::CVar* fov_ = nullptr;
+    dangine::CVar* invertY_ = nullptr;
+    Menu menu_;
+    bool started_ = false;         // a game is under way (the menu offers Continue)
+    bool scripted_ = false;        // a test script runs the show: no title menu, no settings file
+    bool settingsTouched_ = false; // save on leaving the settings screen
     dangine::CVar* testPattern_ = nullptr;
     dangine::CVar* mouseSensitivity_ = nullptr;
     bool levelOk_ = false;

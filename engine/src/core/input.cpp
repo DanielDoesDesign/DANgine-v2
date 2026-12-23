@@ -6,6 +6,7 @@
 namespace dangine {
 
 void InputImpl::beginFrame() {
+    clicked_ = false;
     previous_ = current_;
     mouseDelta_ = glm::vec2(0.0f);
     wheel_ = 0.0f;
@@ -16,6 +17,8 @@ void InputImpl::handleEvent(const SDL_Event& e) {
         mouseDelta_ += glm::vec2(e.motion.xrel, e.motion.yrel);
     } else if (e.type == SDL_EVENT_MOUSE_WHEEL && captured_) {
         wheel_ += e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -e.wheel.y : e.wheel.y;
+    } else if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && !captured_ && e.button.button == SDL_BUTTON_LEFT) {
+        clicked_ = true;
     } else if (e.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
         setMouseCaptured(false);
     }

@@ -1,0 +1,195 @@
+#include "menu.h"
+
+#include "settings.h"
+
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+
+using dangine::Key;
+
+namespace {
+
+const glm::vec4 kGold{0.95f, 0.75f, 0.35f, 1.0f};
+const glm::vec4 kText{0.82f, 0.82f, 0.78f, 1.0f};
+const glm::vec4 kDim{0.5f, 0.5f, 0.5f, 1.0f};
+constexpr float kRow = 14.0f;
+
+// 5x7 block letters for the title.
+const char* glyph(char c) {
+    switch (c) {
+    case 'D': return "11110" "10001" "10001" "10001" "10001" "10001" "11110";
+    case 'A': return "01110" "10001" "10001" "11111" "10001" "10001" "10001";
+    case 'N': return "10001" "11001" "10101" "10011" "10001" "10001" "10001";
+    case 'G': return "01111" "10000" "10000" "10111" "10001" "10001" "01111";
+    case 'I': return "11111" "00100" "00100" "00100" "00100" "00100" "11111";
+    case 'E': return "11111" "10000" "10000" "11110" "10000" "10000" "11111";
+    default: return "00000" "00000" "00000" "00000" "00000" "00000" "00000";
+    }
+}
+
+void blockTitle(dangine::Renderer& r, const std::string& text, float cx, float y, float px, double time) {
+    const float w = static_cast<float>(text.size()) * 6.0f * px - px;
+    float x = std::floor(cx - w / 2);
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        const char* g = glyph(text[i]);
+        const float wave = std::sin(static_cast<float>(time) * 2.0f + static_cast<float>(i) * 0.6f) * 0.08f;
+        for (int row = 0; row < 7; ++row) {
+            for (int col = 0; col < 5; ++col) {
+                if (g[row * 5 + col] != '1') continue;
+                const float rx = x + col * px, ry = y + row * px;
+                r.drawRect(rx + 2, ry + 2, px, px, {0.0f, 0.0f, 0.0f, 0.7f});
+                const float shade = 1.0f - row * 0.06f + wave;
+                r.drawRect(rx, ry, px, px, {kGold.r * shade, kGold.g * shade, kGold.b * shade, 1.0f});
+            }
+        }
+        x += 6.0f * px;
+    }
+}
+
+void shadowText(dangine::Renderer& r, float x, float y, const std::string& t, const glm::vec4& c) {
+    r.drawText(x + 1, y + 1, t, {0, 0, 0, 0.8f});
+    r.drawText(x, y, t, c);
+}
+
+std::string lower(std::string s) {
+    for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return s;
+}
+
+} // namespace
+
+void Menu::open(Screen screen, bool inGame) {
+    screen_ = screen;
+    inGame_ = inGame;
+    selected_ = 0;
+}
+
+std::vector<std::string> Menu::mainItems() const {
+    std::vector<std::string> items;
+    if (inGame_) items.push_back("Continue");
+    for (const char* s : {"New game", "The gallery", "Settings", "Quit"}) items.emplace_back(s);
+    return items;
+}
+
+int Menu::itemCount() const {
+    return screen_ == Screen::Settings ? static_cast<int>(settingsList().size()) + 1
+                                       : static_cast<int>(mainItems().size());
+}
+
+Menu::Action Menu::back() {
+    if (screen_ == Screen::Settings) {
+        screen_ = Screen::Main;
+        selected_ = static_cast<int>(mainItems().size()) - 2; // back onto "Settings"
+        return Action::None;
+    }
+    return inGame_ ? Action::Resume : Action::None;
+}
+
+Menu::Action Menu::choose(const std::string& label) {
+    const std::vector<std::string> items = mainItems();
+    for (std::size_t i = 0; i < items.size(); ++i) {
+        if (lower(items[i]).find(lower(label)) != std::string::npos) {
+            screen_ = Screen::Main;
+            return activate(static_cast<int>(i), 1);
+        }
+    }
+    return Action::None;
+}
+
+Menu::Action Menu::activate(int index, int direction) {
+    if (screen_ == Screen::Settings) {
+        const auto& list = settingsList();
+        if (index >= static_cast<int>(list.size())) return back(); // "Back"
+        stepSetting(list[static_cast<std::size_t>(index)], direction);
+        return Action::None;
+    }
+    const std::string item = mainItems()[static_cast<std::size_t>(index)];
+    if (item == "Continue") return Action::Resume;
+    if (item == "New game") return Action::NewGame;
+    if (item == "The gallery") return Action::Gallery;
+    if (item == "Quit") return Action::Quit;
+    if (item == "Settings") {
+        screen_ = Screen::Settings;
+        selected_ = 0;
+    }
+    return Action::None;
+}
+
+Menu::Action Menu::update(const dangine::Input& in) {
+    if (!isOpen()) return Action::None;
+    const int n = itemCount();
+    if (in.pressed(Key::Up) || in.pressed(Key::W)) selected_ = (selected_ + n - 1) % n;
+    if (in.pressed(Key::Down) || in.pressed(Key::S)) selected_ = (selected_ + 1) % n;
+    selected_ = std::clamp(selected_, 0, n - 1);
+
+    // Mouse: hovering selects (only when it moves, so the keyboard still works); clicking activates.
+    const glm::vec2 p = in.pointer();
+    int hovered = -1;
+    for (std::size_t i = 0; i < boxes_.size(); ++i) {
+        const Box& b = boxes_[i];
+        if (p.x >= b.x && p.x < b.x + b.w && p.y >= b.y && p.y < b.y + b.h) hovered = static_cast<int>(i);
+    }
+    if (hovered >= 0 && p != lastPointer_) selected_ = hovered;
+    lastPointer_ = p;
+    if (hovered >= 0 && in.pointerClicked()) return activate(hovered, 1);
+
+    if (screen_ == Screen::Settings && selected_ < static_cast<int>(settingsList().size())) {
+        if (in.pressed(Key::Left) || in.pressed(Key::A)) return activate(selected_, -1);
+        if (in.pressed(Key::Right) || in.pressed(Key::D)) return activate(selected_, 1);
+    }
+    if (in.pressed(Key::Return) || in.pressed(Key::Space) || in.pressed(Key::E)) return activate(selected_, 1);
+    return Action::None;
+}
+
+void Menu::draw(dangine::Renderer& r, double time) {
+    if (!isOpen()) return;
+    const glm::vec2 ui = r.uiSize();
+    const float w = ui.x, h = ui.y;
+    r.drawRect(0, 0, w, h, {0.02f, 0.02f, 0.03f, inGame_ ? 0.72f : 0.55f});
+    boxes_.clear();
+
+    const float titlePx = std::max(2.0f, std::floor(h / 70.0f));
+    float y = std::floor(h * 0.12f);
+    if (screen_ == Screen::Main) {
+        blockTitle(r, "DANGINE", w / 2, y, titlePx, time);
+        y += 7 * titlePx + 8;
+        const std::string tag = "- a dungeon crawler in Greyhollow Vale -";
+        shadowText(r, std::floor((w - dangine::textWidth(tag)) / 2), y, tag, kDim);
+        y += 24;
+        const std::vector<std::string> items = mainItems();
+        for (std::size_t i = 0; i < items.size(); ++i) {
+            const bool sel = static_cast<int>(i) == selected_;
+            const std::string label = sel ? "> " + items[i] + " <" : items[i];
+            const float tw = dangine::textWidth(label), x = std::floor((w - tw) / 2);
+            if (sel) r.drawRect(x - 8, y - 3, tw + 16, kRow - 1, {0.95f, 0.75f, 0.35f, 0.14f});
+            shadowText(r, x, y, label, sel ? kGold : kText);
+            boxes_.push_back({std::floor(w * 0.3f), y - 3, std::floor(w * 0.4f), kRow});
+            y += kRow;
+        }
+    } else {
+        const std::string title = "- SETTINGS -";
+        shadowText(r, std::floor((w - dangine::textWidth(title)) / 2), y, title, kGold);
+        y += 22;
+        const auto& list = settingsList();
+        const float left = std::floor(w * 0.2f), right = std::floor(w * 0.8f);
+        for (std::size_t i = 0; i <= list.size(); ++i) {
+            const bool sel = static_cast<int>(i) == selected_;
+            if (sel) r.drawRect(left - 8, y - 3, right - left + 16, kRow - 1, {0.95f, 0.75f, 0.35f, 0.14f});
+            if (i == list.size()) {
+                const std::string back = sel ? "> Back <" : "Back";
+                shadowText(r, std::floor((w - dangine::textWidth(back)) / 2), y + 4, back, sel ? kGold : kText);
+                boxes_.push_back({left - 8, y + 1, right - left + 16, kRow});
+                break;
+            }
+            shadowText(r, left, y, list[i].label, sel ? kGold : kText);
+            const std::string v = sel ? "< " + settingText(list[i]) + " >" : settingText(list[i]);
+            shadowText(r, right - dangine::textWidth(v), y, v, sel ? kGold : kText);
+            boxes_.push_back({left - 8, y - 3, right - left + 16, kRow});
+            y += kRow;
+        }
+    }
+    const std::string help = screen_ == Screen::Settings ? "Up/Down choose   Left/Right change   Esc back"
+                                                         : "Up/Down choose   Enter select" ;
+    shadowText(r, std::floor((w - dangine::textWidth(help)) / 2), h - 14, help, kDim);
+}

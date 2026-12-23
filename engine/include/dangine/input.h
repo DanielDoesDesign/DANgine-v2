@@ -27,6 +27,10 @@ public:
     virtual float mouseWheel() const = 0;     // wheel notches this frame (+ = away from the user)
     virtual bool mouseCaptured() const = 0;
     virtual void setMouseCaptured(bool captured) = 0;
+    // The free (uncaptured) cursor for menus, in the 2D overlay's UI pixels; (-1, -1) when it is
+    // captured or outside the picture. `pointerClicked`: left button went down this frame.
+    virtual glm::vec2 pointer() const = 0;
+    virtual bool pointerClicked() const = 0;
 };
 
 Input& input(); // engine-owned, valid while dangine::run() is running

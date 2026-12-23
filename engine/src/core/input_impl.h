@@ -24,6 +24,9 @@ public:
     float mouseWheel() const override { return wheel_; }
     bool mouseCaptured() const override { return captured_; }
     void setMouseCaptured(bool captured) override;
+    glm::vec2 pointer() const override { return captured_ ? glm::vec2(-1.0f) : pointer_; }
+    bool pointerClicked() const override { return clicked_ && !captured_; }
+    void setPointer(glm::vec2 ui) { pointer_ = ui; } // engine: cursor mapped into UI pixels
 
     // Devtools: hold keys (SDL key names, e.g. "W", "Space", "Left Shift") for the next `frames`
     // game updates, and add a mouse delta to the next update. Counting game updates (not
@@ -41,6 +44,8 @@ private:
     glm::vec2 injectedMouse_{0.0f};
     float wheel_ = 0.0f;
     bool captured_ = false;
+    glm::vec2 pointer_{-1.0f};
+    bool clicked_ = false;
 };
 
 InputImpl& inputImpl();

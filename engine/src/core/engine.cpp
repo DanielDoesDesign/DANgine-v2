@@ -6,6 +6,7 @@
 #include "devtools/mcp_server.h"
 #include "devtools/script.h"
 #include "devtools/tools.h"
+#include "render/render_util.h"
 #include "ui/control_indicator.h"
 #include "ui/overlay.h"
 
@@ -166,6 +167,8 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
     EngineCVars cv = registerEngineCVars();
     registerEngineCommands(e);
     const CommandLine cmdLine = parseCommandLine(argc, argv);
+    cvars().add("script_active", cmdLine.scriptPath.empty() ? "0" : "1",
+                "1 when started with --script (games skip their title menu)", CVAR_READONLY);
     int exitCode = 0;
 
     log::info("DANgine 0.1.0 starting ({})", config.title);
@@ -277,11 +280,13 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
             if (event.type == SDL_EVENT_QUIT) {
                 e.quit = true;
             } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && !in.mouseCaptured() &&
-                       !ImGui::GetIO().WantCaptureMouse) {
+                       !ImGui::GetIO().WantCaptureMouse && app.wantsMouseCapture()) {
                 in.setMouseCaptured(true); // click into the game to look around
             } else if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
                 if (event.key.key == SDLK_ESCAPE) {
-                    if (in.mouseCaptured()) {
+                    if (app.onEscape()) {
+                        // the game took it (menu)
+                    } else if (in.mouseCaptured()) {
                         in.setMouseCaptured(false); // first Esc frees the mouse
                     } else {
                         e.quit = true;
@@ -299,6 +304,21 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         }
 
         in.endEvents(ImGui::GetIO().WantCaptureKeyboard && !in.mouseCaptured());
+        { // the free cursor in UI pixels (through the letterboxed blit)
+            float mx = 0.0f, my = 0.0f;
+            SDL_GetMouseState(&mx, &my);
+            int ww = 0, wh = 0;
+            SDL_GetWindowSizeInPixels(e.window, &ww, &wh);
+            const float density = SDL_GetWindowPixelDensity(e.window);
+            const int tw = e.renderer->targetWidth(), th = e.renderer->targetHeight();
+            const Viewport vp = computeLetterbox(tw, th, ww, wh, cv.integerScale->asBool());
+            const float px = mx * density - static_cast<float>(vp.x);
+            const float pyTop = my * density - static_cast<float>(wh - vp.y - vp.height);
+            const glm::vec2 ui = e.renderer->uiSize();
+            glm::vec2 p(px / static_cast<float>(vp.width) * ui.x, pyTop / static_cast<float>(vp.height) * ui.y);
+            if (vp.width <= 0 || p.x < 0 || p.y < 0 || p.x >= ui.x || p.y >= ui.y) p = glm::vec2(-1.0f);
+            in.setPointer(p);
+        }
 
         if (e.mcpRunning) {
             mcpServer.pump(executor); // tool calls run here, between frames
