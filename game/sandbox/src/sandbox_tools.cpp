@@ -172,6 +172,50 @@ void registerSandboxTools(Player& player, const dangine::GridMap& map) {
             return ok(stateJson(*p, *m));
         }});
 
+    dangine::addTool(ToolSpec{
+        "player_orbit",
+        "Fly the camera around a point, looking at it (computed every frame in-game, perfectly smooth). "
+        "Starts at angle 0 (+Z side of the centre), so glide to {x: cx, y: height - eye, z: cz + rz} first "
+        "for a seamless start. Ends where it finishes; poll player_state or wait lap_seconds * laps.",
+        R"json({"type":"object","properties":{"centre":{"type":"array","items":{"type":"number"}},
+            "radius":{"type":"array","items":{"type":"number"},"description":"[rx, rz]"},
+            "height":{"type":"number","description":"eye height"},"lap_seconds":{"type":"number"},
+            "laps":{"type":"number"}},"required":["centre","radius","height"]})json",
+        true, [p](std::string_view text) {
+            const json a = parseArgs(text);
+            if (!a["centre"].is_array() || a["centre"].size() != 3 || !a["radius"].is_array() || a["radius"].size() != 2) {
+                return err("centre is [x, y, z], radius is [rx, rz]");
+            }
+            const glm::vec3 c(a["centre"][0].get<float>(), a["centre"][1].get<float>(), a["centre"][2].get<float>());
+            const float lap = a.value("lap_seconds", 12.0f), laps = a.value("laps", 1.0f);
+            p->orbit(c, {a["radius"][0].get<float>(), a["radius"][1].get<float>()}, a["height"].get<float>(), lap, laps);
+            return ok({{"status", "orbiting"}, {"seconds", lap * laps}});
+        }});
+
+    dangine::addTool(ToolSpec{
+        "player_flythrough",
+        "Fly the camera through the level along a smooth curve at constant speed, looking ahead (in-game, "
+        "per frame). Give \"tiles\": [[c, r], ...] (flown at \"eye\" height, default 1.6) or \"points\": "
+        "[[x, y, z], ...] camera positions. Mouse look cancels it.",
+        R"json({"type":"object","properties":{
+            "tiles":{"type":"array","items":{"type":"array","items":{"type":"integer"}}},
+            "points":{"type":"array","items":{"type":"array","items":{"type":"number"}}},
+            "eye":{"type":"number"},"speed":{"type":"number","description":"m/s, default 4"}}})json",
+        true, [p, m](std::string_view text) {
+            const json a = parseArgs(text);
+            std::vector<glm::vec3> pts;
+            const float eye = a.value("eye", 1.6f);
+            for (const auto& t : a.value("tiles", json::array())) {
+                pts.push_back(dangine::gridTileCenter(*m, {t[0].get<int>(), t[1].get<int>()}) + glm::vec3(0, eye, 0));
+            }
+            for (const auto& q : a.value("points", json::array())) {
+                pts.emplace_back(q[0].get<float>(), q[1].get<float>(), q[2].get<float>());
+            }
+            if (pts.size() < 2) return err("need at least 2 tiles or points");
+            p->flyThrough(pts, a.value("speed", 4.0f));
+            return ok({{"status", "flying"}, {"points", pts.size()}});
+        }});
+
     dangine::addTool(ToolSpec{"player_noclip", "Fly through walls on/off: {\"on\": true|false}.",
                               R"json({"type":"object","properties":{"on":{"type":"boolean"}},"required":["on"]})json", true,
                               [p](std::string_view text) {

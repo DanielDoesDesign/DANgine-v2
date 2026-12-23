@@ -27,6 +27,12 @@ public:
     void requestJump() { jumpRequested_ = true; }
     void teleport(const glm::vec3& feet);
     void glideTo(const glm::vec3& feet, float duration, bool ease); // smooth teleport over time
+    // Fly an ellipse around a centre at a height, looking at the centre, computed every frame.
+    void orbit(const glm::vec3& centre, glm::vec2 radius, float height, float lapSeconds, float laps);
+    bool orbiting() const { return orbit_.active; }
+    // Fly the camera along a smooth curve through eye-level points at constant speed, looking ahead.
+    void flyThrough(const std::vector<glm::vec3>& eyePoints, float speed);
+    bool flying() const { return fly_.active; }
     void setNoclip(bool on);
 
     // State
@@ -68,6 +74,9 @@ private:
 
     struct LookTween { float fromYaw, fromPitch, toYaw, toPitch, t, duration; bool active = false; } look_;
     struct Glide { glm::vec3 from, to; float t, duration; bool ease, active = false; } glide_;
+    struct Orbit { glm::vec3 centre; glm::vec2 radius; float height, lapSeconds, laps, t; bool active = false; } orbit_;
+    struct Fly { std::vector<glm::vec3> path; std::vector<float> dist; float speed, s; bool active = false; } fly_;
+    glm::vec3 flyPoint(float s) const;
     glm::vec3 track_{0.0f};
     bool tracking_ = false;
     glm::vec3 stuckCheckPos_{0.0f};

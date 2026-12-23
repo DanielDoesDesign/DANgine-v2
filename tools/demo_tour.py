@@ -14,6 +14,7 @@ import time
 import urllib.request
 
 URL = "http://127.0.0.1:7777/mcp"
+EYE = 1.6  # player eye height; feet y + EYE = camera y
 T0 = time.time()
 
 
@@ -77,14 +78,10 @@ def jump_and_land():
     time.sleep(1.4)
 
 
-def orbit(centre=(16, 12), radius=(14, 11), height=12, lap=12.0, segments=24):
-    cx, cz = centre
-    call("player_look", {"track": [cx, 0, cz]})
-    for i in range(1, segments + 1):
-        a = 2 * math.pi * i / segments
-        call("player_teleport", {"x": cx + radius[0] * math.sin(a), "y": height,
-                                 "z": cz + radius[1] * math.cos(a), "duration": lap / segments, "ease": False})
-        time.sleep(lap / segments * 0.97)
+def orbit(lap=12.0):
+    """One smooth lap computed in-game; the rise put the eye at the orbit's start point."""
+    call("player_orbit", {"centre": [16, 0, 12], "radius": [14, 11], "height": 12 + EYE, "lap_seconds": lap})
+    time.sleep(lap + 0.1)
 
 
 def main():
@@ -168,5 +165,43 @@ def main():
     call("control_release")
     print(f"done in {time.time() - T0:.0f}s")
 
+ROUTE = [[2, 6], [2, 4], [1, 2], [3, 1], [6, 2], [7, 3], [10, 3], [13, 2], [13, 4], [12, 5], [12, 6],
+         [10, 7], [8, 7], [8, 8], [7, 10], [4, 10], [1, 9], [3, 8], [4, 7], [3, 6]]
+
+
+def flying():
+    v = json.loads(call("watch_get", {"names": ["pl_flying"]})[1])["pl_flying"]
+    return (v["value"] if isinstance(v, dict) else v) > 0.5
+
+
+def fly():
+    """Quick level fly-through, then a smooth orbit (both computed in-game, per frame)."""
+    for _ in range(50):
+        try:
+            call("engine_status")
+            break
+        except OSError:
+            time.sleep(0.2)
+    call("cvar_set", {"name": "mcp_control_timeout", "value": "120"})
+    say("FLY-THROUGH")
+    _, text = call("player_flythrough", {"tiles": ROUTE, "speed": 5})
+    print(text)
+    time.sleep(0.5)
+    while flying():
+        time.sleep(0.25)
+    say("ORBIT")
+    call("player_teleport", {"x": 16, "y": 12, "z": 23, "duration": 2.5})
+    call("player_look", {"track": [16, 0, 12]})
+    time.sleep(2.6)
+    orbit()
+    call("player_teleport", {"tile": [2, 6], "duration": 2.5})
+    time.sleep(2.6)
+    call("player_look", {"track": False})
+    call("player_look", {"yaw": 0, "pitch": 0, "duration": 0.6})
+    time.sleep(0.7)
+    print(call("engine_status")[1])
+    call("control_release")
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(fly() if sys.argv[1:] == ["fly"] else main())
