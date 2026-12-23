@@ -15,6 +15,7 @@ if ($Debug -or $Hidden) { $arguments += '--remote-debugging-port=9229', '--remot
 if ($Hidden) { $arguments += '--disable-background-timer-throttling', '--disable-renderer-backgrounding' }
 Start-Process -FilePath $exe -ArgumentList $arguments -WorkingDirectory (Join-Path $root '..\..\game\sandbox\assets\models')
 if ($Hidden) {
-    # Hide the window the moment it appears (it may flash briefly while Blockbench starts).
-    & (Join-Path $root 'window.ps1') -Hide -WaitSeconds 30
+    # Hide every Blockbench window through start-up: it shows its main window once the page has
+    # loaded, so hiding once at the start is not enough.
+    & (Join-Path $root 'window.ps1') -Hide -WaitSeconds 30 -KeepSeconds 25
 }

@@ -1,7 +1,9 @@
-param([switch]$Hide, [switch]$Show, [int]$WaitSeconds = 0)
+param([switch]$Hide, [switch]$Show, [int]$WaitSeconds = 0, [int]$KeepSeconds = 0)
 # Hides or shows the project's Blockbench windows (Win32 ShowWindow on every top-level window of
 # the Blockbench processes started with tools/blockbench/userdata). Hidden, it keeps running and
 # answers its DevTools/MCP ports: builds happen silently. -WaitSeconds: wait for a window first.
+# -KeepSeconds (with -Hide): keep hiding for that long; Blockbench shows its window again once
+# its page has loaded, so a launch hides for its whole start-up.
 Add-Type -Namespace BB -Name Win -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool ShowWindow(System.IntPtr h, int cmd);
 [DllImport("user32.dll")] public static extern bool IsWindowVisible(System.IntPtr h);
@@ -28,4 +30,14 @@ do {
     Start-Sleep -Milliseconds 50
 } while ($true)
 foreach ($h in $windows) { [void][BB.Win]::ShowWindow($h, $(if ($Hide) { 0 } else { 5 })) }
-Write-Host "$(if ($Hide) { 'hid' } else { 'showed' }) $($windows.Count) Blockbench window(s)"
+$count = $windows.Count
+if ($Hide -and $KeepSeconds -gt 0) {
+    $until = (Get-Date).AddSeconds($KeepSeconds)
+    while ((Get-Date) -lt $until) {
+        foreach ($h in (Get-BlockbenchWindows)) {
+            if ([BB.Win]::IsWindowVisible($h)) { [void][BB.Win]::ShowWindow($h, 0); $count++ }
+        }
+        Start-Sleep -Milliseconds 30
+    }
+}
+Write-Host "$(if ($Hide) { 'hid' } else { 'showed' }) $count Blockbench window(s)"
