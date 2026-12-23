@@ -149,8 +149,9 @@ std::vector<mcp::ToolDef> engineToolDefinitions() {
          "Pause (if needed) and advance exactly N game frames.",
          schema({{"frames", {{"type", "integer"}, {"description", "default 1"}}}})},
         {"control_acquire",
-         "Take control explicitly and show the 'CLAUDE IN CONTROL' banner with a reason. "
-         "State-changing tools also take control implicitly.",
+         "Take control explicitly and show the 'CLAUDE IN CONTROL' banner with a reason. Calling it again "
+         "while in control replaces the banner text (use it to narrate). State-changing tools also take "
+         "control implicitly.",
          schema({{"reason", {{"type", "string"}, {"description", "short text shown in the banner"}}}})},
         {"control_release",
          "Hand control back to the human (banner turns into a 'control released' toast). "
@@ -222,7 +223,11 @@ void applyToolControl(EngineState& e, const std::string& name, const json& args)
                        : name == "cvar_set"        ? "set " + args.value("name", "")
                        : name == "run_script"      ? "script " + args.value("name", args.value("file", "(inline)"))
                                                    : name;
-    notifyControlChange(e, static_cast<int>(control::acquire(e.control, e.realTime, reason)));
+    const auto change = control::acquire(e.control, e.realTime, reason);
+    if (change == control::Change::None && name == "control_acquire") {
+        e.control.reason = reason; // re-acquiring updates the banner text (narration)
+    }
+    notifyControlChange(e, static_cast<int>(change));
 }
 
 json executeEngineTool(EngineState& e, const std::string& name, const json& args) {
