@@ -12,6 +12,9 @@ namespace dangine {
 std::vector<mcp::ToolDef> engineToolDefinitions();
 mcp::json executeEngineTool(EngineState& engine, const std::string& name, const mcp::json& args);
 
+// Logs a control hand-over and updates the window title. Call after any control:: change.
+void notifyControlChange(EngineState& engine, int change /* control::Change */);
+
 // Exposed for tests.
 std::string base64Encode(const std::uint8_t* data, std::size_t size);
 

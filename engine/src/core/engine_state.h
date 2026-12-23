@@ -41,8 +41,21 @@ struct FrameStats {
     }
 };
 
+// Who is driving the engine: the human, or an MCP client (Claude).
+struct ControlState {
+    bool controlled = false;      // an MCP client holds control
+    std::string reason;           // why it took control (shown in the banner)
+    double acquiredAt = 0.0;      // engine real time
+    double lastActivity = -1e9;   // last mutating MCP call
+    double lastObserved = -1e9;   // last read-only MCP call
+    double releasedAt = -1e9;     // for the "released" toast
+    std::string releaseReason;
+};
+
 struct EngineState {
     App* app = nullptr;
+    std::string baseTitle;
+    ControlState control;
     SDL_Window* window = nullptr;
     std::unique_ptr<RenderBackend> renderer;
 

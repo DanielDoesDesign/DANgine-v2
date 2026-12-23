@@ -1,7 +1,9 @@
 // Engine entry point and main loop.
 #include "core/engine_state.h"
+#include "devtools/control.h"
 #include "devtools/mcp_server.h"
 #include "devtools/tools.h"
+#include "ui/control_indicator.h"
 #include "ui/overlay.h"
 
 #include <dangine/app.h>
@@ -32,6 +34,7 @@ struct EngineCVars {
     CVar* overlay;
     CVar* mcpEnable;
     CVar* mcpPort;
+    CVar* controlTimeout;
 };
 
 EngineCVars registerEngineCVars() {
@@ -45,6 +48,7 @@ EngineCVars registerEngineCVars() {
         r.add("dev_overlay", "1", "show the developer overlay (F1)"),
         r.add("mcp_enable", "1", "run the MCP dev server", CVAR_LATCHED),
         r.add("mcp_port", "7777", "MCP dev server port on 127.0.0.1", CVAR_LATCHED),
+        r.add("mcp_control_timeout", "30", "seconds without MCP activity before control returns to you (0 = never)"),
     };
 }
 
@@ -78,6 +82,13 @@ void registerEngineCommands(EngineState& e) {
         e.quit = true;
         out += "quitting\n";
     });
+    c.addCommand("release", "take control back from Claude (same as F2)",
+                 [&e](const Console::Args&, std::string& out) {
+                     auto change = control::release(e.control, e.realTime, "taken back by user");
+                     notifyControlChange(e, static_cast<int>(change));
+                     out += change == control::Change::Released ? "control returned to you\n"
+                                                                : "you already have control\n";
+                 });
     c.addCommand("pause", "toggle pause (or 'pause 0|1')", [&e](const Console::Args& a, std::string& out) {
         e.paused = a.size() > 1 ? (a[1] != "0") : !e.paused;
         e.stepFrames = 0;
@@ -128,6 +139,7 @@ void applyRetroImGuiStyle() {
 int run(App& app, const AppConfig& config, int argc, char** argv) {
     EngineState e;
     e.app = &app;
+    e.baseTitle = config.title;
     EngineCVars cv = registerEngineCVars();
     registerEngineCommands(e);
     auto deferredArgs = parseCommandLine(argc, argv);
@@ -214,6 +226,9 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
                     e.quit = true;
                 } else if (event.key.key == SDLK_F1) {
                     cvars().set("dev_overlay", cv.overlay->asBool() ? "0" : "1");
+                } else if (event.key.key == SDLK_F2) {
+                    notifyControlChange(e, static_cast<int>(control::release(e.control, e.realTime,
+                                                                             "taken back by user (F2)")));
                 }
             }
         }
@@ -221,6 +236,8 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         if (e.mcpRunning) {
             mcpServer.pump(executor); // tool calls run here, between frames
         }
+        notifyControlChange(e, static_cast<int>(control::update(e.control, e.realTime,
+                                                                 cv.controlTimeout->asFloat())));
         if (cv.vsync->modificationCount != vsyncMod) {
             vsyncMod = cv.vsync->modificationCount;
             e.renderer->setVsync(cv.vsync->asBool());
@@ -248,6 +265,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         if (cv.overlay->asBool()) {
             drawDebugOverlay(e);
         }
+        drawControlIndicator(e); // always visible, even with the overlay hidden
         ImGui::Render();
         e.renderer->endFrame(ImGui::GetDrawData(), cv.integerScale->asBool());
 

@@ -1,4 +1,5 @@
 #include "devtools/tools.h"
+#include "devtools/control.h"
 
 #include <dangine/console.h>
 #include <dangine/cvar.h>
@@ -68,6 +69,7 @@ json statusJson(const EngineState& e) {
         {"api", e.renderer->apiInfo()},
         {"target_resolution", std::format("{}x{}", e.renderer->targetWidth(), e.renderer->targetHeight())},
         {"window_resolution", std::format("{}x{}", ww, wh)},
+        {"control", e.control.controlled ? "claude" : "human"},
     };
 }
 
@@ -143,6 +145,14 @@ std::vector<mcp::ToolDef> engineToolDefinitions() {
         {"engine_step",
          "Pause (if needed) and advance exactly N game frames.",
          schema({{"frames", {{"type", "integer"}, {"description", "default 1"}}}})},
+        {"control_acquire",
+         "Take control explicitly and show the 'CLAUDE IN CONTROL' banner with a reason. "
+         "State-changing tools also take control implicitly.",
+         schema({{"reason", {{"type", "string"}, {"description", "short text shown in the banner"}}}})},
+        {"control_release",
+         "Hand control back to the human (banner turns into a 'control released' toast). "
+         "Call this when you are done driving the engine.",
+         schema()},
         {"capture_frame",
          "Capture the low-res game frame as a PNG (nearest-upscaled), returned inline and saved to disk.",
          schema({{"scale", {{"type", "integer"}, {"description", "integer upscale 1-8 (default 2)"}}},
@@ -150,7 +160,42 @@ std::vector<mcp::ToolDef> engineToolDefinitions() {
     };
 }
 
+void notifyControlChange(EngineState& e, int changeValue) {
+    const auto change = static_cast<control::Change>(changeValue);
+    if (change == control::Change::None) {
+        return;
+    }
+    if (change == control::Change::Acquired) {
+        log::info("CONTROL: Claude took control ({})", e.control.reason);
+        SDL_SetWindowTitle(e.window, (e.baseTitle + "  [CLAUDE IN CONTROL]").c_str());
+    } else {
+        log::info("CONTROL: released - {}", e.control.releaseReason);
+        SDL_SetWindowTitle(e.window, e.baseTitle.c_str());
+    }
+}
+
 json executeEngineTool(EngineState& e, const std::string& name, const json& args) {
+    if (name == "control_release") {
+        control::observe(e.control, e.realTime);
+        const auto change = control::release(e.control, e.realTime, "released by Claude");
+        notifyControlChange(e, static_cast<int>(change));
+        return Protocol::textResult(change == control::Change::Released ? "control released"
+                                                                         : "was not in control");
+    }
+    if (control::isMutatingTool(name)) {
+        std::string reason = name == "control_acquire" ? args.value("reason", "driving the engine")
+                           : name == "console_exec"    ? "console: " + args.value("command", "")
+                           : name == "cvar_set"        ? "set " + args.value("name", "")
+                                                       : name;
+        const auto change = control::acquire(e.control, e.realTime, reason);
+        notifyControlChange(e, static_cast<int>(change));
+        if (name == "control_acquire") {
+            return Protocol::textResult(change == control::Change::Acquired ? "control acquired"
+                                                                             : "already in control");
+        }
+    } else {
+        control::observe(e.control, e.realTime);
+    }
     if (name == "engine_status") {
         json s = statusJson(e);
         s["mcp_port"] = e.mcpPort;

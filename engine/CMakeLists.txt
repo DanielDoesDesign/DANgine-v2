@@ -20,6 +20,8 @@ add_library(dangine STATIC
     src/devtools/mcp_protocol.cpp
     src/devtools/mcp_server.cpp
     src/devtools/tools.cpp
+    src/devtools/control.cpp
+    src/ui/control_indicator.cpp
 )
 add_library(DANgine::engine ALIAS dangine)
 

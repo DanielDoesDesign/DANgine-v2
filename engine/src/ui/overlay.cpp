@@ -9,7 +9,7 @@
 namespace dangine {
 
 void drawDebugOverlay(EngineState& e) {
-    ImGui::SetNextWindowPos(ImVec2(10, 10), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowPos(ImVec2(10, 46), ImGuiCond_FirstUseEver); // below the control banner
     ImGui::SetNextWindowBgAlpha(0.75f);
     const ImGuiWindowFlags flags = ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoFocusOnAppearing |
                                    ImGuiWindowFlags_NoSavedSettings;
@@ -38,6 +38,12 @@ void drawDebugOverlay(EngineState& e) {
         ImGui::TextDisabled("MCP off");
     }
 
+    if (e.control.controlled) {
+        ImGui::TextColored(ImVec4(1.0f, 0.7f, 0.0f, 1.0f), "Control: CLAUDE (F2 to take over)");
+    } else {
+        ImGui::TextColored(ImVec4(0.5f, 0.9f, 0.5f, 1.0f), "Control: you");
+    }
+
     bool paused = e.paused;
     if (ImGui::Checkbox("Pause", &paused)) {
         e.paused = paused;
@@ -47,7 +53,7 @@ void drawDebugOverlay(EngineState& e) {
         e.paused = true;
         ++e.stepFrames;
     }
-    ImGui::TextDisabled("F1 overlay  Esc quit");
+    ImGui::TextDisabled("F1 overlay  F2 take control  Esc quit");
     ImGui::End();
 }
 
