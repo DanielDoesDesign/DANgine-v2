@@ -67,16 +67,18 @@ private:
             log::error("sandbox: map load failed: {}", error);
             return false;
         }
-        GridMapMeshes meshes = buildGridMapMeshes(map_);
+        world_.clear();
+        addGridMapColliders(world_, map_);
+        entities_.load(map_, r, world_);
+        const GridLighting lighting = entities_.lighting(map_);
+        entities_.setLighting(map_, lighting);
+        GridMapMeshes meshes = buildGridMapMeshes(map_, lighting);
         wallMesh_ = r.createMesh(meshes.walls);
         floorMesh_ = r.createMesh(meshes.floor);
         ceilingMesh_ = r.createMesh(meshes.ceiling);
         wallTex_ = loadTexture(r, map_.wallTexture);
         floorTex_ = loadTexture(r, map_.floorTexture);
         ceilingTex_ = loadTexture(r, map_.ceilingTexture);
-        world_.clear();
-        addGridMapColliders(world_, map_);
-        entities_.load(map_, r, world_);
         player_.spawn(map_, world_);
         levelOk_ = wallMesh_ && floorMesh_ && ceilingMesh_;
         log::info("sandbox: loaded '{}' ({}x{} tiles, {} colliders)", map_.name, map_.width(), map_.height(),

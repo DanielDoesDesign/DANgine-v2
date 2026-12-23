@@ -8,6 +8,7 @@
     "ceiling": "assets/textures/planks.png"
   },
   "fog": { "color": [0.02, 0.015, 0.03], "start": 3.0, "end": 26.0 },
+  "ambient": [0.4, 0.4, 0.5],
   "grid": [
     "################",
     "#......#.......#",

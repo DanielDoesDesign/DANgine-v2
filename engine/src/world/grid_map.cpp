@@ -2,6 +2,8 @@
 
 #include "render/render_util.h"
 
+#include <glm/common.hpp>
+#include <glm/geometric.hpp>
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
@@ -97,6 +99,9 @@ bool parseGridMap(const std::string& text, GridMap& out, std::string& error) {
             map.fog.start = f.value("start", map.fog.start);
             map.fog.end = f.value("end", map.fog.end);
         }
+        if (j.contains("ambient") && j["ambient"].size() == 3) {
+            map.ambient = {j["ambient"][0].get<float>(), j["ambient"][1].get<float>(), j["ambient"][2].get<float>()};
+        }
         if (!j.contains("grid") || !j["grid"].is_array() || j["grid"].empty()) {
             error = "missing \"grid\" array";
             return false;
@@ -159,22 +164,81 @@ constexpr float kShadeCeiling = 0.55f;
 constexpr float kShadeWallZ = 0.82f; // walls facing north/south
 constexpr float kShadeWallX = 1.0f;  // walls facing east/west
 
-// p0..p3 counter-clockwise seen from the front. uv per corner.
-void addQuad(MeshData& m, const glm::vec3 (&p)[4], const glm::vec2 (&uv)[4], const glm::vec3& normal,
-             float shade) {
-    const auto base = static_cast<std::uint32_t>(m.vertices.size());
-    for (int i = 0; i < 4; ++i) {
-        m.vertices.push_back(Vertex{p[i], normal, uv[i], glm::vec4(shade, shade, shade, 1.0f)});
+constexpr float kMaxLight = 1.6f; // allow a little over-bright near torches
+
+bool lineOfSight(const GridMap& map, const glm::vec3& from, const glm::vec3& to) {
+    const glm::vec3 d = to - from;
+    const float len = glm::length(d);
+    const int steps = static_cast<int>(len / 0.2f);
+    for (int i = 1; i < steps; ++i) {
+        const glm::vec3 p = from + d * (static_cast<float>(i) / static_cast<float>(steps));
+        const glm::ivec2 t = gridTileAt(map, p);
+        if (!map.isOpen(t.x, t.y)) return false;
     }
-    for (std::uint32_t i : {0u, 1u, 2u, 0u, 2u, 3u}) {
-        m.indices.push_back(base + i);
-    }
+    return true;
 }
+
+// Builds one face as an n x n grid of cells (n = 1 without lights: the plain shaded quad).
+// p0..p3 counter-clockwise seen from the front; uv per corner.
+struct QuadBuilder {
+    const GridMap& map;
+    const GridLighting& lighting;
+    int n;
+
+    void add(MeshData& m, const glm::vec3 (&p)[4], const glm::vec2 (&uv)[4], const glm::vec3& normal,
+             float shade) const {
+        const auto base = static_cast<std::uint32_t>(m.vertices.size());
+        for (int j = 0; j <= n; ++j) {
+            for (int i = 0; i <= n; ++i) {
+                const float a = static_cast<float>(i) / n, b = static_cast<float>(j) / n;
+                // bilinear over the quad: p0 -> p1 along a, p0 -> p3 along b
+                const glm::vec3 pos = glm::mix(glm::mix(p[0], p[1], a), glm::mix(p[3], p[2], a), b);
+                const glm::vec2 tex = glm::mix(glm::mix(uv[0], uv[1], a), glm::mix(uv[3], uv[2], a), b);
+                const glm::vec3 light = lighting.lights.empty() ? lighting.ambient
+                                                                : sampleGridLight(map, lighting, pos, normal);
+                m.vertices.push_back(Vertex{pos, normal, tex, glm::vec4(light * shade, 1.0f)});
+            }
+        }
+        const auto at = [&](int i, int j) { return base + static_cast<std::uint32_t>(j * (n + 1) + i); };
+        for (int j = 0; j < n; ++j) {
+            for (int i = 0; i < n; ++i) {
+                for (std::uint32_t v : {at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j), at(i + 1, j + 1), at(i, j + 1)}) {
+                    m.indices.push_back(v);
+                }
+            }
+        }
+    }
+};
 
 } // namespace
 
-GridMapMeshes buildGridMapMeshes(const GridMap& map) {
+glm::vec3 sampleGridLight(const GridMap& map, const GridLighting& lighting, const glm::vec3& point,
+                          const glm::vec3& normal) {
+    glm::vec3 total = lighting.ambient;
+    const bool useNormal = glm::dot(normal, normal) > 0.0f;
+    const glm::vec3 probe = point + (useNormal ? normal * 0.05f : glm::vec3(0.0f)); // off the surface
+    for (const PointLight& l : lighting.lights) {
+        const glm::vec3 d = l.position - probe;
+        const float dist = glm::length(d);
+        if (dist >= l.radius) continue;
+        float falloff = 1.0f - dist / l.radius;
+        falloff *= falloff;
+        if (useNormal) {
+            const float facing = glm::dot(normal, d / std::max(dist, 1e-4f));
+            if (facing <= 0.0f) continue;
+            falloff *= 0.35f + 0.65f * facing; // soft: grazing surfaces still catch some light
+        }
+        if (!lineOfSight(map, l.position, probe)) continue;
+        total += l.color * falloff;
+    }
+    return glm::min(total, glm::vec3(kMaxLight));
+}
+
+GridMapMeshes buildGridMapMeshes(const GridMap& map, const GridLighting& lighting) {
     GridMapMeshes out;
+    const QuadBuilder quad{map, lighting, lighting.lights.empty() ? 1 : std::max(1, lighting.subdivisions)};
+    const auto addQuad = [&](MeshData& m, const glm::vec3 (&p)[4], const glm::vec2 (&uv)[4], const glm::vec3& normal,
+                             float shade) { quad.add(m, p, uv, normal, shade); };
     const float s = map.tileSize;
     const float h = map.wallHeight;
     const float vBottom = h / s; // walls repeat the texture every tileSize vertically

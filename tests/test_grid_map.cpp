@@ -108,3 +108,26 @@ TEST_CASE("grid map: entities by tile and by position") {
     CHECK_FALSE(parseGridMap(R"({"grid":["S"],"entities":[{"type":"x"}]})", bad, error));
     CHECK(error.find("tile") != std::string::npos);
 }
+
+TEST_CASE("grid lighting: falloff, walls block light, sprites ignore the normal") {
+    // Two rooms separated by a wall column: ".S.#..."
+    GridMap m = parse(R"({"tileSize":2,"grid":["#########","#.S.#...#","#########"]})");
+    GridLighting lit;
+    lit.ambient = glm::vec3(0.2f);
+    lit.lights.push_back({{3.0f, 1.5f, 3.0f}, glm::vec3(1.0f), 6.0f}); // over tile (1,1)
+
+    const glm::vec3 up(0, 1, 0);
+    const glm::vec3 near = sampleGridLight(m, lit, {3.0f, 0.0f, 3.0f}, up);
+    const glm::vec3 far = sampleGridLight(m, lit, {7.0f, 0.0f, 3.0f}, up);
+    const glm::vec3 behindWall = sampleGridLight(m, lit, {11.0f, 0.0f, 3.0f}, up); // other room, ~5 m away
+    CHECK(near.r > far.r);
+    CHECK(far.r > 0.2f);
+    CHECK(behindWall.r == doctest::Approx(0.2f)); // ambient only: the wall tile blocks the light
+    CHECK(sampleGridLight(m, lit, {3.0f, 0.0f, 3.0f}, -up).r == doctest::Approx(0.2f)); // facing away
+    CHECK(sampleGridLight(m, lit, {4.0f, 0.5f, 3.0f}).r > 0.2f); // sprite: no normal
+
+    // With lights the faces are subdivided; without, one quad per face as before.
+    const GridMapMeshes plain = buildGridMapMeshes(m);
+    const GridMapMeshes lighted = buildGridMapMeshes(m, lit);
+    CHECK(lighted.floor.indices.size() == plain.floor.indices.size() * 16);
+}

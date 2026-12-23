@@ -35,6 +35,25 @@ bool Entities::load(const dangine::GridMap& map, dangine::Renderer& r, dangine::
     return torchTex_ && barrelTex_ && gemTex_;
 }
 
+dangine::GridLighting Entities::lighting(const dangine::GridMap& map) const {
+    dangine::GridLighting lit;
+    lit.ambient = map.ambient;
+    for (const Entity& e : entities_) {
+        if (e.type == "torch") {
+            lit.lights.push_back({e.position + glm::vec3(0.0f, 1.4f, 0.0f), {1.4f, 0.85f, 0.4f}, 8.5f});
+        }
+    }
+    return lit;
+}
+
+void Entities::setLighting(const dangine::GridMap& map, dangine::GridLighting lighting) {
+    light_.clear();
+    for (const Entity& e : entities_) {
+        light_.push_back(e.type == "torch" ? glm::vec3(1.0f) // the flame is its own light
+                                           : dangine::sampleGridLight(map, lighting, e.position + glm::vec3(0, 0.5f, 0)));
+    }
+}
+
 void Entities::reset() {
     for (Entity& e : entities_) e.active = true;
     gemsTaken_ = 0;
@@ -58,18 +77,21 @@ void Entities::update(const Player& player, Hud& hud) {
 }
 
 void Entities::draw(dangine::Renderer& r, double time) const {
-    for (const Entity& e : entities_) {
+    for (std::size_t i = 0; i < entities_.size(); ++i) {
+        const Entity& e = entities_[i];
         if (!e.active) continue;
         const double t = time + e.phase;
+        const glm::vec4 tint(i < light_.size() ? light_[i] : glm::vec3(1.0f), 1.0f);
         if (e.type == "torch") {
             const int frame = static_cast<int>(t * 8.0) % 4;
-            r.drawSprite(torchTex_, e.position, {0.8f, 1.6f}, dangine::spriteFrame(frame, 4));
+            r.drawSprite(torchTex_, e.position, {0.8f, 1.6f}, dangine::spriteFrame(frame, 4), tint);
         } else if (e.type == "barrel") {
-            r.drawSprite(barrelTex_, e.position, {1.0f, 1.0f});
+            r.drawSprite(barrelTex_, e.position, {1.0f, 1.0f}, {0, 0, 1, 1}, tint);
         } else if (e.type == "gem") {
             const float bob = 0.35f + 0.08f * static_cast<float>(std::sin(t * 3.0));
             const int frame = static_cast<int>(t * 6.0) % 4;
-            r.drawSprite(gemTex_, e.position + glm::vec3(0.0f, bob, 0.0f), {0.45f, 0.45f}, dangine::spriteFrame(frame, 4));
+            r.drawSprite(gemTex_, e.position + glm::vec3(0.0f, bob, 0.0f), {0.45f, 0.45f}, dangine::spriteFrame(frame, 4),
+                         glm::max(tint, glm::vec4(0.7f))); // gems glint even in the dark
         }
     }
 }

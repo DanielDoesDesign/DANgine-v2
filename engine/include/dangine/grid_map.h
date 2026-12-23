@@ -4,6 +4,7 @@
 //   { "name": "...", "tileSize": 2.0, "wallHeight": 3.0,
 //     "textures": { "wall": "...png", "floor": "...png", "ceiling": "...png" },
 //     "fog": { "color": [r,g,b], "start": 4, "end": 24 },
+//     "ambient": [r, g, b],             (base light level for baked lighting, default [1,1,1])
 //     "grid": [ "#####", "#S..#", "#####" ],
 //     "entities": [ { "type": "torch", "tile": [1, 1] }, { "type": "gem", "pos": [3.5, 2.0] } ] }
 // Entities are placed by tile (centre) or by "pos": [x, z] in world units; "yaw" in degrees is
@@ -34,11 +35,26 @@ struct GridMap {
     FogSettings fog;
     std::vector<std::string> rows;
     glm::vec3 spawn{0.0f}; // centre of the 'S' tile, at floor height
+    glm::vec3 ambient{1.0f};
     std::vector<MapEntity> entities;
 
     int width() const;
     int height() const { return static_cast<int>(rows.size()); }
     bool isOpen(int col, int row) const; // floor or spawn
+};
+
+// Baked lighting for grid-map meshes: ambient plus point lights with distance falloff,
+// surface angle and line of sight over the grid (light does not pass through walls).
+struct PointLight {
+    glm::vec3 position{0.0f};
+    glm::vec3 color{1.0f, 0.75f, 0.45f};
+    float radius = 6.0f; // no light beyond this distance
+};
+
+struct GridLighting {
+    glm::vec3 ambient{1.0f};
+    std::vector<PointLight> lights;
+    int subdivisions = 4; // per tile edge when there are lights (smoother pools of light)
 };
 
 struct GridMapMeshes {
@@ -55,6 +71,10 @@ std::vector<glm::ivec2> findGridPath(const GridMap& map, glm::ivec2 from, glm::i
 
 bool parseGridMap(const std::string& json, GridMap& out, std::string& error);
 bool loadGridMap(const std::string& relativePath, GridMap& out, std::string& error);
-GridMapMeshes buildGridMapMeshes(const GridMap& map);
+GridMapMeshes buildGridMapMeshes(const GridMap& map, const GridLighting& lighting = {});
+// Light arriving at `point` (ambient + visible lights). With a zero `normal` the surface angle
+// is ignored (for sprites, which always face the camera).
+glm::vec3 sampleGridLight(const GridMap& map, const GridLighting& lighting, const glm::vec3& point,
+                          const glm::vec3& normal = glm::vec3(0.0f));
 
 } // namespace dangine
