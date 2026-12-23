@@ -20,6 +20,7 @@ add_library(dangine STATIC
     src/physics/collision.cpp
     src/physics/player_controller.cpp
     src/render/render_util.cpp
+    src/render/ui_batch.cpp
     src/render/gl/gl_backend.cpp
     src/ui/overlay.cpp
     src/devtools/mcp_protocol.cpp
@@ -56,6 +57,8 @@ set(DANGINE_SHADERS
     test_pattern.frag
     world.vert
     world.frag
+    ui.vert
+    ui.frag
 )
 set(shader_outputs "")
 foreach(name IN LISTS DANGINE_SHADERS)
