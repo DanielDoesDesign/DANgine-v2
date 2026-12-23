@@ -10,6 +10,8 @@
 #include <dangine/log.h>
 
 #include <SDL3/SDL.h>
+#define SDL_MAIN_HANDLED // the game owns main(); we only need SDL_SetMainReady
+#include <SDL3/SDL_main.h>
 #include <imgui.h>
 #include <imgui_impl_sdl3.h>
 
