@@ -11,6 +11,8 @@ class Player;
 class Hud {
 public:
     void message(std::string text);
+    void setTitle(std::string title) { title_ = std::move(title); }
+    void fadeIn(double seconds) { fadeUntil_ = now_ + seconds; fadeLength_ = seconds; } // from black
     // Watches the player for events worth a log line (jumps, landings, arrivals, mode changes).
     void observe(const Player& player, double time);
     void draw(dangine::Renderer& r, const Player& player, double time, float hp, bool hurt);
@@ -22,6 +24,8 @@ private:
     };
     std::deque<Line> lines_;
     double now_ = 0.0;
+    std::string title_ = "DANGINE // SANDBOX";
+    double fadeUntil_ = 0.0, fadeLength_ = 1.0;
 
     bool wasOnGround_ = true;
     bool wasNoclip_ = false;

@@ -205,6 +205,10 @@ glm::vec3 sampleGridLight(const GridMap& map, const GridLighting& lighting, cons
     glm::vec3 total = lighting.ambient;
     const bool useNormal = glm::dot(normal, normal) > 0.0f;
     const glm::vec3 probe = point + (useNormal ? normal * 0.05f : glm::vec3(0.0f)); // off the surface
+    if (lighting.sunColor != glm::vec3(0.0f)) {
+        const float facing = useNormal ? std::max(glm::dot(normal, glm::normalize(lighting.sunDirection)), 0.0f) : 0.6f;
+        total += lighting.sunColor * facing;
+    }
     for (const PointLight& l : lighting.lights) {
         const glm::vec3 d = l.position - probe;
         const float dist = glm::length(d);

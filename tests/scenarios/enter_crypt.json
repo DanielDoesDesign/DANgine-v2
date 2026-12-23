@@ -1,0 +1,15 @@
+{
+  "name": "walk from the overworld into the crypt door, arrive in the dungeon, climb back out",
+  "steps": [
+    {"exec": "level overworld"},
+    {"expect": "sb_outdoors", "eq": 1},
+    {"tool": "player_teleport", "args": {"x": 151, "z": 104}},
+    {"step": 5},
+    {"tool": "player_goto", "args": {"x": 151, "z": 91.5, "run": true}},
+    {"until": {"watch": "sb_outdoors", "eq": 0}, "max": 2400},
+    {"expect": "sb_outdoors", "eq": 0},
+    {"tool": "player_goto", "args": {"tile": [1, 6], "run": true}},
+    {"until": {"watch": "sb_outdoors", "eq": 1}, "max": 2400},
+    {"expect": "sb_outdoors", "eq": 1}
+  ]
+}

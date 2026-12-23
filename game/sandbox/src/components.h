@@ -4,6 +4,7 @@
 // component and a system, not by subclassing.
 #include <dangine/dangine.h>
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -108,6 +109,15 @@ struct Squash {
 // Dropped when the entity dies.
 struct Loot {
     std::string prefab;
+};
+
+// Walking into `trigger` takes the player to `level`, at that level's spawn point `spawn`.
+struct Portal {
+    std::string level;
+    std::string spawn = "start";
+    dangine::AABB trigger;
+    std::string message; // logged on the way through
+    std::optional<glm::vec3> approach; // a point outside the doorway; the walk grid is kept open to it
 };
 
 // Marks the player's entity (mirrors the Player object: transform, health, inventory).

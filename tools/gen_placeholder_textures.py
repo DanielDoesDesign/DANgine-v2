@@ -157,8 +157,80 @@ def gem_sheet():
     return px, fw * 4, fw
 
 
+def grass():
+    """32x32 tiling grass: speckled greens with a few darker tufts (terrain tints it)."""
+    rng = random.Random(21)
+    greens = [(70, 104, 46, 255), (84, 122, 52, 255), (98, 138, 58, 255), (116, 152, 66, 255)]
+    px = [pick(greens, 0.35 + rng.random() * 0.45) for _ in range(SIZE * SIZE)]
+    for _ in range(40):  # tufts: short vertical strokes
+        x, y = rng.randrange(SIZE), rng.randrange(SIZE)
+        for k in range(rng.randrange(2, 4)):
+            px[((y - k) % SIZE) * SIZE + x] = greens[0] if k == 0 else greens[3]
+    return px
+
+
+def tree():
+    """32x64 pine: layered triangular boughs on a short trunk, transparent around it."""
+    rng = random.Random(31)
+    needles = [(22, 58, 30), (30, 74, 36), (40, 92, 44), (58, 112, 54)]
+    bark = [(70, 46, 30), (88, 58, 36)]
+    w, h = 32, 64
+    px = [CLEAR] * (w * h)
+    for y in range(52, 64):  # trunk
+        for x in range(14, 18):
+            px[y * w + x] = (*bark[(x + y) % 2], 255)
+    for tier, (top, bottom, half) in enumerate(((2, 22, 8), (12, 36, 11), (24, 54, 15))):
+        for y in range(top, bottom):
+            t = (y - top) / (bottom - top)
+            span = 1 + half * t
+            for x in range(w):
+                dx = x - 15.5
+                if abs(dx) <= span - rng.random() * 1.2:
+                    light = 0.35 + 0.4 * (1 - t) + (0.2 if dx < 0 else -0.1) + rng.random() * 0.15
+                    px[y * w + x] = (*pick(needles, light), 255)
+    return px, w, h
+
+
+def rock():
+    """32x24 grey boulder."""
+    rng = random.Random(41)
+    greys = [(70, 70, 74), (92, 92, 96), (112, 110, 112), (136, 134, 132)]
+    w, h = 32, 24
+    px = [CLEAR] * (w * h)
+    for y in range(h):
+        for x in range(w):
+            dx, dy = (x - 15.5) / 15.0, (y - 23.0) / 20.0
+            if dx * dx + dy * dy <= 1.0 - rng.random() * 0.08:
+                light = 0.75 - (y / h) * 0.3 + (0.15 if dx < 0 else -0.15) + rng.random() * 0.15
+                px[y * w + x] = (*pick(greys, light), 255)
+    return px, w, h
+
+
+def stairs_up():
+    """32x32 stone stairway leading up toward daylight (dungeon exit)."""
+    px = []
+    for y in range(SIZE):
+        for x in range(SIZE):
+            if x < 3 or x > 28:
+                px.append((60, 58, 62, 255))  # frame
+            elif y < 10:
+                g = 200 + (10 - y) * 5
+                px.append((min(g, 255), min(g, 255), 200, 255))  # daylight
+            else:
+                step = (y - 10) // 4
+                edge = (y - 10) % 4 == 0
+                g = 120 - step * 14 - (20 if edge else 0)
+                px.append((g, g - 4, g - 10, 255))
+    return px, SIZE, SIZE
+
+
 def main():
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent / "game/sandbox/assets/textures"
+    write_png(out / "grass.png", grass(), SIZE, SIZE)
+    for name, gen in (("tree", tree), ("rock", rock), ("stairs_up", stairs_up)):
+        pixels, w, h = gen()
+        write_png(out / f"{name}.png", pixels, w, h)
+        print("wrote", out / f"{name}.png")
     out.mkdir(parents=True, exist_ok=True)
     for name, gen in (("brick", brick), ("flagstone", flagstone), ("planks", planks)):
         write_png(out / f"{name}.png", gen(), SIZE, SIZE)

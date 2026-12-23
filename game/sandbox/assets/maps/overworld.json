@@ -1,0 +1,33 @@
+{
+  "name": "Greyhollow Vale",
+  "terrain": {
+    "size": 128, "cellSize": 2.0,
+    "seed": 7, "amplitude": 7.0, "wavelength": 70.0, "octaves": 4,
+    "texture": "assets/textures/grass.png", "uvScale": 4.0,
+    "pathColor": [0.62, 0.5, 0.36]
+  },
+  "sky": {
+    "zenith": [0.22, 0.4, 0.78],
+    "horizon": [0.72, 0.8, 0.88],
+    "ground": [0.3, 0.36, 0.28],
+    "clouds": 0.45
+  },
+  "fog": { "start": 70.0, "end": 230.0 },
+  "sun": { "direction": [0.45, 0.65, 0.35], "color": [0.75, 0.7, 0.55] },
+  "ambient": [0.42, 0.46, 0.56],
+  "start": [60.0, 200.0],
+  "startYaw": -39.0,
+  "flatten": [
+    { "pos": [151.0, 90.0], "radius": 14.0 },
+    { "pos": [60.0, 200.0], "radius": 8.0 }
+  ],
+  "path": [[60.0, 200.0], [85.0, 170.0], [120.0, 135.0], [151.0, 100.0]],
+  "entities": [
+    { "type": "crypt", "pos": [151.0, 90.0], "yaw": 0 }
+  ],
+  "scatter": [
+    { "type": "tree", "count": 360, "spacing": 4.5 },
+    { "type": "rock", "count": 90, "spacing": 3.0 },
+    { "type": "slime", "count": 4, "near": [135.0, 125.0], "radius": 18.0, "clearance": 10.0 }
+  ]
+}

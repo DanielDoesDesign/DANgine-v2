@@ -1,5 +1,6 @@
 #include <dangine/collision.h>
 #include <dangine/grid_map.h>
+#include <dangine/heightfield.h>
 
 #include <algorithm>
 
@@ -49,6 +50,14 @@ MoveResult CollisionWorld::move(const AABB& box, const glm::vec3& delta) const {
         current.min[axis] += d;
         current.max[axis] += d;
         result.moved[axis] = d;
+    }
+    if (terrain_) { // stand on the terrain: lift out if the move ends below it
+        const float ground = terrain_->heightAt((current.min.x + current.max.x) * 0.5f, (current.min.z + current.max.z) * 0.5f);
+        if (current.min.y < ground) {
+            const float lift = ground - current.min.y;
+            result.moved.y += lift;
+            if (delta.y <= 0.0f) result.blocked[1] = true;
+        }
     }
     return result;
 }

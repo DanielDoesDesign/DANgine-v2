@@ -34,6 +34,7 @@ public:
     void flyThrough(const std::vector<glm::vec3>& eyePoints, float speed);
     bool flying() const { return fly_.active; }
     void setNoclip(bool on);
+    void setViewDistance(float metres) { camera_.farPlane = metres; }
 
     // State
     const dangine::Camera& camera() const { return camera_; }

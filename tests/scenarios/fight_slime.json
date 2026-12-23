@@ -1,6 +1,7 @@
 {
   "name": "a slime attacks the player; three hits kill it",
   "steps": [
+    {"exec": "level test_room"},
     {"exec": "respawn"},
     {"expect": "sb_enemies", "eq": 3},
     {"expect": "sb_hp", "eq": 100},

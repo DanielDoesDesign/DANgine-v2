@@ -1,6 +1,7 @@
 {
   "name": "walk into a wall",
   "steps": [
+    {"exec": "level test_room"},
     {"note": "spawn at (5, 13) facing north; the wall north of the corridor is at z = 2"},
     {"exec": "respawn"},
     {"step": 5},

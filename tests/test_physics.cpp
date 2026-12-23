@@ -146,3 +146,33 @@ TEST_CASE("player: snaps onto the floor instead of hovering inside the ground pr
     CHECK(p.onGround);
     CHECK(p.position.y == 0.0f);
 }
+
+#include <dangine/heightfield.h>
+
+TEST_CASE("heightfield: interpolation matches corners, flattening, and terrain collision") {
+    dangine::Heightfield hf;
+    hf.cols = 3;
+    hf.rows = 3;
+    hf.cellSize = 2.0f;
+    hf.heights = {0, 0, 0, 0, 2, 0, 0, 0, 0}; // a bump in the middle at (2, 2)
+    CHECK(hf.heightAt(2.0f, 2.0f) == doctest::Approx(2.0f));
+    CHECK(hf.heightAt(0.0f, 0.0f) == doctest::Approx(0.0f));
+    CHECK(hf.heightAt(1.0f, 1.0f) == doctest::Approx(1.0f)); // halfway up the diagonal
+    CHECK(hf.heightAt(-10.0f, -10.0f) == doctest::Approx(0.0f)); // clamped outside
+    CHECK(hf.normalAt(1.0f, 2.0f).x < 0.0f); // slope rises toward +X there: normal leans -X
+
+    dangine::flattenHeightfield(hf, {2.0f, 2.0f}, 3.0f, 0.5f, 0.9f);
+    CHECK(hf.heightAt(2.0f, 2.0f) == doctest::Approx(0.5f));
+
+    // A box falling onto the terrain stops on it and reports ground contact.
+    dangine::CollisionWorld world;
+    world.setTerrain(&hf);
+    const dangine::AABB box{{1.7f, 3.0f, 1.7f}, {2.3f, 4.0f, 2.3f}};
+    const dangine::MoveResult fall = world.move(box, {0.0f, -10.0f, 0.0f});
+    CHECK(box.min.y + fall.moved.y == doctest::Approx(0.5f));
+    CHECK(fall.blocked[1]);
+
+    const dangine::MeshData mesh = dangine::buildHeightfieldMesh(hf, 4.0f);
+    CHECK(mesh.vertices.size() == 9);
+    CHECK(mesh.indices.size() == 2 * 2 * 6);
+}

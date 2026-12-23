@@ -50,3 +50,9 @@ glm::mat4 cameraProjection(const Camera& camera, float aspect) {
 }
 
 } // namespace dangine
+
+#include <dangine/files.h>
+
+namespace dangine {
+std::string readTextAsset(const std::string& relativePath, bool* ok) { return readAssetFile(relativePath, ok); }
+} // namespace dangine

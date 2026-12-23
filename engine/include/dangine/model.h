@@ -15,8 +15,15 @@ struct ModelPart {
     std::string texture; // path from the material's map_Kd, relative to the executable; may be empty
 };
 
+// Bounds of one `o`/`g` object (Blockbench writes one per cube): handy as colliders.
+struct ObjObject {
+    std::string name;
+    glm::vec3 boundsMin{1e30f}, boundsMax{-1e30f};
+};
+
 struct ObjModel {
     std::vector<ModelPart> parts;
+    std::vector<ObjObject> objects; // in file order; faces before any `o` go to an unnamed one
     glm::vec3 boundsMin{0.0f}, boundsMax{0.0f};
 };
 

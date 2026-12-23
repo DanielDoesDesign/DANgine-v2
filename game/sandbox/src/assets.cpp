@@ -23,10 +23,23 @@ bool loadModel(dangine::Renderer& r, const std::string& path, ModelAsset& out) {
 
 } // namespace
 
+dangine::TextureHandle SandboxAssets::texture(dangine::Renderer& r, const std::string& path) {
+    auto it = cache.find(path);
+    if (it != cache.end()) return it->second;
+    const dangine::TextureHandle t = dangine::loadTexture(r, path);
+    cache[path] = t;
+    return t;
+}
+
 bool SandboxAssets::load(dangine::Renderer& r) {
+    tree = texture(r, "assets/textures/tree.png");
+    rock = texture(r, "assets/textures/rock.png");
+    stairsUp = texture(r, "assets/textures/stairs_up.png");
+    grass = texture(r, "assets/textures/grass.png");
     torch = dangine::loadTexture(r, "assets/textures/torch.png");
     barrel = dangine::loadTexture(r, "assets/textures/barrel.png");
     gem = dangine::loadTexture(r, "assets/textures/gem.png");
-    const bool models = loadModel(r, "assets/models/chest.obj", chest) && loadModel(r, "assets/models/slime.obj", slime);
-    return torch && barrel && gem && models;
+    const bool models = loadModel(r, "assets/models/chest.obj", chest) && loadModel(r, "assets/models/slime.obj", slime) &&
+                        loadModel(r, "assets/models/crypt.obj", crypt);
+    return torch && barrel && gem && tree && rock && stairsUp && grass && models;
 }

@@ -25,5 +25,8 @@ void combatSystem(GameContext& ctx, float dt);
 // Player swing: hits the nearest damageable entity in front within reach. Returns it or kNoEntity.
 dangine::Entity playerAttack(GameContext& ctx);
 
+// Walking into a Portal requests travel (applied by the game between updates).
+void portalSystem(GameContext& ctx);
+
 // Sprites and models.
 void renderSystem(GameContext& ctx, dangine::Renderer& r, double time);

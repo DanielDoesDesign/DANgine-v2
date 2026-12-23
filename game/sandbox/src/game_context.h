@@ -5,6 +5,9 @@
 
 #include <dangine/dangine.h>
 
+#include <map>
+#include <optional>
+#include <string>
 #include <vector>
 
 class Hud;
@@ -18,9 +21,37 @@ struct ModelAsset {
 };
 
 struct SandboxAssets {
-    dangine::TextureHandle torch = 0, barrel = 0, gem = 0;
-    ModelAsset chest, slime;
+    dangine::TextureHandle torch = 0, barrel = 0, gem = 0, tree = 0, rock = 0, stairsUp = 0, grass = 0;
+    ModelAsset chest, slime, crypt;
     bool load(dangine::Renderer& r);
+    // Textures by path, loaded once (levels reload; textures stay).
+    dangine::TextureHandle texture(dangine::Renderer& r, const std::string& path);
+    std::map<std::string, dangine::TextureHandle> cache;
+};
+
+// What the renderer draws for the level itself (besides entities).
+struct LevelView {
+    struct Static {
+        dangine::MeshHandle mesh = 0;
+        dangine::TextureHandle texture = 0;
+    };
+    std::vector<Static> statics;
+    dangine::FogSettings fog;
+    std::optional<dangine::SkySettings> sky; // outdoors
+    glm::vec3 clearColor{0.0f};
+    float viewDistance = 120.0f;
+};
+
+struct SpawnPoint {
+    glm::vec3 position{0.0f};
+    float yawDeg = 0.0f;
+};
+
+// A level change requested by a system, applied by the game between updates.
+struct Travel {
+    std::string level;
+    std::string spawn;
+    std::string message;
 };
 
 struct GameContext {
@@ -33,4 +64,11 @@ struct GameContext {
     Hud* hud = nullptr;
     Player* player = nullptr;
     dangine::Entity playerEntity = dangine::kNoEntity;
+
+    std::string level;                          // current level name
+    std::string levelTitle;                     // shown on the HUD
+    LevelView view;
+    std::optional<dangine::Heightfield> terrain; // outdoors only
+    std::map<std::string, SpawnPoint> spawns;   // named arrival points ("start", "crypt_door", ...)
+    std::optional<Travel> travel;               // set by portalSystem
 };

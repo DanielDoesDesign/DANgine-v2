@@ -23,6 +23,7 @@ add_library(dangine STATIC
     src/render/ui_batch.cpp
     src/render/sprite_batch.cpp
     src/assets/obj_model.cpp
+    src/world/heightfield.cpp
     src/render/gl/gl_backend.cpp
     src/ui/overlay.cpp
     src/devtools/mcp_protocol.cpp
@@ -61,6 +62,7 @@ set(DANGINE_SHADERS
     world.frag
     ui.vert
     ui.frag
+    sky.frag
 )
 set(shader_outputs "")
 foreach(name IN LISTS DANGINE_SHADERS)

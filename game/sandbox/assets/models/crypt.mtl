@@ -1,0 +1,7 @@
+# Made in Blockbench
+newmtl m_stone
+map_Kd crypt_stone.png
+newmtl m_roof
+map_Kd crypt_roof.png
+newmtl m_dark
+map_Kd crypt_dark.png

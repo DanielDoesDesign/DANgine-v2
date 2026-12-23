@@ -1,6 +1,7 @@
 {
   "name": "autopilot walks across the map",
   "steps": [
+    {"exec": "level test_room"},
     {"exec": "respawn"},
     {"step": 5},
     {"tool": "player_goto", "args": {"tile": [13, 10], "run": true}},

@@ -48,3 +48,18 @@ TEST_CASE("obj: errors") {
     CHECK_FALSE(parseObjModel("v 0 0 0\n", "", "", m, error));
     CHECK(error == "no faces");
 }
+
+TEST_CASE("obj: per-object bounds (one per Blockbench cube)") {
+    const std::string obj = "o left\nv 0 0 0\nv 1 0 0\nv 1 2 0\nf 1 2 3\n"
+                            "o empty\n"
+                            "o right\nv 5 0 0\nv 6 0 1\nv 6 3 1\nf 4 5 6\n";
+    ObjModel m;
+    std::string error;
+    REQUIRE(parseObjModel(obj, "", "", m, error));
+    REQUIRE(m.objects.size() == 2);
+    CHECK(m.objects[0].name == "left");
+    CHECK(m.objects[0].boundsMax == glm::vec3(1, 2, 0));
+    CHECK(m.objects[1].name == "right");
+    CHECK(m.objects[1].boundsMin == glm::vec3(5, 0, 0));
+    CHECK(m.objects[1].boundsMax == glm::vec3(6, 3, 1));
+}

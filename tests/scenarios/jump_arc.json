@@ -1,6 +1,7 @@
 {
   "name": "jump arc and landing",
   "steps": [
+    {"exec": "level test_room"},
     {"exec": "respawn"},
     {"step": 5},
     {"expect": "pl_ground", "eq": 1},

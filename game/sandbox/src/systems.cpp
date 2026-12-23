@@ -49,8 +49,11 @@ const char* brainStateName(Brain::State s) {
 
 void lightingSystem(GameContext& ctx) {
     auto& reg = ctx.registry;
+    const glm::vec3 sunDirection = ctx.lighting.sunDirection, sunColor = ctx.lighting.sunColor; // set by the level
     ctx.lighting = {};
     ctx.lighting.ambient = ctx.map->ambient;
+    ctx.lighting.sunDirection = sunDirection;
+    ctx.lighting.sunColor = sunColor;
     reg.each<LightSource, Transform>([&](Entity, LightSource& l, Transform& t) {
         ctx.lighting.lights.push_back({t.position + glm::vec3(0.0f, l.height, 0.0f), l.color, l.radius});
     });
@@ -227,6 +230,20 @@ void combatSystem(GameContext& ctx, float dt) {
             return;
         }
         reg.destroy(e);
+    });
+}
+
+void portalSystem(GameContext& ctx) {
+    const Transform* pt = ctx.registry.get<Transform>(ctx.playerEntity);
+    if (!pt || ctx.travel || ctx.player->noclip()) return;
+    const glm::vec3 feet = pt->position + glm::vec3(0.0f, 0.1f, 0.0f);
+    ctx.registry.each<Portal>([&](Entity, Portal& p) {
+        if (ctx.travel) return;
+        const auto& b = p.trigger;
+        if (feet.x > b.min.x && feet.x < b.max.x && feet.y > b.min.y && feet.y < b.max.y && feet.z > b.min.z &&
+            feet.z < b.max.z) {
+            ctx.travel = Travel{p.level, p.spawn, p.message};
+        }
     });
 }
 

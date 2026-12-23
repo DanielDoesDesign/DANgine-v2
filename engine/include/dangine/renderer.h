@@ -40,6 +40,20 @@ struct UITextItem {
     std::string text;
 };
 
+// Procedural sky (see drawSky). Colours are linear 0..1.
+struct SkySettings {
+    glm::vec3 zenith{0.25f, 0.45f, 0.85f};
+    glm::vec3 horizon{0.75f, 0.85f, 0.95f};
+    glm::vec3 ground{0.35f, 0.4f, 0.35f};
+    glm::vec3 sunDirection{0.4f, 0.6f, -0.7f}; // toward the sun
+    glm::vec3 sunColor{1.0f, 0.95f, 0.75f};
+    float sunSize = 0.9985f;   // cosine of the disc radius
+    float cloudCover = 0.45f;  // 0 = clear
+    float cloudHeight = 80.0f;
+    float time = 0.0f;         // drifts the clouds
+    int bands = 10;            // gradient steps
+};
+
 struct RenderStats {
     std::uint32_t drawCalls = 0;
     std::uint32_t triangles = 0;
@@ -52,6 +66,9 @@ public:
     virtual void clear(const glm::vec4& color) = 0;
     // Animated diagnostic pattern (palette bands, checker, moving disc, 1px border).
     virtual void drawTestPattern(float timeSeconds) = 0;
+    // Fills the background with the sky as seen from the current camera. Call after
+    // setCamera and before any geometry (it does not write depth).
+    virtual void drawSky(const SkySettings& sky) = 0;
 
     // Resources. Safe to call during onInit or any frame.
     virtual MeshHandle createMesh(const MeshData& mesh) = 0;

@@ -19,6 +19,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstring>
+#include <glm/matrix.hpp>
 #include <format>
 
 namespace dangine {
@@ -29,6 +31,7 @@ constexpr GLuint kBindingParams = 0;
 constexpr GLuint kBindingWorldVS = 1;
 constexpr GLuint kBindingWorldFS = 2;
 constexpr GLuint kBindingUI = 3;
+constexpr GLuint kBindingSky = 4;
 
 void APIENTRY glDebugCallback(GLenum /*source*/, GLenum type, GLuint id, GLenum severity, GLsizei /*length*/,
                               const GLchar* message, const void* /*user*/) {
@@ -150,7 +153,8 @@ public:
         blitProgram_ = loadProgram("fullscreen.vert", "blit.frag");
         worldProgram_ = loadProgram("world.vert", "world.frag");
         uiProgram_ = loadProgram("ui.vert", "ui.frag");
-        if (!testProgram_ || !blitProgram_ || !worldProgram_ || !uiProgram_) {
+        skyProgram_ = loadProgram("fullscreen.vert", "sky.frag");
+        if (!testProgram_ || !blitProgram_ || !worldProgram_ || !uiProgram_ || !skyProgram_) {
             return false;
         }
 
@@ -166,6 +170,8 @@ public:
         glCreateVertexArrays(1, &spriteVao_);
         glVertexArrayVertexBuffer(spriteVao_, 0, spriteVbo_, 0, sizeof(Vertex));
         setWorldAttribs(spriteVao_);
+        skyUbo_ = makeUniformBuffer(sizeof(SkyUniforms));
+        glBindBufferBase(GL_UNIFORM_BUFFER, kBindingSky, skyUbo_);
         uiUbo_ = makeUniformBuffer(16);
         glBindBufferBase(GL_UNIFORM_BUFFER, kBindingUI, uiUbo_);
 
@@ -191,9 +197,9 @@ public:
         meshes_.clear();
         textures_.forEach([](GLuint& t) { glDeleteTextures(1, &t); });
         textures_.clear();
-        for (GLuint b : {paramsUbo_, worldVsUbo_, worldFsUbo_, uiUbo_, uiVbo_, spriteVbo_}) glDeleteBuffers(1, &b);
+        for (GLuint b : {paramsUbo_, worldVsUbo_, worldFsUbo_, uiUbo_, uiVbo_, spriteVbo_, skyUbo_}) glDeleteBuffers(1, &b);
         for (GLuint v : {emptyVao_, uiVao_, spriteVao_}) glDeleteVertexArrays(1, &v);
-        for (GLuint p : {testProgram_, blitProgram_, worldProgram_, uiProgram_}) glDeleteProgram(p);
+        for (GLuint p : {testProgram_, blitProgram_, worldProgram_, uiProgram_, skyProgram_}) glDeleteProgram(p);
         SDL_GL_DestroyContext(context_);
         context_ = nullptr;
     }
@@ -229,6 +235,31 @@ public:
         glDrawArrays(GL_TRIANGLES, 0, 3);
         ++stats_.drawCalls;
         ++stats_.triangles;
+    }
+
+    void drawSky(const SkySettings& sky) override {
+        const float aspect = static_cast<float>(width_) / static_cast<float>(std::max(height_, 1));
+        const glm::mat4 inv = glm::inverse(cameraProjection(camera_, aspect) * camera_.view());
+        SkyUniforms u{};
+        std::memcpy(u.invViewProj, &inv[0][0], sizeof(u.invViewProj));
+        const auto put = [](float* dst, const glm::vec3& v, float w) { dst[0] = v.x, dst[1] = v.y, dst[2] = v.z, dst[3] = w; };
+        put(u.zenith, sky.zenith, 1.0f);
+        put(u.horizon, sky.horizon, 1.0f);
+        put(u.ground, sky.ground, 1.0f);
+        put(u.sunDir, glm::normalize(sky.sunDirection), sky.sunSize);
+        put(u.sunColor, sky.sunColor, 1.0f);
+        put(u.clouds, {sky.cloudCover, sky.cloudHeight, sky.time}, static_cast<float>(sky.bands));
+        put(u.cameraPos, camera_.position, 1.0f);
+        glNamedBufferSubData(skyUbo_, 0, sizeof(u), &u);
+        glBindFramebuffer(GL_FRAMEBUFFER, fbo_);
+        glDisable(GL_DEPTH_TEST);
+        glDepthMask(GL_FALSE);
+        glDisable(GL_CULL_FACE);
+        glUseProgram(skyProgram_);
+        glBindVertexArray(emptyVao_);
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+        glDepthMask(GL_TRUE);
+        ++stats_.drawCalls;
     }
 
     MeshHandle createMesh(const MeshData& data) override {
@@ -479,7 +510,7 @@ private:
     SDL_GLContext context_ = nullptr;
     std::string version_, renderer_;
     GLuint testProgram_ = 0, blitProgram_ = 0, worldProgram_ = 0, uiProgram_ = 0, emptyVao_ = 0;
-    GLuint uiUbo_ = 0, uiVbo_ = 0, uiVao_ = 0, spriteVbo_ = 0, spriteVao_ = 0;
+    GLuint uiUbo_ = 0, uiVbo_ = 0, uiVao_ = 0, spriteVbo_ = 0, spriteVao_ = 0, skyProgram_ = 0, skyUbo_ = 0;
     std::vector<SpriteItem> sprites_;
     std::vector<Vertex> spriteVerts_;
     std::vector<SpriteRange> spriteRanges_;

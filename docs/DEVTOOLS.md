@@ -25,7 +25,7 @@ Games add their own tools with `dangine::addTool` (see `engine/include/dangine/d
 `player_jump`, `player_stop`, `player_teleport`, `player_noclip`, `player_attack`, `entity_list`, and `map_view` (ASCII map:
 cheapest way to see where the player is). Watches: `pl_x/y/z`, `pl_vx/vy/vz`, `pl_speed`,
 `pl_ground`, `pl_yaw`, `pl_pitch`, `pl_noclip`, `pl_goal_active`, `pl_goal_arrived`, `pl_goal_dist`,
-`pl_flying`, `sb_gems`, `sb_hp`, `sb_enemies`. Console: `spawn <prefab> [distance]`, `respawn` (restarts the level).
+`pl_flying`, `sb_gems`, `sb_hp`, `sb_enemies`, `sb_outdoors`. Console: `spawn <prefab> [distance]`, `respawn` (restarts the level, fresh HP and inventory), `level [name] [spawn]` (travel to `assets/maps/<name>.json`, keeping HP and inventory; scenarios start with `level test_room`).
 
 Camera work for demos runs **in-game, per frame** — never drive the camera by sending many MCP calls
 (HTTP timing is uneven and stutters): `player_look` takes `duration` (eased turn) and `track` (follow a

@@ -8,6 +8,7 @@
 namespace dangine {
 
 struct GridMap;
+struct Heightfield;
 
 struct AABB {
     glm::vec3 min{0.0f};
@@ -27,7 +28,13 @@ struct MoveResult {
 
 class CollisionWorld {
 public:
-    void clear() { boxes_.clear(); }
+    void clear() {
+        boxes_.clear();
+        terrain_ = nullptr;
+    }
+    // Optional ground: boxes never sink below it (checked at the box's centre). Not owned.
+    void setTerrain(const Heightfield* terrain) { terrain_ = terrain; }
+    const Heightfield* terrain() const { return terrain_; }
     void addBox(const AABB& box) { boxes_.push_back(box); }
     const std::vector<AABB>& boxes() const { return boxes_; }
 
@@ -37,6 +44,7 @@ public:
 
 private:
     std::vector<AABB> boxes_;
+    const Heightfield* terrain_ = nullptr;
 };
 
 // Adds a box per solid tile that borders an open tile, plus floor and ceiling slabs.

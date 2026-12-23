@@ -1,6 +1,7 @@
 {
   "name": "walk over a gem to pick it up; respawn puts it back",
   "steps": [
+    {"exec": "level test_room"},
     {"exec": "respawn"},
     {"expect": "sb_gems", "eq": 0},
     {"tool": "player_goto", "args": {"tile": [5, 4]}},

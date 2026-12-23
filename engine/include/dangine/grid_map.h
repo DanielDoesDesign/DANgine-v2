@@ -56,6 +56,9 @@ struct GridLighting {
     glm::vec3 ambient{1.0f};
     std::vector<PointLight> lights;
     int subdivisions = 4; // per tile edge when there are lights (smoother pools of light)
+    // Optional directional light (outdoors): no shadows, just facing. Zero colour = none.
+    glm::vec3 sunDirection{0.0f, 1.0f, 0.0f}; // toward the sun
+    glm::vec3 sunColor{0.0f};
 };
 
 struct GridMapMeshes {

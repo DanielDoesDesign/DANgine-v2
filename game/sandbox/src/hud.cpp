@@ -95,7 +95,12 @@ void Hud::draw(dangine::Renderer& r, const Player& p, double time, float hp, boo
                                                     : "IDLE";
     const std::string status = std::format("{}  {:4.1f} m/s", mode, speed);
     shadowText(r, w - dangine::textWidth(status) - 4, h - 12, status, kStatusColor);
-    shadowText(r, 4, 3, "DANGINE // SANDBOX", kDim);
+    shadowText(r, 4, 3, title_, kDim);
+
+    if (time < fadeUntil_) { // arriving in a level: fade in from black
+        const float a = static_cast<float>(std::clamp((fadeUntil_ - time) / fadeLength_, 0.0, 1.0));
+        r.drawRect(0, 0, w, h, {0.0f, 0.0f, 0.0f, a});
+    }
 
     // Message log, bottom left, newest at the bottom; lines type out then fade.
     float y = h - 12 - kLineHeight * static_cast<float>(lines_.size() - 1);

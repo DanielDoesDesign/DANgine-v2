@@ -1,6 +1,7 @@
 {
   "name": "run speed and friction stop",
   "steps": [
+    {"exec": "level test_room"},
     {"exec": "respawn; cam_look -90 0"},
     {"step": 5},
     {"hold": ["W", "Left Shift"], "frames": 30},

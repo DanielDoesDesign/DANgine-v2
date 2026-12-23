@@ -1,8 +1,10 @@
-// Sandbox game: a player in a grid-map test room, playable by keyboard/mouse or over MCP.
-// Level objects are entities built from components (components.h) by prefabs (prefabs.cpp)
-// and driven by systems (systems.cpp).
+// Sandbox game: an overworld with a crypt that leads down into a dungeon, playable by
+// keyboard/mouse or over MCP. Level objects are entities built from components
+// (components.h) by prefabs (prefabs.cpp), driven by systems (systems.cpp); levels are data
+// files loaded by levels.cpp.
 #include "game_context.h"
 #include "hud.h"
+#include "levels.h"
 #include "player.h"
 #include "prefabs.h"
 #include "sandbox_tools.h"
@@ -18,7 +20,7 @@ class Sandbox final : public dangine::App {
 public:
     bool onInit(dangine::Renderer& renderer) override {
         using namespace dangine;
-        testPattern_ = cvars().add("sb_test_pattern", "0", "sandbox: show the diagnostic pattern instead of the room");
+        testPattern_ = cvars().add("sb_test_pattern", "0", "sandbox: show the diagnostic pattern instead of the level");
         mouseSensitivity_ = cvars().add("sb_mouse_sens", "0.0025", "sandbox: radians per mouse pixel");
         showHud_ = cvars().add("sb_hud", "1", "sandbox: draw the HUD and message log");
         ctx_.map = &map_;
@@ -26,9 +28,11 @@ public:
         ctx_.renderer = &renderer;
         ctx_.hud = &hud_;
         ctx_.player = &player_;
-        if (!loadLevel(renderer)) {
-            return true; // keep running with the test pattern so the problem is visible
+        if (!ctx_.assets.load(renderer)) {
+            log::error("sandbox: asset load failed");
+            return true; // test pattern makes the problem visible
         }
+        levelOk_ = enter("overworld", "start");
         player_.registerWatches();
         registerSandboxTools(player_, map_, ctx_);
         watch("sb_gems", [this] {
@@ -40,8 +44,8 @@ public:
             return h ? static_cast<double>(h->hp) : 0.0;
         }, "player health");
         watch("sb_enemies", [this] { return static_cast<double>(ctx_.registry.count<Brain>()); }, "monsters alive");
+        watch("sb_outdoors", [this] { return ctx_.terrain ? 1.0 : 0.0; }, "1 in the overworld, 0 underground");
         registerCommands();
-        hud_.message(std::format("Welcome to {}.", map_.name));
         return true;
     }
 
@@ -57,7 +61,14 @@ public:
         bodySystem(ctx_, dt);
         combatSystem(ctx_, dt);
         pickupSystem(ctx_);
+        portalSystem(ctx_);
         hud_.observe(player_, time_);
+        if (ctx_.travel) {
+            const Travel travel = *ctx_.travel;
+            ctx_.travel.reset();
+            if (!travel.message.empty()) hud_.message(travel.message);
+            enter(travel.level, travel.spawn);
+        }
     }
 
     void onRender(dangine::FrameContext& frame) override {
@@ -67,14 +78,17 @@ public:
             r.drawTestPattern(static_cast<float>(frame.time));
             return;
         }
-        r.clear({map_.fog.color, 1.0f});
+        const LevelView& view = ctx_.view;
+        r.clear({view.clearColor, 1.0f});
         r.setCamera(player_.camera());
-        r.setFog(map_.fog);
+        if (view.sky) {
+            dangine::SkySettings sky = *view.sky;
+            sky.time = static_cast<float>(time_);
+            r.drawSky(sky);
+        }
+        r.setFog(view.fog);
         r.setLightLevels(8);
-        const glm::mat4 identity(1.0f);
-        r.drawMesh(floorMesh_, floorTex_, identity);
-        r.drawMesh(ceilingMesh_, ceilingTex_, identity);
-        r.drawMesh(wallMesh_, wallTex_, identity);
+        for (const LevelView::Static& s : view.statics) r.drawMesh(s.mesh, s.texture, glm::mat4(1.0f));
         renderSystem(ctx_, r, time_);
         if (showHud_->asBool()) {
             const Health* h = ctx_.registry.get<Health>(ctx_.playerEntity);
@@ -83,63 +97,31 @@ public:
     }
 
 private:
-    bool loadLevel(dangine::Renderer& r) {
-        using namespace dangine;
-        std::string error;
-        if (!loadGridMap("assets/maps/test_room.json", map_, error)) {
-            log::error("sandbox: map load failed: {}", error);
-            return false;
-        }
-        if (!ctx_.assets.load(r)) {
-            log::error("sandbox: asset load failed");
-            return false;
-        }
-        populate();
-        GridMapMeshes meshes = buildGridMapMeshes(map_, ctx_.lighting);
-        wallMesh_ = r.createMesh(meshes.walls);
-        floorMesh_ = r.createMesh(meshes.floor);
-        ceilingMesh_ = r.createMesh(meshes.ceiling);
-        wallTex_ = loadTexture(r, map_.wallTexture);
-        floorTex_ = loadTexture(r, map_.floorTexture);
-        ceilingTex_ = loadTexture(r, map_.ceilingTexture);
-        levelOk_ = wallMesh_ && floorMesh_ && ceilingMesh_;
-        log::info("sandbox: loaded '{}' ({}x{} tiles, {} entities, {} colliders)", map_.name, map_.width(),
-                  map_.height(), ctx_.registry.entities().size(), world_.boxes().size());
-        return levelOk_;
-    }
-
-    // (Re)builds the level's entities from the map: player entity, props, monsters, lighting.
-    void populate() {
-        using namespace dangine;
-        ctx_.registry.each<ModelVisual>([&](Entity, ModelVisual& m) {
-            for (MeshHandle h : m.baked) ctx_.renderer->destroyMesh(h);
-        });
-        ctx_.registry.clear();
-        world_.clear();
-        addGridMapColliders(world_, map_);
-        player_.spawn(map_, world_);
-        ctx_.playerEntity = ctx_.registry.create();
-        ctx_.registry.add<Name>(ctx_.playerEntity, {"player"});
-        ctx_.registry.add<Transform>(ctx_.playerEntity, {player_.body().position});
-        ctx_.registry.add<Health>(ctx_.playerEntity);
-        ctx_.registry.add<Inventory>(ctx_.playerEntity);
-        ctx_.registry.add<PlayerTag>(ctx_.playerEntity);
-        for (const MapEntity& me : map_.entities) {
-            if (spawnPrefab(ctx_, me.type, me.position, me.yawDeg) == kNoEntity) {
-                log::warn("sandbox: unknown entity type '{}' ignored", me.type);
-            }
-        }
-        lightingSystem(ctx_);
+    bool enter(const std::string& level, const std::string& spawn) {
+        if (!loadLevel(ctx_, level, spawn)) return false;
+        hud_.setTitle(ctx_.levelTitle);
+        hud_.fadeIn(0.8);
+        hud_.message(std::format("{}.", ctx_.levelTitle));
+        return true;
     }
 
     void registerCommands() {
         using namespace dangine;
         Console& c = console();
-        c.addCommand("respawn", "restart the level: player to the spawn, items and monsters back",
+        c.addCommand("respawn", "restart the current level: player to its start, items and monsters back",
                      [this](const Console::Args&, std::string& out) {
-                         populate();
-                         hud_.message("You are back at the entrance.");
+                         ctx_.registry.remove<Health>(ctx_.playerEntity); // a fresh start, not a level change:
+                         ctx_.registry.remove<Inventory>(ctx_.playerEntity); // nothing carries over
+                         enter(ctx_.level, "start");
                          out += "ok\n";
+                     });
+        c.addCommand("level", "level [name] [spawn]: show or change the level (overworld, test_room)",
+                     [this](const Console::Args& a, std::string& out) {
+                         if (a.size() < 2) {
+                             out += std::format("{} ({})\n", ctx_.level, ctx_.levelTitle);
+                             return;
+                         }
+                         out += enter(a[1], a.size() > 2 ? a[2] : "start") ? "ok\n" : "failed (see log)\n";
                      });
         c.addCommand("spawn", "spawn <prefab> [distance=2]: create a prefab in front of the player",
                      [this](const Console::Args& a, std::string& out) {
@@ -149,8 +131,8 @@ private:
                          }
                          const float dist = a.size() > 2 ? std::stof(a[2]) : 2.0f;
                          const glm::vec3 f = player_.camera().forward();
-                         const glm::vec3 at = player_.body().position +
-                                              glm::normalize(glm::vec3(f.x, 0.0f, f.z)) * dist;
+                         glm::vec3 at = player_.body().position + glm::normalize(glm::vec3(f.x, 0.0f, f.z)) * dist;
+                         if (ctx_.terrain) at.y = ctx_.terrain->heightAt(at.x, at.z);
                          const Entity e = spawnPrefab(ctx_, a[1], at);
                          if (e == kNoEntity) {
                              out += "unknown prefab; try:";
@@ -195,8 +177,6 @@ private:
     dangine::CVar* testPattern_ = nullptr;
     dangine::CVar* mouseSensitivity_ = nullptr;
     bool levelOk_ = false;
-    dangine::MeshHandle wallMesh_ = 0, floorMesh_ = 0, ceilingMesh_ = 0;
-    dangine::TextureHandle wallTex_ = 0, floorTex_ = 0, ceilingTex_ = 0;
 };
 
 } // namespace

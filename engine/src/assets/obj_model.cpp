@@ -91,6 +91,10 @@ bool parseObjModel(const std::string& objText, const std::string& mtlText, const
                 glm::vec3 n;
                 ls >> n.x >> n.y >> n.z;
                 normals.push_back(n);
+            } else if (key == "o" || key == "g") {
+                std::string name;
+                ls >> name;
+                model.objects.push_back({name});
             } else if (key == "usemtl") {
                 std::string material;
                 ls >> material;
@@ -120,6 +124,11 @@ bool parseObjModel(const std::string& objText, const std::string& mtlText, const
                     error = "line " + std::to_string(lineNo) + ": face needs 3+ vertices";
                     return false;
                 }
+                if (model.objects.empty()) model.objects.push_back({});
+                for (const Vertex& v : corners) {
+                    model.objects.back().boundsMin = glm::min(model.objects.back().boundsMin, v.position);
+                    model.objects.back().boundsMax = glm::max(model.objects.back().boundsMax, v.position);
+                }
                 MeshData& mesh = model.parts[current].mesh;
                 const auto base = static_cast<std::uint32_t>(mesh.vertices.size());
                 mesh.vertices.insert(mesh.vertices.end(), corners.begin(), corners.end());
@@ -133,6 +142,7 @@ bool parseObjModel(const std::string& objText, const std::string& mtlText, const
         return false;
     }
     std::erase_if(model.parts, [](const ModelPart& p) { return p.mesh.indices.empty(); });
+    std::erase_if(model.objects, [](const ObjObject& o) { return o.boundsMin.x > o.boundsMax.x; }); // no faces
     if (model.parts.empty()) {
         error = "no faces";
         return false;

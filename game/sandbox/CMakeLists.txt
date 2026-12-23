@@ -4,6 +4,7 @@ find_package(nlohmann_json CONFIG REQUIRED)
 add_executable(sandbox
     src/assets.cpp
     src/hud.cpp
+    src/levels.cpp
     src/main.cpp
     src/prefabs.cpp
     src/player.cpp
@@ -12,7 +13,8 @@ add_executable(sandbox
 )
 target_link_libraries(sandbox PRIVATE DANgine::engine nlohmann_json::nlohmann_json)
 
-# Copy assets next to the executable (re-copied on every build; they are tiny).
-add_custom_command(TARGET sandbox POST_BUILD
+# Copy assets next to the executable on every build (they are tiny; a data-only edit needs no relink).
+add_custom_target(sandbox_assets ALL
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/assets $<TARGET_FILE_DIR:sandbox>/assets
     COMMENT "Copying sandbox assets")
+add_dependencies(sandbox sandbox_assets)
