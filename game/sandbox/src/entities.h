@@ -23,6 +23,9 @@ public:
     void reset(); // pickups back, counters zeroed
     void update(const Player& player, Hud& hud);
     void draw(dangine::Renderer& renderer, double time) const;
+    // Torches as point lights, for baking the map and lighting sprites.
+    dangine::GridLighting lighting(const dangine::GridMap& map) const;
+    void setLighting(const dangine::GridMap& map, dangine::GridLighting lighting);
 
     const std::vector<Entity>& list() const { return entities_; }
     int gemsTaken() const { return gemsTaken_; }
@@ -32,4 +35,5 @@ private:
     std::vector<Entity> entities_;
     dangine::TextureHandle torchTex_ = 0, barrelTex_ = 0, gemTex_ = 0;
     int gemsTaken_ = 0;
+    std::vector<glm::vec3> light_; // per entity: light at its position (sprite tint)
 };
