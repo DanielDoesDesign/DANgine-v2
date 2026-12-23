@@ -1,5 +1,6 @@
 #include "devtools/tools.h"
 #include "devtools/control.h"
+#include "core/input_impl.h"
 
 #include <dangine/console.h>
 #include <dangine/cvar.h>
@@ -154,6 +155,13 @@ std::vector<mcp::ToolDef> engineToolDefinitions() {
          "Hand control back to the human (banner turns into a 'control released' toast). "
          "Call this when you are done driving the engine.",
          schema()},
+        {"input_inject",
+         "Hold keys and/or move the mouse as if the player did, starting this frame. Keys use SDL names "
+         "(\"W\", \"A\", \"Space\", \"Left Shift\", \"Up\"). Combine with engine_step for exact timing.",
+         schema({{"keys", {{"type", "array"}, {"items", {{"type", "string"}}}}},
+                 {"frames", {{"type", "integer"}, {"description", "how many frames to hold (default 30)"}}},
+                 {"mouse", {{"type", "array"}, {"items", {{"type", "number"}}},
+                            {"description", "[dx, dy] pixels, applied this frame"}}}})},
         {"capture_frame",
          "Capture the low-res game frame as a PNG (nearest-upscaled), returned inline and saved to disk.",
          schema({{"scale", {{"type", "integer"}, {"description", "integer upscale 1-8 (default 2)"}}},
@@ -255,6 +263,21 @@ json executeEngineTool(EngineState& e, const std::string& name, const json& args
         e.stepFrames += std::clamp(args.value("frames", 1), 1, 10000);
         return Protocol::textResult(std::format("stepping {} frame(s) from game time {:.3f}s", e.stepFrames,
                                                 e.gameTime));
+    }
+    if (name == "input_inject") {
+        std::vector<std::string> keys = args.value("keys", std::vector<std::string>{});
+        const int frames = std::clamp(args.value("frames", 30), 1, 100000);
+        glm::vec2 mouse(0.0f);
+        if (args.contains("mouse") && args["mouse"].size() == 2) {
+            mouse = {args["mouse"][0].get<float>(), args["mouse"][1].get<float>()};
+        }
+        std::vector<std::string> unknown = inputImpl().inject(keys, frames, mouse);
+        if (!unknown.empty()) {
+            std::string list;
+            for (const auto& k : unknown) list += (list.empty() ? "" : ", ") + k;
+            return Protocol::textResult("unknown key name(s): " + list, true);
+        }
+        return Protocol::textResult(std::format("holding {} key(s) for the next {} game update(s)", keys.size(), frames));
     }
     if (name == "capture_frame") {
         return captureFrame(e, args);

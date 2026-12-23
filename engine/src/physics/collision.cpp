@@ -1,0 +1,78 @@
+#include <dangine/collision.h>
+#include <dangine/grid_map.h>
+
+#include <algorithm>
+
+namespace dangine {
+
+namespace {
+
+// Contact tolerance: a box resting exactly on (or a hair inside) a face still counts as touching.
+constexpr float kEpsilon = 1e-4f;
+
+bool overlapsOnOtherAxes(const AABB& a, const AABB& b, int axis) {
+    for (int i = 0; i < 3; ++i) {
+        if (i == axis) continue;
+        if (!(a.min[i] < b.max[i] && a.max[i] > b.min[i])) return false;
+    }
+    return true;
+}
+
+} // namespace
+
+bool CollisionWorld::overlaps(const AABB& box) const {
+    return std::any_of(boxes_.begin(), boxes_.end(), [&](const AABB& b) { return box.overlaps(b); });
+}
+
+MoveResult CollisionWorld::move(const AABB& box, const glm::vec3& delta) const {
+    MoveResult result;
+    AABB current = box;
+    for (int axis : {1, 0, 2}) {
+        float d = delta[axis];
+        if (d == 0.0f) continue;
+        for (const AABB& b : boxes_) {
+            if (!overlapsOnOtherAxes(current, b, axis)) continue;
+            if (d > 0.0f && current.max[axis] <= b.min[axis] + kEpsilon) {
+                const float gap = std::max(b.min[axis] - current.max[axis], 0.0f);
+                if (gap < d) {
+                    d = gap;
+                    result.blocked[axis] = true;
+                }
+            } else if (d < 0.0f && current.min[axis] >= b.max[axis] - kEpsilon) {
+                const float gap = std::min(b.max[axis] - current.min[axis], 0.0f);
+                if (gap > d) {
+                    d = gap;
+                    result.blocked[axis] = true;
+                }
+            }
+        }
+        current.min[axis] += d;
+        current.max[axis] += d;
+        result.moved[axis] = d;
+    }
+    return result;
+}
+
+void addGridMapColliders(CollisionWorld& world, const GridMap& map) {
+    const float s = map.tileSize;
+    const float h = map.wallHeight;
+    const int w = map.width();
+    const int rows = map.height();
+    // Include a one-tile border: tiles outside the grid are solid.
+    for (int r = -1; r <= rows; ++r) {
+        for (int c = -1; c <= w; ++c) {
+            if (map.isOpen(c, r)) continue;
+            const bool bordersOpen =
+                map.isOpen(c - 1, r) || map.isOpen(c + 1, r) || map.isOpen(c, r - 1) || map.isOpen(c, r + 1);
+            if (bordersOpen) {
+                world.addBox({{c * s, 0.0f, r * s}, {(c + 1) * s, h, (r + 1) * s}});
+            }
+        }
+    }
+    const glm::vec3 lo(-s, 0.0f, -s);
+    const glm::vec3 hi((w + 1) * s, h, (rows + 1) * s);
+    world.addBox({{lo.x, -1.0f, lo.z}, {hi.x, 0.0f, hi.z}});    // floor slab
+    world.addBox({{lo.x, h, lo.z}, {hi.x, h + 1.0f, hi.z}});    // ceiling slab
+}
+
+} // namespace dangine

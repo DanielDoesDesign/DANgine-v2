@@ -22,8 +22,16 @@ void InputImpl::endEvents(bool keyboardBlocked) {
     int count = 0;
     const bool* state = SDL_GetKeyboardState(&count);
     for (std::size_t i = 0; i < kKeys; ++i) {
-        current_[i] = !keyboardBlocked && static_cast<int>(i) < count && state[i];
+        const bool real = !keyboardBlocked && static_cast<int>(i) < count && state[i];
+        current_[i] = real || injected_[i] > 0;
     }
+}
+
+void InputImpl::afterUpdate() {
+    for (int& frames : injected_) {
+        if (frames > 0) --frames;
+    }
+    injectedMouse_ = glm::vec2(0.0f);
 }
 
 bool InputImpl::down(Key key) const {
@@ -41,6 +49,21 @@ void InputImpl::setMouseCaptured(bool captured) {
         SDL_SetWindowRelativeMouseMode(window_, captured);
     }
     captured_ = captured;
+}
+
+std::vector<std::string> InputImpl::inject(const std::vector<std::string>& keys, int frames, glm::vec2 mouse) {
+    std::vector<std::string> unknown;
+    for (const std::string& name : keys) {
+        const SDL_Scancode code = SDL_GetScancodeFromName(name.c_str());
+        if (code == SDL_SCANCODE_UNKNOWN || static_cast<std::size_t>(code) >= kKeys) {
+            unknown.push_back(name);
+            continue;
+        }
+        current_[code] = true; // visible to the next update even if it runs this frame
+        injected_[code] = frames;
+    }
+    injectedMouse_ += mouse;
+    return unknown;
 }
 
 InputImpl& inputImpl() {

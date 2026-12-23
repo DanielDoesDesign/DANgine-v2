@@ -253,6 +253,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         if (dt > 0.0f) {
             e.gameTime += dt;
             app.onUpdate(dt);
+            in.afterUpdate();
         }
 
         e.renderer->beginFrame(cv.width->asInt(), cv.height->asInt());

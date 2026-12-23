@@ -4,7 +4,9 @@
 #include <dangine/console.h>
 #include <dangine/cvar.h>
 #include <dangine/log.h>
+#include <dangine/player_controller.h>
 #include <dangine/camera.h>
+#include <dangine/collision.h>
 #include <dangine/grid_map.h>
 #include <dangine/input.h>
 #include <dangine/renderer.h>

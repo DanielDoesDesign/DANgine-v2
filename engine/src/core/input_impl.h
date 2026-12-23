@@ -5,6 +5,8 @@
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_video.h>
 #include <array>
+#include <string>
+#include <vector>
 
 namespace dangine {
 
@@ -14,19 +16,28 @@ public:
     void beginFrame();                     // before polling events
     void handleEvent(const SDL_Event& e);  // for every polled event
     void endEvents(bool keyboardBlocked);  // after polling; blocked = ImGui owns the keyboard
+    void afterUpdate();                    // after a game update: consumes one injected frame
 
     bool down(Key key) const override;
     bool pressed(Key key) const override;
-    glm::vec2 mouseDelta() const override { return mouseDelta_; }
+    glm::vec2 mouseDelta() const override { return mouseDelta_ + injectedMouse_; }
     bool mouseCaptured() const override { return captured_; }
     void setMouseCaptured(bool captured) override;
+
+    // Devtools: hold keys (SDL key names, e.g. "W", "Space", "Left Shift") for the next `frames`
+    // game updates, and add a mouse delta to the next update. Counting game updates (not
+    // rendered frames) makes injection exact with engine_pause / engine_step.
+    // Returns unknown key names.
+    std::vector<std::string> inject(const std::vector<std::string>& keys, int frames, glm::vec2 mouse);
 
 private:
     static constexpr std::size_t kKeys = 512;
     SDL_Window* window_ = nullptr;
     std::array<bool, kKeys> current_{};
     std::array<bool, kKeys> previous_{};
+    std::array<int, kKeys> injected_{}; // remaining frames per injected key
     glm::vec2 mouseDelta_{0.0f};
+    glm::vec2 injectedMouse_{0.0f};
     bool captured_ = false;
 };
 

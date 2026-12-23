@@ -13,7 +13,8 @@ public:
         using namespace dangine;
         testPattern_ = cvars().add("sb_test_pattern", "0", "sandbox: show the diagnostic pattern instead of the room");
         mouseSensitivity_ = cvars().add("sb_mouse_sens", "0.0025", "sandbox: radians per mouse pixel");
-        moveSpeed_ = cvars().add("sb_move_speed", "4.0", "sandbox: units per second (Shift x3)");
+        flySpeed_ = cvars().add("sb_fly_speed", "6.0", "sandbox: noclip units per second (Shift x3)");
+        noclip_ = cvars().add("sb_noclip", "0", "sandbox: fly through walls (N toggles)");
         registerCommands();
         loadLevel(renderer);
         return true; // a failed level falls back to the test pattern
@@ -23,24 +24,35 @@ public:
         using dangine::Key;
         dangine::Input& in = dangine::input();
 
-        if (in.mouseCaptured()) {
-            const glm::vec2 d = in.mouseDelta() * mouseSensitivity_->asFloat();
-            camera_.yaw -= d.x;
-            camera_.pitch = std::clamp(camera_.pitch - d.y, -1.55f, 1.55f);
+        // Mouse delta is only non-zero while captured (or injected by devtools).
+        const glm::vec2 look = in.mouseDelta() * mouseSensitivity_->asFloat();
+        camera_.yaw -= look.x;
+        camera_.pitch = std::clamp(camera_.pitch - look.y, -1.55f, 1.55f);
+
+        if (in.pressed(Key::N)) {
+            setNoclip(!noclip_->asBool());
+        }
+        const glm::vec2 axes((in.down(Key::D) ? 1.0f : 0.0f) - (in.down(Key::A) ? 1.0f : 0.0f),
+                             (in.down(Key::W) ? 1.0f : 0.0f) - (in.down(Key::S) ? 1.0f : 0.0f));
+
+        if (noclip_->asBool()) {
+            glm::vec3 move = camera_.forward() * axes.y + camera_.right() * axes.x;
+            if (in.down(Key::Space)) move.y += 1.0f;
+            if (in.down(Key::C)) move.y -= 1.0f;
+            if (glm::dot(move, move) > 0.0f) {
+                const float speed = flySpeed_->asFloat() * (in.down(Key::LShift) ? 3.0f : 1.0f);
+                camera_.position += glm::normalize(move) * speed * dt;
+            }
+            return;
         }
 
-        glm::vec3 move(0.0f);
-        const glm::vec3 fwd = camera_.forward();
-        if (in.down(Key::W)) move += fwd;
-        if (in.down(Key::S)) move -= fwd;
-        if (in.down(Key::D)) move += camera_.right();
-        if (in.down(Key::A)) move -= camera_.right();
-        if (in.down(Key::Space)) move.y += 1.0f;
-        if (in.down(Key::C)) move.y -= 1.0f;
-        if (glm::dot(move, move) > 0.0f) {
-            float speed = moveSpeed_->asFloat() * (in.down(Key::LShift) ? 3.0f : 1.0f);
-            camera_.position += glm::normalize(move) * speed * dt;
-        }
+        dangine::PlayerInput pin;
+        pin.move = axes;
+        pin.yaw = camera_.yaw;
+        pin.jump = in.down(Key::Space);
+        pin.run = in.down(Key::LShift);
+        player_.update(world_, pin, dt, moveSettings_);
+        camera_.position = player_.eye(moveSettings_);
     }
 
     void onRender(dangine::FrameContext& frame) override {
@@ -61,8 +73,6 @@ public:
     }
 
 private:
-    static constexpr float kEyeHeight = 1.6f;
-
     void loadLevel(dangine::Renderer& r) {
         using namespace dangine;
         std::string error;
@@ -71,6 +81,8 @@ private:
             return;
         }
         GridMapMeshes meshes = buildGridMapMeshes(map_);
+        world_.clear();
+        addGridMapColliders(world_, map_);
         wallMesh_ = r.createMesh(meshes.walls);
         floorMesh_ = r.createMesh(meshes.floor);
         ceilingMesh_ = r.createMesh(meshes.ceiling);
@@ -84,26 +96,48 @@ private:
     }
 
     void respawn() {
-        camera_.position = map_.spawn + glm::vec3(0.0f, kEyeHeight, 0.0f);
+        player_ = {};
+        player_.position = map_.spawn;
+        camera_.position = player_.eye(moveSettings_);
         camera_.yaw = 0.0f;
         camera_.pitch = 0.0f;
+    }
+
+    void setNoclip(bool on) {
+        dangine::cvars().set("sb_noclip", on ? "1" : "0");
+        if (!on) { // drop back into the world where the camera is
+            player_.position = camera_.position - glm::vec3(0.0f, moveSettings_.eyeHeight, 0.0f);
+            player_.velocity = glm::vec3(0.0f);
+        }
+        dangine::log::info("noclip {}", on ? "on" : "off");
     }
 
     void registerCommands() {
         using namespace dangine;
         Console& c = console();
-        c.addCommand("cam_info", "print camera position and angles (degrees)",
+        c.addCommand("cam_info", "print camera/player state (angles in degrees)",
                      [this](const Console::Args&, std::string& out) {
-                         out += std::format("pos {:.2f} {:.2f} {:.2f}  yaw {:.1f}  pitch {:.1f}\n",
+                         out += std::format("eye {:.2f} {:.2f} {:.2f}  yaw {:.1f}  pitch {:.1f}  noclip {}\n",
                                             camera_.position.x, camera_.position.y, camera_.position.z,
-                                            glm::degrees(camera_.yaw), glm::degrees(camera_.pitch));
+                                            glm::degrees(camera_.yaw), glm::degrees(camera_.pitch),
+                                            noclip_->asBool() ? 1 : 0);
+                         out += std::format("feet {:.2f} {:.2f} {:.2f}  vel {:.2f} {:.2f} {:.2f}  onGround {}\n",
+                                            player_.position.x, player_.position.y, player_.position.z,
+                                            player_.velocity.x, player_.velocity.y, player_.velocity.z,
+                                            player_.onGround ? 1 : 0);
                      });
+        c.addCommand("noclip", "toggle flying through walls (N)", [this](const Console::Args&, std::string& out) {
+            setNoclip(!noclip_->asBool());
+            out += noclip_->asBool() ? "noclip on\n" : "noclip off\n";
+        });
         c.addCommand("cam_pos", "cam_pos x y z: move the camera", [this](const Console::Args& a, std::string& out) {
             if (a.size() < 4) {
                 out += "usage: cam_pos x y z\n";
                 return;
             }
             camera_.position = {std::stof(a[1]), std::stof(a[2]), std::stof(a[3])};
+            player_.position = camera_.position - glm::vec3(0.0f, moveSettings_.eyeHeight, 0.0f);
+            player_.velocity = glm::vec3(0.0f);
             out += "ok\n";
         });
         c.addCommand("cam_look", "cam_look yaw pitch (degrees; yaw 0 = -Z, 90 = -X)",
@@ -126,7 +160,11 @@ private:
     dangine::GridMap map_;
     dangine::CVar* testPattern_ = nullptr;
     dangine::CVar* mouseSensitivity_ = nullptr;
-    dangine::CVar* moveSpeed_ = nullptr;
+    dangine::CVar* flySpeed_ = nullptr;
+    dangine::CVar* noclip_ = nullptr;
+    dangine::CollisionWorld world_;
+    dangine::PlayerController player_;
+    dangine::PlayerMoveSettings moveSettings_;
     bool levelOk_ = false;
     dangine::MeshHandle wallMesh_ = 0, floorMesh_ = 0, ceilingMesh_ = 0;
     dangine::TextureHandle wallTex_ = 0, floorTex_ = 0, ceilingTex_ = 0;

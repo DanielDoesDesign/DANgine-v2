@@ -1,0 +1,139 @@
+#include <dangine/collision.h>
+#include <dangine/grid_map.h>
+#include <dangine/player_controller.h>
+
+#include <doctest/doctest.h>
+
+using namespace dangine;
+
+namespace {
+AABB unitBox(glm::vec3 at) { return {at, at + glm::vec3(1.0f)}; }
+
+// A floor slab and a wall at x in [5, 6].
+CollisionWorld roomWithWall() {
+    CollisionWorld w;
+    w.addBox({{-50, -1, -50}, {50, 0, 50}});
+    w.addBox({{5, 0, -50}, {6, 10, 50}});
+    return w;
+}
+
+void simulate(PlayerController& p, const CollisionWorld& w, const PlayerInput& in, float seconds,
+              const PlayerMoveSettings& s = {}) {
+    for (float t = 0; t < seconds; t += 1.0f / 60.0f) p.update(w, in, 1.0f / 60.0f, s);
+}
+} // namespace
+
+TEST_CASE("collision: free movement is unchanged") {
+    CollisionWorld w;
+    MoveResult r = w.move(unitBox({0, 0, 0}), {1, 2, 3});
+    CHECK(r.moved.x == doctest::Approx(1));
+    CHECK(r.moved.y == doctest::Approx(2));
+    CHECK(r.moved.z == doctest::Approx(3));
+    CHECK_FALSE(r.blocked[0]);
+}
+
+TEST_CASE("collision: stops at a wall and slides along it") {
+    CollisionWorld w;
+    w.addBox({{3, 0, -10}, {4, 2, 10}});
+    MoveResult r = w.move(unitBox({0, 0, 0}), {5, 0, 2}); // diagonal into the wall
+    CHECK(r.moved.x == doctest::Approx(2));               // touches x = 3
+    CHECK(r.blocked[0]);
+    CHECK(r.moved.z == doctest::Approx(2)); // slide continues
+    CHECK_FALSE(r.blocked[2]);
+}
+
+TEST_CASE("collision: no tunnelling through a thin wall at high speed") {
+    CollisionWorld w;
+    w.addBox({{3, 0, -10}, {3.01f, 2, 10}});
+    MoveResult r = w.move(unitBox({0, 0, 0}), {1000, 0, 0});
+    CHECK(r.moved.x == doctest::Approx(2));
+    CHECK(r.blocked[0]);
+}
+
+TEST_CASE("collision: resting on a floor and touching a wall are not overlaps") {
+    CollisionWorld w = roomWithWall();
+    CHECK_FALSE(w.overlaps(unitBox({0, 0, 0})));  // on the floor
+    CHECK_FALSE(w.overlaps(unitBox({4, 0, 0})));  // touching the wall face
+    CHECK(w.overlaps(unitBox({4.5f, 0, 0})));
+}
+
+TEST_CASE("player: falls and lands on the floor") {
+    CollisionWorld w = roomWithWall();
+    PlayerController p;
+    p.position = {0, 3, 0};
+    simulate(p, w, {}, 2.0f);
+    CHECK(p.onGround);
+    CHECK(p.position.y == doctest::Approx(0.0f).epsilon(0.001));
+    CHECK(p.velocity.y == doctest::Approx(0.0f));
+}
+
+TEST_CASE("player: walks forward at walk speed and stops with friction") {
+    CollisionWorld w = roomWithWall();
+    PlayerController p;
+    PlayerInput in;
+    in.yaw = 0.0f; // forward = -Z
+    in.move = {0, 1};
+    PlayerMoveSettings s;
+    simulate(p, w, in, 1.0f, s);
+    CHECK(p.velocity.z == doctest::Approx(-s.walkSpeed).epsilon(0.02));
+    CHECK(p.position.z < -3.0f);
+    simulate(p, w, {}, 1.0f, s);
+    CHECK(std::abs(p.velocity.z) < 0.01f);
+}
+
+TEST_CASE("player: blocked by a wall, keeps sliding along it") {
+    CollisionWorld w = roomWithWall();
+    PlayerController p;
+    PlayerMoveSettings s;
+    PlayerInput in;
+    in.yaw = -0.7f; // forward-right: towards +X and -Z
+    in.move = {0, 1};
+    simulate(p, w, in, 3.0f, s);
+    CHECK(p.position.x + s.halfWidth == doctest::Approx(5.0f).epsilon(0.001)); // flush against the wall
+    CHECK(p.position.z < -5.0f);                                               // still moving along it
+}
+
+TEST_CASE("player: jumps and returns to the ground; no jumping in mid-air") {
+    CollisionWorld w = roomWithWall();
+    PlayerController p;
+    PlayerMoveSettings s;
+    simulate(p, w, {}, 0.1f, s);
+    REQUIRE(p.onGround);
+    PlayerInput jump;
+    jump.jump = true;
+    p.update(w, jump, 1.0f / 60.0f, s);
+    CHECK_FALSE(p.onGround);
+    float peak = 0.0f;
+    for (int i = 0; i < 120; ++i) {
+        p.update(w, jump, 1.0f / 60.0f, s); // holding jump must not double-jump in the air
+        peak = std::max(peak, p.position.y);
+    }
+    const float expectedPeak = s.jumpSpeed * s.jumpSpeed / (2.0f * s.gravity);
+    CHECK(peak == doctest::Approx(expectedPeak).epsilon(0.08));
+    CHECK(peak < expectedPeak * 1.1f);
+}
+
+TEST_CASE("player: touching a wall in mid-air is not 'on ground'") {
+    CollisionWorld w = roomWithWall();
+    PlayerController p;
+    PlayerMoveSettings s;
+    p.position = {5.0f - s.halfWidth, 2.0f, 0.0f}; // flush with the wall, 2 m up
+    p.update(w, {}, 1.0f / 60.0f, s);
+    CHECK_FALSE(p.onGround);
+    CHECK(p.velocity.y < 0.0f);
+}
+
+TEST_CASE("grid map colliders enclose the open area") {
+    GridMap m;
+    std::string error;
+    REQUIRE(parseGridMap(R"({"grid":["###","#S#","###"]})", m, error));
+    CollisionWorld w;
+    addGridMapColliders(w, m);
+    CHECK(w.boxes().size() == 4 + 2); // four bordering walls (diagonals don't border) + floor + ceiling
+    PlayerController p;
+    p.position = m.spawn;
+    PlayerInput in;
+    in.move = {0, 1};
+    simulate(p, w, in, 2.0f);
+    CHECK(p.position.z - 0.3f == doctest::Approx(2.0f).epsilon(0.001)); // stopped by the north wall
+}

@@ -199,6 +199,7 @@ public:
         const float params[4] = {time, static_cast<float>(width_), static_cast<float>(height_), 0.0f};
         glNamedBufferSubData(paramsUbo_, 0, sizeof(params), params);
         glDisable(GL_DEPTH_TEST);
+        glDisable(GL_CULL_FACE);
         glUseProgram(testProgram_);
         glBindVertexArray(emptyVao_);
         glDrawArrays(GL_TRIANGLES, 0, 3);
@@ -272,7 +273,8 @@ public:
         glEnable(GL_DEPTH_TEST);
         glDepthFunc(GL_LESS);
         glDepthMask(GL_TRUE);
-        glDisable(GL_CULL_FACE); // TODO: enable back-face culling (grid map winding is CCW, unit tested)
+        glEnable(GL_CULL_FACE); // counter-clockwise front faces (GL default; grid-map winding is unit tested)
+        glCullFace(GL_BACK);
         glUseProgram(worldProgram_);
         glBindTextureUnit(0, tex ? *tex : 0);
         glBindVertexArray(mesh->vao);
@@ -288,6 +290,7 @@ public:
         int ww = 0, wh = 0;
         SDL_GetWindowSizeInPixels(window_, &ww, &wh);
         glDisable(GL_DEPTH_TEST);
+        glDisable(GL_CULL_FACE);
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         glViewport(0, 0, ww, wh);
         glClearColor(0, 0, 0, 1);

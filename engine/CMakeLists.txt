@@ -17,6 +17,8 @@ add_library(dangine STATIC
     src/render/camera.cpp
     src/render/texture_loader.cpp
     src/world/grid_map.cpp
+    src/physics/collision.cpp
+    src/physics/player_controller.cpp
     src/render/render_util.cpp
     src/render/gl/gl_backend.cpp
     src/ui/overlay.cpp
