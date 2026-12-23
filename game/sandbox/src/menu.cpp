@@ -68,19 +68,35 @@ void Menu::open(Screen screen, bool inGame) {
 std::vector<std::string> Menu::mainItems() const {
     std::vector<std::string> items;
     if (inGame_) items.push_back("Continue");
-    for (const char* s : {"New game", "The gallery", "Settings", "Quit"}) items.emplace_back(s);
+    for (const char* s : {"New game", "The gallery", "Settings", "Debug", "Quit"}) items.emplace_back(s);
     return items;
 }
 
+void Menu::selectMain(const std::string& item) {
+    const std::vector<std::string> items = mainItems();
+    const auto it = std::find(items.begin(), items.end(), item);
+    selected_ = it == items.end() ? 0 : static_cast<int>(it - items.begin());
+}
+
+std::vector<std::pair<std::string, std::string>> Menu::rows() const {
+    std::vector<std::pair<std::string, std::string>> out;
+    if (screen_ == Screen::Settings) {
+        for (const Setting& s : settingsList()) out.emplace_back(s.label, settingText(s));
+    } else if (screen_ == Screen::Debug) {
+        for (const DebugItem& d : debug_) out.emplace_back(d.label, d.value ? d.value() : "");
+    }
+    return out;
+}
+
 int Menu::itemCount() const {
-    return screen_ == Screen::Settings ? static_cast<int>(settingsList().size()) + 1
-                                       : static_cast<int>(mainItems().size());
+    return screen_ == Screen::Main ? static_cast<int>(mainItems().size()) : static_cast<int>(rows().size()) + 1;
 }
 
 Menu::Action Menu::back() {
-    if (screen_ == Screen::Settings) {
+    if (screen_ == Screen::Settings || screen_ == Screen::Debug) {
+        const std::string from = screen_ == Screen::Settings ? "Settings" : "Debug";
         screen_ = Screen::Main;
-        selected_ = static_cast<int>(mainItems().size()) - 2; // back onto "Settings"
+        selectMain(from); // back onto the item you came from
         return Action::None;
     }
     return inGame_ ? Action::Resume : Action::None;
@@ -104,13 +120,19 @@ Menu::Action Menu::activate(int index, int direction) {
         stepSetting(list[static_cast<std::size_t>(index)], direction);
         return Action::None;
     }
+    if (screen_ == Screen::Debug) {
+        if (index >= static_cast<int>(debug_.size())) return back();
+        const DebugItem& d = debug_[static_cast<std::size_t>(index)];
+        if (d.act && (direction > 0 || (d.value && !d.value().empty()))) d.act(); // Left only toggles
+        return Action::None;
+    }
     const std::string item = mainItems()[static_cast<std::size_t>(index)];
     if (item == "Continue") return Action::Resume;
     if (item == "New game") return Action::NewGame;
     if (item == "The gallery") return Action::Gallery;
     if (item == "Quit") return Action::Quit;
-    if (item == "Settings") {
-        screen_ = Screen::Settings;
+    if (item == "Settings" || item == "Debug") {
+        screen_ = item == "Settings" ? Screen::Settings : Screen::Debug;
         selected_ = 0;
     }
     return Action::None;
@@ -134,7 +156,7 @@ Menu::Action Menu::update(const dangine::Input& in) {
     lastPointer_ = p;
     if (hovered >= 0 && in.pointerClicked()) return activate(hovered, 1);
 
-    if (screen_ == Screen::Settings && selected_ < static_cast<int>(settingsList().size())) {
+    if (screen_ != Screen::Main && selected_ < itemCount() - 1) {
         if (in.pressed(Key::Left) || in.pressed(Key::A)) return activate(selected_, -1);
         if (in.pressed(Key::Right) || in.pressed(Key::D)) return activate(selected_, 1);
     }
@@ -168,28 +190,32 @@ void Menu::draw(dangine::Renderer& r, double time) {
             y += kRow;
         }
     } else {
-        const std::string title = "- SETTINGS -";
+        const std::string title = screen_ == Screen::Settings ? "- SETTINGS -" : "- DEBUG -";
         shadowText(r, std::floor((w - dangine::textWidth(title)) / 2), y, title, kGold);
         y += 22;
-        const auto& list = settingsList();
+        const auto list = rows();
         const float left = std::floor(w * 0.2f), right = std::floor(w * 0.8f);
+        // Rows shrink (down to 11 px) so Back stays clear of the help line on long screens.
+        const float row = std::clamp(std::floor((h - 30.0f - y) / static_cast<float>(list.size() + 2)), 11.0f, kRow);
         for (std::size_t i = 0; i <= list.size(); ++i) {
             const bool sel = static_cast<int>(i) == selected_;
-            if (sel) r.drawRect(left - 8, y - 3, right - left + 16, kRow - 1, {0.95f, 0.75f, 0.35f, 0.14f});
+            if (sel) r.drawRect(left - 8, y - 3, right - left + 16, row - 1, {0.95f, 0.75f, 0.35f, 0.14f});
             if (i == list.size()) {
                 const std::string back = sel ? "> Back <" : "Back";
                 shadowText(r, std::floor((w - dangine::textWidth(back)) / 2), y + 4, back, sel ? kGold : kText);
-                boxes_.push_back({left - 8, y + 1, right - left + 16, kRow});
+                boxes_.push_back({left - 8, y + 1, right - left + 16, row});
                 break;
             }
-            shadowText(r, left, y, list[i].label, sel ? kGold : kText);
-            const std::string v = sel ? "< " + settingText(list[i]) + " >" : settingText(list[i]);
-            shadowText(r, right - dangine::textWidth(v), y, v, sel ? kGold : kText);
-            boxes_.push_back({left - 8, y - 3, right - left + 16, kRow});
-            y += kRow;
+            shadowText(r, left, y, list[i].first, sel ? kGold : kText);
+            const std::string& value = list[i].second;
+            const std::string v = value.empty() ? (sel ? "< run >" : "") : sel ? "< " + value + " >" : value;
+            const glm::vec4 on{0.55f, 0.9f, 0.55f, 1.0f};
+            shadowText(r, right - dangine::textWidth(v), y, v, sel ? kGold : value == "ON" ? on : kText);
+            boxes_.push_back({left - 8, y - 3, right - left + 16, row});
+            y += row;
         }
     }
-    const std::string help = screen_ == Screen::Settings ? "Up/Down choose   Left/Right change   Esc back"
+    const std::string help = screen_ != Screen::Main ? "Up/Down choose   Left/Right change   Esc back"
                                                          : "Up/Down choose   Enter select" ;
     shadowText(r, std::floor((w - dangine::textWidth(help)) / 2), h - 14, help, kDim);
 }

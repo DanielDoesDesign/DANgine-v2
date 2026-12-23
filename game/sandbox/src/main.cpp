@@ -6,10 +6,12 @@
 #include "hud.h"
 #include "errands.h"
 #include "gallery.h"
+#include "command_doc.h"
 #include "menu.h"
 #include "settings.h"
 #include "prefabs.h"
 
+#include <functional>
 #include <set>
 #include "levels.h"
 #include "player.h"
@@ -37,6 +39,10 @@ public:
         showHud_ = cvars().add("sb_hud", "1", "sandbox: draw the HUD and message log");
         fov_ = cvars().add("sb_fov", "75", "sandbox: vertical field of view in degrees");
         invertY_ = cvars().add("sb_invert_y", "0", "sandbox: 1 = mouse up looks down");
+        god_ = cvars().add("sb_god", "0", "debug: nothing hurts the player");
+        infiniteAmmo_ = cvars().add("sb_infinite_ammo", "0", "debug: arrows are not used up");
+        freezeAI_ = cvars().add("sb_freeze_ai", "0", "debug: monsters stand still and do not attack");
+        ctx_.cheats = {god_, infiniteAmmo_, freezeAI_};
         ctx_.map = &map_;
         ctx_.collision = &world_;
         ctx_.renderer = &renderer;
@@ -113,7 +119,8 @@ public:
             loadSettings(kSettingsFile);
             menu_.open(Menu::Screen::Main, false);
         }
-        watch("sb_menu", [this] { return static_cast<double>(menu_.screen()); }, "0 closed, 1 main menu, 2 settings");
+        watch("sb_menu", [this] { return static_cast<double>(menu_.screen()); }, "0 closed, 1 main menu, 2 settings, 3 debug");
+        menu_.setDebugItems(debugItems());
         return true;
     }
 
@@ -133,6 +140,10 @@ public:
     void onUpdate(float dt) override {
         if (!levelOk_) return;
         dangine::Input& in = dangine::input();
+        if (in.pressed(dangine::Key::F3)) { // straight to the debug screen (and back)
+            if (menu_.screen() == Menu::Screen::Debug) apply(menu_.back()), apply(menu_.back());
+            else menu_.open(Menu::Screen::Debug, started_), dangine::input().setMouseCaptured(false);
+        }
         player_.setFov(fov_->asFloat());
         player_.setInvertY(invertY_->asBool());
         if (menu_.isOpen()) { // paused: only the menu runs (and the title backdrop drifts)
@@ -200,6 +211,32 @@ public:
 
 private:
     static constexpr const char* kSettingsFile = "settings.json";
+
+    static std::string onOff(bool on) { return on ? "ON" : "OFF"; }
+    static void toggle(const char* cvar) {
+        dangine::CVar* v = dangine::cvars().find(cvar);
+        if (v) dangine::cvars().set(cvar, v->asBool() ? "0" : "1");
+    }
+    static std::function<std::string()> cvarState(const char* cvar) {
+        return [cvar] { const dangine::CVar* v = dangine::cvars().find(cvar); return onOff(v && v->asBool()); };
+    }
+    static std::function<void()> run(const char* command) {
+        return [command] { dangine::log::info("debug: {}", dangine::console().exec(command)); };
+    }
+    std::vector<Menu::DebugItem> debugItems() {
+        return {
+            {"Wireframe", cvarState("r_wireframe"), [] { toggle("r_wireframe"); }},
+            {"God mode", cvarState("sb_god"), [] { toggle("sb_god"); }},
+            {"No clip", [this] { return onOff(player_.noclip()); }, [this] { player_.setNoclip(!player_.noclip()); }},
+            {"Infinite ammo", cvarState("sb_infinite_ammo"), [] { toggle("sb_infinite_ammo"); }},
+            {"Freeze monsters", cvarState("sb_freeze_ai"), [] { toggle("sb_freeze_ai"); }},
+            {"Debug overlay", cvarState("dev_overlay"), [] { toggle("dev_overlay"); }},
+            {"All weapons and ammo", nullptr, run("giveall")},
+            {"Full health", nullptr, run("heal")},
+            {"Max level", nullptr, run("maxlevel")},
+            {"Kill all monsters", nullptr, run("killall")},
+        };
+    }
 
     void leaveSettings() {
         if (settingsTouched_ && !scripted_) saveSettings(kSettingsFile);
@@ -377,10 +414,11 @@ private:
                          const std::string t = lookText(ctx_);
                          out += t.empty() ? "nothing" : t;
                      });
-        c.addCommand("menu", "menu [open|close|settings|choose <item>]: the title/pause menu",
+        c.addCommand("menu", "menu [open|close|settings|debug|choose <item>]: the title/pause menu",
                      [this](const Console::Args& a, std::string& out) {
                          const std::string what = a.size() > 1 ? a[1] : "open";
                          if (what == "open") menu_.open(Menu::Screen::Main, started_);
+                         else if (what == "debug") menu_.open(Menu::Screen::Debug, started_);
                          else if (what == "settings") menu_.open(Menu::Screen::Settings, started_);
                          else if (what == "close") closeMenu();
                          else if (what == "choose" && a.size() > 2) {
@@ -388,8 +426,55 @@ private:
                              for (std::size_t i = 2; i < a.size(); ++i) item += (i > 2 ? " " : "") + a[i];
                              apply(menu_.choose(item));
                          }
-                         const char* state = !menu_.isOpen() ? "closed" : menu_.screen() == Menu::Screen::Main ? "main" : "settings";
+                         static constexpr const char* kStates[] = {"closed", "main", "settings", "debug"};
+                         const char* state = kStates[static_cast<int>(menu_.screen())];
                          out += std::format("menu: {}\n", state);
+                     });
+        // Debug / cheats (also on the Debug screen: Esc > Debug, or F3).
+        c.addCommand("god", "toggle god mode: nothing hurts you", [](const Console::Args&, std::string& out) {
+            toggle("sb_god");
+            out += std::format("god mode {}\n", onOff(dangine::cvars().find("sb_god")->asBool()));
+        });
+        c.addCommand("infammo", "toggle infinite arrows", [](const Console::Args&, std::string& out) {
+            toggle("sb_infinite_ammo");
+            out += std::format("infinite ammo {}\n", onOff(dangine::cvars().find("sb_infinite_ammo")->asBool()));
+        });
+        c.addCommand("freeze", "toggle frozen monsters (they stand still and do not attack)",
+                     [](const Console::Args&, std::string& out) {
+                         toggle("sb_freeze_ai");
+                         out += std::format("monsters frozen {}\n", onOff(dangine::cvars().find("sb_freeze_ai")->asBool()));
+                     });
+        c.addCommand("wireframe", "toggle drawing the world as lines", [](const Console::Args&, std::string& out) {
+            toggle("r_wireframe");
+            out += std::format("wireframe {}\n", onOff(dangine::cvars().find("r_wireframe")->asBool()));
+        });
+        c.addCommand("giveall", "every weapon, 99 arrows, 5 potions and 50 gems", [this](const Console::Args&, std::string& out) {
+            for (const WeaponDef& w : weaponDefs()) giveItem(ctx_, std::format("weapon:{}", w.id), 1);
+            giveItem(ctx_, "arrows", 99);
+            giveItem(ctx_, "potion", 5);
+            giveItem(ctx_, "gem", 50);
+            out += "all weapons and ammo\n";
+        });
+        c.addCommand("heal", "back to full health", [this](const Console::Args&, std::string& out) {
+            if (Health* h = ctx_.registry.get<Health>(ctx_.playerEntity)) h->hp = h->max;
+            out += "healed\n";
+        });
+        c.addCommand("maxlevel", "jump to the level cap (5)", [this](const Console::Args&, std::string& out) {
+            const Experience* x = ctx_.registry.get<Experience>(ctx_.playerEntity);
+            const int need = xpForLevel(kMaxPlayerLevel) - (x ? x->xp : 0);
+            if (need > 0) giveXp(ctx_, need, "granted");
+            out += std::format("level {}\n", kMaxPlayerLevel);
+        });
+        c.addCommand("killall", "every monster in the level dies (bounties and drops as usual)",
+                     [this](const Console::Args&, std::string& out) {
+                         int n = 0;
+                         ctx_.registry.each<Brain, Health>([&](dangine::Entity, Brain&, Health& h) { h.hp = 0.0f; ++n; });
+                         out += std::format("{} monsters slain\n", n);
+                     });
+        c.addCommand("doc_commands", "doc_commands [file]: write every command and setting to a Markdown file",
+                     [](const Console::Args& a, std::string& out) {
+                         const std::string path = a.size() > 1 ? a[1] : "COMMANDS.md";
+                         out += writeCommandDoc(path) ? std::format("wrote {}\n", path) : std::format("cannot write {}\n", path);
                      });
         c.addCommand("quests", "show the quest journal", [this](const Console::Args&, std::string& out) {
             out += questJournal(ctx_, quests_);
@@ -435,6 +520,9 @@ private:
     double time_ = 0.0;
     dangine::CVar* showHud_ = nullptr;
     dangine::CVar* fov_ = nullptr;
+    dangine::CVar* god_ = nullptr;
+    dangine::CVar* infiniteAmmo_ = nullptr;
+    dangine::CVar* freezeAI_ = nullptr;
     dangine::CVar* invertY_ = nullptr;
     Menu menu_;
     bool started_ = false;         // a game is under way (the menu offers Continue)

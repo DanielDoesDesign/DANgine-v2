@@ -27,6 +27,7 @@ add_library(dangine STATIC
     src/world/heightfield.cpp
     src/render/gl/gl_backend.cpp
     src/ui/overlay.cpp
+    src/ui/console_view.cpp
     src/devtools/mcp_protocol.cpp
     src/devtools/mcp_server.cpp
     src/devtools/tools.cpp

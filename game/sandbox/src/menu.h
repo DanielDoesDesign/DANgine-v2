@@ -1,15 +1,24 @@
 #pragma once
 // Title / pause menu: New game, The gallery, Settings, Quit (and Continue once you are playing).
 // Keyboard (arrows / WASD, Enter / E / Space, Left-Right to change a setting) and mouse (hover,
-// click; click the value to change it). The game pauses while it is open.
+// click; click the value to change it). The game pauses while it is open. The Debug screen
+// (also F3) lists toggles and actions the game supplies.
 #include <dangine/dangine.h>
 
+#include <functional>
 #include <string>
 #include <vector>
 
 class Menu {
 public:
-    enum class Screen { Closed, Main, Settings };
+    enum class Screen { Closed, Main, Settings, Debug };
+    // A debug row: `value` shows its state (empty for an action), `act` toggles or runs it.
+    struct DebugItem {
+        std::string label;
+        std::function<std::string()> value;
+        std::function<void()> act;
+    };
+    void setDebugItems(std::vector<DebugItem> items) { debug_ = std::move(items); }
     enum class Action { None, Resume, NewGame, Gallery, Quit };
 
     void open(Screen screen, bool inGame);
@@ -26,12 +35,16 @@ public:
 
 private:
     std::vector<std::string> mainItems() const;
+    // Settings / Debug rows: label and value text.
+    std::vector<std::pair<std::string, std::string>> rows() const;
+    void selectMain(const std::string& item);
     int itemCount() const;
     Action activate(int index, int direction);
 
     Screen screen_ = Screen::Closed;
     bool inGame_ = false;
     int selected_ = 0;
+    std::vector<DebugItem> debug_;
     glm::vec2 lastPointer_{-1.0f};
     // Hit boxes from the last draw (UI pixels), one per item.
     struct Box { float x, y, w, h; };

@@ -104,4 +104,13 @@ struct GameContext {
     const QuestBook* questBook = nullptr;  // loaded once at start
     Errand errand;
     SurfaceTextures surfaces; // grid levels
+    // Debug cheats (debug menu, console: god, infammo, freeze): live views of their cvars.
+    struct Cheats {
+        const dangine::CVar* godVar = nullptr;
+        const dangine::CVar* ammoVar = nullptr;
+        const dangine::CVar* freezeVar = nullptr;
+        bool god() const { return godVar && godVar->asBool(); }               // nothing hurts the player
+        bool infiniteAmmo() const { return ammoVar && ammoVar->asBool(); }    // arrows are not used up
+        bool freezeAI() const { return freezeVar && freezeVar->asBool(); }    // monsters stand still, never attack
+    } cheats;
 };

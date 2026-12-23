@@ -109,6 +109,13 @@ void pickupSystem(GameContext& ctx) {
 
 void brainSystem(GameContext& ctx, float dt) {
     auto& reg = ctx.registry;
+    if (ctx.cheats.freezeAI()) { // frozen: stand still, never attack
+        reg.each<Brain, Body>([](Entity, Brain& brain, Body& body) {
+            brain.state = Brain::State::Wander;
+            body.input = {};
+        });
+        return;
+    }
     const Transform* target = reg.get<Transform>(ctx.playerEntity);
     reg.each<Brain, Body, Transform>([&](Entity e, Brain& brain, Body& body, Transform& t) {
         const glm::vec3 pos = body.controller.position;
@@ -210,6 +217,7 @@ void combatSystem(GameContext& ctx, float dt) {
         if (!playerHp || !pt || a.timer > 0.0f || (brain && brain->state != Brain::State::Attack)) return;
         if (horizontal(t.position, pt->position) > a.range) return;
         a.timer = a.cooldown;
+        if (ctx.cheats.god()) return; // god mode: the blow lands on nothing
         playerHp->hp = std::max(0.0f, playerHp->hp - a.damage);
         playerHp->hurtFlash = kHurtFlash;
         const std::string& kind = reg.get<Name>(e)->kind;

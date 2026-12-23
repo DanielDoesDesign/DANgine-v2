@@ -93,7 +93,7 @@ Entity playerAttack(GameContext& ctx) {
             ctx.hud->message("Your quiver is empty.");
             return dangine::kNoEntity;
         }
-        --inv->arrows;
+        if (!ctx.cheats.infiniteAmmo()) --inv->arrows;
         fireArrow(ctx, w);
         return dangine::kNoEntity; // the arrow hits (or not) later
     }

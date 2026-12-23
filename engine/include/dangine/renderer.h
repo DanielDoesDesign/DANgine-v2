@@ -83,6 +83,8 @@ public:
     virtual void setFog(const FogSettings& fog) = 0;
     // Light is quantised to this many levels for a banded, old-school look (0 = smooth).
     virtual void setLightLevels(int levels) = 0;
+    // World meshes and sprites as lines (debug); the 2D overlay and the sky stay solid.
+    virtual void setWireframe(bool /*on*/) {}
     // `tint` multiplies the mesh's vertex colours: use it to light moving objects
     // (e.g. with sampleGridLight at their position).
     virtual void drawMesh(MeshHandle mesh, TextureHandle texture, const glm::mat4& model,

@@ -241,6 +241,7 @@ public:
     }
 
     void drawSky(const SkySettings& sky) override {
+        glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
         const float aspect = static_cast<float>(width_) / static_cast<float>(std::max(height_, 1));
         const glm::mat4 inv = glm::inverse(cameraProjection(camera_, aspect) * camera_.view());
         SkyUniforms u{};
@@ -320,6 +321,7 @@ public:
         GLuint* tex = textures_.get(textureHandle);
 
         setWorldUniforms(model, tint);
+        glPolygonMode(GL_FRONT_AND_BACK, wireframe_ ? GL_LINE : GL_FILL);
         glEnable(GL_DEPTH_TEST);
         glDepthFunc(GL_LESS);
         glDepthMask(GL_TRUE);
@@ -352,7 +354,7 @@ public:
 
     void endFrame(ImDrawData* imgui, bool integerScale) override {
         flushSprites();
-        flushUI();
+        flushUI(); // (back to solid polygons for the blit and ImGui)
         lastStats_ = stats_;
         int ww = 0, wh = 0;
         SDL_GetWindowSizeInPixels(window_, &ww, &wh);
@@ -401,6 +403,7 @@ public:
         return true;
     }
 
+    void setWireframe(bool on) override { wireframe_ = on; }
     int targetWidth() const override { return width_; }
     int targetHeight() const override { return height_; }
     glm::vec2 uiSize() const override {
@@ -441,6 +444,7 @@ private:
         glNamedBufferData(spriteVbo_, static_cast<GLsizeiptr>(spriteVerts_.size() * sizeof(Vertex)),
                           spriteVerts_.data(), GL_STREAM_DRAW);
         setWorldUniforms(glm::mat4(1.0f));
+        glPolygonMode(GL_FRONT_AND_BACK, wireframe_ ? GL_LINE : GL_FILL);
         glEnable(GL_DEPTH_TEST);
         glDepthFunc(GL_LESS);
         glDepthMask(GL_TRUE);
@@ -457,6 +461,7 @@ private:
     }
 
     void flushUI() {
+        glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
         lastText_ = ui_.texts();
         const auto& verts = ui_.vertices();
         if (!verts.empty()) {
@@ -521,6 +526,7 @@ private:
     SDL_Window* window_ = nullptr;
     SDL_GLContext context_ = nullptr;
     std::string version_, renderer_;
+    bool wireframe_ = false;
     GLuint testProgram_ = 0, blitProgram_ = 0, worldProgram_ = 0, uiProgram_ = 0, emptyVao_ = 0;
     GLuint uiUbo_ = 0, uiVbo_ = 0, uiVao_ = 0, spriteVbo_ = 0, spriteVao_ = 0, skyProgram_ = 0, skyUbo_ = 0;
     std::vector<SpriteItem> sprites_;

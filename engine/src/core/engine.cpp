@@ -7,6 +7,7 @@
 #include "devtools/script.h"
 #include "devtools/tools.h"
 #include "render/render_util.h"
+#include "ui/console_view.h"
 #include "ui/control_indicator.h"
 #include "ui/overlay.h"
 
@@ -167,6 +168,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
     EngineCVars cv = registerEngineCVars();
     registerEngineCommands(e);
     const CommandLine cmdLine = parseCommandLine(argc, argv);
+    cvars().add("r_wireframe", "0", "draw the world as lines (debug)");
     cvars().add("script_active", cmdLine.scriptPath.empty() ? "0" : "1",
                 "1 when started with --script (games skip their title menu)", CVAR_READONLY);
     int exitCode = 0;
@@ -280,11 +282,16 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
             if (event.type == SDL_EVENT_QUIT) {
                 e.quit = true;
             } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && !in.mouseCaptured() &&
-                       !ImGui::GetIO().WantCaptureMouse && app.wantsMouseCapture()) {
+                       !ImGui::GetIO().WantCaptureMouse && app.wantsMouseCapture() && !consoleView().open()) {
                 in.setMouseCaptured(true); // click into the game to look around
             } else if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
-                if (event.key.key == SDLK_ESCAPE) {
-                    if (app.onEscape()) {
+                if (event.key.key == SDLK_GRAVE) {
+                    consoleView().toggle();
+                    if (consoleView().open()) in.setMouseCaptured(false);
+                } else if (event.key.key == SDLK_ESCAPE) {
+                    if (consoleView().open()) {
+                        consoleView().close();
+                    } else if (app.onEscape()) {
                         // the game took it (menu)
                     } else if (in.mouseCaptured()) {
                         in.setMouseCaptured(false); // first Esc frees the mouse
@@ -365,6 +372,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         const int uiScale = cv.uiScale->asInt() > 0 ? cv.uiScale->asInt()
                                                     : std::max(1, static_cast<int>(std::lround(targetH / 200.0)));
         e.renderer->beginFrame(targetW, targetH, uiScale);
+        e.renderer->setWireframe(cvars().find("r_wireframe")->asBool());
         FrameContext frame{e.gameTime, dt, *e.renderer};
         app.onRender(frame);
 
@@ -375,6 +383,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
             drawDebugOverlay(e);
         }
         drawControlIndicator(e); // always visible, even with the overlay hidden
+        consoleView().draw(static_cast<float>(realDt));
         ImGui::Render();
         e.renderer->endFrame(ImGui::GetDrawData(), cv.integerScale->asBool());
 
