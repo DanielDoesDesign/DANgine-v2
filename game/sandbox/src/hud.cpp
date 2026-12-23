@@ -60,8 +60,8 @@ void Hud::observe(const Player& p, double time) {
 }
 
 void Hud::draw(dangine::Renderer& r, const Player& p, double time) {
-    const float w = static_cast<float>(r.targetWidth());
-    const float h = static_cast<float>(r.targetHeight());
+    const float w = std::floor(r.uiSize().x);
+    const float h = std::floor(r.uiSize().y);
 
     // Crosshair: a small plus, 1 px lines.
     const float cx = std::floor(w / 2), cy = std::floor(h / 2);

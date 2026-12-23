@@ -136,7 +136,7 @@ def main():
     call("player_jump")
     time.sleep(1.8)
 
-    for lines, label in ((100, "chunky"), (400, "crisp"), (200, "default")):
+    for lines, label in ((200, "chunky"), (720, "crisp"), (400, "default")):
         say(f"Resolution: {lines} lines ({label})")
         call("cvar_set", {"name": "r_height", "value": str(lines)})
         yaw = state()["yaw_deg"]
