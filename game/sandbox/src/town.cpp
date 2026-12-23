@@ -2,6 +2,7 @@
 
 #include "hud.h"
 #include "player.h"
+#include "quests.h"
 #include "weapons.h"
 
 #include <algorithm>
@@ -88,6 +89,7 @@ std::string interact(GameContext& ctx) {
         ctx.hud->message("You drink. The water tastes of iron.");
         return "already healthy";
     }
+    if (it->action == "talk" && ctx.questBook) return talkTo(ctx, *ctx.questBook, focus);
     if (it->action == "shop" && ctx.registry.get<Shop>(focus)) {
         ctx.openShop = focus;
         ctx.hud->message(ctx.registry.get<Shop>(focus)->greeting);

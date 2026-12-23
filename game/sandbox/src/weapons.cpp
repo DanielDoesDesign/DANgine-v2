@@ -2,6 +2,7 @@
 
 #include "hud.h"
 #include "player.h"
+#include "progression.h"
 
 #include <algorithm>
 #include <array>
@@ -42,7 +43,7 @@ void fireArrow(GameContext& ctx, const WeaponDef& w) {
     ctx.registry.add<SpriteVisual>(e, {.texture = ctx.assets.texture(*ctx.renderer, "assets/textures/arrow.png"),
                                        .size = {0.45f, 0.45f}, .lift = -0.22f});
     ctx.registry.add<LitTint>(e, {dangine::sampleGridLight(*ctx.map, ctx.lighting, start)});
-    ctx.registry.add<Projectile>(e, {.velocity = cam.forward() * w.arrowSpeed, .damage = w.damage,
+    ctx.registry.add<Projectile>(e, {.velocity = cam.forward() * w.arrowSpeed, .damage = w.damage * playerDamageScale(ctx),
                                      .knockback = w.knockback, .owner = ctx.playerEntity});
 }
 
@@ -116,7 +117,7 @@ Entity playerAttack(GameContext& ctx) {
     }
     std::sort(inReach.begin(), inReach.end());
     if (inReach.size() > static_cast<std::size_t>(w.targets)) inReach.resize(static_cast<std::size_t>(w.targets));
-    for (const auto& [d, e] : inReach) hurtEntity(ctx, e, w.damage, eye, w.knockback);
+    for (const auto& [d, e] : inReach) hurtEntity(ctx, e, w.damage * playerDamageScale(ctx), eye, w.knockback);
     return inReach.front().second;
 }
 

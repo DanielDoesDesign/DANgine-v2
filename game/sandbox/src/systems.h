@@ -23,7 +23,8 @@ void bodySystem(GameContext& ctx, float dt);
 void combatSystem(GameContext& ctx, float dt);
 
 // Walking into a Portal requests travel (applied by the game between updates).
-void portalSystem(GameContext& ctx);
+// Sealed portals refuse until their flag is set.
+void portalSystem(GameContext& ctx, float dt);
 
 // Sprites and models.
 void renderSystem(GameContext& ctx, dangine::Renderer& r, double time);

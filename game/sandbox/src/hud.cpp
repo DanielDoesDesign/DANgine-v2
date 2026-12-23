@@ -75,6 +75,15 @@ void Hud::draw(dangine::Renderer& r, const Player& p, double time, float hp, boo
         r.drawRect(x, y, 4, 3, hp > static_cast<float>(i) * 10.0f ? hpColor : glm::vec4(0.2f, 0.2f, 0.2f, 0.8f));
     }
 
+    // Level and XP bar, top left under the title.
+    if (level_ > 0) {
+        const std::string lv = std::format("LV {}", level_);
+        shadowText(r, 4, 14, lv, kStatusColor);
+        const float bx = 6 + dangine::textWidth(lv), bw = 40;
+        r.drawRect(bx, 18, bw, 3, {0.2f, 0.2f, 0.2f, 0.8f});
+        r.drawRect(bx, 18, std::floor(bw * levelProgress_), 3, {0.95f, 0.8f, 0.35f, 1.0f});
+    }
+
     // Loadout under the health bar: weapon, then arrows / potions / gems.
     if (!weapon_.empty()) shadowText(r, w - dangine::textWidth(weapon_) - 4, 21, weapon_, kStatusColor);
     if (!items_.empty()) shadowText(r, w - dangine::textWidth(items_) - 4, 31, items_, kDim);

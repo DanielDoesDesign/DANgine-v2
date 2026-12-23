@@ -1,0 +1,49 @@
+{
+  "name": "Spire of Vaelmoor",
+  "danger": 5,
+  "tileSize": 2.0,
+  "wallHeight": 3.0,
+  "textures": {
+    "wall": "assets/textures/brick.png",
+    "floor": "assets/textures/flagstone.png",
+    "ceiling": "assets/textures/flagstone.png"
+  },
+  "fog": {
+    "color": [
+      0.03,
+      0.03,
+      0.05
+    ],
+    "start": 3.0,
+    "end": 24.0
+  },
+  "ambient": [
+    0.32,
+    0.32,
+    0.4
+  ],
+  "generate": {
+    "seed": 53,
+    "width": 40,
+    "height": 29,
+    "rooms": 11
+  },
+  "populate": {
+    "monsters": [
+      "wraith",
+      "skeleton"
+    ],
+    "count": 6,
+    "gems": 8,
+    "potion": true,
+    "boss": {
+      "type": "wraith",
+      "title": "The Pale Regent"
+    }
+  },
+  "clears": "cleared:spire",
+  "exit": {
+    "level": "overworld",
+    "spawn": "spire_door"
+  }
+}

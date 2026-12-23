@@ -125,7 +125,8 @@ void levelMonsters(GameContext& ctx) {
         if (Attacker* a = ctx.registry.get<Attacker>(e)) a->damage *= 1.0f + kDamagePerLevel * up;
         if (Body* b = ctx.registry.get<Body>(e)) b->settings.walkSpeed *= 1.0f + kSpeedPerLevel * up;
         if (Brain* br = ctx.registry.get<Brain>(e)) br->sightRange += up;
-        if (Loot* l = ctx.registry.get<Loot>(e)) l->count = std::max(l->count, level); // richer pickings
+        if (Loot* l = ctx.registry.get<Loot>(e)) l->count = std::max(l->count, 1 + level / 2); // richer pickings, but not a fortune
+        if (Bounty* b = ctx.registry.get<Bounty>(e)) b->xp = b->xp * (level + 1) / 2; // x1, x1.5, x2, ...
     }
 }
 
@@ -133,11 +134,21 @@ void regionSystem(GameContext& ctx, float dt) {
     if (ctx.biomes.empty() || !ctx.player) return;
     const glm::vec3 pos = ctx.player->body().position;
     const int region = ctx.biomes.at({pos.x, pos.z});
-    if (region != ctx.region && region >= 0) {
+    // Hysteresis: a new region counts once you are ~2.5 m past the border, so walking along it
+    // doesn't flicker the banner.
+    bool changed = region != ctx.region && region >= 0;
+    if (changed && ctx.region >= 0 && ctx.region < static_cast<int>(ctx.biomes.biomes.size())) {
+        const glm::vec2 xz(pos.x, pos.z);
+        const float dOld = glm::length(xz - ctx.biomes.biomes[static_cast<std::size_t>(ctx.region)].centre);
+        const float dNew = glm::length(xz - ctx.biomes.biomes[static_cast<std::size_t>(region)].centre);
+        changed = dOld - dNew > 5.0f;
+    }
+    if (changed) {
         const Biome& b = ctx.biomes.biomes[static_cast<std::size_t>(region)];
         const bool first = ctx.region < 0;
         ctx.region = region;
         ctx.hud->banner(b.name, std::format("Danger {}", roman(b.danger)));
+        ctx.hud->setTitle(b.name);
         if (!first) ctx.hud->message(std::format("You enter {}.", b.name));
     }
     // Fog and horizon drift toward the blend of the regions around the player.

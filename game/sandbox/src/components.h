@@ -127,6 +127,8 @@ struct Brain {
     State state = State::Wander;
     float sightRange = 9.0f;
     float attackRange = 1.1f;
+    glm::vec3 home{0.0f}; // where it spawned: it wanders near here
+    float leash = 14.0f;  // chases end this far (x1.6) from home: monsters keep to their region
     float thinkTimer = 0.0f;
     std::vector<glm::vec3> path;
     std::size_t waypoint = 0;
@@ -151,6 +153,17 @@ struct Loot {
     int count = 1;
 };
 
+// The player's progression (see progression.h).
+struct Experience {
+    int level = 1;
+    int xp = 0;
+};
+
+// XP the player earns for killing this (scaled by its Level when placed).
+struct Bounty {
+    int xp = 10;
+};
+
 // Monster level (1..5): set from the danger where it spawns; stats are scaled once.
 struct Level {
     int value = 1;
@@ -168,6 +181,25 @@ struct Portal {
     dangine::AABB trigger;
     std::string message; // logged on the way through
     std::optional<glm::vec3> approach; // a point outside the doorway; the walk grid is kept open to it
+};
+
+// A person to talk to (E): quests in assets/quests.json name their giver by `id`.
+struct Npc {
+    std::string id;
+    std::string name; // shown before their lines
+};
+
+// A Portal that stays shut until the world flag is set (dungeons open in order).
+struct Sealed {
+    std::string flag;
+    std::string message; // said when the player tries the door
+    float cooldown = 0.0f;
+};
+
+// A dungeon's master: when it dies the world flag is set (completing quests, opening doors).
+struct Boss {
+    std::string flag;
+    std::string title; // "Grubmaw, the Crypt Slime"
 };
 
 // Marks the player's entity (mirrors the Player object: transform, health, inventory).

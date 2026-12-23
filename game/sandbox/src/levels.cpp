@@ -1,6 +1,7 @@
 #include "levels.h"
 
 #include "biomes.h"
+#include "dungeons.h"
 
 #include "player.h"
 #include "prefabs.h"
@@ -55,6 +56,7 @@ void clearLevel(GameContext& ctx) {
     ctx.terrain.reset();
     ctx.lighting = {};
     ctx.openShop = kNoEntity;
+    ctx.errand.target = kNoEntity; // entities are gone; an enter errand notices the level change
     ctx.biomes = {};
     ctx.region = -1;
     ctx.danger = 1;
@@ -130,6 +132,7 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
     }
     ctx.terrain = std::move(hf);
     const Heightfield& ground = *ctx.terrain;
+    const float snowLine = t.value("snowLine", 1e9f);
     ctx.collision->setTerrain(&ground);
 
     // Walk grid for path-finding: open everywhere except the border (solids marked after spawning).
@@ -146,21 +149,25 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
         }
     }
     map.ambient = vec3Of(j.value("ambient", json()), glm::vec3(0.5f));
-    for (const json& e : j.value("entities", json::array())) {
-        map.entities.push_back({e["type"].get<std::string>(), {e["pos"][0].get<float>(), 0.0f, e["pos"][1].get<float>()},
-                                e.value("yaw", 0.0f)});
-    }
 
     // Start point.
     const glm::vec2 start(j["start"][0].get<float>(), j["start"][1].get<float>());
     map.spawn = {start.x, ground.heightAt(start.x, start.y), start.y};
     ctx.spawns["start"] = {map.spawn, j.value("startYaw", 0.0f)};
 
-    // Props: placed entities, then scattered ones (deterministic), avoiding plots, the path and each other.
-    spawnMapEntities(ctx);
+    // Props: placed entities (with their options), then scattered ones (deterministic), avoiding
+    // plots, the path and each other.
+    for (const json& e : j.value("entities", json::array())) {
+        const glm::vec2 p(e["pos"][0].get<float>(), e["pos"][1].get<float>());
+        const Entity spawned = spawnPrefab(ctx, e["type"].get<std::string>(), {p.x, ground.heightAt(p.x, p.y), p.y},
+                                           e.value("yaw", 0.0f));
+        if (spawned == kNoEntity) log::warn("sandbox: unknown entity type '{}'", e["type"].get<std::string>());
+        else applyEntityParams(ctx, spawned, e);
+    }
     std::vector<glm::vec2> taken;
     for (const json& f : j.value("flatten", json::array())) taken.emplace_back(f["pos"][0].get<float>(), f["pos"][1].get<float>());
     const std::size_t plots = taken.size(); // the first `plots` entries are building plots (keep clear)
+    std::vector<glm::vec2> monsterSpots;
     std::mt19937 rng(ts.seed * 7919u);
     const float margin = std::max(6.0f, wallInset + 3.0f), size = ground.width();
     for (const json& sc : j.value("scatter", json::array())) {
@@ -181,22 +188,33 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
             near = {sc["near"][0].get<float>(), sc["near"][1].get<float>()};
             range = glm::vec2(sc.value("radius", 20.0f));
         }
+        // Monsters keep their own spacing list: props must not crowd them out of a biome.
+        bool monster = false;
+        if (const Entity probe = spawnPrefab(ctx, type, glm::vec3(0.0f)); probe != kNoEntity) {
+            monster = ctx.registry.has<Brain>(probe);
+            ctx.registry.destroy(probe);
+        }
+        std::vector<glm::vec2>& mine = monster ? monsterSpots : taken;
         std::uniform_real_distribution<float> ux(near.x - range.x, near.x + range.x), uz(near.y - range.y, near.y + range.y);
-        for (int placed = 0, tries = 0; placed < count && tries < count * 40; ++tries) {
-            const glm::vec2 p(std::clamp(ux(rng), margin, size - margin), std::clamp(uz(rng), margin, size - margin));
+        int placed = 0;
+        for (int tries = 0; placed < count && tries < count * 60; ++tries) {
+            const glm::vec2 p(ux(rng), uz(rng));
+            if (p.x < margin || p.y < margin || p.x > size - margin || p.y > size - margin) continue; // re-roll, never clamp
             if (distanceToPaths(paths, p) < 3.5f) continue;
             if (biome >= 0 && ctx.biomes.at(p) != biome) continue;
+            const float h = ground.heightAt(p.x, p.y);
+            const float slope = std::max(std::abs(ground.heightAt(p.x + 1.0f, p.y) - h), std::abs(ground.heightAt(p.x, p.y + 1.0f) - h));
+            if (slope > 0.8f || h > snowLine - 2.0f) continue; // cliffs and peaks stay bare
             bool ok = true;
-            for (std::size_t k = 0; k < taken.size() && ok; ++k) {
-                const float need = k < plots ? clearance : spacing;
-                ok = glm::length(p - taken[k]) >= need;
-            }
+            for (std::size_t k = 0; k < plots && ok; ++k) ok = glm::length(p - taken[k]) >= clearance;
+            for (std::size_t k = monster ? 0 : plots; k < mine.size() && ok; ++k) ok = glm::length(p - mine[k]) >= spacing;
             if (!ok) continue;
-            taken.push_back(p);
+            mine.push_back(p);
             const float yaw = std::uniform_real_distribution<float>(0.0f, 360.0f)(rng);
-            spawnPrefab(ctx, type, {p.x, ground.heightAt(p.x, p.y), p.y}, yaw);
+            spawnPrefab(ctx, type, {p.x, h, p.y}, yaw);
             ++placed;
         }
+        if (placed < count) log::warn("sandbox: scatter {}: placed {}/{}", type, placed, count);
     }
     levelMonsters(ctx); // their level is the danger where they stand
 
@@ -239,7 +257,6 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
 
     const glm::vec3 pathColor = vec3Of(t.value("pathColor", json()), glm::vec3(0.62f, 0.5f, 0.36f));
     const glm::vec3 grassTint = vec3Of(t.value("grassTint", json()), glm::vec3(1.0f));
-    const float snowLine = t.value("snowLine", 1e9f);
     const MeshData mesh = buildHeightfieldMesh(ground, t.value("uvScale", 4.0f), [&](const glm::vec3& p, const glm::vec3& n) {
         glm::vec3 turf = grassTint;
         if (!ctx.biomes.empty()) { // each region's turf, blended across borders
@@ -305,6 +322,8 @@ bool loadLevel(GameContext& ctx, const std::string& name, const std::string& spa
     Health health;
     Inventory inventory;
     Armory armory;
+    Experience experience;
+    if (const Experience* x = ctx.registry.get<Experience>(ctx.playerEntity)) experience = *x;
     if (const Armory* a = ctx.registry.get<Armory>(ctx.playerEntity)) armory = *a;
     armory.cooldown = 0.0f;
     if (const Health* h = ctx.registry.get<Health>(ctx.playerEntity)) health = *h;
@@ -313,7 +332,9 @@ bool loadLevel(GameContext& ctx, const std::string& name, const std::string& spa
 
     ctx.danger = j.value("danger", 1);
     try {
-        ok = j.contains("terrain") ? loadOutdoors(ctx, j) : loadDungeon(ctx, file);
+        if (j.contains("generate")) j = buildGeneratedDungeon(j);
+        ok = j.contains("terrain") ? loadOutdoors(ctx, j) : loadDungeon(ctx, j.contains("generate") ? j.dump() : file);
+        if (ok) finishDungeon(ctx, j);
     } catch (const json::exception& e) {
         log::error("sandbox: level '{}': {}", name, e.what());
         ok = false;
@@ -335,6 +356,7 @@ bool loadLevel(GameContext& ctx, const std::string& name, const std::string& spa
     ctx.registry.add<Health>(ctx.playerEntity, health);
     ctx.registry.add<Inventory>(ctx.playerEntity, inventory);
     ctx.registry.add<Armory>(ctx.playerEntity, armory);
+    ctx.registry.add<Experience>(ctx.playerEntity, experience);
     ctx.registry.add<PlayerTag>(ctx.playerEntity);
     log::info("sandbox: level '{}' ({}): {} entities, {} colliders", name, ctx.levelTitle, ctx.registry.entities().size(),
               ctx.collision->boxes().size());

@@ -39,7 +39,9 @@ void write(Level level, std::string_view message) {
     std::string line = std::format("[{:9.3f}] {} {}", t, levelName(level), message);
 
     std::lock_guard lock(s.mutex);
-    std::fprintf(level >= Level::Warn ? stderr : stdout, "%s\n", line.c_str());
+    std::FILE* out = level >= Level::Warn ? stderr : stdout;
+    std::fprintf(out, "%s\n", line.c_str());
+    std::fflush(out); // a crash must not swallow the lines that lead up to it
     s.lines.push_back(std::move(line));
     if (s.lines.size() > kMaxLines) {
         s.lines.pop_front();

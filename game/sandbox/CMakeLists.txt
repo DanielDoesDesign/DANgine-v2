@@ -4,10 +4,14 @@ find_package(nlohmann_json CONFIG REQUIRED)
 add_executable(sandbox
     src/assets.cpp
     src/biomes.cpp
+    src/dungeons.cpp
+    src/errands.cpp
     src/hud.cpp
     src/levels.cpp
     src/main.cpp
     src/prefabs.cpp
+    src/quests.cpp
+    src/progression.cpp
     src/player.cpp
     src/sandbox_tools.cpp
     src/systems.cpp

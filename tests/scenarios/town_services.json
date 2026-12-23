@@ -5,14 +5,14 @@
     {"exec": "respawn"},
     {"exec": "hurt 60"},
     {"expect": "sb_hp", "eq": 40},
-    {"tool": "player_teleport", "args": {"x": 48, "z": 106.2}},
+    {"tool": "player_teleport", "args": {"x": 40, "z": 114.2}},
     {"tool": "player_look", "args": {"yaw": 180, "pitch": -10}},
     {"step": 2},
     {"exec": "use"},
     {"expect": "sb_hp", "eq": 100},
 
     {"exec": "give gem 5"},
-    {"tool": "player_teleport", "args": {"x": 58.6, "z": 100}},
+    {"tool": "player_teleport", "args": {"x": 50.6, "z": 108}},
     {"tool": "player_look", "args": {"yaw": -90, "pitch": -5}},
     {"step": 2},
     {"exec": "use"},
@@ -26,7 +26,7 @@
     {"exec": "buy 7"},
     {"expect": "sb_weapons", "eq": 2},
     {"note": "walking away ends the conversation"},
-    {"tool": "player_teleport", "args": {"x": 50, "z": 107}},
+    {"tool": "player_teleport", "args": {"x": 42, "z": 115}},
     {"step": 2},
     {"expect": "sb_shop", "eq": 0}
   ]

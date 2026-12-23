@@ -169,6 +169,19 @@ def grass():
     return px
 
 
+def ground():
+    """32x32 tiling neutral ground: grey speckle, pebbles and tufts. Colour comes from the
+    biome tints, so snow, rock, mud and grass all read true."""
+    rng = random.Random(23)
+    greys = [(118, 116, 110, 255), (138, 136, 130, 255), (156, 154, 148, 255), (176, 174, 168, 255)]
+    px = [pick(greys, 0.3 + rng.random() * 0.5) for _ in range(SIZE * SIZE)]
+    for _ in range(30):  # tufts and pebbles
+        x, y = rng.randrange(SIZE), rng.randrange(SIZE)
+        for k in range(rng.randrange(1, 3)):
+            px[((y - k) % SIZE) * SIZE + x] = greys[0] if k == 0 else greys[3]
+    return px
+
+
 def tree():
     """32x64 pine: layered triangular boughs on a short trunk, transparent around it."""
     rng = random.Random(31)
@@ -428,6 +441,60 @@ def frames(gen, count, w, h):
     return cv.outline()
 
 
+def person(cloak, skin=(196, 160, 130), beard=None, hood=True, hat=None, staff=None, glow=None):
+    """32x64 robed townsfolk, 2 frames (breathing) side by side: 64x64."""
+    def draw(cv, ox, f):
+        rise = f
+        for y in range(20 + rise, 63):                            # robe widening to the ground
+            half = 6 + (y - 20) * 0.2
+            for x in range(32):
+                dx = x - 15.5
+                if abs(dx) <= half:
+                    cv.set(ox + x, y, pick(cloak, 0.65 - dx / (half * 3) - (y - 20) / 140))
+        ellipse(cv, ox + 16, 15 + rise, 4.5, 5, lambda dx, dy: pick([shade_rgb(skin, 0.7), skin], 0.8 - dx * 0.4))  # face
+        cv.set(ox + 14, 14 + rise, (30, 24, 20)); cv.set(ox + 17, 14 + rise, (30, 24, 20))
+        if glow:
+            cv.set(ox + 14, 14 + rise, glow); cv.set(ox + 17, 14 + rise, glow)
+        if hood:
+            for y in range(7 + rise, 22 + rise):
+                for x in range(32):
+                    dx, dy = (x - 15.5) / 7.5, (y - 15 - rise) / 8
+                    if dx * dx + dy * dy <= 1 and not (abs(x - 15.5) < 4.5 and 10 + rise < y < 21 + rise):
+                        cv.set(ox + x, y, pick(cloak, 0.75 - dx * 0.3))
+        if hat:                                                     # pointed hat with a brim
+            cv.poly([(ox + 9, 10 + rise), (ox + 23, 10 + rise), (ox + 18, -1 + rise), (ox + 15, 1 + rise)], lambda x, y: hat)
+            cv.rect(ox + 6, 10 + rise, ox + 25, 11 + rise, shade_rgb(hat, 0.8))
+        if beard:
+            cv.poly([(ox + 12, 18 + rise), (ox + 20, 18 + rise), (ox + 16, 30 + rise)], lambda x, y: beard)
+        if staff:
+            cv.line(ox + 26, 62, ox + 26, 8 + rise, staff, 2)
+            cv.rect(ox + 25, 6 + rise, ox + 28, 9 + rise, (120, 200, 255) if glow else staff)
+    return frames(draw, 2, 32, 64)
+
+
+def shade_rgb(c, k):
+    return tuple(max(0, min(255, int(v * k))) for v in c)
+
+
+def elder():
+    return person([(70, 70, 82), (110, 110, 124), (150, 150, 164)], beard=(226, 226, 220), hood=False,
+                  staff=(104, 76, 48))
+
+
+def hermit():
+    return person([(52, 60, 36), (78, 88, 52), (104, 112, 70)], skin=(176, 140, 110), beard=(130, 120, 100),
+                  staff=(84, 62, 40))
+
+
+def witch():
+    return person([(36, 30, 44), (58, 46, 70), (80, 64, 96)], skin=(150, 170, 130), hood=False, hat=(40, 32, 52))
+
+
+def ghost():
+    return person([(90, 120, 140), (130, 170, 190), (180, 214, 230)], skin=(200, 226, 236), beard=(210, 236, 246),
+                  hood=False, glow=(160, 255, 255))
+
+
 # Monsters (front-facing: they come at you), 2-frame strips.
 def wolf():
     fur = [(52, 52, 58), (84, 84, 92), (118, 116, 122), (150, 148, 150)]
@@ -544,11 +611,13 @@ def main():
     for name, gen in (("sword", sword), ("dagger", dagger), ("axe", axe), ("hammer", hammer), ("bow", bow),
                       ("arrow", arrow), ("quiver", quiver), ("potion", potion), ("merchant", merchant),
                       ("wolf", wolf), ("skeleton", skeleton), ("wraith", wraith), ("dead_tree", dead_tree),
-                      ("reeds", reeds), ("grave", grave), ("pillar", pillar)):
+                      ("reeds", reeds), ("grave", grave), ("pillar", pillar), ("elder", elder), ("hermit", hermit),
+                      ("witch", witch), ("ghost", ghost)):
         pixels, w, h = gen()
         write_png(out / f"{name}.png", pixels, w, h)
         print("wrote", out / f"{name}.png")
     write_png(out / "grass.png", grass(), SIZE, SIZE)
+    write_png(out / "ground.png", ground(), SIZE, SIZE)
     for name, gen in (("tree", tree), ("rock", rock), ("stairs_up", stairs_up)):
         pixels, w, h = gen()
         write_png(out / f"{name}.png", pixels, w, h)

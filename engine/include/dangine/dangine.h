@@ -11,6 +11,7 @@
 #include <dangine/camera.h>
 #include <dangine/collision.h>
 #include <dangine/grid_map.h>
+#include <dangine/dungeon_gen.h>
 #include <dangine/heightfield.h>
 #include <dangine/input.h>
 #include <dangine/model.h>

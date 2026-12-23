@@ -4,9 +4,12 @@
 // files loaded by levels.cpp.
 #include "game_context.h"
 #include "hud.h"
+#include "errands.h"
 #include "levels.h"
 #include "player.h"
 #include "prefabs.h"
+#include "progression.h"
+#include "quests.h"
 #include "sandbox_tools.h"
 #include "systems.h"
 #include "town.h"
@@ -31,6 +34,9 @@ public:
         ctx_.renderer = &renderer;
         ctx_.hud = &hud_;
         ctx_.player = &player_;
+        if (!loadQuests(quests_, "assets/quests.json")) dangine::log::warn("sandbox: no quests loaded");
+        ctx_.questBook = &quests_;
+        dangine::log::info("sandbox: {} quests", quests_.quests.size());
         if (!ctx_.assets.load(renderer)) {
             log::error("sandbox: asset load failed");
             return true; // test pattern makes the problem visible
@@ -56,6 +62,23 @@ public:
             return a ? static_cast<double>(a->owned.size()) : 0.0;
         }, "weapons carried (fists count)");
         watch("sb_shop", [this] { return ctx_.openShop ? 1.0 : 0.0; }, "1 while talking to a merchant");
+        watch("sb_errand", [this] { return ctx_.errand.active ? 1.0 : 0.0; }, "1 while the bot runs an errand");
+        watch("sb_quests", [this] { return static_cast<double>(questsDone(ctx_, quests_)); }, "quests completed");
+        watch("sb_bosses", [this] {
+            int n = 0;
+            for (const char* f : {"cleared:crypt", "cleared:hollow", "cleared:temple", "cleared:barrow", "cleared:spire"}) {
+                n += ctx_.flags.contains(f) ? 1 : 0;
+            }
+            return static_cast<double>(n);
+        }, "dungeon masters slain");
+        watch("sb_plevel", [this] {
+            const Experience* x = ctx_.registry.get<Experience>(ctx_.playerEntity);
+            return x ? static_cast<double>(x->level) : 0.0;
+        }, "player level (1..5)");
+        watch("sb_xp", [this] {
+            const Experience* x = ctx_.registry.get<Experience>(ctx_.playerEntity);
+            return x ? static_cast<double>(x->xp) : 0.0;
+        }, "player experience");
         watch("sb_danger", [this] {
             const Transform* t = ctx_.registry.get<Transform>(ctx_.playerEntity);
             return t ? static_cast<double>(dangerAt(ctx_, t->position)) : 0.0;
@@ -81,13 +104,14 @@ public:
         playerSyncSystem(ctx_);
         brainSystem(ctx_, dt);
         bodySystem(ctx_, dt);
+        errandSystem(ctx_, dt);
         armorySystem(ctx_, dt);
         projectileSystem(ctx_, dt);
         combatSystem(ctx_, dt);
         pickupSystem(ctx_);
         townSystem(ctx_);
         updateLoadout();
-        portalSystem(ctx_);
+        portalSystem(ctx_, dt);
         regionSystem(ctx_, dt);
         hud_.observe(player_, time_);
         if (ctx_.travel) {
@@ -152,6 +176,7 @@ private:
         std::string name(w.name);
         for (char& c : name) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
         hud_.setLoadout(name, items);
+        if (const Experience* x = ctx_.registry.get<Experience>(ctx_.playerEntity)) hud_.setLevel(x->level, levelProgress(*x));
     }
 
     bool enter(const std::string& level, const std::string& spawn) {
@@ -170,6 +195,8 @@ private:
                          ctx_.registry.remove<Health>(ctx_.playerEntity); // a fresh start, not a level change:
                          ctx_.registry.remove<Inventory>(ctx_.playerEntity); // nothing carries over
                          ctx_.registry.remove<Armory>(ctx_.playerEntity);
+                         ctx_.registry.remove<Experience>(ctx_.playerEntity);
+                         ctx_.flags.clear(); // quests, cleared dungeons: the world forgets
                          enter(ctx_.level, "start");
                          out += "ok\n";
                      });
@@ -234,6 +261,36 @@ private:
         c.addCommand("buy", "buy <n>: buy offer n (1-based) from the open shop", [this](const Console::Args& a, std::string& out) {
             out += a.size() > 1 && buy(ctx_, std::stoi(a[1]) - 1) ? "bought\n" : "not bought\n";
         });
+        c.addCommand("xp", "xp <n>: grant experience (levels up at 100, 260, 480, 760)",
+                     [this](const Console::Args& a, std::string& out) {
+                         if (a.size() > 1) giveXp(ctx_, std::stoi(a[1]), "granted");
+                         const Experience* x = ctx_.registry.get<Experience>(ctx_.playerEntity);
+                         out += x ? std::format("level {} xp {}", x->level, x->xp) : std::string("no player");
+                         out += "\n";
+                     });
+        c.addCommand("errand", "errand hunt <boss|nearest|kind> | visit <npc> | enter <level> | stop: let the bot do it",
+                     [this](const Console::Args& a, std::string& out) {
+                         if (a.size() == 2 && a[1] == "stop") {
+                             stopErrand(ctx_, "stopped");
+                             out += "stopped\n";
+                             return;
+                         }
+                         if (a.size() < 3) {
+                             out += std::format("{} {} {}: {}\n", ctx_.errand.active ? "active" : "idle", ctx_.errand.kind,
+                                                ctx_.errand.what, ctx_.errand.result);
+                             return;
+                         }
+                         std::string error;
+                         out += startErrand(ctx_, a[1], a[2], error) ? "started\n" : error + "\n";
+                     });
+        c.addCommand("flag", "flag [name]: list world flags, or set one (e.g. cleared:crypt)",
+                     [this](const Console::Args& a, std::string& out) {
+                         if (a.size() > 1) ctx_.flags.insert(a[1]);
+                         for (const std::string& f : ctx_.flags) out += f + "\n";
+                     });
+        c.addCommand("quests", "show the quest journal", [this](const Console::Args&, std::string& out) {
+            out += questJournal(ctx_, quests_);
+        });
         c.addCommand("hurt", "hurt <hp>: take damage (testing the well and potions)",
                      [this](const Console::Args& a, std::string& out) {
                          Health* h = ctx_.registry.get<Health>(ctx_.playerEntity);
@@ -271,6 +328,7 @@ private:
     Player player_;
     Hud hud_;
     GameContext ctx_;
+    QuestBook quests_;
     double time_ = 0.0;
     dangine::CVar* showHud_ = nullptr;
     dangine::CVar* testPattern_ = nullptr;

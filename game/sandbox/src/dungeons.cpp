@@ -1,0 +1,151 @@
+#include "dungeons.h"
+
+#include <dangine/dungeon_gen.h>
+#include <nlohmann/json.hpp>
+
+#include <algorithm>
+#include <cmath>
+
+using dangine::Entity;
+using nlohmann::json;
+
+namespace {
+
+constexpr float kBossHp = 4.0f, kBossDamage = 1.4f, kBossSize = 1.6f;
+constexpr int kBossBounty = 3;
+
+struct Pick { // deterministic tile picker inside rooms (same seed, same furniture)
+    std::uint32_t s;
+    int below(int n) {
+        s = s * 1664525u + 1013904223u;
+        return static_cast<int>((s >> 8) % static_cast<std::uint32_t>(std::max(n, 1)));
+    }
+};
+
+json tile(glm::ivec2 t) { return json::array({t.x, t.y}); }
+
+} // namespace
+
+json buildGeneratedDungeon(const json& level) {
+    json out = level;
+    const json& g = level.at("generate");
+    dangine::DungeonGenSettings s;
+    s.seed = g.value("seed", 1u);
+    s.width = g.value("width", 36);
+    s.height = g.value("height", 28);
+    s.rooms = g.value("rooms", 8);
+    s.minRoom = g.value("minRoom", 3);
+    s.maxRoom = g.value("maxRoom", 6);
+    s.loops = g.value("loops", 2);
+    const dangine::DungeonLayout d = dangine::generateDungeon(s);
+
+    std::vector<std::string> rows = d.rows;
+    const dangine::DungeonRoom& start = d.rooms[static_cast<std::size_t>(d.startRoom)];
+    const dangine::DungeonRoom& end = d.rooms[static_cast<std::size_t>(d.endRoom)];
+    rows[static_cast<std::size_t>(start.centre().y)][static_cast<std::size_t>(start.centre().x)] = 'S';
+    out["grid"] = rows;
+
+    const json& p = level.value("populate", json::object());
+    json entities = json::array();
+    Pick pick{s.seed * 31u + 7u};
+    std::vector<glm::ivec2> used{start.centre(), end.centre()};
+    const auto freeTile = [&](const dangine::DungeonRoom& r) {
+        for (int tries = 0; tries < 30; ++tries) {
+            const glm::ivec2 t = r.min + glm::ivec2(pick.below(r.size.x), pick.below(r.size.y));
+            if (std::find(used.begin(), used.end(), t) == used.end()) {
+                used.push_back(t);
+                return t;
+            }
+        }
+        return r.centre();
+    };
+
+    used.push_back(start.min);
+    entities.push_back({{"type", "exit"}, {"tile", tile(start.min)}}); // stairs back up, beside the arrival
+    for (const dangine::DungeonRoom& r : d.rooms) { // two torches per room, opposite corners
+        for (glm::ivec2 t : {glm::ivec2(r.min.x + r.size.x - 1, r.min.y), glm::ivec2(r.min.x, r.min.y + r.size.y - 1)}) {
+            if (std::find(used.begin(), used.end(), t) != used.end()) continue;
+            used.push_back(t);
+            entities.push_back({{"type", "torch"}, {"tile", tile(t)}});
+        }
+    }
+    // Monsters in every room but the first (and the boss's).
+    std::vector<std::string> kinds = p.value("monsters", std::vector<std::string>{"slime"});
+    const int monsters = p.value("count", 6);
+    std::vector<int> rooms;
+    for (int i = 0; i < static_cast<int>(d.rooms.size()); ++i) {
+        if (i != d.startRoom && i != d.endRoom) rooms.push_back(i);
+    }
+    if (rooms.empty()) rooms.push_back(d.endRoom);
+    for (int m = 0; m < monsters; ++m) {
+        const dangine::DungeonRoom& r = d.rooms[static_cast<std::size_t>(rooms[static_cast<std::size_t>(m) % rooms.size()])];
+        entities.push_back({{"type", kinds[static_cast<std::size_t>(m) % kinds.size()]}, {"tile", tile(freeTile(r))}});
+    }
+    for (int i = 0; i < p.value("gems", 4); ++i) {
+        entities.push_back({{"type", "gem"}, {"tile", tile(freeTile(d.rooms[static_cast<std::size_t>(pick.below(static_cast<int>(d.rooms.size())))]))}});
+    }
+    if (p.value("potion", true)) {
+        entities.push_back({{"type", "potion"}, {"tile", tile(freeTile(d.rooms[static_cast<std::size_t>(rooms[rooms.size() / 2])]))}});
+    }
+    if (p.contains("boss")) entities.push_back({{"type", p["boss"].value("type", "slime")}, {"tile", tile(end.centre())}});
+    out["entities"] = entities;
+    out["bossTile"] = tile(end.centre());
+    return out;
+}
+
+void makeBoss(GameContext& ctx, Entity e, const std::string& flag, const std::string& title) {
+    auto& reg = ctx.registry;
+    reg.add<Boss>(e, {flag, title});
+    if (Health* h = reg.get<Health>(e)) h->max = h->hp = h->max * kBossHp;
+    if (Attacker* a = reg.get<Attacker>(e)) {
+        a->damage *= kBossDamage;
+        a->range *= 1.3f;
+    }
+    if (Transform* t = reg.get<Transform>(e)) t->scale *= kBossSize;
+    if (SpriteVisual* s = reg.get<SpriteVisual>(e)) s->size *= kBossSize;
+    if (Body* b = reg.get<Body>(e)) {
+        b->settings.halfWidth *= 1.4f;
+        b->settings.height *= kBossSize;
+    }
+    if (Bounty* b = reg.get<Bounty>(e)) b->xp *= kBossBounty;
+    if (Loot* l = reg.get<Loot>(e)) l->count += 5;
+    if (Name* n = reg.get<Name>(e)) n->kind = title;
+    const Tint* old = reg.get<Tint>(e);
+    reg.add<Tint>(e, {(old ? old->color : glm::vec3(1.0f)) * glm::vec3(1.25f, 0.85f, 0.85f)}); // a sickly red cast
+}
+
+void finishDungeon(GameContext& ctx, const json& level) {
+    if (const json& exit = level.value("exit", json()); exit.is_object()) {
+        ctx.registry.each<Portal>([&](Entity, Portal& p) {
+            p.level = exit.value("level", p.level);
+            p.spawn = exit.value("spawn", p.spawn);
+        });
+    }
+    const json& boss = level.value("populate", json::object()).value("boss", json());
+    if (!boss.is_object() || !level.contains("bossTile")) return;
+    const glm::vec3 at = dangine::gridTileCenter(*ctx.map, {level["bossTile"][0].get<int>(), level["bossTile"][1].get<int>()});
+    Entity found = dangine::kNoEntity;
+    ctx.registry.each<Brain, Transform>([&](Entity e, Brain&, Transform& t) {
+        if (std::hypot(t.position.x - at.x, t.position.z - at.z) < 0.5f) found = e;
+    });
+    if (found == dangine::kNoEntity) return;
+    if (ctx.flags.contains(level.value("clears", ""))) { // already slain: the hall stands empty
+        ctx.registry.destroy(found);
+        return;
+    }
+    makeBoss(ctx, found, level.value("clears", ""), boss.value("title", "The Master"));
+}
+
+void applyEntityParams(GameContext& ctx, Entity e, const json& params) {
+    if (Portal* p = ctx.registry.get<Portal>(e)) {
+        p->level = params.value("to", p->level);
+        if (auto it = ctx.spawns.find("_door"); it != ctx.spawns.end()) { // the entrance's arrival point
+            ctx.spawns[params.value("door", std::string("crypt_door"))] = it->second;
+            ctx.spawns.erase(it);
+        }
+        if (params.contains("requires")) {
+            ctx.registry.add<Sealed>(e, {params["requires"].get<std::string>(),
+                                         params.value("sealed", std::string("The way is barred."))});
+        }
+    }
+}

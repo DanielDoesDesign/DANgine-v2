@@ -1,0 +1,48 @@
+{
+  "name": "The Old Crypt",
+  "danger": 1,
+  "tileSize": 2.0,
+  "wallHeight": 3.0,
+  "textures": {
+    "wall": "assets/textures/brick.png",
+    "floor": "assets/textures/flagstone.png",
+    "ceiling": "assets/textures/planks.png"
+  },
+  "fog": {
+    "color": [
+      0.03,
+      0.02,
+      0.03
+    ],
+    "start": 3.0,
+    "end": 24.0
+  },
+  "ambient": [
+    0.38,
+    0.36,
+    0.42
+  ],
+  "generate": {
+    "seed": 11,
+    "width": 32,
+    "height": 25,
+    "rooms": 7
+  },
+  "populate": {
+    "monsters": [
+      "slime"
+    ],
+    "count": 6,
+    "gems": 4,
+    "potion": true,
+    "boss": {
+      "type": "slime",
+      "title": "Grubmaw, the Crypt Slime"
+    }
+  },
+  "clears": "cleared:crypt",
+  "exit": {
+    "level": "overworld",
+    "spawn": "crypt_door"
+  }
+}

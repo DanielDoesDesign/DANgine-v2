@@ -4,6 +4,7 @@
 #include "hud.h"
 #include "player.h"
 #include "prefabs.h"
+#include "progression.h"
 #include "town.h"
 
 #include <glm/gtc/matrix_transform.hpp>
@@ -117,7 +118,8 @@ void brainSystem(GameContext& ctx, float dt) {
 
         // Senses: can it see the player?
         const float dist = target ? horizontal(pos, target->position) : 1e9f;
-        const bool sees = target && !ctx.player->noclip() && dist < brain.sightRange &&
+        const bool leashed = horizontal(pos, brain.home) > brain.leash * 1.6f; // too far from home: go back
+        const bool sees = target && !ctx.player->noclip() && !leashed && dist < brain.sightRange &&
                           dangine::gridLineOfSight(*ctx.map, pos + glm::vec3(0, 0.4f, 0),
                                                    target->position + glm::vec3(0, 1.0f, 0));
         const Attacker* attacker = reg.get<Attacker>(e);
@@ -136,9 +138,10 @@ void brainSystem(GameContext& ctx, float dt) {
             brain.state = Brain::State::Wander;
             brain.thinkTimer -= dt;
             if (brain.path.empty() && brain.thinkTimer <= 0.0f) {
-                // Pick a random open tile within 3 tiles and walk there.
+                // Pick a random open tile within 3 tiles (of home, once it has strayed) and walk there.
                 const glm::ivec2 from = dangine::gridTileAt(*ctx.map, pos);
-                const glm::ivec2 to = from + glm::ivec2(static_cast<int>(nextRandom(brain.rng) % 7) - 3,
+                const bool strayed = horizontal(pos, brain.home) > brain.leash * 0.5f;
+                const glm::ivec2 to = (strayed ? dangine::gridTileAt(*ctx.map, brain.home) : from) + glm::ivec2(static_cast<int>(nextRandom(brain.rng) % 7) - 3,
                                                         static_cast<int>(nextRandom(brain.rng) % 7) - 3);
                 for (glm::ivec2 tile : dangine::findGridPath(*ctx.map, from, to)) {
                     brain.path.push_back(dangine::gridTileCenter(*ctx.map, tile));
@@ -223,6 +226,11 @@ void combatSystem(GameContext& ctx, float dt) {
             return;
         }
         ctx.hud->message(std::format("The {} bursts!", reg.get<Name>(e)->kind));
+        if (const Bounty* b = reg.get<Bounty>(e)) giveXp(ctx, b->xp, reg.get<Name>(e)->kind);
+        if (const Boss* boss = reg.get<Boss>(e)) {
+            ctx.flags.insert(boss->flag);
+            ctx.hud->banner(boss->title, "Vanquished");
+        }
         if (const Loot* loot = reg.get<Loot>(e)) {
             const std::string prefab = loot->prefab;
             const int count = loot->count;
@@ -239,15 +247,21 @@ void combatSystem(GameContext& ctx, float dt) {
     });
 }
 
-void portalSystem(GameContext& ctx) {
+void portalSystem(GameContext& ctx, float dt) {
     const Transform* pt = ctx.registry.get<Transform>(ctx.playerEntity);
     if (!pt || ctx.travel || ctx.player->noclip()) return;
     const glm::vec3 feet = pt->position + glm::vec3(0.0f, 0.1f, 0.0f);
-    ctx.registry.each<Portal>([&](Entity, Portal& p) {
+    ctx.registry.each<Sealed>([&](Entity, Sealed& s) { s.cooldown = std::max(0.0f, s.cooldown - dt); });
+    ctx.registry.each<Portal>([&](Entity e, Portal& p) {
         if (ctx.travel) return;
         const auto& b = p.trigger;
         if (feet.x > b.min.x && feet.x < b.max.x && feet.y > b.min.y && feet.y < b.max.y && feet.z > b.min.z &&
             feet.z < b.max.z) {
+            if (Sealed* seal = ctx.registry.get<Sealed>(e); seal && !ctx.flags.contains(seal->flag)) {
+                if (seal->cooldown <= 0.0f) ctx.hud->message(seal->message);
+                seal->cooldown = 4.0f;
+                return;
+            }
             ctx.travel = Travel{p.level, p.spawn, p.message};
         }
     });

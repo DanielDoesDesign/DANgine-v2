@@ -27,6 +27,12 @@ cheapest way to see where the player is). Watches: `pl_x/y/z`, `pl_vx/vy/vz`, `p
 `pl_ground`, `pl_yaw`, `pl_pitch`, `pl_noclip`, `pl_goal_active`, `pl_goal_arrived`, `pl_goal_dist`,
 `pl_flying`, `sb_gems`, `sb_hp`, `sb_enemies`, `sb_outdoors`, `sb_arrows`, `sb_weapons`, `sb_shop`. Console: `give <item> [n]` (gem, arrows, potion, weapon:<id>), `weapon <slot|id>`, `use` (E), `buy <n>`, `drink` (Q), `hurt <hp>`, `spawn <prefab> [distance]`, `respawn` (restarts the level, fresh HP and inventory), `level [name] [spawn]` (travel to `assets/maps/<name>.json`, keeping HP and inventory; scenarios start with `level test_room`).
 
+Progression (M10-M12): watches `sb_plevel`, `sb_xp`, `sb_level_max`, `sb_quests` (completed), `sb_bosses`
+(dungeon masters slain), `sb_errand` (1 while the bot works), `sb_danger`, `sb_region`. Console: `xp <n>`,
+`flag [name]` (list or set a world flag such as `quest:crypt:accepted`), `quests` (journal), and
+`errand hunt <boss|nearest|all|kind> | visit <npc> | enter <level> | stop`. The errand bot walks, fights
+and talks with real game rules; `playthrough.json` uses it to prove level 1 to 5.
+
 Camera work for demos runs **in-game, per frame** — never drive the camera by sending many MCP calls
 (HTTP timing is uneven and stutters): `player_look` takes `duration` (eased turn) and `track` (follow a
 point); `player_teleport` takes `duration`/`ease` (glide); `player_orbit` circles a point;
