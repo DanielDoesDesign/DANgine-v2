@@ -55,7 +55,7 @@ void drawDebugOverlay(EngineState& e) {
         e.paused = true;
         ++e.stepFrames;
     }
-    ImGui::TextDisabled("Click: mouse look  F1 overlay  F2 take control  Esc free mouse/quit");
+    ImGui::TextDisabled("Click: mouse look  F1 overlay  F2 take control  F11 fullscreen  Esc free mouse/quit");
     ImGui::End();
 }
 

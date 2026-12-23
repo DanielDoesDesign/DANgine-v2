@@ -33,6 +33,7 @@ struct EngineCVars {
     CVar* height;
     CVar* vsync;
     CVar* integerScale;
+    CVar* fullscreen;
     CVar* overlay;
     CVar* mcpEnable;
     CVar* mcpPort;
@@ -46,6 +47,7 @@ EngineCVars registerEngineCVars() {
         r.add("r_height", "200", "internal (low-res) render height"),
         r.add("r_vsync", "1", "wait for vertical sync"),
         r.add("r_integer_scale", "1", "upscale by whole numbers only (crisp pixels)"),
+        r.add("r_fullscreen", "0", "borderless fullscreen on the current display (F11 / Alt+Enter)"),
         r.add("dev_overlay", "1", "show the developer overlay (F1)"),
         r.add("mcp_enable", "1", "run the MCP dev server", CVAR_LATCHED),
         r.add("mcp_port", "7777", "MCP dev server port on 127.0.0.1", CVAR_LATCHED),
@@ -115,7 +117,9 @@ CommandLine parseCommandLine(int argc, char** argv) {
     auto& deferred = cl.deferredCvars;
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
-        if (arg == "--no-mcp") {
+        if (arg == "--fullscreen") {
+            cvars().set("r_fullscreen", "1");
+        } else if (arg == "--no-mcp") {
             cvars().set("mcp_enable", "0");
         } else if (arg == "--script" && i + 1 < argc) {
             cl.scriptPath = argv[++i];
@@ -183,6 +187,13 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
     InputImpl& in = inputImpl();
     in.attach(e.window);
     std::uint64_t vsyncMod = cv.vsync->modificationCount;
+    const auto applyFullscreen = [&] {
+        if (!SDL_SetWindowFullscreen(e.window, cv.fullscreen->asBool())) {
+            log::warn("fullscreen change failed: {}", SDL_GetError());
+        }
+    };
+    if (cv.fullscreen->asBool()) applyFullscreen();
+    std::uint64_t fullscreenMod = cv.fullscreen->modificationCount;
 
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
@@ -266,6 +277,9 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
                     }
                 } else if (event.key.key == SDLK_F1) {
                     cvars().set("dev_overlay", cv.overlay->asBool() ? "0" : "1");
+                } else if (event.key.key == SDLK_F11 ||
+                           (event.key.key == SDLK_RETURN && (event.key.mod & SDL_KMOD_ALT))) {
+                    cvars().set("r_fullscreen", cv.fullscreen->asBool() ? "0" : "1");
                 } else if (event.key.key == SDLK_F2) {
                     notifyControlChange(e, static_cast<int>(control::release(e.control, e.realTime,
                                                                              "taken back by user (F2)")));
@@ -281,6 +295,10 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         scripts.update(e); // may pause the game and schedule fixed steps
         notifyControlChange(e, static_cast<int>(control::update(e.control, e.realTime,
                                                                  cv.controlTimeout->asFloat())));
+        if (cv.fullscreen->modificationCount != fullscreenMod) {
+            fullscreenMod = cv.fullscreen->modificationCount;
+            applyFullscreen();
+        }
         if (cv.vsync->modificationCount != vsyncMod) {
             vsyncMod = cv.vsync->modificationCount;
             e.renderer->setVsync(cv.vsync->asBool());
