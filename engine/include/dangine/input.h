@@ -34,6 +34,9 @@ public:
     // captured or outside the picture. `pointerClicked`: left button went down this frame.
     virtual glm::vec2 pointer() const = 0;
     virtual bool pointerClicked() const = 0;
+    // A mouse button held over the free cursor (0 left, 1 right, 2 middle); false while captured
+    // (then the buttons are keys: Key::MouseLeft...).
+    virtual bool pointerDown(int button) const = 0;
     // A key (or mouse button) that went down this frame, for "press a key" prompts.
     virtual std::optional<Key> anyPressed() const = 0;
 };

@@ -7,6 +7,11 @@
 // Tools (keys 1-6 while flying, or the panel): Select (click an entity; arrows nudge, R rotates,
 // Delete, Ctrl+D duplicates), Place (click to drop the chosen prefab; wheel picks), Wall / Floor
 // (click to paint grid tiles in dungeons), Raise / Lower (outdoor terrain). Ctrl+Z / Ctrl+Y undo.
+//
+// Views: V switches between the one 3D view and four panels (top, front and side wireframe plus
+// 3D). With the cursor free (Esc), clicks act where the cursor points in any panel, the right
+// button held looks around, dragging the selection in a flat panel moves it (the arrows on it in
+// the 3D panel move it along one axis), and the wheel zooms the flat panels.
 #include "game_context.h"
 
 #include <dangine/dangine.h>
@@ -26,6 +31,16 @@ public:
     // Starts editing the current level (false, with a reason in `why`, if it cannot be edited).
     bool begin(std::string& why);
     void end();
+
+    // A viewport of the frame and its camera (low-res target pixels, origin top-left).
+    struct Panel {
+        const char* name;
+        int x, y, w, h;
+        dangine::Camera camera;
+    };
+    std::vector<Panel> panels(int targetW, int targetH) const;
+    bool quad() const { return quad_; }
+    void setQuad(bool on) { quad_ = on; }
 
     void update(const dangine::Input& in, float dt);
     void draw(dangine::Renderer& r) const; // selection marker, tool and hints (UI pixels)
@@ -61,6 +76,11 @@ public:
     int pickEntity(const glm::vec3& origin, const glm::vec3& dir) const; // document index, -1 none
 
 private:
+    void act(const glm::vec3& origin, const glm::vec3& dir, const Panel* flat, glm::vec3 flatPoint); // the tool, at a ray
+    void cursor(const dangine::Input& in); // free-cursor clicks, drags and zoom
+    glm::vec3 focus() const;               // what the flat panels centre on
+    void moveTo(glm::vec2 xz);             // dragging: one undo step per drag
+    void setPos(glm::vec2 xz);             // the selection's document position, and on screen
     void edit();   // record the document before a change (undo) and mark the rebuild
     void reload(); // rebuild the level from the document, keeping the camera
     dangine::Entity entityFor(int index) const;
@@ -83,4 +103,14 @@ private:
     float brush_ = 4.0f;       // terrain brush radius
     std::string status_;       // last message, shown in the corner
     char saveName_[64] = {};
+    bool quad_ = false;
+    float zoom_ = 24.0f;        // metres the flat panels show top to bottom
+    mutable glm::vec2 uiToTarget_{1.0f}; // from the last draw: UI pixels -> target pixels
+    mutable glm::ivec2 target_{0};
+    bool looking_ = false;      // the right button captured the mouse to look around
+    // A drag in progress: the panel, and where the cursor and the selection started.
+    int dragPanel_ = -1;
+    int dragAxis_ = -1;         // 3D panel arrows: 0 = X, 1 = Z
+    glm::vec2 dragFrom_{0.0f}, dragStartPos_{0.0f};
+    bool dragRecorded_ = false;
 };

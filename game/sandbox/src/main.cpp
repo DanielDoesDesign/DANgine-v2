@@ -147,7 +147,7 @@ public:
         }
         return true;
     }
-    bool wantsMouseCapture() const override { return !menu_.isOpen(); }
+    bool wantsMouseCapture() const override { return !menu_.isOpen() && !editor_.active(); } // the editor captures itself
     void onImGui() override {
         if (!menu_.isOpen()) editor_.imgui();
     }
@@ -220,18 +220,20 @@ public:
         }
         const LevelView& view = ctx_.view;
         r.clear({view.clearColor, 1.0f});
-        r.setCamera(player_.camera());
-        if (view.sky) {
-            dangine::SkySettings sky = *view.sky;
-            sky.time = static_cast<float>(time_);
-            r.drawSky(sky);
-        }
-        dangine::FogSettings fog = view.fog;
-        if (!haze_->asBool()) fog.density = fog.scatter = 0.0f;
-        r.setFog(fog);
         r.setLightLevels(std::max(lightBands_->asInt(), 0));
-        for (const LevelView::Static& s : view.statics) r.drawMesh(s.mesh, s.texture, glm::mat4(1.0f));
-        renderSystem(ctx_, r, time_);
+        if (editor_.active()) { // one view or four panels; the flat ones in wireframe
+            const bool wire = dangine::cvars().find("r_wireframe")->asBool();
+            for (const Editor::Panel& p : editor_.panels(r.targetWidth(), r.targetHeight())) {
+                r.setViewport(p.x, p.y, p.w, p.h);
+                r.clearViewport(p.camera.ortho ? glm::vec4(0.06f, 0.06f, 0.08f, 1.0f) : glm::vec4(view.clearColor, 1.0f));
+                r.setWireframe(p.camera.ortho || wire);
+                drawWorld(r, p.camera);
+            }
+            r.resetViewport();
+            r.setWireframe(wire);
+        } else {
+            drawWorld(r, player_.camera());
+        }
         if (!menu_.isOpen() && !editor_.active()) drawViewModel(ctx_, r, time_);
         if (menu_.isOpen()) {
             menu_.draw(r, time_);
@@ -245,6 +247,21 @@ public:
 
 private:
     static constexpr const char* kSettingsFile = "settings.json";
+
+    void drawWorld(dangine::Renderer& r, const dangine::Camera& camera) {
+        const LevelView& view = ctx_.view;
+        r.setCamera(camera);
+        if (view.sky) {
+            dangine::SkySettings sky = *view.sky;
+            sky.time = static_cast<float>(time_);
+            r.drawSky(sky);
+        }
+        dangine::FogSettings fog = view.fog;
+        if (!haze_->asBool()) fog.density = fog.scatter = 0.0f;
+        r.setFog(fog);
+        for (const LevelView::Static& s : view.statics) r.drawMesh(s.mesh, s.texture, glm::mat4(1.0f));
+        renderSystem(ctx_, r, time_);
+    }
 
     static std::string onOff(bool on) { return on ? "ON" : "OFF"; }
     static void toggle(const char* cvar) {

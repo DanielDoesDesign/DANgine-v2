@@ -51,6 +51,12 @@ void InputImpl::afterUpdate() {
     injectedMouse_ = glm::vec2(0.0f);
 }
 
+bool InputImpl::pointerDown(int button) const {
+    static constexpr std::uint32_t kMasks[] = {SDL_BUTTON_LMASK, SDL_BUTTON_RMASK, SDL_BUTTON_MMASK};
+    if (captured_ || button < 0 || button > 2) return false;
+    return (SDL_GetMouseState(nullptr, nullptr) & kMasks[button]) != 0;
+}
+
 std::optional<Key> InputImpl::anyPressed() const {
     for (std::size_t i = 0; i < kKeys; ++i) {
         if (current_[i] && !previous_[i]) return static_cast<Key>(i);
