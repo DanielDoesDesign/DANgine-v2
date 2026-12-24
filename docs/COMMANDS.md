@@ -42,6 +42,7 @@ The debug screen (Esc > Debug, or F3) and these commands: `god`, `noclip`, `infa
 | `doc_commands` | doc_commands [file]: write every command and setting to a Markdown file |
 | `drink` | drink a healing potion (Q) |
 | `echo` | print the arguments |
+| `edit` | edit [on|off|tool <name>|select <i>|nudge <dx> <dz>|rotate <deg>|delete|dup|place <prefab> <x> <z> [yaw]|paint wall|floor <col> <row>|sculpt <x> <z> <h>|block <x> <y> <z> [yaw]|selblock <i>|raise <dy>|undo|redo|save [name]|aim]: the level editor |
 | `errand` | errand hunt <boss|nearest|kind> | visit <npc> | enter <level> | stop: let the bot do it |
 | `flag` | flag [name]: list world flags, or set one (e.g. cleared:crypt) |
 | `freeze` | toggle frozen monsters (they stand still and do not attack) |
@@ -92,6 +93,7 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `bind_use` | `E` | key: Use / talk |
 | `con_font_size` | `20` | console text size in pixels |
 | `dev_overlay` | `1` | show the developer overlay (F1) |
+| `ed_level` | `test_room` | dangine-editor: the level it opens |
 | `mcp_control_timeout` | `30` | seconds without MCP activity before control returns to you (0 = never) |
 | `mcp_enable` | `1` | run the MCP dev server (takes effect on restart) |
 | `mcp_port` | `7777` | MCP dev server port on 127.0.0.1 (takes effect on restart) |
