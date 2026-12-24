@@ -11,11 +11,11 @@ layout(location = 0) out vec4 oColor;
 
 layout(binding = 0) uniform sampler2D uTex;
 
-layout(std140, binding = 2) uniform WorldFS {
+layout(std140, binding = 2) uniform WorldFS { // per camera / fog change
     vec4 uFogColor;  // rgb
     vec4 uFogParams; // x = start, y = end, z = light levels (0 = smooth)
-    vec4 uTint;      // per draw: light/colour for dynamic objects
 };
+layout(location = 1) uniform vec4 uTint; // per draw: light/colour for dynamic objects
 
 layout(std140, binding = 5) uniform Volume {
     vec4 uCamera;  // xyz, w = time

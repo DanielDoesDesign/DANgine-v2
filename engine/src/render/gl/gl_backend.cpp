@@ -615,14 +615,17 @@ private:
     void applyViewport() { glViewport(vp_.x, drawH_ - vp_.y - vp_.height, vp_.width, vp_.height); }
 
     void setWorldUniforms(const glm::mat4& model, const glm::vec4& tint = glm::vec4(1.0f)) {
-        const WorldVertexUniforms vs{cameraProjection(camera_, viewAspect()) * camera_.view(), model};
+        // Per-camera blocks are rewritten only when they change: rewriting a buffer the GPU may
+        // still read is a copy or a stall on some drivers (Mesa over D3D12: ~55 us a draw).
+        const WorldVertexUniforms vs{cameraProjection(camera_, viewAspect()) * camera_.view()};
         // Orthographic views get no fog: it measures distance from the eye (see Camera::ortho).
         const float fogStart = camera_.ortho ? 1e9f : fog_.start, fogEnd = camera_.ortho ? 2e9f : fog_.end;
         const WorldFragmentUniforms fs{{fog_.color.r, fog_.color.g, fog_.color.b, 1.0f},
-                                       {fogStart, fogEnd, static_cast<float>(lightLevels_), 0.0f},
-                                       {tint.r, tint.g, tint.b, tint.a}};
-        glNamedBufferSubData(worldVsUbo_, 0, sizeof(vs), &vs);
-        glNamedBufferSubData(worldFsUbo_, 0, sizeof(fs), &fs);
+                                       {fogStart, fogEnd, static_cast<float>(lightLevels_), 0.0f}};
+        if (std::memcmp(&vs, &lastVs_, sizeof(vs)) != 0) lastVs_ = vs, glNamedBufferSubData(worldVsUbo_, 0, sizeof(vs), &vs);
+        if (std::memcmp(&fs, &lastFs_, sizeof(fs)) != 0) lastFs_ = fs, glNamedBufferSubData(worldFsUbo_, 0, sizeof(fs), &fs);
+        glProgramUniformMatrix4fv(worldProgram_, 0, 1, GL_FALSE, &model[0][0]);
+        glProgramUniform4f(worldProgram_, 1, tint.r, tint.g, tint.b, tint.a);
         if (volumeDirty_) {
             volumeDirty_ = false;
             VolumeUniforms v{};
@@ -747,6 +750,8 @@ private:
     int uiScale_ = 1;
     std::vector<UITextItem> lastText_;
     GLuint paramsUbo_ = 0, worldVsUbo_ = 0, worldFsUbo_ = 0, volumeUbo_ = 0;
+    WorldVertexUniforms lastVs_{glm::mat4(0.0f)}; // what the blocks hold
+    WorldFragmentUniforms lastFs_{};
     std::vector<ScatterLight> scatterLights_;
     bool volumeDirty_ = true;
     float anisotropy_ = 1.0f, maxAnisotropy_ = 1.0f, lodBias_ = 0.0f;

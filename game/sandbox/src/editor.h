@@ -58,6 +58,12 @@ public:
     void setStudio(bool on) { studio_ = on; }
     void setThumbnails(const class Thumbnails* thumbs) { thumbs_ = thumbs; } // the Place palette's pictures
     dangine::ScreenRect sceneArea() const; // where the 3D view goes (empty: the whole window)
+    float paintMs() const { return lastPaintMs_; } // Blend2D drawing last frame
+    int paints() const { return lastPaints_; }
+    // The studio's 3D view has the keyboard (clicked into): WASD flies. Always in game.
+    bool cameraKeys() const { return !studio_ || focus3D_; }
+    bool animate() const { return animate_; } // View > Animations: off freezes item spin, flames, sky
+    void restore() { reload(); }              // rebuild from the document (after playing)
     bool showsFrame() const { return active_ && studio_; } // the frame is shown in the 3D window, not blitted
     // Requests from the menus, taken by the game: open a level, play from the camera.
     std::string takeOpenLevel() { return std::exchange(openLevel_, std::string()); }
@@ -117,7 +123,7 @@ private:
             std::uint64_t revision = 0;
             int selected = -1;
             bool blockSel = false;
-            glm::vec3 camRest{0.0f}, cam{0.0f};
+            glm::vec3 camRest{0.0f}, camFwd{0.0f};
             bool operator==(const Stamp&) const = default;
         } last;
     };
@@ -201,9 +207,14 @@ private:
     std::uint64_t revision_ = 1;  // counts changes to the document (the ortho views redraw)
     std::uint64_t reloads_ = 1, geometryFor_ = 0;
     std::vector<CadSegment> geometry_; // walls and terrain as lines, for the level as last built
-    glm::vec3 camLast_{0.0f}, camRest_{0.0f};
+    glm::vec3 camLast_{0.0f}, camRest_{0.0f}, camRestFwd_{0.0f, 0.0f, -1.0f};
     float camStill_ = 0.0f;
     bool camRestValid_ = false;
+    bool focus3D_ = false;  // the 3D view was clicked into (keys fly the camera)
+    bool hover3D_ = false;  // the cursor is over the 3D view this frame
+    bool animate_ = true;
+    float paintMs_ = 0.0f, lastPaintMs_ = 0.0f;
+    int paints_ = 0, lastPaints_ = 0;
     bool looking_ = false;      // the right button captured the mouse to look around
     OrthoView views_[3] = {
         {"Top", {1, 0, 0}, {0, 0, 1}},

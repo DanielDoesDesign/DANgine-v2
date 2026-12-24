@@ -24,8 +24,8 @@ void Editor::trackCamera(float dt) {
     if (glm::length(p - camLast_) > 0.002f) {
         camStill_ = 0.0f;
     } else if ((camStill_ += dt) > 0.2f) { // at rest: the ortho views' crosshair goes here
-        const glm::vec3 rounded = glm::round(p * 100.0f) / 100.0f;
-        camRest_ = rounded;
+        camRest_ = glm::round(p * 100.0f) / 100.0f;
+        camRestFwd_ = glm::round(ctx_.player->camera().forward() * 20.0f) / 20.0f;
         camRestValid_ = true;
     }
     camLast_ = p;
@@ -144,8 +144,8 @@ void Editor::paintOrtho(OrthoView& v, int w, int h, float k) {
                 c.fillUtf8Text(BLPoint(r.x + 5 * k, r.y - 5 * k), font, label.c_str(), SIZE_MAX, rgba(90, 220, 230, 200));
             }
         }
-        const dangine::Camera& cam = ctx_.player->camera();
-        const BLPoint a = px(cam.position), f = px(cam.position + cam.forward() * 1.5f);
+        // (at rest: the views redraw when the camera stops, not while it flies)
+        const BLPoint a = px(camRest_), f = px(camRest_ + camRestFwd_ * 1.5f);
         c.strokeCircle(a.x, a.y, 4.0 * k, rgba(255, 255, 255, 210));
         c.strokeLine(a.x, a.y, f.x, f.y, rgba(255, 255, 255, 210));
     }

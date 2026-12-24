@@ -17,6 +17,7 @@
 
 #include <glm/gtc/matrix_transform.hpp>
 #include <format>
+#include <chrono>
 #include <fstream>
 #include <functional>
 
@@ -653,8 +654,12 @@ void Editor::view3D(ImVec2 min, ImVec2 size, bool hovered, ImDrawList* dl) {
     }
     const float k = io.DisplayFramebufferScale.x > 0.0f ? io.DisplayFramebufferScale.x : 1.0f;
     const int W = std::max(1, static_cast<int>(size.x * k)), H = std::max(1, static_cast<int>(size.y * k));
-    const OverlayStamp stamp{W, H, p.camera.position, p.camera.yaw, p.camera.pitch, revision_, selected_, blockSel_, hover, aiming, tool_ == Tool::Select};
+    const bool empty = hover < 0 && !item() && !aiming; // nothing to draw: the camera may move freely
+    const OverlayStamp stamp{W, H, empty ? glm::vec3(0.0f) : p.camera.position, empty ? 0.0f : p.camera.yaw, empty ? 0.0f : p.camera.pitch,
+                             revision_, selected_, blockSel_, hover, aiming, tool_ == Tool::Select};
+    const auto overlayStart = std::chrono::steady_clock::now();
     if (renderer_ && !(stamp == overlayLast_)) {
+        ++paints_;
         overlayLast_ = stamp;
         BLContext& c = overlay_.begin(W, H);
         c.clearAll();
@@ -696,6 +701,7 @@ void Editor::view3D(ImVec2 min, ImVec2 size, bool hovered, ImDrawList* dl) {
             c.strokeLine(m.x, m.y - 6 * k, m.x, m.y + 7 * k, BLRgba32(255, 255, 255, 200));
         }
         overlay_.end(*renderer_, true);
+        paintMs_ += std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - overlayStart).count();
     }
     if (const std::uintptr_t tex = renderer_ ? overlay_.texture(*renderer_) : 0) dl->AddImage(static_cast<ImTextureID>(tex), min, ImVec2(min.x + size.x, min.y + size.y));
     if (dragAxis_ >= 0) { // sliding the selection along an arrow, in its screen direction
@@ -723,7 +729,13 @@ void Editor::view3D(ImVec2 min, ImVec2 size, bool hovered, ImDrawList* dl) {
         act(o, d);
         return;
     }
+    hover3D_ = hovered;
     if (!hovered || aiming) return;
+    if (studio_ && !focus3D_ && (ImGui::IsMouseClicked(ImGuiMouseButton_Left) || ImGui::IsMouseClicked(ImGuiMouseButton_Right) ||
+                                 ImGui::IsMouseClicked(ImGuiMouseButton_Middle))) {
+        focus3D_ = true; // the first click only takes the keyboard (WASD flies)
+        if (!ImGui::IsMouseClicked(ImGuiMouseButton_Right)) return;
+    }
     if (ImGui::IsMouseClicked(ImGuiMouseButton_Right)) { // hold to look around (WASD flies)
         dangine::input().setMouseCaptured(true);
         looking_ = true;
@@ -788,9 +800,12 @@ void Editor::orthoView(OrthoView& v) {
     if (renderer_) { // the Blend2D drawing, redrawn when what it shows changes
         const float k = io.DisplayFramebufferScale.x > 0.0f ? io.DisplayFramebufferScale.x : 1.0f;
         const OrthoView::Stamp now{std::max(1, static_cast<int>(size.x * k)), std::max(1, static_cast<int>(size.y * k)), v.centre, v.scale,
-                                   revision_ + reloads_ * 1000003u, selected_, blockSel_, camRest_, glm::round(ctx_.player->camera().position * 50.0f)};
+                                   revision_ + reloads_ * 1000003u, selected_, blockSel_, camRest_, camRestFwd_};
         if (!(now == v.last)) {
+            const auto t0 = std::chrono::steady_clock::now();
             paintOrtho(v, now.w, now.h, k);
+            paintMs_ += std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - t0).count();
+            ++paints_;
             v.last = now;
         }
         if (const std::uintptr_t tex = v.canvas.texture(*renderer_)) dl->AddImage(static_cast<ImTextureID>(tex), min, max);
@@ -896,6 +911,12 @@ std::vector<std::pair<glm::vec3, glm::vec3>> Editor::blockEdges(const json& b) {
 void Editor::imgui() {
     if (!active_) return;
     hoverShown_ = std::exchange(hover_, std::string()); // last frame's, for the status bar
+    if (!hover3D_ && !looking_ && (ImGui::IsMouseClicked(ImGuiMouseButton_Left) || ImGui::IsMouseClicked(ImGuiMouseButton_Right) ||
+                                   ImGui::IsMouseClicked(ImGuiMouseButton_Middle))) {
+        focus3D_ = false; // clicked somewhere else: the keys belong to the panels again
+    }
+    hover3D_ = false;
+    lastPaintMs_ = std::exchange(paintMs_, 0.0f), lastPaints_ = std::exchange(paints_, 0);
     const ImGuiIO& io = ImGui::GetIO();
     if (!studio_) { // in game: the whole window is the 3D view; one small tool window
         const dangine::ScreenRect r = dangine::sceneRect();
@@ -967,6 +988,7 @@ void Editor::studioUi() {
             if (ImGui::MenuItem("Reset layout")) layoutBuilt_ = false;
             dangine::CVar* wire = dangine::cvars().find("r_wireframe");
             if (wire && ImGui::MenuItem("Wireframe 3D", nullptr, wire->asBool())) dangine::cvars().set("r_wireframe", wire->asBool() ? "0" : "1");
+            ImGui::MenuItem("Animations", nullptr, &animate_); // item spin, flames, flicker, sky
             ImGui::EndMenu();
         }
         if (ImGui::BeginMenu("Play")) {
@@ -985,6 +1007,10 @@ void Editor::studioUi() {
             ImGui::TextDisabled("%s", hoverShown_.empty() ? hoverText().c_str() : hoverShown_.c_str());
             ImGui::SameLine(330.0f);
             ImGui::TextUnformatted(status_.c_str());
+            ImGui::SameLine(io.DisplaySize.x - 300.0f);
+            ImGui::TextDisabled("%s", focus3D_ ? "3D: WASD fly, right drag look" : "click the 3D view to fly");
+            ImGui::SameLine(io.DisplaySize.x - 90.0f);
+            ImGui::Text("%.0f fps", io.Framerate);
             ImGui::EndMenuBar();
         }
     }
@@ -1034,6 +1060,7 @@ void Editor::studioUi() {
         if (frameTexture_ && size.x > 1.0f && size.y > 1.0f) {
             ImGui::Image(static_cast<ImTextureID>(frameTexture_), size, ImVec2(0, 1), ImVec2(1, 0));
             view3D(min, size, ImGui::IsItemHovered(), ImGui::GetWindowDrawList());
+            if (focus3D_) ImGui::GetWindowDrawList()->AddRect(min, ImVec2(min.x + size.x, min.y + size.y), IM_COL32(90, 160, 255, 200), 0.0f, 0, 2.0f);
         }
     }
     ImGui::End();

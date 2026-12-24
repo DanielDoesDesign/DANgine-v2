@@ -26,9 +26,8 @@ namespace dangine {
 glm::mat4 cameraProjection(const Camera& camera, float aspect);
 
 // Uniform blocks (std140 layouts, must match world.vert / world.frag).
-struct alignas(16) WorldVertexUniforms {
+struct alignas(16) WorldVertexUniforms { // per camera (the model matrix is a plain uniform, location 0)
     glm::mat4 viewProj;
-    glm::mat4 model;
 };
 struct alignas(16) SkyUniforms {
     float invViewProj[16];
@@ -38,8 +37,7 @@ struct alignas(16) SkyUniforms {
 struct alignas(16) WorldFragmentUniforms {
     float fogColor[4];  // rgb, unused
     float fogParams[4]; // start, end, lightLevels, unused
-    float tint[4];      // multiplies the lit colour (dynamic objects: light at their position)
-};
+};                      // (the per-draw tint is a plain uniform, location 1)
 
 // Per frame (binding 5): the camera, the haze and the lights it scatters.
 struct alignas(16) VolumeUniforms {

@@ -14,6 +14,7 @@ public:
 
     void spawn(const dangine::GridMap& map, const dangine::CollisionWorld& world);
     void update(float dt, dangine::Input& input, float mouseSensitivity);
+    void setMoveKeys(bool on) { moveKeys_ = on; } // off: WASD / jump / down are ignored (look still works)
 
     // Autopilot / scripted control (MCP tools)
     bool goTo(const glm::vec3& target, bool run, std::string& error); // path-follows on the grid
@@ -85,4 +86,5 @@ private:
     glm::vec3 track_{0.0f};
     bool tracking_ = false;
     glm::vec3 stuckCheckPos_{0.0f};
+    bool moveKeys_ = true;
 };

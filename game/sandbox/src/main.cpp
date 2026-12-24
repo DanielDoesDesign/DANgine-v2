@@ -123,6 +123,8 @@ public:
             for (const auto& st : ctx_.view.statics) seen.insert(st.texture);
             return static_cast<double>(seen.size());
         }, "distinct textures on the level's floor, walls and ceiling");
+        watch("ed_paint_ms", [this] { return static_cast<double>(editor_.paintMs()); }, "ms the editor spent drawing its Blend2D views last frame");
+        watch("ed_paints", [this] { return static_cast<double>(editor_.paints()); }, "Blend2D views redrawn last frame");
         watch("ed_active", [this] { return editor_.active() ? 1.0 : 0.0; }, "1 while the level editor is on");
         watch("ed_selected", [this] { return static_cast<double>(editor_.selected()); }, "editor: selected entity index (-1 none)");
         watch("ed_entities", [this] { return static_cast<double>(editor_.entityCount()); }, "editor: entities in the level document");
@@ -153,6 +155,10 @@ public:
 
     bool onEscape() override {
         if (!levelOk_) return false;
+        if (launcher_ && playing_ && !editor_.active() && !menu_.isOpen()) { // the editor exe: Esc ends the test play
+            backToEditor();
+            return true;
+        }
         if (menu_.isOpen()) {
             leaveSettings();
             apply(menu_.back());
@@ -204,15 +210,21 @@ public:
             time_ += dt;
             return;
         }
-        if (hit(in, Act::Edit) || editor_.takePlay()) toggleEdit();
+        if (hit(in, Act::Edit) || editor_.takePlay()) {
+            if (launcher_ && !editor_.active() && playing_) backToEditor();
+            else if (launcher_ && editor_.active()) startPlay();
+            else toggleEdit();
+        }
         if (const std::string level = editor_.takeOpenLevel(); !level.empty() && enter(level, "start")) {
             std::string why;
             if (!editor_.begin(why)) hud_.message("Cannot edit: " + why + ".");
         }
         if (editor_.active()) { // the game holds still; the camera flies
+            player_.setMoveKeys(editor_.cameraKeys());
             player_.update(dt, in, mouseSensitivity_->asFloat());
+            player_.setMoveKeys(true);
             editor_.update(in, dt);
-            time_ += dt;
+            if (editor_.animate()) time_ += dt;
             return;
         }
         if (hit(in, Act::Noclip)) player_.setNoclip(!player_.noclip());
@@ -378,6 +390,32 @@ private:
         for (char& c : name) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
         hud_.setLoadout(name, items);
         if (const Experience* x = ctx_.registry.get<Experience>(ctx_.playerEntity)) hud_.setLevel(x->level, levelProgress(*x));
+    }
+
+    // The editor exe's Play: the game runs from the camera; F4 or Esc comes back to the level as it
+    // was being edited (the camera where it was, the level rebuilt from the document: whatever play
+    // changed, picked up or killed is undone), also after play went through a door to another level.
+    void startPlay() {
+        playLevel_ = ctx_.level;
+        playFeet_ = player_.body().position;
+        playYaw_ = glm::degrees(player_.camera().yaw);
+        playPitch_ = glm::degrees(player_.camera().pitch);
+        editor_.end();
+        playing_ = true;
+        hud_.message("Playing. F4 or Esc: back to the editor.");
+    }
+    void backToEditor() {
+        playing_ = false;
+        if (ctx_.level != playLevel_ && !enter(playLevel_, "start")) return;
+        std::string why;
+        if (!editor_.begin(why)) {
+            hud_.message("Cannot edit: " + why + ".");
+            return;
+        }
+        player_.teleport(playFeet_);
+        player_.lookAngles(playYaw_, playPitch_);
+        editor_.restore();
+        dangine::input().setMouseCaptured(false);
     }
 
     void toggleEdit() {
@@ -662,6 +700,10 @@ private:
     GameContext ctx_;
     QuestBook quests_;
     double time_ = 0.0;
+    bool playing_ = false;     // the editor exe's Play is running
+    std::string playLevel_;    // the level being edited when Play started
+    glm::vec3 playFeet_{0.0f};
+    float playYaw_ = 0.0f, playPitch_ = 0.0f;
     dangine::CVar* showHud_ = nullptr;
     dangine::CVar* fov_ = nullptr;
     Editor editor_{ctx_};
