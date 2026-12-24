@@ -87,10 +87,10 @@ T Track<T>::sample(float time, const T& fallback) const {
     if (time >= keys.back().time) return keys.back().value;
     // The segment [i, i + 1] holding `time` (keys[i].time <= time < keys[i + 1].time).
     const auto next = std::upper_bound(keys.begin(), keys.end(), time,
-                                       [](float t, const Key<T>& k) { return t < k.time; });
+                                       [](float t, const Keyframe<T>& k) { return t < k.time; });
     const std::size_t i = static_cast<std::size_t>(next - keys.begin()) - 1;
-    const Key<T>& a = keys[i];
-    const Key<T>& b = keys[i + 1];
+    const Keyframe<T>& a = keys[i];
+    const Keyframe<T>& b = keys[i + 1];
     const float span = b.time - a.time;
     if (span <= 0.0f) return b.value;
     const float t = (time - a.time) / span;
