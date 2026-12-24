@@ -305,6 +305,8 @@ const std::map<std::string_view, Recipe>& recipes() {
         t[id] = [id](GameContext& ctx, Entity e) {
             const WeaponDef* def = findWeapon(id);
             addBbPickup(ctx, e, def && !def->model.empty() ? def->model : id, "weapon:" + std::string(id));
+            // With every slot full, walking over it does nothing: E swaps it for the weapon in hand.
+            ctx.registry.add<Interactable>(e, {"Take the " + (def ? def->name : std::string(id)), "take", 1.8f});
         };
     }
     // One prefab per row of enemies.csv and npcs.csv: their values are read at spawn.

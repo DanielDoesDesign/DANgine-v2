@@ -1,4 +1,5 @@
 #include "systems.h"
+#include "weapons.h"
 
 
 #include "hud.h"
@@ -103,6 +104,7 @@ void pickupSystem(GameContext& ctx) {
     reg.each<Pickup>([&](Entity, Pickup& p) { gemsLeft += p.item == "gem" ? p.count : 0; });
     reg.each<Pickup, Transform>([&](Entity e, Pickup& p, Transform& t) {
         if (horizontal(pt->position, t.position) >= p.radius || std::abs(pt->position.y - t.position.y) > 1.2f) return;
+        if (p.item.starts_with("weapon:") && armoryFull(ctx)) return; // hands full: E swaps (town.cpp "take")
         if (!giveItem(ctx, p.item, p.count)) return; // e.g. a weapon already carried: leave it lying
         if (p.item == "gem") {
             gemsLeft -= p.count;

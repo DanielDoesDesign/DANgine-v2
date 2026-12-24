@@ -14,7 +14,7 @@ const std::vector<BindingDef>& bindingDefs() {
         {Act::Down, "bind_down", "Fly down (noclip)", "C"},
         {Act::Run, "bind_run", "Run", "Left Shift"},
         {Act::Attack, "bind_attack", "Attack", "Mouse 1"},
-        {Act::AttackAlt, "bind_attack_alt", "Attack (other key)", "F"},
+        {Act::AttackAlt, "bind_attack_alt", "Second attack", "Mouse 2"},
         {Act::Use, "bind_use", "Use / talk", "E"},
         {Act::Potion, "bind_potion", "Drink potion", "Q"},
         {Act::Noclip, "bind_noclip", "Noclip", "N"},

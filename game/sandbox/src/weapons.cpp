@@ -47,6 +47,9 @@ const std::vector<WeaponDef>& weaponTable() {
         w.arrowSpeed = t->getFloat(r, "arrow_speed", d.arrowSpeed);
         w.price = t->getInt(r, "price", d.price);
         w.attack = t->getString(r, "attack");
+        w.attack2 = t->getString(r, "attack2");
+        w.attack2Damage = t->getFloat(r, "attack2_damage", d.attack2Damage);
+        w.attack2Cooldown = t->getFloat(r, "attack2_cooldown", d.attack2Cooldown);
         if (w.id == "fists") defs.insert(defs.begin(), std::move(w));
         else defs.push_back(std::move(w));
     }
@@ -106,25 +109,33 @@ void hurtEntity(GameContext& ctx, Entity target, float damage, const glm::vec3& 
     if (h->hp > 0.0f) ctx.hud->message(std::format("You hit the {}.", ctx.registry.get<Name>(target)->kind));
 }
 
-Entity playerAttack(GameContext& ctx) {
-    Armory* armory = armoryOf(ctx);
-    if (armory && armory->cooldown > 0.0f) return dangine::kNoEntity;
-    const WeaponDef& w = equippedWeapon(ctx);
-    if (armory) {
-        armory->cooldown = w.cooldown;
-        armory->swing = 0.0f;
-    }
+const dangine::Clip* weaponAttackClip(GameContext& ctx, const WeaponDef& w, int which) {
+    const std::string& name = which == 1 && !w.attack2.empty() ? w.attack2 : w.attack;
+    if (name.empty()) return nullptr;
+    const dangine::ClipLibrary* lib = loadAnimLibrary(ctx, kWeaponAttackLibrary);
+    return lib ? lib->find(name) : nullptr;
+}
+
+float weaponClipSpeed(const dangine::Clip& clip, float cooldown) {
+    return std::max(1.0f, clip.duration / std::max(0.05f, cooldown));
+}
+
+bool armoryFull(GameContext& ctx) {
+    const Armory* a = armoryOf(ctx);
+    return a && static_cast<int>(a->owned.size()) > Armory::kSlots;
+}
+
+namespace {
+
+// The blow itself: an arrow, or every damageable thing in the cone.
+Entity resolveAttack(GameContext& ctx, const WeaponDef& w, int which) {
+    const float damageScale = which == 1 ? w.attack2Damage : 1.0f;
     if (w.arrowSpeed > 0.0f) {
-        Inventory* inv = ctx.registry.get<Inventory>(ctx.playerEntity);
-        if (!inv || inv->arrows <= 0) {
-            ctx.hud->message("Your quiver is empty.");
-            return dangine::kNoEntity;
-        }
-        if (!ctx.cheats.infiniteAmmo()) --inv->arrows;
-        fireArrow(ctx, w);
+        WeaponDef shot = w;
+        shot.damage *= damageScale;
+        fireArrow(ctx, shot);
         return dangine::kNoEntity; // the arrow hits (or not) later
     }
-
     // Melee: everything damageable inside the cone, nearest first, up to the weapon's cleave.
     const glm::vec3 eye = ctx.player->camera().position;
     const glm::vec3 fwd = ctx.player->camera().forward();
@@ -144,8 +155,41 @@ Entity playerAttack(GameContext& ctx) {
     }
     std::sort(inReach.begin(), inReach.end());
     if (inReach.size() > static_cast<std::size_t>(w.targets)) inReach.resize(static_cast<std::size_t>(w.targets));
-    for (const auto& [d, e] : inReach) hurtEntity(ctx, e, w.damage * playerDamageScale(ctx), eye, w.knockback);
+    for (const auto& [d, e] : inReach) hurtEntity(ctx, e, w.damage * damageScale * playerDamageScale(ctx), eye, w.knockback);
     return inReach.front().second;
+}
+
+} // namespace
+
+Entity playerAttack(GameContext& ctx, int which, bool immediate) {
+    Armory* armory = armoryOf(ctx);
+    if (armory && (armory->cooldown > 0.0f || armory->hitAt >= 0.0f)) return dangine::kNoEntity;
+    const WeaponDef& w = equippedWeapon(ctx);
+    if (w.arrowSpeed > 0.0f) { // the shot costs an arrow up front
+        Inventory* inv = ctx.registry.get<Inventory>(ctx.playerEntity);
+        if (!inv || inv->arrows <= 0) {
+            ctx.hud->message("Your quiver is empty.");
+            return dangine::kNoEntity;
+        }
+        if (!ctx.cheats.infiniteAmmo()) --inv->arrows;
+    }
+    const float cooldown = w.cooldown * (which == 1 ? w.attack2Cooldown : 1.0f);
+    float hitAt = -1.0f;
+    if (const dangine::Clip* clip = immediate ? nullptr : weaponAttackClip(ctx, w, which)) {
+        for (const dangine::ClipEvent& ev : clip->events) {
+            if (ev.name == "hit" || ev.name == "release") {
+                hitAt = ev.time / weaponClipSpeed(*clip, cooldown);
+                break;
+            }
+        }
+    }
+    if (armory) {
+        armory->cooldown = cooldown;
+        armory->swing = 0.0f;
+        armory->attack = which;
+        armory->hitAt = hitAt;
+    }
+    return hitAt >= 0.0f ? dangine::kNoEntity : resolveAttack(ctx, w, which);
 }
 
 bool selectWeapon(GameContext& ctx, int slot) {
@@ -154,6 +198,7 @@ bool selectWeapon(GameContext& ctx, int slot) {
     if (a->equipped != slot) {
         a->equipped = slot;
         a->swing = 1e9f;
+        a->hitAt = -1.0f; // a blow still in the air is lost
         ctx.hud->message(std::format("You ready the {}.", equippedWeapon(ctx).name));
     }
     return true;
@@ -169,8 +214,21 @@ void cycleWeapon(GameContext& ctx, int step) {
 bool giveWeapon(GameContext& ctx, std::string_view id) {
     Armory* a = armoryOf(ctx);
     if (!a || !findWeapon(id) || std::find(a->owned.begin(), a->owned.end(), id) != a->owned.end()) return false;
-    a->owned.emplace_back(id);
-    selectWeapon(ctx, static_cast<int>(a->owned.size()) - 1);
+    if (static_cast<int>(a->owned.size()) <= Armory::kSlots) {
+        a->owned.emplace_back(id);
+        selectWeapon(ctx, static_cast<int>(a->owned.size()) - 1);
+        return true;
+    }
+    // Full: swap out the weapon in hand (slot 1 if bare-handed); it drops in front of the player.
+    const int slot = a->equipped > 0 ? a->equipped : 1;
+    const std::string old = a->owned[static_cast<std::size_t>(slot)];
+    a->owned[static_cast<std::size_t>(slot)] = std::string(id);
+    const dangine::Camera& cam = ctx.player->camera();
+    const glm::vec3 ahead = glm::normalize(glm::vec3(cam.forward().x, 0.0f, cam.forward().z) + glm::vec3(1e-4f));
+    spawnPrefab(ctx, old, ctx.player->body().position + ahead * 0.9f);
+    a->equipped = -1; // force the "ready" message
+    selectWeapon(ctx, slot);
+    ctx.hud->message(std::format("You drop the {}.", findWeapon(old) ? findWeapon(old)->name : old));
     return true;
 }
 
@@ -178,6 +236,10 @@ void armorySystem(GameContext& ctx, float dt) {
     if (Armory* a = armoryOf(ctx)) {
         a->cooldown = std::max(0.0f, a->cooldown - dt);
         a->swing += dt;
+        if (a->hitAt >= 0.0f && a->swing >= a->hitAt) { // the clip's "hit" / "release" moment
+            a->hitAt = -1.0f;
+            resolveAttack(ctx, equippedWeapon(ctx), a->attack);
+        }
     }
 }
 
@@ -254,10 +316,10 @@ void drawViewModel(GameContext& ctx, dangine::Renderer& r, double time) {
     glm::mat4 clipPose(1.0f);
     const dangine::Clip* clip = nullptr;
     if (!w.attack.empty()) {
-        if (const dangine::ClipLibrary* lib = loadAnimLibrary(ctx, "assets/anims/weapon_attacks.bbmodel")) clip = lib->find(w.attack);
+        clip = weaponAttackClip(ctx, w, a->attack);
     }
     if (clip && clip->duration > 0.0f) {
-        const float speed = std::max(1.0f, clip->duration / std::max(0.05f, w.cooldown));
+        const float speed = weaponClipSpeed(*clip, w.cooldown * (a->attack == 1 ? w.attack2Cooldown : 1.0f));
         const float t = a->swing * speed;
         if (t < clip->duration) {
             const dangine::BoneTRS trs = clip->sample("grip", t);

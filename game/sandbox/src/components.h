@@ -80,11 +80,16 @@ struct Inventory {
 };
 
 // Weapons carried (ids from weaponDefs(); "fists" always first) and the attack rhythm.
+// Weapons carried: fists plus up to kSlots others; a new one when full swaps out the one in hand,
+// which drops at the player's feet.
 struct Armory {
+    static constexpr int kSlots = 3;
     std::vector<std::string> owned{"fists"};
     int equipped = 0;
     float cooldown = 0.0f; // until the next attack
     float swing = 1e9f;    // seconds since the last attack (drives the view-model animation)
+    int attack = 0;        // which of the weapon's attacks is swinging (0 primary, 1 secondary)
+    float hitAt = -1.0f;   // seconds into the swing when the blow lands / the shot leaves (-1: none pending)
 };
 
 // Flies under (light) gravity; hurts the first damageable thing it touches, or sticks in the world.

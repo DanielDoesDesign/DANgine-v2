@@ -178,6 +178,8 @@ public:
         }, "terrain height under the player (m; 0 underground)");
         registerCommands();
         registerGameDataCommands();
+        watch("sb_weapons", [this] { const Armory* a = ctx_.registry.get<Armory>(ctx_.playerEntity); return a ? static_cast<double>(a->owned.size()) : 0.0; }, "weapons carried, fists included (at most 1 + Armory::kSlots)");
+        watch("sb_blow_pending", [this] { const Armory* a = ctx_.registry.get<Armory>(ctx_.playerEntity); return a && a->hitAt >= 0.0f ? 1.0 : 0.0; }, "1 while an attack clip is before its hit / release moment");
         watch("sb_weapon_damage", [this] { return static_cast<double>(equippedWeapon(ctx_).damage); }, "equipped weapon: damage per hit (weapons.csv)");
         registerEditorTools(editor_); // ed_tools, ed_tool_<id>, ed_action_<id>
         registerRigCommands(ctx_);
@@ -447,7 +449,9 @@ private:
     // Keys and mouse -> game actions. With a shop open, number keys buy instead of switching weapons.
     void handleActions(dangine::Input& in) {
         using dangine::Key;
-        if (held(in, Act::Attack) || held(in, Act::AttackAlt)) playerAttack(ctx_); // held: attacks at the weapon's rhythm
+        // Held: attacks at the weapon's rhythm. The second attack is the weapon's other move.
+        if (held(in, Act::Attack)) playerAttack(ctx_, 0);
+        else if (held(in, Act::AttackAlt)) playerAttack(ctx_, 1);
         if (hit(in, Act::Use)) interact(ctx_);
         if (hit(in, Act::Potion)) drinkPotion(ctx_);
         const Key digits[] = {Key::Num1, Key::Num2, Key::Num3, Key::Num4, Key::Num5, Key::Num6, Key::Num7, Key::Num8, Key::Num9};

@@ -22,19 +22,35 @@ struct WeaponDef {
     float arrowSpeed = 0.0f; // > 0: ranged, fires an arrow, costs one Inventory::arrows
     int price = 0;           // gems at the merchant
     std::string attack;      // clip in assets/anims/weapon_attacks.bbmodel played on the held weapon ("" = generic swing)
+    std::string attack2;     // the second attack's clip (right mouse; "" = the first attack again)
+    float attack2Damage = 1.35f;   // second attack: damage multiplier
+    float attack2Cooldown = 1.4f;  // second attack: cooldown multiplier
 };
+
+// The attack library every held weapon's clips come from (bone "grip", events "hit" / "release").
+inline constexpr const char* kWeaponAttackLibrary = "assets/anims/weapon_attacks.bbmodel";
+// The clip of attack `which` (0, 1) of `w`, or nullptr (generic swing).
+const dangine::Clip* weaponAttackClip(GameContext& ctx, const WeaponDef& w, int which);
+// Playback speed of a clip for one attack: fast enough to end within the attack's cooldown.
+float weaponClipSpeed(const dangine::Clip& clip, float cooldown);
+// True when the Armory holds kSlots weapons besides fists.
+bool armoryFull(GameContext& ctx);
 
 // The weapons table, rebuilt when the data changes (so do not keep pointers across frames).
 std::span<const WeaponDef> weaponDefs(); // [0] is bare fists
 const WeaponDef* findWeapon(std::string_view id);
 const WeaponDef& equippedWeapon(const GameContext& ctx);
 
-// Attack with the equipped weapon (respects its cooldown). Returns the first entity hit, or kNoEntity.
-dangine::Entity playerAttack(GameContext& ctx);
+// Attack with the equipped weapon (respects its cooldown): `which` 0 = primary, 1 = secondary.
+// With an attack clip the blow lands at the clip's "hit" event (arrows leave at "release"), applied
+// by armorySystem; `immediate` resolves it now instead (tools). Returns the first entity hit now, or kNoEntity.
+dangine::Entity playerAttack(GameContext& ctx, int which = 0, bool immediate = false);
 // Equip by slot (0-based, in the order carried) or step through the carried weapons.
 bool selectWeapon(GameContext& ctx, int slot);
 void cycleWeapon(GameContext& ctx, int step);
-// Adds a weapon to the Armory (and equips it). False if already carried or unknown.
+// Adds a weapon to the Armory (and equips it). When all slots are full it takes the place of the
+// weapon in hand (or slot 1 with fists in hand), which drops at the player's feet. False if already
+// carried or unknown.
 bool giveWeapon(GameContext& ctx, std::string_view id);
 
 // Damage + knockback + hurt flash on one entity; `from` is where the blow came from.

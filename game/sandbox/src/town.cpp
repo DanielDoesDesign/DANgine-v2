@@ -110,6 +110,15 @@ std::string interact(GameContext& ctx) {
     }
     if (it->action == "talk" && advanceSpeech(ctx, focus)) return "next line"; // E moves a conversation on
     if (it->action == "talk" && ctx.questBook) return talkTo(ctx, *ctx.questBook, focus);
+    if (it->action == "take") {
+        const Pickup* p = ctx.registry.get<Pickup>(focus);
+        if (p && p->item.starts_with("weapon:") && giveWeapon(ctx, p->item.substr(7))) {
+            ctx.registry.destroy(focus);
+            return "took " + p->item.substr(7);
+        }
+        ctx.hud->message("You already carry one.");
+        return "already carried";
+    }
     if (it->action == "gate_set" || it->action == "gate_enter") return useGate(ctx, focus);
     if (it->action == "shop" && ctx.registry.get<Shop>(focus)) {
         ctx.openShop = focus;

@@ -120,7 +120,7 @@ void registerSandboxTools(Player& player, const dangine::GridMap& map, GameConte
         "player_attack",
         "Swing at whatever is in front of the player within reach (same as pressing F). Returns what was hit.",
         R"json({"type":"object","properties":{}})json", true, [c](std::string_view) {
-            const dangine::Entity hit = playerAttack(*c);
+            const dangine::Entity hit = playerAttack(*c, 0, true);
             if (hit == dangine::kNoEntity) return ok({{"hit", nullptr}});
             const Health* h = c->registry.get<Health>(hit);
             return ok({{"hit", c->registry.get<Name>(hit)->kind}, {"id", hit}, {"hp_left", h ? h->hp : 0.0f}});
