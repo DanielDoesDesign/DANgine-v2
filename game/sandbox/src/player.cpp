@@ -62,7 +62,7 @@ void Player::spawn(const dangine::GridMap& map, const dangine::CollisionWorld& w
 void Player::update(float dt, dangine::Input& in, float mouseSensitivity) {
     using dangine::Key;
     // Mouse delta is only non-zero while captured (or injected by devtools).
-    const glm::vec2 look = in.mouseDelta() * mouseSensitivity * glm::vec2(1.0f, invertY_ ? -1.0f : 1.0f);
+    const glm::vec2 look = (mouseLook_ ? in.mouseDelta() : glm::vec2(0.0f)) * mouseSensitivity * glm::vec2(1.0f, invertY_ ? -1.0f : 1.0f);
     if (look != glm::vec2(0.0f)) {
         orbit_.active = false;
         fly_.active = false;

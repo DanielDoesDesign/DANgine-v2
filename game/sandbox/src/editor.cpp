@@ -660,6 +660,28 @@ void Editor::update(const dangine::Input& in, float dt) {
     if (in.pressed(Key::Delete) || in.pressed(Key::Backspace)) remove();
     if (in.pressed(Key::F)) frameViews_ = true;
     const bool aiming = dangine::input().mouseCaptured() && !looking_;
+    // The gizmo at the crosshair: aim at a handle and hold left. The camera holds still
+    // (holdsCamera) and the mouse moves a cursor from the screen's centre that drags the handle.
+    if (gizmoDrag_ >= 0 && gizmoAim_) {
+        if (!in.down(Key::MouseLeft) || !aiming || target_.y <= 0) {
+            gizmoDrag_ = -1, gizmoAim_ = false;
+            return;
+        }
+        const float h = ImGui::GetIO().DisplaySize.y; // window pixels -> target pixels
+        gizmoCursor_ += in.mouseDelta() * (h > 0.0f ? static_cast<float>(target_.y) / h : 1.0f);
+        gizmoCursor_ = glm::clamp(gizmoCursor_, glm::vec2(0.0f), glm::vec2(target_));
+        glm::vec3 o, d;
+        rayAt(Panel{"3D", 0, 0, target_.x, target_.y, cam}, gizmoCursor_, o, d);
+        gizmoUpdate(o, d);
+        return;
+    }
+    if (aiming) gizmoHover_ = gizmoPick(cam.position, cam.forward());
+    if (aiming && in.pressed(Key::MouseLeft) && gizmoHover_ >= 0) {
+        gizmoAim_ = true;
+        gizmoCursor_ = glm::vec2(target_) * 0.5f;
+        gizmoBegin(cam.position, cam.forward(), gizmoHover_);
+        return;
+    }
     if (aiming && in.pressed(Key::MouseLeft)) painting_ = tool_ == Tool::Raise || tool_ == Tool::Lower, paintRecorded_ = false;
     if (aiming && (in.pressed(Key::MouseLeft) || (painting_ && in.down(Key::MouseLeft)))) act(cam.position, cam.forward()); // the crosshair
     if (aiming && !in.down(Key::MouseLeft)) painting_ = false;
@@ -714,12 +736,16 @@ void Editor::setBlockY(float y) {
     changed();
 }
 
-void Editor::draw(dangine::Renderer& r) const {
-    // Nothing is drawn into the low-res frame: the editor's lines and text are ImGui. This only
-    // records the frame's size, for mapping the cursor into the 3D view.
+void Editor::draw(dangine::Renderer& r) {
+    // Nothing is drawn into the low-res frame: the editor's lines and text are ImGui, its gizmo and
+    // the chip's ghost go to the full-resolution overlay. Also records the frame's size, for
+    // mapping the cursor into the 3D view.
     target_ = {r.targetWidth(), r.targetHeight()};
     frameTexture_ = r.frameTexture();
     renderer_ = &r;
+    r.setCamera(ctx_.player->camera()); // the thumbnails may have used their own since the world
+    drawGizmo(r);
+    drawChipGhost(r);
 }
 
 dangine::ScreenRect Editor::sceneArea() const {
@@ -748,20 +774,19 @@ void Editor::view3D(ImVec2 min, ImVec2 size, bool hovered, ImDrawList* dl) {
     }
     const float k = io.DisplayFramebufferScale.x > 0.0f ? io.DisplayFramebufferScale.x : 1.0f;
     const int W = std::max(1, static_cast<int>(size.x * k)), H = std::max(1, static_cast<int>(size.y * k));
-    const float slack = 7.0f * t.x / s.x; // how near a handle counts, in target pixels
-    if (gizmoDrag_ < 0) gizmoHover_ = hovered && !aiming ? gizmoPick(p, mouse, slack) : -1;
+    glm::vec3 rayO, rayD; // the ray under the cursor
+    rayAt(p, mouse, rayO, rayD);
+    if (gizmoDrag_ < 0 && !aiming) gizmoHover_ = hovered ? gizmoPick(rayO, rayD) : -1;
     if (chipDrag_) { // the block chip from the panel: its ghost follows the cursor
         if (hovered && io.MouseWheel != 0.0f) blockDistance_ = std::clamp(blockDistance_ * std::pow(1.15f, io.MouseWheel), 1.0f, 40.0f);
         chipOverView_ = hovered;
         chipBase_ = chipTarget(p, mouse);
         chipYaw_ = shape_ == 1 ? snapTo(glm::degrees(p.camera.yaw), 90.0f) : 0.0f; // a ramp rises away from you
-        ++overlayKick_;
     }
-    if (gizmoDrag_ >= 0) ++overlayKick_;
-    const bool empty = hover < 0 && !item() && !aiming && !chipDrag_; // nothing to draw: the camera may move freely
+    const bool empty = hover < 0 && !item() && !aiming; // nothing to draw: the camera may move freely
     const OverlayStamp stamp{W, H, empty ? glm::vec3(0.0f) : p.camera.position, empty ? 0.0f : p.camera.yaw, empty ? 0.0f : p.camera.pitch,
                              revision_, selected_, blockSel_, hover, aiming, tool_ == Tool::Select,
-                             static_cast<int>(gizmo_) * 16 + gizmoHover_ + 1 + (gizmoDrag_ + 1) * 256, overlayKick_, static_cast<int>(tool_)};
+                             0, overlayKick_, static_cast<int>(tool_)};
     const auto overlayStart = std::chrono::steady_clock::now();
     if (renderer_ && !(stamp == overlayLast_)) {
         ++paints_;
@@ -799,8 +824,6 @@ void Editor::view3D(ImVec2 min, ImVec2 size, bool hovered, ImDrawList* dl) {
         const Entity he = hover >= 0 ? entityFor(hover) : dangine::kNoEntity;
         if (const Transform* tr = he == dangine::kNoEntity ? nullptr : ctx_.registry.get<Transform>(he)) marker(tr->position, BLRgba32(210, 210, 210, 150), false);
         if (item()) marker(focus(), BLRgba32(255, 205, 80), false);
-        drawGizmo(c, p, px, k);
-        drawChipGhost(c, p, px, k);
         if (aiming) {
             const BLPoint m = px(t * 0.5f);
             c.setStrokeWidth(1.5 * k);
@@ -820,9 +843,9 @@ void Editor::view3D(ImVec2 min, ImVec2 size, bool hovered, ImDrawList* dl) {
         chipOverView_ = false;
         return;
     }
-    if (gizmoDrag_ >= 0) { // a gizmo handle held
+    if (gizmoDrag_ >= 0 && !gizmoAim_) { // a gizmo handle held with the cursor
         if (!ImGui::IsMouseDown(ImGuiMouseButton_Left)) gizmoDrag_ = -1;
-        else gizmoUpdate(p, mouse);
+        else gizmoUpdate(rayO, rayD);
         return;
     }
     if (painting_ && !aiming) { // a Raise / Lower stroke with the cursor: paints while held
@@ -849,7 +872,8 @@ void Editor::view3D(ImVec2 min, ImVec2 size, bool hovered, ImDrawList* dl) {
     }
     if (!ImGui::IsMouseClicked(ImGuiMouseButton_Left)) return;
     if (gizmoHover_ >= 0) { // grab a gizmo handle
-        gizmoBegin(p, mouse, gizmoHover_);
+        gizmoAim_ = false;
+        gizmoBegin(rayO, rayD, gizmoHover_);
         return;
     }
     glm::vec3 o, d;

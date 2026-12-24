@@ -51,17 +51,23 @@ public:
     };
 
     void update(const dangine::Input& in, float dt);
-    void draw(dangine::Renderer& r) const; // records the frame size (the editor draws in ImGui)
+    void draw(dangine::Renderer& r); // the frame size, and the gizmo / ghost as overlay meshes
     void imgui();                          // windows and overlay lines (window pixels)
     // The level design tool (dangine-editor): menu bar, tool, outliner and property panels around
     // the views. Off: the in-game edit mode, one small window.
     void setStudio(bool on) { studio_ = on; }
+    // A gizmo handle grabbed at the crosshair: the mouse drags it, so the camera must not turn or move.
+    bool holdsCamera() const { return gizmoDrag_ >= 0 && gizmoAim_; }
+    bool aimsAtHandle() const { return gizmoHover_ >= 0; }
+    int gizmoHover() const { return gizmoHover_; }
+    int gizmoDragged() const { return gizmoDrag_; }
+    glm::vec4 selectionPos(); // x, y, z and yaw of the selected entry (zeros: none)
     void setThumbnails(const class Thumbnails* thumbs) { thumbs_ = thumbs; } // the Place palette's pictures
     dangine::ScreenRect sceneArea() const; // where the 3D view goes (empty: the whole window)
     float paintMs() const { return lastPaintMs_; } // Blend2D drawing last frame
     int paints() const { return lastPaints_; }
     // The studio's 3D view has the keyboard (clicked into): WASD flies. Always in game.
-    bool cameraKeys() const { return (!studio_ || focus3D_) && !nudging_; } // (not while nudging)
+    bool cameraKeys() const { return (!studio_ || focus3D_) && !nudging_ && !holdsCamera(); } // (not while nudging or dragging)
     bool animate() const { return animate_; } // View > Animations: off freezes item spin, flames, sky
     void restore() { reload(); }              // rebuild from the document (after playing)
     bool showsFrame() const { return active_ && studio_; } // the frame is shown in the 3D window, not blitted
@@ -141,12 +147,13 @@ private:
     glm::vec3 gizmoAnchor();
     glm::vec3 gizmoAxis(int axis);
     bool gizmoShown();
-    int gizmoPick(const Panel& p, glm::vec2 mouse, float slack);
-    void gizmoBegin(const Panel& p, glm::vec2 mouse, int handle);
-    void gizmoUpdate(const Panel& p, glm::vec2 mouse);
-    void drawGizmo(BLContext& c, const Panel& p, const std::function<BLPoint(glm::vec2)>& px, double k);
+    float gizmoLength(const dangine::Camera& cam);
+    int gizmoPick(const glm::vec3& origin, const glm::vec3& dir); // the handle a ray points at (-1 none)
+    void gizmoBegin(const glm::vec3& origin, const glm::vec3& dir, int handle);
+    void gizmoUpdate(const glm::vec3& origin, const glm::vec3& dir);
+    void drawGizmo(dangine::Renderer& r);
     glm::vec3 chipTarget(const Panel& p, glm::vec2 mouse);
-    void drawChipGhost(BLContext& c, const Panel& p, const std::function<BLPoint(glm::vec2)>& px, double k);
+    void drawChipGhost(dangine::Renderer& r);
     void view3D(ImVec2 min, ImVec2 size, bool hovered, ImDrawList* dl);
     void orthoView(OrthoView& v);
     void paintOrtho(OrthoView& v, int w, int h, float pixelScale); // the drawing (editor_ortho.cpp)
@@ -245,9 +252,11 @@ private:
     float nudgeRepeat_ = 0.0f;
     Gizmo gizmo_ = Gizmo::Move;
     int gizmoHover_ = -1, gizmoDrag_ = -1; // handle: 0-2 axes, 3 the rotate ring
-    glm::vec2 gizmoFrom_{0.0f};
     glm::vec3 gizmoAnchor_{0.0f}, gizmoDir_{0.0f}, gizmoStartPos_{0.0f}, gizmoStartSize_{1.0f};
-    float gizmoLen_ = 1.0f, gizmoStartYaw_ = 0.0f, gizmoStartAngle_ = 0.0f;
+    float gizmoLen_ = 1.0f, gizmoStartYaw_ = 0.0f, gizmoStartParam_ = 0.0f, gizmoLastParam_ = 0.0f;
+    bool gizmoAim_ = false;          // the drag began at the crosshair: the camera holds still and
+    glm::vec2 gizmoCursor_{0.0f};    // the mouse moves this cursor (target pixels) instead
+    dangine::MeshHandle gizmoMeshes_[4] = {}; // arrow, scale handle, ring, cube (made on first draw)
     bool chipDrag_ = false, chipOverView_ = false; // the blockout chip being dragged (over the 3D view)
     glm::vec3 chipBase_{0.0f};
     float chipYaw_ = 0.0f;

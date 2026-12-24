@@ -178,7 +178,7 @@ std::vector<mcp::ToolDef> engineToolDefinitions() {
          "held is a click. `wheel` adds notches (+ = away) to the next update. Drag: {pointer A, buttons "
          "[left], frames big} -> {pointer B, buttons [left]} -> {pointer B, buttons []}. Works hidden and "
          "paused; combine with engine_step for exact timing.",
-         schema({{"keys", {{"type", "array"}, {"items", {{"type", "string"}}}}},
+         schema({{"keys", {{"type", "array"}, {"items", {{"type", "string"}}}, {"description", "key names (SDL), or Mouse 1 / Mouse 2 / Mouse 3 for game mouse buttons"}}},
                  {"frames", {{"type", "integer"}, {"description", "how many game updates to hold (default 30)"}}},
                  {"mouse", {{"type", "array"}, {"items", {{"type", "number"}}},
                             {"description", "[dx, dy] pixels of mouse-look, applied to the next update"}}},

@@ -114,8 +114,9 @@ void InputImpl::setMouseCaptured(bool captured) {
 std::vector<std::string> InputImpl::inject(const std::vector<std::string>& keys, int frames, glm::vec2 mouse) {
     std::vector<std::string> unknown;
     for (const std::string& name : keys) {
-        const SDL_Scancode code = SDL_GetScancodeFromName(name.c_str());
-        if (code == SDL_SCANCODE_UNKNOWN || static_cast<std::size_t>(code) >= kKeys) {
+        const std::optional<Key> key = keyFromName(name); // keys, and "Mouse 1" / "Mouse 2" / "Mouse 3"
+        const auto code = key ? static_cast<std::size_t>(*key) : kKeys;
+        if (code >= kKeys) {
             unknown.push_back(name);
             continue;
         }

@@ -1,12 +1,15 @@
 // The 3D view's blockout tools: a block chip dragged from the panel into the view (it lands a set
 // distance in front of the camera, under the cursor), and the gizmo on the selection: move
-// (X / Y / Z arrows), rotate (the yaw ring) and scale (a block's own axes). Drawn on the Blend2D
-// overlay (editor.cpp view3D); target pixels throughout, like the Panel maths.
+// (X / Y / Z arrows), rotate (the yaw ring) and scale (a block's own axes). The gizmo is real
+// geometry (gizmo3d meshes) drawn by the renderer's full-resolution overlay pass, on top of the
+// world; it is picked and dragged with rays, from the studio's cursor or the in-game crosshair.
 #include "editor.h"
 
 #include "editor_math.h"
+#include "gizmo3d.h"
 #include "player.h"
 
+#include <glm/gtc/matrix_transform.hpp>
 #include <imgui.h>
 
 #include <cmath>
@@ -22,8 +25,9 @@ glm::vec3 vec3Of(const json& j) { return {j[0].get<float>(), j[1].get<float>(), 
 
 float round2(float v) { return std::round(v * 100.0f) / 100.0f; }
 
-constexpr int kRing = 3;      // handle id of the rotate ring (0-2 are the axes)
-constexpr int kRingSteps = 48;
+constexpr int kRing = gizmo3d::kRing;
+constexpr float kScreenFraction = 0.14f; // a handle's length, as a part of the view's height
+constexpr float kPickRadius = 0.12f;     // how near a ray counts, as a part of the handle length
 
 } // namespace
 
@@ -40,47 +44,42 @@ glm::vec3 Editor::gizmoAxis(int a) {
     return a == 0 ? glm::vec3(c, 0.0f, -s) : glm::vec3(s, 0.0f, c); // blockEdges' local x and z
 }
 
+glm::vec4 Editor::selectionPos() {
+    const json* it = item();
+    if (!it) return glm::vec4(0.0f);
+    const glm::vec2 xz = entryPos(*it);
+    const float y = blockSel_ ? (*it)["pos"][1].get<float>() : 0.0f;
+    return {xz.x, y, xz.y, it->value("yaw", 0.0f)};
+}
+
 bool Editor::gizmoShown() {
     if (!item() || (tool_ != Tool::Select && tool_ != Tool::Block)) return false;
     return gizmo_ != Gizmo::Scale || blockSel_; // only blocks scale
 }
 
-// Which handle is under the cursor (-1 none). `slack`: how near counts, in target pixels.
-int Editor::gizmoPick(const Panel& p, glm::vec2 mouse, float slack) {
-    if (!gizmoShown()) return -1;
-    const glm::vec3 anchor = gizmoAnchor();
-    const float len = std::max(0.4f, glm::distance(p.camera.position, anchor) * 0.16f);
-    const auto a = projectTo(p, anchor);
-    if (!a) return -1;
-    if (gizmo_ == Gizmo::Rotate) {
-        std::optional<glm::vec2> prev;
-        for (int i = 0; i <= kRingSteps; ++i) {
-            const float t = glm::two_pi<float>() * static_cast<float>(i) / kRingSteps;
-            const auto q = projectTo(p, anchor + glm::vec3(std::cos(t), 0.0f, std::sin(t)) * len);
-            if (q && prev && segmentDistance(mouse, *prev, *q) < slack) return kRing;
-            prev = q;
-        }
-        return -1;
-    }
-    int best = -1;
-    float bestD = slack;
-    for (int axis = 0; axis < 3; ++axis) {
-        if (axis == 1 && !blockSel_) continue; // entities stand on the ground
-        const auto b = projectTo(p, anchor + gizmoAxis(axis) * len);
-        if (!b) continue;
-        const float d = segmentDistance(mouse, *a, *b);
-        if (d < bestD) best = axis, bestD = d;
-    }
-    return best;
+// The same size on screen at any distance; fixed while a drag lasts (it would creep otherwise).
+float Editor::gizmoLength(const dangine::Camera& cam) {
+    if (gizmoDrag_ >= 0) return gizmoLen_;
+    return std::max(0.25f, gizmo3d::screenConstantLength(cam.position, gizmoAnchor(), cam.fovY, kScreenFraction));
 }
 
-void Editor::gizmoBegin(const Panel& p, glm::vec2 mouse, int handle) {
+int Editor::gizmoPick(const glm::vec3& origin, const glm::vec3& dir) {
+    if (!gizmoShown()) return -1;
+    gizmo3d::Handles h;
+    h.origin = gizmoAnchor();
+    h.length = gizmoLength(ctx_.player->camera());
+    h.mode = static_cast<gizmo3d::Mode>(gizmo_);
+    for (int a = 0; a < 3; ++a) h.axes[a] = gizmoAxis(a);
+    h.axisOn[1] = blockSel_; // entities stand on the ground
+    return gizmo3d::pick(h, origin, dir, kPickRadius * h.length);
+}
+
+void Editor::gizmoBegin(const glm::vec3& origin, const glm::vec3& dir, int handle) {
     json* it = item();
     if (!it) return;
+    gizmoLen_ = gizmoLength(ctx_.player->camera());
     gizmoDrag_ = handle;
-    gizmoFrom_ = mouse;
     gizmoAnchor_ = gizmoAnchor();
-    gizmoLen_ = std::max(0.4f, glm::distance(p.camera.position, gizmoAnchor_) * 0.16f);
     gizmoDir_ = handle < 3 ? gizmoAxis(handle) : glm::vec3(0.0f);
     gizmoStartYaw_ = it->value("yaw", 0.0f);
     if (blockSel_) {
@@ -90,19 +89,13 @@ void Editor::gizmoBegin(const Panel& p, glm::vec2 mouse, int handle) {
         const glm::vec2 xz = entryPos(*it);
         gizmoStartPos_ = {xz.x, 0.0f, xz.y};
     }
-    gizmoStartAngle_ = 0.0f;
-    if (handle == kRing) { // where on the ring the drag started (the floor plane through the anchor)
-        glm::vec3 o, d;
-        rayAt(p, mouse, o, d);
-        if (std::abs(d.y) > 1e-4f) {
-            const glm::vec3 w = o + d * ((gizmoAnchor_.y - o.y) / d.y);
-            gizmoStartAngle_ = std::atan2(w.z - gizmoAnchor_.z, w.x - gizmoAnchor_.x);
-        }
-    }
+    const std::optional<float> at = handle == kRing ? gizmo3d::ringAngle(gizmoAnchor_, origin, dir)
+                                                    : gizmo3d::axisParam(gizmoAnchor_, gizmoDir_, origin, dir);
+    gizmoStartParam_ = gizmoLastParam_ = at.value_or(0.0f);
     dragRecorded_ = false;
 }
 
-void Editor::gizmoUpdate(const Panel& p, glm::vec2 mouse) {
+void Editor::gizmoUpdate(const glm::vec3& origin, const glm::vec3& dir) {
     json* it = item();
     if (!it) {
         gizmoDrag_ = -1;
@@ -112,15 +105,11 @@ void Editor::gizmoUpdate(const Panel& p, glm::vec2 mouse) {
         if (!dragRecorded_) edit(false), dragRecorded_ = true;
     };
     const bool fine = ImGui::GetIO().KeyShift;
-    if (gizmoDrag_ == kRing) { // yaw: the angle swept around the anchor on the floor plane
-        glm::vec3 o, d;
-        rayAt(p, mouse, o, d);
-        if (std::abs(d.y) < 1e-4f) return;
-        const float t = (gizmoAnchor_.y - o.y) / d.y;
-        if (t < 0.0f) return;
-        const glm::vec3 w = o + d * t;
-        const float swept = glm::degrees(std::atan2(w.z - gizmoAnchor_.z, w.x - gizmoAnchor_.x) - gizmoStartAngle_);
-        float yaw = snapTo(gizmoStartYaw_ - swept, fine ? 1.0f : 15.0f); // + yaw turns towards -X
+    if (gizmoDrag_ == kRing) { // yaw: the angle swept around the anchor on its floor plane
+        if (const std::optional<float> a = gizmo3d::ringAngle(gizmoAnchor_, origin, dir)) gizmoLastParam_ = *a;
+        float swept = gizmoLastParam_ - gizmoStartParam_;
+        swept = std::remainder(swept, glm::two_pi<float>());
+        float yaw = snapTo(gizmoStartYaw_ - glm::degrees(swept), fine ? 1.0f : 15.0f); // + yaw turns towards -X
         yaw = std::fmod(yaw + 540.0f, 360.0f) - 180.0f;
         if (std::abs(it->value("yaw", 0.0f) - yaw) < 1e-3f) return;
         record();
@@ -128,11 +117,9 @@ void Editor::gizmoUpdate(const Panel& p, glm::vec2 mouse) {
         changed();
         return;
     }
-    // Along a handle: the cursor's travel on the handle's screen direction, in metres.
-    const auto a = projectTo(p, gizmoAnchor_), b = projectTo(p, gizmoAnchor_ + gizmoDir_ * gizmoLen_);
-    if (!a || !b || glm::length(*b - *a) < 0.5f) return;
-    const glm::vec2 dir = *b - *a;
-    const float m = glm::dot(mouse - gizmoFrom_, dir) / glm::dot(dir, dir) * gizmoLen_;
+    // Along a handle: where the ray passes closest to its line, in metres from the grab.
+    if (const std::optional<float> t = gizmo3d::axisParam(gizmoAnchor_, gizmoDir_, origin, dir)) gizmoLastParam_ = *t;
+    const float m = std::clamp(gizmoLastParam_ - gizmoStartParam_, -200.0f, 200.0f);
     const float step = fine ? snap_ * 0.25f : snap_;
     if (gizmo_ == Gizmo::Scale && blockSel_) { // the base stays put: Y grows up, X / Z both ways
         glm::vec3 size = gizmoStartSize_;
@@ -155,55 +142,34 @@ void Editor::gizmoUpdate(const Panel& p, glm::vec2 mouse) {
     changed();
 }
 
-void Editor::drawGizmo(BLContext& c, const Panel& p, const std::function<BLPoint(glm::vec2)>& px, double k) {
+void Editor::drawGizmo(dangine::Renderer& r) {
+    if (!gizmoMeshes_[0]) {
+        gizmoMeshes_[0] = r.createMesh(gizmo3d::arrowMesh());
+        gizmoMeshes_[1] = r.createMesh(gizmo3d::scaleHandleMesh());
+        gizmoMeshes_[2] = r.createMesh(gizmo3d::ringMesh());
+        gizmoMeshes_[3] = r.createMesh(gizmo3d::cubeMesh());
+    }
     if (!gizmoShown()) return;
-    const glm::vec3 anchor = gizmoAnchor(); // where the selection is now (it follows a move)
-    const float len = gizmoDrag_ >= 0 ? gizmoLen_ : std::max(0.4f, glm::distance(p.camera.position, anchor) * 0.16f);
-    const auto a = projectTo(p, anchor);
-    if (!a) return;
-    const BLPoint o = px(*a);
+    const glm::vec3 o = gizmoAnchor(); // where the selection is now (it follows a move)
+    const float len = gizmoLength(ctx_.player->camera());
     const int lit = gizmoDrag_ >= 0 ? gizmoDrag_ : gizmoHover_;
-    const BLRgba32 axisColor[3] = {BLRgba32(255, 80, 64), BLRgba32(110, 220, 90), BLRgba32(80, 130, 255)};
+    const glm::vec4 hot(1.0f, 0.96f, 0.55f, 1.0f);
+    const glm::vec4 axisColor[3] = {{0.92f, 0.30f, 0.25f, 1.0f}, {0.42f, 0.86f, 0.35f, 1.0f}, {0.32f, 0.52f, 1.0f, 1.0f}};
     if (gizmo_ == Gizmo::Rotate) {
-        BLPath ring;
-        for (int i = 0; i <= kRingSteps; ++i) {
-            const float t = glm::two_pi<float>() * static_cast<float>(i) / kRingSteps;
-            const auto q = projectTo(p, anchor + glm::vec3(std::cos(t), 0.0f, std::sin(t)) * len);
-            if (!q) continue;
-            const BLPoint s = px(*q);
-            if (ring.empty()) ring.moveTo(s);
-            else ring.lineTo(s);
+        r.drawOverlayMesh(gizmoMeshes_[2], gizmo3d::axisTransform(o, {0.0f, 1.0f, 0.0f}, len),
+                          lit == kRing ? hot : glm::vec4(1.0f, 0.8f, 0.3f, 1.0f));
+        const float yaw = glm::radians(item()->value("yaw", 0.0f)); // where it faces now: local +x
+        r.drawOverlayMesh(gizmoMeshes_[0], gizmo3d::axisTransform(o, {std::cos(yaw), 0.0f, -std::sin(yaw)}, len * 0.85f),
+                          glm::vec4(1.0f, 0.8f, 0.3f, 0.6f));
+    } else {
+        const dangine::MeshHandle handle = gizmo_ == Gizmo::Scale ? gizmoMeshes_[1] : gizmoMeshes_[0];
+        for (int a = 0; a < 3; ++a) {
+            if (a == 1 && !blockSel_) continue;
+            const glm::vec3 axis = gizmoDrag_ == a ? gizmoDir_ : gizmoAxis(a);
+            r.drawOverlayMesh(handle, gizmo3d::axisTransform(o, axis, len), lit == a ? hot : axisColor[a]);
         }
-        c.setStrokeWidth((lit == kRing ? 3.0 : 2.0) * k);
-        c.strokePath(ring, lit == kRing ? BLRgba32(255, 255, 255) : BLRgba32(255, 205, 80));
-        if (item()) { // where it faces now
-            const float yaw = glm::radians(item()->value("yaw", 0.0f));
-            if (const auto f = projectTo(p, anchor + glm::vec3(std::cos(yaw), 0.0f, -std::sin(yaw)) * len)) {
-                const BLPoint e = px(*f);
-                c.setStrokeWidth(1.5 * k);
-                c.strokeLine(o.x, o.y, e.x, e.y, BLRgba32(255, 205, 80, 180));
-            }
-        }
-        return;
     }
-    for (int axis = 0; axis < 3; ++axis) {
-        if (axis == 1 && !blockSel_) continue;
-        const auto b = projectTo(p, anchor + (gizmoDrag_ == axis ? gizmoDir_ : gizmoAxis(axis)) * len);
-        if (!b) continue;
-        const BLPoint e = px(*b);
-        const BLRgba32 col = lit == axis ? BLRgba32(255, 255, 255) : axisColor[axis];
-        c.setStrokeWidth((lit == axis ? 3.5 : 2.5) * k);
-        c.strokeLine(o.x, o.y, e.x, e.y, col);
-        const double hs = 7.0 * k;
-        if (gizmo_ == Gizmo::Scale) { // a square at the end
-            c.fillRect(e.x - hs * 0.6, e.y - hs * 0.6, hs * 1.2, hs * 1.2, col);
-            continue;
-        }
-        const glm::dvec2 d = glm::normalize(glm::dvec2(e.x - o.x, e.y - o.y) + glm::dvec2(1e-9)), side(-d.y, d.x);
-        c.fillTriangle(e.x + d.x * hs, e.y + d.y * hs, e.x + side.x * hs * 0.5, e.y + side.y * hs * 0.5, e.x - side.x * hs * 0.5,
-                       e.y - side.y * hs * 0.5, col);
-    }
-    c.fillCircle(o.x, o.y, 3.0 * k, BLRgba32(255, 255, 255, 220));
+    r.drawOverlayMesh(gizmoMeshes_[3], glm::scale(glm::translate(glm::mat4(1.0f), o), glm::vec3(0.1f * len)), glm::vec4(1.0f));
 }
 
 // Where a dragged block would land: `blockDistance_` along the ray under the cursor, snapped; the
@@ -220,18 +186,13 @@ glm::vec3 Editor::chipTarget(const Panel& p, glm::vec2 mouse) {
     return base;
 }
 
-// The chip's ghost: the block's outline where it would land.
-void Editor::drawChipGhost(BLContext& c, const Panel& p, const std::function<BLPoint(glm::vec2)>& px, double k) {
-    if (!chipDrag_ || !chipOverView_) return;
-    json ghost = {{"shape", shape_ == 0 ? "box" : "ramp"}, {"pos", {chipBase_.x, chipBase_.y, chipBase_.z}},
-                  {"size", {blockSize_.x, blockSize_.y, blockSize_.z}}, {"yaw", chipYaw_}};
-    BLPath path;
-    for (const auto& [a, b] : blockEdges(ghost)) {
-        const auto s = projectTo(p, a), e = projectTo(p, b);
-        if (s && e) path.moveTo(px(*s)), path.lineTo(px(*e));
-    }
-    c.setStrokeWidth(1.5 * k);
-    c.strokePath(path, BLRgba32(90, 220, 230, 230));
+// The chip's ghost: a translucent box where the block would land.
+void Editor::drawChipGhost(dangine::Renderer& r) {
+    if (!chipDrag_ || !chipOverView_ || !gizmoMeshes_[3]) return;
+    const glm::vec3 size = glm::max(blockSize_, glm::vec3(0.05f));
+    glm::mat4 m = glm::translate(glm::mat4(1.0f), chipBase_ + glm::vec3(0.0f, size.y * 0.5f, 0.0f));
+    m = glm::rotate(m, glm::radians(chipYaw_), glm::vec3(0.0f, 1.0f, 0.0f)); // + yaw: local +x towards -Z
+    r.drawOverlayMesh(gizmoMeshes_[3], glm::scale(m, size), glm::vec4(0.35f, 0.86f, 0.9f, 0.4f));
 }
 
 // The Block tool's panel: what the next block is, the chip to drag, and the gizmo's mode.
@@ -261,5 +222,5 @@ void Editor::gizmoUi() {
     ImGui::SameLine();
     ImGui::RadioButton("Scale", &mode, 2);
     gizmo_ = static_cast<Gizmo>(mode);
-    ImGui::TextDisabled("drag the handles in the 3D view (Shift: finer)");
+    ImGui::TextDisabled("drag the handles in the 3D or Top / Front / Side views; in game aim at one and hold left. Q cycles, Shift: finer");
 }

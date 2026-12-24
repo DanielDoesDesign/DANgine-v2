@@ -133,6 +133,12 @@ public:
         watch("map_h", [this] { return static_cast<double>(ctx_.map->height()); }, "loaded grid: height in tiles");
         watch("map_origin_c", [this] { return static_cast<double>(ctx_.map->origin.x); }, "loaded grid: world column of its first tile");
         watch("map_origin_r", [this] { return static_cast<double>(ctx_.map->origin.y); }, "loaded grid: world row of its first tile");
+        watch("ed_gizmo_hover", [this] { return static_cast<double>(editor_.gizmoHover()); }, "editor: gizmo handle aimed at (-1 none, 0-2 axes, 3 ring)");
+        watch("ed_gizmo_drag", [this] { return static_cast<double>(editor_.gizmoDragged()); }, "editor: gizmo handle being dragged (-1 none)");
+        watch("ed_sel_x", [this] { return static_cast<double>(editor_.selectionPos().x); }, "editor: selected entry's position x");
+        watch("ed_sel_y", [this] { return static_cast<double>(editor_.selectionPos().y); }, "editor: selected block's base y");
+        watch("ed_sel_z", [this] { return static_cast<double>(editor_.selectionPos().z); }, "editor: selected entry's position z");
+        watch("ed_sel_yaw", [this] { return static_cast<double>(editor_.selectionPos().w); }, "editor: selected entry's yaw (degrees)");
         watch("ed_dirty",[this] { return editor_.dirty() ? 1.0 : 0.0; }, "editor: unsaved edits");
         watch("sb_outdoors", [this] { return ctx_.terrain ? 1.0 : 0.0; }, "1 in the overworld, 0 underground");
         watch("ed_ground", [this] {
@@ -225,8 +231,11 @@ public:
         }
         if (editor_.active()) { // the game holds still; the camera flies
             player_.setMoveKeys(editor_.cameraKeys() && !held(in, Act::Nudge)); // nudging moves the selection, not the camera
+            // A gizmo handle held at the crosshair (or grabbed this frame): the mouse drags it instead.
+            player_.setMouseLook(!editor_.holdsCamera() && !(editor_.aimsAtHandle() && in.pressed(dangine::Key::MouseLeft)));
             player_.update(dt, in, mouseSensitivity_->asFloat());
             player_.setMoveKeys(true);
+            player_.setMouseLook(true);
             editor_.update(in, dt);
             if (editor_.animate()) time_ += dt;
             return;
