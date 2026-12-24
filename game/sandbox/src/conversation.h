@@ -95,10 +95,10 @@ bool conditionsMet(const std::vector<std::string>& conditions, const std::set<st
 struct Conversation {
     ConversationDef def;
     int node = -1;                       // node being spoken (index into def.nodes)
-    std::vector<std::string> pending;    // its lines still to say
+    std::vector<std::string> pending;    // its lines, until they are handed to the speaker
     dangine::Entity speaker = dangine::kNoEntity; // who says the node's lines
     std::string speakerName;
-    bool speaking = false;               // a line is on show (waiting for it to finish)
+    bool speaking = false;               // the node's lines are on show (waiting for them to finish)
     std::vector<int> choices;            // choices on show (indices into the node's), empty if none
     int highlight = 0;                   // the choice E picks (index into `choices`)
     std::set<std::string> local;         // talk:offered, ... (from `quest`)

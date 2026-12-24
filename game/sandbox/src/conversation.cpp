@@ -1,13 +1,10 @@
 #include "conversation.h"
 
+#include "dialogue.h"
 #include "hud.h"
 #include "quests.h"
 #include "town.h"
 
-#if __has_include("dialogue.h")
-#include "dialogue.h"
-#define CONVO_BUBBLES 1
-#endif
 
 #include <dangine/files.h>
 #include <nlohmann/json.hpp>
@@ -92,47 +89,37 @@ std::string displayName(const GameContext& ctx, Entity e, const std::string& spe
     return speaker.empty() || speaker == "self" ? "" : speaker;
 }
 
-// --- speaking: bubbles (dialogue.h) when the speaker is an entity, else the HUD log on a timer.
+// --- speaking: a node's lines go out together as one Speech (bubbles over the speaker, dialogue.h);
+// a speaker that is not in the level gets them in the HUD log, on a timer.
 
-void speak(GameContext& ctx, Conversation& c, const std::string& line) {
-#ifdef CONVO_BUBBLES
-    if (c.speaker && ctx.registry.alive(c.speaker)) {
+bool hasBubble(const GameContext& ctx, const Conversation& c) { return c.speaker && ctx.registry.alive(c.speaker); }
+
+void speak(GameContext& ctx, Conversation& c, const std::vector<std::string>& lines) {
+    if (hasBubble(ctx, c)) {
         SayOptions o;
         o.log = true;
         if (c.speaker != ctx.playerEntity) o.name = c.speakerName;
-        say(ctx, c.speaker, {line}, o);
+        say(ctx, c.speaker, lines, o);
         return;
     }
-#endif
-    if (ctx.hud) ctx.hud->message(c.speakerName.empty() ? line : std::format("{}: {}", c.speakerName, line));
-    c.wait = 1.5f + static_cast<float>(line.size()) * 0.05f;
+    c.wait = 0.0f;
+    for (const std::string& line : lines) {
+        if (ctx.hud) ctx.hud->message(c.speakerName.empty() ? line : std::format("{}: {}", c.speakerName, line));
+        c.wait += speechHoldSeconds(line) + 1.0f;
+    }
 }
 
 bool stillSpeaking(GameContext& ctx, const Conversation& c) {
-#ifdef CONVO_BUBBLES
-    if (c.speaker && ctx.registry.alive(c.speaker)) return isSpeaking(ctx, c.speaker);
-#endif
-    (void)ctx;
-    return c.wait > 0.0f;
+    return hasBubble(ctx, c) ? isSpeaking(ctx, c.speaker) : c.wait > 0.0f;
 }
 
 void skipLine(GameContext& ctx, Conversation& c) {
-#ifdef CONVO_BUBBLES
-    if (c.speaker && ctx.registry.alive(c.speaker)) {
-        advanceSpeech(ctx, c.speaker);
-        return;
-    }
-#endif
-    (void)ctx;
-    c.wait = 0.0f;
+    if (hasBubble(ctx, c)) advanceSpeech(ctx, c.speaker);
+    else c.wait = 0.0f;
 }
 
 void silence(GameContext& ctx, const Conversation& c) {
-#ifdef CONVO_BUBBLES
-    if (c.speaker && ctx.registry.alive(c.speaker)) stopSpeaking(ctx, c.speaker);
-#endif
-    (void)ctx;
-    (void)c;
+    if (c.speaking && hasBubble(ctx, c)) stopSpeaking(ctx, c.speaker);
 }
 
 // --- running
@@ -194,10 +181,9 @@ bool step(GameContext& ctx, Entity self, Conversation& c) {
             c.speaking = false;
         }
         if (!c.pending.empty()) {
-            const std::string line = c.pending.front();
-            c.pending.erase(c.pending.begin());
+            speak(ctx, c, c.pending);
+            c.pending.clear();
             c.speaking = true;
-            speak(ctx, c, line);
             return true;
         }
         if (!c.choices.empty()) return true;

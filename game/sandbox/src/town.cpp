@@ -1,6 +1,7 @@
 #include "town.h"
 
 #include "conversation.h"
+#include "dialogue.h"
 #include "dungeon_gates.h"
 
 #include "hud.h"
@@ -96,7 +97,7 @@ std::string interact(GameContext& ctx) {
     }
     const Entity focus = interactFocus(ctx);
     const Interactable* it = focus ? ctx.registry.get<Interactable>(focus) : nullptr;
-    if (!it) return "nothing to use";
+    if (!it) return advanceSpeech(ctx, ctx.playerEntity) ? "next line" : "nothing to use";
     if (it->action == "heal") {
         Health* h = ctx.registry.get<Health>(ctx.playerEntity);
         if (h && h->hp < h->max) {
@@ -107,6 +108,7 @@ std::string interact(GameContext& ctx) {
         ctx.hud->message("You drink. The water tastes of iron.");
         return "already healthy";
     }
+    if (it->action == "talk" && advanceSpeech(ctx, focus)) return "next line"; // E moves a conversation on
     if (it->action == "talk" && ctx.questBook) return talkTo(ctx, *ctx.questBook, focus);
     if (it->action == "gate_set" || it->action == "gate_enter") return useGate(ctx, focus);
     if (it->action == "shop" && ctx.registry.get<Shop>(focus)) {

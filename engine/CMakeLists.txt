@@ -37,6 +37,7 @@ add_library(dangine STATIC
     src/devtools/script.cpp
     src/devtools/perf_watch.cpp
     src/ui/control_indicator.cpp
+    src/ui/speech_bubble.cpp
 )
 add_library(DANgine::engine ALIAS dangine)
 

@@ -4,6 +4,7 @@
 // files loaded by levels.cpp.
 #include "game_context.h"
 #include "hud.h"
+#include "dialogue.h"
 #include "errands.h"
 #include "bindings.h"
 #include "dungeon_gates.h"
@@ -91,6 +92,8 @@ public:
             const Armory* a = ctx_.registry.get<Armory>(ctx_.playerEntity);
             return a ? static_cast<double>(a->owned.size()) : 0.0;
         }, "weapons carried (fists count)");
+        watch("sb_speaking", [this] { return static_cast<double>(ctx_.registry.count<Speech>()); }, "entities speaking (bubbles)");
+        watch("sb_bubbles", [this] { return static_cast<double>(bubbles_); }, "speech bubbles drawn last frame");
         watch("sb_shop", [this] { return ctx_.openShop ? 1.0 : 0.0; }, "1 while talking to a merchant");
         watch("sb_errand", [this] { return ctx_.errand.active ? 1.0 : 0.0; }, "1 while the bot runs an errand");
         watch("sb_quests", [this] { return static_cast<double>(questsDone(ctx_, quests_)); }, "quests completed");
@@ -280,6 +283,7 @@ public:
         pickupSystem(ctx_);
         townSystem(ctx_);
         conversationSystem(ctx_, dt);
+        dialogueSystem(ctx_, dt);
         gallerySystem(ctx_);
         gateSystem(ctx_, dt);
         updateLoadout();
@@ -307,6 +311,7 @@ public:
         drawWorld(r, player_.camera()); // in the editor too: its 3D view is this frame
         if (editor_.active()) thumbs_.update(ctx_, r); // the Place palette (a few per frame, then nothing)
         if (!menu_.isOpen() && !editor_.active()) drawViewModel(ctx_, r, time_);
+        if (!menu_.isOpen() && !editor_.active()) bubbles_ = drawDialogue(ctx_, r, player_.camera());
         if (menu_.isOpen()) {
             menu_.draw(r, time_);
         } else if (editor_.active()) {
@@ -761,6 +766,7 @@ private:
                          hud_.message(text);
                          out += "ok\n";
                      });
+        addDialogueCommands(ctx_);
         c.addCommand("noclip", "toggle flying through walls (N)", [this](const Console::Args&, std::string& out) {
             player_.setNoclip(!player_.noclip());
             out += player_.noclip() ? "noclip on\n" : "noclip off\n";
@@ -784,6 +790,7 @@ private:
     QuestBook quests_;
     ConversationBook conversations_;
     double time_ = 0.0;
+    int bubbles_ = 0; // speech bubbles drawn last frame
     bool playing_ = false;     // the editor exe's Play is running
     std::string playLevel_;    // the level being edited when Play started
     glm::vec3 playFeet_{0.0f};
