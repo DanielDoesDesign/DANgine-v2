@@ -434,6 +434,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
 
         e.renderer->imguiNewFrame();
         ImGui_ImplSDL3_NewFrame();
+        inputImpl().feedImGui(); // injected window pointer (MCP)
         ImGui::NewFrame();
         if (cv.overlay->asBool()) {
             drawDebugOverlay(e);

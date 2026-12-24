@@ -46,6 +46,15 @@ public:
     // beginFrame, only consumed by afterUpdate, so a call made after endEvents (MCP pump) or
     // while paused reaches the next update intact.
     void injectPointer(std::optional<glm::vec2> pointer, std::optional<unsigned> buttons, float wheel, int frames);
+    // The same for ImGui (window pixels, origin top-left): the editor's windows and views. Like a
+    // real mouse, the pointer and buttons stay as last set (buttons {} releases).
+    void injectWindowPointer(std::optional<glm::vec2> pointer, std::optional<unsigned> buttons, float wheel) {
+        if (pointer) uiPointer_ = pointer;
+        if (buttons) uiButtons_ = *buttons;
+        uiWheel_ += wheel;
+    }
+    // Engine: once per frame, between the platform's ImGui frame and ImGui::NewFrame.
+    void feedImGui();
 
 private:
     static constexpr std::size_t kKeys = 512;
@@ -68,6 +77,9 @@ private:
     std::array<int, 3> buttonFrames_{}; // remaining updates per injected button
     bool injectedClick_ = false;
     float injectedWheel_ = 0.0f;
+    std::optional<glm::vec2> uiPointer_;
+    unsigned uiButtons_ = 0, uiSent_ = 0; // held, and as ImGui last heard
+    float uiWheel_ = 0.0f;
 };
 
 InputImpl& inputImpl();

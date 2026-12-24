@@ -2,6 +2,7 @@
 # The game is a library with two front doors: sandbox (the game) and dangine-editor (the same
 # game opened straight into the level editor, four panels).
 find_package(nlohmann_json CONFIG REQUIRED)
+find_package(blend2d CONFIG REQUIRED) # the editor's ortho views: vector drawing
 
 add_library(sandbox_game STATIC
     src/assets.cpp
@@ -13,6 +14,7 @@ add_library(sandbox_game STATIC
     src/gallery.cpp
     src/bindings.cpp
     src/editor.cpp
+    src/editor_ortho.cpp
     src/dungeon_gates.cpp
     src/command_doc.cpp
     src/menu.cpp
@@ -29,11 +31,12 @@ add_library(sandbox_game STATIC
     src/systems.cpp
     src/thumbnails.cpp
     src/town.cpp
+    src/vector_canvas.cpp
     src/weapons.cpp
 )
 # The level editor saves to the source tree too, so edits survive the next build's asset copy.
 target_compile_definitions(sandbox_game PRIVATE SANDBOX_SOURCE_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/assets")
-target_link_libraries(sandbox_game PUBLIC DANgine::engine nlohmann_json::nlohmann_json)
+target_link_libraries(sandbox_game PUBLIC DANgine::engine nlohmann_json::nlohmann_json blend2d::blend2d)
 
 add_executable(sandbox src/entry_game.cpp)
 target_link_libraries(sandbox PRIVATE sandbox_game)

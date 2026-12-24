@@ -1,5 +1,7 @@
 #include "core/input_impl.h"
 
+#include <imgui.h>
+
 #include <SDL3/SDL_keyboard.h>
 #include <SDL3/SDL_mouse.h>
 
@@ -143,5 +145,18 @@ InputImpl& inputImpl() {
 }
 
 Input& input() { return inputImpl(); }
+
+void InputImpl::feedImGui() {
+    if (!uiPointer_ && uiButtons_ == 0 && uiSent_ == 0 && uiWheel_ == 0.0f) return;
+    ImGuiIO& io = ImGui::GetIO();
+    if (uiPointer_) io.AddMousePosEvent(uiPointer_->x, uiPointer_->y);
+    const unsigned want = uiButtons_;
+    for (int b = 0; b < 3; ++b) {
+        const unsigned bit = 1u << b;
+        if ((want & bit) != (uiSent_ & bit)) io.AddMouseButtonEvent(b == 0 ? ImGuiMouseButton_Left : b == 1 ? ImGuiMouseButton_Right : ImGuiMouseButton_Middle, (want & bit) != 0);
+    }
+    uiSent_ = want;
+    if (uiWheel_ != 0.0f) io.AddMouseWheelEvent(0.0f, uiWheel_), uiWheel_ = 0.0f;
+}
 
 } // namespace dangine

@@ -93,6 +93,11 @@ public:
     // RGBA8, top row first. Nearest filtering, repeat wrapping.
     virtual TextureHandle createTexture(int width, int height, const std::uint8_t* rgba) = 0;
     virtual void destroyTexture(TextureHandle texture) = 0;
+    // A texture whose pixels change often (UI canvases drawn on the CPU): one level, clamped,
+    // nearest (shown 1:1). updateTexture replaces all of it: same size, top row first, RGBA8 or
+    // (bgra) BGRA8 as Blend2D and most CPU rasterisers store it.
+    virtual TextureHandle createDynamicTexture(int /*width*/, int /*height*/) { return 0; }
+    virtual void updateTexture(TextureHandle /*texture*/, int /*width*/, int /*height*/, const std::uint8_t* /*pixels*/, bool /*bgra*/ = false) {}
 
     // 3D drawing (into the low-res target, depth tested).
     virtual void setCamera(const Camera& camera) = 0;

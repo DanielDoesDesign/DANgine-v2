@@ -334,6 +334,26 @@ public:
         return textures_.add(tex);
     }
 
+    TextureHandle createDynamicTexture(int w, int h) override {
+        if (w <= 0 || h <= 0) return 0;
+        GLuint tex = 0;
+        glCreateTextures(GL_TEXTURE_2D, 1, &tex);
+        glTextureStorage2D(tex, 1, GL_RGBA8, w, h);
+        glTextureParameteri(tex, GL_TEXTURE_MAX_LEVEL, 0); // complete whatever filter setMipmaps sets
+        glTextureParameteri(tex, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTextureParameteri(tex, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTextureParameteri(tex, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTextureParameteri(tex, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        return textures_.add(tex);
+    }
+
+    void updateTexture(TextureHandle handle, int w, int h, const std::uint8_t* pixels, bool bgra) override {
+        const GLuint* tex = textures_.get(handle);
+        if (!tex || !pixels) return;
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+        glTextureSubImage2D(*tex, 0, 0, 0, w, h, bgra ? GL_BGRA : GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+    }
+
     void destroyTexture(TextureHandle handle) override {
         renderTextures_.erase(handle);
         if (auto t = textures_.remove(handle)) glDeleteTextures(1, &*t);

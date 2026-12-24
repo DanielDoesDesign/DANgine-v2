@@ -1,0 +1,34 @@
+#pragma once
+// A picture drawn with Blend2D (anti-aliased vector lines, shapes and text on the CPU) and shown
+// in ImGui as a texture: the editor's ortho views. Redraw it only when what it shows changes.
+#include <dangine/renderer.h>
+
+#include <blend2d.h>
+
+#include <cstdint>
+
+class VectorCanvas {
+public:
+    VectorCanvas() = default;
+    VectorCanvas(const VectorCanvas&) = delete;
+    VectorCanvas& operator=(const VectorCanvas&) = delete;
+
+    // Starts a drawing of w x h pixels (the image is kept while the size stays the same).
+    BLContext& begin(int w, int h);
+    // Finishes the drawing and uploads it. straightAlpha: for a transparent layer (ImGui blends
+    // straight alpha; Blend2D draws premultiplied).
+    void end(dangine::Renderer& r, bool straightAlpha = false);
+    std::uintptr_t texture(const dangine::Renderer& r) const { return tex_ ? r.imguiTexture(tex_) : 0; }
+    void release(dangine::Renderer& r);
+    int width() const { return w_; }
+    int height() const { return h_; }
+
+private:
+    BLImage image_;
+    BLContext ctx_;
+    dangine::TextureHandle tex_ = 0;
+    int w_ = 0, h_ = 0, texW_ = 0, texH_ = 0;
+};
+
+// The labels' font at a pixel size (Consolas, else Segoe UI, from Windows' fonts). False if neither loads.
+bool uiFont(float size, BLFont& out);

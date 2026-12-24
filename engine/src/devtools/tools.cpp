@@ -186,7 +186,8 @@ std::vector<mcp::ToolDef> engineToolDefinitions() {
                               {"description", "[x, y] free cursor in UI pixels (origin top-left)"}}},
                  {"buttons", {{"type", "array"}, {"items", {{"type", "string"}}},
                               {"description", "pointer buttons held: left, right, middle ([] = release)"}}},
-                 {"wheel", {{"type", "number"}, {"description", "wheel notches for the next update"}}}})},
+                 {"wheel", {{"type", "number"}, {"description", "wheel notches for the next update"}}},
+                 {"window", {{"type", "boolean"}, {"description", "pointer/buttons/wheel go to ImGui in window pixels (editor windows); they stay as set until the next call (buttons [] releases)"}}}})},
         {"capture_frame",
          "Capture the low-res game frame as a PNG (nearest-upscaled), returned inline and saved to disk. "
          "window: true captures the whole window as presented instead (ImGui included, the next frame).",
@@ -404,7 +405,8 @@ json runEngineTool(EngineState& e, const std::string& name, const json& args) {
             for (const auto& k : unknown) list += (list.empty() ? "" : ", ") + k;
             return Protocol::textResult("unknown key name(s): " + list, true);
         }
-        inputImpl().injectPointer(pointer, buttons, args.value("wheel", 0.0f), frames);
+        if (args.value("window", false)) inputImpl().injectWindowPointer(pointer, buttons, args.value("wheel", 0.0f));
+        else inputImpl().injectPointer(pointer, buttons, args.value("wheel", 0.0f), frames);
         std::string text = std::format("holding {} key(s) for the next {} game update(s)", keys.size(), frames);
         if (pointer) text += std::format("; pointer ({:.1f}, {:.1f})", pointer->x, pointer->y);
         if (buttons) text += std::format("; buttons {}{}{}", *buttons & 1u ? "L" : "-", *buttons & 2u ? "R" : "-",

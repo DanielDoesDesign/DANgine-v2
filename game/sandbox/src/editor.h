@@ -15,7 +15,9 @@
 // select, drag, place and paint. In game, F4 keeps the whole window as the 3D view with one small
 // tool window. In the 3D view the right button held looks around (WASD flies), left uses the
 // tool where the cursor points, and the arrows on the selection drag it along X or Z.
+#include "cad_geometry.h"
 #include "game_context.h"
+#include "vector_canvas.h"
 
 #include <dangine/dangine.h>
 #include <imgui.h>
@@ -100,11 +102,27 @@ private:
         glm::vec3 u, v;
         glm::vec2 centre{0.0f};
         float scale = 16.0f; // pixels per metre
-        bool placed = false;
+        bool touched = false;     // zoomed, panned or framed: stop fitting the level
+        glm::vec2 fitSize{0.0f};  // the size the level was last fitted to
+        VectorCanvas canvas;
+        // What the canvas last showed: redrawn only when this changes.
+        struct Stamp {
+            int w = 0, h = 0;
+            glm::vec2 centre{0.0f};
+            float scale = 0.0f;
+            std::uint64_t revision = 0;
+            int selected = -1;
+            bool blockSel = false;
+            glm::vec3 camRest{0.0f}, cam{0.0f};
+            bool operator==(const Stamp&) const = default;
+        } last;
     };
     void studioUi();
     void view3D(ImVec2 min, ImVec2 size, bool hovered, ImDrawList* dl);
     void orthoView(OrthoView& v);
+    void paintOrtho(OrthoView& v, int w, int h, float pixelScale); // the drawing (editor_ortho.cpp)
+    void ensureGeometry();      // wall and terrain lines for the level as built
+    void trackCamera(float dt); // where the camera came to rest
     static std::vector<std::pair<glm::vec3, glm::vec3>> blockEdges(const nlohmann::ordered_json& b);
     void toolsUi();
     void selectionUi();
@@ -140,7 +158,7 @@ private:
     float snap_ = 0.25f;       // metres, for nudges and placement
     float brush_ = 4.0f;       // terrain brush radius
     std::string status_;       // last message, shown in the status bar
-    std::string hover_;        // world coordinates under the cursor in an ortho view
+    std::string hover_, hoverShown_; // world coordinates under the cursor in an ortho view (this frame, last frame)
     char saveName_[64] = {};
     bool studio_ = false;
     bool layoutBuilt_ = false;
@@ -157,6 +175,25 @@ private:
     glm::vec3 blockSize_{2.0f, 1.0f, 2.0f};
     mutable glm::ivec2 target_{0};
     mutable std::uintptr_t frameTexture_ = 0;
+    mutable dangine::Renderer* renderer_ = nullptr; // from the last draw, for the canvases
+    VectorCanvas overlay_; // the 3D view's selection, handles and crosshair (transparent)
+    struct OverlayStamp {
+        int w = 0, h = 0;
+        glm::vec3 cam{0.0f};
+        float yaw = 0.0f, pitch = 0.0f;
+        std::uint64_t revision = 0;
+        int selected = -1;
+        bool blockSel = false;
+        int hover = -1;
+        bool aiming = false, select = false;
+        bool operator==(const OverlayStamp&) const = default;
+    } overlayLast_;
+    std::uint64_t revision_ = 1;  // counts changes to the document (the ortho views redraw)
+    std::uint64_t reloads_ = 1, geometryFor_ = 0;
+    std::vector<CadSegment> geometry_; // walls and terrain as lines, for the level as last built
+    glm::vec3 camLast_{0.0f}, camRest_{0.0f};
+    float camStill_ = 0.0f;
+    bool camRestValid_ = false;
     bool looking_ = false;      // the right button captured the mouse to look around
     OrthoView views_[3] = {
         {"Top", {1, 0, 0}, {0, 0, 1}},
