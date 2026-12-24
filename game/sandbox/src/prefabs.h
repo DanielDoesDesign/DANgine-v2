@@ -13,3 +13,5 @@ const std::vector<std::string_view>& prefabNames();
 // The prefabs drawn with a Blockbench prop model (tools/blockbench/scripts/assets.js), and its path.
 const std::vector<std::string_view>& blockbenchPrefabs();
 std::string blockbenchModelPath(std::string_view prefab);
+// Colliders from a model's cubes (taller than a step), placed at the entity's transform.
+void addModelCollidersTo(GameContext& ctx, dangine::Entity e, const ModelAsset& model);

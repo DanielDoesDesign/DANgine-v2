@@ -32,7 +32,22 @@ struct FogSettings {
     glm::vec3 color{0.0f};
     float start = 6.0f; // distance where fog begins
     float end = 30.0f;  // distance of full fog
+    // Volumetric haze on top of the distance fog: denser low down (density at heightBase,
+    // thinning by e every 1/heightFalloff metres up), and light scattered by it, so lights
+    // glow through the air (scatter 0 = off).
+    float density = 0.0f;
+    float heightBase = 0.0f;
+    float heightFalloff = 0.5f;
+    float scatter = 0.0f;
 };
+
+// A light the haze scatters (see FogSettings::scatter); up to kMaxScatterLights per frame.
+struct ScatterLight {
+    glm::vec3 position{0.0f};
+    float radius = 6.0f;
+    glm::vec3 color{1.0f};
+};
+inline constexpr int kMaxScatterLights = 16;
 
 // One piece of text drawn by drawText (kept per frame for devtools: MCP `ui_text`).
 struct UITextItem {
@@ -83,6 +98,14 @@ public:
     virtual void setFog(const FogSettings& fog) = 0;
     // Light is quantised to this many levels for a banded, old-school look (0 = smooth).
     virtual void setLightLevels(int levels) = 0;
+    // The lights the haze glows around this frame (nearest first; extra ones are ignored).
+    virtual void setScatterLights(const std::vector<ScatterLight>& /*lights*/) {}
+    // Anisotropic filtering for minified textures (1 = off). Some drivers (the D3D12 mapping
+    // layer) blur even magnified texels with it on, so it is off by default.
+    virtual void setAnisotropy(float /*samples*/) {}
+    // Mipmap level-of-detail bias: negative picks sharper mip levels, so distant textures stay
+    // crisp instead of averaging into mush (at the cost of a little shimmer).
+    virtual void setLodBias(float /*bias*/) {}
     // World meshes and sprites as lines (debug); the 2D overlay and the sky stay solid.
     virtual void setWireframe(bool /*on*/) {}
     // `tint` multiplies the mesh's vertex colours: use it to light moving objects

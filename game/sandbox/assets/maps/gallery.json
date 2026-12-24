@@ -15,13 +15,14 @@
               "assets/textures/flagstone.png", "assets/models/town_thatch.png", "assets/models/crypt_dark.png"],
     "ceilings": ["assets/textures/planks.png", "assets/models/crypt_roof.png", "assets/models/town_wood.png"]
   },
-  "fog": { "color": [0.05, 0.05, 0.06], "start": 30.0, "end": 90.0 },
-  "ambient": [0.8, 0.8, 0.85],
+  "fog": { "color": [0.05, 0.045, 0.05], "start": 24.0, "end": 80.0, "density": 0.03, "heightFalloff": 0.45, "scatter": 0.6 },
+  "ambient": [0.48, 0.46, 0.52],
   "gallery": {
     "columns": 6,
     "cell": 3,
     "bigCell": 6,
     "big": ["crypt", "house", "stall", "well"],
-    "modelHall": { "margin": 1 }
+    "modelHall": { "margin": 1 },
+    "dungeons": ["crypt_depths", "barrow_kings", "blackpine_hollow", "drowned_temple", "vaelmoor_spire"]
   }
 }

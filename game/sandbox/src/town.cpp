@@ -1,5 +1,7 @@
 #include "town.h"
 
+#include "dungeon_gates.h"
+
 #include "hud.h"
 #include "player.h"
 #include "quests.h"
@@ -58,8 +60,22 @@ Entity interactFocus(GameContext& ctx) {
     const glm::vec3 fwd = ctx.player->camera().forward();
     const glm::vec2 fwd2 = glm::normalize(glm::vec2(fwd.x, fwd.z));
     Entity best = dangine::kNoEntity;
+    // Small targets first: the one the view ray passes closest to (relative to distance).
+    float bestAim = 1e9f;
+    ctx.registry.each<Interactable, Transform>([&](Entity e, Interactable& it, Transform& t) {
+        if (it.aim <= 0.0f) return;
+        const glm::vec3 to = t.position - eye;
+        const float along = glm::dot(to, fwd);
+        if (along < 0.2f || along > it.radius) return;
+        const float off = glm::length(to - fwd * along);
+        if (off > it.aim || off / along >= bestAim) return;
+        best = e;
+        bestAim = off / along;
+    });
+    if (best != dangine::kNoEntity) return best;
     float bestDist = 1e9f;
     ctx.registry.each<Interactable, Transform>([&](Entity e, Interactable& it, Transform& t) {
+        if (it.aim > 0.0f) return;
         const float d = horizontalDistance(eye, t.position);
         if (d > it.radius || d >= bestDist) return;
         const glm::vec2 to = glm::vec2(t.position.x - eye.x, t.position.z - eye.z);
@@ -90,6 +106,7 @@ std::string interact(GameContext& ctx) {
         return "already healthy";
     }
     if (it->action == "talk" && ctx.questBook) return talkTo(ctx, *ctx.questBook, focus);
+    if (it->action == "gate_set" || it->action == "gate_enter") return useGate(ctx, focus);
     if (it->action == "shop" && ctx.registry.get<Shop>(focus)) {
         ctx.openShop = focus;
         ctx.hud->message(ctx.registry.get<Shop>(focus)->greeting);

@@ -41,4 +41,13 @@ struct alignas(16) WorldFragmentUniforms {
     float tint[4];      // multiplies the lit colour (dynamic objects: light at their position)
 };
 
+// Per frame (binding 5): the camera, the haze and the lights it scatters.
+struct alignas(16) VolumeUniforms {
+    float cameraPos[4];   // xyz, w = time (seconds) for flicker
+    float volume[4];      // density, heightBase, heightFalloff, scatter
+    float counts[4];      // x = number of lights
+    float lightPos[16][4];   // xyz, w = radius
+    float lightColor[16][4]; // rgb
+};
+
 } // namespace dangine

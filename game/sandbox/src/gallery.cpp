@@ -1,5 +1,7 @@
 #include "gallery.h"
 
+#include "dungeon_gates.h"
+
 #include "hud.h"
 #include "player.h"
 #include "prefabs.h"
@@ -81,20 +83,28 @@ json buildGallery(const json& level, GameContext& ctx) {
     const int bigCols = std::max(1, cols * cell / bigCell);
     const int bigRows = (static_cast<int>(large.size()) + bigCols - 1) / bigCols;
     const int lobby = 3; // open rows at the bottom where you arrive
-    const int height = top + 1 + smallRows * cell + bigRows * bigCell + lobby + 1;
+    const int mainBottom = top + 1 + smallRows * cell + bigRows * bigCell + lobby; // its south wall
+    // The dungeon hall (south, through a door): a gate per dungeon along its far wall.
+    const std::vector<std::string> dungeons = g.value("dungeons", std::vector<std::string>{});
+    const int gateRows = dungeons.empty() ? 0 : g.value("gateHall", 7);
+    const int height = mainBottom + 1 + gateRows;
 
     std::vector<std::string> grid(static_cast<std::size_t>(height), std::string(static_cast<std::size_t>(width), '.'));
     for (int r = 0; r < height; ++r) {
         for (int c = 0; c < width; ++c) {
-            if (r == 0 || c == 0 || r == height - 1 || c == width - 1 || (top > 0 && r == top)) grid[r][c] = '#';
+            if (r == 0 || c == 0 || r == height - 1 || c == width - 1 || (top > 0 && r == top) ||
+                (gateRows > 0 && r == mainBottom)) {
+                grid[r][c] = '#';
+            }
         }
     }
     if (top > 0) grid[top][width / 2 - 1] = grid[top][width / 2] = '.'; // the door between the halls
+    if (gateRows > 0) grid[mainBottom][width / 2 - 2] = grid[mainBottom][width / 2 + 1] = '.'; // either side of the start
     // Pillars at inner cell corners: walls inside the hall show the texture squares too.
     for (int r = top + 1 + cell; r < top + 1 + smallRows * cell; r += cell) {
         for (int c = 1 + cell; c < width - 1; c += cell) grid[r][c] = '#';
     }
-    grid[height - 2][width / 2] = 'S';
+    grid[mainBottom - 1][width / 2] = 'S';
     out["grid"] = grid;
 
     json exhibits = json::array(), entities = json::array();
@@ -109,12 +119,31 @@ json buildGallery(const json& level, GameContext& ctx) {
         exhibits.push_back({{"type", large[i]}, {"pos", centre(1 + c * bigCell, bigTop + r * bigCell, bigCell)}});
     }
     for (const Placed& p : props) exhibits.push_back({{"type", p.type}, {"pos", centre(p.c, p.r, p.span)}, {"yaw", 0.0f}});
-    // A few torches along the side walls (the ambient does most of the lighting).
-    for (int r = 4; r < height - 2; r += 8) {
-        if (r == top) continue;
-        entities.push_back({{"type", "torch"}, {"pos", {s + 0.4f, (r + 0.5f) * s}}});
-        entities.push_back({{"type", "torch"}, {"pos", {(width - 1) * s - 0.4f, (r + 0.5f) * s}}});
+    // Torches: along both side walls every few tiles, along the north wall, and beside every
+    // other pillar of the main hall, so the light pools and the haze glows between them.
+    const auto torch = [&](float x, float z) { entities.push_back({{"type", "torch"}, {"pos", {x, z}}}); };
+    for (int r = 2; r < height - 1; r += 4) {
+        if (r == top || r == mainBottom) continue;
+        torch(s + 0.4f, (r + 0.5f) * s);
+        torch((width - 1) * s - 0.4f, (r + 0.5f) * s);
     }
+    for (int c = 3; c < width - 2; c += 5) torch((c + 0.5f) * s, s + 0.4f);
+    if (gateRows > 0) {
+        for (int c = 3; c < width - 2; c += 5) torch((c + 0.5f) * s, mainBottom * s - 0.4f); // the lobby's south wall
+    }
+    for (int r = top + 1 + cell, k = 0; r < top + 1 + smallRows * cell; r += cell) {
+        for (int c = 1 + cell; c < width - 1; c += cell) {
+            if (k++ % 2 == 0) torch((c + 0.5f) * s, (r + 1.0f) * s + 0.3f); // just south of the pillar
+        }
+    }
+    // The gates, spread along the dungeon hall's south wall.
+    json gates = json::array();
+    for (std::size_t i = 0; i < dungeons.size(); ++i) {
+        const float x = (1.0f + (static_cast<float>(i) + 0.5f) * static_cast<float>(width - 2) / static_cast<float>(dungeons.size())) * s;
+        gates.push_back({{"level", dungeons[i]}, {"x", x + 0.65f}, {"wallZ", (height - 1) * s}});
+    }
+    out["_gates"] = gates;
+    if (gateRows > 0) out["_spawns"]["dungeons"] = {{"pos", {(width / 2) * s, (mainBottom + 2.5f) * s}}, {"yaw", 180.0f}};
     out["entities"] = entities;
     out["_exhibits"] = exhibits;
     if (top > 0) out["_spawns"]["models"] = {{"pos", {(width / 2) * s, (top - 0.5f) * s}}, {"yaw", 0.0f}}; // inside the door, looking in
@@ -135,6 +164,9 @@ void finishGallery(GameContext& ctx, const json& level) {
         ctx.registry.add<Exhibit>(e, {type});
     }
     ctx.spawns.erase("_door");
+    for (const json& gate : level.value("_gates", json::array())) {
+        spawnDungeonGate(ctx, gate["level"], gate["x"].get<float>(), gate["wallZ"].get<float>());
+    }
     const json spawns = level.value("_spawns", json::object()); // a local: items() must not outlive it
     for (const auto& [name, sp] : spawns.items()) {
         ctx.spawns[name] = {{sp["pos"][0].get<float>(), 0.0f, sp["pos"][1].get<float>()}, sp.value("yaw", 0.0f)};

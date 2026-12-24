@@ -281,6 +281,8 @@ const std::map<std::string_view, Recipe>& recipes() {
 
 } // namespace
 
+void addModelCollidersTo(GameContext& ctx, dangine::Entity e, const ModelAsset& model) { addModelColliders(ctx, e, model); }
+
 std::string blockbenchModelPath(std::string_view prefab) { return std::format("assets/models/bb/{}.obj", prefab); }
 
 const std::vector<std::string_view>& blockbenchPrefabs() {

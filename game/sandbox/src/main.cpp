@@ -5,6 +5,7 @@
 #include "game_context.h"
 #include "hud.h"
 #include "errands.h"
+#include "dungeon_gates.h"
 #include "gallery.h"
 #include "command_doc.h"
 #include "menu.h"
@@ -176,6 +177,7 @@ public:
         pickupSystem(ctx_);
         townSystem(ctx_);
         gallerySystem(ctx_);
+        gateSystem(ctx_, dt);
         updateLoadout();
         portalSystem(ctx_, dt);
         regionSystem(ctx_, dt);

@@ -1,9 +1,12 @@
 #version 460 core
-// Textured, vertex-lit, distance-fogged. Fog is quantised into bands like Doom's
-// light diminishing, which reads as "old school" at low resolution.
+// Textured, vertex-lit, fogged. Distance fog plus a volumetric haze: denser low down, and lit
+// by nearby lights (light scattered along the view ray, so torches glow through the air).
+// Fog and glow are quantised into bands like Doom's light diminishing, which reads as
+// "old school" at low resolution.
 layout(location = 0) in vec2 vUV;
 layout(location = 1) in vec4 vColor;
 layout(location = 2) in float vDepth;
+layout(location = 3) in vec3 vWorld;
 layout(location = 0) out vec4 oColor;
 
 layout(binding = 0) uniform sampler2D uTex;
@@ -14,17 +17,62 @@ layout(std140, binding = 2) uniform WorldFS {
     vec4 uTint;      // per draw: light/colour for dynamic objects
 };
 
+layout(std140, binding = 5) uniform Volume {
+    vec4 uCamera;  // xyz, w = time
+    vec4 uVolume;  // density, heightBase, heightFalloff, scatter
+    vec4 uCounts;  // x = lights
+    vec4 uLightPos[16];   // xyz, w = radius
+    vec4 uLightColor[16]; // rgb
+};
+
+float band(float v, float levels) {
+    return levels > 0.5 ? floor(v * levels + 0.5) / levels : v;
+}
+
 void main() {
     vec4 tex = texture(uTex, vUV);
     if (tex.a < 0.5) {
         discard; // cut-out transparency
     }
     vec3 color = tex.rgb * vColor.rgb * uTint.rgb;
-
-    float fog = clamp((vDepth - uFogParams.x) / max(uFogParams.y - uFogParams.x, 0.001), 0.0, 1.0);
     float levels = uFogParams.z;
-    if (levels > 0.5) {
-        fog = floor(fog * levels + 0.5) / levels;
+
+    vec3 ray = vWorld - uCamera.xyz;
+    float dist = max(length(ray), 1e-4);
+    vec3 dir = ray / dist;
+
+    // Distance fog, and height haze: density d(y) = density * exp(-falloff * (y - base)),
+    // integrated along the ray from the eye to this point.
+    float fog = clamp((vDepth - uFogParams.x) / max(uFogParams.y - uFogParams.x, 0.001), 0.0, 1.0);
+    float density = uVolume.x;
+    if (density > 0.0) {
+        float fall = max(uVolume.z, 1e-3);
+        float dy = ray.y * fall;
+        float along = abs(dy) > 1e-3 ? (1.0 - exp(-dy)) / dy : 1.0;
+        float optical = density * exp(-fall * (uCamera.y - uVolume.y)) * dist * along;
+        fog = 1.0 - (1.0 - fog) * exp(-optical);
     }
-    oColor = vec4(mix(color, uFogColor.rgb, fog), 1.0);
+    fog = band(fog, levels);
+
+    // In-scattering: for each light, the integral of 1 / (distance to the light)^2 along the
+    // ray (closed form), windowed by the light's radius; flickers a little like a flame.
+    vec3 glow = vec3(0.0);
+    int count = int(uCounts.x);
+    for (int i = 0; i < count; ++i) {
+        vec3 toLight = uLightPos[i].xyz - uCamera.xyz;
+        float t = dot(toLight, dir);
+        float h = max(length(toLight - dir * t), 0.12);
+        float sum = (atan((dist - t) / h) - atan(-t / h)) / h;
+        float radius = uLightPos[i].w;
+        float window = clamp(1.0 - h / radius, 0.0, 1.0);
+        float flicker = 0.9 + 0.1 * sin(uCamera.w * 7.0 + float(i) * 1.7) * sin(uCamera.w * 3.1 + float(i));
+        glow += uLightColor[i].rgb * (sum * window * window * flicker);
+    }
+    glow *= uVolume.w * 0.12;
+    float g = max(glow.r, max(glow.g, glow.b));
+    if (g > 0.0) {
+        glow *= band(min(g, 1.0), levels * 2.0) / g; // banded halos, capped
+    }
+
+    oColor = vec4(mix(color, uFogColor.rgb, fog) + glow, 1.0);
 }

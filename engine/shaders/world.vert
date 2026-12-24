@@ -1,5 +1,5 @@
 #version 460 core
-// World geometry: transforms vertices, passes UV, baked vertex light and view depth.
+// World geometry: transforms vertices, passes UV, baked vertex light, view depth and world position.
 layout(location = 0) in vec3 aPosition;
 layout(location = 1) in vec3 aNormal;
 layout(location = 2) in vec2 aUV;
@@ -13,6 +13,7 @@ layout(std140, binding = 1) uniform WorldVS {
 layout(location = 0) out vec2 vUV;
 layout(location = 1) out vec4 vColor;
 layout(location = 2) out float vDepth;
+layout(location = 3) out vec3 vWorld;
 
 void main() {
     vec4 world = uModel * vec4(aPosition, 1.0);
@@ -20,4 +21,5 @@ void main() {
     vUV = aUV;
     vColor = aColor;
     vDepth = gl_Position.w; // view-space distance along the view axis
+    vWorld = world.xyz;
 }

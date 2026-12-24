@@ -17,6 +17,7 @@
 #include <imgui_impl_sdl3.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstring>
@@ -32,6 +33,7 @@ constexpr GLuint kBindingWorldVS = 1;
 constexpr GLuint kBindingWorldFS = 2;
 constexpr GLuint kBindingUI = 3;
 constexpr GLuint kBindingSky = 4;
+constexpr GLuint kBindingVolume = 5;
 
 void APIENTRY glDebugCallback(GLenum /*source*/, GLenum type, GLuint id, GLenum severity, GLsizei /*length*/,
                               const GLchar* message, const void* /*user*/) {
@@ -162,6 +164,9 @@ public:
         paramsUbo_ = makeUniformBuffer(16);
         worldVsUbo_ = makeUniformBuffer(sizeof(WorldVertexUniforms));
         worldFsUbo_ = makeUniformBuffer(sizeof(WorldFragmentUniforms));
+        volumeUbo_ = makeUniformBuffer(sizeof(VolumeUniforms));
+        glBindBufferBase(GL_UNIFORM_BUFFER, kBindingVolume, volumeUbo_);
+        glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY, &maxAnisotropy_);
         glBindBufferBase(GL_UNIFORM_BUFFER, kBindingParams, paramsUbo_);
         glBindBufferBase(GL_UNIFORM_BUFFER, kBindingWorldVS, worldVsUbo_);
         glBindBufferBase(GL_UNIFORM_BUFFER, kBindingWorldFS, worldFsUbo_);
@@ -200,7 +205,7 @@ public:
         meshes_.clear();
         textures_.forEach([](GLuint& t) { glDeleteTextures(1, &t); });
         textures_.clear();
-        for (GLuint b : {paramsUbo_, worldVsUbo_, worldFsUbo_, uiUbo_, uiVbo_, spriteVbo_, skyUbo_}) glDeleteBuffers(1, &b);
+        for (GLuint b : {paramsUbo_, worldVsUbo_, worldFsUbo_, volumeUbo_, uiUbo_, uiVbo_, spriteVbo_, skyUbo_}) glDeleteBuffers(1, &b);
         for (GLuint v : {emptyVao_, uiVao_, spriteVao_}) glDeleteVertexArrays(1, &v);
         for (GLuint p : {testProgram_, blitProgram_, worldProgram_, uiProgram_, skyProgram_}) glDeleteProgram(p);
         SDL_GL_DestroyContext(context_);
@@ -301,6 +306,8 @@ public:
         // Minified: mipmaps, so distant surfaces do not shimmer.
         glTextureParameteri(tex, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_LINEAR);
         glTextureParameteri(tex, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTextureParameterf(tex, GL_TEXTURE_MAX_ANISOTROPY, anisotropy_);
+        glTextureParameterf(tex, GL_TEXTURE_LOD_BIAS, lodBias_);
         glTextureParameteri(tex, GL_TEXTURE_WRAP_S, GL_REPEAT);
         glTextureParameteri(tex, GL_TEXTURE_WRAP_T, GL_REPEAT);
         return textures_.add(tex);
@@ -310,8 +317,26 @@ public:
         if (auto t = textures_.remove(handle)) glDeleteTextures(1, &*t);
     }
 
-    void setCamera(const Camera& camera) override { camera_ = camera; }
-    void setFog(const FogSettings& fog) override { fog_ = fog; }
+    void setCamera(const Camera& camera) override {
+        camera_ = camera;
+        volumeDirty_ = true;
+    }
+    void setFog(const FogSettings& fog) override {
+        fog_ = fog;
+        volumeDirty_ = true;
+    }
+    void setScatterLights(const std::vector<ScatterLight>& lights) override {
+        scatterLights_ = lights;
+        volumeDirty_ = true;
+    }
+    void setAnisotropy(float samples) override {
+        anisotropy_ = std::clamp(samples, 1.0f, std::max(1.0f, maxAnisotropy_));
+        textures_.forEach([&](GLuint tex) { glTextureParameterf(tex, GL_TEXTURE_MAX_ANISOTROPY, anisotropy_); });
+    }
+    void setLodBias(float bias) override {
+        lodBias_ = std::clamp(bias, -4.0f, 4.0f);
+        textures_.forEach([&](GLuint tex) { glTextureParameterf(tex, GL_TEXTURE_LOD_BIAS, lodBias_); });
+    }
     void setLightLevels(int levels) override { lightLevels_ = levels; }
 
     void drawMesh(MeshHandle meshHandle, TextureHandle textureHandle, const glm::mat4& model,
@@ -433,6 +458,24 @@ private:
                                        {tint.r, tint.g, tint.b, tint.a}};
         glNamedBufferSubData(worldVsUbo_, 0, sizeof(vs), &vs);
         glNamedBufferSubData(worldFsUbo_, 0, sizeof(fs), &fs);
+        if (volumeDirty_) {
+            volumeDirty_ = false;
+            VolumeUniforms v{};
+            const float t = std::chrono::duration<float>(std::chrono::steady_clock::now() - started_).count();
+            v.cameraPos[0] = camera_.position.x, v.cameraPos[1] = camera_.position.y, v.cameraPos[2] = camera_.position.z;
+            v.cameraPos[3] = t;
+            v.volume[0] = fog_.density, v.volume[1] = fog_.heightBase, v.volume[2] = fog_.heightFalloff;
+            v.volume[3] = fog_.scatter;
+            const int n = std::min<int>(static_cast<int>(scatterLights_.size()), kMaxScatterLights);
+            v.counts[0] = static_cast<float>(n);
+            for (int i = 0; i < n; ++i) {
+                const ScatterLight& l = scatterLights_[static_cast<std::size_t>(i)];
+                v.lightPos[i][0] = l.position.x, v.lightPos[i][1] = l.position.y, v.lightPos[i][2] = l.position.z;
+                v.lightPos[i][3] = l.radius;
+                v.lightColor[i][0] = l.color.r, v.lightColor[i][1] = l.color.g, v.lightColor[i][2] = l.color.b;
+            }
+            glNamedBufferSubData(volumeUbo_, 0, sizeof(v), &v);
+        }
     }
 
     void flushSprites() {
@@ -535,7 +578,11 @@ private:
     UIBatch ui_;
     int uiScale_ = 1;
     std::vector<UITextItem> lastText_;
-    GLuint paramsUbo_ = 0, worldVsUbo_ = 0, worldFsUbo_ = 0;
+    GLuint paramsUbo_ = 0, worldVsUbo_ = 0, worldFsUbo_ = 0, volumeUbo_ = 0;
+    std::vector<ScatterLight> scatterLights_;
+    bool volumeDirty_ = true;
+    float anisotropy_ = 1.0f, maxAnisotropy_ = 1.0f, lodBias_ = 0.0f;
+    std::chrono::steady_clock::time_point started_ = std::chrono::steady_clock::now();
     GLuint fbo_ = 0, colorTex_ = 0, depthRb_ = 0;
     HandlePool<GLMesh> meshes_;
     HandlePool<GLuint> textures_;

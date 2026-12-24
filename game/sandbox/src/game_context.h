@@ -98,6 +98,7 @@ struct GameContext {
     LevelView view;
     std::optional<dangine::Heightfield> terrain; // outdoors only
     std::map<std::string, SpawnPoint> spawns;   // named arrival points ("start", "crypt_door", ...)
+    std::string levelPatch; // JSON merge patch for the next level load (dungeon gates), with "_for": level
     std::optional<Travel> travel;               // set by portalSystem
     dangine::Entity openShop = dangine::kNoEntity; // the merchant being talked to
     BiomeMap biomes; // outdoors: regions and their danger

@@ -84,10 +84,12 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `mcp_port` | `7777` | MCP dev server port on 127.0.0.1 (takes effect on restart) |
 | `perf_interval` | `60` | seconds between low-frame-rate reports, at least |
 | `perf_min_fps` | `30` | report when a second of play runs slower than this (0 = off) |
+| `r_aniso` | `1` | anisotropic filtering samples (1 = off; blurs everything on some drivers) |
 | `r_fit` | `1` | internal width follows the window aspect so the image fills the screen |
 | `r_fullscreen` | `0` | borderless fullscreen on the current display (F11 / Alt+Enter) |
 | `r_height` | `400` | internal render height in lines (textures stay chunky at any value) |
 | `r_integer_scale` | `0` | upscale by whole numbers only (crisp pixels, may leave borders) |
+| `r_lod_bias` | `-1` | mipmap bias: negative keeps distant textures crisp (0 = smoothest) |
 | `r_vsync` | `1` | wait for vertical sync |
 | `r_width` | `320` | internal (low-res) render width (ignored while r_fit is 1) |
 | `r_wireframe` | `0` | draw the world as lines (debug) |

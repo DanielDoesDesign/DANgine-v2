@@ -276,6 +276,22 @@ void portalSystem(GameContext& ctx, float dt) {
 }
 
 void renderSystem(GameContext& ctx, dangine::Renderer& r, double time) {
+    { // The lights the haze glows around: the nearest few to the eye.
+        const glm::vec3 eye = ctx.player->camera().position;
+        std::vector<std::pair<float, dangine::ScatterLight>> near;
+        ctx.registry.each<LightSource, Transform>([&](dangine::Entity, LightSource& l, Transform& t) {
+            const glm::vec3 p = t.position + glm::vec3(0.0f, l.height, 0.0f);
+            const float d = glm::length(p - eye);
+            if (d < 40.0f) near.push_back({d, {p, l.radius * 0.45f, l.color}});
+        });
+        std::sort(near.begin(), near.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+        std::vector<dangine::ScatterLight> lights;
+        for (const auto& [d, l] : near) {
+            if (static_cast<int>(lights.size()) == dangine::kMaxScatterLights) break;
+            lights.push_back(l);
+        }
+        r.setScatterLights(lights);
+    }
     auto& reg = ctx.registry;
     const auto hurt = [&](Entity e, glm::vec3 c) {
         if (const Tint* tint = reg.get<Tint>(e)) c *= tint->color;
@@ -302,13 +318,13 @@ void renderSystem(GameContext& ctx, dangine::Renderer& r, double time) {
         }
         const glm::mat4 mm = modelMatrix(shown);
         if (!m.baked.empty()) {
-            for (std::size_t i = 0; i < m.baked.size(); ++i) r.drawMesh(m.baked[i], m.model->textures[i], mm);
+            for (std::size_t i = 0; i < m.baked.size(); ++i) r.drawMesh(m.baked[i], m.model->textures[i], mm, glm::vec4(m.tint, 1.0f));
             return;
         }
         // Moving model: light sampled where it stands now.
         const glm::vec3 light =
             dangine::sampleGridLight(*ctx.map, ctx.lighting, t.position + glm::vec3(0, 0.5f, 0));
-        const glm::vec4 tint(hurt(e, light), 1.0f);
+        const glm::vec4 tint(hurt(e, light) * m.tint, 1.0f);
         for (std::size_t i = 0; i < m.model->meshes.size(); ++i) {
             r.drawMesh(m.model->meshes[i], m.model->textures[i], mm, tint);
         }

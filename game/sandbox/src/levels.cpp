@@ -355,13 +355,31 @@ bool loadLevel(GameContext& ctx, const std::string& name, const std::string& spa
     if (const Inventory* i = ctx.registry.get<Inventory>(ctx.playerEntity)) inventory = *i;
     clearLevel(ctx);
 
+    if (!ctx.levelPatch.empty()) { // a dungeon gate's settings, for this level only
+        json patch = json::parse(ctx.levelPatch);
+        ctx.levelPatch.clear();
+        if (patch.value("_for", std::string()) == name) {
+            patch.erase("_for");
+            j.merge_patch(patch);
+        }
+    }
     ctx.danger = j.value("danger", 1);
     try {
         const bool built = j.contains("generate") || j.contains("gallery");
         if (j.contains("generate")) j = buildGeneratedDungeon(j);
         if (j.contains("gallery")) j = buildGallery(j, ctx);
         ok = j.contains("terrain") ? loadOutdoors(ctx, j) : loadDungeon(ctx, built ? j.dump() : file);
-        if (ok) finishDungeon(ctx, j);
+        if (ok) {
+            // Volumetric haze over the distance fog ("fog": density, heightBase, heightFalloff,
+            // scatter); every level gets a light one unless it says otherwise.
+            const json fj = j.value("fog", json::object());
+            const bool outdoors = j.contains("terrain");
+            ctx.view.fog.density = fj.value("density", outdoors ? 0.006f : 0.035f);
+            ctx.view.fog.heightBase = fj.value("heightBase", 0.0f);
+            ctx.view.fog.heightFalloff = fj.value("heightFalloff", outdoors ? 0.12f : 0.45f);
+            ctx.view.fog.scatter = fj.value("scatter", outdoors ? 0.35f : 0.7f);
+            finishDungeon(ctx, j);
+        }
         if (ok && j.contains("gallery")) finishGallery(ctx, j);
     } catch (const json::exception& e) {
         log::error("sandbox: level '{}': {}", name, e.what());

@@ -206,6 +206,11 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         return 1;
     }
     e.renderer->setVsync(cv.vsync->asBool());
+    const CVar* aniso = cvars().add("r_aniso", "1", "anisotropic filtering samples (1 = off; blurs everything on some drivers)");
+    const CVar* lodBias = cvars().add("r_lod_bias", "-1", "mipmap bias: negative keeps distant textures crisp (0 = smoothest)");
+    e.renderer->setAnisotropy(aniso->asFloat());
+    e.renderer->setLodBias(lodBias->asFloat());
+    std::uint64_t anisoMod = aniso->modificationCount, lodMod = lodBias->modificationCount;
     InputImpl& in = inputImpl();
     in.attach(e.window);
     std::uint64_t vsyncMod = cv.vsync->modificationCount;
@@ -340,6 +345,14 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         scripts.update(e); // may pause the game and schedule fixed steps
         notifyControlChange(e, static_cast<int>(control::update(e.control, e.realTime,
                                                                  cv.controlTimeout->asFloat())));
+        if (lodBias->modificationCount != lodMod) {
+            lodMod = lodBias->modificationCount;
+            e.renderer->setLodBias(lodBias->asFloat());
+        }
+        if (aniso->modificationCount != anisoMod) {
+            anisoMod = aniso->modificationCount;
+            e.renderer->setAnisotropy(aniso->asFloat());
+        }
         if (cv.fullscreen->modificationCount != fullscreenMod) {
             fullscreenMod = cv.fullscreen->modificationCount;
             applyFullscreen();

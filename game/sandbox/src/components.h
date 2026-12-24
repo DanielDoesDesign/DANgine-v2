@@ -41,6 +41,7 @@ struct ModelVisual {
     std::vector<dangine::MeshHandle> baked; // static only: one lit mesh per part
     float lift = 0.0f, bob = 0.0f; // metres off the ground, and up-down sway (pickups)
     float spin = 0.0f;             // degrees per second about the vertical (pickups)
+    glm::vec3 tint{1.0f};          // multiplies the lit colour (> 1 glows: lamps)
 };
 
 // Light at the entity (static, sampled once after the lighting bake).
@@ -101,6 +102,30 @@ struct Interactable {
     std::string prompt; // shown on the HUD, e.g. "Drink from the well"
     std::string action; // "heal" or "shop"
     float radius = 2.4f;
+    // > 0: a small target (a button) used only when the view ray passes within this many
+    // metres of its position; the closest to the ray wins over the usual nearest-in-front.
+    float aim = 0.0f;
+};
+
+// A dungeon entrance (dungeon_gates.h) and the run it will start.
+struct DungeonGate {
+    std::string level, title;
+    int danger = 1, size = 1, monsters = 1; // size/monsters: 0 small/few, 1 normal, 2 large/many
+    bool fresh = false;                     // a new layout every time (random seed)
+    int baseDanger = 1, width = 36, height = 28, rooms = 8, count = 6; // from the level file
+};
+
+// A button on a gate's wall panel: which setting it changes; pressed in for a moment.
+struct GateControl {
+    dangine::Entity gate = 0;
+    int setting = 0; // 0 danger, 1 size, 2 monsters, 3 layout
+    float pressed = 0.0f;
+    glm::vec3 rest{0.0f};
+};
+
+// The lamp on a gate's panel: its colour tells the danger.
+struct GateLamp {
+    dangine::Entity gate = 0;
 };
 
 // What a merchant sells. `item` uses Pickup's names; weapons carry their price in weaponDefs().

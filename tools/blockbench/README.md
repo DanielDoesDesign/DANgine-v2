@@ -34,7 +34,8 @@ Model at 16 px per block (1 block = 1 m). Export with **File > Export > Export O
 reeds, grave, pillar, barrel, chest, gem, potion, quiver), world pieces (crate, fence, cart,
 lamppost, signpost, campfire, bench, table, anvil, hay bale, bush, mushroom, log pile, cauldron,
 bookshelf, banner, bucket) and the weapons (dagger, sword, axe, hammer, bow, arrow: pickups,
-the held view-model and arrows in flight; grip at the origin, blades up +y).
+the held view-model and arrows in flight; grip at the origin, blades up +y), and the dungeon
+gate pieces (gateway, wall panel, panel button, danger lamp; backs at z = 0 against the wall).
 
 - Cubes only, 16 units = 1 m, whole-unit sizes. Each face gets its own patch of the atlas at
   1 texel per unit, so nothing stretches (`tests/test_bb_models.cpp` checks every face edge).

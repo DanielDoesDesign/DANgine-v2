@@ -2,7 +2,9 @@
 // The gallery: a test hall with every prefab laid out in a grid (new prefabs appear on their
 // own), creatures turned to statues, and a label for whatever you look at. Its floor and walls
 // change texture in squares ("textureSquares", any grid map can use it) so every surface
-// texture is on show too. `level gallery` goes there.
+// texture is on show too. `level gallery` goes there; `level gallery models` starts in the
+// model hall (every Blockbench prop), `level gallery dungeons` in the dungeon hall (a gate per
+// dungeon, each with a wall panel that sets the run: dungeon_gates.h).
 #include "game_context.h"
 
 #include <nlohmann/json_fwd.hpp>
