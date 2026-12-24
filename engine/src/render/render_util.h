@@ -22,7 +22,7 @@ std::string readAssetFile(const std::string& relativePath, bool* ok = nullptr);
 
 namespace dangine {
 
-// Right-handed perspective with 0..1 clip depth (the GL renderer sets glClipControl to match).
+// Right-handed perspective (or orthographic, see Camera::ortho) with 0..1 clip depth (the GL renderer sets glClipControl to match).
 glm::mat4 cameraProjection(const Camera& camera, float aspect);
 
 // Uniform blocks (std140 layouts, must match world.vert / world.frag).

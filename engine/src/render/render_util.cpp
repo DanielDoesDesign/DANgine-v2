@@ -46,6 +46,10 @@ std::string readAssetFile(const std::string& relativePath, bool* ok) {
 namespace dangine {
 
 glm::mat4 cameraProjection(const Camera& camera, float aspect) {
+    if (camera.ortho) {
+        const float h = camera.orthoHeight * 0.5f, w = h * aspect;
+        return glm::orthoRH_ZO(-w, w, -h, h, camera.nearPlane, camera.farPlane);
+    }
     return glm::perspectiveRH_ZO(camera.fovY, aspect, camera.nearPlane, camera.farPlane);
 }
 

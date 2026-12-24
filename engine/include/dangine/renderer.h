@@ -83,7 +83,8 @@ public:
     // Animated diagnostic pattern (palette bands, checker, moving disc, 1px border).
     virtual void drawTestPattern(float timeSeconds) = 0;
     // Fills the background with the sky as seen from the current camera. Call after
-    // setCamera and before any geometry (it does not write depth).
+    // setCamera and before any geometry (it does not write depth). Perspective cameras only:
+    // it draws nothing for an orthographic one (use clearViewport).
     virtual void drawSky(const SkySettings& sky) = 0;
 
     // Resources. Safe to call during onInit or any frame.
@@ -109,7 +110,20 @@ public:
     // Mipmaps for minified textures (off: raw nearest texels at every distance, which shimmer).
     virtual void setMipmaps(bool /*on*/) {}
     // World meshes and sprites as lines (debug); the 2D overlay and the sky stay solid.
+    // Applies to 3D draws after the call, so it can differ per viewport within a frame.
     virtual void setWireframe(bool /*on*/) {}
+
+    // Sub-rectangle of the low-res target for the 3D draws that follow (sky, meshes, sprites), in
+    // target pixels with the origin top-left (like the UI, but target pixels, not UI pixels);
+    // clamped to the target. The projection's aspect comes from it. The 2D overlay always covers
+    // the whole target. Reset to the whole target at the start of every frame. Several views per
+    // frame: setViewport -> clearViewport -> setCamera -> setWireframe -> draws, per view, then
+    // resetViewport. Sprites are flushed whenever the viewport, camera or wireframe changes, so
+    // each view's sprites use its own camera.
+    virtual void setViewport(int x, int y, int w, int h) = 0;
+    virtual void resetViewport() = 0;
+    // Clears colour and depth inside the current viewport only (clear() clears the whole target).
+    virtual void clearViewport(const glm::vec4& color) = 0;
     // `tint` multiplies the mesh's vertex colours: use it to light moving objects
     // (e.g. with sampleGridLight at their position).
     virtual void drawMesh(MeshHandle mesh, TextureHandle texture, const glm::mat4& model,
@@ -118,7 +132,8 @@ public:
     // Billboard sprite (Doom-style): an upright quad standing on `position` (bottom centre),
     // turned about the vertical axis to face the camera. Uses the texture's alpha as a cut-out
     // and gets the same fog and light bands as the world. `uvRect` = (u0, v0, u1, v1) selects
-    // a frame of a sprite sheet (see spriteFrame). Drawn at the end of the frame.
+    // a frame of a sprite sheet (see spriteFrame). Drawn at the end of the frame, or of the view
+    // (when the viewport, camera or wireframe changes).
     virtual void drawSprite(TextureHandle texture, const glm::vec3& position, glm::vec2 size,
                             const glm::vec4& uvRect = {0.0f, 0.0f, 1.0f, 1.0f},
                             const glm::vec4& tint = glm::vec4(1.0f)) = 0;
