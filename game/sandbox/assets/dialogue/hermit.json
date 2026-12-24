@@ -1,0 +1,15 @@
+{
+  "talk": [
+    {"do": "quest"},
+    {"if": ["talk:idle", "!hermit:met"], "say": "Leave an old man to his fire.", "do": "set hermit:met", "goto": "end"},
+    {"if": "talk:idle", "say": "You again.", "choices": [
+      {"text": "May I share your fire?", "goto": "fire", "if": "!hermit:shared_fire"},
+      {"text": "What do you know of the rot?", "goto": "rot", "if": "quest:hollow:done"},
+      {"text": "I'll go.", "goto": "end"}
+    ]},
+    {"goto": "end"},
+    {"id": "fire", "say": ["...Sit, then. Don't talk.", "Here. Wolfsbane tea. It mends more than it tastes."],
+     "do": ["set hermit:shared_fire", "give potion 1"], "goto": "end"},
+    {"id": "rot", "say": ["It came up the river, from the fen.", "Sedge will tell you more, if she likes you. She won't."]}
+  ]
+}

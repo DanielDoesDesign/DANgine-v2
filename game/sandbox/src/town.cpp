@@ -1,5 +1,6 @@
 #include "town.h"
 
+#include "conversation.h"
 #include "dungeon_gates.h"
 
 #include "hud.h"
@@ -87,6 +88,7 @@ Entity interactFocus(GameContext& ctx) {
 }
 
 std::string interact(GameContext& ctx) {
+    if (conversationActive(ctx)) return conversationUse(ctx); // E: next line, or the highlighted answer
     if (ctx.openShop != dangine::kNoEntity) {
         ctx.openShop = dangine::kNoEntity;
         ctx.hud->message("\"Safe roads, traveller.\"");

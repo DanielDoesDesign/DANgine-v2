@@ -21,6 +21,7 @@
 #include "prefabs.h"
 #include "progression.h"
 #include "quests.h"
+#include "conversation.h"
 #include "sandbox_tools.h"
 #include "systems.h"
 #include "thumbnails.h"
@@ -60,6 +61,9 @@ public:
         ctx_.player = &player_;
         if (!loadQuests(quests_, "assets/quests.json")) dangine::log::warn("sandbox: no quests loaded");
         ctx_.questBook = &quests_;
+        if (!loadConversations(conversations_, "assets/dialogue")) dangine::log::warn("sandbox: no assets/dialogue folder");
+        ctx_.conversations = &conversations_;
+        registerConversationCommands(ctx_);
         dangine::log::info("sandbox: {} quests", quests_.quests.size());
         if (!ctx_.assets.load(renderer)) {
             log::error("sandbox: asset load failed");
@@ -275,6 +279,7 @@ public:
         combatSystem(ctx_, dt);
         pickupSystem(ctx_);
         townSystem(ctx_);
+        conversationSystem(ctx_, dt);
         gallerySystem(ctx_);
         gateSystem(ctx_, dt);
         updateLoadout();
@@ -309,6 +314,7 @@ public:
         } else if (showHud_->asBool()) {
             const Health* h = ctx_.registry.get<Health>(ctx_.playerEntity);
             hud_.draw(r, player_, time_, h ? h->hp : 0.0f, h && h->hurtFlash > 0.0f);
+            drawConversation(ctx_, r);
         }
         if (!thumbsSheet_.empty()) { // thumbs_test: after the scene, so the frame's state must survive it
             const auto t0 = std::chrono::steady_clock::now();
@@ -413,12 +419,17 @@ private:
         if (hit(in, Act::Use)) interact(ctx_);
         if (hit(in, Act::Potion)) drinkPotion(ctx_);
         const Key digits[] = {Key::Num1, Key::Num2, Key::Num3, Key::Num4, Key::Num5, Key::Num6, Key::Num7, Key::Num8, Key::Num9};
+        const bool choosing = conversationChoices(ctx_) > 0; // number keys and the wheel answer
         for (int i = 0; i < 9; ++i) {
             if (!in.pressed(digits[i])) continue;
-            if (ctx_.openShop) buy(ctx_, i);
+            if (choosing) pickChoice(ctx_, i);
+            else if (ctx_.openShop) buy(ctx_, i);
             else selectWeapon(ctx_, i);
         }
-        if (const float wheel = in.mouseWheel(); wheel != 0.0f) cycleWeapon(ctx_, wheel > 0.0f ? -1 : 1);
+        if (const float wheel = in.mouseWheel(); wheel != 0.0f) {
+            if (choosing) moveChoice(ctx_, wheel > 0.0f ? -1 : 1);
+            else cycleWeapon(ctx_, wheel > 0.0f ? -1 : 1);
+        }
     }
 
     void updateLoadout() {
@@ -771,6 +782,7 @@ private:
     Hud hud_;
     GameContext ctx_;
     QuestBook quests_;
+    ConversationBook conversations_;
     double time_ = 0.0;
     bool playing_ = false;     // the editor exe's Play is running
     std::string playLevel_;    // the level being edited when Play started

@@ -1,0 +1,14 @@
+{
+  "talk": [
+    {"do": "quest"},
+    {"if": "talk:idle", "say": "Mind the mud, dearie.", "choices": [
+      {"text": "Read my fortune.", "goto": "fortune"},
+      {"text": "Any remedies for a traveller?", "goto": "remedy", "if": "!witch:gift"},
+      {"text": "Good day.", "goto": "end"}
+    ]},
+    {"goto": "end"},
+    {"id": "fortune", "if": "!quest:barrow:done", "say": ["I see a crown, broken. A name, given back.", "And a great deal of walking."], "goto": "end"},
+    {"id": "fortune_late", "say": "Your fortune? A tall white tower. Don't look down.", "goto": "end"},
+    {"id": "remedy", "say": ["Remedies. Hah. Drink this, and don't ask what's in it."], "do": ["set witch:gift", "give potion 1"]}
+  ]
+}
