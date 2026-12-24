@@ -16,6 +16,12 @@ add_executable(dangine_tests
     test_camera.cpp
     test_input.cpp
 )
+# Game-side pure logic (the sandbox library) is tested too when the sandbox is built.
+if(TARGET sandbox_game)
+    target_sources(dangine_tests PRIVATE test_entity_props.cpp)
+    target_include_directories(dangine_tests PRIVATE ${PROJECT_SOURCE_DIR}/game/sandbox/src)
+    target_link_libraries(dangine_tests PRIVATE sandbox_game)
+endif()
 target_compile_definitions(dangine_tests PRIVATE DANGINE_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 # Tests may reach into engine internals (src/) for pure-logic units.
 target_include_directories(dangine_tests PRIVATE ${PROJECT_SOURCE_DIR}/engine/src)
