@@ -1,5 +1,6 @@
 #include "prefabs.h"
 
+#include "game_data.h"
 #include "weapons.h"
 
 #include <glm/gtc/matrix_transform.hpp>
@@ -8,6 +9,8 @@
 #include <format>
 #include <functional>
 #include <map>
+#include <set>
+#include <sstream>
 
 namespace {
 
@@ -93,40 +96,122 @@ constexpr std::string_view kBbPieces[] = {"crate",  "fence",   "cart",     "sign
                                           "anvil",  "haybale", "bush",     "mushroom", "logpile",  "cauldron",
                                           "bookshelf", "banner", "bucket"};
 
-// What makes a monster: a body that walks with character physics, a brain, health, a bite.
-// Level scaling (biomes.cpp) multiplies these once the monster is placed.
-struct MonsterStats {
-    float hp = 30.0f, damage = 8.0f, range = 1.2f, cooldown = 1.1f;
-    float walk = 2.4f, jump = 3.6f, halfWidth = 0.35f, height = 0.65f, sight = 9.0f;
-    int xp = 10; // bounty at level 1
-};
-
-void addMonster(GameContext& ctx, Entity e, const MonsterStats& s) {
-    Body body;
-    body.settings.walkSpeed = s.walk;
-    body.settings.jumpSpeed = s.jump;
-    body.settings.airAccel = 6.0f;
-    body.settings.halfWidth = s.halfWidth;
-    body.settings.height = s.height;
-    body.settings.eyeHeight = s.height * 0.8f;
-    body.controller.position = ctx.registry.get<Transform>(e)->position;
-    ctx.registry.add<Body>(e, body);
-    ctx.registry.add<Health>(e, {.hp = s.hp, .max = s.hp});
-    ctx.registry.add<Brain>(e, {.sightRange = s.sight, .home = body.controller.position, .rng = 0x9E3779B9u ^ e});
-    ctx.registry.add<Attacker>(e, {.damage = s.damage, .range = s.range, .cooldown = s.cooldown});
-    ctx.registry.add<Loot>(e, {"gem"});
-    ctx.registry.add<Bounty>(e, {s.xp});
-}
-
 dangine::TextureHandle tex(GameContext& ctx, const char* path) { return ctx.assets.texture(*ctx.renderer, path); }
 
-// A person: a 2-frame breathing sprite you can talk to (quests name them by id).
-void addNpc(GameContext& ctx, Entity e, const char* id, const char* name, const char* texture) {
-    ctx.registry.add<SpriteVisual>(e, {.texture = tex(ctx, texture), .size = {1.1f, 2.2f}, .frames = 2, .fps = 1.2f,
-                                       .minLight = 0.45f});
-    ctx.registry.add<Npc>(e, {id, name});
-    ctx.registry.add<Interactable>(e, {std::string("Talk to ") + name, "talk", 2.6f});
-    addSolid(ctx, e, boxAround(ctx.registry.get<Transform>(e)->position, 0.3f, 1.8f));
+// Names that outlive a table reload (prefab names are string_views).
+std::string_view stableName(std::string_view name) {
+    static std::set<std::string, std::less<>> names;
+    return *names.emplace(name).first;
+}
+
+void warnOnce(std::string_view what) {
+    static std::set<std::string, std::less<>> said;
+    if (said.emplace(what).second) dangine::log::warn("prefabs: {}", what);
+}
+
+// "0.55 0.72 0.4" (spaces or commas) -> colour; `fallback` if not three numbers.
+glm::vec3 parseVec3(const std::string& text, glm::vec3 fallback) {
+    std::string t = text;
+    std::replace(t.begin(), t.end(), ',', ' ');
+    std::istringstream in(t);
+    glm::vec3 v;
+    return (in >> v.x >> v.y >> v.z) ? v : fallback;
+}
+
+// A table row for a prefab kind (assets/data/<table>.csv), or -1 (logged once).
+int dataRow(std::string_view table, std::string_view id) {
+    const int row = gameTable(table)->findRow(id);
+    if (row < 0) warnOnce(std::format("no row '{}' in {}.csv: using defaults", id, table));
+    return row;
+}
+
+// A billboard from a table row's sprite columns.
+void addSpriteFromRow(GameContext& ctx, Entity e, const dangine::DataTable& t, int row, const std::string& sprite) {
+    ctx.registry.add<SpriteVisual>(e, {.texture = tex(ctx, sprite.c_str()),
+                                       .size = {t.getFloat(row, "sprite_w", 1.1f), t.getFloat(row, "sprite_h", 2.2f)},
+                                       .frames = t.getInt(row, "frames", 2),
+                                       .fps = t.getFloat(row, "fps", 2.0f),
+                                       .lift = t.getFloat(row, "lift", 0.0f),
+                                       .bob = t.getFloat(row, "bob", 0.0f),
+                                       .minLight = t.getFloat(row, "min_light", 0.0f)});
+}
+
+// What makes a monster (a row of enemies.csv): a body that walks with character physics, a
+// brain, health, a bite, loot and a bounty. Level scaling (biomes.cpp) multiplies these once the
+// monster is placed. A missing row or cell gives the defaults below.
+void addMonster(GameContext& ctx, Entity e, std::string_view kind) {
+    const dangine::DataTable& t = *gameTable("enemies");
+    const int row = dataRow("enemies", kind);
+    const std::string model = t.getString(row, "model"), sprite = t.getString(row, "sprite");
+    if (!sprite.empty()) addSpriteFromRow(ctx, e, t, row, sprite);
+    else ctx.registry.add<ModelVisual>(e, {ctx.assets.model(*ctx.renderer, model.empty() ? "assets/models/slime.obj" : model)});
+    if (t.has(row, "tint")) ctx.registry.add<Tint>(e, {parseVec3(t.getString(row, "tint"), glm::vec3(1.0f))});
+    if (const float scale = t.getFloat(row, "scale", 1.0f); scale != 1.0f) ctx.registry.get<Transform>(e)->scale = glm::vec3(scale);
+    if (t.getBool(row, "squash", false)) ctx.registry.add<Squash>(e);
+
+    const float hp = t.getFloat(row, "hp", 30.0f);
+    Body body;
+    body.settings.walkSpeed = t.getFloat(row, "speed", 2.4f);
+    body.settings.jumpSpeed = t.getFloat(row, "jump", 3.6f);
+    body.settings.airAccel = 6.0f;
+    body.settings.halfWidth = t.getFloat(row, "half_width", 0.35f);
+    body.settings.height = t.getFloat(row, "height", 0.65f);
+    body.settings.eyeHeight = body.settings.height * 0.8f;
+    body.controller.position = ctx.registry.get<Transform>(e)->position;
+    ctx.registry.add<Body>(e, body);
+    ctx.registry.add<Health>(e, {.hp = hp, .max = hp});
+    ctx.registry.add<Brain>(e, {.sightRange = t.getFloat(row, "sight", 9.0f), .home = body.controller.position,
+                                .leash = t.getFloat(row, "leash", 14.0f), .rng = 0x9E3779B9u ^ e});
+    ctx.registry.add<Attacker>(e, {.damage = t.getFloat(row, "damage", 8.0f), .range = t.getFloat(row, "range", 1.2f),
+                                   .cooldown = t.getFloat(row, "cooldown", 1.1f)});
+    if (const std::string loot = t.getString(row, "loot", "gem"); loot != "none")
+        ctx.registry.add<Loot>(e, {loot, t.getInt(row, "loot_count", 1)});
+    ctx.registry.add<Bounty>(e, {t.getInt(row, "xp", 10)});
+}
+
+// A merchant's wares: "arrows*10@1 potion@2 weapon:dagger" (item, *count, @price in gems).
+std::vector<Shop::Offer> parseOffers(const std::string& text) {
+    std::vector<Shop::Offer> offers;
+    std::istringstream in(text);
+    for (std::string word; in >> word;) {
+        Shop::Offer o;
+        if (const auto at = word.find('@'); at != std::string::npos) {
+            o.price = std::atoi(word.c_str() + at + 1);
+            word.resize(at);
+        }
+        if (const auto star = word.find('*'); star != std::string::npos) {
+            o.count = std::atoi(word.c_str() + star + 1);
+            word.resize(star);
+        }
+        o.item = word;
+        offers.push_back(std::move(o));
+    }
+    return offers;
+}
+
+// A person (a row of npcs.csv): a breathing sprite you can talk to (quests name them by id) or
+// trade with (a shop), maybe a solid body and a lantern.
+void addNpc(GameContext& ctx, Entity e, std::string_view id) {
+    const dangine::DataTable& t = *gameTable("npcs");
+    const int row = dataRow("npcs", id);
+    const std::string name = t.getString(row, "name", id);
+    addSpriteFromRow(ctx, e, t, row, t.getString(row, "sprite", std::format("assets/textures/{}.png", id)));
+    if (t.has(row, "light")) {
+        ctx.registry.add<LightSource>(e, {.color = parseVec3(t.getString(row, "light"), LightSource{}.color),
+                                          .radius = t.getFloat(row, "light_radius", 5.0f),
+                                          .height = t.getFloat(row, "light_height", 1.2f)});
+    }
+    const std::string action = t.getString(row, "action", "talk");
+    const float radius = t.getFloat(row, "use_radius", 2.6f);
+    if (action == "shop") {
+        ctx.registry.add<Interactable>(e, {t.getString(row, "prompt", "Trade with " + name), "shop", radius});
+        ctx.registry.add<Shop>(e, {t.getString(row, "greeting"), parseOffers(t.getString(row, "shop"))});
+    } else {
+        ctx.registry.add<Npc>(e, {std::string(id), name});
+        ctx.registry.add<Interactable>(e, {t.getString(row, "prompt", "Talk to " + name), "talk", radius});
+    }
+    if (const float w = t.getFloat(row, "solid_width", 0.0f); w > 0.0f)
+        addSolid(ctx, e, boxAround(ctx.registry.get<Transform>(e)->position, w, t.getFloat(row, "solid_height", 1.8f)));
 }
 
 using Recipe = std::function<void(GameContext&, Entity)>;
@@ -190,69 +275,8 @@ const std::map<std::string_view, Recipe>& recipes() {
              addModelColliders(ctx, e, ctx.assets.stall);
              spawnPrefab(ctx, "merchant", local(t, {0.0f, 0.0f, -0.25f}), t.yawDeg);
          }},
-        {"merchant",
-         [](GameContext& ctx, Entity e) {
-             ctx.registry.add<SpriteVisual>(e, {.texture = ctx.assets.texture(*ctx.renderer, "assets/textures/merchant.png"),
-                                                .size = {1.1f, 2.2f}, .frames = 2, .fps = 1.2f,
-                                                .minLight = 0.55f}); // lantern-lit under the awning
-             ctx.registry.add<LightSource>(e, {.color = {1.1f, 0.8f, 0.45f}, .radius = 5.0f, .height = 1.2f}); // lantern
-             ctx.registry.add<Interactable>(e, {"Trade with the merchant", "shop", 2.8f});
-             ctx.registry.add<Shop>(e, {"\"Steel and arrows, potions for the brave. What'll it be?\"",
-                                        {{"arrows", 10, 1},
-                                         {"potion", 1, 2},
-                                         {"weapon:dagger"},
-                                         {"weapon:sword"},
-                                         {"weapon:axe"},
-                                         {"weapon:bow"},
-                                         {"weapon:hammer"}}});
-         }},
         {"quiver", [](GameContext& ctx, Entity e) { addBbPickup(ctx, e, "quiver", "arrows", 10); }},
         {"potion", [](GameContext& ctx, Entity e) { addBbPickup(ctx, e, "potion", "potion"); }},
-        {"slime",
-         [](GameContext& ctx, Entity e) {
-             ctx.registry.add<ModelVisual>(e, {&ctx.assets.slime});
-             addMonster(ctx, e, {});
-             ctx.registry.add<Squash>(e);
-         }},
-        {"bog_slime", // the slime's swamp cousin: murkier, tougher
-         [](GameContext& ctx, Entity e) {
-             ctx.registry.add<ModelVisual>(e, {&ctx.assets.slime});
-             ctx.registry.add<Tint>(e, {{0.55f, 0.72f, 0.4f}});
-             ctx.registry.get<Transform>(e)->scale = glm::vec3(1.25f);
-             addMonster(ctx, e, {.hp = 38.0f, .damage = 9.0f, .range = 1.4f, .walk = 2.2f, .halfWidth = 0.45f, .height = 0.8f, .xp = 14});
-             ctx.registry.add<Squash>(e);
-         }},
-        {"wolf",
-         [](GameContext& ctx, Entity e) {
-             ctx.registry.add<SpriteVisual>(e, {.texture = tex(ctx, "assets/textures/wolf.png"), .size = {1.3f, 1.3f},
-                                                .frames = 2, .fps = 6.0f});
-             addMonster(ctx, e, {.hp = 24.0f, .damage = 7.0f, .range = 1.3f, .cooldown = 0.8f, .walk = 4.0f,
-                                 .halfWidth = 0.4f, .height = 0.9f, .sight = 12.0f, .xp = 12});
-         }},
-        {"skeleton",
-         [](GameContext& ctx, Entity e) {
-             ctx.registry.add<SpriteVisual>(e, {.texture = tex(ctx, "assets/textures/skeleton.png"), .size = {1.1f, 2.2f},
-                                                .frames = 2, .fps = 3.0f});
-             addMonster(ctx, e, {.hp = 34.0f, .damage = 11.0f, .range = 1.5f, .cooldown = 1.2f, .walk = 2.6f,
-                                 .halfWidth = 0.35f, .height = 1.8f, .sight = 10.0f, .xp = 16});
-         }},
-        {"wraith",
-         [](GameContext& ctx, Entity e) {
-             ctx.registry.add<SpriteVisual>(e, {.texture = tex(ctx, "assets/textures/wraith.png"), .size = {1.3f, 1.95f},
-                                                .frames = 2, .fps = 2.5f, .lift = 0.25f, .bob = 0.12f, .minLight = 0.3f});
-             addMonster(ctx, e, {.hp = 30.0f, .damage = 13.0f, .range = 1.5f, .cooldown = 1.3f, .walk = 3.0f,
-                                 .halfWidth = 0.4f, .height = 1.8f, .sight = 14.0f, .xp = 20});
-         }},
-        {"elder", [](GameContext& ctx, Entity e) { addNpc(ctx, e, "elder", "Elder Maren", "assets/textures/elder.png"); }},
-        {"hermit", [](GameContext& ctx, Entity e) { addNpc(ctx, e, "hermit", "Tobin the hermit", "assets/textures/hermit.png"); }},
-        {"witch", [](GameContext& ctx, Entity e) { addNpc(ctx, e, "witch", "Mother Sedge", "assets/textures/witch.png"); }},
-        {"ghost", [](GameContext& ctx, Entity e) {
-             addNpc(ctx, e, "ghost", "The barrow ghost", "assets/textures/ghost.png");
-             SpriteVisual* s = ctx.registry.get<SpriteVisual>(e);
-             s->lift = 0.3f;
-             s->bob = 0.1f;
-             s->minLight = 0.8f;
-         }},
         {"dead_tree", [](GameContext& ctx, Entity e) { addBbProp(ctx, e, "dead_tree", 0.25f, 3.0f); }},
         {"reeds", [](GameContext& ctx, Entity e) { addBbProp(ctx, e, "reeds", 0.0f, 0.0f); }},
         {"grave", [](GameContext& ctx, Entity e) { addBbProp(ctx, e, "grave", 0.45f, 1.2f); }},
@@ -271,8 +295,23 @@ const std::map<std::string_view, Recipe>& recipes() {
     for (std::string_view name : kBbPieces) t[name] = [name](GameContext& ctx, Entity e) { addBbPiece(ctx, e, name); };
     // One pickup per weapon (its id is the prefab name), straight from the weapons table.
     for (const WeaponDef& w : weaponDefs()) {
-        if (w.id == "fists") continue;
-        t[w.id] = [&w](GameContext& ctx, Entity e) { addBbPickup(ctx, e, w.id, "weapon:" + std::string(w.id)); };
+        if (w.model.empty()) continue;
+        const std::string_view id = stableName(w.id);
+        t[id] = [id](GameContext& ctx, Entity e) {
+            const WeaponDef* def = findWeapon(id);
+            addBbPickup(ctx, e, def && !def->model.empty() ? def->model : id, "weapon:" + std::string(id));
+        };
+    }
+    // One prefab per row of enemies.csv and npcs.csv: their values are read at spawn.
+    for (const char* table : {"enemies", "npcs"}) {
+        const dangine::DataTable& d = *gameTable(table);
+        const bool monster = std::string_view(table) == "enemies";
+        for (int r = 0; r < d.rowCount(); ++r) {
+            const std::string_view id = stableName(d.id(r));
+            if (id.empty() || t.contains(id)) continue;
+            t[id] = monster ? Recipe([id](GameContext& ctx, Entity e) { addMonster(ctx, e, id); })
+                            : Recipe([id](GameContext& ctx, Entity e) { addNpc(ctx, e, id); });
+        }
     }
     return t;
     }();
@@ -291,7 +330,7 @@ const std::vector<std::string_view>& blockbenchPrefabs() {
                                            "chest",  "dead_tree", "reeds", "grave", "pillar", "lamppost", "campfire"};
         n.insert(n.end(), std::begin(kBbPieces), std::end(kBbPieces));
         for (const WeaponDef& w : weaponDefs()) {
-            if (w.id != "fists") n.push_back(w.id);
+            if (!w.model.empty()) n.push_back(stableName(w.id));
         }
         return n;
     }();
@@ -309,10 +348,15 @@ const std::vector<std::string_view>& prefabNames() {
 
 dangine::Entity spawnPrefab(GameContext& ctx, std::string_view kind, const glm::vec3& position, float yawDeg) {
     const auto it = recipes().find(kind);
-    if (it == recipes().end()) return dangine::kNoEntity;
+    // A row added to enemies.csv / npcs.csv since start is a prefab too.
+    const bool enemyRow = it == recipes().end() && gameTable("enemies")->findRow(kind) >= 0;
+    const bool npcRow = it == recipes().end() && !enemyRow && gameTable("npcs")->findRow(kind) >= 0;
+    if (it == recipes().end() && !enemyRow && !npcRow) return dangine::kNoEntity;
     const Entity e = ctx.registry.create();
     ctx.registry.add<Name>(e, {std::string(kind)});
     ctx.registry.add<Transform>(e, {position, yawDeg});
-    it->second(ctx, e);
+    if (enemyRow) addMonster(ctx, e, kind);
+    else if (npcRow) addNpc(ctx, e, kind);
+    else it->second(ctx, e);
     return e;
 }

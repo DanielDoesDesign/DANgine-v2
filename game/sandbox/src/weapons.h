@@ -1,16 +1,18 @@
 #pragma once
-// Weapons are data (one row in weaponDefs()); the player's Armory component lists the ones
+// Weapons are data (rows of assets/data/weapons.csv, read through weaponDefs()); the player's Armory component lists the ones
 // carried. Melee swings test a cone in front of the eye; the bow fires Projectile entities.
 #include "game_context.h"
 
 #include <span>
+#include <string>
 #include <string_view>
 
-// Each weapon but fists has a Blockbench model, models/bb/<id>.obj: the pickup in the world
-// and the held view-model.
+// Each weapon but fists has a Blockbench model, models/bb/<model>.obj: the pickup in the world
+// and the held view-model. Defaults here are what a missing column or empty cell gives.
 struct WeaponDef {
-    std::string_view id;
-    std::string_view name;
+    std::string id;
+    std::string name;
+    std::string model; // Blockbench model name ("" = none: fists)
     float damage = 10.0f;
     float reach = 1.8f;     // melee: metres from the eye
     float arc = 0.7f;       // melee: cosine of the half-angle of the hit cone
@@ -21,6 +23,7 @@ struct WeaponDef {
     int price = 0;           // gems at the merchant
 };
 
+// The weapons table, rebuilt when the data changes (so do not keep pointers across frames).
 std::span<const WeaponDef> weaponDefs(); // [0] is bare fists
 const WeaponDef* findWeapon(std::string_view id);
 const WeaponDef& equippedWeapon(const GameContext& ctx);

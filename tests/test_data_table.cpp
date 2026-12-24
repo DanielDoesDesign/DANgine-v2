@@ -7,6 +7,7 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <thread>
 
 using dangine::DataTable;
@@ -139,4 +140,17 @@ TEST_CASE("data table: save, load and the file watcher") {
     CHECK_FALSE(back.load((dir / "missing.csv").string(), error));
     CHECK(back.getInt(0, "v") == 2); // a failed load keeps the old contents
     fs::remove_all(dir);
+}
+
+TEST_CASE("data table: the shipped game tables load and save back unchanged") {
+    for (const char* name : {"weapons", "enemies", "npcs"}) {
+        const std::string path = std::string(DANGINE_SOURCE_DIR) + "/game/sandbox/assets/data/" + name + ".csv";
+        std::ifstream f(path, std::ios::binary);
+        const std::string text((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+        DataTable t;
+        std::string error;
+        REQUIRE_MESSAGE(t.parse(text, error), name, ": ", error);
+        CHECK(t.rowCount() > 0);
+        CHECK_MESSAGE(t.serialize() == text, name);
+    }
 }
