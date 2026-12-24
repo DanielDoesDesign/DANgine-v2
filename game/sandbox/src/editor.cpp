@@ -150,6 +150,7 @@ bool Editor::begin(std::string& why) {
     active_ = true;
     wasNoclip_ = ctx_.player->noclip();
     flying_ = false;
+    applyEditCheats(true);
     ctx_.player->setNoclip(studio_); // the studio flies its camera; in game you walk (the fly key flies)
     status_ = savedAs_.empty() ? "Generated level: Save as a new name to keep it" : "Editing " + ctx_.level;
     return true;
@@ -162,6 +163,7 @@ void Editor::end() {
     ctx_.highlightBlock = ctx_.selectedBlock = -1;
     setFlying(false); // back in the body
     aim3D_ = false;
+    applyEditCheats(false);
     ctx_.player->setNoclip(wasNoclip_);
     if (dirty_) ctx_.hud->message("The level has unsaved edits (edit mode, Ctrl+S).");
 }
@@ -240,6 +242,74 @@ void Editor::setFlying(bool on) {
     p.teleport(bodyFeet_);
     p.lookAngles(bodyYaw_, bodyPitch_);
     status_ = "Back in the body";
+}
+
+// Edit mode's own god mode and frozen monsters (Settings > Edit mode); the game's come back after.
+void Editor::applyEditCheats(bool editing) {
+    auto& c = dangine::cvars();
+    const dangine::CVar* god = c.find("sb_god");
+    const dangine::CVar* frozen = c.find("sb_freeze_ai");
+    if (!god || !frozen) return;
+    if (editing) {
+        savedGod_ = god->value, savedFreezeAI_ = frozen->value;
+        c.set("sb_god", c.find("ed_god")->value);
+        c.set("sb_freeze_ai", c.find("ed_freeze_ai")->value);
+    } else if (!savedGod_.empty()) {
+        c.set("sb_god", savedGod_), c.set("sb_freeze_ai", savedFreezeAI_);
+        savedGod_.clear(), savedFreezeAI_.clear();
+    }
+}
+
+bool Editor::freezesWorld() const {
+    static const dangine::CVar* f = dangine::cvars().find("ed_freeze_world");
+    return !f || f->asBool();
+}
+
+std::optional<SpawnPoint> Editor::playerStart() const {
+    const auto it = ctx_.spawns.find("start");
+    if (it == ctx_.spawns.end()) return std::nullopt;
+    return it->second;
+}
+
+// Moves the level's start: outdoors "start" [x, z] (+ "startYaw"); in a dungeon the grid's 'S'
+// goes to the open tile under `at`. Refused anywhere the player could not stand.
+bool Editor::setPlayerStart(const glm::vec3& at, float yawDeg) {
+    if (!doc_.is_object()) return false;
+    const float yaw = std::round(yawDeg);
+    if (doc_.contains("grid") && ctx_.map) {
+        const glm::ivec2 t = dangine::gridTileAt(*ctx_.map, at);
+        if (!ctx_.map->isOpen(t.x, t.y)) {
+            status_ = std::format("Player start: tile {}, {} is not open floor", t.x, t.y);
+            return false;
+        }
+        const glm::ivec2 local = t - ctx_.map->origin;
+        edit();
+        json& grid = doc_["grid"];
+        for (json& row : grid) { // the old start becomes floor
+            std::string s = row.get<std::string>();
+            std::replace(s.begin(), s.end(), 'S', '.');
+            row = s;
+        }
+        std::string row = grid[static_cast<std::size_t>(local.y)].get<std::string>();
+        row[static_cast<std::size_t>(local.x)] = 'S';
+        grid[static_cast<std::size_t>(local.y)] = row;
+        doc_["startYaw"] = yaw;
+    } else if (doc_.contains("start") && doc_["start"].is_array()) {
+        if (ctx_.terrain && (at.x < 0.0f || at.z < 0.0f || at.x > ctx_.terrain->width() || at.z > ctx_.terrain->width())) {
+            status_ = "Player start: outside the terrain";
+            return false;
+        }
+        edit();
+        doc_["start"] = {std::round(at.x * 100.0f) / 100.0f, std::round(at.z * 100.0f) / 100.0f};
+        doc_["startYaw"] = yaw;
+    } else {
+        status_ = "Player start: this level has no start to move";
+        return false;
+    }
+    changed();
+    flush(); // the spawn moves with the rebuilt level
+    status_ = std::format("Player start at {:.1f}, {:.1f}", at.x, at.z);
+    return true;
 }
 
 void Editor::flush() {
@@ -778,6 +848,7 @@ void Editor::draw(dangine::Renderer& r) {
         const glm::vec4 white(1.0f, 1.0f, 1.0f, std::clamp(wireAlpha ? wireAlpha->asFloat() : 0.2f, 0.0f, 1.0f));
         for (const LevelView::Static& s : ctx_.view.statics) r.drawOverlayWire(s.mesh, glm::mat4(1.0f), white);
     }
+    drawPlayerStart(r);
     drawGizmo(r);
     drawChipGhost(r);
 }
@@ -1078,6 +1149,15 @@ void Editor::imgui() {
                 if (savedAs_.empty()) openSaveAs_ = true;
                 else save("", status_);
             }
+            if (ImGui::CollapsingHeader("Edit mode settings")) { // kept in editor_settings.json
+                bool changed = false;
+                for (const auto& [cvar, label] : {std::pair{"ed_freeze_world", "Freeze the world"}, std::pair{"ed_god", "God mode"},
+                                                  std::pair{"ed_freeze_ai", "Freeze monsters"}}) {
+                    bool on = dangine::cvars().find(cvar)->asBool();
+                    if (ImGui::Checkbox(label, &on)) dangine::cvars().set(cvar, on ? "1" : "0"), changed = true;
+                }
+                if (changed) applyEditCheats(false), applyEditCheats(true), saveEditorSettings(fromStudio_ ? false : true);
+            }
             if (!status_.empty()) ImGui::TextWrapped("%s", status_.c_str());
             const std::string fly = dangine::keyName(boundKey(Act::Fly)) + (flying_ ? ": back to body" : ": fly");
             ImGui::TextDisabled("%s   %s", fly.c_str(), fromStudio_ ? "Esc x2: studio   F4: play" : "Esc: cursor   F4: game");
@@ -1138,7 +1218,12 @@ void Editor::studioUi() {
             ImGui::EndMenu();
         }
         if (ImGui::BeginMenu("Play")) {
-            if (ImGui::MenuItem("Play from the camera", "F4")) playRequested_ = true;
+            if (ImGui::MenuItem("Play from the player start", "F4 / Enter")) playRequested_ = true;
+            if (ImGui::MenuItem("Set player start at the camera")) {
+                const dangine::Camera& cam = ctx_.player->camera();
+                const std::optional<Hit> down = castRay(cam.position, {0.0f, -1.0f, 0.0f}, 200.0f); // the ground below
+                setPlayerStart(down ? down->point : cam.position, glm::degrees(cam.yaw));
+            }
             ImGui::EndMenu();
         }
         const std::string title = ctx_.level + (dirty_ ? "  (unsaved)" : "");

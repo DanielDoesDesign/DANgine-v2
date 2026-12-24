@@ -35,8 +35,8 @@
 
 // Editor settings (editor_settings.cpp): the ed_* cvars, and dangine-editor's own settings file.
 void registerEditorSettings();
-void loadEditorSettings();
-void saveEditorSettings();
+void loadEditorSettings(bool editorKeysOnly); // the game: only the ed_* keys
+void saveEditorSettings(bool editorKeysOnly);
 
 class Editor {
 public:
@@ -66,6 +66,11 @@ public:
     // A gizmo handle grabbed at the crosshair: the mouse drags it, so the camera must not turn or move.
     bool holdsCamera() const { return gizmoDrag_ >= 0 && gizmoAim_; }
     bool flying() const { return flying_; }
+    bool freezesWorld() const; // ed_freeze_world: the game's systems hold still while editing
+    // The player start (the level's "start" spawn): Play begins there, never at the camera.
+    std::optional<SpawnPoint> playerStart() const;
+    bool setPlayerStart(const glm::vec3& at, float yawDeg); // in the document; false (status_ says why) if not open ground
+    const std::string& status() const { return status_; }
     // The studio's 3D view clicked into: the mouse is captured (look, WASD, the crosshair aims).
     bool aiming3D() const { return aim3D_; }
     bool aimsAtHandle() const { return gizmoHover_ >= 0; }
@@ -264,6 +269,9 @@ private:
     bool showSettings_ = false, settingsDirty_ = false; // Settings > Editor settings
     int settingsCategory_ = 0;
     bool fromStudio_ = false;
+    std::string savedGod_, savedFreezeAI_; // the game's cheats, back when editing ends
+    void applyEditCheats(bool editing);
+    void drawPlayerStart(dangine::Renderer& r);
     bool aim3D_ = false; // the studio 3D view holds the mouse (Esc lets go)
     // In game the editor walks; the fly key leaves the body (noclip) and comes back to it.
     bool flying_ = false;

@@ -40,6 +40,12 @@ const std::vector<Category>& categories() {
              {"sb_mouse_sens", "Look speed", K::Float, 0.001f, 0.012f, "%.4f", "Mouse look in the 3D view (the editor's own; the game keeps its)."},
              {"sb_fov", "Field of view", K::Float, 60.0f, 110.0f, "%.0f deg", "The 3D view's vertical field of view."},
          }},
+        {"Edit mode",
+         {
+             {"ed_freeze_world", "Freeze the world", K::Toggle, 0, 1, "", "While editing nothing moves: monsters, missiles, the clock. Off: the level runs around you."},
+             {"ed_god", "God mode", K::Toggle, 0, 1, "", "Nothing hurts you while editing (the game's own setting comes back on Play)."},
+             {"ed_freeze_ai", "Freeze monsters", K::Toggle, 0, 1, "", "Monsters stand still and do not attack while editing (with the world running)."},
+         }},
         {"Display",
          {
              {"ed_wire", "Wireframe overlay", K::Toggle, 0, 1, "", "White full-resolution lines over the level's walls, floors, terrain and blocks."},
@@ -64,25 +70,38 @@ void registerEditorSettings() {
     c.add("ed_wire", "0", "editor: white full-resolution wireframe over the level geometry");
     c.add("ed_wire_alpha", "0.2", "editor: wireframe overlay opacity");
     c.add("ed_animate", "1", "editor: animations (item spin, flames, flicker, sky)");
+    c.add("ed_freeze_world", "1", "editor: the world holds still while editing");
+    c.add("ed_god", "1", "editor: god mode while editing");
+    c.add("ed_freeze_ai", "1", "editor: monsters frozen while editing");
 }
 
-void loadEditorSettings() {
+namespace {
+bool editorOnly(const char* cvar) { return std::string_view(cvar).starts_with("ed_"); }
+} // namespace
+
+void loadEditorSettings(bool editorKeysOnly) {
     std::ifstream f(settingsFile());
     if (!f) return;
     const json j = json::parse(f, nullptr, false);
     if (!j.is_object()) return;
     for (const Category& cat : categories()) {
         for (const Option& o : cat.options) {
+            if (editorKeysOnly && !editorOnly(o.cvar)) continue; // the game keeps its own look speed, frame height...
             if (j.contains(o.cvar) && j[o.cvar].is_string()) dangine::cvars().set(o.cvar, j[o.cvar].get<std::string>());
         }
     }
     dangine::log::info("editor: settings loaded from {}", settingsFile().string());
 }
 
-void saveEditorSettings() {
+void saveEditorSettings(bool editorKeysOnly) {
     json j = json::object();
+    if (std::ifstream f(settingsFile()); f) { // keep what this save does not cover
+        j = json::parse(f, nullptr, false);
+        if (!j.is_object()) j = json::object();
+    }
     for (const Category& cat : categories()) {
         for (const Option& o : cat.options) {
+            if (editorKeysOnly && !editorOnly(o.cvar)) continue;
             if (const dangine::CVar* v = dangine::cvars().find(o.cvar)) j[o.cvar] = v->value;
         }
     }
@@ -146,9 +165,10 @@ void Editor::settingsUi() {
     }
     ImGui::EndChild();
     ImGui::End();
+    if (changed && active_) applyEditCheats(false), applyEditCheats(true); // edit mode's god / frozen monsters, now
     settingsDirty_ = settingsDirty_ || changed;
     if (settingsDirty_ && !ImGui::IsAnyItemActive()) { // written once a slider is let go
-        saveEditorSettings();
+        saveEditorSettings(false);
         settingsDirty_ = false;
     }
 }

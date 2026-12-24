@@ -105,10 +105,20 @@ bool InputImpl::pressed(Key key) const {
 
 void InputImpl::setMouseCaptured(bool captured) {
     if (window_ && captured != captured_) {
+        const bool area = captureArea_.w > 0 && captureArea_.h > 0;
+        SDL_SetWindowMouseRect(window_, captured && area ? &captureArea_ : nullptr); // held inside the game's area
         SDL_SetWindowRelativeMouseMode(window_, captured);
+        if (!captured && area) // let go at the middle of the game's area
+            SDL_WarpMouseInWindow(window_, captureArea_.x + captureArea_.w * 0.5f, captureArea_.y + captureArea_.h * 0.5f);
         held_ = 0;
     }
     captured_ = captured;
+}
+
+void InputImpl::setCaptureArea(const SDL_Rect& area) {
+    if (area.x == captureArea_.x && area.y == captureArea_.y && area.w == captureArea_.w && area.h == captureArea_.h) return;
+    captureArea_ = area;
+    if (window_ && captured_) SDL_SetWindowMouseRect(window_, area.w > 0 && area.h > 0 ? &captureArea_ : nullptr);
 }
 
 std::vector<std::string> InputImpl::inject(const std::vector<std::string>& keys, int frames, glm::vec2 mouse) {

@@ -156,10 +156,11 @@ public:
         scripted_ = cvars().find("script_active") && cvars().find("script_active")->asBool();
         registerEditorSettings();
         if (!scripted_) loadSettings(kSettingsFile);
+        if (!launcher_ && !scripted_) loadEditorSettings(true); // edit mode's own settings (god mode, frozen world...)
         if (launcher_) { // the editor: a maximized window (not the game's fullscreen), its own settings, bigger text
             gameFullscreen_ = dangine::cvars().find("r_fullscreen")->value;
             dangine::cvars().set("r_fullscreen", "0");
-            if (!scripted_) loadEditorSettings();
+            if (!scripted_) loadEditorSettings(false);
             ImGuiIO& io = ImGui::GetIO();
             io.FontDefault = io.Fonts->AddFontDefaultVector(); // scalable, so ed_font_size stays sharp
         }
@@ -252,6 +253,13 @@ public:
             player_.setMouseLook(true);
             editor_.update(in, dt);
             if (editor_.animate()) time_ += dt;
+            if (!editor_.freezesWorld()) { // Settings > Edit mode: the level runs around you
+                playerSyncSystem(ctx_);
+                brainSystem(ctx_, dt);
+                bodySystem(ctx_, dt);
+                projectileSystem(ctx_, dt);
+                combatSystem(ctx_, dt);
+            }
             return;
         }
         if (hit(in, Act::Noclip)) player_.setNoclip(!player_.noclip());
@@ -433,10 +441,15 @@ private:
     // changed, picked up or killed is undone), also after play went through a door to another level.
     void startPlay() {
         playLevel_ = ctx_.level;
-        playFeet_ = player_.body().position;
+        playFeet_ = player_.body().position; // the editor's camera, back there afterwards
         playYaw_ = glm::degrees(player_.camera().yaw);
         playPitch_ = glm::degrees(player_.camera().pitch);
+        const std::optional<SpawnPoint> start = editor_.playerStart();
         editor_.end();
+        if (start) { // the player starts at the level's player start, whatever the camera was doing
+            player_.teleport(start->position);
+            player_.lookAngles(start->yawDeg, 0.0f);
+        }
         playing_ = true;
         hud_.message("Playing. F4: in-game edit mode, Enter or Esc: back to the studio.");
     }
@@ -621,6 +634,16 @@ private:
                          else if (what == "paint" && a.size() > 4) editor_.paint({static_cast<int>(f(3)), static_cast<int>(f(4))}, a[2] == "wall");
                          else if (what == "sculpt") editor_.sculpt({f(2), f(3)}, f(4));
                          else if (what == "grow") editor_.grow(static_cast<int>(f(2)), a.size() > 3 ? a[3][0] : 0);
+                         else if (what == "start") { // edit start [x z [yaw]]: the player start (no args: below the camera)
+                             const dangine::Camera& cam = player_.camera();
+                             glm::vec3 at = cam.position;
+                             if (a.size() > 3) at = {f(2), 0.0f, f(3)};
+                             else if (const auto down = editor_.castRay(cam.position, {0.0f, -1.0f, 0.0f}, 200.0f)) at = down->point;
+                             const float yaw = a.size() > 4 ? f(4) : glm::degrees(cam.yaw);
+                             if (!editor_.setPlayerStart(at, yaw)) out += editor_.status() + "\n";
+                             if (const auto s = editor_.playerStart())
+                                 out += std::format("start {:.2f} {:.2f} {:.2f} yaw {:.0f}\n", s->position.x, s->position.y, s->position.z, s->yawDeg);
+                         }
                          else if (what == "undo") editor_.undo();
                          else if (what == "redo") editor_.redo();
                          else if (what == "save") {

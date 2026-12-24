@@ -433,6 +433,20 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         FrameContext frame{e.gameTime, dt, *e.renderer};
         app.onRender(frame);
 
+        { // A captured mouse belongs to the game: ImGui gets no pointer (nothing hovers or clicks)
+            // and the cursor is held in the scene area, let go at its centre.
+            ImGuiIO& io = ImGui::GetIO();
+            const ImGuiConfigFlags mouseOff = ImGuiConfigFlags_NoMouse | ImGuiConfigFlags_NoMouseCursorChange;
+            const bool captured = inputImpl().mouseCaptured();
+            if (captured && !(io.ConfigFlags & ImGuiConfigFlags_NoMouse)) io.AddMousePosEvent(-FLT_MAX, -FLT_MAX);
+            io.ConfigFlags = captured ? io.ConfigFlags | mouseOff : io.ConfigFlags & ~mouseOff;
+            int ww = 0, wh = 0, pw = 0, ph = 0;
+            SDL_GetWindowSize(e.window, &ww, &wh);
+            SDL_GetWindowSizeInPixels(e.window, &pw, &ph);
+            const ScreenRect a = sceneArea(); // pixels -> window coordinates
+            const float kx = pw > 0 ? static_cast<float>(ww) / pw : 1.0f, ky = ph > 0 ? static_cast<float>(wh) / ph : 1.0f;
+            inputImpl().setCaptureArea({static_cast<int>(a.x * kx), static_cast<int>(a.y * ky), static_cast<int>(a.w * kx), static_cast<int>(a.h * ky)});
+        }
         e.renderer->imguiNewFrame();
         ImGui_ImplSDL3_NewFrame();
         inputImpl().feedImGui(); // injected window pointer (MCP)

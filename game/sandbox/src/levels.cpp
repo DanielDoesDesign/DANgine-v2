@@ -130,7 +130,8 @@ bool loadDungeon(GameContext& ctx, const std::string& text) {
         return false;
     }
     addGridMapColliders(*ctx.collision, *ctx.map);
-    ctx.spawns["start"] = {ctx.map->spawn, 0.0f};
+    const json doc = json::parse(text, nullptr, false);
+    ctx.spawns["start"] = {ctx.map->spawn, doc.is_object() ? doc.value("startYaw", 0.0f) : 0.0f};
     spawnMapEntities(ctx);
     levelMonsters(ctx);
     lightingSystem(ctx);

@@ -208,6 +208,16 @@ glm::vec3 Editor::chipTarget(const Panel& p, glm::vec2 mouse) {
     return base;
 }
 
+// The player start: a green post with an arrow the way the player will face.
+void Editor::drawPlayerStart(dangine::Renderer& r) {
+    const std::optional<SpawnPoint> s = playerStart();
+    if (!s || !gizmoMeshes_[0]) return;
+    const glm::vec4 green(0.35f, 0.95f, 0.45f, 0.85f);
+    r.drawOverlayMesh(gizmoMeshes_[3], glm::scale(glm::translate(glm::mat4(1.0f), s->position + glm::vec3(0.0f, 0.9f, 0.0f)), glm::vec3(0.12f, 1.8f, 0.12f)), green);
+    const float yaw = glm::radians(s->yawDeg); // facing: forward is (-sin, -cos) in X / Z
+    r.drawOverlayMesh(gizmoMeshes_[0], gizmo3d::axisTransform(s->position + glm::vec3(0.0f, 1.6f, 0.0f), {-std::sin(yaw), 0.0f, -std::cos(yaw)}, 0.8f), green);
+}
+
 // The chip's ghost: a translucent box where the block would land.
 void Editor::drawChipGhost(dangine::Renderer& r) {
     if (!chipDrag_ || !chipOverView_ || !gizmoMeshes_[3]) return;

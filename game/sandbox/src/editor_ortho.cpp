@@ -350,6 +350,15 @@ void Editor::paintOrtho(OrthoView& v, int w, int h, float k) {
         c.strokeCircle(a.x, a.y, 4.0 * k, rgba(255, 255, 255, 210));
         c.strokeLine(a.x, a.y, f.x, f.y, rgba(255, 255, 255, 210));
     }
+    if (const std::optional<SpawnPoint> s = playerStart()) { // the player start: green, with its facing
+        const float yaw = glm::radians(s->yawDeg);
+        const BLPoint a = px(s->position + glm::vec3(0.0f, 0.9f, 0.0f)), f = px(s->position + glm::vec3(-std::sin(yaw) * 1.2f, 0.9f, -std::cos(yaw) * 1.2f));
+        c.setStrokeWidth(2.0 * k);
+        c.strokeCircle(a.x, a.y, 6.0 * k, rgba(90, 240, 110, 230));
+        c.strokeLine(a.x, a.y, f.x, f.y, rgba(90, 240, 110, 230));
+        c.setStrokeWidth(1.0);
+        if (text) c.fillUtf8Text(BLPoint(a.x + 8 * k, a.y + 14 * k), font, "player", SIZE_MAX, rgba(90, 240, 110, 200));
+    }
     drawOrthoGizmo(c, v, mx, my, k);
     if (text) c.fillUtf8Text(BLPoint(6 * k, 14 * k), font, std::format("{}   {:.1f} px/m", v.name, v.scale).c_str(), SIZE_MAX, rgba(150, 200, 255, 230));
     v.canvas.end(*renderer_);

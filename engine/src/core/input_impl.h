@@ -15,6 +15,7 @@ namespace dangine {
 class InputImpl final : public Input {
 public:
     void attach(SDL_Window* window) { window_ = window; }
+    SDL_Rect captureArea_{0, 0, 0, 0};
     void beginFrame();                     // before polling events
     void handleEvent(const SDL_Event& e);  // for every polled event
     void endEvents(bool keyboardBlocked);  // after polling; blocked = ImGui owns the keyboard
@@ -33,6 +34,9 @@ public:
     bool pointerDown(int button) const override;
     std::optional<Key> anyPressed() const override;
     void setPointer(glm::vec2 ui) { pointer_ = ui; } // engine: real cursor in UI pixels (an injected one wins)
+    // Engine, every frame: where the game is shown (window coordinates). A captured cursor is held
+    // inside it, and let go at its centre.
+    void setCaptureArea(const SDL_Rect& area);
 
     // Devtools: hold keys (SDL key names, e.g. "W", "Space", "Left Shift") for the next `frames`
     // game updates, and add a mouse delta to the next update. Counting game updates (not
