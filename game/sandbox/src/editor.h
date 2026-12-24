@@ -61,7 +61,7 @@ public:
     float paintMs() const { return lastPaintMs_; } // Blend2D drawing last frame
     int paints() const { return lastPaints_; }
     // The studio's 3D view has the keyboard (clicked into): WASD flies. Always in game.
-    bool cameraKeys() const { return !studio_ || focus3D_; }
+    bool cameraKeys() const { return (!studio_ || focus3D_) && !nudging_; } // (not while nudging)
     bool animate() const { return animate_; } // View > Animations: off freezes item spin, flames, sky
     void restore() { reload(); }              // rebuild from the document (after playing)
     bool showsFrame() const { return active_ && studio_; } // the frame is shown in the 3D window, not blitted
@@ -227,6 +227,8 @@ private:
     bool focus3D_ = false;  // the 3D view was clicked into (keys fly the camera)
     bool hover3D_ = false;  // the cursor is over the 3D view this frame
     bool animate_ = true;
+    bool nudging_ = false, nudgeRecorded_ = false; // the nudge key held (WASD move the selection)
+    float nudgeRepeat_ = 0.0f;
     Gizmo gizmo_ = Gizmo::Move;
     int gizmoHover_ = -1, gizmoDrag_ = -1; // handle: 0-2 axes, 3 the rotate ring
     glm::vec2 gizmoFrom_{0.0f};

@@ -1,5 +1,6 @@
 #include "editor.h"
 #include "editor_math.h"
+#include "bindings.h"
 
 #include "thumbnails.h"
 
@@ -525,6 +526,33 @@ void Editor::update(const dangine::Input& in, float dt) {
     const glm::vec2 fwd = std::abs(f.x) > std::abs(f.y) ? glm::vec2(f.x > 0 ? 1 : -1, 0) : glm::vec2(0, f.y > 0 ? 1 : -1);
     const glm::vec2 right(-fwd.y, fwd.x);
     const float step = snap_ * (shift ? 4.0f : 1.0f);
+    // Hold the nudge key (Left Alt): WASD push the selection along the compass direction the
+    // camera faces (N / E / S / W), Space / C lift and lower blocks; held keys repeat. One undo
+    // step per hold. The camera keeps still meanwhile (main.cpp: nudging()).
+    nudging_ = held(in, Act::Nudge) && item();
+    if (!nudging_) nudgeRecorded_ = false;
+    if (nudging_) {
+        glm::vec3 d(0.0f);
+        bool fresh = false;
+        const auto dir = [&](Act a, glm::vec3 v) {
+            if (held(in, a)) d += v;
+            fresh = fresh || hit(in, a);
+        };
+        dir(Act::Forward, {fwd.x, 0.0f, fwd.y});
+        dir(Act::Back, {-fwd.x, 0.0f, -fwd.y});
+        dir(Act::Right, {right.x, 0.0f, right.y});
+        dir(Act::Left, {-right.x, 0.0f, -right.y});
+        if (blockSel_) dir(Act::Jump, {0.0f, 1.0f, 0.0f}), dir(Act::Down, {0.0f, -1.0f, 0.0f});
+        const bool go = d != glm::vec3(0.0f) && (fresh || (nudgeRepeat_ -= dt) <= 0.0f);
+        if (go) {
+            nudgeRepeat_ = fresh ? 0.35f : 0.07f; // a pause, then a steady run
+            if (!nudgeRecorded_) edit(false), nudgeRecorded_ = true;
+            json* e = item();
+            setPos(entryPos(*e) + glm::vec2(d.x, d.z) * step);
+            if (blockSel_ && d.y != 0.0f) (*e)["pos"][1] = std::round(((*e)["pos"][1].get<float>() + d.y * step) * 1000.0f) / 1000.0f, changed();
+        }
+    }
+    if (hit(in, Act::GizmoMode) && (!studio_ || focus3D_)) gizmo_ = static_cast<Gizmo>((static_cast<int>(gizmo_) + 1) % 3);
     if (in.pressed(Key::Up)) nudge(fwd * step);
     if (in.pressed(Key::Down)) nudge(-fwd * step);
     if (in.pressed(Key::Right)) nudge(right * step);

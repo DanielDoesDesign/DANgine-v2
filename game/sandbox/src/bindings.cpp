@@ -19,6 +19,8 @@ const std::vector<BindingDef>& bindingDefs() {
         {Act::Potion, "bind_potion", "Drink potion", "Q"},
         {Act::Noclip, "bind_noclip", "Noclip", "N"},
         {Act::Edit, "bind_edit", "Edit mode", "F4"},
+        {Act::Nudge, "bind_nudge", "Editor: hold to nudge (WASD, Space / C)", "Left Alt"},
+        {Act::GizmoMode, "bind_gizmo", "Editor: gizmo move / rotate / scale", "Q"},
     };
     return defs;
 }
