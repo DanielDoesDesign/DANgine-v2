@@ -4,9 +4,11 @@
 #include "biomes.h"
 #include "components.h"
 
+#include <dangine/bbmodel.h>
 #include <dangine/dangine.h>
 
 #include <map>
+#include <memory>
 #include <optional>
 #include <set>
 #include <string>
@@ -22,6 +24,14 @@ struct ModelAsset {
     std::vector<dangine::TextureHandle> textures;
 };
 
+// A loaded Blockbench rig (rigs.h): the parsed Rig (bones, CPU meshes, its clips) plus one GPU mesh
+// per part (unlit, tinted per draw like moving models) and one texture per rig texture.
+struct RigAsset {
+    dangine::Rig rig;
+    std::vector<dangine::MeshHandle> meshes;      // per rig.parts
+    std::vector<dangine::TextureHandle> textures; // per rig.textures (0 if it failed)
+};
+
 struct SandboxAssets {
     dangine::TextureHandle torch = 0, stairsUp = 0, grass = 0;
     ModelAsset chest, slime, crypt, house, well, stall;
@@ -32,6 +42,10 @@ struct SandboxAssets {
     // Models by path, loaded once and kept (ModelVisual points into the map). nullptr if it fails.
     const ModelAsset* model(dangine::Renderer& r, const std::string& path);
     std::map<std::string, ModelAsset> models;
+    // Rigs and animation libraries by path (rigs.cpp loadRig / loadAnimLibrary), loaded once; an
+    // empty entry remembers a path that failed. Shared pointers: copies of the assets share them.
+    std::map<std::string, std::shared_ptr<RigAsset>> rigs;
+    std::map<std::string, std::shared_ptr<dangine::ClipLibrary>> animLibraries;
 };
 
 // What the renderer draws for the level itself (besides entities).

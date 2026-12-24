@@ -64,6 +64,8 @@ The debug screen (Esc > Debug, or F3) and these commands: `god`, `noclip`, `infa
 | `quit` | exit the engine |
 | `release` | take control back from Claude (same as F2) |
 | `respawn` | restart the current level: player to its start, items and monsters back |
+| `rig_play` | rig_play <clip> [once|loop|hold] [speed]: play a clip on the nearest rig ('stop' stops it) |
+| `rig_spawn` | rig_spawn <model.bbmodel> [clip]: an animated model 3 m in front of the player (clip loops) |
 | `say` | say <text>: print a line in the HUD message log |
 | `set` | set <cvar> <value> |
 | `spawn` | spawn <prefab> [distance=2]: create a prefab in front of the player |
@@ -84,6 +86,7 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `bind_back` | `S` | key: Move back |
 | `bind_down` | `C` | key: Fly down (noclip) |
 | `bind_edit` | `F4` | key: Edit mode |
+| `bind_fly` | `F5` | key: Editor in game: fly out of body (back to it after) |
 | `bind_forward` | `W` | key: Move forward |
 | `bind_gizmo` | `Q` | key: Editor: gizmo move / rotate / scale |
 | `bind_jump` | `Space` | key: Jump / fly up |
@@ -96,7 +99,16 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `bind_use` | `E` | key: Use / talk |
 | `con_font_size` | `20` | console text size in pixels |
 | `dev_overlay` | `1` | show the developer overlay (F1) |
+| `ed_animate` | `1` | editor: animations (item spin, flames, flicker, sky) |
+| `ed_font_size` | `16` | editor: UI font size in pixels (dangine-editor) |
+| `ed_freeze_ai` | `1` | editor: monsters frozen while editing |
+| `ed_freeze_world` | `1` | editor: the world holds still while editing |
+| `ed_gizmo_size` | `0.14` | editor: gizmo handle length as a part of the view height |
+| `ed_god` | `1` | editor: god mode while editing |
 | `ed_level` | `test_room` | dangine-editor: the level it opens |
+| `ed_wire` | `0` | editor: white full-resolution wireframe over the level geometry |
+| `ed_wire_alpha` | `0.2` | editor: wireframe overlay opacity |
+| `ed_wire_mode` | `0` | editor: wireframe overlay lines: 0 every triangle, 1 edges only |
 | `mcp_control_timeout` | `30` | seconds without MCP activity before control returns to you (0 = never) |
 | `mcp_enable` | `1` | run the MCP dev server (takes effect on restart) |
 | `mcp_port` | `7777` | MCP dev server port on 127.0.0.1 (takes effect on restart) |

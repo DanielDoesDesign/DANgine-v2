@@ -5,6 +5,7 @@
 #include "player.h"
 #include "prefabs.h"
 #include "progression.h"
+#include "rigs.h"
 #include "town.h"
 
 #include <glm/gtc/matrix_transform.hpp>
@@ -336,5 +337,10 @@ void renderSystem(GameContext& ctx, dangine::Renderer& r, double time) {
         for (std::size_t i = 0; i < m.model->meshes.size(); ++i) {
             r.drawMesh(m.model->meshes[i], m.model->textures[i], mm, tint);
         }
+    });    // Rigs (rigs.h): posed by their Animator, lit like moving models.
+    reg.each<RigVisual, Transform>([&](Entity e, RigVisual& v, Transform& t) {
+        if (!v.rig) return;
+        const glm::vec3 light = dangine::sampleGridLight(*ctx.map, ctx.lighting, t.position + glm::vec3(0, 0.5f, 0));
+        drawRig(r, *v.rig, reg.get<Animator>(e), modelMatrix(t), glm::vec4(mark(e, hurt(e, light) * v.tint), 1.0f));
     });
 }

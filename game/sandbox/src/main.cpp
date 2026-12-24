@@ -21,6 +21,7 @@
 #include "prefabs.h"
 #include "progression.h"
 #include "quests.h"
+#include "rigs.h"
 #include "sandbox_tools.h"
 #include "systems.h"
 #include "thumbnails.h"
@@ -151,6 +152,7 @@ public:
             return ctx_.terrain ? static_cast<double>(ctx_.terrain->heightAt(p.x, p.z)) : 0.0;
         }, "terrain height under the player (m; 0 underground)");
         registerCommands();
+        registerRigCommands(ctx_);
         editor_.setThumbnails(&thumbs_);
         // Player settings, and the title menu (not for test runs: they drive the game directly).
         scripted_ = cvars().find("script_active") && cvars().find("script_active")->asBool();
@@ -252,7 +254,7 @@ public:
             player_.setMoveKeys(true);
             player_.setMouseLook(true);
             editor_.update(in, dt);
-            if (editor_.animate()) time_ += dt;
+            if (editor_.animate()) time_ += dt, animatorSystem(ctx_, dt);
             if (!editor_.freezesWorld()) { // Settings > Edit mode: the level runs around you
                 playerSyncSystem(ctx_);
                 brainSystem(ctx_, dt);
@@ -273,6 +275,7 @@ public:
         armorySystem(ctx_, dt);
         projectileSystem(ctx_, dt);
         combatSystem(ctx_, dt);
+        animatorSystem(ctx_, dt);
         pickupSystem(ctx_);
         townSystem(ctx_);
         gallerySystem(ctx_);

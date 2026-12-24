@@ -1,5 +1,6 @@
 #include "prefabs.h"
 
+#include "rigs.h"
 #include "weapons.h"
 
 #include <glm/gtc/matrix_transform.hpp>
@@ -261,6 +262,10 @@ const std::map<std::string_view, Recipe>& recipes() {
          [](GameContext& ctx, Entity e) {
              addBbPiece(ctx, e, "lamppost");
              ctx.registry.add<LightSource>(e, {.color = {1.3f, 0.95f, 0.55f}, .radius = 7.0f, .height = 2.1f});
+         }},
+        {"rig", // an animated Blockbench model; params "model" and "clip" (applyRigParams)
+         [](GameContext& ctx, Entity e) {
+             if (setRig(ctx, e, kDefaultRig)) playClip(ctx, e, "idle", {.fade = 0.0f});
          }},
         {"campfire",
          [](GameContext& ctx, Entity e) {

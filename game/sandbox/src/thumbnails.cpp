@@ -1,6 +1,7 @@
 #include "thumbnails.h"
 
 #include "prefabs.h"
+#include "rigs.h"
 
 #include <glm/gtc/matrix_transform.hpp>
 #include <imgui.h>
@@ -74,9 +75,11 @@ void Thumbnails::build(GameContext& ctx, dangine::Renderer& r, std::size_t index
     // Share caches both ways (map inserts keep pointers valid; ModelAsset is plain handles).
     sc.assets.cache.insert(ctx.assets.cache.begin(), ctx.assets.cache.end());
     sc.assets.models.insert(ctx.assets.models.begin(), ctx.assets.models.end());
+    sc.assets.rigs.insert(ctx.assets.rigs.begin(), ctx.assets.rigs.end());
     spawnPrefab(sc, prefabNames_[index], glm::vec3(0.0f), 0.0f);
     ctx.assets.cache.insert(sc.assets.cache.begin(), sc.assets.cache.end());
     ctx.assets.models.insert(sc.assets.models.begin(), sc.assets.models.end());
+    ctx.assets.rigs.insert(sc.assets.rigs.begin(), sc.assets.rigs.end());
 
     // Bounds of everything it made.
     glm::vec3 lo(1e30f), hi(-1e30f);
@@ -86,6 +89,10 @@ void Thumbnails::build(GameContext& ctx, dangine::Renderer& r, std::size_t index
     sc.registry.each<SpriteVisual, Transform>([&](dangine::Entity, SpriteVisual& s, Transform& t) {
         const float hw = s.size.x * 0.5f;
         grow(lo, hi, placed(t, s.lift), {-hw, 0.0f, -hw}, {hw, s.size.y, hw});
+    });
+    sc.registry.each<RigVisual, Transform>([&](dangine::Entity, RigVisual& v, Transform& t) {
+        glm::vec3 a, b;
+        if (v.rig) rigBounds(*v.rig, a, b), grow(lo, hi, placed(t, 0.0f), a, b);
     });
     if (lo.x > hi.x) lo = glm::vec3(-0.5f), hi = glm::vec3(0.5f); // nothing to see
 
@@ -124,6 +131,9 @@ void Thumbnails::build(GameContext& ctx, dangine::Renderer& r, std::size_t index
             for (std::size_t i = 0; i < m.model->meshes.size(); ++i) {
                 r.drawMesh(m.model->meshes[i], m.model->textures[i], mm, glm::vec4(tint, 1.0f));
             }
+        });
+        sc.registry.each<RigVisual, Transform>([&](dangine::Entity, RigVisual& v, Transform& t) {
+            if (v.rig) drawRig(r, *v.rig, nullptr, placed(t, 0.0f), glm::vec4(v.tint, 1.0f)); // rest pose
         });
         sc.registry.each<SpriteVisual, Transform>([&](dangine::Entity e, SpriteVisual& s, Transform& t) {
             const Tint* t2 = sc.registry.get<Tint>(e);

@@ -6,6 +6,7 @@ find_package(blend2d CONFIG REQUIRED) # the editor's ortho views: vector drawing
 
 add_library(sandbox_game STATIC
     src/assets.cpp
+    src/rigs.cpp
     src/biomes.cpp
     src/blocks.cpp
     src/cad_geometry.cpp
