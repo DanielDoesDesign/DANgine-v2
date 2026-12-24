@@ -47,6 +47,7 @@ The debug screen (Esc > Debug, or F3) and these commands: `god`, `noclip`, `infa
 | `doc_commands` | doc_commands [file]: write every command and setting to a Markdown file |
 | `drink` | drink a healing potion (Q) |
 | `echo` | print the arguments |
+| `ed_tools` | the editor's tools for this level (keys, * current) and the selection's actions |
 | `edit` | edit [on|off|tool <name>|select <i>|nudge <dx> <dz>|rotate <deg>|delete|dup|place <prefab> <x> <z> [yaw]|paint wall|floor <col> <row>|sculpt <x> <z> <h>|block <x> <y> <z> [yaw]|selblock <i>|raise <dy>|grow <n> [n|s|e|w]|bounds|undo|redo|save [name]|aim]: the level editor |
 | `errand` | errand hunt <boss|nearest|kind> | visit <npc> | enter <level> | stop: let the bot do it |
 | `flag` | flag [name]: list world flags, or set one (e.g. cleared:crypt) |

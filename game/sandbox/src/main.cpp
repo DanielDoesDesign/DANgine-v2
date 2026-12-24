@@ -154,6 +154,7 @@ public:
         registerCommands();
         registerGameDataCommands();
         watch("sb_weapon_damage", [this] { return static_cast<double>(equippedWeapon(ctx_).damage); }, "equipped weapon: damage per hit (weapons.csv)");
+        registerEditorTools(editor_); // ed_tools, ed_tool_<id>, ed_action_<id>
         editor_.setThumbnails(&thumbs_);
         // Player settings, and the title menu (not for test runs: they drive the game directly).
         scripted_ = cvars().find("script_active") && cvars().find("script_active")->asBool();
@@ -622,10 +623,7 @@ private:
                              out += "not editing (edit on)\n";
                              return;
                          } else if (what == "tool" && a.size() > 2) {
-                             static const char* kTools[] = {"select", "place", "wall", "floor", "raise", "lower", "block"};
-                             for (int i = 0; i < 7; ++i) {
-                                 if (a[2] == kTools[i]) editor_.setTool(static_cast<Editor::Tool>(i));
-                             }
+                             if (!editor_.setTool(a[2], &why)) out += why + "\n";
                          } else if (what == "select") editor_.select(static_cast<int>(f(2)));
                          else if (what == "selblock") editor_.selectBlock(static_cast<int>(f(2)));
                          else if (what == "block" && a.size() > 4) editor_.placeBlock({f(2), f(3), f(4)}, f(5));
