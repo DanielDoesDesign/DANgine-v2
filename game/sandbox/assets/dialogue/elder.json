@@ -1,0 +1,26 @@
+{
+  "talk": [
+    {"do": "quest"},
+    {"if": "talk:idle", "say": "The vale is quiet, for now.", "choices": [
+      {"text": "Tell me about Greyhollow.", "goto": "village"},
+      {"text": "How are you, Maren?", "goto": "maren", "if": "!elder:asked_maren"},
+      {"text": "Farewell.", "goto": "end"}
+    ]},
+    {"if": ["talk:offered", "!quest:crypt:done"], "say": "Will you go?", "choices": [
+      {"text": "I will. Today.", "goto": "go", "do": "set elder:promised"},
+      {"text": "Why me?", "goto": "why"},
+      {"text": "What lies in the crypt?", "goto": "crypt"}
+    ]},
+    {"goto": "end"},
+
+    {"id": "go", "say": "Good. The road east, past the last field.", "goto": "end"},
+    {"id": "why", "speaker": "player", "say": "Why send a stranger?"},
+    {"say": ["Because you are here, and our young are not.", "And strangers come back more often than you would think."],
+     "do": "set elder:asked_why", "goto": "end"},
+    {"id": "crypt", "say": ["Greyhollow's dead. Our grandparents' grandparents.", "Something down there is eating them."],
+     "do": "set lore:crypt", "goto": "end"},
+    {"id": "village", "say": ["Forty souls, one well and a merchant who overcharges.", "We were more, before the rot."],
+     "do": "set lore:greyhollow", "goto": "end"},
+    {"id": "maren", "say": ["Old. Tired. Glad of you.", "Do not tell the others I said so."], "do": "set elder:asked_maren"}
+  ]
+}

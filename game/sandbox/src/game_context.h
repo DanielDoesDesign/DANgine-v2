@@ -79,6 +79,7 @@ struct Travel {
 };
 
 struct QuestBook;
+struct ConversationBook;
 
 // The bot's current job (errands.h): hunt, visit or enter.
 struct Errand {
@@ -141,6 +142,7 @@ struct GameContext {
     int region = -1; // biome the player is in (-1 = none yet)
     std::set<std::string> flags;           // world facts: "cleared:crypt", "quest:crypt:done", ...
     const QuestBook* questBook = nullptr;  // loaded once at start
+    const ConversationBook* conversations = nullptr; // assets/dialogue, loaded once at start (conversation.h)
     Errand errand;
     SurfaceTextures surfaces; // grid levels
     // Editor marks, drawn by the game's own rendering (markTint): what the cursor / crosshair is

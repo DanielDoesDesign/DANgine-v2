@@ -27,9 +27,22 @@ struct QuestBook {
 
 bool loadQuests(QuestBook& book, const std::string& path);
 
-// Talk to an NPC entity: offers, progress or completion of its current quest, else an idle line.
-// Returns the state change ("offered <id>", "completed <id>", "progress <id>", "idle").
+// Talk to an NPC entity: starts its conversation (conversation.h: "<npc id>/talk" from
+// assets/dialogue, else its quest lines or idle line), whose `quest` effect offers, progresses or
+// completes the NPC's current quest at once. Returns that state change ("offered <id>",
+// "completed <id>", "progress <id>", "idle").
 std::string talkTo(GameContext& ctx, const QuestBook& book, dangine::Entity npc);
+
+// One quest step for an NPC without speaking (the conversation effect `quest`): the first quest it
+// gives that is available and not yet done is offered, reported on, or handed in (flags, banner and
+// rewards applied now). Appends what the giver says to `lines`. Returns as talkTo does.
+std::string questStep(GameContext& ctx, const QuestBook& book, dangine::Entity npc, std::vector<std::string>& lines);
+// The NPC's line when it has nothing for the player (quests.json "idle"), or "".
+std::string idleLine(const QuestBook& book, const std::string& npcId);
+// Conversation effects `start <id>` / `finish <id>`: accept a quest (banner), or mark it done and
+// hand out its reward. False if unknown or already in that state.
+bool startQuest(GameContext& ctx, const QuestBook& book, const std::string& id);
+bool finishQuest(GameContext& ctx, const QuestBook& book, const std::string& id);
 
 // Quests in each state (for the HUD journal, watches and tests).
 int questsDone(const GameContext& ctx, const QuestBook& book);

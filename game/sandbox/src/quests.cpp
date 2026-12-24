@@ -1,7 +1,7 @@
 #include "quests.h"
 
-#include "dialogue.h"
 #include "hud.h"
+#include "conversation.h"
 #include "progression.h"
 #include "town.h"
 
@@ -25,11 +25,6 @@ std::vector<std::string> lines(const json& j, const char* key) {
 }
 
 bool has(const GameContext& ctx, const std::string& flag) { return flag.empty() || ctx.flags.contains(flag); }
-
-// In a speech bubble over the NPC (dialogue.h); each line also goes to the HUD log as it starts.
-void say(GameContext& ctx, dangine::Entity npc, const std::string& speaker, const std::vector<std::string>& text) {
-    ::say(ctx, npc, text, {.name = speaker, .log = true});
-}
 
 } // namespace
 
@@ -68,7 +63,30 @@ bool loadQuests(QuestBook& book, const std::string& path) {
     return true;
 }
 
-std::string talkTo(GameContext& ctx, const QuestBook& book, dangine::Entity npcEntity) {
+namespace {
+
+const Quest* findQuest(const QuestBook& book, const std::string& id) {
+    for (const Quest& q : book.quests) {
+        if (q.id == id) return &q;
+    }
+    return nullptr;
+}
+
+void reward(GameContext& ctx, const Quest& q) {
+    if (ctx.hud) ctx.hud->banner(q.title, "Quest complete");
+    if (Inventory* inv = ctx.registry.get<Inventory>(ctx.playerEntity); inv && q.gems > 0) {
+        inv->gems += q.gems;
+        if (ctx.hud) ctx.hud->message(std::format("You receive {} gems.", q.gems));
+    }
+    for (const auto& [item, count] : q.items) {
+        if (giveItem(ctx, item, count) && ctx.hud) ctx.hud->message(std::format("You receive {}.", itemLabel(item, count)));
+    }
+    giveXp(ctx, q.xp, q.title);
+}
+
+} // namespace
+
+std::string questStep(GameContext& ctx, const QuestBook& book, dangine::Entity npcEntity, std::vector<std::string>& said) {
     const Npc* npc = ctx.registry.get<Npc>(npcEntity);
     if (!npc) return "idle";
     // The NPC's first quest that is available and not yet rewarded drives the conversation.
@@ -78,34 +96,49 @@ std::string talkTo(GameContext& ctx, const QuestBook& book, dangine::Entity npcE
         if (ctx.flags.contains(done)) continue;
         if (!ctx.flags.contains(accepted)) {
             ctx.flags.insert(accepted);
-            say(ctx, npcEntity, npc->name, q.offer);
-            ctx.hud->banner(q.title, "New quest");
+            said.insert(said.end(), q.offer.begin(), q.offer.end());
+            if (ctx.hud) ctx.hud->banner(q.title, "New quest");
             return "offered " + q.id;
         }
         if (!has(ctx, q.goal)) {
-            say(ctx, npcEntity, npc->name, q.progress.empty() ? std::vector<std::string>{"Well? Go on."} : q.progress);
+            if (q.progress.empty()) said.push_back("Well? Go on.");
+            said.insert(said.end(), q.progress.begin(), q.progress.end());
             return "progress " + q.id;
         }
         ctx.flags.insert(done);
-        say(ctx, npcEntity, npc->name, q.done);
-        ctx.hud->banner(q.title, "Quest complete");
-        if (Inventory* inv = ctx.registry.get<Inventory>(ctx.playerEntity); inv && q.gems > 0) {
-            inv->gems += q.gems;
-            ctx.hud->message(std::format("You receive {} gems.", q.gems));
-        }
-        for (const auto& [item, count] : q.items) {
-            if (giveItem(ctx, item, count)) ctx.hud->message(std::format("You receive {}.", itemLabel(item, count)));
-        }
-        giveXp(ctx, q.xp, q.title);
+        said.insert(said.end(), q.done.begin(), q.done.end());
+        reward(ctx, q);
         return "completed " + q.id;
     }
-    for (const std::string& l : book.idle) {
-        if (l.starts_with(npc->id + "|")) {
-            say(ctx, npcEntity, npc->name, {l.substr(npc->id.size() + 1)});
-            break;
-        }
-    }
     return "idle";
+}
+
+std::string idleLine(const QuestBook& book, const std::string& npcId) {
+    for (const std::string& l : book.idle) {
+        if (l.starts_with(npcId + "|")) return l.substr(npcId.size() + 1);
+    }
+    return "";
+}
+
+bool startQuest(GameContext& ctx, const QuestBook& book, const std::string& id) {
+    const Quest* q = findQuest(book, id);
+    if (!q || !ctx.flags.insert("quest:" + id + ":accepted").second) return false;
+    if (ctx.hud) ctx.hud->banner(q->title, "New quest");
+    return true;
+}
+
+bool finishQuest(GameContext& ctx, const QuestBook& book, const std::string& id) {
+    const Quest* q = findQuest(book, id);
+    if (!q || !ctx.flags.insert("quest:" + id + ":done").second) return false;
+    ctx.flags.insert("quest:" + id + ":accepted");
+    reward(ctx, *q);
+    return true;
+}
+
+std::string talkTo(GameContext& ctx, const QuestBook& book, dangine::Entity npcEntity) {
+    const Npc* npc = ctx.registry.get<Npc>(npcEntity);
+    if (!npc) return "idle";
+    return talkConversation(ctx, npcEntity, book);
 }
 
 int questsDone(const GameContext& ctx, const QuestBook& book) {

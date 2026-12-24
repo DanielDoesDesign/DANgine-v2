@@ -1,5 +1,6 @@
 #include "town.h"
 
+#include "conversation.h"
 #include "dialogue.h"
 #include "dungeon_gates.h"
 
@@ -88,6 +89,7 @@ Entity interactFocus(GameContext& ctx) {
 }
 
 std::string interact(GameContext& ctx) {
+    if (conversationActive(ctx)) return conversationUse(ctx); // E: next line, or the highlighted answer
     if (ctx.openShop != dangine::kNoEntity) {
         ctx.openShop = dangine::kNoEntity;
         ctx.hud->message("\"Safe roads, traveller.\"");
@@ -182,7 +184,7 @@ void townSystem(GameContext& ctx) {
     } else {
         const Entity focus = interactFocus(ctx);
         const Interactable* it = focus ? ctx.registry.get<Interactable>(focus) : nullptr;
-        ctx.hud->setPrompt(it ? "E: " + it->prompt : "");
+        ctx.hud->setPrompt(it && !conversationActive(ctx) ? "E: " + it->prompt : "");
     }
     ctx.hud->setPanel(std::move(panel));
 }

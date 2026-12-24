@@ -14,7 +14,7 @@ std::string itemLabel(std::string_view item, int count);
 
 // The Interactable the player would use now (nearest in front, within its radius), or kNoEntity.
 dangine::Entity interactFocus(GameContext& ctx);
-// E: closes an open shop, else uses the focus. Returns what happened (also logged on the HUD).
+// E: moves a conversation on (conversation.h), else closes an open shop, else uses the focus. Returns what happened (also logged on the HUD).
 std::string interact(GameContext& ctx);
 // Buys offer `index` (0-based) from the open shop.
 bool buy(GameContext& ctx, int index);
