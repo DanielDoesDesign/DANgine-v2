@@ -220,7 +220,7 @@ public:
             if (!editor_.begin(why)) hud_.message("Cannot edit: " + why + ".");
         }
         if (editor_.active()) { // the game holds still; the camera flies
-            player_.setMoveKeys(editor_.cameraKeys());
+            player_.setMoveKeys(editor_.cameraKeys() && !held(in, Act::Nudge)); // nudging moves the selection, not the camera
             player_.update(dt, in, mouseSensitivity_->asFloat());
             player_.setMoveKeys(true);
             editor_.update(in, dt);

@@ -33,3 +33,12 @@ simple graphics, but craftly made. Old school vibes.
 
 No sub agents that burn tokens.  Rules will get added as we go.  Create an MCP server EARLY so that you can do iterative development and see feedback without taking screenshots all the time.
 
+
+## Subagents and the MCP server
+
+Every running engine opens its own MCP server, so parallel agents must never share one.
+
+- **The assigning agent hands out the resources.** Each subagent gets its own worktree (`C:/softdev/DANgine-<name>`, branch `<branch>-<name>`), its own MCP port (7790 belongs to the main session; give subagents 7791 and up, never reused while another agent is running), and its own build folder (its worktree's `build/`). Put these in the subagent's prompt.
+- **The subagent creates its own instance.** It builds in its worktree and launches its own engine with `--hidden +mcp_port <its port>`. It only talks to that port: never the user's game, the main session's engine, or another agent's.
+- **No shared scripts or files.** A subagent writes helper scripts (curl wrappers and so on) under its own name or worktree, and never edits a script another agent uses.
+- **Kill only your own process,** by the PID you launched, or by a command line that contains your own `+mcp_port <port>`. Never kill by image name.
