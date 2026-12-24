@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+// One row of the Settings menu: how it is shown and which cvars it sets.
 struct Setting {
     enum class Kind { Toggle, Range, Choice, Key }; // Key: cvar holds a key name (bindings.h)
     std::string group;                     // the Settings sub-screen: Game, Graphics, Controls
@@ -17,9 +18,13 @@ struct Setting {
     std::vector<std::pair<std::string, std::string>> choices;
 };
 
+// Every setting, in menu order.
 const std::vector<Setting>& settingsList();
+// The group names, in order (Game, Graphics, Controls).
 const std::vector<std::string>& settingGroups();
 std::string settingText(const Setting& s); // current value as shown, e.g. "ON", "90", "640 x 400"
 void stepSetting(const Setting& s, int direction); // -1 / +1 (wraps for toggles and choices)
+// Reads the settings file and applies it to the cvars (missing file: defaults).
 void loadSettings(const std::string& path);
+// Writes the current values.
 void saveSettings(const std::string& path);

@@ -7,6 +7,7 @@
 
 #include <cstdint>
 
+// One drawable image plus its renderer texture. Call begin, draw with the returned context, end.
 class VectorCanvas {
 public:
     VectorCanvas() = default;
@@ -18,7 +19,9 @@ public:
     // Finishes the drawing and uploads it. straightAlpha: for a transparent layer (ImGui blends
     // straight alpha; Blend2D draws premultiplied).
     void end(dangine::Renderer& r, bool straightAlpha = false);
+    // The ImGui texture id to show it with (0 before the first end()).
     std::uintptr_t texture(const dangine::Renderer& r) const { return tex_ ? r.imguiTexture(tex_) : 0; }
+    // Frees the texture (before the renderer goes away or the canvas is dropped).
     void release(dangine::Renderer& r);
     int width() const { return w_; }
     int height() const { return h_; }

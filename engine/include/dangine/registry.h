@@ -23,17 +23,21 @@
 
 namespace dangine {
 
+// An entity is just an id; 0 is never a live entity.
 using Entity = std::uint32_t;
 inline constexpr Entity kNoEntity = 0;
 
+// All entities and their components. Not thread safe; systems run on the main thread.
 class Registry {
 public:
+    // A new entity with no components.
     Entity create() {
         const Entity e = nextId_++;
         alive_.push_back(e);
         return e;
     }
 
+    // Linear in the entity count: for checks and tools, not inner loops.
     bool alive(Entity e) const { return std::find(alive_.begin(), alive_.end(), e) != alive_.end(); }
     const std::vector<Entity>& entities() const { return alive_; }
 
@@ -47,11 +51,14 @@ public:
         std::erase(alive_, e);
     }
 
+    // Adds (or replaces) component T on e and returns it.
     template <class T> T& add(Entity e, T component = {}) { return store<T>().add(e, std::move(component)); }
+    // True if e has a T.
     template <class T> bool has(Entity e) const {
         const Store<T>* s = findStore<T>();
         return s && s->index.contains(e);
     }
+    // The entity's T, or nullptr. The pointer is valid until the next add/remove of a T.
     template <class T> T* get(Entity e) {
         Store<T>* s = findStoreMut<T>();
         if (!s) return nullptr;
@@ -64,6 +71,7 @@ public:
         auto it = s->index.find(e);
         return it == s->index.end() ? nullptr : &s->items[it->second];
     }
+    // Removes component T from e (applied after the loop during each()).
     template <class T> void remove(Entity e) {
         if (iterating_ > 0) {
             pendingRemove_.push_back([this, e] { store<T>().remove(e); });
@@ -71,6 +79,7 @@ public:
         }
         store<T>().remove(e);
     }
+    // How many entities have a T.
     template <class T> std::size_t count() const {
         const Store<T>* s = findStore<T>();
         return s ? s->items.size() : 0;
@@ -94,6 +103,7 @@ public:
         if (--iterating_ == 0) flushPending();
     }
 
+    // Drops every entity and component (a level unload).
     void clear() {
         stores_.clear();
         alive_.clear();

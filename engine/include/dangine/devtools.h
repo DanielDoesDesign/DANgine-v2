@@ -12,14 +12,18 @@
 
 namespace dangine {
 
+// Publishes a live value under `name`; the getter runs on the main thread when read.
 void watch(std::string_view name, std::function<double()> getter, std::string_view description = {});
+// Removes a watch (call before whatever the getter reads goes away).
 void unwatch(std::string_view name);
 
+// What a tool handler returns: text for the MCP client, and whether it counts as an error.
 struct ToolReply {
     std::string text;
     bool isError = false;
 };
 
+// A game-defined MCP tool: name, description for the client, JSON schema of its arguments, handler.
 struct ToolSpec {
     std::string name;
     std::string description;
@@ -28,6 +32,7 @@ struct ToolSpec {
     std::function<ToolReply(std::string_view argumentsJson)> handler;
 };
 
+// Registers a tool (once, in App::onInit).
 void addTool(ToolSpec spec);
 
 } // namespace dangine

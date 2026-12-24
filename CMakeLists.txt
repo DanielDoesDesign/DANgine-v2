@@ -18,6 +18,8 @@ if(DANGINE_BUILD_SANDBOX)
     add_subdirectory(game/sandbox)
 endif()
 
+add_subdirectory(docs)
+
 if(DANGINE_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)
