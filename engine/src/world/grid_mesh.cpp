@@ -1,7 +1,6 @@
-// Grid map geometry: floors, ceilings and walls of the open spans of every tile (grid_spans.h),
-// with baked lighting and line of sight that respect heights and storeys.
-#include "world/grid_spans.h"
-
+// Grid map geometry: floors, ceilings and walls of the open spans of every tile column
+// (gridColumn: storeys, shafts, heights, slopes, chamfers), with baked lighting and line of sight
+// that respect heights and storeys.
 #include <dangine/grid_map.h>
 
 #include <glm/common.hpp>
@@ -24,13 +23,10 @@ constexpr float kShadeWallX = 1.0f;  // walls facing east/west
 constexpr float kMaxLight = 1.6f; // allow a little over-bright near torches
 constexpr float kEps = 1e-4f;
 
-// Corner positions in tile units (x, z), corner order of GridSpan.
+// Corner positions in tile units (x, z), in the GridCorner order.
 constexpr glm::vec2 kCorner[4] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
-// Edge i runs from corner i to corner i + 1 (left to right seen from inside the tile).
+// Edge e runs from corner e to corner e + 1 (left to right seen from inside the tile).
 constexpr glm::ivec2 kEdgeStep[4] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}}; // N, E, S, W neighbours
-constexpr glm::vec3 kEdgeNormal[4] = {{0, 0, 1}, {-1, 0, 0}, {0, 0, -1}, {1, 0, 0}}; // into the tile
-
-bool edgeOpen(const GridSpan& s, int edge) { return s.cut != edge && s.cut != (edge + 1) % 4; }
 
 // Shade by facing: floors, ceilings, and walls between the north/south and east/west values.
 float shadeFor(const glm::vec3& n) {
@@ -142,7 +138,7 @@ glm::vec3 faceNormal(const glm::vec3& a, const glm::vec3& b, const glm::vec3& c)
     return len > 1e-9f ? n / len : glm::vec3(0, 1, 0);
 }
 
-// The tile's spans, cached over the grid plus a one-tile border.
+// Every tile's column (gridColumn), cached over all storeys' plans.
 struct SpanGrid {
     glm::ivec2 lo, size;
     std::vector<std::vector<GridSpan>> spans;
@@ -151,10 +147,13 @@ struct SpanGrid {
         return empty;
     }
 
-    explicit SpanGrid(const GridMap& map) : lo(map.origin), size(map.width(), map.height()) {
+    explicit SpanGrid(const GridMap& map) {
+        glm::ivec2 hi;
+        map.tileBounds(lo, hi);
+        size = glm::max(hi - lo, glm::ivec2(0));
         spans.resize(static_cast<std::size_t>(size.x * size.y));
         for (int r = 0; r < size.y; ++r) {
-            for (int c = 0; c < size.x; ++c) spans[static_cast<std::size_t>(r * size.x + c)] = gridTileSpans(map, c + lo.x, r + lo.y);
+            for (int c = 0; c < size.x; ++c) spans[static_cast<std::size_t>(r * size.x + c)] = gridColumn(map, c + lo.x, r + lo.y);
         }
     }
     const std::vector<GridSpan>& at(int c, int r) const {
@@ -218,50 +217,24 @@ std::vector<WallPiece> wallPieces(Line floor, Line ceil, const std::vector<std::
     return pieces;
 }
 
-// Floor height of a span at (fx, fz) in tile units, on the triangles the mesh uses.
-float surfaceAt(const float (&h)[4], int cut, float fx, float fz) {
-    const auto plane = [&](int a, int b, int c) {
-        const glm::vec3 pa(kCorner[a].x, h[a], kCorner[a].y), pb(kCorner[b].x, h[b], kCorner[b].y),
-            pc(kCorner[c].x, h[c], kCorner[c].y);
-        const glm::vec3 n = glm::cross(pb - pa, pc - pa);
-        if (std::abs(n.y) < 1e-9f) return pa.y;
-        return pa.y - (n.x * (fx - pa.x) + n.z * (fz - pa.z)) / n.y;
-    };
-    if (cut >= 0) return plane((cut + 1) % 4, (cut + 2) % 4, (cut + 3) % 4);
-    return fx >= fz ? plane(0, 1, 2) : plane(0, 2, 3); // split along the 0-2 diagonal
-}
+// Maps without verticality keep the flat behaviour: line of sight only looks at tiles (outdoor
+// maps reuse the grid as a walk grid over terrain of any height).
+bool hasVerticality(const GridMap& map) { return !map.upper.empty() || !map.tiles.empty(); }
 
-bool insideCut(int cut, float fx, float fz) { // on the open side of a chamfer
-    if (cut < 0) return true;
-    return std::abs(fx - kCorner[cut].x) + std::abs(fz - kCorner[cut].y) >= 1.0f - 1e-4f;
+// The part of a convex polygon (local tile coordinates) on one side of the NW-SE diagonal:
+// side > 0 keeps x >= z (triangle NW-NE-SE), side < 0 keeps x <= z.
+std::vector<glm::vec2> clipDiagonal(const std::vector<glm::vec2>& poly, float side) {
+    std::vector<glm::vec2> out;
+    for (std::size_t i = 0; i < poly.size(); ++i) {
+        const glm::vec2 a = poly[i], b = poly[(i + 1) % poly.size()];
+        const float da = (a.x - a.y) * side, db = (b.x - b.y) * side;
+        if (da >= 0.0f) out.push_back(a);
+        if ((da > 0.0f && db < 0.0f) || (da < 0.0f && db > 0.0f)) out.push_back(glm::mix(a, b, da / (da - db)));
+    }
+    return out;
 }
-
-// Maps without verticality data keep the flat behaviour: line of sight only looks at tiles
-// (outdoor maps reuse the grid as a walk grid over terrain of any height).
-bool hasVerticality(const GridMap&) { return false; }
 
 } // namespace
-
-std::vector<GridSpan> gridTileSpans(const GridMap& map, int c, int r) {
-    if (!map.isOpen(c, r)) return {};
-    GridSpan s;
-    for (int i = 0; i < 4; ++i) {
-        s.floor[i] = 0.0f;
-        s.ceil[i] = map.wallHeight;
-    }
-    return {s};
-}
-
-bool gridPointOpen(const GridMap& map, const glm::vec3& p, float slack) {
-    const glm::ivec2 t = gridTileAt(map, p);
-    if (!hasVerticality(map)) return map.isOpen(t.x, t.y);
-    const float fx = p.x / map.tileSize - static_cast<float>(t.x), fz = p.z / map.tileSize - static_cast<float>(t.y);
-    for (const GridSpan& s : gridTileSpans(map, t.x, t.y)) {
-        if (!insideCut(s.cut, fx, fz)) continue;
-        if (p.y >= surfaceAt(s.floor, s.cut, fx, fz) - slack && p.y <= surfaceAt(s.ceil, s.cut, fx, fz) + slack) return true;
-    }
-    return false;
-}
 
 glm::vec3 sampleGridLight(const GridMap& map, const GridLighting& lighting, const glm::vec3& point,
                           const glm::vec3& normal) {
