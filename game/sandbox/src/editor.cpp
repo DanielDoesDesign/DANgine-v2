@@ -157,6 +157,8 @@ bool Editor::begin(std::string& why) {
 void Editor::end() {
     flush();
     active_ = false;
+    ctx_.highlight = ctx_.selectedEntity = dangine::kNoEntity; // the game draws its marks no more
+    ctx_.highlightBlock = ctx_.selectedBlock = -1;
     ctx_.player->setNoclip(wasNoclip_);
     if (dirty_) ctx_.hud->message("The level has unsaved edits (edit mode, Ctrl+S).");
 }
@@ -596,6 +598,8 @@ void Editor::update(const dangine::Input& in, float dt) {
         return;
     }
     if (rebuildIn_ >= 0.0f && (rebuildIn_ -= dt) <= 0.0f) reload();
+    ctx_.selectedEntity = !blockSel_ && selected_ >= 0 ? entityFor(selected_) : dangine::kNoEntity; // drawn gold by the game
+    ctx_.selectedBlock = blockSel_ ? selected_ : -1;
     trackCamera(dt);
     if (looking_ && !in.down(Key::MouseRight)) { // the right button let go: the cursor comes back
         dangine::input().setMouseCaptured(false);
@@ -765,13 +769,17 @@ void Editor::view3D(ImVec2 min, ImVec2 size, bool hovered, ImDrawList* dl) {
     const bool aiming = dangine::input().mouseCaptured() && !looking_;
     // What a click would pick (Select), drawn with the selection and the crosshair on a
     // transparent Blend2D layer over the frame; redrawn when any of it changes.
-    int hover = -1;
+    int hover = -1, hoverBlock = -1;
     if (tool_ == Tool::Select && (aiming || hovered)) {
         glm::vec3 o = p.camera.position, d = p.camera.forward();
         if (!aiming) rayAt(p, mouse, o, d);
         hover = pickEntity(o, d);
+        if (hover < 0) hoverBlock = pickBlock(o, d); // what Select would take: an entity first, else a block
         if (hover == selected_ && !blockSel_) hover = -1;
+        if (hoverBlock == selected_ && blockSel_) hoverBlock = -1;
     }
+    ctx_.highlight = hover >= 0 ? entityFor(hover) : dangine::kNoEntity; // drawn brighter by the game
+    ctx_.highlightBlock = hoverBlock;
     const float k = io.DisplayFramebufferScale.x > 0.0f ? io.DisplayFramebufferScale.x : 1.0f;
     const int W = std::max(1, static_cast<int>(size.x * k)), H = std::max(1, static_cast<int>(size.y * k));
     glm::vec3 rayO, rayD; // the ray under the cursor

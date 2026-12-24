@@ -8,7 +8,6 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <map>
 
 using nlohmann::json;
 using namespace dangine;
@@ -164,15 +163,18 @@ void rebuildBlocks(GameContext& ctx, const json& blocks) {
     ctx.collision->removeBoxes(kBlocksTag);
     if (!blocks.is_array()) return;
 
-    std::map<std::string, MeshData> byTexture; // one mesh per texture
+    // One mesh per block, so the editor can tint one (ctx.highlightBlock / selectedBlock); blockouts are few.
+    int index = -1;
     for (const json& j : blocks) {
+        ++index;
         Block b;
         if (!parseBlock(j, b)) {
             log::warn("sandbox: block {}: needs \"shape\" box|ramp, \"pos\" [x,y,z] and a positive \"size\" [w,h,d]", j.dump());
             continue;
         }
-        addBlockMesh(ctx, byTexture[texturePath(ctx, b)], b);
+        MeshData mesh;
+        addBlockMesh(ctx, mesh, b);
         addBlockColliders(*ctx.collision, b);
+        statics.push_back({r.createMesh(mesh), ctx.assets.texture(r, texturePath(ctx, b)), true, index});
     }
-    for (const auto& [path, mesh] : byTexture) statics.push_back({r.createMesh(mesh), ctx.assets.texture(r, path), true});
 }

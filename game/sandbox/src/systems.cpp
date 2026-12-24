@@ -275,6 +275,12 @@ void portalSystem(GameContext& ctx, float dt) {
     });
 }
 
+glm::vec3 markTint(glm::vec3 c, bool selected, bool hovered, double time) {
+    if (selected) c = glm::mix(c, glm::vec3(1.0f, 0.8f, 0.3f), 0.5f) * 1.8f;
+    if (hovered) c = c * 1.6f + glm::vec3(0.12f + 0.06f * static_cast<float>(std::sin(time * 5.0)));
+    return (selected || hovered) ? glm::min(c, glm::vec3(2.0f)) : c;
+}
+
 void renderSystem(GameContext& ctx, dangine::Renderer& r, double time) {
     { // The lights the haze glows around: the nearest few to the eye.
         const glm::vec3 eye = ctx.player->camera().position;
@@ -298,6 +304,7 @@ void renderSystem(GameContext& ctx, dangine::Renderer& r, double time) {
         const Health* h = reg.get<Health>(e);
         return (h && h->hurtFlash > 0.0f) ? glm::vec3(1.6f, 0.4f, 0.4f) : c;
     };
+    const auto mark = [&](Entity e, glm::vec3 c) { return markTint(c, e == ctx.selectedEntity, e == ctx.highlight, time); };
     reg.each<SpriteVisual, Transform>([&](Entity e, SpriteVisual& s, Transform& t) {
         const LitTint* lit = reg.get<LitTint>(e);
         glm::vec3 light = lit ? lit->light : glm::vec3(1.0f);
@@ -306,7 +313,7 @@ void renderSystem(GameContext& ctx, dangine::Renderer& r, double time) {
         const int frame = s.frames > 1 ? static_cast<int>(at * s.fps) % s.frames : 0;
         const float lift = s.lift + s.bob * static_cast<float>(std::sin(at * 3.0));
         r.drawSprite(s.texture, t.position + glm::vec3(0, lift, 0), s.size, dangine::spriteFrame(frame, s.frames),
-                     glm::vec4(hurt(e, light), 1.0f));
+                     glm::vec4(mark(e, hurt(e, light)), 1.0f));
     });
     reg.each<ModelVisual, Transform>([&](Entity e, ModelVisual& m, Transform& t) {
         if (!m.model) return;
@@ -318,13 +325,14 @@ void renderSystem(GameContext& ctx, dangine::Renderer& r, double time) {
         }
         const glm::mat4 mm = modelMatrix(shown);
         if (!m.baked.empty()) {
-            for (std::size_t i = 0; i < m.baked.size(); ++i) r.drawMesh(m.baked[i], m.model->textures[i], mm, glm::vec4(m.tint, 1.0f));
+            const glm::vec4 tint(mark(e, m.tint), 1.0f);
+            for (std::size_t i = 0; i < m.baked.size(); ++i) r.drawMesh(m.baked[i], m.model->textures[i], mm, tint);
             return;
         }
         // Moving model: light sampled where it stands now.
         const glm::vec3 light =
             dangine::sampleGridLight(*ctx.map, ctx.lighting, t.position + glm::vec3(0, 0.5f, 0));
-        const glm::vec4 tint(hurt(e, light) * m.tint, 1.0f);
+        const glm::vec4 tint(mark(e, hurt(e, light) * m.tint), 1.0f);
         for (std::size_t i = 0; i < m.model->meshes.size(); ++i) {
             r.drawMesh(m.model->meshes[i], m.model->textures[i], mm, tint);
         }

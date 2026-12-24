@@ -40,6 +40,7 @@ struct LevelView {
         dangine::MeshHandle mesh = 0;
         dangine::TextureHandle texture = 0;
         bool block = false; // a blockout shape (blocks.h): rebuilt on its own by the editor
+        int blockIndex = -1; // which block (index into the level's "blocks"); one mesh each
     };
     std::vector<Static> statics;
     dangine::FogSettings fog;
@@ -125,6 +126,12 @@ struct GameContext {
     const QuestBook* questBook = nullptr;  // loaded once at start
     Errand errand;
     SurfaceTextures surfaces; // grid levels
+    // Editor marks, drawn by the game's own rendering (markTint): what the cursor / crosshair is
+    // on is drawn brighter, the selection gold. Entities, or blocks by their index in "blocks".
+    dangine::Entity highlight = dangine::kNoEntity;
+    dangine::Entity selectedEntity = dangine::kNoEntity;
+    int highlightBlock = -1;
+    int selectedBlock = -1;
     // Debug cheats (debug menu, console: god, infammo, freeze): live views of their cvars.
     struct Cheats {
         const dangine::CVar* godVar = nullptr;

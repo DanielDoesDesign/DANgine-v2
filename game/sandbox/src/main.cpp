@@ -314,7 +314,11 @@ private:
         dangine::FogSettings fog = view.fog;
         if (!haze_->asBool()) fog.density = fog.scatter = 0.0f;
         r.setFog(fog);
-        for (const LevelView::Static& s : view.statics) r.drawMesh(s.mesh, s.texture, glm::mat4(1.0f));
+        for (const LevelView::Static& s : view.statics) {
+            const bool sel = s.blockIndex >= 0 && s.blockIndex == ctx_.selectedBlock, hov = s.blockIndex >= 0 && s.blockIndex == ctx_.highlightBlock;
+            if (sel || hov) r.drawMesh(s.mesh, s.texture, glm::mat4(1.0f), glm::vec4(markTint(glm::vec3(1.0f), sel, hov, time_), 1.0f));
+            else r.drawMesh(s.mesh, s.texture, glm::mat4(1.0f));
+        }
         renderSystem(ctx_, r, time_);
     }
 
@@ -597,7 +601,8 @@ private:
                          } else if (what == "aim") {
                              const dangine::Camera& cam = player_.camera();
                              const auto hit = editor_.castRay(cam.position, cam.forward());
-                             out += std::format("entity {}\n", editor_.pickEntity(cam.position, cam.forward()));
+                             out += std::format("entity {} block {}\n", editor_.pickEntity(cam.position, cam.forward()),
+                                               editor_.pickBlock(cam.position, cam.forward()));
                              if (hit) out += std::format("hit {:.2f} {:.2f} {:.2f} tile {} {} wall {}\n", hit->point.x, hit->point.y,
                                                          hit->point.z, hit->tile.x, hit->tile.y, hit->wall ? 1 : 0);
                          }
