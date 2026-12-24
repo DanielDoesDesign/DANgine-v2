@@ -51,7 +51,7 @@ void cycleWeapon(GameContext& ctx, int step);
 // Adds a weapon to the Armory (and equips it). When all slots are full it takes the place of the
 // weapon in hand (or slot 1 with fists in hand), which drops at the player's feet. False if already
 // carried or unknown.
-bool giveWeapon(GameContext& ctx, std::string_view id);
+bool giveWeapon(GameContext& ctx, std::string_view id, bool ignoreSlots = false); // ignoreSlots: the giveall cheat
 
 // Damage + knockback + hurt flash on one entity; `from` is where the blow came from.
 void hurtEntity(GameContext& ctx, dangine::Entity target, float damage, const glm::vec3& from, float knockback);

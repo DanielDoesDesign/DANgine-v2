@@ -794,8 +794,8 @@ private:
             toggle("r_wireframe");
             out += std::format("wireframe {}\n", onOff(dangine::cvars().find("r_wireframe")->asBool()));
         });
-        c.addCommand("giveall", "every weapon, 99 arrows, 5 potions and 50 gems", [this](const Console::Args&, std::string& out) {
-            for (const WeaponDef& w : weaponDefs()) giveItem(ctx_, std::format("weapon:{}", w.id), 1);
+        c.addCommand("giveall", "every weapon (past the 3 slots: a cheat), 99 arrows, 5 potions and 50 gems", [this](const Console::Args&, std::string& out) {
+            for (const WeaponDef& w : weaponDefs()) giveWeapon(ctx_, w.id, true);
             giveItem(ctx_, "arrows", 99);
             giveItem(ctx_, "potion", 5);
             giveItem(ctx_, "gem", 50);

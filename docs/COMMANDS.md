@@ -56,7 +56,7 @@ The debug screen (Esc > Debug, or F3) and these commands: `god`, `noclip`, `infa
 | `flag` | flag [name]: list world flags, or set one (e.g. cleared:crypt) |
 | `freeze` | toggle frozen monsters (they stand still and do not attack) |
 | `give` | give <item> [count]: gem, arrows, potion or weapon:<id> (dagger sword axe bow hammer) |
-| `giveall` | every weapon, 99 arrows, 5 potions and 50 gems |
+| `giveall` | every weapon (past the 3 slots: a cheat), 99 arrows, 5 potions and 50 gems |
 | `god` | toggle god mode: nothing hurts you |
 | `heal` | back to full health |
 | `help` | list commands |

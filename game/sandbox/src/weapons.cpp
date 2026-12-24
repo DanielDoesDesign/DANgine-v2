@@ -211,10 +211,10 @@ void cycleWeapon(GameContext& ctx, int step) {
     selectWeapon(ctx, ((a->equipped + step) % n + n) % n);
 }
 
-bool giveWeapon(GameContext& ctx, std::string_view id) {
+bool giveWeapon(GameContext& ctx, std::string_view id, bool ignoreSlots) {
     Armory* a = armoryOf(ctx);
     if (!a || !findWeapon(id) || std::find(a->owned.begin(), a->owned.end(), id) != a->owned.end()) return false;
-    if (static_cast<int>(a->owned.size()) <= Armory::kSlots) {
+    if (ignoreSlots || static_cast<int>(a->owned.size()) <= Armory::kSlots) {
         a->owned.emplace_back(id);
         selectWeapon(ctx, static_cast<int>(a->owned.size()) - 1);
         return true;
