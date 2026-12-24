@@ -83,6 +83,13 @@ struct SurfaceTextures {
     const std::string& ceiling(glm::ivec2 tile) const { return ceilings[square(tile) % ceilings.size()]; }
 };
 
+// Outdoors: what colours the terrain mesh (levels.cpp builds it on load and again after sculpting).
+struct TerrainLook {
+    std::vector<std::vector<glm::vec2>> paths; // flattened tracks, drawn in pathColor
+    glm::vec3 pathColor{0.62f, 0.5f, 0.36f}, grassTint{1.0f};
+    float snowLine = 1e9f, uvScale = 4.0f;
+};
+
 struct GameContext {
     dangine::Registry registry;
     dangine::GridMap* map = nullptr;
@@ -98,6 +105,7 @@ struct GameContext {
     std::string levelTitle;                     // shown on the HUD
     LevelView view;
     std::optional<dangine::Heightfield> terrain; // outdoors only
+    TerrainLook terrainLook;                     // outdoors only
     std::map<std::string, SpawnPoint> spawns;   // named arrival points ("start", "crypt_door", ...)
     std::string levelOverride; // level JSON to load instead of the file, once (the editor's reload)
     std::string levelSource;   // the JSON the current level was built from (after generation)

@@ -129,6 +129,10 @@ public:
         watch("ed_blocks", [this] { return static_cast<double>(editor_.blockCount()); }, "editor: blockout shapes in the document");
         watch("ed_dirty", [this] { return editor_.dirty() ? 1.0 : 0.0; }, "editor: unsaved edits");
         watch("sb_outdoors", [this] { return ctx_.terrain ? 1.0 : 0.0; }, "1 in the overworld, 0 underground");
+        watch("ed_ground", [this] {
+            const glm::vec3 p = ctx_.player->body().position;
+            return ctx_.terrain ? static_cast<double>(ctx_.terrain->heightAt(p.x, p.z)) : 0.0;
+        }, "terrain height under the player (m; 0 underground)");
         registerCommands();
         // Player settings, and the title menu (not for test runs: they drive the game directly).
         scripted_ = cvars().find("script_active") && cvars().find("script_active")->asBool();

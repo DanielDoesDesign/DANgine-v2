@@ -43,6 +43,8 @@ public:
     }
     void removeBoxes(int tag); // every box added with this (non-zero) tag
     const std::vector<AABB>& boxes() const { return boxes_; }
+    const std::vector<int>& tags() const { return tags_; } // parallel to boxes()
+    void moveBox(std::size_t index, const glm::vec3& delta) { boxes_[index] = boxes_[index].translated(delta); }
 
     bool overlaps(const AABB& box) const;
     // Moves `box` by `delta`: Y first (so landing resolves before sliding), then X, then Z.

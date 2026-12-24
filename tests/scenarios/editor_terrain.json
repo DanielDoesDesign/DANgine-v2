@@ -1,0 +1,24 @@
+{
+  "name": "the editor's Raise / Lower brush changes the live terrain, and a rebuild gives the same",
+  "steps": [
+    {"exec": "level overworld"},
+    {"exec": "edit on"},
+    {"expect": "ed_active", "eq": 1},
+    {"note": "the player stands at the start, (40, 104): a terrain vertex"},
+    {"expect": "ed_ground", "near": -1.45, "tol": 0.01},
+    {"note": "a 3 m bump right there: only the terrain is rebuilt, at once"},
+    {"exec": "edit sculpt 40 104 3"},
+    {"expect": "ed_ground", "near": 1.55, "tol": 0.01},
+    {"expect": "ed_dirty", "eq": 1},
+    {"note": "undo and redo rebuild the whole level from the document: the same ground"},
+    {"exec": "edit undo"},
+    {"step": 3},
+    {"expect": "ed_ground", "near": -1.45, "tol": 0.01},
+    {"exec": "edit redo"},
+    {"step": 3},
+    {"expect": "ed_ground", "near": 1.55, "tol": 0.01},
+    {"note": "and lowering takes it back down"},
+    {"exec": "edit sculpt 40 104 -3"},
+    {"expect": "ed_ground", "near": -1.45, "tol": 0.01}
+  ]
+}

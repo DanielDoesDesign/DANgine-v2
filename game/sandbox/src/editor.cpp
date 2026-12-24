@@ -376,10 +376,15 @@ void Editor::sculpt(glm::vec2 xz, float height) {
         status_ = "Raise and Lower work on outdoor terrain";
         return;
     }
-    edit();
+    const glm::vec2 at(snapTo(xz.x, 0.5f), snapTo(xz.y, 0.5f));
+    if (painting_ && paintRecorded_ && glm::length(at - lastStroke_) < brush_ * 0.35f) return; // spaced along a drag
+    if (!painting_ || !paintRecorded_) edit(false); // a drag undoes as one step
+    paintRecorded_ = painting_;
+    lastStroke_ = at;
     if (!doc_.contains("sculpt")) doc_["sculpt"] = json::array();
-    doc_["sculpt"].push_back({{"pos", {snapTo(xz.x, 0.5f), snapTo(xz.y, 0.5f)}}, {"radius", brush_}, {"height", height}});
-    rebuildIn_ = 0.0f;
+    doc_["sculpt"].push_back({{"pos", {at.x, at.y}}, {"radius", brush_}, {"height", height}});
+    sculptTerrain(ctx_, at, brush_, height); // just the terrain, live: the same as a rebuild would give
+    ++reloads_;                              // (and the ortho views' contours follow)
 }
 
 void Editor::undo() {
@@ -551,9 +556,10 @@ void Editor::update(const dangine::Input& in, float dt) {
     if (in.pressed(Key::PageDown)) raise(-step);
     if (in.pressed(Key::Delete) || in.pressed(Key::Backspace)) remove();
     if (in.pressed(Key::F)) frameViews_ = true;
-    if (dangine::input().mouseCaptured() && !looking_ && in.pressed(Key::MouseLeft)) {
-        act(cam.position, cam.forward()); // the crosshair (in-game edit mode)
-    }
+    const bool aiming = dangine::input().mouseCaptured() && !looking_;
+    if (aiming && in.pressed(Key::MouseLeft)) painting_ = tool_ == Tool::Raise || tool_ == Tool::Lower, paintRecorded_ = false;
+    if (aiming && (in.pressed(Key::MouseLeft) || (painting_ && in.down(Key::MouseLeft)))) act(cam.position, cam.forward()); // the crosshair
+    if (aiming && !in.down(Key::MouseLeft)) painting_ = false;
 }
 
 void Editor::act(const glm::vec3& origin, const glm::vec3& dir) {
@@ -699,6 +705,16 @@ void Editor::view3D(ImVec2 min, ImVec2 size, bool hovered, ImDrawList* dl) {
         }
         return;
     }
+    if (painting_ && !aiming) { // a Raise / Lower stroke with the cursor: paints while held
+        if (!ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+            painting_ = false;
+            return;
+        }
+        glm::vec3 o, d;
+        rayAt(p, mouse, o, d);
+        act(o, d);
+        return;
+    }
     if (!hovered || aiming) return;
     if (ImGui::IsMouseClicked(ImGuiMouseButton_Right)) { // hold to look around (WASD flies)
         dangine::input().setMouseCaptured(true);
@@ -722,6 +738,7 @@ void Editor::view3D(ImVec2 min, ImVec2 size, bool hovered, ImDrawList* dl) {
     }
     glm::vec3 o, d;
     rayAt(p, mouse, o, d);
+    painting_ = tool_ == Tool::Raise || tool_ == Tool::Lower, paintRecorded_ = false;
     act(o, d);
 }
 
@@ -798,10 +815,12 @@ void Editor::orthoView(OrthoView& v) {
     if (paintDrag_ == &v) { // painting walls / floors or sculpting while held
         if (!ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
             paintDrag_ = nullptr;
+            painting_ = false;
             return;
         }
         const glm::vec3 w = toWorld(io.MousePos);
         if ((tool_ == Tool::Wall || tool_ == Tool::Floor) && ctx_.map) paint(dangine::gridTileAt(*ctx_.map, w), tool_ == Tool::Wall);
+        if (tool_ == Tool::Raise || tool_ == Tool::Lower) actAt(w);
         return;
     }
     if (!hovered || !ImGui::IsMouseClicked(ImGuiMouseButton_Left)) return;
@@ -811,8 +830,9 @@ void Editor::orthoView(OrthoView& v) {
             status_ = "Place, paint and sculpt in the Top view (or the 3D view)";
             return;
         }
+        painting_ = tool_ == Tool::Raise || tool_ == Tool::Lower, paintRecorded_ = false;
         actAt(w);
-        if (tool_ == Tool::Wall || tool_ == Tool::Floor) paintDrag_ = &v;
+        if (tool_ != Tool::Place && tool_ != Tool::Block) paintDrag_ = &v;
         return;
     }
     // Select: the nearest entity dot, else a block under the cursor; then drag it.

@@ -6,7 +6,8 @@
 //
 // Tools (keys 1-6 while flying, or the panel): Select (click an entity; arrows nudge, R rotates,
 // Delete, Ctrl+D duplicates), Place (click to drop the chosen prefab; wheel picks), Wall / Floor
-// (click to paint grid tiles in dungeons), Raise / Lower (outdoor terrain), Block (blockout boxes
+// (click to paint grid tiles in dungeons), Raise / Lower (outdoor terrain: hold
+// and drag to paint; only the terrain is rebuilt), Block (blockout boxes
 // and ramps; PgUp / PgDn lift the selected block). Ctrl+Z / Ctrl+Y undo.
 //
 // Two faces: the level design tool (dangine-editor) is an ImGui studio with dockable windows:
@@ -207,4 +208,7 @@ private:
     glm::vec2 dragFrom_{0.0f}, dragStartPos_{0.0f};
     glm::vec3 dragBase_{0.0f};
     bool dragRecorded_ = false;
+    // Raise / Lower painting: strokes while the button is held, spaced along the way; one undo step.
+    bool painting_ = false, paintRecorded_ = false;
+    glm::vec2 lastStroke_{0.0f};
 };
