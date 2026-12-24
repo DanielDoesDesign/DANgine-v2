@@ -4,11 +4,13 @@
 // is rebuilt from it in memory (entities move on screen at once; the rebuild follows when the edits
 // pause). Ctrl+S writes it back to assets/maps (the source tree and the copy next to the game).
 //
-// Tools (keys 1-6 while flying, or the panel): Select (click an entity; arrows nudge, R rotates,
-// Delete, Ctrl+D duplicates), Place (click to drop the chosen prefab; wheel picks), Wall / Floor
-// (click to paint grid tiles in dungeons), Raise / Lower (outdoor terrain: hold
-// and drag to paint; only the terrain is rebuilt), Block (blockout boxes
-// and ramps; PgUp / PgDn lift the selected block). Ctrl+Z / Ctrl+Y undo.
+// Tools are data (editor_tools.h: how to add one). The panel shows only those that apply to the
+// level, grouped, each with its key (1-9 in panel order): Select (click an entity or block; arrows
+// nudge, R rotates, Delete, Ctrl+D duplicates), Place (click to drop the chosen prefab), Wall /
+// Floor (dungeon grids: click to paint tiles), Raise / Lower terrain (outdoor: hold and drag; Shift
+// does the opposite, the wheel sizes the brush; only the terrain is rebuilt), Block (blockout boxes
+// and ramps; PgUp / PgDn lift the selected block). Under the tools: the current tool's options,
+// then the actions for the selection. The status bar says what the mouse will do. Ctrl+Z / Ctrl+Y undo.
 //
 // Two faces: the level design tool (dangine-editor) is an ImGui studio with dockable windows:
 // tools, outliner, properties, the 3D view (the game's frame) and Top / Front / Side ortho views:
@@ -18,6 +20,7 @@
 // tool where the cursor points, and the gizmo on the selection (overlay geometry; Q cycles move /
 // rotate / scale) drags it. In game the crosshair aims: hold left on a handle to drag it.
 #include "cad_geometry.h"
+#include "editor_tools.h"
 #include "entity_props.h"
 #include "game_context.h"
 #include "level_files.h"
@@ -31,6 +34,7 @@
 #include <optional>
 #include <utility>
 #include <string>
+#include <string_view>
 #include <vector>
 
 // Editor settings (editor_settings.cpp): the ed_* cvars, and dangine-editor's own settings file.
@@ -40,6 +44,8 @@ void saveEditorSettings(bool editorKeysOnly);
 
 class Editor {
 public:
+    // The built-in tools: their index in toolTable(). Tools added to the table later have no name
+    // here (tool() is then a value past Block; find them by id).
     enum class Tool { Select, Place, Wall, Floor, Raise, Lower, Block };
 
     explicit Editor(GameContext& ctx) : ctx_(ctx) {}
@@ -94,6 +100,18 @@ public:
     // The edits (keys, clicks, panel and console commands all come here).
     void setTool(Tool t) { tool_ = t; }
     Tool tool() const { return tool_; }
+    // The tool and action tables (editor_tools.cpp), and what applies now.
+    static const std::vector<EditorTool>& toolTable();
+    static const std::vector<EditorAction>& actionTable();
+    const EditorTool& currentTool() const;
+    bool setTool(std::string_view id, std::string* why = nullptr); // false (why) if unknown or not for this level
+    unsigned levelKind() const;      // edtool::Grid / Terrain bits (0: neither)
+    unsigned selectionKind() const;  // edtool::Nothing / Entity / Block
+    std::vector<int> visibleTools() const; // indices into toolTable(), in panel order: key 1 is the first
+    bool toolUsable(int index) const;      // shown and its selection need is met
+    bool actionShown(int index) const;     // an actionTable() entry, for the selection
+    std::string toolsText() const;         // the console's ed_tools: tools, keys, actions
+    unsigned underCursor(std::string* label = nullptr) const; // edtool::Target under the 3D cursor / crosshair
     bool select(int index);      // an entry of the document's "entities" (-1: none)
     bool selectBlock(int index); // an entry of "blocks"
     bool blockSelected() const { return blockSel_ && selected_ >= 0; }
@@ -121,11 +139,7 @@ public:
     void flush(); // rebuild now if an edit is waiting
 
     // What the view ray hits: a floor or terrain point, or a grid wall (its tile).
-    struct Hit {
-        glm::vec3 point{0.0f};
-        glm::ivec2 tile{-1};
-        bool wall = false;
-    };
+    using Hit = EditorHit;
     std::optional<Hit> castRay(const glm::vec3& origin, const glm::vec3& dir, float maxDist = 80.0f) const;
     int pickEntity(const glm::vec3& origin, const glm::vec3& dir) const; // document index, -1 none
     int pickBlock(const glm::vec3& origin, const glm::vec3& dir, float* distance = nullptr) const;
@@ -159,7 +173,6 @@ private:
     // The 3D view's blockout chip and gizmo (editor_gizmo.cpp).
     enum class Gizmo { Move, Rotate, Scale };
     void blockoutUi();
-    void gizmoUi();
     void settingsUi();
     glm::vec3 gizmoAnchor();
     glm::vec3 gizmoAxis(int axis);
@@ -187,7 +200,14 @@ private:
     void ensureGeometry();      // wall and terrain lines for the level as built
     void trackCamera(float dt); // where the camera came to rest
     static std::vector<std::pair<glm::vec3, glm::vec3>> blockEdges(const nlohmann::ordered_json& b);
-    void toolsUi();
+    void toolsUi();       // the tool list, the mode bar and the selection's actions (editor_tools.cpp)
+    std::string mouseLine() const; // the current tool's hint, and what the cursor is on
+    void terrainBrushUi(); // Raise / Lower options
+    void placeUi();        // Place: the prefab palette
+    bool toolDrags() const; // the current tool repeats along a held drag
+    float sculptHeight() const; // Raise / Lower: metres per stroke, signed (Shift flips)
+    void useTool(Hit hit);      // a table tool's `use`
+    void wheelBrush(float notches);
     void selectionUi();
     void outlinerUi();
     void saveAsPopup();
@@ -221,6 +241,9 @@ private:
     int prefab_ = 0;           // index into prefabNames()
     float snap_ = 0.25f;       // metres, for nudges and placement
     float brush_ = 4.0f;       // terrain brush radius
+    float strength_ = 1.0f;    // terrain: metres raised or lowered per stroke
+    glm::vec3 cursorO_{0.0f}, cursorD_{0.0f}; // the ray under the cursor in the 3D view (cursorRay_: valid)
+    bool cursorRay_ = false;
     std::string status_;       // last message, shown in the status bar
     std::string hover_, hoverShown_; // world coordinates under the cursor in an ortho view (this frame, last frame)
     char saveName_[64] = {};

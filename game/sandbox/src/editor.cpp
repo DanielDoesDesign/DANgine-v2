@@ -30,8 +30,6 @@ using json = nlohmann::ordered_json; // saved files keep their key order
 namespace {
 
 constexpr std::size_t kUndoDepth = 200;
-constexpr const char* kToolNames[] = {"Select", "Place", "Wall", "Floor", "Raise", "Lower", "Block"};
-constexpr int kTools = 7;
 
 bool scalarArray(const json& j) {
     return j.is_array() && std::all_of(j.begin(), j.end(), [](const json& v) { return v.is_primitive(); });
@@ -147,6 +145,7 @@ bool Editor::begin(std::string& why) {
     for (OrthoView& v : views_) v.touched = false, v.fitSize = glm::vec2(0.0f); // fit the new level
     ++reloads_;
     if (validName(ctx_.level)) recent_.add(ctx_.level);
+    if (!toolUsable(static_cast<int>(tool_))) tool_ = Tool::Select; // e.g. Raise, and now a dungeon
     active_ = true;
     wasNoclip_ = ctx_.player->noclip();
     flying_ = false;
@@ -711,8 +710,11 @@ void Editor::update(const dangine::Input& in, float dt) {
         }
         return; // Ctrl+key is never also a tool or a move
     }
-    for (int i = 0; i < kTools; ++i) {
-        if (in.pressed(static_cast<Key>(static_cast<int>(Key::Num1) + i))) tool_ = static_cast<Tool>(i);
+    const std::vector<int> keyed = visibleTools(); // 1-9: the tools in the panel's order
+    for (int i = 0; i < std::min(9, static_cast<int>(keyed.size())); ++i) {
+        if (!in.pressed(static_cast<Key>(static_cast<int>(Key::Num1) + i))) continue;
+        if (toolUsable(keyed[static_cast<std::size_t>(i)])) tool_ = static_cast<Tool>(keyed[static_cast<std::size_t>(i)]);
+        else status_ = std::format("{}: select something it works on first", toolTable()[static_cast<std::size_t>(keyed[static_cast<std::size_t>(i)])].label);
     }
     const dangine::Camera& cam = ctx_.player->camera();
     // Arrows move along the world axis nearest the view, so Up is always "away from me".
@@ -780,7 +782,8 @@ void Editor::update(const dangine::Input& in, float dt) {
         gizmoBegin(cam.position, cam.forward(), gizmoHover_);
         return;
     }
-    if (aiming && in.pressed(Key::MouseLeft)) painting_ = tool_ == Tool::Raise || tool_ == Tool::Lower, paintRecorded_ = false;
+    if (aiming) wheelBrush(in.mouseWheel()); // Raise / Lower: the brush size
+    if (aiming && in.pressed(Key::MouseLeft)) painting_ = toolDrags(), paintRecorded_ = false;
     if (aiming && (in.pressed(Key::MouseLeft) || (painting_ && in.down(Key::MouseLeft)))) act(cam.position, cam.forward()); // the crosshair
     if (aiming && !in.down(Key::MouseLeft)) painting_ = false;
 }
@@ -806,7 +809,10 @@ void Editor::act(const glm::vec3& origin, const glm::vec3& dir) {
         break;
     case Tool::Raise:
     case Tool::Lower:
-        if (hit) sculpt({hit->point.x, hit->point.z}, tool_ == Tool::Raise ? 1.0f : -1.0f);
+        if (hit) sculpt({hit->point.x, hit->point.z}, sculptHeight());
+        break;
+    default: // a tool added to the table (editor_tools.h): its own use
+        if (hit) useTool(*hit);
         break;
     }
 }
@@ -820,9 +826,10 @@ void Editor::actAt(glm::vec3 point) {
         if (ctx_.map) paint(dangine::gridTileAt(*ctx_.map, point), tool_ == Tool::Wall);
         break;
     case Tool::Raise:
-    case Tool::Lower: sculpt(xz, tool_ == Tool::Raise ? 1.0f : -1.0f); break;
+    case Tool::Lower: sculpt(xz, sculptHeight()); break;
     case Tool::Block: placeBlock({xz.x, ctx_.terrain ? ctx_.terrain->heightAt(xz.x, xz.y) : 0.0f, xz.y}, 0.0f); break;
     case Tool::Select: break;
+    default: useTool(Hit{point, ctx_.map && !ctx_.terrain ? dangine::gridTileAt(*ctx_.map, point) : glm::ivec2(-1), false}); break;
     }
 }
 
@@ -895,6 +902,8 @@ void Editor::view3D(ImVec2 min, ImVec2 size, bool hovered, ImDrawList* dl) {
     const int W = std::max(1, static_cast<int>(size.x * k)), H = std::max(1, static_cast<int>(size.y * k));
     glm::vec3 rayO, rayD; // the ray under the cursor
     rayAt(p, mouse, rayO, rayD);
+    cursorRay_ = hovered, cursorO_ = rayO, cursorD_ = rayD; // the status bar: what the cursor is on
+    if (hovered && !aiming && !chipDrag_) wheelBrush(io.MouseWheel);
     if (gizmoDrag_ < 0 && !aiming) gizmoHover_ = hovered ? gizmoPick(rayO, rayD) : -1;
     if (chipDrag_) { // the block chip from the panel: its ghost follows the cursor
         if (hovered && io.MouseWheel != 0.0f) blockDistance_ = std::clamp(blockDistance_ * std::pow(1.15f, io.MouseWheel), 1.0f, 40.0f);
@@ -969,7 +978,7 @@ void Editor::view3D(ImVec2 min, ImVec2 size, bool hovered, ImDrawList* dl) {
     }
     glm::vec3 o, d;
     rayAt(p, mouse, o, d);
-    painting_ = tool_ == Tool::Raise || tool_ == Tool::Lower, paintRecorded_ = false;
+    painting_ = toolDrags(), paintRecorded_ = false;
     act(o, d);
 }
 
@@ -1057,7 +1066,7 @@ void Editor::orthoView(OrthoView& v) {
         }
         const glm::vec3 w = toWorld(io.MousePos);
         if ((tool_ == Tool::Wall || tool_ == Tool::Floor) && ctx_.map) paint(dangine::gridTileAt(*ctx_.map, w), tool_ == Tool::Wall);
-        if (tool_ == Tool::Raise || tool_ == Tool::Lower) actAt(w);
+        else if (toolDrags()) actAt(w); // Raise / Lower, and table tools that drag
         return;
     }
     if (!hovered || !ImGui::IsMouseClicked(ImGuiMouseButton_Left)) return;
@@ -1067,7 +1076,7 @@ void Editor::orthoView(OrthoView& v) {
             status_ = "Place, paint and sculpt in the Top view (or the 3D view)";
             return;
         }
-        painting_ = tool_ == Tool::Raise || tool_ == Tool::Lower, paintRecorded_ = false;
+        painting_ = toolDrags(), paintRecorded_ = false;
         actAt(w);
         if (tool_ != Tool::Place && tool_ != Tool::Block) paintDrag_ = &v;
         return;
@@ -1143,6 +1152,10 @@ void Editor::imgui() {
             ImGui::Text("%s%s", ctx_.level.c_str(), dirty_ ? "  *" : "");
             ImGui::TextDisabled("%s", hoverText().c_str());
             toolsUi();
+            ImGui::Separator();
+            ImGui::PushTextWrapPos(0.0f);
+            ImGui::TextUnformatted(mouseLine().c_str());
+            ImGui::PopTextWrapPos();
             ImGui::Separator();
             selectionUi();
             ImGui::Separator();
@@ -1240,7 +1253,7 @@ void Editor::studioUi() {
     if (ImGui::BeginViewportSideBar("##status", vp, ImGuiDir_Down, ImGui::GetFrameHeight(), ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_MenuBar)) {
         if (ImGui::BeginMenuBar()) {
             const float em = ImGui::GetFontSize(); // columns in font units, so a bigger font still fits
-            ImGui::Text("%s", kToolNames[static_cast<int>(tool_)]);
+            ImGui::Text("%s", currentTool().label);
             ImGui::SameLine(em * 7.0f);
             ImGui::TextDisabled("%s", hoverShown_.empty() ? hoverText().c_str() : hoverShown_.c_str());
             ImGui::SameLine(em * 20.0f);
@@ -1253,6 +1266,13 @@ void Editor::studioUi() {
             ImGui::TextDisabled("%s", hint);
             ImGui::SameLine(io.DisplaySize.x - fpsW - em * 0.5f);
             ImGui::TextUnformatted(fps.c_str());
+            ImGui::EndMenuBar();
+        }
+    }
+    ImGui::End();
+    if (ImGui::BeginViewportSideBar("##hint", vp, ImGuiDir_Down, ImGui::GetFrameHeight(), ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_MenuBar)) {
+        if (ImGui::BeginMenuBar()) { // the tool's hint: what the mouse will do, and what the cursor is on
+            ImGui::TextUnformatted(mouseLine().c_str());
             ImGui::EndMenuBar();
         }
     }
@@ -1329,33 +1349,6 @@ std::string Editor::hoverText() const {
                                 : std::format("{:.1f}, {:.1f}, {:.1f}", hit->point.x, hit->point.y, hit->point.z);
     }
     return text;
-}
-
-void Editor::toolsUi() {
-    for (int i = 0; i < kTools; ++i) {
-        const std::string label = std::format("{}  {}", i + 1, kToolNames[i]);
-        if (ImGui::Selectable(label.c_str(), tool_ == static_cast<Tool>(i))) tool_ = static_cast<Tool>(i);
-    }
-    ImGui::Separator();
-    ImGui::SliderFloat("Snap", &snap_, 0.05f, 2.0f, "%.2f m");
-    if (tool_ == Tool::Raise || tool_ == Tool::Lower) ImGui::SliderFloat("Brush", &brush_, 1.0f, 16.0f, "%.1f m");
-    if (tool_ == Tool::Block) blockoutUi();
-    if (tool_ == Tool::Select || tool_ == Tool::Block) gizmoUi();
-    if (tool_ == Tool::Place) {
-        ImGui::InputTextWithHint("##filter", "filter prefabs", prefabFilter_, sizeof(prefabFilter_));
-        if (thumbs_) {
-            if (ImGui::BeginChild("##palette", ImVec2(-1, 320))) prefabPalette(*thumbs_, prefab_, prefabFilter_, 56.0f);
-            ImGui::EndChild();
-        } else if (ImGui::BeginListBox("##prefabs", ImVec2(-1, 220))) {
-            const auto& names = prefabNames();
-            for (int i = 0; i < static_cast<int>(names.size()); ++i) {
-                const std::string n(names[static_cast<std::size_t>(i)]);
-                if (prefabFilter_[0] && n.find(prefabFilter_) == std::string::npos) continue;
-                if (ImGui::Selectable(n.c_str(), i == prefab_)) prefab_ = i;
-            }
-            ImGui::EndListBox();
-        }
-    }
 }
 
 void Editor::selectionUi() {

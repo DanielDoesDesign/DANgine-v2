@@ -246,15 +246,3 @@ void Editor::blockoutUi() {
     if (ImGui::IsItemActive() && ImGui::IsMouseDragging(ImGuiMouseButton_Left, 4.0f)) chipDrag_ = true;
     ImGui::TextDisabled("lands Distance ahead under the cursor; wheel while dragging changes it. Or click: on the floor");
 }
-
-void Editor::gizmoUi() {
-    ImGui::SeparatorText("Gizmo");
-    int mode = static_cast<int>(gizmo_);
-    ImGui::RadioButton("Move", &mode, 0);
-    ImGui::SameLine();
-    ImGui::RadioButton("Rotate", &mode, 1);
-    ImGui::SameLine();
-    ImGui::RadioButton("Scale", &mode, 2);
-    gizmo_ = static_cast<Gizmo>(mode);
-    ImGui::TextDisabled("drag the handles in the 3D or Top / Front / Side views; in game aim at one and hold left. Q cycles, Shift: finer");
-}
