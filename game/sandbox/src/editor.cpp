@@ -130,6 +130,7 @@ bool Editor::begin(std::string& why) {
         selected_ = -1;
     }
     active_ = true;
+    centre_ = focus();
     wasNoclip_ = ctx_.player->noclip();
     ctx_.player->setNoclip(true);
     status_ = savedAs_.empty() ? "Generated level: Save as a new name to keep it" : "Editing " + ctx_.level;
@@ -204,13 +205,19 @@ void Editor::flush() {
 bool Editor::select(int index) {
     blockSel_ = false;
     selected_ = entry(index) ? index : -1;
+    recentre();
     return selected_ >= 0;
+}
+
+void Editor::recentre() {
+    if (selected_ >= 0 && !flatClick_) centre_ = focus(); // a click in a flat panel keeps it still
 }
 
 bool Editor::selectBlock(int index) {
     blockSel_ = true;
     selected_ = index >= 0 && index < blockCount() ? index : -1;
     if (selected_ < 0) blockSel_ = false;
+    recentre();
     return selected_ >= 0;
 }
 
@@ -503,6 +510,7 @@ void Editor::update(const dangine::Input& in, float dt) {
         prefab_ = ((prefab_ + (in.mouseWheel() > 0 ? -1 : 1)) % n + n) % n;
     }
     if (in.pressed(Key::V)) quad_ = !quad_;
+    if (in.pressed(Key::F)) centre_ = focus(); // frame the selection in the flat panels
     if (!dangine::input().mouseCaptured() || looking_) {
         cursor(in);
         return;
@@ -560,7 +568,7 @@ glm::vec3 Editor::focus() const {
 std::vector<Editor::Panel> Editor::panels(int tw, int th) const {
     const dangine::Camera eye = ctx_.player->camera();
     if (!quad_) return {{"3D", 0, 0, tw, th, eye}};
-    const glm::vec3 f = focus();
+    const glm::vec3 f = centre_;
     const auto flat = [&](glm::vec3 offset, float yawDeg, float pitchDeg) {
         dangine::Camera c;
         c.ortho = true;
@@ -598,7 +606,7 @@ void Editor::setPos(glm::vec2 p) {
 }
 
 void Editor::moveTo(glm::vec2 xz) {
-    if (!item()) return;
+    if (!item() || glm::length(entryPos(*item()) - xz) < 1e-4f) return; // pressed, not yet moved
     if (!dragRecorded_) edit(false), dragRecorded_ = true; // the whole drag undoes as one step
     setPos(xz);
 }
@@ -670,6 +678,8 @@ void Editor::cursor(const dangine::Input& in) {
             if (a && b && segmentDistance(px, *a, *b) < 3.0f) return startDrag(axis);
         }
     }
+    flatClick_ = p.camera.ortho;
+    const struct Reset { bool& f; ~Reset() { f = false; } } reset{flatClick_};
     if (tool_ == Tool::Select && p.camera.ortho) { // nearest entity on screen, then drag it
         int best = -1;
         float bestD = 6.0f;

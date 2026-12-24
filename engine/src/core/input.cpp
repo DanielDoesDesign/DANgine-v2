@@ -15,7 +15,7 @@ void InputImpl::beginFrame() {
 void InputImpl::handleEvent(const SDL_Event& e) {
     if (e.type == SDL_EVENT_MOUSE_MOTION && captured_) {
         mouseDelta_ += glm::vec2(e.motion.xrel, e.motion.yrel);
-    } else if (e.type == SDL_EVENT_MOUSE_WHEEL && captured_) {
+    } else if (e.type == SDL_EVENT_MOUSE_WHEEL) { // also over the free cursor (editor zoom)
         wheel_ += e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -e.wheel.y : e.wheel.y;
     } else if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
         if (captured_) held_ |= SDL_BUTTON_MASK(e.button.button);

@@ -12,7 +12,8 @@
 // Views: V switches between the one 3D view and four panels (top, front and side wireframe plus
 // 3D). With the cursor free (Esc), clicks act where the cursor points in any panel, the right
 // button held looks around, dragging the selection in a flat panel moves it (the arrows on it in
-// the 3D panel move it along one axis), and the wheel zooms the flat panels.
+// the 3D panel move it along one axis), the wheel zooms the flat panels and F centres them on the
+// selection.
 #include "game_context.h"
 
 #include <dangine/dangine.h>
@@ -85,7 +86,8 @@ public:
 private:
     void act(const glm::vec3& origin, const glm::vec3& dir, const Panel* flat, glm::vec3 flatPoint); // the tool, at a ray
     void cursor(const dangine::Input& in); // free-cursor clicks, drags and zoom
-    glm::vec3 focus() const;               // what the flat panels centre on
+    glm::vec3 focus() const;               // the selection's position (else the camera's feet)
+    void recentre();                       // the flat panels move to the selection
     void moveTo(glm::vec2 xz);             // dragging: one undo step per drag
     void setPos(glm::vec2 xz);             // the selection's document position, and on screen
     void edit(bool rebuild = true); // record the document before a change (undo), and mark the rebuild
@@ -119,7 +121,9 @@ private:
     float zoom_ = 24.0f;        // metres the flat panels show top to bottom
     mutable glm::vec2 uiToTarget_{1.0f}; // from the last draw: UI pixels -> target pixels
     mutable glm::ivec2 target_{0};
-    bool looking_ = false;      // the right button captured the mouse to look around
+    bool looking_ = false;
+    glm::vec3 centre_{0.0f};    // what the flat panels look at
+    bool flatClick_ = false;    // handling a click in a flat panel (the view stays put)      // the right button captured the mouse to look around
     // A drag in progress: the panel, and where the cursor and the selection started.
     int dragPanel_ = -1;
     int dragAxis_ = -1;         // 3D panel arrows: 0 = X, 1 = Z
