@@ -222,7 +222,8 @@ public:
         ensureTarget(w, h);
         uiScale_ = std::max(1, uiScale);
         glBindFramebuffer(GL_FRAMEBUFFER, fbo_);
-        glViewport(0, 0, width_, height_);
+        vp_ = {0, 0, width_, height_};
+        applyViewport();
         stats_ = {};
     }
 
@@ -245,10 +246,26 @@ public:
         ++stats_.triangles;
     }
 
+    void setViewport(int x, int y, int w, int h) override {
+        flushSprites(); // queued sprites belong to the previous view
+        vp_.x = std::clamp(x, 0, width_ - 1);
+        vp_.y = std::clamp(y, 0, height_ - 1);
+        vp_.width = std::clamp(w, 1, width_ - vp_.x);
+        vp_.height = std::clamp(h, 1, height_ - vp_.y);
+        applyViewport();
+    }
+    void resetViewport() override { setViewport(0, 0, width_, height_); }
+    void clearViewport(const glm::vec4& c) override {
+        glEnable(GL_SCISSOR_TEST); // framebuffer clears ignore the viewport but honour the scissor
+        glScissor(vp_.x, height_ - vp_.y - vp_.height, vp_.width, vp_.height);
+        clear(c);
+        glDisable(GL_SCISSOR_TEST);
+    }
+
     void drawSky(const SkySettings& sky) override {
+        if (camera_.ortho) return; // no view rays to shade: every pixel looks the same way
         glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
-        const float aspect = static_cast<float>(width_) / static_cast<float>(std::max(height_, 1));
-        const glm::mat4 inv = glm::inverse(cameraProjection(camera_, aspect) * camera_.view());
+        const glm::mat4 inv = glm::inverse(cameraProjection(camera_, viewAspect()) * camera_.view());
         SkyUniforms u{};
         std::memcpy(u.invViewProj, &inv[0][0], sizeof(u.invViewProj));
         const auto put = [](float* dst, const glm::vec3& v, float w) { dst[0] = v.x, dst[1] = v.y, dst[2] = v.z, dst[3] = w; };
@@ -318,6 +335,7 @@ public:
     }
 
     void setCamera(const Camera& camera) override {
+        flushSprites(); // billboarded and projected with the camera they were queued under
         camera_ = camera;
         volumeDirty_ = true;
     }
@@ -434,7 +452,10 @@ public:
         return true;
     }
 
-    void setWireframe(bool on) override { wireframe_ = on; }
+    void setWireframe(bool on) override {
+        if (on != wireframe_) flushSprites();
+        wireframe_ = on;
+    }
     int targetWidth() const override { return width_; }
     int targetHeight() const override { return height_; }
     glm::vec2 uiSize() const override {
@@ -456,11 +477,16 @@ private:
         attrib(3, 4, offsetof(Vertex, color));
     }
 
+    float viewAspect() const { return static_cast<float>(vp_.width) / static_cast<float>(std::max(vp_.height, 1)); }
+    // vp_ is top-left based like the UI; GL counts rows from the bottom.
+    void applyViewport() { glViewport(vp_.x, height_ - vp_.y - vp_.height, vp_.width, vp_.height); }
+
     void setWorldUniforms(const glm::mat4& model, const glm::vec4& tint = glm::vec4(1.0f)) {
-        const float aspect = static_cast<float>(width_) / static_cast<float>(std::max(height_, 1));
-        const WorldVertexUniforms vs{cameraProjection(camera_, aspect) * camera_.view(), model};
+        const WorldVertexUniforms vs{cameraProjection(camera_, viewAspect()) * camera_.view(), model};
+        // Orthographic views get no fog: it measures distance from the eye (see Camera::ortho).
+        const float fogStart = camera_.ortho ? 1e9f : fog_.start, fogEnd = camera_.ortho ? 2e9f : fog_.end;
         const WorldFragmentUniforms fs{{fog_.color.r, fog_.color.g, fog_.color.b, 1.0f},
-                                       {fog_.start, fog_.end, static_cast<float>(lightLevels_), 0.0f},
+                                       {fogStart, fogEnd, static_cast<float>(lightLevels_), 0.0f},
                                        {tint.r, tint.g, tint.b, tint.a}};
         glNamedBufferSubData(worldVsUbo_, 0, sizeof(vs), &vs);
         glNamedBufferSubData(worldFsUbo_, 0, sizeof(fs), &fs);
@@ -470,8 +496,8 @@ private:
             const float t = std::chrono::duration<float>(std::chrono::steady_clock::now() - started_).count();
             v.cameraPos[0] = camera_.position.x, v.cameraPos[1] = camera_.position.y, v.cameraPos[2] = camera_.position.z;
             v.cameraPos[3] = t;
-            v.volume[0] = fog_.density, v.volume[1] = fog_.heightBase, v.volume[2] = fog_.heightFalloff;
-            v.volume[3] = fog_.scatter;
+            v.volume[0] = camera_.ortho ? 0.0f : fog_.density, v.volume[1] = fog_.heightBase;
+            v.volume[2] = fog_.heightFalloff, v.volume[3] = camera_.ortho ? 0.0f : fog_.scatter;
             const int n = std::min<int>(static_cast<int>(scatterLights_.size()), kMaxScatterLights);
             v.counts[0] = static_cast<float>(n);
             for (int i = 0; i < n; ++i) {
@@ -489,7 +515,7 @@ private:
         buildSpriteVertices(std::move(sprites_), camera_.yaw, spriteVerts_, spriteRanges_);
         sprites_.clear();
         glBindFramebuffer(GL_FRAMEBUFFER, fbo_);
-        glViewport(0, 0, width_, height_);
+        applyViewport();
         glNamedBufferData(spriteVbo_, static_cast<GLsizeiptr>(spriteVerts_.size() * sizeof(Vertex)),
                           spriteVerts_.data(), GL_STREAM_DRAW);
         setWorldUniforms(glm::mat4(1.0f));
@@ -576,6 +602,7 @@ private:
     SDL_GLContext context_ = nullptr;
     std::string version_, renderer_;
     bool wireframe_ = false;
+    Viewport vp_; // 3D draw rectangle in target pixels, origin top-left (setViewport)
     GLuint testProgram_ = 0, blitProgram_ = 0, worldProgram_ = 0, uiProgram_ = 0, emptyVao_ = 0;
     GLuint uiUbo_ = 0, uiVbo_ = 0, uiVao_ = 0, spriteVbo_ = 0, spriteVao_ = 0, skyProgram_ = 0, skyUbo_ = 0;
     std::vector<SpriteItem> sprites_;
