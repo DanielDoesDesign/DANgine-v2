@@ -131,12 +131,11 @@ public:
         // Player settings, and the title menu (not for test runs: they drive the game directly).
         scripted_ = cvars().find("script_active") && cvars().find("script_active")->asBool();
         if (!scripted_) loadSettings(kSettingsFile);
-        if (launcher_ && levelOk_) { // straight into the editor: four panels, cursor free
+        if (launcher_ && levelOk_) { // straight into the editor studio, cursor free
             started_ = true;
             editor_.setStudio(true);
             std::string why;
-            if (editor_.begin(why)) editor_.setQuad(true);
-            else log::warn("editor: {}", why);
+            if (!editor_.begin(why)) log::warn("editor: {}", why);
         } else if (!scripted_) {
             menu_.open(Menu::Screen::Main, false);
         }
@@ -163,6 +162,7 @@ public:
         if (!menu_.isOpen()) editor_.imgui();
     }
     dangine::ScreenRect sceneArea() const override { return menu_.isOpen() ? dangine::ScreenRect{} : editor_.sceneArea(); }
+    bool showsFrame() const override { return !menu_.isOpen() && editor_.showsFrame(); } // the studio's 3D window
     bool perfCounts() const override { return levelOk_ && !menu_.isOpen(); } // play, not menus
     std::string perfContext() const override {
         const glm::vec3 p = player_.body().position;
@@ -179,8 +179,7 @@ public:
             if (edLevel_->value != ctx_.level && enter(edLevel_->value, "start")) {
                 std::string why;
                 editor_.end();
-                if (editor_.begin(why)) editor_.setQuad(true);
-                else hud_.message("Cannot edit: " + why + ".");
+                if (!editor_.begin(why)) hud_.message("Cannot edit: " + why + ".");
             }
         }
         if (in.pressed(dangine::Key::F3)) { // straight to the debug screen (and back)
@@ -246,19 +245,7 @@ public:
         const LevelView& view = ctx_.view;
         r.clear({view.clearColor, 1.0f});
         r.setLightLevels(std::max(lightBands_->asInt(), 0));
-        if (editor_.active()) { // one view or four panels; the flat ones in wireframe
-            const bool wire = dangine::cvars().find("r_wireframe")->asBool();
-            for (const Editor::Panel& p : editor_.panels(r.targetWidth(), r.targetHeight())) {
-                r.setViewport(p.x, p.y, p.w, p.h);
-                r.clearViewport(p.camera.ortho ? glm::vec4(0.06f, 0.06f, 0.08f, 1.0f) : glm::vec4(view.clearColor, 1.0f));
-                r.setWireframe(p.camera.ortho || wire);
-                drawWorld(r, p.camera);
-            }
-            r.resetViewport();
-            r.setWireframe(wire);
-        } else {
-            drawWorld(r, player_.camera());
-        }
+        drawWorld(r, player_.camera()); // in the editor too: its 3D view is this frame
         if (!menu_.isOpen() && !editor_.active()) drawViewModel(ctx_, r, time_);
         if (menu_.isOpen()) {
             menu_.draw(r, time_);

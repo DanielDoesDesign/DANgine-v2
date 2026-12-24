@@ -96,7 +96,13 @@ json captureFrame(EngineState& e, const json& args) {
     if (!e.renderer->capture(image)) {
         return Protocol::textResult("capture failed (no frame rendered yet?)", true);
     }
-    const int scale = std::clamp(args.value("scale", 2), 1, 8);
+    return captureResult(e, image, args, false);
+}
+
+} // namespace
+
+json captureResult(EngineState& e, const CapturedImage& image, const json& args, bool window) {
+    const int scale = std::clamp(args.value("scale", window ? 1 : 2), 1, 8);
     const int w = image.width * scale;
     const int h = image.height * scale;
     std::vector<std::uint8_t> pixels(static_cast<std::size_t>(w) * h * 4);
@@ -114,7 +120,7 @@ json captureFrame(EngineState& e, const json& args) {
     json content = json::array();
     content.push_back({{"type", "image"}, {"data", base64Encode(png.data(), png.size())}, {"mimeType", "image/png"}});
 
-    std::string info = std::format("{}x{} target, scaled x{} to {}x{}", image.width, image.height, scale, w, h);
+    std::string info = std::format("{}x{} {}, scaled x{} to {}x{}", image.width, image.height, window ? "window" : "target", scale, w, h);
     if (args.value("save", true)) {
         const char* base = SDL_GetBasePath();
         std::filesystem::path dir = std::filesystem::path(base ? base : "") / "captures";
@@ -122,7 +128,7 @@ json captureFrame(EngineState& e, const json& args) {
         std::filesystem::create_directories(dir, ec);
         auto now = std::chrono::system_clock::now();
         std::filesystem::path file =
-            dir / std::format("frame_{:%Y%m%d_%H%M%S}_{}.png",
+            dir / std::format("{}_{:%Y%m%d_%H%M%S}_{}.png", window ? "window" : "frame",
                               std::chrono::floor<std::chrono::seconds>(now), e.frameIndex);
         std::ofstream(file, std::ios::binary).write(reinterpret_cast<const char*>(png.data()),
                                                     static_cast<std::streamsize>(png.size()));
@@ -131,8 +137,6 @@ json captureFrame(EngineState& e, const json& args) {
     content.push_back({{"type", "text"}, {"text", info}});
     return json{{"content", content}, {"isError", false}};
 }
-
-} // namespace
 
 std::vector<mcp::ToolDef> engineToolDefinitions() {
     std::vector<mcp::ToolDef> defs = {
@@ -184,8 +188,10 @@ std::vector<mcp::ToolDef> engineToolDefinitions() {
                               {"description", "pointer buttons held: left, right, middle ([] = release)"}}},
                  {"wheel", {{"type", "number"}, {"description", "wheel notches for the next update"}}}})},
         {"capture_frame",
-         "Capture the low-res game frame as a PNG (nearest-upscaled), returned inline and saved to disk.",
-         schema({{"scale", {{"type", "integer"}, {"description", "integer upscale 1-8 (default 2)"}}},
+         "Capture the low-res game frame as a PNG (nearest-upscaled), returned inline and saved to disk. "
+         "window: true captures the whole window as presented instead (ImGui included, the next frame).",
+         schema({{"window", {{"type", "boolean"}, {"description", "the whole window, UI included (default false)"}}},
+                 {"scale", {{"type", "integer"}, {"description", "integer upscale 1-8 (default 2)"}}},
                  {"save", {{"type", "boolean"}, {"description", "also write to bin/captures (default true)"}}}})},
         {"ui_text",
          "Text on screen last frame (game HUD/menus drawn with drawText): position in UI pixels "

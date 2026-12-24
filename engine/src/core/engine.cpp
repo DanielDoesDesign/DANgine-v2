@@ -257,9 +257,15 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         e.mcpRunning = mcpServer.start(e.mcpPort, engineToolDefinitions());
     }
     ScriptRunner scripts;
+    std::vector<std::pair<mcp::json, mcp::Server::Reply>> windowCaptures; // capture_frame window: true
     const mcp::Server::AsyncInvoker executor = [&](const std::string& name, const mcp::json& args,
                                                    mcp::Server::Reply reply) {
         applyToolControl(e, name, args);
+        if (name == "capture_frame" && args.value("window", false)) { // answered after the next frame
+            windowCaptures.push_back({args, std::move(reply)});
+            e.renderer->requestWindowCapture();
+            return;
+        }
         if (name != "run_script") {
             reply(runEngineTool(e, name, args));
             return;
@@ -442,6 +448,11 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
             const ScreenRect a = sceneArea();
             const Viewport area{static_cast<int>(a.x), wh - static_cast<int>(a.y + a.h), static_cast<int>(a.w), static_cast<int>(a.h)};
             e.renderer->endFrame(ImGui::GetDrawData(), cv.integerScale->asBool(), area, !app.showsFrame());
+            CapturedImage shot;
+            if (!windowCaptures.empty() && e.renderer->takeWindowCapture(shot)) {
+                for (auto& [args, reply] : windowCaptures) reply(captureResult(e, shot, args, true));
+                windowCaptures.clear();
+            }
         }
 
         e.realTime += realDt;

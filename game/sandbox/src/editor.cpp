@@ -8,6 +8,7 @@
 #include "prefabs.h"
 
 #include <imgui.h>
+#include <imgui_internal.h> // DockBuilder: the default layout
 
 #include <algorithm>
 #include <cmath>
@@ -15,6 +16,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <format>
 #include <fstream>
+#include <functional>
 
 using dangine::Entity;
 using dangine::Key;
@@ -130,7 +132,6 @@ bool Editor::begin(std::string& why) {
         selected_ = -1;
     }
     active_ = true;
-    centre_ = focus();
     wasNoclip_ = ctx_.player->noclip();
     ctx_.player->setNoclip(true);
     status_ = savedAs_.empty() ? "Generated level: Save as a new name to keep it" : "Editing " + ctx_.level;
@@ -205,19 +206,13 @@ void Editor::flush() {
 bool Editor::select(int index) {
     blockSel_ = false;
     selected_ = entry(index) ? index : -1;
-    recentre();
     return selected_ >= 0;
-}
-
-void Editor::recentre() {
-    if (selected_ >= 0 && !flatClick_) centre_ = focus(); // a click in a flat panel keeps it still
 }
 
 bool Editor::selectBlock(int index) {
     blockSel_ = true;
     selected_ = index >= 0 && index < blockCount() ? index : -1;
     if (selected_ < 0) blockSel_ = false;
-    recentre();
     return selected_ >= 0;
 }
 
@@ -473,12 +468,49 @@ int Editor::pickEntity(const glm::vec3& origin, const glm::vec3& dir) const {
     return best;
 }
 
+glm::vec3 Editor::focus() const {
+    if (const json* b = blockSel_ ? const_cast<Editor*>(this)->item() : nullptr) {
+        return {(*b)["pos"][0].get<float>(), (*b)["pos"][1].get<float>(), (*b)["pos"][2].get<float>()};
+    }
+    const Entity e = entityFor(selected_);
+    if (const Transform* t = e == dangine::kNoEntity ? nullptr : ctx_.registry.get<Transform>(e)) return t->position;
+    return ctx_.player->body().position;
+}
+
+void Editor::setPos(glm::vec2 p) {
+    json* e = item();
+    if (!e) return;
+    if (blockSel_) {
+        (*e)["pos"][0] = std::round(p.x * 1000.0f) / 1000.0f;
+        (*e)["pos"][2] = std::round(p.y * 1000.0f) / 1000.0f;
+        changed();
+        return;
+    }
+    (*e)["pos"] = {std::round(p.x * 1000.0f) / 1000.0f, std::round(p.y * 1000.0f) / 1000.0f};
+    e->erase("tile");
+    if (Transform* t = ctx_.registry.get<Transform>(entityFor(selected_))) { // on screen now, rebuilt soon
+        t->position.x = p.x;
+        t->position.z = p.y;
+        if (ctx_.terrain) t->position.y = ctx_.terrain->heightAt(p.x, p.y);
+    }
+}
+
+void Editor::moveTo(glm::vec2 xz) {
+    if (!item() || glm::length(entryPos(*item()) - xz) < 1e-4f) return; // pressed, not yet moved
+    if (!dragRecorded_) edit(false), dragRecorded_ = true; // the whole drag undoes as one step
+    setPos(xz);
+}
+
 void Editor::update(const dangine::Input& in, float dt) {
     if (doc_.value("_level", std::string()) != ctx_.level) { // the level changed under us (console)
         end();
         return;
     }
     if (rebuildIn_ >= 0.0f && (rebuildIn_ -= dt) <= 0.0f) reload();
+    if (looking_ && !in.down(Key::MouseRight)) { // the right button let go: the cursor comes back
+        dangine::input().setMouseCaptured(false);
+        looking_ = false;
+    }
     const bool ctrl = in.down(Key::LCtrl) || in.down(Key::RCtrl);
     const bool shift = in.down(Key::LShift) || in.down(Key::RShift);
     if (ctrl) {
@@ -508,33 +540,14 @@ void Editor::update(const dangine::Input& in, float dt) {
     if (in.pressed(Key::PageUp)) raise(step);
     if (in.pressed(Key::PageDown)) raise(-step);
     if (in.pressed(Key::Delete) || in.pressed(Key::Backspace)) remove();
-    if (tool_ == Tool::Place && in.mouseWheel() != 0.0f) {
-        const int n = static_cast<int>(prefabNames().size());
-        prefab_ = ((prefab_ + (in.mouseWheel() > 0 ? -1 : 1)) % n + n) % n;
+    if (in.pressed(Key::F)) frameViews_ = true;
+    if (dangine::input().mouseCaptured() && !looking_ && in.pressed(Key::MouseLeft)) {
+        act(cam.position, cam.forward()); // the crosshair (in-game edit mode)
     }
-    if (in.pressed(Key::V)) quad_ = !quad_;
-    if (in.pressed(Key::F)) centre_ = focus(); // frame the selection in the flat panels
-    if (!dangine::input().mouseCaptured() || looking_) {
-        cursor(in);
-        return;
-    }
-    if (in.pressed(Key::MouseLeft)) act(cam.position, cam.forward(), nullptr, glm::vec3(0.0f)); // the crosshair
 }
 
-void Editor::act(const glm::vec3& origin, const glm::vec3& dir, const Panel* flat, glm::vec3 point) {
+void Editor::act(const glm::vec3& origin, const glm::vec3& dir) {
     const float yaw = snapTo(glm::degrees(ctx_.player->camera().yaw), 15.0f); // placed things face the camera
-    if (flat) { // a flat panel: the point under the cursor (x and z only mean something from the top)
-        if (std::string_view(flat->name) != "Top") {
-            status_ = "Place, paint and sculpt in the Top panel";
-            return;
-        }
-        const glm::vec2 xz(point.x, point.z);
-        if (tool_ == Tool::Place) place(prefabName(), xz, 0.0f);
-        else if ((tool_ == Tool::Wall || tool_ == Tool::Floor) && ctx_.map) paint(dangine::gridTileAt(*ctx_.map, point), tool_ == Tool::Wall);
-        else if (tool_ == Tool::Raise || tool_ == Tool::Lower) sculpt(xz, tool_ == Tool::Raise ? 1.0f : -1.0f);
-        else if (tool_ == Tool::Block) placeBlock({xz.x, ctx_.terrain ? ctx_.terrain->heightAt(xz.x, xz.y) : 0.0f, xz.y}, 0.0f);
-        return;
-    }
     const std::optional<Hit> hit = castRay(origin, dir);
     switch (tool_) {
     case Tool::Select:
@@ -559,254 +572,386 @@ void Editor::act(const glm::vec3& origin, const glm::vec3& dir, const Panel* fla
     }
 }
 
-glm::vec3 Editor::focus() const {
-    if (const json* b = blockSel_ ? const_cast<Editor*>(this)->item() : nullptr) {
-        return {(*b)["pos"][0].get<float>(), (*b)["pos"][1].get<float>(), (*b)["pos"][2].get<float>()};
-    }
-    const Entity e = entityFor(selected_);
-    if (const Transform* t = e == dangine::kNoEntity ? nullptr : ctx_.registry.get<Transform>(e)) return t->position;
-    return ctx_.player->body().position;
-}
-
-std::vector<Editor::Panel> Editor::panels(int tw, int th) const {
-    const dangine::Camera eye = ctx_.player->camera();
-    if (!quad_) return {{"3D", 0, 0, tw, th, eye}};
-    const glm::vec3 f = centre_;
-    const auto flat = [&](glm::vec3 offset, float yawDeg, float pitchDeg) {
-        dangine::Camera c;
-        c.ortho = true;
-        c.orthoHeight = zoom_;
-        c.position = f + offset;
-        c.yaw = glm::radians(yawDeg);
-        c.pitch = glm::radians(pitchDeg);
-        c.nearPlane = 0.1f;
-        c.farPlane = 400.0f;
-        return c;
-    };
-    const int hw = tw / 2, hh = th / 2; // 1-pixel gutters between the panels
-    return {{"Top", 0, 0, hw - 1, hh - 1, flat({0.0f, 150.0f, 0.0f}, 0.0f, -90.0f)},
-            {"3D", hw, 0, tw - hw, hh - 1, eye},
-            {"Front", 0, hh, hw - 1, th - hh, flat({0.0f, 1.0f, 150.0f}, 0.0f, 0.0f)},
-            {"Side", hw, hh, tw - hw, th - hh, flat({150.0f, 1.0f, 0.0f}, 90.0f, 0.0f)}};
-}
-
-void Editor::setPos(glm::vec2 p) {
-    json* e = item();
-    if (!e) return;
-    if (blockSel_) {
-        (*e)["pos"][0] = std::round(p.x * 1000.0f) / 1000.0f;
-        (*e)["pos"][2] = std::round(p.y * 1000.0f) / 1000.0f;
-        changed();
-        return;
-    }
-    (*e)["pos"] = {std::round(p.x * 1000.0f) / 1000.0f, std::round(p.y * 1000.0f) / 1000.0f};
-    e->erase("tile");
-    if (Transform* t = ctx_.registry.get<Transform>(entityFor(selected_))) { // on screen now, rebuilt soon
-        t->position.x = p.x;
-        t->position.z = p.y;
-        if (ctx_.terrain) t->position.y = ctx_.terrain->heightAt(p.x, p.y);
+void Editor::actAt(glm::vec3 point) {
+    const glm::vec2 xz(point.x, point.z);
+    switch (tool_) {
+    case Tool::Place: place(prefabName(), xz, 0.0f); break;
+    case Tool::Wall:
+    case Tool::Floor:
+        if (ctx_.map) paint(dangine::gridTileAt(*ctx_.map, point), tool_ == Tool::Wall);
+        break;
+    case Tool::Raise:
+    case Tool::Lower: sculpt(xz, tool_ == Tool::Raise ? 1.0f : -1.0f); break;
+    case Tool::Block: placeBlock({xz.x, ctx_.terrain ? ctx_.terrain->heightAt(xz.x, xz.y) : 0.0f, xz.y}, 0.0f); break;
+    case Tool::Select: break;
     }
 }
 
-void Editor::moveTo(glm::vec2 xz) {
-    if (!item() || glm::length(entryPos(*item()) - xz) < 1e-4f) return; // pressed, not yet moved
-    if (!dragRecorded_) edit(false), dragRecorded_ = true; // the whole drag undoes as one step
-    setPos(xz);
-}
-
-void Editor::cursor(const dangine::Input& in) {
-    if (looking_) { // the right button held: looking around until it is let go
-        if (!in.down(Key::MouseRight)) dangine::input().setMouseCaptured(false), looking_ = false;
-        return;
-    }
-    if (ImGui::GetIO().WantCaptureMouse) {
-        dragPanel_ = -1;
-        return;
-    }
-    const glm::vec2 ui = in.pointer();
-    if (ui.x < 0.0f) return;
-    const glm::vec2 px = ui * uiToTarget_;
-    const std::vector<Panel> list = panels(target_.x, target_.y);
-    int index = -1;
-    for (std::size_t i = 0; i < list.size(); ++i) {
-        const Panel& p = list[i];
-        if (px.x >= p.x && px.x < p.x + p.w && px.y >= p.y && px.y < p.y + p.h) index = static_cast<int>(i);
-    }
-    if (dragPanel_ >= 0) { // a drag: the selection follows the cursor, snapped
-        if (!in.pointerDown(0) || dragPanel_ >= static_cast<int>(list.size())) {
-            dragPanel_ = -1;
-            return;
-        }
-        const Panel& p = list[static_cast<std::size_t>(dragPanel_)];
-        glm::vec2 delta(0.0f);
-        if (p.camera.ortho) {
-            const float metres = p.camera.orthoHeight / static_cast<float>(p.h); // per target pixel
-            const glm::vec3 w = p.camera.right() * (px.x - dragFrom_.x) * metres - p.camera.up() * (px.y - dragFrom_.y) * metres;
-            delta = {w.x, w.z};
-        } else if (dragAxis_ >= 0) { // along the arrow's screen direction
-            const glm::vec3 base = focus(), axis = dragAxis_ == 0 ? glm::vec3(1, 0, 0) : glm::vec3(0, 0, 1);
-            const auto a = projectTo(p, base), b = projectTo(p, base + axis);
-            if (a && b && glm::length(*b - *a) > 0.5f) {
-                const glm::vec2 s = *b - *a;
-                const float m = glm::dot(px - dragFrom_, s) / glm::dot(s, s);
-                delta = dragAxis_ == 0 ? glm::vec2(m, 0.0f) : glm::vec2(0.0f, m);
-            }
-        }
-        const glm::vec2 to = dragStartPos_ + delta;
-        moveTo({snapTo(to.x, snap_), snapTo(to.y, snap_)});
-        return;
-    }
-    if (index < 0) return;
-    const Panel& p = list[static_cast<std::size_t>(index)];
-    if (in.pointerDown(1) && !p.camera.ortho) { // hold the right button to look around
-        dangine::input().setMouseCaptured(true);
-        looking_ = true;
-        return;
-    }
-    if (p.camera.ortho && in.mouseWheel() != 0.0f) zoom_ = std::clamp(zoom_ * (in.mouseWheel() > 0 ? 0.85f : 1.0f / 0.85f), 4.0f, 400.0f);
-    if (!in.pointerClicked()) return;
-    glm::vec3 origin, dir;
-    rayAt(p, px, origin, dir);
-    const auto startDrag = [&](int axis) {
-        dragPanel_ = index;
-        dragAxis_ = axis;
-        dragFrom_ = px;
-        dragStartPos_ = entryPos(*item());
-        dragRecorded_ = false;
-    };
-    if (tool_ == Tool::Select && item() && !p.camera.ortho) { // the arrows on the selection
-        const glm::vec3 base = focus();
-        for (int axis = 0; axis < 2; ++axis) {
-            const auto a = projectTo(p, base), b = projectTo(p, base + (axis == 0 ? glm::vec3(1, 0, 0) : glm::vec3(0, 0, 1)));
-            if (a && b && segmentDistance(px, *a, *b) < 3.0f) return startDrag(axis);
-        }
-    }
-    flatClick_ = p.camera.ortho;
-    const struct Reset { bool& f; ~Reset() { f = false; } } reset{flatClick_};
-    if (tool_ == Tool::Select && p.camera.ortho) { // nearest entity on screen, then drag it
-        int best = -1;
-        float bestD = 6.0f;
-        ctx_.registry.each<LevelRef, Transform>([&](Entity, LevelRef& ref, Transform& t) {
-            if (const auto s = projectTo(p, t.position)) {
-                const float d = glm::length(*s - px);
-                if (d < bestD) best = ref.index, bestD = d;
-            }
-        });
-        if (best < 0) { // or a block, by its base centre
-            int i = 0;
-            for (const json& b : doc_.value("blocks", json::array())) {
-                const glm::vec3 at(b["pos"][0].get<float>(), b["pos"][1].get<float>(), b["pos"][2].get<float>());
-                if (const auto s = projectTo(p, at); s && glm::length(*s - px) < bestD) best = i, bestD = glm::length(*s - px);
-                ++i;
-            }
-            if (selectBlock(best)) startDrag(-1);
-            return;
-        }
-        if (select(best)) startDrag(-1);
-        return;
-    }
-    if (tool_ == Tool::Select) {
-        if (!select(pickEntity(origin, dir))) selectBlock(pickBlock(origin, dir));
-        return;
-    }
-    act(origin, dir, p.camera.ortho ? &p : nullptr, origin);
+void Editor::setBlockY(float y) {
+    json* b = blockSel_ ? item() : nullptr;
+    if (!b || std::abs((*b)["pos"][1].get<float>() - y) < 1e-4f) return;
+    if (!dragRecorded_) edit(false), dragRecorded_ = true;
+    (*b)["pos"][1] = std::round(y * 1000.0f) / 1000.0f;
+    changed();
 }
 
 void Editor::draw(dangine::Renderer& r) const {
-    // Nothing is drawn into the low-res frame: the editor's lines and text are ImGui (overlay()).
-    // This only records the frame's size, for mapping the cursor into the panels.
-    const glm::vec2 ui = r.uiSize();
+    // Nothing is drawn into the low-res frame: the editor's lines and text are ImGui. This only
+    // records the frame's size, for mapping the cursor into the 3D view.
     target_ = {r.targetWidth(), r.targetHeight()};
-    uiToTarget_ = glm::vec2(target_) / ui;
+    frameTexture_ = r.frameTexture();
 }
 
 dangine::ScreenRect Editor::sceneArea() const {
     return active_ && studio_ ? area_ : dangine::ScreenRect{};
 }
 
-void Editor::overlay() {
-    ImDrawList* dl = ImGui::GetBackgroundDrawList(); // over the game's frame, under the windows
+// The 3D view in a rectangle of the screen (ImGui coordinates): its overlay (selection, move
+// arrows, hover, crosshair) and its mouse: left acts where it points, the arrows drag along an
+// axis, the right button held looks around.
+void Editor::view3D(ImVec2 min, ImVec2 size, bool hovered, ImDrawList* dl) {
+    if (target_.x <= 0 || size.x < 2.0f || size.y < 2.0f) return;
+    const Panel p{"3D", 0, 0, target_.x, target_.y, ctx_.player->camera()};
+    const glm::vec2 t(target_), s(size.x, size.y);
+    const auto toScreen = [&](glm::vec2 px) { return ImVec2(min.x + px.x / t.x * s.x, min.y + px.y / t.y * s.y); };
     const ImGuiIO& io = ImGui::GetIO();
-    const dangine::ScreenRect scene = dangine::sceneRect();
-    if (scene.w <= 0.0f || target_.x <= 0) return;
-    const glm::vec2 fb(io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
-    const glm::vec2 scale = glm::vec2(scene.w, scene.h) / glm::vec2(target_);
-    const auto toScreen = [&](glm::vec2 px) { // target pixels -> ImGui coordinates
-        const glm::vec2 w = (glm::vec2(scene.x, scene.y) + px * scale) / fb;
-        return ImVec2(w.x, w.y);
-    };
-    const dangine::Camera& cam = ctx_.player->camera();
-    const std::vector<Panel> list = panels(target_.x, target_.y);
+    const glm::vec2 mouse = (glm::vec2(io.MousePos.x, io.MousePos.y) - glm::vec2(min.x, min.y)) / s * t;
     const bool aiming = dangine::input().mouseCaptured() && !looking_;
-    const ImU32 gold = IM_COL32(255, 205, 80, 255), grey = IM_COL32(210, 210, 210, 150);
-    for (const Panel& p : list) {
-        const ImVec2 lo = toScreen({static_cast<float>(p.x), static_cast<float>(p.y)});
-        const ImVec2 hi = toScreen({static_cast<float>(p.x + p.w), static_cast<float>(p.y + p.h)});
-        dl->PushClipRect(lo, hi, true);
-        if (p.camera.ortho) { // a metre grid (coarser when zoomed out), brighter every 8
-            const float metres = p.camera.orthoHeight / static_cast<float>(p.h) * scale.y / fb.y; // per screen px
-            float step = 1.0f;
-            while (step / metres < 8.0f) step *= 2.0f;
-            const glm::vec3 right = p.camera.right(), up = p.camera.up();
-            const float halfW = p.camera.orthoHeight * 0.5f * static_cast<float>(p.w) / static_cast<float>(p.h);
-            const float halfH = p.camera.orthoHeight * 0.5f;
-            const glm::vec3 c = p.camera.position;
-            const float cr = glm::dot(c, right), cu = glm::dot(c, up);
-            for (int axis = 0; axis < 2; ++axis) {
-                const glm::vec3 along = axis == 0 ? right : up, across = axis == 0 ? up : right;
-                const float centre = axis == 0 ? cr : cu, half = axis == 0 ? halfW : halfH;
-                for (float v = std::floor((centre - half) / step) * step; v <= centre + half; v += step) {
-                    const glm::vec3 base = c + along * (v - centre);
-                    const auto a = projectTo(p, base - across * 1000.0f), b = projectTo(p, base + across * 1000.0f);
-                    if (!a || !b) continue;
-                    const bool major = std::fmod(std::abs(v) + 0.001f, step * 8.0f) < 0.01f;
-                    const bool zero = std::abs(v) < 0.001f;
-                    dl->AddLine(toScreen(*a), toScreen(*b), zero ? IM_COL32(120, 140, 200, 110) : major ? IM_COL32(255, 255, 255, 40) : IM_COL32(255, 255, 255, 16));
-                }
-            }
+    const auto marker = [&](glm::vec3 base, ImU32 color, bool arrows) {
+        const glm::vec3 centre = base + glm::vec3(0.0f, 0.5f, 0.0f);
+        const auto a = projectTo(p, centre), up = projectTo(p, centre + glm::vec3(0.0f, 0.6f, 0.0f));
+        if (!a || !up) return;
+        const ImVec2 c = toScreen(*a);
+        const float h = std::clamp(glm::length(*up - *a) / t.y * s.y, 5.0f, 60.0f), l = h * 0.4f;
+        for (const glm::vec2 k : {glm::vec2(-1, -1), glm::vec2(1, -1), glm::vec2(-1, 1), glm::vec2(1, 1)}) {
+            const ImVec2 corner(c.x + k.x * h, c.y + k.y * h);
+            dl->AddLine(corner, ImVec2(corner.x - k.x * l, corner.y), color, 1.5f);
+            dl->AddLine(corner, ImVec2(corner.x, corner.y - k.y * l), color, 1.5f);
         }
-        const auto marker = [&](glm::vec3 base, ImU32 color, bool arrows) {
-            const glm::vec3 centre = base + glm::vec3(0.0f, 0.5f, 0.0f);
-            const auto s = projectTo(p, centre), up = projectTo(p, centre + glm::vec3(0.0f, 0.6f, 0.0f));
-            if (!s || !up) return;
-            const ImVec2 cs = toScreen(*s);
-            const float h = std::clamp(glm::length(*up - *s) * scale.y / fb.y, 5.0f, 60.0f), l = h * 0.4f;
-            for (const glm::vec2 k : {glm::vec2(-1, -1), glm::vec2(1, -1), glm::vec2(-1, 1), glm::vec2(1, 1)}) {
-                const ImVec2 corner(cs.x + k.x * h, cs.y + k.y * h);
-                dl->AddLine(corner, ImVec2(corner.x - k.x * l, corner.y), color, 1.5f);
-                dl->AddLine(corner, ImVec2(corner.x, corner.y - k.y * l), color, 1.5f);
-            }
-            if (!arrows) return;
-            for (int axis = 0; axis < 2; ++axis) { // drag one to slide along that axis
-                const auto a = projectTo(p, base), b = projectTo(p, base + (axis == 0 ? glm::vec3(1, 0, 0) : glm::vec3(0, 0, 1)));
-                if (a && b) dl->AddLine(toScreen(*a), toScreen(*b), axis == 0 ? IM_COL32(255, 80, 64, 255) : IM_COL32(80, 130, 255, 255), 2.5f);
-            }
-        };
-        if (p.camera.ortho) { // every entity as a dot, so the flat views read at a glance
-            ctx_.registry.each<LevelRef, Transform>([&](Entity, LevelRef&, Transform& t) {
-                if (const auto s = projectTo(p, t.position)) dl->AddCircleFilled(toScreen(*s), 2.5f, IM_COL32(120, 220, 140, 200));
-            });
+        if (!arrows) return;
+        for (int axis = 0; axis < 2; ++axis) {
+            const auto from = projectTo(p, base), to = projectTo(p, base + (axis == 0 ? glm::vec3(1, 0, 0) : glm::vec3(0, 0, 1)));
+            if (from && to) dl->AddLine(toScreen(*from), toScreen(*to), axis == 0 ? IM_COL32(255, 80, 64, 255) : IM_COL32(80, 130, 255, 255), 2.5f);
         }
-        if (tool_ == Tool::Select && !p.camera.ortho && aiming) {
-            const int hover = pickEntity(cam.position, cam.forward());
-            const Entity e = hover >= 0 && (hover != selected_ || blockSel_) ? entityFor(hover) : dangine::kNoEntity;
-            if (const Transform* t = e == dangine::kNoEntity ? nullptr : ctx_.registry.get<Transform>(e)) marker(t->position, grey, false);
-        }
-        if (item()) marker(focus(), gold, !p.camera.ortho && tool_ == Tool::Select);
-        if (list.size() > 1) {
-            const std::string label = p.camera.ortho ? std::format("{}  {:.0f} m", p.name, zoom_) : std::string(p.name);
-            dl->AddText(ImVec2(lo.x + 6, lo.y + 4), IM_COL32(150, 200, 255, 230), label.c_str());
-        }
-        dl->PopClipRect();
-        if (list.size() > 1) dl->AddRect(lo, hi, IM_COL32(70, 80, 100, 255));
+    };
+    dl->PushClipRect(min, ImVec2(min.x + size.x, min.y + size.y), true);
+    if (tool_ == Tool::Select && (aiming || hovered)) { // what a click would pick
+        glm::vec3 o = p.camera.position, d = p.camera.forward();
+        if (!aiming) rayAt(p, mouse, o, d);
+        const int hover = pickEntity(o, d);
+        const Entity e = hover >= 0 && (hover != selected_ || blockSel_) ? entityFor(hover) : dangine::kNoEntity;
+        if (const Transform* tr = e == dangine::kNoEntity ? nullptr : ctx_.registry.get<Transform>(e)) marker(tr->position, IM_COL32(210, 210, 210, 150), false);
     }
-    if (aiming && list.size() == 1) { // the crosshair
-        const ImVec2 c = toScreen(glm::vec2(target_) * 0.5f);
+    if (item()) marker(focus(), IM_COL32(255, 205, 80, 255), tool_ == Tool::Select);
+    if (aiming) {
+        const ImVec2 c = toScreen(t * 0.5f);
         dl->AddLine(ImVec2(c.x - 6, c.y), ImVec2(c.x + 7, c.y), IM_COL32(255, 255, 255, 200), 1.5f);
         dl->AddLine(ImVec2(c.x, c.y - 6), ImVec2(c.x, c.y + 7), IM_COL32(255, 255, 255, 200), 1.5f);
     }
+    dl->PopClipRect();
+    if (dragAxis_ >= 0) { // sliding the selection along an arrow, in its screen direction
+        if (!ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+            dragAxis_ = -1;
+            return;
+        }
+        const glm::vec3 axis = dragAxis_ == 0 ? glm::vec3(1, 0, 0) : glm::vec3(0, 0, 1);
+        const auto a = projectTo(p, dragBase_), b = projectTo(p, dragBase_ + axis);
+        if (a && b && glm::length(*b - *a) > 0.5f) {
+            const glm::vec2 dir = *b - *a;
+            const float m = glm::dot(mouse - dragFrom_, dir) / glm::dot(dir, dir);
+            const glm::vec2 to = dragStartPos_ + (dragAxis_ == 0 ? glm::vec2(m, 0.0f) : glm::vec2(0.0f, m));
+            moveTo({snapTo(to.x, snap_), snapTo(to.y, snap_)});
+        }
+        return;
+    }
+    if (!hovered || aiming) return;
+    if (ImGui::IsMouseClicked(ImGuiMouseButton_Right)) { // hold to look around (WASD flies)
+        dangine::input().setMouseCaptured(true);
+        looking_ = true;
+        return;
+    }
+    if (!ImGui::IsMouseClicked(ImGuiMouseButton_Left)) return;
+    if (tool_ == Tool::Select && item()) { // grab an arrow?
+        const glm::vec3 base = focus();
+        for (int axis = 0; axis < 2; ++axis) {
+            const auto a = projectTo(p, base), b = projectTo(p, base + (axis == 0 ? glm::vec3(1, 0, 0) : glm::vec3(0, 0, 1)));
+            if (a && b && segmentDistance(mouse, *a, *b) < 3.0f) {
+                dragAxis_ = axis;
+                dragFrom_ = mouse;
+                dragBase_ = base;
+                dragStartPos_ = entryPos(*item());
+                dragRecorded_ = false;
+                return;
+            }
+        }
+    }
+    glm::vec3 o, d;
+    rayAt(p, mouse, o, d);
+    act(o, d);
 }
 
+// A ortho view: the level drawn as thin lines from its data (not rendered), looking along one axis.
+// Wheel zooms at the cursor, the middle or right button pans, left selects / drags / uses the tool.
+void Editor::orthoView(OrthoView& v) {
+    const ImVec2 min = ImGui::GetCursorScreenPos(), size = ImGui::GetContentRegionAvail();
+    if (size.x < 8.0f || size.y < 8.0f) return;
+    ImGui::InvisibleButton("##canvas", size, ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight | ImGuiButtonFlags_MouseButtonMiddle);
+    const bool hovered = ImGui::IsItemHovered();
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const ImVec2 max(min.x + size.x, min.y + size.y), mid(min.x + size.x * 0.5f, min.y + size.y * 0.5f);
+    const ImGuiIO& io = ImGui::GetIO();
+    if (!v.placed || frameViews_) { // centre on the selection (or the camera)
+        const glm::vec3 f = focus();
+        v.centre = {glm::dot(f, v.u), glm::dot(f, v.v)};
+        v.placed = true;
+    }
+    const auto toScreen = [&](const glm::vec3& w) {
+        return ImVec2(mid.x + (glm::dot(w, v.u) - v.centre.x) * v.scale, mid.y + (glm::dot(w, v.v) - v.centre.y) * v.scale);
+    };
+    const auto toWorld = [&](ImVec2 s) { // on the plane through the origin (the third axis is 0)
+        const glm::vec2 a = glm::vec2((s.x - mid.x) / v.scale, (s.y - mid.y) / v.scale) + v.centre;
+        return v.u * a.x + v.v * a.y;
+    };
+    dl->PushClipRect(min, max, true);
+    dl->AddRectFilled(min, max, IM_COL32(16, 18, 24, 255));
+    // The drawing (grid, walls, terrain, blocks, entities, camera) comes from a Blend2D canvas.
+    dl->AddText(ImVec2(min.x + 6, min.y + 4), IM_COL32(150, 200, 255, 230), std::format("{}   {:.1f} px/m", v.name, v.scale).c_str());
+    dl->PopClipRect();
+    if (hovered) {
+        const glm::vec3 w = toWorld(io.MousePos);
+        hover_ = std::format("{}  {:.2f}, {:.2f}", v.name, glm::dot(w, v.u), glm::dot(w, v.v));
+        if (io.MouseWheel != 0.0f) { // zoom about the cursor
+            const glm::vec2 before = {glm::dot(w, v.u), glm::dot(w, v.v)};
+            v.scale = std::clamp(v.scale * std::pow(1.2f, io.MouseWheel), 1.0f, 400.0f);
+            v.centre = before - glm::vec2(io.MousePos.x - mid.x, io.MousePos.y - mid.y) / v.scale;
+        }
+    }
+    if (ImGui::IsItemActive() && (ImGui::IsMouseDragging(ImGuiMouseButton_Middle, 0.0f) || ImGui::IsMouseDragging(ImGuiMouseButton_Right, 0.0f))) {
+        v.centre -= glm::vec2(io.MouseDelta.x, io.MouseDelta.y) / v.scale; // pan
+    }
+    if (orthoDrag_ == &v) { // moving the selection with the cursor, snapped
+        if (!ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+            orthoDrag_ = nullptr;
+            return;
+        }
+        const glm::vec3 delta = v.u * ((io.MousePos.x - dragFrom_.x) / v.scale) + v.v * ((io.MousePos.y - dragFrom_.y) / v.scale);
+        const glm::vec3 to = dragBase_ + delta;
+        moveTo({snapTo(to.x, snap_), snapTo(to.z, snap_)});
+        if (blockSel_ && std::abs(v.v.y) > 0.5f) setBlockY(std::round(to.y / snap_) * snap_); // front / side lift blocks
+        return;
+    }
+    if (paintDrag_ == &v) { // painting walls / floors or sculpting while held
+        if (!ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+            paintDrag_ = nullptr;
+            return;
+        }
+        const glm::vec3 w = toWorld(io.MousePos);
+        if ((tool_ == Tool::Wall || tool_ == Tool::Floor) && ctx_.map) paint(dangine::gridTileAt(*ctx_.map, w), tool_ == Tool::Wall);
+        return;
+    }
+    if (!hovered || !ImGui::IsMouseClicked(ImGuiMouseButton_Left)) return;
+    const glm::vec3 w = toWorld(io.MousePos);
+    if (tool_ != Tool::Select) {
+        if (std::abs(v.v.y) > 0.5f) {
+            status_ = "Place, paint and sculpt in the Top view (or the 3D view)";
+            return;
+        }
+        actAt(w);
+        if (tool_ == Tool::Wall || tool_ == Tool::Floor) paintDrag_ = &v;
+        return;
+    }
+    // Select: the nearest entity dot, else a block under the cursor; then drag it.
+    int best = -1;
+    float bestD = 8.0f;
+    ctx_.registry.each<LevelRef, Transform>([&](Entity, LevelRef& ref, Transform& tr) {
+        const ImVec2 s = toScreen(tr.position + glm::vec3(0.0f, 0.4f, 0.0f));
+        const float d = std::hypot(s.x - io.MousePos.x, s.y - io.MousePos.y);
+        if (d < bestD) best = ref.index, bestD = d;
+    });
+    bool picked = select(best);
+    if (!picked) {
+        int i = 0, hit = -1;
+        for (const json& b : doc_.value("blocks", json::array())) {
+            ImVec2 lo(1e9f, 1e9f), hi(-1e9f, -1e9f);
+            for (const auto& [a, c] : blockEdges(b)) {
+                for (const ImVec2 q : {toScreen(a), toScreen(c)}) lo = ImVec2(std::min(lo.x, q.x), std::min(lo.y, q.y)), hi = ImVec2(std::max(hi.x, q.x), std::max(hi.y, q.y));
+            }
+            if (io.MousePos.x >= lo.x && io.MousePos.x <= hi.x && io.MousePos.y >= lo.y && io.MousePos.y <= hi.y) hit = i;
+            ++i;
+        }
+        picked = selectBlock(hit);
+    }
+    if (!picked) return;
+    orthoDrag_ = &v;
+    dragFrom_ = {io.MousePos.x, io.MousePos.y};
+    dragBase_ = focus();
+    dragRecorded_ = false;
+}
+
+// Box and ramp edges in world space (the ortho views' outline of a block).
+std::vector<std::pair<glm::vec3, glm::vec3>> Editor::blockEdges(const json& b) {
+    const glm::vec3 pos(b["pos"][0].get<float>(), b["pos"][1].get<float>(), b["pos"][2].get<float>());
+    const glm::vec3 size(b["size"][0].get<float>(), b["size"][1].get<float>(), b["size"][2].get<float>());
+    const float yaw = glm::radians(b.value("yaw", 0.0f)), c = std::cos(yaw), s = std::sin(yaw);
+    const auto at = [&](float x, float y, float z) { // local (centre of base) -> world; + yaw turns towards -X
+        return pos + glm::vec3(x * c + z * s, y, -x * s + z * c);
+    };
+    const float hx = size.x * 0.5f, hz = size.z * 0.5f, h = size.y;
+    std::vector<std::pair<glm::vec3, glm::vec3>> e;
+    const glm::vec3 b0 = at(-hx, 0, -hz), b1 = at(hx, 0, -hz), b2 = at(hx, 0, hz), b3 = at(-hx, 0, hz);
+    e.insert(e.end(), {{b0, b1}, {b1, b2}, {b2, b3}, {b3, b0}});
+    const glm::vec3 t0 = at(-hx, h, -hz), t1 = at(hx, h, -hz);
+    if (b.value("shape", std::string("box")) == "ramp") { // high edge at -z, slope down to +z
+        e.insert(e.end(), {{t0, t1}, {b0, t0}, {b1, t1}, {t0, b3}, {t1, b2}});
+        return e;
+    }
+    const glm::vec3 t2 = at(hx, h, hz), t3 = at(-hx, h, hz);
+    e.insert(e.end(), {{t0, t1}, {t1, t2}, {t2, t3}, {t3, t0}, {b0, t0}, {b1, t1}, {b2, t2}, {b3, t3}});
+    return e;
+}
+
+void Editor::imgui() {
+    if (!active_) return;
+    hover_.clear();
+    const ImGuiIO& io = ImGui::GetIO();
+    if (!studio_) { // in game: the whole window is the 3D view; one small tool window
+        const dangine::ScreenRect r = dangine::sceneRect();
+        const glm::vec2 fb(io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
+        view3D(ImVec2(r.x / fb.x, r.y / fb.y), ImVec2(r.w / fb.x, r.h / fb.y), !io.WantCaptureMouse, ImGui::GetBackgroundDrawList());
+        ImGui::SetNextWindowPos(ImVec2(10, 10), ImGuiCond_FirstUseEver);
+        ImGui::SetNextWindowSize(ImVec2(250, 0), ImGuiCond_FirstUseEver);
+        if (ImGui::Begin("Edit mode")) {
+            ImGui::Text("%s%s", ctx_.level.c_str(), dirty_ ? "  *" : "");
+            ImGui::TextDisabled("%s", hoverText().c_str());
+            toolsUi();
+            ImGui::Separator();
+            selectionUi();
+            ImGui::Separator();
+            if (ImGui::Button("Undo")) undo();
+            ImGui::SameLine();
+            if (ImGui::Button("Redo")) redo();
+            ImGui::SameLine();
+            if (ImGui::Button("Save")) {
+                if (savedAs_.empty()) openSaveAs_ = true;
+                else save("", status_);
+            }
+            if (!status_.empty()) ImGui::TextWrapped("%s", status_.c_str());
+            ImGui::TextDisabled("Esc: cursor   F4: back to the game");
+        }
+        ImGui::End();
+        saveAsPopup();
+        return;
+    }
+    studioUi();
+    frameViews_ = false;
+}
+
+void Editor::studioUi() {
+    const ImGuiIO& io = ImGui::GetIO();
+    if (ImGui::BeginMainMenuBar()) {
+        if (ImGui::BeginMenu("File")) {
+            if (ImGui::MenuItem("Save", "Ctrl+S")) {
+                if (savedAs_.empty()) openSaveAs_ = true;
+                else save("", status_);
+            }
+            if (ImGui::MenuItem("Save as...")) openSaveAs_ = true;
+            ImGui::Separator();
+            for (const char* level : {"test_room", "crypt_depths", "barrow_kings", "blackpine_hollow", "drowned_temple", "vaelmoor_spire", "overworld"}) {
+                if (ImGui::MenuItem((std::string("Open ") + level).c_str())) openLevel_ = level;
+            }
+            ImGui::Separator();
+            if (ImGui::MenuItem("Quit")) dangine::console().exec("quit");
+            ImGui::EndMenu();
+        }
+        if (ImGui::BeginMenu("Edit")) {
+            if (ImGui::MenuItem("Undo", "Ctrl+Z", false, !undo_.empty())) undo();
+            if (ImGui::MenuItem("Redo", "Ctrl+Y", false, !redo_.empty())) redo();
+            ImGui::Separator();
+            if (ImGui::MenuItem("Duplicate", "Ctrl+D", false, item() != nullptr)) duplicate();
+            if (ImGui::MenuItem("Delete", "Del", false, item() != nullptr)) remove();
+            ImGui::EndMenu();
+        }
+        if (ImGui::BeginMenu("View")) {
+            const bool four = showOrtho_;
+            if (ImGui::MenuItem("Four views", nullptr, four)) showOrtho_ = true;
+            if (ImGui::MenuItem("3D only", nullptr, !four)) showOrtho_ = false;
+            if (ImGui::MenuItem("Frame selection", "F")) frameViews_ = true;
+            if (ImGui::MenuItem("Reset layout")) layoutBuilt_ = false;
+            dangine::CVar* wire = dangine::cvars().find("r_wireframe");
+            if (wire && ImGui::MenuItem("Wireframe 3D", nullptr, wire->asBool())) dangine::cvars().set("r_wireframe", wire->asBool() ? "0" : "1");
+            ImGui::EndMenu();
+        }
+        if (ImGui::BeginMenu("Play")) {
+            if (ImGui::MenuItem("Play from the camera", "F4")) playRequested_ = true;
+            ImGui::EndMenu();
+        }
+        ImGui::SameLine(io.DisplaySize.x - 260.0f);
+        ImGui::TextDisabled("%s%s", ctx_.level.c_str(), dirty_ ? "  (unsaved)" : "");
+        ImGui::EndMainMenuBar();
+    }
+    ImGuiViewport* vp = ImGui::GetMainViewport();
+    if (ImGui::BeginViewportSideBar("##status", vp, ImGuiDir_Down, ImGui::GetFrameHeight(), ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_MenuBar)) {
+        if (ImGui::BeginMenuBar()) {
+            ImGui::Text("%s", kToolNames[static_cast<int>(tool_)]);
+            ImGui::SameLine(110.0f);
+            ImGui::TextDisabled("%s", hoverText().c_str());
+            ImGui::SameLine(330.0f);
+            ImGui::TextUnformatted(status_.c_str());
+            ImGui::EndMenuBar();
+        }
+    }
+    ImGui::End();
+    const ImGuiID dock = ImGui::DockSpaceOverViewport(0, vp, ImGuiDockNodeFlags_PassthruCentralNode);
+    if (!layoutBuilt_) { // tools left, outliner and properties right, the four views in the middle
+        layoutBuilt_ = true;
+        ImGui::DockBuilderRemoveNode(dock);
+        ImGui::DockBuilderAddNode(dock, ImGuiDockNodeFlags_DockSpace);
+        ImGui::DockBuilderSetNodeSize(dock, vp->WorkSize);
+        ImGuiID centre = dock;
+        const ImGuiID left = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Left, 0.17f, nullptr, &centre);
+        ImGuiID right = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Right, 0.24f, nullptr, &centre);
+        ImGuiID props = 0;
+        const ImGuiID outliner = ImGui::DockBuilderSplitNode(right, ImGuiDir_Up, 0.45f, nullptr, &props);
+        ImGuiID bottom = 0;
+        ImGuiID topRow = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Up, 0.5f, nullptr, &bottom);
+        ImGuiID topRight = 0, bottomRight = 0;
+        const ImGuiID topLeft = ImGui::DockBuilderSplitNode(topRow, ImGuiDir_Left, 0.5f, nullptr, &topRight);
+        const ImGuiID bottomLeft = ImGui::DockBuilderSplitNode(bottom, ImGuiDir_Left, 0.5f, nullptr, &bottomRight);
+        ImGui::DockBuilderDockWindow("Tools", left);
+        ImGui::DockBuilderDockWindow("Outliner", outliner);
+        ImGui::DockBuilderDockWindow("Properties", props);
+        ImGui::DockBuilderDockWindow("Top", topLeft);
+        ImGui::DockBuilderDockWindow("3D", topRight);
+        ImGui::DockBuilderDockWindow("Front", bottomLeft);
+        ImGui::DockBuilderDockWindow("Side", bottomRight);
+        ImGui::DockBuilderFinish(dock);
+    }
+    if (ImGui::Begin("Tools")) toolsUi();
+    ImGui::End();
+    if (ImGui::Begin("Outliner")) outlinerUi();
+    ImGui::End();
+    if (ImGui::Begin("Properties")) selectionUi();
+    ImGui::End();
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
+    if (showOrtho_) {
+        for (OrthoView& v : views_) {
+            if (ImGui::Begin(v.name, nullptr, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) orthoView(v);
+            ImGui::End();
+        }
+    }
+    if (ImGui::Begin("3D", nullptr, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
+        const ImVec2 min = ImGui::GetCursorScreenPos(), size = ImGui::GetContentRegionAvail();
+        const glm::vec2 fb(io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
+        area_ = {min.x * fb.x, min.y * fb.y, std::max(size.x, 1.0f) * fb.x, std::max(size.y, 1.0f) * fb.y}; // shapes the frame
+        if (frameTexture_ && size.x > 1.0f && size.y > 1.0f) {
+            ImGui::Image(static_cast<ImTextureID>(frameTexture_), size, ImVec2(0, 1), ImVec2(1, 0));
+            view3D(min, size, ImGui::IsItemHovered(), ImGui::GetWindowDrawList());
+        }
+    }
+    ImGui::End();
+    ImGui::PopStyleVar();
+    saveAsPopup();
+}
 std::string Editor::hoverText() const {
     const dangine::Camera& cam = ctx_.player->camera();
     std::string text;
@@ -896,7 +1041,7 @@ void Editor::selectionUi() {
     ImGui::SameLine();
     if (ImGui::Button("Delete")) remove();
     ImGui::SameLine();
-    if (ImGui::Button("Frame")) centre_ = focus();
+    if (ImGui::Button("Frame")) frameViews_ = true;
 }
 
 void Editor::outlinerUi() {
@@ -939,104 +1084,3 @@ void Editor::saveAsPopup() {
     ImGui::EndPopup();
 }
 
-void Editor::imgui() {
-    if (!active_) return;
-    overlay();
-    if (!studio_) { // in game: one small window, the crosshair does the rest
-        ImGui::SetNextWindowPos(ImVec2(10, 10), ImGuiCond_FirstUseEver);
-        ImGui::SetNextWindowSize(ImVec2(250, 0), ImGuiCond_FirstUseEver);
-        if (ImGui::Begin("Edit mode")) {
-            ImGui::Text("%s%s", ctx_.level.c_str(), dirty_ ? "  *" : "");
-            ImGui::TextDisabled("%s", hoverText().c_str());
-            toolsUi();
-            ImGui::Separator();
-            selectionUi();
-            ImGui::Separator();
-            if (ImGui::Button("Undo")) undo();
-            ImGui::SameLine();
-            if (ImGui::Button("Redo")) redo();
-            ImGui::SameLine();
-            if (ImGui::Button("Save")) {
-                if (savedAs_.empty()) openSaveAs_ = true;
-                else save("", status_);
-            }
-            if (!status_.empty()) ImGui::TextWrapped("%s", status_.c_str());
-            ImGui::TextDisabled("Esc: cursor   F4: back to the game");
-        }
-        ImGui::End();
-        saveAsPopup();
-        return;
-    }
-    // The level design tool: menu bar, tools left, outliner and properties right, status bottom;
-    // the game's views fill the middle (sceneArea).
-    const ImGuiIO& io = ImGui::GetIO();
-    const float W = io.DisplaySize.x, H = io.DisplaySize.y;
-    float menuH = 0.0f;
-    if (ImGui::BeginMainMenuBar()) {
-        menuH = ImGui::GetWindowSize().y;
-        if (ImGui::BeginMenu("File")) {
-            if (ImGui::MenuItem("Save", "Ctrl+S")) {
-                if (savedAs_.empty()) openSaveAs_ = true;
-                else save("", status_);
-            }
-            if (ImGui::MenuItem("Save as...")) openSaveAs_ = true;
-            ImGui::Separator();
-            for (const char* level : {"test_room", "crypt_depths", "barrow_kings", "blackpine_hollow", "drowned_temple", "vaelmoor_spire", "overworld"}) {
-                if (ImGui::MenuItem((std::string("Open ") + level).c_str())) openLevel_ = level;
-            }
-            ImGui::Separator();
-            if (ImGui::MenuItem("Quit")) dangine::console().exec("quit");
-            ImGui::EndMenu();
-        }
-        if (ImGui::BeginMenu("Edit")) {
-            if (ImGui::MenuItem("Undo", "Ctrl+Z", false, !undo_.empty())) undo();
-            if (ImGui::MenuItem("Redo", "Ctrl+Y", false, !redo_.empty())) redo();
-            ImGui::Separator();
-            if (ImGui::MenuItem("Duplicate", "Ctrl+D", false, item() != nullptr)) duplicate();
-            if (ImGui::MenuItem("Delete", "Del", false, item() != nullptr)) remove();
-            ImGui::EndMenu();
-        }
-        if (ImGui::BeginMenu("View")) {
-            if (ImGui::MenuItem("Four panels", "V", quad_)) quad_ = !quad_;
-            if (ImGui::MenuItem("Frame selection", "F")) centre_ = focus();
-            dangine::CVar* wire = dangine::cvars().find("r_wireframe");
-            if (wire && ImGui::MenuItem("Wireframe 3D", nullptr, wire->asBool())) dangine::cvars().set("r_wireframe", wire->asBool() ? "0" : "1");
-            ImGui::EndMenu();
-        }
-        if (ImGui::BeginMenu("Play")) {
-            if (ImGui::MenuItem("Play from the camera", "F4")) playRequested_ = true;
-            ImGui::EndMenu();
-        }
-        ImGui::SameLine(W - 260.0f);
-        ImGui::TextDisabled("%s%s", ctx_.level.c_str(), dirty_ ? "  (unsaved)" : "");
-        ImGui::EndMainMenuBar();
-    }
-    const float statusH = ImGui::GetFrameHeight() + 6.0f, leftW = 230.0f, rightW = 290.0f;
-    const float top = menuH, bottom = H - statusH, mid = top + (bottom - top) * 0.45f;
-    constexpr ImGuiWindowFlags kFixed = ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse |
-                                        ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus;
-    const auto panel = [&](const char* name, float x, float y, float w, float h, auto body) {
-        ImGui::SetNextWindowPos(ImVec2(x, y));
-        ImGui::SetNextWindowSize(ImVec2(w, h));
-        if (ImGui::Begin(name, nullptr, kFixed)) body();
-        ImGui::End();
-    };
-    panel("Tools", 0.0f, top, leftW, bottom - top, [&] { toolsUi(); });
-    panel("Outliner", W - rightW, top, rightW, mid - top, [&] { outlinerUi(); });
-    panel("Properties", W - rightW, mid, rightW, bottom - mid, [&] { selectionUi(); });
-    ImGui::SetNextWindowPos(ImVec2(0.0f, bottom));
-    ImGui::SetNextWindowSize(ImVec2(W, statusH));
-    if (ImGui::Begin("##status", nullptr, kFixed | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoScrollbar)) {
-        ImGui::Text("%s", kToolNames[static_cast<int>(tool_)]);
-        ImGui::SameLine(110.0f);
-        ImGui::TextDisabled("%s", hoverText().c_str());
-        ImGui::SameLine(260.0f);
-        ImGui::TextUnformatted(status_.c_str());
-        ImGui::SameLine(std::max(560.0f, W - 520.0f));
-        ImGui::TextDisabled("click act  drag move  right-drag look (WASD)  wheel zoom  V panels  F frame  F4 play");
-    }
-    ImGui::End();
-    saveAsPopup();
-    const glm::vec2 fb(io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
-    area_ = {leftW * fb.x, top * fb.y, (W - leftW - rightW) * fb.x, (bottom - top) * fb.y};
-}

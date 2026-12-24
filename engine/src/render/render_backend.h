@@ -41,6 +41,10 @@ public:
     virtual void setVsync(bool enabled) = 0;
     // Reads back the low-res target. Call between frames.
     virtual bool capture(CapturedImage& out) = 0;
+    // The whole window as presented (frame, ImGui and all): asks for it, the next endFrame reads it
+    // back before presenting, then take it.
+    virtual void requestWindowCapture() {}
+    virtual bool takeWindowCapture(CapturedImage&) { return false; }
     // Text drawn with drawText during the last completed frame.
     virtual std::vector<UITextItem> lastFrameText() const = 0;
 };

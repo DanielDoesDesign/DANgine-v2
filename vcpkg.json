@@ -10,6 +10,7 @@
     "stb",
     "nlohmann-json",
     { "name": "cpp-httplib", "default-features": false },
-    "doctest"
+    "doctest",
+    "blend2d"
   ]
 }

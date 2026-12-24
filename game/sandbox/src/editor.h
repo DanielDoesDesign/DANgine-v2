@@ -9,16 +9,19 @@
 // (click to paint grid tiles in dungeons), Raise / Lower (outdoor terrain), Block (blockout boxes
 // and ramps; PgUp / PgDn lift the selected block). Ctrl+Z / Ctrl+Y undo.
 //
-// Views: V switches between the one 3D view and four panels (top, front and side wireframe plus
-// 3D). With the cursor free (Esc), clicks act where the cursor points in any panel, the right
-// button held looks around, dragging the selection in a flat panel moves it (the arrows on it in
-// the 3D panel move it along one axis), the wheel zooms the flat panels and F centres them on the
-// selection.
+// Two faces: the level design tool (dangine-editor) is an ImGui studio with dockable windows:
+// tools, outliner, properties, the 3D view (the game's frame) and Top / Front / Side ortho views:
+// wireframe drawings of walls, blocks, terrain and entities made from the level data, where you
+// select, drag, place and paint. In game, F4 keeps the whole window as the 3D view with one small
+// tool window. In the 3D view the right button held looks around (WASD flies), left uses the
+// tool where the cursor points, and the arrows on the selection drag it along X or Z.
 #include "game_context.h"
 
 #include <dangine/dangine.h>
+#include <imgui.h>
 #include <nlohmann/json.hpp>
 
+#include <functional>
 #include <optional>
 #include <utility>
 #include <string>
@@ -35,15 +38,12 @@ public:
     bool begin(std::string& why);
     void end();
 
-    // A viewport of the frame and its camera (low-res target pixels, origin top-left).
+    // A view of the frame and its camera (low-res target pixels, origin top-left).
     struct Panel {
         const char* name;
         int x, y, w, h;
         dangine::Camera camera;
     };
-    std::vector<Panel> panels(int targetW, int targetH) const;
-    bool quad() const { return quad_; }
-    void setQuad(bool on) { quad_ = on; }
 
     void update(const dangine::Input& in, float dt);
     void draw(dangine::Renderer& r) const; // records the frame size (the editor draws in ImGui)
@@ -51,7 +51,8 @@ public:
     // The level design tool (dangine-editor): menu bar, tool, outliner and property panels around
     // the views. Off: the in-game edit mode, one small window.
     void setStudio(bool on) { studio_ = on; }
-    dangine::ScreenRect sceneArea() const; // where the views go (empty: the whole window)
+    dangine::ScreenRect sceneArea() const; // where the 3D view goes (empty: the whole window)
+    bool showsFrame() const { return active_ && studio_; } // the frame is shown in the 3D window, not blitted
     // Requests from the menus, taken by the game: open a level, play from the camera.
     std::string takeOpenLevel() { return std::exchange(openLevel_, std::string()); }
     bool takePlay() { return std::exchange(playRequested_, false); }
@@ -92,21 +93,33 @@ public:
     int pickBlock(const glm::vec3& origin, const glm::vec3& dir, float* distance = nullptr) const;
 
 private:
-    void overlay();      // selection, arrows, grid, labels: ImGui lines over the frame
+    // An ortho view: the level drawn as lines, looking along one axis. Screen = centre of the
+    // view + (p.u - centre.x, p.v - centre.y) * scale.
+    struct OrthoView {
+        const char* name;
+        glm::vec3 u, v;
+        glm::vec2 centre{0.0f};
+        float scale = 16.0f; // pixels per metre
+        bool placed = false;
+    };
+    void studioUi();
+    void view3D(ImVec2 min, ImVec2 size, bool hovered, ImDrawList* dl);
+    void orthoView(OrthoView& v);
+    static std::vector<std::pair<glm::vec3, glm::vec3>> blockEdges(const nlohmann::ordered_json& b);
     void toolsUi();
     void selectionUi();
     void outlinerUi();
     void saveAsPopup();
     std::string hoverText() const;
-    void act(const glm::vec3& origin, const glm::vec3& dir, const Panel* flat, glm::vec3 flatPoint); // the tool, at a ray
-    void cursor(const dangine::Input& in); // free-cursor clicks, drags and zoom
-    glm::vec3 focus() const;               // the selection's position (else the camera's feet)
-    void recentre();                       // the flat panels move to the selection
-    void moveTo(glm::vec2 xz);             // dragging: one undo step per drag
-    void setPos(glm::vec2 xz);             // the selection's document position, and on screen
+    void act(const glm::vec3& origin, const glm::vec3& dir); // the tool, along a ray
+    void actAt(glm::vec3 point);                           // the tool, at a point of the Top view
+    void setBlockY(float y);
+    glm::vec3 focus() const;   // the selection's position (else the camera's feet)
+    void moveTo(glm::vec2 xz); // dragging: one undo step per drag
+    void setPos(glm::vec2 xz); // the selection's document position, and on screen
     void edit(bool rebuild = true); // record the document before a change (undo), and mark the rebuild
     void changed();                 // after changing the selection: blocks rebuild now, entities soon
-    nlohmann::ordered_json* item();         // the selected entity or block entry
+    nlohmann::ordered_json* item(); // the selected entity or block entry
     void reload(); // rebuild the level from the document, keeping the camera
     dangine::Entity entityFor(int index) const;
     nlohmann::ordered_json* entry(int index);
@@ -126,11 +139,14 @@ private:
     int prefab_ = 0;           // index into prefabNames()
     float snap_ = 0.25f;       // metres, for nudges and placement
     float brush_ = 4.0f;       // terrain brush radius
-    std::string status_;       // last message, shown in the corner
+    std::string status_;       // last message, shown in the status bar
+    std::string hover_;        // world coordinates under the cursor in an ortho view
     char saveName_[64] = {};
-    bool quad_ = false;
     bool studio_ = false;
-    dangine::ScreenRect area_;
+    bool layoutBuilt_ = false;
+    bool showOrtho_ = true;    // the three ortho views beside the 3D view
+    bool frameViews_ = false;  // centre the ortho views on the selection this frame
+    dangine::ScreenRect area_; // the 3D window's content (framebuffer pixels)
     char prefabFilter_[32] = {};
     char outlinerFilter_[32] = {};
     bool openSaveAs_ = false;
@@ -139,15 +155,19 @@ private:
     bool blockSel_ = false;     // selected_ is an index into "blocks", not "entities"
     int shape_ = 0;             // Block tool: 0 box, 1 ramp
     glm::vec3 blockSize_{2.0f, 1.0f, 2.0f};
-    float zoom_ = 24.0f;        // metres the flat panels show top to bottom
-    mutable glm::vec2 uiToTarget_{1.0f}; // from the last draw: UI pixels -> target pixels
     mutable glm::ivec2 target_{0};
-    bool looking_ = false;
-    glm::vec3 centre_{0.0f};    // what the flat panels look at
-    bool flatClick_ = false;    // handling a click in a flat panel (the view stays put)      // the right button captured the mouse to look around
-    // A drag in progress: the panel, and where the cursor and the selection started.
-    int dragPanel_ = -1;
-    int dragAxis_ = -1;         // 3D panel arrows: 0 = X, 1 = Z
+    mutable std::uintptr_t frameTexture_ = 0;
+    bool looking_ = false;      // the right button captured the mouse to look around
+    OrthoView views_[3] = {
+        {"Top", {1, 0, 0}, {0, 0, 1}},
+        {"Front", {1, 0, 0}, {0, -1, 0}},
+        {"Side", {0, 0, -1}, {0, -1, 0}},
+    };
+    // A drag in progress: where the cursor and the selection started.
+    OrthoView* orthoDrag_ = nullptr;
+    OrthoView* paintDrag_ = nullptr;
+    int dragAxis_ = -1;         // 3D view arrows: 0 = X, 1 = Z
     glm::vec2 dragFrom_{0.0f}, dragStartPos_{0.0f};
+    glm::vec3 dragBase_{0.0f};
     bool dragRecorded_ = false;
 };
