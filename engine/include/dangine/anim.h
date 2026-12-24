@@ -83,8 +83,10 @@ struct Channel {
 };
 
 // A moment in a clip that game code reacts to: "hit" (a weapon connects), "step", "sound"...
-// Blockbench: keyframes on the animation's effects (timeline) channel, name = the channel
-// ("sound", "particle", "timeline"), data = the keyframe's text (instruction script, effect name).
+// Blockbench: keyframes on the animation's effects animator. A "timeline" (instruction) keyframe
+// with the script "hit" gives {name "hit", data ""}; "sound swing" gives {name "sound", data "swing"}
+// (first word = name, the rest = data; one event per line of the script). "sound" and "particle"
+// keyframes give {name "sound" / "particle", data = the effect's name or file}.
 struct ClipEvent {
     float time = 0.0f;
     std::string name;
