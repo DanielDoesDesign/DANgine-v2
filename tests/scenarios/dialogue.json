@@ -1,50 +1,166 @@
 {
-  "name": "talking to an NPC shows their lines in a bubble over them; E moves the lines on; far or player lines",
+  "name": "speech bubbles over speakers: typed lines, auto advance, speak_next, player subtitle, two speakers, distance",
   "steps": [
-    {"exec": "level overworld"},
-    {"exec": "respawn"},
-    {"exec": "freeze 1"},
-    {"tool": "player_teleport", "args": {"x": 36, "z": 114}},
-    {"tool": "player_look", "args": {"yaw": 0, "pitch": 5}},
-    {"step": 30},
-    {"expect": "sb_speaking", "eq": 0},
-    {"note": "the elder offers her quest: two lines, typed out in a bubble over her"},
-    {"exec": "use"},
-    {"expect": "sb_speaking", "eq": 1},
-    {"step": 10},
-    {"expect": "sb_bubbles", "eq": 1},
-    {"note": "lines move on by themselves and the bubble goes"},
-    {"until": {"watch": "sb_speaking", "eq": 0}, "max": 1200},
-    {"step": 2},
-    {"expect": "sb_bubbles", "eq": 0},
-    {"note": "E: the first press finishes the line, the next ends it (one line of progress talk)"},
-    {"exec": "use"},
-    {"expect": "sb_speaking", "eq": 1},
-    {"exec": "use"},
-    {"expect": "sb_speaking", "eq": 1},
-    {"exec": "use"},
-    {"expect": "sb_speaking", "eq": 0},
-    {"note": "the player's own line: a subtitle box"},
-    {"exec": "speak player Where am I?"},
-    {"step": 5},
-    {"expect": "sb_bubbles", "eq": 1},
-    {"until": {"watch": "sb_speaking", "eq": 0}, "max": 600},
-    {"note": "two speakers at once"},
-    {"exec": "spawn hermit 3"},
-    {"exec": "speak hermit Hullo! | Lovely weather for slimes."},
-    {"exec": "speak elder Mind the crypt."},
-    {"step": 20},
-    {"expect": "sb_speaking", "eq": 2},
-    {"expect": "sb_bubbles", "eq": 2},
-    {"exec": "speak hermit"},
-    {"exec": "speak elder"},
-    {"expect": "sb_speaking", "eq": 0},
-    {"note": "too far away: still speaking, but no bubble"},
-    {"tool": "player_teleport", "args": {"x": 36, "z": 140}},
-    {"step": 5},
-    {"exec": "speak elder Can you hear me?"},
-    {"step": 20},
-    {"expect": "sb_speaking", "eq": 1},
-    {"expect": "sb_bubbles", "eq": 0}
+    {
+      "exec": "level overworld"
+    },
+    {
+      "exec": "respawn"
+    },
+    {
+      "exec": "freeze 1"
+    },
+    {
+      "tool": "player_teleport",
+      "args": {
+        "x": 36,
+        "z": 114
+      }
+    },
+    {
+      "tool": "player_look",
+      "args": {
+        "yaw": 0,
+        "pitch": 5
+      }
+    },
+    {
+      "step": 30
+    },
+    {
+      "expect": "sb_speaking",
+      "eq": 0
+    },
+    {
+      "note": "a line typed out in a bubble over the elder; it moves on by itself and the bubble goes (talking itself: conversation.json)"
+    },
+    {
+      "exec": "speak elder Something stirs beneath the old crypt. | Will you look into it?"
+    },
+    {
+      "expect": "sb_speaking",
+      "eq": 1
+    },
+    {
+      "step": 10
+    },
+    {
+      "expect": "sb_bubbles",
+      "eq": 1
+    },
+    {
+      "until": {
+        "watch": "sb_speaking",
+        "eq": 0
+      },
+      "max": 1200
+    },
+    {
+      "step": 2
+    },
+    {
+      "expect": "sb_bubbles",
+      "eq": 0
+    },
+    {
+      "note": "speak_next: the first finishes the line, the next moves on"
+    },
+    {
+      "exec": "speak elder Well? Go on."
+    },
+    {
+      "exec": "speak_next elder"
+    },
+    {
+      "expect": "sb_speaking",
+      "eq": 1
+    },
+    {
+      "exec": "speak_next elder"
+    },
+    {
+      "expect": "sb_speaking",
+      "eq": 0
+    },
+    {
+      "note": "the player's own line: a subtitle box"
+    },
+    {
+      "exec": "speak player Where am I?"
+    },
+    {
+      "step": 5
+    },
+    {
+      "expect": "sb_bubbles",
+      "eq": 1
+    },
+    {
+      "until": {
+        "watch": "sb_speaking",
+        "eq": 0
+      },
+      "max": 600
+    },
+    {
+      "note": "two speakers at once"
+    },
+    {
+      "exec": "spawn hermit 3"
+    },
+    {
+      "exec": "speak hermit Hullo! | Lovely weather for slimes."
+    },
+    {
+      "exec": "speak elder Mind the crypt."
+    },
+    {
+      "step": 20
+    },
+    {
+      "expect": "sb_speaking",
+      "eq": 2
+    },
+    {
+      "expect": "sb_bubbles",
+      "eq": 2
+    },
+    {
+      "exec": "speak hermit"
+    },
+    {
+      "exec": "speak elder"
+    },
+    {
+      "expect": "sb_speaking",
+      "eq": 0
+    },
+    {
+      "note": "too far away: still speaking, but no bubble"
+    },
+    {
+      "tool": "player_teleport",
+      "args": {
+        "x": 36,
+        "z": 140
+      }
+    },
+    {
+      "step": 5
+    },
+    {
+      "exec": "speak elder Can you hear me?"
+    },
+    {
+      "step": 20
+    },
+    {
+      "expect": "sb_speaking",
+      "eq": 1
+    },
+    {
+      "expect": "sb_bubbles",
+      "eq": 0
+    }
   ]
 }
