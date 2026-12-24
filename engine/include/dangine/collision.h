@@ -105,7 +105,9 @@ public:
     // Moves `box` by `delta` and slides along what it hits (see the top of this file). Away from
     // brushes: Y first (so landing resolves before sliding), then X, then Z. A box that starts inside
     // a solid is not stopped by it (it can get out). `walking`: slopes too steep to stand on act as
-    // upright walls (the box slides along them horizontally instead of being pushed up them).
+    // upright walls (the box slides along them horizontally instead of being pushed up them), and
+    // ground it runs into (walkable) is followed keeping the move's horizontal course, without
+    // sliding down it (a straight-down move stops on it).
     MoveResult move(const AABB& box, const glm::vec3& delta, bool walking = false) const;
     // First solid (box, brush or terrain) along the ray origin + t * dir, t in [0, maxDist]; `dir`
     // unit length. Solids the origin is inside are skipped. False when nothing is hit.
