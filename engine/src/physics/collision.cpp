@@ -95,45 +95,216 @@ Brush brushFromPoints(const std::vector<glm::vec3>& points) {
     return b;
 }
 
-bool CollisionWorld::overlaps(const AABB& box) const {
-    return std::any_of(boxes_.begin(), boxes_.end(), [&](const AABB& b) { return box.overlaps(b); });
+namespace {
+
+// A 3D sweep stops this far short of the plane it hits, so the next sweep starts outside it.
+constexpr float kSkin = 1e-4f;
+// Movement into a plane smaller than this (dot(normal, delta)) counts as parallel to it.
+constexpr float kParallel = 1e-7f;
+
+// First contact of one sweep.
+struct Trace {
+    float fraction = 1.0f; // of the delta travelled before the contact
+    glm::vec3 normal{0.0f};
+    bool hit = false;
+};
+
+// Clips the sweep of a box (centre c, half extents h) by d against one convex solid: `planes`
+// (may be null) plus the six faces of `bounds` (a box's own faces, or a brush's axial bevels),
+// each pushed out by the box's extents. A box that starts inside the solid is not stopped by it.
+void clipConvex(const std::vector<Plane>* planes, const AABB& bounds, const glm::vec3& c, const glm::vec3& h,
+                const glm::vec3& d, float skin, Trace& tr) {
+    float enter = -1e30f, exit = 1e30f, enterS = 0.0f, enterDn = 0.0f;
+    glm::vec3 enterN(0.0f);
+    bool outside = false;
+    const auto test = [&](const glm::vec3& n, float dist) { // false: the sweep misses the solid
+        const float offset = dist + std::abs(n.x) * h.x + std::abs(n.y) * h.y + std::abs(n.z) * h.z;
+        const float s = glm::dot(n, c) - offset; // > 0: in front of the plane
+        const float dn = glm::dot(n, d);
+        if (s > -kEpsilon) { // in front of (or touching) this plane at the start
+            outside = true;
+            if (dn >= -kParallel) return false; // stays in front: never inside the solid
+            const float f = s / -dn;
+            if (f > enter) enter = f, enterS = s, enterDn = dn, enterN = n;
+        } else if (dn > 0.0f) {
+            exit = std::min(exit, s / -dn);
+        }
+        return true;
+    };
+    if (planes) {
+        for (const Plane& p : *planes) {
+            if (!test(p.normal, p.dist)) return;
+        }
+    }
+    for (int axis = 0; axis < 3; ++axis) {
+        glm::vec3 n(0.0f);
+        n[axis] = 1.0f;
+        if (!test(n, bounds.max[axis]) || !test(-n, -bounds.min[axis])) return;
+    }
+    if (!outside || enter > 1.0f || enter >= exit) return;
+    const float f = std::clamp((enterS - skin) / -enterDn, 0.0f, 1.0f);
+    if (!tr.hit || f < tr.fraction) tr = {f, enterN, true};
 }
 
-MoveResult CollisionWorld::move(const AABB& box, const glm::vec3& delta) const {
+// Is the box (centre c, half extents h) inside the expanded solid, deeper than the contact tolerance?
+bool insideConvex(const std::vector<Plane>& planes, const AABB& bounds, const glm::vec3& c, const glm::vec3& h) {
+    const auto inside = [&](const glm::vec3& n, float dist) {
+        return glm::dot(n, c) - dist - std::abs(n.x) * h.x - std::abs(n.y) * h.y - std::abs(n.z) * h.z < -kEpsilon;
+    };
+    for (const Plane& p : planes) {
+        if (!inside(p.normal, p.dist)) return false;
+    }
+    for (int axis = 0; axis < 3; ++axis) {
+        glm::vec3 n(0.0f);
+        n[axis] = 1.0f;
+        if (!inside(n, bounds.max[axis]) || !inside(-n, -bounds.min[axis])) return false;
+    }
+    return true;
+}
+
+bool touches(const AABB& a, const AABB& b) { // overlap or touch, with the contact tolerance
+    for (int i = 0; i < 3; ++i) {
+        if (a.min[i] > b.max[i] + kEpsilon || a.max[i] < b.min[i] - kEpsilon) return false;
+    }
+    return true;
+}
+
+void addContact(MoveResult& r, const glm::vec3& n) {
+    if (r.contactCount < MoveResult::kMaxContacts) r.contactNormals[r.contactCount++] = n;
+    for (int axis = 0; axis < 3; ++axis) {
+        if (std::abs(n[axis]) >= 0.5f) r.blocked[axis] = true;
+    }
+    if (n.y >= kWalkableNormalY && n.y > r.groundNormal.y) r.groundNormal = n;
+}
+
+} // namespace
+
+bool CollisionWorld::overlaps(const AABB& box) const {
+    if (std::any_of(boxes_.begin(), boxes_.end(), [&](const AABB& b) { return box.overlaps(b); })) return true;
+    const glm::vec3 c = (box.min + box.max) * 0.5f, h = (box.max - box.min) * 0.5f;
+    return std::any_of(brushes_.begin(), brushes_.end(), [&](const Brush& b) {
+        return box.overlaps(b.bounds) && insideConvex(b.planes, b.bounds, c, h);
+    });
+}
+
+MoveResult CollisionWorld::move(const AABB& box, const glm::vec3& delta, bool walking) const {
     MoveResult result;
     AABB current = box;
-    for (int axis : {1, 0, 2}) {
-        float d = delta[axis];
-        if (d == 0.0f) continue;
-        for (const AABB& b : boxes_) {
-            if (!overlapsOnOtherAxes(current, b, axis)) continue;
-            if (d > 0.0f && current.max[axis] <= b.min[axis] + kEpsilon) {
-                const float gap = std::max(b.min[axis] - current.max[axis], 0.0f);
-                if (gap < d) {
-                    d = gap;
-                    result.blocked[axis] = true;
-                }
-            } else if (d < 0.0f && current.min[axis] >= b.max[axis] - kEpsilon) {
-                const float gap = std::min(b.max[axis] - current.min[axis], 0.0f);
-                if (gap > d) {
-                    d = gap;
-                    result.blocked[axis] = true;
+    const AABB swept{glm::min(box.min, box.min + delta), glm::max(box.max, box.max + delta)};
+    const bool nearBrush =
+        std::any_of(brushes_.begin(), brushes_.end(), [&](const Brush& b) { return touches(swept, b.bounds); });
+    if (!nearBrush) { // boxes only: one axis at a time
+        for (int axis : {1, 0, 2}) {
+            float d = delta[axis];
+            if (d == 0.0f) continue;
+            bool hit = false;
+            for (const AABB& b : boxes_) {
+                if (!overlapsOnOtherAxes(current, b, axis)) continue;
+                if (d > 0.0f && current.max[axis] <= b.min[axis] + kEpsilon) {
+                    const float gap = std::max(b.min[axis] - current.max[axis], 0.0f);
+                    if (gap < d) d = gap, hit = true;
+                } else if (d < 0.0f && current.min[axis] >= b.max[axis] - kEpsilon) {
+                    const float gap = std::min(b.max[axis] - current.min[axis], 0.0f);
+                    if (gap > d) d = gap, hit = true;
                 }
             }
+            if (hit) {
+                glm::vec3 n(0.0f);
+                n[axis] = delta[axis] > 0.0f ? -1.0f : 1.0f;
+                addContact(result, n);
+            }
+            current.min[axis] += d;
+            current.max[axis] += d;
+            result.moved[axis] = d;
         }
-        current.min[axis] += d;
-        current.max[axis] += d;
-        result.moved[axis] = d;
+    } else { // 3D trace and slide against boxes and brushes
+        const glm::vec3 h = (box.max - box.min) * 0.5f;
+        glm::vec3 rest = delta;
+        glm::vec3 planes[MoveResult::kMaxContacts];
+        int planeCount = 0;
+        for (int bump = 0; bump < MoveResult::kMaxContacts && glm::dot(rest, rest) > 1e-12f; ++bump) {
+            const AABB reach{glm::min(current.min, current.min + rest), glm::max(current.max, current.max + rest)};
+            const glm::vec3 c = (current.min + current.max) * 0.5f;
+            Trace tr;
+            for (const AABB& b : boxes_) {
+                if (touches(reach, b)) clipConvex(nullptr, b, c, h, rest, kSkin, tr);
+            }
+            for (const Brush& b : brushes_) {
+                if (touches(reach, b.bounds)) clipConvex(&b.planes, b.bounds, c, h, rest, kSkin, tr);
+            }
+            const glm::vec3 step = rest * tr.fraction;
+            current = current.translated(step);
+            result.moved += step;
+            if (!tr.hit) break;
+            addContact(result, tr.normal);
+            rest *= 1.0f - tr.fraction;
+
+            glm::vec3 n = tr.normal;
+            if (walking && n.y > 0.0f && n.y < kWalkableNormalY) { // too steep to climb: an upright wall
+                const glm::vec3 flat(n.x, 0.0f, n.z);
+                if (glm::dot(flat, flat) > 1e-8f) n = glm::normalize(flat);
+            }
+            planes[planeCount++] = n;
+            rest -= n * std::min(glm::dot(rest, n), 0.0f); // slide along the plane
+            for (int j = 0; j + 1 < planeCount; ++j) {
+                if (glm::dot(rest, planes[j]) >= -kParallel) continue;
+                // Into an earlier plane too: follow the crease of the two, or stop in a corner.
+                glm::vec3 dir = glm::cross(planes[j], n);
+                const float len = glm::length(dir);
+                rest = len < 1e-4f ? glm::vec3(0.0f) : dir / len * glm::dot(dir / len, rest);
+                for (int k = 0; k + 1 < planeCount; ++k) {
+                    if (k != j && glm::dot(rest, planes[k]) < -kParallel) rest = glm::vec3(0.0f);
+                }
+                break;
+            }
+            if (glm::dot(rest, delta) <= 0.0f) break; // never turn back against the move
+        }
     }
     if (terrain_) { // stand on the terrain: lift out if the move ends below it
         const float ground = terrain_->heightAt((current.min.x + current.max.x) * 0.5f, (current.min.z + current.max.z) * 0.5f);
         if (current.min.y < ground) {
             const float lift = ground - current.min.y;
             result.moved.y += lift;
-            if (delta.y <= 0.0f) result.blocked[1] = true;
+            if (delta.y <= 0.0f) addContact(result, {0.0f, 1.0f, 0.0f});
         }
     }
     return result;
+}
+
+bool CollisionWorld::raycast(const glm::vec3& origin, const glm::vec3& dir, float maxDist, RayHit& hit) const {
+    const glm::vec3 d = dir * maxDist, zero(0.0f);
+    const AABB reach{glm::min(origin, origin + d), glm::max(origin, origin + d)};
+    Trace tr;
+    for (const AABB& b : boxes_) {
+        if (touches(reach, b)) clipConvex(nullptr, b, origin, zero, d, 0.0f, tr);
+    }
+    for (const Brush& b : brushes_) {
+        if (touches(reach, b.bounds)) clipConvex(&b.planes, b.bounds, origin, zero, d, 0.0f, tr);
+    }
+    float best = tr.hit ? tr.fraction * maxDist : maxDist;
+    glm::vec3 normal = tr.normal;
+    bool any = tr.hit;
+    if (terrain_ && origin.y > terrain_->heightAt(origin.x, origin.z)) { // march, then bisect
+        const auto below = [&](float t) {
+            const glm::vec3 p = origin + dir * t;
+            return p.y <= terrain_->heightAt(p.x, p.z);
+        };
+        constexpr float kMarch = 0.25f;
+        for (float t = kMarch; t < best + kMarch; t += kMarch) {
+            const float end = std::min(t, best);
+            if (!below(end)) continue;
+            float lo = end - kMarch, hi = end;
+            for (int i = 0; i < 20; ++i) (below((lo + hi) * 0.5f) ? hi : lo) = (lo + hi) * 0.5f;
+            const glm::vec3 p = origin + dir * hi;
+            best = hi;
+            normal = terrain_->normalAt(p.x, p.z);
+            any = true;
+            break;
+        }
+    }
+    if (!any) return false;
+    hit = {best, origin + dir * best, normal};
+    return true;
 }
 
 void addGridMapColliders(CollisionWorld& world, const GridMap& map) {
