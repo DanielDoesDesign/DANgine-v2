@@ -216,16 +216,20 @@ void Editor::drawOrthoGizmo(BLContext& c, const OrthoView& v, double mx, double 
     c.setStrokeWidth(1.0);
 }
 
+// The ortho views' camera mark moves only once the camera has fully stopped: no move and no turn
+// for a moment (turning on the spot counts as moving, so mouse-look never redraws the views).
 void Editor::trackCamera(float dt) {
-    const glm::vec3 p = ctx_.player->camera().position;
-    if (glm::length(p - camLast_) > 0.002f) {
+    const dangine::Camera& cam = ctx_.player->camera();
+    const glm::vec3 p = cam.position, f = cam.forward();
+    if (glm::length(p - camLast_) > 0.002f || glm::length(f - camLastFwd_) > 0.001f) {
         camStill_ = 0.0f;
-    } else if ((camStill_ += dt) > 0.2f) { // at rest: the ortho views' crosshair goes here
+    } else if (camStill_ < 0.25f && (camStill_ += dt) >= 0.25f) { // just came to rest: once
         camRest_ = glm::round(p * 100.0f) / 100.0f;
-        camRestFwd_ = glm::round(ctx_.player->camera().forward() * 20.0f) / 20.0f;
+        camRestFwd_ = glm::round(f * 20.0f) / 20.0f;
         camRestValid_ = true;
     }
     camLast_ = p;
+    camLastFwd_ = f;
 }
 
 void Editor::ensureGeometry() {

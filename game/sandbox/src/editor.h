@@ -250,7 +250,7 @@ private:
     std::uint64_t revision_ = 1;  // counts changes to the document (the ortho views redraw)
     std::uint64_t reloads_ = 1, geometryFor_ = 0;
     std::vector<CadSegment> geometry_; // walls and terrain as lines, for the level as last built
-    glm::vec3 camLast_{0.0f}, camRest_{0.0f}, camRestFwd_{0.0f, 0.0f, -1.0f};
+    glm::vec3 camLast_{0.0f}, camLastFwd_{0.0f}, camRest_{0.0f}, camRestFwd_{0.0f, 0.0f, -1.0f};
     float camStill_ = 0.0f;
     bool camRestValid_ = false;
     bool focus3D_ = false;  // the 3D view was clicked into (keys fly the camera)
