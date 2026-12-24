@@ -1,6 +1,8 @@
 #pragma once
 // Umbrella header for games.
+#include <dangine/anim.h>
 #include <dangine/app.h>
+#include <dangine/bbmodel.h>
 #include <dangine/console.h>
 #include <dangine/files.h>
 #include <dangine/cvar.h>
