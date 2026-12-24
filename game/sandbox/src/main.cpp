@@ -23,12 +23,14 @@
 #include "quests.h"
 #include "sandbox_tools.h"
 #include "systems.h"
+#include "thumbnails.h"
 #include "town.h"
 #include "weapons.h"
 
 #include <dangine/dangine.h>
 
 #include <cctype>
+#include <chrono>
 #include <format>
 
 namespace {
@@ -255,6 +257,16 @@ public:
             const Health* h = ctx_.registry.get<Health>(ctx_.playerEntity);
             hud_.draw(r, player_, time_, h ? h->hp : 0.0f, h && h->hurtFlash > 0.0f);
         }
+        if (!thumbsSheet_.empty()) { // thumbs_test: after the scene, so the frame's state must survive it
+            const auto t0 = std::chrono::steady_clock::now();
+            thumbs_.reset(r); // from scratch every time: the timing covers them all
+            thumbs_.update(ctx_, r, 1e9f);
+            const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+            const bool ok = thumbs_.saveContactSheet(r, thumbsSheet_);
+            dangine::log::info("thumbs_test: {} prefabs in {:.1f} ms; contact sheet {} {}", prefabNames().size(), ms,
+                               thumbsSheet_, ok ? "written" : "FAILED");
+            thumbsSheet_.clear();
+        }
     }
 
 private:
@@ -383,6 +395,11 @@ private:
     void registerCommands() {
         using namespace dangine;
         Console& c = console();
+        c.addCommand("thumbs_test", "thumbs_test [path=thumbs.png]: build every prefab thumbnail and write a contact sheet",
+                     [this](const Console::Args& a, std::string& out) {
+                         thumbsSheet_ = a.size() > 1 ? a[1] : "thumbs.png";
+                         out += "queued for the next frame (see the log)\n";
+                     });
         c.addCommand("respawn", "restart the current level: player to its start, items and monsters back",
                      [this](const Console::Args&, std::string& out) {
                          ctx_.registry.remove<Health>(ctx_.playerEntity); // a fresh start, not a level change:
@@ -642,6 +659,8 @@ private:
     dangine::CVar* showHud_ = nullptr;
     dangine::CVar* fov_ = nullptr;
     Editor editor_{ctx_};
+    Thumbnails thumbs_;
+    std::string thumbsSheet_; // thumbs_test: contact sheet to write next frame
     bool launcher_ = false;            // dangine-editor: opens in the editor
     bool launched_ = false;
     dangine::CVar* edLevel_ = nullptr;
