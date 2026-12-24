@@ -3,9 +3,13 @@
 // `spawn` command both go through here.
 #include "game_context.h"
 
+#include <string>
 #include <string_view>
 #include <vector>
 
 // Creates `kind` at `position` (feet) facing `yawDeg`. kNoEntity for an unknown kind.
 dangine::Entity spawnPrefab(GameContext& ctx, std::string_view kind, const glm::vec3& position, float yawDeg = 0.0f);
 const std::vector<std::string_view>& prefabNames();
+// The prefabs drawn with a Blockbench prop model (tools/blockbench/scripts/assets.js), and its path.
+const std::vector<std::string_view>& blockbenchPrefabs();
+std::string blockbenchModelPath(std::string_view prefab);

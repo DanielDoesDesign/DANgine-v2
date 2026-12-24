@@ -5,6 +5,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 
 #include <algorithm>
+#include <format>
 #include <functional>
 #include <map>
 
@@ -64,6 +65,40 @@ void addPickup(GameContext& ctx, Entity e, dangine::TextureHandle texture, glm::
     ctx.registry.add<Pickup>(e, {std::move(item), 0.8f, count});
 }
 
+// Blockbench props (tools/blockbench/scripts/assets.js, models/bb/<name>.obj): one art style,
+// 16 texels per metre. Returns the model, or nullptr if the file is missing (logged once).
+const ModelAsset* addBbModel(GameContext& ctx, Entity e, std::string_view name) {
+    const ModelAsset* m = ctx.assets.model(*ctx.renderer, blockbenchModelPath(name));
+    ctx.registry.add<ModelVisual>(e, {m});
+    return m;
+}
+
+// A prop with one box collider round its foot (trunks, posts, stones): what the billboard had.
+void addBbProp(GameContext& ctx, Entity e, std::string_view name, float halfWidth, float height) {
+    addBbModel(ctx, e, name);
+    if (halfWidth > 0.0f) addSolid(ctx, e, boxAround(ctx.registry.get<Transform>(e)->position, halfWidth, height));
+}
+
+// A world piece: its cubes are the colliders.
+void addBbPiece(GameContext& ctx, Entity e, std::string_view name) {
+    if (const ModelAsset* m = addBbModel(ctx, e, name)) addModelColliders(ctx, e, *m);
+}
+
+// Something to take, turning slowly just off the ground.
+void addBbPickup(GameContext& ctx, Entity e, std::string_view name, std::string item, int count = 1) {
+    addBbModel(ctx, e, name);
+    ModelVisual& v = *ctx.registry.get<ModelVisual>(e);
+    v.lift = 0.12f;
+    v.bob = 0.05f;
+    v.spin = 70.0f;
+    ctx.registry.add<Pickup>(e, {std::move(item), 0.8f, count});
+}
+
+// The world pieces with nothing but a model and its colliders.
+constexpr std::string_view kBbPieces[] = {"crate",  "fence",   "cart",     "signpost", "bench",    "table",
+                                          "anvil",  "haybale", "bush",     "mushroom", "logpile",  "cauldron",
+                                          "bookshelf", "banner", "bucket"};
+
 // What makes a monster: a body that walks with character physics, a brain, health, a bite.
 // Level scaling (biomes.cpp) multiplies these once the monster is placed.
 struct MonsterStats {
@@ -89,12 +124,6 @@ void addMonster(GameContext& ctx, Entity e, const MonsterStats& s) {
     ctx.registry.add<Bounty>(e, {s.xp});
 }
 
-// A billboard with a fixed collider (trees, graves, pillars); halfWidth 0 = walk through it.
-void addProp(GameContext& ctx, Entity e, const char* texture, glm::vec2 size, float halfWidth, float height) {
-    ctx.registry.add<SpriteVisual>(e, {.texture = ctx.assets.texture(*ctx.renderer, texture), .size = size});
-    if (halfWidth > 0.0f) addSolid(ctx, e, boxAround(ctx.registry.get<Transform>(e)->position, halfWidth, height));
-}
-
 dangine::TextureHandle tex(GameContext& ctx, const char* path) { return ctx.assets.texture(*ctx.renderer, path); }
 
 // A person: a 2-frame breathing sprite you can talk to (quests name them by id).
@@ -117,33 +146,15 @@ const std::map<std::string_view, Recipe>& recipes() {
                                                 .fps = 8.0f, .fullbright = true});
              ctx.registry.add<LightSource>(e);
          }},
-        {"barrel",
-         [](GameContext& ctx, Entity e) {
-             ctx.registry.add<SpriteVisual>(e, {.texture = ctx.assets.barrel, .size = {1.0f, 1.0f}});
-             const glm::vec3 p = ctx.registry.get<Transform>(e)->position;
-             addSolid(ctx, e, {p + glm::vec3(-0.4f, 0.0f, -0.4f), p + glm::vec3(0.4f, 1.1f, 0.4f)});
-         }},
-        {"gem",
-         [](GameContext& ctx, Entity e) {
-             ctx.registry.add<SpriteVisual>(e, {.texture = ctx.assets.gem, .size = {0.45f, 0.45f}, .frames = 4,
-                                                .fps = 6.0f, .lift = 0.35f, .bob = 0.08f, .minLight = 0.7f});
-             ctx.registry.add<Pickup>(e, {"gem"});
-         }},
+        {"barrel", [](GameContext& ctx, Entity e) { addBbProp(ctx, e, "barrel", 0.45f, 1.1f); }},
+        {"gem", [](GameContext& ctx, Entity e) { addBbPickup(ctx, e, "gem", "gem"); }},
         {"chest",
          [](GameContext& ctx, Entity e) {
              ctx.registry.add<ModelVisual>(e, {&ctx.assets.chest});
              addSolid(ctx, e, placedBounds(ctx.assets.chest.obj, *ctx.registry.get<Transform>(e)));
          }},
-        {"tree",
-         [](GameContext& ctx, Entity e) {
-             ctx.registry.add<SpriteVisual>(e, {.texture = ctx.assets.tree, .size = {3.2f, 6.4f}});
-             addSolid(ctx, e, boxAround(ctx.registry.get<Transform>(e)->position, 0.3f, 3.0f));
-         }},
-        {"rock",
-         [](GameContext& ctx, Entity e) {
-             ctx.registry.add<SpriteVisual>(e, {.texture = ctx.assets.rock, .size = {1.8f, 1.35f}});
-             addSolid(ctx, e, boxAround(ctx.registry.get<Transform>(e)->position, 0.6f, 1.0f));
-         }},
+        {"tree", [](GameContext& ctx, Entity e) { addBbProp(ctx, e, "tree", 0.3f, 3.0f); }},
+        {"rock", [](GameContext& ctx, Entity e) { addBbProp(ctx, e, "rock", 0.6f, 1.0f); }},
         {"crypt",
          [](GameContext& ctx, Entity e) {
              // A Blockbench model: every cube taller than a step is a collider; the doorway is a
@@ -201,14 +212,8 @@ const std::map<std::string_view, Recipe>& recipes() {
                                          {"weapon:bow"},
                                          {"weapon:hammer"}}});
          }},
-        {"quiver",
-         [](GameContext& ctx, Entity e) {
-             addPickup(ctx, e, ctx.assets.texture(*ctx.renderer, "assets/textures/quiver.png"), {0.5f, 0.75f}, "arrows", 10);
-         }},
-        {"potion",
-         [](GameContext& ctx, Entity e) {
-             addPickup(ctx, e, ctx.assets.texture(*ctx.renderer, "assets/textures/potion.png"), {0.45f, 0.45f}, "potion");
-         }},
+        {"quiver", [](GameContext& ctx, Entity e) { addBbPickup(ctx, e, "quiver", "arrows", 10); }},
+        {"potion", [](GameContext& ctx, Entity e) { addBbPickup(ctx, e, "potion", "potion"); }},
         {"slime",
          [](GameContext& ctx, Entity e) {
              ctx.registry.add<ModelVisual>(e, {&ctx.assets.slime});
@@ -254,11 +259,22 @@ const std::map<std::string_view, Recipe>& recipes() {
              s->bob = 0.1f;
              s->minLight = 0.8f;
          }},
-        {"dead_tree", [](GameContext& ctx, Entity e) { addProp(ctx, e, "assets/textures/dead_tree.png", {3.0f, 6.0f}, 0.25f, 3.0f); }},
-        {"reeds", [](GameContext& ctx, Entity e) { addProp(ctx, e, "assets/textures/reeds.png", {1.8f, 1.35f}, 0.0f, 0.0f); }},
-        {"grave", [](GameContext& ctx, Entity e) { addProp(ctx, e, "assets/textures/grave.png", {0.7f, 1.05f}, 0.3f, 1.0f); }},
-        {"pillar", [](GameContext& ctx, Entity e) { addProp(ctx, e, "assets/textures/pillar.png", {1.3f, 2.6f}, 0.45f, 2.4f); }},
+        {"dead_tree", [](GameContext& ctx, Entity e) { addBbProp(ctx, e, "dead_tree", 0.25f, 3.0f); }},
+        {"reeds", [](GameContext& ctx, Entity e) { addBbProp(ctx, e, "reeds", 0.0f, 0.0f); }},
+        {"grave", [](GameContext& ctx, Entity e) { addBbProp(ctx, e, "grave", 0.45f, 1.2f); }},
+        {"pillar", [](GameContext& ctx, Entity e) { addBbProp(ctx, e, "pillar", 0.45f, 2.5f); }},
+        {"lamppost",
+         [](GameContext& ctx, Entity e) {
+             addBbPiece(ctx, e, "lamppost");
+             ctx.registry.add<LightSource>(e, {.color = {1.3f, 0.95f, 0.55f}, .radius = 7.0f, .height = 2.1f});
+         }},
+        {"campfire",
+         [](GameContext& ctx, Entity e) {
+             addBbPiece(ctx, e, "campfire");
+             ctx.registry.add<LightSource>(e, {.color = {1.6f, 0.8f, 0.35f}, .radius = 7.5f, .height = 0.6f});
+         }},
     };
+    for (std::string_view name : kBbPieces) t[name] = [name](GameContext& ctx, Entity e) { addBbPiece(ctx, e, name); };
     // One pickup per weapon (its id is the prefab name), straight from the weapons table.
     for (const WeaponDef& w : weaponDefs()) {
         if (w.sprite.empty()) continue;
@@ -273,6 +289,18 @@ const std::map<std::string_view, Recipe>& recipes() {
 }
 
 } // namespace
+
+std::string blockbenchModelPath(std::string_view prefab) { return std::format("assets/models/bb/{}.obj", prefab); }
+
+const std::vector<std::string_view>& blockbenchPrefabs() {
+    static const std::vector<std::string_view> names = [] {
+        std::vector<std::string_view> n = {"barrel", "gem",   "tree",  "rock",     "quiver",  "potion",
+                                           "chest",  "dead_tree", "reeds", "grave", "pillar", "lamppost", "campfire"};
+        n.insert(n.end(), std::begin(kBbPieces), std::end(kBbPieces));
+        return n;
+    }();
+    return names;
+}
 
 const std::vector<std::string_view>& prefabNames() {
     static const std::vector<std::string_view> names = [] {

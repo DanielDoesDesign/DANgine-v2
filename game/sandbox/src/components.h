@@ -39,6 +39,8 @@ struct SpriteVisual {
 struct ModelVisual {
     const ModelAsset* model = nullptr;
     std::vector<dangine::MeshHandle> baked; // static only: one lit mesh per part
+    float lift = 0.0f, bob = 0.0f; // metres off the ground, and up-down sway (pickups)
+    float spin = 0.0f;             // degrees per second about the vertical (pickups)
 };
 
 // Light at the entity (static, sampled once after the lighting bake).

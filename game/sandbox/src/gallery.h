@@ -10,7 +10,9 @@
 #include <string>
 
 // Returns the level JSON with "grid", torches and the exhibit plan filled in from "gallery".
-nlohmann::json buildGallery(const nlohmann::json& level);
+// With "modelHall", the Blockbench props get their own hall north of the main one, in a tight
+// grid sized from their models (spawn "models" is just inside its door).
+nlohmann::json buildGallery(const nlohmann::json& level, GameContext& ctx);
 // After the grid level is loaded: spawns the exhibits and stills them.
 void finishGallery(GameContext& ctx, const nlohmann::json& level);
 // What the crosshair is on, as the HUD shows it: "[label]  E: prompt" (also the `look` command).

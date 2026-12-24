@@ -11,7 +11,9 @@ add_executable(dangine_tests
     test_ui.cpp
     test_model.cpp
     test_registry.cpp
+    test_bb_models.cpp
 )
+target_compile_definitions(dangine_tests PRIVATE DANGINE_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 # Tests may reach into engine internals (src/) for pure-logic units.
 target_include_directories(dangine_tests PRIVATE ${PROJECT_SOURCE_DIR}/engine/src)
 find_package(nlohmann_json CONFIG REQUIRED)

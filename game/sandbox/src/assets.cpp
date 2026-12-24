@@ -23,6 +23,13 @@ bool loadModel(dangine::Renderer& r, const std::string& path, ModelAsset& out) {
 
 } // namespace
 
+const ModelAsset* SandboxAssets::model(dangine::Renderer& r, const std::string& path) {
+    if (auto it = models.find(path); it != models.end()) return it->second.meshes.empty() ? nullptr : &it->second;
+    ModelAsset& m = models[path];
+    if (!loadModel(r, path, m)) m = {}; // remembered as missing: one error, not one per spawn
+    return m.meshes.empty() ? nullptr : &m;
+}
+
 dangine::TextureHandle SandboxAssets::texture(dangine::Renderer& r, const std::string& path) {
     auto it = cache.find(path);
     if (it != cache.end()) return it->second;
@@ -32,15 +39,11 @@ dangine::TextureHandle SandboxAssets::texture(dangine::Renderer& r, const std::s
 }
 
 bool SandboxAssets::load(dangine::Renderer& r) {
-    tree = texture(r, "assets/textures/tree.png");
-    rock = texture(r, "assets/textures/rock.png");
     stairsUp = texture(r, "assets/textures/stairs_up.png");
     grass = texture(r, "assets/textures/grass.png");
     torch = dangine::loadTexture(r, "assets/textures/torch.png");
-    barrel = dangine::loadTexture(r, "assets/textures/barrel.png");
-    gem = dangine::loadTexture(r, "assets/textures/gem.png");
-    const bool models = loadModel(r, "assets/models/chest.obj", chest) && loadModel(r, "assets/models/slime.obj", slime) &&
+    const bool models = loadModel(r, "assets/models/bb/chest.obj", chest) && loadModel(r, "assets/models/slime.obj", slime) &&
                         loadModel(r, "assets/models/crypt.obj", crypt) && loadModel(r, "assets/models/house.obj", house) &&
                         loadModel(r, "assets/models/well.obj", well) && loadModel(r, "assets/models/stall.obj", stall);
-    return torch && barrel && gem && tree && rock && stairsUp && grass && models;
+    return torch && stairsUp && grass && models;
 }

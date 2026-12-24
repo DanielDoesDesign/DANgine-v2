@@ -294,7 +294,13 @@ void renderSystem(GameContext& ctx, dangine::Renderer& r, double time) {
     });
     reg.each<ModelVisual, Transform>([&](Entity e, ModelVisual& m, Transform& t) {
         if (!m.model) return;
-        const glm::mat4 mm = modelMatrix(t);
+        Transform shown = t;
+        if (m.lift != 0.0f || m.bob != 0.0f || m.spin != 0.0f) {
+            const double at = time + static_cast<double>(e) * 0.37;
+            shown.position.y += m.lift + m.bob * static_cast<float>(std::sin(at * 3.0));
+            shown.yawDeg += static_cast<float>(std::fmod(at * m.spin, 360.0));
+        }
+        const glm::mat4 mm = modelMatrix(shown);
         if (!m.baked.empty()) {
             for (std::size_t i = 0; i < m.baked.size(); ++i) r.drawMesh(m.baked[i], m.model->textures[i], mm);
             return;

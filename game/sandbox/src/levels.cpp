@@ -359,7 +359,7 @@ bool loadLevel(GameContext& ctx, const std::string& name, const std::string& spa
     try {
         const bool built = j.contains("generate") || j.contains("gallery");
         if (j.contains("generate")) j = buildGeneratedDungeon(j);
-        if (j.contains("gallery")) j = buildGallery(j);
+        if (j.contains("gallery")) j = buildGallery(j, ctx);
         ok = j.contains("terrain") ? loadOutdoors(ctx, j) : loadDungeon(ctx, built ? j.dump() : file);
         if (ok) finishDungeon(ctx, j);
         if (ok && j.contains("gallery")) finishGallery(ctx, j);

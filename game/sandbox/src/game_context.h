@@ -23,12 +23,15 @@ struct ModelAsset {
 };
 
 struct SandboxAssets {
-    dangine::TextureHandle torch = 0, barrel = 0, gem = 0, tree = 0, rock = 0, stairsUp = 0, grass = 0;
+    dangine::TextureHandle torch = 0, stairsUp = 0, grass = 0;
     ModelAsset chest, slime, crypt, house, well, stall;
     bool load(dangine::Renderer& r);
     // Textures by path, loaded once (levels reload; textures stay).
     dangine::TextureHandle texture(dangine::Renderer& r, const std::string& path);
     std::map<std::string, dangine::TextureHandle> cache;
+    // Models by path, loaded once and kept (ModelVisual points into the map). nullptr if it fails.
+    const ModelAsset* model(dangine::Renderer& r, const std::string& path);
+    std::map<std::string, ModelAsset> models;
 };
 
 // What the renderer draws for the level itself (besides entities).

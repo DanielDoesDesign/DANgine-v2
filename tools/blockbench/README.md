@@ -27,3 +27,21 @@ The plugin can run code inside Blockbench: it listens on localhost only.
 ## Models for the game
 Model at 16 px per block (1 block = 1 m). Export with **File > Export > Export OBJ Model** into
 `game/sandbox/assets/models/`; the engine loads OBJ + MTL + PNG (see docs/milestones/M6.md).
+
+## The prop set (`scripts/assets.js`)
+
+28 props in one style: the 3D replacements for the old billboards (tree, dead tree, rock,
+reeds, grave, pillar, barrel, chest, gem, potion, quiver) and world pieces (crate, fence, cart,
+lamppost, signpost, campfire, bench, table, anvil, hay bale, bush, mushroom, log pile, cauldron,
+bookshelf, banner, bucket).
+
+- Cubes only, 16 units = 1 m, whole-unit sizes. Each face gets its own patch of the atlas at
+  1 texel per unit, so nothing stretches (`tests/test_bb_models.cpp` checks every face edge).
+- All colours come from one palette, painted by shared material painters (planks, bark,
+  leaves, stone, metal, cloth...). Front = +z.
+- Rebuild (Blockbench running with `launch.ps1 -Hidden`; about 4 s):
+  `node tools/blockbench/bb.mjs -f tools/blockbench/scripts/assets.js`. To rebuild only some,
+  first run `node tools/blockbench/bb.mjs "globalThis.BB_ONLY=['tree']"`.
+- Output goes to `game/sandbox/assets/models/bb/<name>.obj/.mtl/.png` (the prefabs load these),
+  plus editable `.bbmodel` files in `tools/blockbench/models/`.
+- In game: `level gallery models` puts you in the model hall, where they all stand in a grid.

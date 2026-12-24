@@ -1,7 +1,7 @@
 {
   "name": "The Gallery",
   "tileSize": 2.0,
-  "wallHeight": 4.0,
+  "wallHeight": 5.0,
   "textures": {
     "wall": "assets/textures/brick.png",
     "floor": "assets/textures/flagstone.png",
@@ -21,6 +21,7 @@
     "columns": 6,
     "cell": 3,
     "bigCell": 6,
-    "big": ["crypt", "house", "stall", "well"]
+    "big": ["crypt", "house", "stall", "well"],
+    "modelHall": { "margin": 1 }
   }
 }
