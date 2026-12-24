@@ -337,6 +337,7 @@ void Editor::toolsUi() {
     ImGui::TextDisabled("%s", cur.hint);
     ImGui::PopTextWrapPos();
     if (cur.options) cur.options(*this);
+    if (cur.levels == edtool::Grid) storeyUi(); // painting and shaping: which storey
     // The selection's actions.
     const unsigned sel = selectionKind();
     if (sel == edtool::Nothing) {

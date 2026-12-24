@@ -121,6 +121,7 @@ void growGrid(json& doc, int west, int north, int east, int south) {
 } // namespace
 
 bool Editor::begin(std::string& why) {
+    storey_ = 0;
     json doc = json::parse(ctx_.levelSource, nullptr, false);
     if (!doc.is_object()) {
         why = "the level's JSON is not available";
@@ -446,15 +447,17 @@ bool Editor::paint(glm::ivec2 tile, bool wall) {
     }
     // `tile` is a world tile; the grid grows (with a wall ring) to take floor painted on or past
     // its outer wall, so a level is never closed in by its first size.
-    glm::ivec2 local = tile - gridOrigin(doc_);
-    const glm::ivec2 size = gridSize(doc_["grid"]);
+    json& p = plan(); // the active storey's plan
+    if (!p.contains("grid") || !p["grid"].is_array() || p["grid"].empty()) p["grid"] = json::array({"#"});
+    glm::ivec2 local = tile - gridOrigin(p);
+    const glm::ivec2 size = gridSize(p["grid"]);
     const bool inside = local.x >= 0 && local.y >= 0 && local.x < size.x && local.y < size.y;
     if (wall && !inside) return false; // out there is solid already
     const int west = std::max(0, 1 - local.x), north = std::max(0, 1 - local.y);
     const int east = std::max(0, local.x + 2 - size.x), south = std::max(0, local.y + 2 - size.y);
     const bool grows = !wall && (west || north || east || south);
     if (inside) {
-        const std::string& row = doc_["grid"][static_cast<std::size_t>(local.y)].get_ref<const std::string&>();
+        const std::string& row = p["grid"][static_cast<std::size_t>(local.y)].get_ref<const std::string&>();
         const char c = local.x < static_cast<int>(row.size()) ? row[static_cast<std::size_t>(local.x)] : ' ';
         if (c == 'S') {
             status_ = "That is the spawn tile";
@@ -464,12 +467,13 @@ bool Editor::paint(glm::ivec2 tile, bool wall) {
     }
     edit();
     if (grows) {
-        growGrid(doc_, west, north, east, south);
+        growGrid(p, west, north, east, south);
         local += glm::ivec2(west, north);
-        const glm::ivec2 now = gridSize(doc_["grid"]);
-        status_ = std::format("Grid grown to {} x {} tiles", now.x, now.y);
+        const glm::ivec2 now = gridSize(p["grid"]);
+        status_ = storey_ ? std::format("Storey {} grown to {} x {} tiles", storey_, now.x, now.y)
+                          : std::format("Grid grown to {} x {} tiles", now.x, now.y);
     }
-    json& grid = doc_["grid"];
+    json& grid = p["grid"];
     std::string row = grid[static_cast<std::size_t>(local.y)].get<std::string>();
     if (static_cast<int>(row.size()) <= local.x) row.resize(static_cast<std::size_t>(local.x) + 1, '#');
     row[static_cast<std::size_t>(local.x)] = wall ? '#' : '.';
@@ -540,6 +544,7 @@ void Editor::undo() {
     undo_.pop_back();
     dirty_ = true;
     if (!item()) selected_ = -1;
+    storey_ = std::min(storey_, storeyCount() - 1); // an undone storey
     rebuildIn_ = 0.0f;
 }
 
@@ -551,6 +556,7 @@ void Editor::redo() {
     redo_.pop_back();
     dirty_ = true;
     if (!item()) selected_ = -1;
+    storey_ = std::min(storey_, storeyCount() - 1); // an undone storey
     rebuildIn_ = 0.0f;
 }
 
@@ -785,11 +791,11 @@ void Editor::act(const glm::vec3& origin, const glm::vec3& dir) {
     case Tool::Place:
         if (hit && !hit->wall) place(prefabName(), {hit->point.x, hit->point.z}, yaw);
         break;
-    case Tool::Wall:
-        if (hit && !hit->wall) paint(hit->tile, true);
+    case Tool::Wall: // upper storeys: whatever tile the crosshair is over
+        if (hit && (!hit->wall || storey_ > 0)) paint(hit->tile, true);
         break;
-    case Tool::Floor: // a wall, or the floor plane past the grid (it grows)
-        if (hit && (hit->wall || (ctx_.map && !ctx_.map->contains(hit->tile.x, hit->tile.y)))) paint(hit->tile, false);
+    case Tool::Floor: // a wall, or the floor plane past the grid (it grows); upper storeys: any tile
+        if (hit && (hit->wall || storey_ > 0 || (ctx_.map && !ctx_.map->contains(hit->tile.x, hit->tile.y)))) paint(hit->tile, false);
         break;
     case Tool::Raise:
     case Tool::Lower:

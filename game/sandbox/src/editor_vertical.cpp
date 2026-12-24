@@ -3,8 +3,9 @@
 //   Height  - lift / sink a tile's floor (or its ceiling: dig upward) one step per click
 //   Slope   - click a start tile, then an end tile in the same row or column: the run slopes
 //   Chamfer - click near a tile corner to cut it at 45 degrees (again: full cut, again: none)
-// Every edit is a per-tile entry in the level's "tiles" list (see grid_map.h), so the grid can
-// still be painted and grown freely.
+// Every edit is a per-tile entry in the active storey's "tiles" list (see grid_map.h), so the grid
+// can still be painted and grown freely. Storeys: the picker in these tools' options (storeyUi)
+// chooses which plan Wall, Floor and the shape tools change, and adds storeys.
 #include "editor.h"
 
 #include <dangine/grid_map.h>
@@ -31,16 +32,90 @@ bool Editor::shapeReady(glm::ivec2 tile) {
         status_ = "Heights, slopes and chamfers shape grid (dungeon) levels";
         return false;
     }
-    if (!ctx_.map->isOpen(tile.x, tile.y)) {
-        status_ = "Shape open floor tiles: paint floor here first";
+    if (storey_ >= ctx_.map->storeyCount()) {
+        status_ = "The new storey is still being built: try again";
+        return false;
+    }
+    if (!ctx_.map->isOpen(tile.x, tile.y, storey_)) {
+        status_ = storey_ ? std::format("Shape open floor tiles: paint floor here on storey {} first", storey_)
+                          : "Shape open floor tiles: paint floor here first";
         return false;
     }
     return true;
 }
 
+json& Editor::plan() {
+    if (storey_ <= 0 || !doc_.contains("storeys") || static_cast<int>(doc_["storeys"].size()) < storey_) return doc_;
+    return doc_["storeys"][static_cast<std::size_t>(storey_ - 1)];
+}
+
+float Editor::planBase() const {
+    if (storey_ <= 0 || !doc_.contains("storeys") || static_cast<int>(doc_["storeys"].size()) < storey_) return 0.0f;
+    return doc_["storeys"][static_cast<std::size_t>(storey_ - 1)].value("base", 0.0f);
+}
+
+int Editor::storeyCount() const {
+    return 1 + (doc_.contains("storeys") && doc_["storeys"].is_array() ? static_cast<int>(doc_["storeys"].size()) : 0);
+}
+
+bool Editor::setStorey(int storey) {
+    if (!doc_.contains("grid")) {
+        status_ = "Storeys belong to grid (dungeon) levels";
+        return false;
+    }
+    if (storey < 0 || storey >= storeyCount()) {
+        status_ = std::format("No storey {} (0 .. {}; Add storey makes another)", storey, storeyCount() - 1);
+        return false;
+    }
+    storey_ = storey;
+    slopeStart_.reset();
+    status_ = std::format("Painting storey {} (floor at {:.2f} m)", storey_, planBase());
+    return true;
+}
+
+bool Editor::addStorey(float height) {
+    if (ctx_.terrain || !doc_.contains("grid")) {
+        status_ = "Storeys belong to grid (dungeon) levels";
+        return false;
+    }
+    const float wall = doc_.value("wallHeight", 3.0f);
+    if (height <= 0.0f) height = wall;
+    // Over the highest storey, with 1 m of rock between (so its rooms can sit over corridors).
+    float top = wall;
+    if (doc_.contains("storeys"))
+        for (const json& s : doc_["storeys"]) top = std::max(top, s.value("base", 0.0f) + s.value("height", wall));
+    edit();
+    if (!doc_.contains("storeys") || !doc_["storeys"].is_array()) doc_["storeys"] = json::array();
+    const json& origin = doc_.value("gridOrigin", json::array({0, 0}));
+    doc_["storeys"].push_back({{"base", snapHeight(top + 1.0f)}, {"height", snapHeight(height)}, {"gridOrigin", origin}, {"grid", {"#"}}});
+    rebuildIn_ = 0.0f;
+    storey_ = storeyCount() - 1;
+    slopeStart_.reset();
+    status_ = std::format("Storey {} added (floor at {:.2f} m): paint its floor with Floor", storey_, snapHeight(top + 1.0f));
+    return true;
+}
+
+void Editor::storeyUi() {
+    if (!doc_.contains("grid")) return;
+    ImGui::SeparatorText("Storey");
+    int s = storey_;
+    const int n = storeyCount();
+    if (n > 1) {
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 6.0f);
+        if (ImGui::SliderInt("##storey", &s, 0, n - 1, s == 0 ? "ground" : "storey %d")) setStorey(s);
+        ImGui::SameLine();
+    } else {
+        ImGui::TextDisabled("ground only");
+        ImGui::SameLine();
+    }
+    if (ImGui::SmallButton("Add storey")) addStorey();
+    ImGui::TextDisabled("Floor at %.2f m. Paint, shape and slope work on this storey.", planBase());
+}
+
 json& Editor::tileEntry(glm::ivec2 t) {
-    if (!doc_.contains("tiles") || !doc_["tiles"].is_array()) doc_["tiles"] = json::array();
-    json& tiles = doc_["tiles"];
+    json& p = plan();
+    if (!p.contains("tiles") || !p["tiles"].is_array()) p["tiles"] = json::array();
+    json& tiles = p["tiles"];
     // Fold this tile's own earlier entries into one at the end (later entries win, property by property).
     json merged = {{"at", {t.x, t.y}}};
     for (std::size_t i = 0; i < tiles.size();) {
@@ -55,7 +130,10 @@ json& Editor::tileEntry(glm::ivec2 t) {
     return tiles.back();
 }
 
-void Editor::setTileCorners(glm::ivec2 t, bool ceiling, const std::array<float, 4>& relative) {
+void Editor::setTileCorners(glm::ivec2 t, bool ceiling, const std::array<float, 4>& absolute) {
+    const float base = planBase(); // the file holds heights relative to the storey's floor
+    std::array<float, 4> relative{};
+    for (std::size_t k = 0; k < 4; ++k) relative[k] = absolute[k] - base;
     json& e = tileEntry(t);
     e.erase(ceiling ? "ceiling" : "floor"); // explicit corners replace a flat value
     e.erase("slope");
@@ -66,7 +144,7 @@ void Editor::setTileCorners(glm::ivec2 t, bool ceiling, const std::array<float, 
 
 void Editor::liftTile(glm::ivec2 tile, float delta) {
     if (!shapeReady(tile)) return;
-    const dangine::GridTile g = ctx_.map->tile(tile.x, tile.y);
+    const dangine::GridTile g = ctx_.map->tile(tile.x, tile.y, storey_);
     std::array<float, 4> h = shapeCeiling_ ? g.ceiling : g.floor;
     const std::array<float, 4> other = shapeCeiling_ ? g.floor : g.ceiling;
     for (int k = 0; k < 4; ++k) {
@@ -100,13 +178,13 @@ void Editor::slopeClick(glm::ivec2 tile) {
     // Corner heights rise (or fall) linearly from the start tile's floor at its far edge.
     const glm::ivec2 dir{(b.x > a.x) - (b.x < a.x), (b.y > a.y) - (b.y < a.y)};
     const int n = std::abs(b.x - a.x) + std::abs(b.y - a.y) + 1;
-    const dangine::GridTile start = ctx_.map->tile(a.x, a.y);
+    const dangine::GridTile start = ctx_.map->tile(a.x, a.y, storey_);
     const float base = (start.floor[0] + start.floor[1] + start.floor[2] + start.floor[3]) * 0.25f;
     const float ceilBase = (start.ceiling[0] + start.ceiling[1] + start.ceiling[2] + start.ceiling[3]) * 0.25f;
     edit();
     for (int i = 0; i < n; ++i) {
         const glm::ivec2 t = a + dir * i;
-        if (!ctx_.map->isOpen(t.x, t.y)) continue;
+        if (!ctx_.map->isOpen(t.x, t.y, storey_)) continue;
         // Distance along the slope of each corner (NW, NE, SE, SW), in tiles from the start's near edge.
         std::array<float, 4> along{};
         const glm::vec2 corner[4] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
@@ -118,7 +196,7 @@ void Editor::slopeClick(glm::ivec2 tile) {
         for (int k = 0; k < 4; ++k) {
             floor[static_cast<std::size_t>(k)] = base + slopeRise_ * along[static_cast<std::size_t>(k)];
             ceil[static_cast<std::size_t>(k)] = slopeCeiling_ ? ceilBase + slopeRise_ * along[static_cast<std::size_t>(k)]
-                                                              : ctx_.map->tile(t.x, t.y).ceiling[static_cast<std::size_t>(k)];
+                                                              : ctx_.map->tile(t.x, t.y, storey_).ceiling[static_cast<std::size_t>(k)];
             ceil[static_cast<std::size_t>(k)] = std::max(ceil[static_cast<std::size_t>(k)], floor[static_cast<std::size_t>(k)] + 1.0f);
         }
         setTileCorners(t, false, floor);
@@ -133,7 +211,7 @@ void Editor::chamferAt(glm::ivec2 tile, const glm::vec3& point) {
     const glm::vec2 local = glm::vec2(point.x, point.z) / s - glm::vec2(tile);
     const int corner = local.y < 0.5f ? (local.x < 0.5f ? 0 : 1) : (local.x < 0.5f ? 3 : 2); // NW NE SE SW
     static constexpr const char* kNames[4] = {"nw", "ne", "se", "sw"};
-    const dangine::GridTile g = ctx_.map->tile(tile.x, tile.y);
+    const dangine::GridTile g = ctx_.map->tile(tile.x, tile.y, storey_);
     edit();
     json& e = tileEntry(tile);
     // Same corner: half -> full -> none. Another corner: a half cut there.

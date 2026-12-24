@@ -81,6 +81,13 @@ public:
     // Console forms of the shape tools (edit height c r delta [ceiling] | slope c0 r0 c1 r1 [rise] |
     // chamfer c r nw|ne|se|sw): "height", "slope" (call twice: start, end), "chamfer:<corner>".
     void shapeCommand(const std::string& what, glm::ivec2 tile, float value, bool ceiling = false);
+    // Storeys (rooms over rooms, grid_map.h): Wall, Floor and the shape tools work on the active
+    // storey's plan. 0 is the top-level grid; addStorey puts a new one over the highest (1 m of rock
+    // between) and makes it active.
+    int storey() const { return storey_; }
+    int storeyCount() const;
+    bool setStorey(int storey);
+    bool addStorey(float height = 0.0f); // 0: the level's wallHeight
     // The studio's 3D view clicked into: the mouse is captured (look, WASD, the crosshair aims).
     bool aiming3D() const { return aim3D_; }
     bool aimsAtHandle() const { return gizmoHover_ >= 0; }
@@ -210,11 +217,15 @@ private:
     // Shaping grid tiles (editor_vertical.cpp): Height, Slope and Chamfer tools.
     bool shapeReady(glm::ivec2 tile);                // a grid level and an open tile (else status_ says why)
     nlohmann::ordered_json& tileEntry(glm::ivec2 tile); // this tile's own entry in "tiles" (merged, last)
-    void setTileCorners(glm::ivec2 tile, bool ceiling, const std::array<float, 4>& relative);
+    void setTileCorners(glm::ivec2 tile, bool ceiling, const std::array<float, 4>& absolute); // world heights
     void liftTile(glm::ivec2 tile, float delta);     // floor (or ceiling, shapeCeiling_) up / down
     void slopeClick(glm::ivec2 tile);                // first click: start; second: slope the run
     void chamferAt(glm::ivec2 tile, const glm::vec3& point); // the corner nearest `point`: half, full, none
     void shapeUi(int which);                         // mode bar: 0 Height, 1 Slope
+    void storeyUi();                                 // the storey picker (grid tools' options)
+    nlohmann::ordered_json& plan();                  // the active storey's object ("grid", "gridOrigin", "tiles")
+    float planBase() const;                          // the active storey's floor height (world y)
+    int storey_ = 0;
     bool shapeCeiling_ = false;
     float shapeStep_ = 0.5f, slopeRise_ = -0.5f;
     bool slopeCeiling_ = true;

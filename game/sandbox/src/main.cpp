@@ -174,6 +174,8 @@ public:
         watch("ed_sel_scale", [this] { return static_cast<double>(editor_.selectionScale()); }, "editor: selected entity's scale");
         watch("sb_playing", [this] { return playing_ ? 1.0 : 0.0; }, "editor exe: Play is running");
         watch("in_captured", [] { return dangine::input().mouseCaptured() ? 1.0 : 0.0; }, "the mouse is captured (look)");
+        watch("ed_storey", [this] { return static_cast<double>(editor_.storey()); }, "editor: the storey Wall, Floor and the shape tools work on");
+        watch("ed_storeys", [this] { return static_cast<double>(editor_.storeyCount()); }, "editor: storeys in the level");
         watch("ed_dirty",[this] { return editor_.dirty() ? 1.0 : 0.0; }, "editor: unsaved edits");
         watch("sb_outdoors", [this] { return ctx_.terrain ? 1.0 : 0.0; }, "1 in the overworld, 0 underground");
         watch("ed_ground", [this] {
@@ -686,7 +688,7 @@ private:
                      });
         c.addCommand("edit",
                      "edit [on|off|tool <name>|select <i>|nudge <dx> <dz>|rotate <deg>|delete|dup|place <prefab> <x> <z> [yaw]|"
-                     "paint wall|floor <col> <row>|sculpt <x> <z> <h>|block <x> <y> <z> [yaw]|selblock <i>|raise <dy>|grow <n> [n|s|e|w]|bounds|undo|redo|save [name]|aim]: "
+                     "paint wall|floor <col> <row>|sculpt <x> <z> <h>|block <x> <y> <z> [yaw]|selblock <i>|raise <dy>|grow <n> [n|s|e|w]|storey [n|add [height]]|bounds|undo|redo|save [name]|aim]: "
                      "the level editor",
                      [this](const Console::Args& a, std::string& out) {
                          const std::string what = a.size() > 1 ? a[1] : "on";
@@ -717,6 +719,11 @@ private:
                              editor_.shapeCommand("slope", {static_cast<int>(f(2)), static_cast<int>(f(3))}, a.size() > 6 ? f(6) : -0.5f);
                              editor_.shapeCommand("slope", {static_cast<int>(f(4)), static_cast<int>(f(5))}, a.size() > 6 ? f(6) : -0.5f);
                          } else if (what == "chamfer" && a.size() > 4) editor_.shapeCommand("chamfer:" + a[4], {static_cast<int>(f(2)), static_cast<int>(f(3))}, 0.0f);
+                         else if (what == "storey") { // edit storey [n | add [height]]
+                             if (a.size() > 2 && a[2] == "add") editor_.addStorey(f(3));
+                             else if (a.size() > 2) editor_.setStorey(static_cast<int>(f(2)));
+                             out += editor_.status() + "\n";
+                         }
                          else if (what == "grow") editor_.grow(static_cast<int>(f(2)), a.size() > 3 ? a[3][0] : 0);
                          else if (what == "start") { // edit start [x z [yaw]]: the player start (no args: below the camera)
                              const dangine::Camera& cam = player_.camera();
