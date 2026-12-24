@@ -24,11 +24,11 @@ TEST_CASE("entity params: types without params fall back to the common set") {
 
 TEST_CASE("entity params: level and flag lists come from the maps folder") {
     const std::filesystem::path maps = std::filesystem::path(DANGINE_SOURCE_DIR) / "game/sandbox/assets/maps";
-    const std::vector<std::string> levels = listLevels(maps);
+    const std::vector<std::string> levels = levelNames(maps);
     CHECK(std::is_sorted(levels.begin(), levels.end()));
     CHECK(std::find(levels.begin(), levels.end(), "overworld") != levels.end());
     CHECK(std::find(levels.begin(), levels.end(), "crypt_depths") != levels.end());
     const std::vector<std::string> flags = listFlags(maps);
     CHECK(std::find(flags.begin(), flags.end(), "quest:crypt:accepted") != flags.end());
-    CHECK(listLevels(maps / "missing").empty());
+    CHECK(levelNames(maps / "missing").empty());
 }

@@ -31,12 +31,12 @@ std::span<const ParamSpec> entityParamSpecs(std::string_view type);
 const ParamSpec* findEntityParam(std::string_view type, std::string_view key);
 
 // Level names (file stems of *.json in `mapsDir`), sorted.
-std::vector<std::string> listLevels(const std::filesystem::path& mapsDir);
+std::vector<std::string> levelNames(const std::filesystem::path& mapsDir);
 // Flags the levels in `mapsDir` use: entity "requires" and level "clears", sorted, unique.
 std::vector<std::string> listFlags(const std::filesystem::path& mapsDir);
 
 struct EditContext {
-    std::vector<std::string> levels;      // suggestions for Level params (listLevels)
+    std::vector<std::string> levels;      // suggestions for Level params (levelNames)
     std::vector<std::string> flags;       // suggestions for Flag params (listFlags)
     std::filesystem::path mapsDir;        // reads a "to" level's exit spawn to suggest a "door"; may be empty
     std::function<void()> onBeforeChange; // called once before the first change of an edit gesture (undo)

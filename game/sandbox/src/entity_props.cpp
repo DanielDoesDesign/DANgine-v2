@@ -161,7 +161,7 @@ const ParamSpec* findEntityParam(std::string_view type, std::string_view key) {
     return nullptr;
 }
 
-std::vector<std::string> listLevels(const std::filesystem::path& mapsDir) {
+std::vector<std::string> levelNames(const std::filesystem::path& mapsDir) {
     std::vector<std::string> out;
     std::error_code ec;
     for (const auto& f : std::filesystem::directory_iterator(mapsDir, ec)) {
@@ -176,7 +176,7 @@ std::vector<std::string> listFlags(const std::filesystem::path& mapsDir) {
     const auto add = [&](const ojson& v) {
         if (v.is_string() && !v.get<std::string>().empty()) flags.insert(v.get<std::string>());
     };
-    for (const std::string& level : listLevels(mapsDir)) {
+    for (const std::string& level : levelNames(mapsDir)) {
         const auto j = readJson(mapsDir / (level + ".json"));
         if (!j || !j->is_object()) continue;
         add(j->value("clears", ojson()));

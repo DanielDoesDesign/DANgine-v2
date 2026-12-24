@@ -17,10 +17,11 @@ add_executable(dangine_tests
     test_input.cpp
 )
 # Game-side pure logic (the sandbox library) is tested too when the sandbox is built.
-if(TARGET sandbox_game)
-    target_sources(dangine_tests PRIVATE test_entity_props.cpp)
+if(TARGET sandbox_game) # game-side pure logic: the editor's modules
+    target_sources(dangine_tests PRIVATE test_entity_props.cpp test_cad_geometry.cpp test_level_files.cpp)
     target_include_directories(dangine_tests PRIVATE ${PROJECT_SOURCE_DIR}/game/sandbox/src)
     target_link_libraries(dangine_tests PRIVATE sandbox_game)
+    add_dependencies(dangine_tests sandbox_assets)
 endif()
 target_compile_definitions(dangine_tests PRIVATE DANGINE_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 # Tests may reach into engine internals (src/) for pure-logic units.
@@ -29,12 +30,6 @@ find_package(nlohmann_json CONFIG REQUIRED)
 find_package(SDL3 CONFIG REQUIRED)
 target_link_libraries(dangine_tests PRIVATE DANgine::engine doctest::doctest nlohmann_json::nlohmann_json SDL3::SDL3)
 
-# Pure game-side geometry (no window): link the sandbox library for its sources.
-if(TARGET sandbox_game)
-    target_sources(dangine_tests PRIVATE test_cad_geometry.cpp)
-    target_include_directories(dangine_tests PRIVATE ${PROJECT_SOURCE_DIR}/game/sandbox/src)
-    target_link_libraries(dangine_tests PRIVATE sandbox_game)
-endif()
 
 include(${doctest_DIR}/doctest.cmake)
 doctest_discover_tests(dangine_tests)

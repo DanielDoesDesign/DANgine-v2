@@ -1,0 +1,94 @@
+// The editor's level files: new-level templates load, and the level list sees the shipped maps.
+#define _CRT_SECURE_NO_WARNINGS // getenv
+#include "level_files.h"
+
+#include <dangine/grid_map.h>
+
+#include <doctest/doctest.h>
+
+#include <algorithm>
+#include <cstdlib>
+#include <fstream>
+
+TEST_CASE("level files: dungeon template parses as a grid map with a spawn") {
+    NewLevelOptions opts;
+    opts.width = 20, opts.height = 9, opts.title = "Pit";
+    const nlohmann::ordered_json j = newLevelTemplate(opts);
+    CHECK(j.begin().key() == "name"); // hand-written key order
+    dangine::GridMap map;
+    std::string error;
+    REQUIRE_MESSAGE(dangine::parseGridMap(j.dump(), map, error), error);
+    CHECK(map.name == "Pit");
+    CHECK(map.width() == 20);
+    CHECK(map.height() == 9);
+    CHECK(map.isOpen(2, 4));
+    CHECK(map.spawn.x == doctest::Approx(5.0f)); // column 2, tileSize 2
+    CHECK(map.spawn.z == doctest::Approx(9.0f)); // row 4
+    REQUIRE(j["entities"].size() == 1);
+    CHECK(j["entities"][0]["type"] == "exit");
+    CHECK(map.isOpen(j["entities"][0]["tile"][0].get<int>(), j["entities"][0]["tile"][1].get<int>()));
+}
+
+TEST_CASE("level files: outdoor template has terrain and a start inside it") {
+    NewLevelOptions opts;
+    opts.kind = NewLevelOptions::Kind::Outdoor;
+    opts.terrainSize = 40;
+    const nlohmann::ordered_json j = newLevelTemplate(opts);
+    REQUIRE(j.contains("terrain"));
+    CHECK(j["terrain"]["size"] == 40);
+    REQUIRE(j.contains("start"));
+    const double extent = 40 * j["terrain"]["cellSize"].get<double>();
+    CHECK(j["start"][0].get<double>() > 0.0);
+    CHECK(j["start"][0].get<double>() < extent);
+    CHECK_FALSE(j.contains("biomes"));
+    CHECK_FALSE(j.contains("grid"));
+
+    // Set LEVEL_TEMPLATES_OUT=<dir> to write both templates there (to load them in the game).
+    if (const char* out = std::getenv("LEVEL_TEMPLATES_OUT")) {
+        std::ofstream(std::string(out) + "/zz_new_outdoor.json") << j.dump(2);
+        std::ofstream(std::string(out) + "/zz_new_dungeon.json") << newLevelTemplate({}).dump(2);
+    }
+}
+
+TEST_CASE("level files: names and kinds") {
+    CHECK(validLevelName("crypt_2"));
+    CHECK_FALSE(validLevelName("Crypt"));
+    CHECK_FALSE(validLevelName("../x"));
+    CHECK_FALSE(validLevelName(""));
+}
+
+TEST_CASE("level files: listLevels finds the shipped test room") {
+    const std::vector<LevelInfo> levels = listLevels();
+    if (levels.empty()) {
+        MESSAGE("no assets/maps next to the test executable: skipped");
+        return;
+    }
+    const auto room = std::find_if(levels.begin(), levels.end(), [](const LevelInfo& l) { return l.name == "test_room"; });
+    REQUIRE(room != levels.end());
+    CHECK(room->title == "Test Room");
+    CHECK(room->kind == LevelKind::Dungeon);
+    CHECK(room->dims == "16 x 12");
+    CHECK(room->inSource);
+    const auto over = std::find_if(levels.begin(), levels.end(), [](const LevelInfo& l) { return l.name == "overworld"; });
+    if (over != levels.end()) CHECK(over->kind == LevelKind::Outdoor);
+}
+
+TEST_CASE("level files: recent levels are most recent first, capped, and persist") {
+    const std::filesystem::path file = std::filesystem::temp_directory_path() / "dangine_test_recent.json";
+    std::filesystem::remove(file);
+    {
+        RecentLevels recent(file);
+        recent.load();
+        CHECK(recent.names().empty());
+        for (int i = 0; i < 10; ++i) recent.add("map" + std::to_string(i));
+        recent.add("map5");
+        REQUIRE(recent.names().size() == RecentLevels::kMax);
+        CHECK(recent.names().front() == "map5");
+        CHECK(recent.names()[1] == "map9");
+    }
+    RecentLevels again(file);
+    again.load();
+    REQUIRE(again.names().size() == RecentLevels::kMax);
+    CHECK(again.names().front() == "map5");
+    std::filesystem::remove(file);
+}
