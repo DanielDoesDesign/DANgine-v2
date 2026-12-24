@@ -20,6 +20,7 @@ add_library(dangine STATIC
     src/physics/collision.cpp
     src/physics/player_controller.cpp
     src/render/render_util.cpp
+    src/render/mesh_edges.cpp
     src/render/ui_batch.cpp
     src/render/sprite_batch.cpp
     src/assets/obj_model.cpp

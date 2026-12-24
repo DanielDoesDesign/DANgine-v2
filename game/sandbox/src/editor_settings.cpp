@@ -8,6 +8,7 @@
 #include <dangine/log.h>
 #include <dangine/files.h>
 
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 
@@ -18,10 +19,11 @@ using json = nlohmann::json;
 struct Option {
     const char* cvar;
     const char* label;
-    enum class Kind { Toggle, Float, Int } kind;
+    enum class Kind { Toggle, Float, Int, Choice } kind;
     float lo = 0.0f, hi = 1.0f;
     const char* format = "%.2f";
     const char* help = "";
+    const char* choices = ""; // Choice: the labels, '\0' separated, ending in "\0\0"
 };
 
 struct Category {
@@ -49,6 +51,8 @@ const std::vector<Category>& categories() {
         {"Display",
          {
              {"ed_wire", "Wireframe overlay", K::Toggle, 0, 1, "", "White full-resolution lines over the level's walls, floors, terrain and blocks."},
+             {"ed_wire_mode", "Wireframe lines", K::Choice, 0, 1, "", "Every triangle, or only the edges of the shapes (no diagonals across flat walls and floors).",
+              "Every triangle\0Edges only\0\0"},
              {"ed_wire_alpha", "Wireframe opacity", K::Float, 0.05f, 1.0f, "%.2f", "How strong the overlay lines are."},
              {"r_wireframe", "Pixel wireframe", K::Toggle, 0, 1, "", "Draw the low-res world itself as lines."},
              {"ed_animate", "Animations", K::Toggle, 0, 1, "", "Item spin, flames, flicker and the sky move."},
@@ -69,6 +73,7 @@ void registerEditorSettings() {
     c.add("ed_gizmo_size", "0.14", "editor: gizmo handle length as a part of the view height");
     c.add("ed_wire", "0", "editor: white full-resolution wireframe over the level geometry");
     c.add("ed_wire_alpha", "0.2", "editor: wireframe overlay opacity");
+    c.add("ed_wire_mode", "0", "editor: wireframe overlay lines: 0 every triangle, 1 edges only");
     c.add("ed_animate", "1", "editor: animations (item spin, flames, flicker, sky)");
     c.add("ed_freeze_world", "1", "editor: the world holds still while editing");
     c.add("ed_god", "1", "editor: god mode while editing");
@@ -145,6 +150,13 @@ void Editor::settingsUi() {
                 case K::Float: {
                     float f = v->asFloat();
                     if (ImGui::SliderFloat("##v", &f, o.lo, o.hi, o.format)) dangine::cvars().set(o.cvar, std::to_string(f)), changed = true;
+                    break;
+                }
+                case K::Choice: { // radio buttons, one per line
+                    int pick = v->asInt(), n = 0;
+                    for (const char* label = o.choices; *label; label += std::strlen(label) + 1, ++n) {
+                        if (ImGui::RadioButton(label, &pick, n)) dangine::cvars().set(o.cvar, std::to_string(n)), changed = true;
+                    }
                     break;
                 }
                 case K::Int: {

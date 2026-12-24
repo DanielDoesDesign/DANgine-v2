@@ -41,6 +41,9 @@ struct LevelView {
         dangine::TextureHandle texture = 0;
         bool block = false; // a blockout shape (blocks.h): rebuilt on its own by the editor
         int blockIndex = -1; // which block (index into the level's "blocks"); one mesh each
+        // Its shape's edges as lines (dangine::featureEdges), for the editor's edges-only wireframe;
+        // 0 on statics whose edges another one carries (a dungeon's walls, floors and ceilings share one).
+        dangine::MeshHandle edges = 0;
     };
     std::vector<Static> statics;
     dangine::FogSettings fog;

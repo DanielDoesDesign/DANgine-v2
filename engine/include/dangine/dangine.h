@@ -16,3 +16,4 @@
 #include <dangine/input.h>
 #include <dangine/model.h>
 #include <dangine/renderer.h>
+#include <dangine/mesh_edges.h>

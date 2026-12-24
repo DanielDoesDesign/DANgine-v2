@@ -107,6 +107,7 @@ GLuint makeUniformBuffer(GLsizeiptr size) {
 struct GLMesh {
     GLuint vao = 0, vbo = 0, ibo = 0;
     GLsizei indexCount = 0;
+    GLenum mode = GL_TRIANGLES; // GL_LINES for MeshData::lines
 };
 
 void deleteMesh(GLMesh& m) {
@@ -332,6 +333,7 @@ public:
         glVertexArrayElementBuffer(m.vao, m.ibo);
         setWorldAttribs(m.vao);
         m.indexCount = static_cast<GLsizei>(data.indices.size());
+        m.mode = data.lines ? GL_LINES : GL_TRIANGLES;
         return meshes_.add(m);
     }
 
@@ -531,10 +533,10 @@ public:
         it.depth = glm::dot(glm::vec3(model[3]) - camera_.position, camera_.forward());
         overlay_.push_back(it);
     }
-    void drawOverlayWire(MeshHandle mesh, const glm::mat4& model, const glm::vec4& color) override {
+    void drawOverlayWire(MeshHandle mesh, const glm::mat4& model, const glm::vec4& color, MeshHandle edges) override {
         const std::size_t before = overlay_.size();
         drawOverlayMesh(mesh, model, color);
-        if (overlay_.size() > before) overlay_.back().wire = true;
+        if (overlay_.size() > before) overlay_.back().wire = true, overlay_.back().edges = edges;
     }
     std::uintptr_t overlayTexture() const override { return overlay_.empty() ? 0 : ovOutTex_; }
 
@@ -771,7 +773,7 @@ private:
             glProgramUniform4f(overlayProgram_, 2, it.color.r, it.color.g, it.color.b, it.color.a);
             glProgramUniform3f(overlayProgram_, 3, it.light.x, it.light.y, it.light.z);
             glBindVertexArray(mesh.vao);
-            glDrawElements(GL_TRIANGLES, mesh.indexCount, GL_UNSIGNED_INT, nullptr);
+            glDrawElements(mesh.mode, mesh.indexCount, GL_UNSIGNED_INT, nullptr);
         };
         glUseProgram(overlayProgram_);
         const auto wireEnd = std::find_if(overlay_.begin(), overlay_.end(), [](const OverlayItem& it) { return !it.wire; });
@@ -797,7 +799,9 @@ private:
             glDepthMask(GL_FALSE);
             glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
             for (auto i = overlay_.begin(); i != wireEnd; ++i) {
-                if (const GLMesh* mesh = meshes_.get(i->mesh)) place(*i), draw(*i, *mesh);
+                if (i->color.a <= 0.0f) continue; // only hides what is behind it
+                const GLMesh* lines = i->edges ? meshes_.get(i->edges) : meshes_.get(i->mesh); // its edges, or every triangle's
+                if (lines) place(*i), draw(*i, *lines);
             }
             glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
             glProgramUniform1i(overlayProgram_, 4, 0);
@@ -938,6 +942,7 @@ private:
         glm::vec3 light{0.0f, 1.0f, 0.0f};      // world space, toward the light
         float depth = 0.0f;                     // along the view axis, for sorting translucent ones
         bool wire = false;                      // drawOverlayWire: edges only, flat colour
+        MeshHandle edges = 0;                   // drawOverlayWire: a line mesh drawn instead
     };
     std::vector<OverlayItem> overlay_;
     GLuint overlayProgram_ = 0, compositeProgram_ = 0;

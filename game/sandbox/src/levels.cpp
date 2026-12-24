@@ -48,7 +48,10 @@ float hash01(float x, float z) {
 
 void clearLevel(GameContext& ctx) {
     Renderer& r = *ctx.renderer;
-    for (const LevelView::Static& s : ctx.view.statics) r.destroyMesh(s.mesh);
+    for (const LevelView::Static& s : ctx.view.statics) {
+        r.destroyMesh(s.mesh);
+        if (s.edges) r.destroyMesh(s.edges);
+    }
     ctx.registry.each<ModelVisual>([&](Entity, ModelVisual& m) {
         for (MeshHandle h : m.baked) r.destroyMesh(h);
     });
@@ -154,6 +157,7 @@ bool loadDungeon(GameContext& ctx, const std::string& text) {
     ctx.view.statics.clear();
     const glm::ivec2 o = ctx.map->origin;
     const glm::ivec2 q0 = tex.squareOf(o), q1 = tex.squareOf(o + glm::ivec2(ctx.map->width(), ctx.map->height()) - 1);
+    MeshData shape; // every part together: the edges do not stop at the texture squares' seams
     for (int zr = q0.y; zr <= q1.y; ++zr) {
         for (int zc = q0.x; zc <= q1.x; ++zc) {
             const glm::ivec2 corner(zc * tex.size, zr * tex.size);
@@ -162,10 +166,15 @@ bool loadDungeon(GameContext& ctx, const std::string& text) {
             const std::pair<const MeshData*, const std::string*> parts[] = {
                 {&meshes.floor, &tex.floor(corner)}, {&meshes.ceiling, &tex.ceiling(corner)}, {&meshes.walls, &tex.wall(corner)}};
             for (const auto& [mesh, texture] : parts) {
-                if (!mesh->indices.empty()) ctx.view.statics.push_back({r.createMesh(*mesh), ctx.assets.texture(r, *texture)});
+                if (mesh->indices.empty()) continue;
+                ctx.view.statics.push_back({r.createMesh(*mesh), ctx.assets.texture(r, *texture)});
+                const auto base = static_cast<std::uint32_t>(shape.vertices.size()); // all of it, for the edges
+                shape.vertices.insert(shape.vertices.end(), mesh->vertices.begin(), mesh->vertices.end());
+                for (const std::uint32_t i : mesh->indices) shape.indices.push_back(base + i);
             }
         }
     }
+    if (!ctx.view.statics.empty()) ctx.view.statics.front().edges = r.createMesh(featureEdges(shape));
     ctx.view.fog = ctx.map->fog;
     ctx.view.clearColor = ctx.map->fog.color;
     ctx.view.viewDistance = 80.0f;
@@ -350,7 +359,9 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
     look.uvScale = t.value("uvScale", 4.0f);
     Renderer& r = *ctx.renderer;
     // The terrain is the first static (blocks follow it); sculptTerrain swaps its mesh.
-    ctx.view.statics = {{r.createMesh(buildTerrainMesh(ctx)), ctx.assets.texture(r, t.value("texture", "assets/textures/grass.png"))}};
+    const MeshData terrainMesh = buildTerrainMesh(ctx);
+    ctx.view.statics = {{r.createMesh(terrainMesh), ctx.assets.texture(r, t.value("texture", "assets/textures/grass.png"))}};
+    ctx.view.statics.front().edges = r.createMesh(featureEdges(terrainMesh));
 
     SkySettings sky;
     const json& sj = j.value("sky", json::object());
@@ -508,7 +519,10 @@ void sculptTerrain(GameContext& ctx, glm::vec2 centre, float radius, float heigh
     Renderer& r = *ctx.renderer;
     LevelView::Static& terrain = ctx.view.statics.front();
     r.destroyMesh(terrain.mesh);
-    terrain.mesh = r.createMesh(buildTerrainMesh(ctx));
+    if (terrain.edges) r.destroyMesh(terrain.edges);
+    const MeshData shape = buildTerrainMesh(ctx);
+    terrain.mesh = r.createMesh(shape);
+    terrain.edges = r.createMesh(featureEdges(shape));
     static bool logged = false;
     if (!logged) {
         logged = true;

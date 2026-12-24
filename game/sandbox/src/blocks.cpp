@@ -156,7 +156,9 @@ void rebuildBlocks(GameContext& ctx, const json& blocks) {
     Renderer& r = *ctx.renderer;
     auto& statics = ctx.view.statics;
     for (const LevelView::Static& s : statics) {
-        if (s.block) r.destroyMesh(s.mesh);
+        if (!s.block) continue;
+        r.destroyMesh(s.mesh);
+        if (s.edges) r.destroyMesh(s.edges);
     }
     statics.erase(std::remove_if(statics.begin(), statics.end(), [](const LevelView::Static& s) { return s.block; }),
                   statics.end());
@@ -175,6 +177,6 @@ void rebuildBlocks(GameContext& ctx, const json& blocks) {
         MeshData mesh;
         addBlockMesh(ctx, mesh, b);
         addBlockColliders(*ctx.collision, b);
-        statics.push_back({r.createMesh(mesh), ctx.assets.texture(r, texturePath(ctx, b)), true, index});
+        statics.push_back({r.createMesh(mesh), ctx.assets.texture(r, texturePath(ctx, b)), true, index, r.createMesh(featureEdges(mesh))});
     }
 }

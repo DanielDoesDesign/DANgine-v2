@@ -21,7 +21,8 @@ struct Vertex {
 
 struct MeshData {
     std::vector<Vertex> vertices;
-    std::vector<std::uint32_t> indices; // triangle list
+    std::vector<std::uint32_t> indices; // triangle list (or, with `lines`, pairs: a line list)
+    bool lines = false;                 // a line list (featureEdges): for drawOverlayWire's `edges` only
 };
 
 // Opaque handles; 0 is "none".
@@ -169,7 +170,10 @@ public:
     // A mesh's triangle edges as thin full-resolution lines in a flat colour (editor wireframe over
     // the level), drawn before the overlay meshes. Edges hidden behind other queued wire meshes
     // stay hidden (they are depth tested against all of them); overlay meshes draw on top.
-    virtual void drawOverlayWire(MeshHandle /*mesh*/, const glm::mat4& /*model*/, const glm::vec4& /*color*/) {}
+    // `edges` (a line mesh, MeshData::lines): drawn instead of the triangle edges. color.a == 0:
+    // no lines, the surface only hides what is behind it.
+    virtual void drawOverlayWire(MeshHandle /*mesh*/, const glm::mat4& /*model*/, const glm::vec4& /*color*/,
+                                 MeshHandle /*edges*/ = 0) {}
     // When the app shows the frame itself (App::showsFrame: an ImGui window with frameTexture),
     // the overlay is rendered into this texture instead of over the blit: sized to the scene area
     // in window pixels, transparent where empty (straight alpha, fine for ImGui's blending), rows

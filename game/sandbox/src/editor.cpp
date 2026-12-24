@@ -844,9 +844,14 @@ void Editor::draw(dangine::Renderer& r) {
     r.setCamera(ctx_.player->camera()); // the thumbnails may have used their own since the world
     static const dangine::CVar* wire = dangine::cvars().find("ed_wire");
     static const dangine::CVar* wireAlpha = dangine::cvars().find("ed_wire_alpha");
+    static const dangine::CVar* wireMode = dangine::cvars().find("ed_wire_mode");
     if (wire && wire->asBool()) { // white full-resolution lines over walls, floors, terrain and blocks
         const glm::vec4 white(1.0f, 1.0f, 1.0f, std::clamp(wireAlpha ? wireAlpha->asFloat() : 0.2f, 0.0f, 1.0f));
-        for (const LevelView::Static& s : ctx_.view.statics) r.drawOverlayWire(s.mesh, glm::mat4(1.0f), white);
+        const bool edgesOnly = wireMode && wireMode->asInt() == 1; // only where the shape has an edge
+        for (const LevelView::Static& s : ctx_.view.statics) {
+            if (!edgesOnly) r.drawOverlayWire(s.mesh, glm::mat4(1.0f), white);
+            else r.drawOverlayWire(s.mesh, glm::mat4(1.0f), s.edges ? white : glm::vec4(0.0f), s.edges); // (still hides what is behind)
+        }
     }
     drawPlayerStart(r);
     drawGizmo(r);

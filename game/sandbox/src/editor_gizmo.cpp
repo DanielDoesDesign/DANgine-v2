@@ -212,6 +212,8 @@ glm::vec3 Editor::chipTarget(const Panel& p, glm::vec2 mouse) {
 void Editor::drawPlayerStart(dangine::Renderer& r) {
     const std::optional<SpawnPoint> s = playerStart();
     if (!s || !gizmoMeshes_[0]) return;
+    const glm::vec3 eye = ctx_.player->camera().position; // standing on it: it would fill the view
+    if (glm::length(glm::vec2(eye.x - s->position.x, eye.z - s->position.z)) < 1.0f) return;
     const glm::vec4 green(0.35f, 0.95f, 0.45f, 0.85f);
     r.drawOverlayMesh(gizmoMeshes_[3], glm::scale(glm::translate(glm::mat4(1.0f), s->position + glm::vec3(0.0f, 0.9f, 0.0f)), glm::vec3(0.12f, 1.8f, 0.12f)), green);
     const float yaw = glm::radians(s->yawDeg); // facing: forward is (-sin, -cos) in X / Z
