@@ -46,7 +46,7 @@ bool easeFromName(std::string_view name, Ease& out); // accepts the names above 
 
 // One key: the value at `time` seconds; `ease` shapes the segment from this key to the next.
 template <class T>
-struct Key {
+struct Keyframe {
     float time = 0.0f;
     T value{};
     Ease ease = Ease::Linear;
@@ -55,7 +55,7 @@ struct Key {
 // Keys sorted by time. Before the first key: its value; after the last: the last's.
 template <class T>
 struct Track {
-    std::vector<Key<T>> keys;
+    std::vector<Keyframe<T>> keys;
     bool empty() const { return keys.empty(); }
     float duration() const { return keys.empty() ? 0.0f : keys.back().time; }
     T sample(float time, const T& fallback = T{}) const; // fallback when empty

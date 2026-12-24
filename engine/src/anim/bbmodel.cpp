@@ -24,6 +24,7 @@
 #include <cstdlib>
 #include <map>
 #include <sstream>
+#include <type_traits>
 
 namespace dangine {
 
@@ -51,6 +52,31 @@ float number(const json& v, float fallback = 0.0f) {
 glm::vec3 vec3(const json& v, glm::vec3 fallback = glm::vec3(0.0f)) {
     if (!v.is_array() || v.size() < 3) return fallback;
     return {number(v[0]), number(v[1]), number(v[2])};
+}
+
+// obj[key] when obj is an object holding it with a usable type, else `fallback` (never throws).
+template <class T>
+T field(const json& obj, const char* key, T fallback) {
+    if (!obj.is_object()) return fallback;
+    const auto it = obj.find(key);
+    if (it == obj.end() || it->is_null()) return fallback;
+    if constexpr (std::is_same_v<T, json>) {
+        return *it;
+    } else {
+        try {
+            return it->get<T>();
+        } catch (const std::exception&) {
+            return fallback;
+        }
+    }
+}
+
+// obj[key] by reference (an empty array when missing), for documents whose nodes are kept by pointer.
+const json& member(const json& obj, const char* key) {
+    static const json empty = json::array();
+    if (!obj.is_object()) return empty;
+    const auto it = obj.find(key);
+    return it == obj.end() ? empty : *it;
 }
 
 std::string str(const json& obj, const char* key) {
@@ -145,8 +171,8 @@ struct ElementTransform {
 
 void addCube(Context& ctx, const json& e, int bone, const ElementTransform& xf) {
     const float inflate = e.contains("inflate") ? number(e["inflate"]) : 0.0f;
-    const glm::vec3 a = glm::min(vec3(e.value("from", json())), vec3(e.value("to", json()))) - inflate;
-    const glm::vec3 b = glm::max(vec3(e.value("from", json())), vec3(e.value("to", json()))) + inflate;
+    const glm::vec3 a = glm::min(vec3(field(e, "from", json())), vec3(field(e, "to", json()))) - inflate;
+    const glm::vec3 b = glm::max(vec3(field(e, "from", json())), vec3(field(e, "to", json()))) + inflate;
     // Corners of each face as three.js BoxGeometry orders them: top-left, top-right, bottom-left,
     // bottom-right, seen from outside (Blockbench assigns face UVs in this order).
     struct FaceDef {
@@ -162,7 +188,7 @@ void addCube(Context& ctx, const json& e, int bone, const ElementTransform& xf) 
         {"south", {0, 0, 1}, {{{a.x, b.y, b.z}, {b.x, b.y, b.z}, {a.x, a.y, b.z}, {b.x, a.y, b.z}}}},
         {"north", {0, 0, -1}, {{{b.x, b.y, a.z}, {a.x, b.y, a.z}, {b.x, a.y, a.z}, {a.x, a.y, a.z}}}},
     };
-    const json& jfaces = e.value("faces", json::object());
+    const json jfaces = field(e, "faces", json::object());
     for (const FaceDef& f : faces) {
         const auto it = jfaces.find(f.name);
         if (it == jfaces.end() || !it->is_object()) continue;
@@ -179,7 +205,7 @@ void addCube(Context& ctx, const json& e, int bone, const ElementTransform& xf) 
         }
         std::array<glm::vec2, 4> uvs = {glm::vec2(uv.x, uv.y) * s, glm::vec2(uv.z, uv.y) * s,
                                         glm::vec2(uv.x, uv.w) * s, glm::vec2(uv.z, uv.w) * s};
-        for (int r = static_cast<int>(number(face.value("rotation", json(0)))); r > 0; r -= 90) {
+        for (int r = static_cast<int>(number(field(face, "rotation", json(0)))); r > 0; r -= 90) {
             const glm::vec2 first = uvs[0];
             uvs[0] = uvs[2];
             uvs[2] = uvs[3];
@@ -217,10 +243,11 @@ std::vector<std::string> sortedQuad(const std::vector<std::string>& keys, const 
 
 void addMesh(Context& ctx, const json& e, int bone, const ElementTransform& xf) {
     std::map<std::string, glm::vec3> pos; // relative to the element's origin
-    for (const auto& [key, v] : e.value("vertices", json::object()).items()) pos[key] = vec3(v);
-    for (const auto& [faceKey, face] : e.value("faces", json::object()).items()) {
+    const json vertices = field(e, "vertices", json::object()), faces = field(e, "faces", json::object());
+    for (const auto& [key, v] : vertices.items()) pos[key] = vec3(v);
+    for (const auto& [faceKey, face] : faces.items()) {
         std::vector<std::string> keys;
-        for (const json& k : face.value("vertices", json::array())) {
+        for (const json& k : field(face, "vertices", json::array())) {
             if (k.is_string() && pos.count(k.get<std::string>())) keys.push_back(k.get<std::string>());
         }
         if (keys.size() < 3) continue;
@@ -229,7 +256,7 @@ void addMesh(Context& ctx, const json& e, int bone, const ElementTransform& xf) 
         if (tex != face.end() && tex->is_null()) continue;
         const int texture = tex != face.end() ? textureIndex(ctx, *tex) : -1;
         const glm::vec2 s = uvScale(ctx, texture);
-        const json& uv = face.value("uv", json::object());
+        const json uv = field(face, "uv", json::object());
         std::vector<Vertex> corners;
         for (const std::string& k : keys) {
             const glm::vec3 p = pos[k] + xf.origin; // model space units, before the element's rotation
@@ -258,12 +285,12 @@ void addElement(Context& ctx, const std::string& uuid, int bone) {
     const auto it = ctx.elementOfUuid.find(uuid);
     if (it == ctx.elementOfUuid.end()) return;
     const json& e = *it->second;
-    if (!e.value("export", true)) return;
+    if (!field(e, "export", true)) return;
     ElementTransform xf;
-    xf.origin = vec3(e.value("origin", json()));
-    xf.rotation = eulerRotation(vec3(e.value("rotation", json())));
+    xf.origin = vec3(field(e, "origin", json()));
+    xf.rotation = eulerRotation(vec3(field(e, "rotation", json())));
     xf.pivot = bone >= 0 ? ctx.rig->bones[bone].pivot * kUnitsPerMetre : glm::vec3(0.0f);
-    const std::string type = e.value("type", std::string("cube"));
+    const std::string type = field(e, "type", std::string("cube"));
     if (type == "cube") addCube(ctx, e, bone, xf);
     else if (type == "mesh") addMesh(ctx, e, bone, xf);
     // locators, null objects, splines...: no geometry
@@ -280,17 +307,17 @@ void walkOutliner(Context& ctx, const json& items, int parent) {
         const std::string uuid = str(item, "uuid");
         const json* group = &item;
         if (const auto g = ctx.groupOfUuid.find(uuid); g != ctx.groupOfUuid.end()) group = g->second;
-        if (!group->value("export", true)) continue;
+        if (!field(*group, "export", true)) continue;
         RigBone bone;
         bone.name = str(*group, "name");
         bone.uuid = uuid;
         bone.parent = parent;
-        bone.pivot = vec3(group->value("origin", json())) / kUnitsPerMetre;
-        bone.rotation = vec3(group->value("rotation", json()));
+        bone.pivot = vec3(field(*group, "origin", json())) / kUnitsPerMetre;
+        bone.rotation = vec3(field(*group, "rotation", json()));
         ctx.rig->bones.push_back(bone);
         const int index = static_cast<int>(ctx.rig->bones.size()) - 1;
         ctx.boneOfUuid[uuid] = index;
-        walkOutliner(ctx, item.value("children", json::array()), index);
+        walkOutliner(ctx, member(item, "children"), index);
     }
 }
 
@@ -310,7 +337,7 @@ Ease segmentEase(Ease before, Ease after) {
 
 void addEffectEvents(const json& keyframe, float time, std::vector<ClipEvent>& events) {
     const std::string channel = str(keyframe, "channel");
-    for (const json& dp : keyframe.value("data_points", json::array())) {
+    for (const json& dp : field(keyframe, "data_points", json::array())) {
         if (!dp.is_object()) continue;
         if (channel == "timeline") {
             std::istringstream lines(str(dp, "script"));
@@ -338,17 +365,18 @@ void addEffectEvents(const json& keyframe, float time, std::vector<ClipEvent>& e
 Clip parseAnimation(const json& a, const std::map<std::string, int>& boneOfUuid, const Rig* rig) {
     Clip clip;
     clip.name = str(a, "name");
-    clip.duration = number(a.value("length", json(0)));
+    clip.duration = number(field(a, "length", json(0)));
     const std::string loop = str(a, "loop");
     clip.loop = loop == "loop" ? Loop::Loop : loop == "hold" ? Loop::Hold : Loop::Once;
     float lastKey = 0.0f;
-    for (const auto& [uuid, animator] : a.value("animators", json::object()).items()) {
+    const json animators = field(a, "animators", json::object());
+    for (const auto& [uuid, animator] : animators.items()) {
         if (!animator.is_object()) continue;
-        const json& keyframes = animator.value("keyframes", json::array());
-        const std::string type = animator.value("type", std::string("bone"));
+        const json keyframes = field(animator, "keyframes", json::array());
+        const std::string type = field(animator, "type", std::string("bone"));
         if (type == "effect" || uuid == "effects") {
             for (const json& k : keyframes) {
-                const float t = number(k.value("time", json(0)));
+                const float t = number(field(k, "time", json(0)));
                 lastKey = std::max(lastKey, t);
                 addEffectEvents(k, t, clip.events);
             }
@@ -370,11 +398,11 @@ Clip parseAnimation(const json& a, const std::map<std::string, int>& boneOfUuid,
         for (const json& k : keyframes) {
             const std::string channel = str(k, "channel");
             if (channel != "position" && channel != "rotation" && channel != "scale") continue;
-            RawKey key{number(k.value("time", json(0))), keyEase(str(k, "interpolation")), {}};
+            RawKey key{number(field(k, "time", json(0))), keyEase(str(k, "interpolation")), {}};
             const float fallback = channel == "scale" ? 1.0f : 0.0f;
-            for (const json& dp : k.value("data_points", json::array())) {
-                glm::vec3 v(number(dp.value("x", json(fallback)), fallback), number(dp.value("y", json(fallback)), fallback),
-                            number(dp.value("z", json(fallback)), fallback));
+            for (const json& dp : field(k, "data_points", json::array())) {
+                glm::vec3 v(number(field(dp, "x", json(fallback)), fallback), number(field(dp, "y", json(fallback)), fallback),
+                            number(field(dp, "z", json(fallback)), fallback));
                 if (channel == "position") v /= kUnitsPerMetre;
                 key.values.push_back(v);
             }
@@ -402,7 +430,7 @@ Clip parseAnimation(const json& a, const std::map<std::string, int>& boneOfUuid,
 }
 
 void parseAnimations(const json& doc, const std::map<std::string, int>& boneOfUuid, const Rig* rig, ClipLibrary& out) {
-    for (const json& a : doc.value("animations", json::array())) {
+    for (const json& a : member(doc, "animations")) {
         if (a.is_object()) out.add(parseAnimation(a, boneOfUuid, rig));
     }
 }
@@ -423,6 +451,10 @@ std::string directoryOf(const std::string& path) {
 
 } // namespace
 
+namespace {
+bool parseBbmodelDoc(const std::string& text, const std::string& baseDir, Rig& out, std::string& error);
+} // namespace
+
 int Rig::findBone(std::string_view boneName) const {
     for (std::size_t i = 0; i < bones.size(); ++i) {
         if (bones[i].name == boneName) return static_cast<int>(i);
@@ -431,22 +463,33 @@ int Rig::findBone(std::string_view boneName) const {
 }
 
 bool parseBbmodel(const std::string& text, const std::string& baseDir, Rig& out, std::string& error) {
+    try {
+        return parseBbmodelDoc(text, baseDir, out, error);
+    } catch (const std::exception& e) {
+        error = e.what();
+        return false;
+    }
+}
+
+namespace {
+
+bool parseBbmodelDoc(const std::string& text, const std::string& baseDir, Rig& out, std::string& error) {
     json doc;
     if (!parseJson(text, doc, error)) return false;
     Rig rig;
     rig.name = str(doc, "name");
     Context ctx;
     ctx.rig = &rig;
-    const json& resolution = doc.value("resolution", json::object());
-    ctx.uvWidth = number(resolution.value("width", json(16)), 16.0f);
-    ctx.uvHeight = number(resolution.value("height", json(16)), 16.0f);
+    const json resolution = field(doc, "resolution", json::object());
+    ctx.uvWidth = number(field(resolution, "width", json(16)), 16.0f);
+    ctx.uvHeight = number(field(resolution, "height", json(16)), 16.0f);
 
-    for (const json& t : doc.value("textures", json::array())) {
+    for (const json& t : member(doc, "textures")) {
         TextureInfo info{str(t, "uuid"), t.contains("id") ? (t["id"].is_string() ? t["id"].get<std::string>()
                                                                                  : t["id"].dump())
                                                           : std::string(),
-                         number(t.value("uv_width", json(ctx.uvWidth)), ctx.uvWidth),
-                         number(t.value("uv_height", json(ctx.uvHeight)), ctx.uvHeight)};
+                         number(field(t, "uv_width", json(ctx.uvWidth)), ctx.uvWidth),
+                         number(field(t, "uv_height", json(ctx.uvHeight)), ctx.uvHeight)};
         if (info.uvWidth <= 0.0f) info.uvWidth = ctx.uvWidth;
         if (info.uvHeight <= 0.0f) info.uvHeight = ctx.uvHeight;
         ctx.textures.push_back(info);
@@ -466,13 +509,13 @@ bool parseBbmodel(const std::string& text, const std::string& baseDir, Rig& out,
         rig.textures.push_back(std::move(tex));
     }
 
-    for (const json& e : doc.value("elements", json::array())) {
+    for (const json& e : member(doc, "elements")) {
         if (e.is_object()) ctx.elementOfUuid[str(e, "uuid")] = &e;
     }
-    for (const json& g : doc.value("groups", json::array())) {
+    for (const json& g : member(doc, "groups")) {
         if (g.is_object()) ctx.groupOfUuid[str(g, "uuid")] = &g;
     }
-    walkOutliner(ctx, doc.value("outliner", json::array()), -1);
+    walkOutliner(ctx, member(doc, "outliner"), -1);
     std::erase_if(rig.parts, [](const RigPart& p) { return p.mesh.indices.empty(); });
     parseAnimations(doc, ctx.boneOfUuid, &rig, rig.clips);
 
@@ -493,6 +536,8 @@ bool parseBbmodel(const std::string& text, const std::string& baseDir, Rig& out,
     return true;
 }
 
+} // namespace
+
 bool loadBbmodel(const std::string& relativePath, Rig& out, std::string& error) {
     bool ok = false;
     const std::string text = readAssetFile(relativePath, &ok);
@@ -511,7 +556,12 @@ bool parseBbmodelClips(const std::string& text, ClipLibrary& out, std::string& e
     json doc;
     if (!parseJson(text, doc, error)) return false;
     ClipLibrary lib;
-    parseAnimations(doc, {}, nullptr, lib);
+    try {
+        parseAnimations(doc, {}, nullptr, lib);
+    } catch (const std::exception& e) {
+        error = e.what();
+        return false;
+    }
     out = std::move(lib);
     return true;
 }
