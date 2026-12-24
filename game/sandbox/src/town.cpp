@@ -184,7 +184,7 @@ void townSystem(GameContext& ctx) {
     } else {
         const Entity focus = interactFocus(ctx);
         const Interactable* it = focus ? ctx.registry.get<Interactable>(focus) : nullptr;
-        ctx.hud->setPrompt(it ? "E: " + it->prompt : "");
+        ctx.hud->setPrompt(it && !conversationActive(ctx) ? "E: " + it->prompt : "");
     }
     ctx.hud->setPanel(std::move(panel));
 }

@@ -95,6 +95,7 @@ std::string displayName(const GameContext& ctx, Entity e, const std::string& spe
 bool hasBubble(const GameContext& ctx, const Conversation& c) { return c.speaker && ctx.registry.alive(c.speaker); }
 
 void speak(GameContext& ctx, Conversation& c, const std::vector<std::string>& lines) {
+    c.lastLine = lines.back();
     if (hasBubble(ctx, c)) {
         SayOptions o;
         o.log = true;
@@ -119,7 +120,17 @@ void skipLine(GameContext& ctx, Conversation& c) {
 }
 
 void silence(GameContext& ctx, const Conversation& c) {
-    if (c.speaking && hasBubble(ctx, c)) stopSpeaking(ctx, c.speaker);
+    if ((c.speaking || !c.choices.empty()) && hasBubble(ctx, c)) stopSpeaking(ctx, c.speaker);
+}
+
+// While the player chooses, the question stays up (fully typed, not advancing).
+void holdQuestion(GameContext& ctx, const Conversation& c) {
+    if (c.lastLine.empty() || !hasBubble(ctx, c)) return;
+    SayOptions o;
+    o.autoAdvance = false;
+    if (c.speaker != ctx.playerEntity) o.name = c.speakerName;
+    say(ctx, c.speaker, {c.lastLine}, o);
+    if (Speech* s = ctx.registry.get<Speech>(c.speaker)) s->typed = static_cast<float>(s->line.size());
 }
 
 // --- running
@@ -195,7 +206,10 @@ bool step(GameContext& ctx, Entity self, Conversation& c) {
         for (std::size_t k = 0; k < node.choices.size(); ++k) {
             if (conditionsMet(node.choices[k].conditions, ctx.flags, c.local)) c.choices.push_back(static_cast<int>(k));
         }
-        if (!c.choices.empty()) return true;
+        if (!c.choices.empty()) {
+            holdQuestion(ctx, c);
+            return true;
+        }
         if (!goTo(ctx, self, c, node.next, c.node)) return false;
     }
     dangine::log::warn("conversation {}: no line in 256 steps (a goto loop?)", c.def.id);
@@ -397,7 +411,9 @@ bool pickChoice(GameContext& ctx, int index) {
     const ConvoNode& node = c->def.nodes[static_cast<std::size_t>(c->node)];
     const ConvoChoice choice = node.choices[static_cast<std::size_t>(c->choices[static_cast<std::size_t>(index)])];
     const int from = c->node;
+    silence(ctx, *c); // the held question
     c->choices.clear();
+    c->lastLine.clear();
     if (ctx.hud) ctx.hud->message("> " + choice.text);
     for (const std::string& e : choice.effects) applyEffect(ctx, self, *c, e);
     if (!goTo(ctx, self, *c, choice.next, from) || !step(ctx, self, *c)) finish(ctx, self);

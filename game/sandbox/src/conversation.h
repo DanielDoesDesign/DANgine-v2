@@ -98,6 +98,7 @@ struct Conversation {
     std::vector<std::string> pending;    // its lines, until they are handed to the speaker
     dangine::Entity speaker = dangine::kNoEntity; // who says the node's lines
     std::string speakerName;
+    std::string lastLine;                // the node's last line: held up while the player chooses
     bool speaking = false;               // the node's lines are on show (waiting for them to finish)
     std::vector<int> choices;            // choices on show (indices into the node's), empty if none
     int highlight = 0;                   // the choice E picks (index into `choices`)
