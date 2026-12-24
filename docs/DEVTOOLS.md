@@ -12,7 +12,7 @@ F2 takes control back.
 | `console_exec`, `cvar_get`, `cvar_set` | console commands and settings |
 | `engine_pause`, `engine_step` | freeze the game; advance exact fixed 1/60 s updates |
 | `input_inject` | hold keys (SDL names: `W`, `Space`, `Left Shift`) / mouse delta for N game updates; free cursor: `pointer` [x, y] (UI pixels), `buttons` (`left`/`right`/`middle`, `[]` releases), `wheel` (see below) |
-| `capture_frame` | the low-res frame as a PNG |
+| `capture_frame` | the low-res frame as a PNG; `window: true`: the whole window as presented (ImGui, editor studio), answered after the next frame |
 | `ui_text` | text on screen last frame (HUD, log) with positions; cheaper than a capture |
 | `watch_get` | live values published by the game (`dangine::watch`) |
 | `run_script` | run a scenario (inline `steps` or `file`) and get pass/fail, log, recordings |
@@ -29,6 +29,17 @@ for `frames` game updates (then the real mouse returns); a left press that was n
 {"tool": "input_inject", "args": {"pointer": [90, 40], "buttons": ["left"], "frames": 100000}}
 {"step": 5}
 {"tool": "input_inject", "args": {"pointer": [90, 40], "buttons": [], "frames": 2}}
+```
+
+**ImGui windows (the editor studio).** With `"window": true`, `pointer` (window pixels, origin
+top-left), `buttons` and `wheel` go to ImGui instead. They behave like a real mouse: they stay as
+set until the next call (`buttons: []` releases), since a hidden window runs unthrottled and frame
+counts mean little. Click and drag a gem in the studio's Top view, then look:
+```json
+{"tool": "input_inject", "args": {"window": true, "pointer": [355, 189], "buttons": ["left"]}}
+{"tool": "input_inject", "args": {"window": true, "pointer": [407, 189]}}
+{"tool": "input_inject", "args": {"window": true, "buttons": []}}
+{"tool": "capture_frame", "args": {"window": true}}
 ```
 
 Games add their own tools with `dangine::addTool` (see `engine/include/dangine/devtools.h`).

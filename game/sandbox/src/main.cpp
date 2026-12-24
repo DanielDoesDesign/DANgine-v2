@@ -134,6 +134,7 @@ public:
             return ctx_.terrain ? static_cast<double>(ctx_.terrain->heightAt(p.x, p.z)) : 0.0;
         }, "terrain height under the player (m; 0 underground)");
         registerCommands();
+        editor_.setThumbnails(&thumbs_);
         // Player settings, and the title menu (not for test runs: they drive the game directly).
         scripted_ = cvars().find("script_active") && cvars().find("script_active")->asBool();
         if (!scripted_) loadSettings(kSettingsFile);
@@ -252,6 +253,7 @@ public:
         r.clear({view.clearColor, 1.0f});
         r.setLightLevels(std::max(lightBands_->asInt(), 0));
         drawWorld(r, player_.camera()); // in the editor too: its 3D view is this frame
+        if (editor_.active()) thumbs_.update(ctx_, r); // the Place palette (a few per frame, then nothing)
         if (!menu_.isOpen() && !editor_.active()) drawViewModel(ctx_, r, time_);
         if (menu_.isOpen()) {
             menu_.draw(r, time_);

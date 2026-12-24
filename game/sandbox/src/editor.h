@@ -17,7 +17,9 @@
 // tool window. In the 3D view the right button held looks around (WASD flies), left uses the
 // tool where the cursor points, and the arrows on the selection drag it along X or Z.
 #include "cad_geometry.h"
+#include "entity_props.h"
 #include "game_context.h"
+#include "level_files.h"
 #include "vector_canvas.h"
 
 #include <dangine/dangine.h>
@@ -54,6 +56,7 @@ public:
     // The level design tool (dangine-editor): menu bar, tool, outliner and property panels around
     // the views. Off: the in-game edit mode, one small window.
     void setStudio(bool on) { studio_ = on; }
+    void setThumbnails(const class Thumbnails* thumbs) { thumbs_ = thumbs; } // the Place palette's pictures
     dangine::ScreenRect sceneArea() const; // where the 3D view goes (empty: the whole window)
     bool showsFrame() const { return active_ && studio_; } // the frame is shown in the 3D window, not blitted
     // Requests from the menus, taken by the game: open a level, play from the camera.
@@ -129,6 +132,7 @@ private:
     void selectionUi();
     void outlinerUi();
     void saveAsPopup();
+    static bool writeLevel(const std::string& name, const nlohmann::ordered_json& doc); // both asset trees
     std::string hoverText() const;
     void act(const glm::vec3& origin, const glm::vec3& dir); // the tool, along a ray
     void actAt(glm::vec3 point);                           // the tool, at a point of the Top view
@@ -169,6 +173,11 @@ private:
     char prefabFilter_[32] = {};
     char outlinerFilter_[32] = {};
     bool openSaveAs_ = false;
+    bool openDialog_ = false, newDialog_ = false;
+    NewLevelOptions newOptions_;
+    RecentLevels recent_;
+    EditContext props_; // the Properties panel's suggestions (filled on first use)
+    const Thumbnails* thumbs_ = nullptr;
     bool playRequested_ = false;
     std::string openLevel_;
     bool blockSel_ = false;     // selected_ is an index into "blocks", not "entities"

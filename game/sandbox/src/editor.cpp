@@ -1,5 +1,7 @@
 #include "editor.h"
 
+#include "thumbnails.h"
+
 #include "blocks.h"
 #include "components.h"
 #include "hud.h"
@@ -133,6 +135,7 @@ bool Editor::begin(std::string& why) {
     }
     for (OrthoView& v : views_) v.touched = false, v.fitSize = glm::vec2(0.0f); // fit the new level
     ++reloads_;
+    if (validName(ctx_.level)) recent_.add(ctx_.level);
     active_ = true;
     wasNoclip_ = ctx_.player->noclip();
     ctx_.player->setNoclip(true);
@@ -409,6 +412,19 @@ void Editor::redo() {
     rebuildIn_ = 0.0f;
 }
 
+bool Editor::writeLevel(const std::string& name, const json& doc) {
+    std::string text;
+    pretty(doc, text, 0);
+    text += "\n";
+    bool ok = true;
+    for (const std::string dir : {std::string("assets/maps/"), std::string(SANDBOX_SOURCE_ASSETS) + "/maps/"}) {
+        std::ofstream f(dir + name + ".json", std::ios::binary);
+        f << text;
+        ok = ok && f.good();
+    }
+    return ok;
+}
+
 bool Editor::save(const std::string& name, std::string& message) {
     const std::string target = name.empty() ? savedAs_ : name;
     if (!validName(target)) {
@@ -419,16 +435,7 @@ bool Editor::save(const std::string& name, std::string& message) {
     flush();
     json doc = doc_;
     doc.erase("_level");
-    std::string text;
-    pretty(doc, text, 0);
-    text += "\n";
-    bool ok = true;
-    for (const std::string dir : {std::string("assets/maps/"), std::string(SANDBOX_SOURCE_ASSETS) + "/maps/"}) {
-        std::ofstream f(dir + target + ".json", std::ios::binary);
-        f << text;
-        ok = ok && f.good();
-    }
-    if (!ok) {
+    if (!writeLevel(target, doc)) {
         message = "Could not write " + target + ".json";
         return false;
     }
@@ -532,6 +539,7 @@ void Editor::update(const dangine::Input& in, float dt) {
         if (in.pressed(Key::Z)) undo();
         if (in.pressed(Key::Y)) redo();
         if (in.pressed(Key::D)) duplicate();
+        if (in.pressed(Key::O) && studio_) openDialog_ = true;
         if (in.pressed(Key::S)) {
             if (savedAs_.empty()) openSaveAs_ = true; // a generated level needs a name first
             else save("", status_);
@@ -931,8 +939,13 @@ void Editor::studioUi() {
             }
             if (ImGui::MenuItem("Save as...")) openSaveAs_ = true;
             ImGui::Separator();
-            for (const char* level : {"test_room", "crypt_depths", "barrow_kings", "blackpine_hollow", "drowned_temple", "vaelmoor_spire", "overworld"}) {
-                if (ImGui::MenuItem((std::string("Open ") + level).c_str())) openLevel_ = level;
+            if (ImGui::MenuItem("New level...")) newDialog_ = true;
+            if (ImGui::MenuItem("Open level...", "Ctrl+O")) openDialog_ = true;
+            if (ImGui::BeginMenu("Recent", !recent_.names().empty())) {
+                for (const std::string& level : recent_.names()) {
+                    if (ImGui::MenuItem(level.c_str(), nullptr, level == ctx_.level)) openLevel_ = level;
+                }
+                ImGui::EndMenu();
             }
             ImGui::Separator();
             if (ImGui::MenuItem("Quit")) dangine::console().exec("quit");
@@ -1026,6 +1039,12 @@ void Editor::studioUi() {
     ImGui::End();
     ImGui::PopStyleVar();
     saveAsPopup();
+    std::string name;
+    if (openDialog_ && openLevelDialog(openDialog_, name)) openLevel_ = name;
+    if (newDialog_ && newLevelDialog(newDialog_, newOptions_, name)) {
+        if (writeLevel(name, newLevelTemplate(newOptions_))) openLevel_ = name;
+        else status_ = "Could not write " + name + ".json";
+    }
 }
 std::string Editor::hoverText() const {
     const dangine::Camera& cam = ctx_.player->camera();
@@ -1051,7 +1070,10 @@ void Editor::toolsUi() {
     }
     if (tool_ == Tool::Place) {
         ImGui::InputTextWithHint("##filter", "filter prefabs", prefabFilter_, sizeof(prefabFilter_));
-        if (ImGui::BeginListBox("##prefabs", ImVec2(-1, 220))) {
+        if (thumbs_) {
+            if (ImGui::BeginChild("##palette", ImVec2(-1, 320))) prefabPalette(*thumbs_, prefab_, prefabFilter_, 56.0f);
+            ImGui::EndChild();
+        } else if (ImGui::BeginListBox("##prefabs", ImVec2(-1, 220))) {
             const auto& names = prefabNames();
             for (int i = 0; i < static_cast<int>(names.size()); ++i) {
                 const std::string n(names[static_cast<std::size_t>(i)]);
@@ -1104,10 +1126,14 @@ void Editor::selectionUi() {
         float yaw = e->value("yaw", 0.0f);
         const float yawBefore = yaw;
         if (ImGui::DragFloat("Yaw", &yaw, 1.0f, -360.0f, 360.0f, "%.0f")) rotate(yaw - yawBefore);
-        for (auto it = e->begin(); it != e->end(); ++it) { // the entry's other settings, read-only
-            if (it.key() == "type" || it.key() == "pos" || it.key() == "yaw" || it.key() == "tile") continue;
-            ImGui::TextDisabled("%s: %s", it.key().c_str(), it->dump().c_str());
+        ImGui::Separator();
+        if (props_.levels.empty()) { // suggestions for the parameter widgets, read once
+            props_.mapsDir = levelsDir();
+            props_.levels = levelNames(props_.mapsDir);
+            props_.flags = listFlags(props_.mapsDir);
+            props_.onBeforeChange = [this] { edit(); };
         }
+        if (editEntityProperties(*e, props_)) changed();
     } else {
         ImGui::TextDisabled("Nothing selected");
         return;
