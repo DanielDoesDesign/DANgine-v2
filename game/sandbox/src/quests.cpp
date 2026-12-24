@@ -1,5 +1,6 @@
 #include "quests.h"
 
+#include "dialogue.h"
 #include "hud.h"
 #include "progression.h"
 #include "town.h"
@@ -25,8 +26,9 @@ std::vector<std::string> lines(const json& j, const char* key) {
 
 bool has(const GameContext& ctx, const std::string& flag) { return flag.empty() || ctx.flags.contains(flag); }
 
-void say(GameContext& ctx, const std::string& speaker, const std::vector<std::string>& text) {
-    for (const std::string& l : text) ctx.hud->message(std::format("{}: {}", speaker, l));
+// In a speech bubble over the NPC (dialogue.h); each line also goes to the HUD log as it starts.
+void say(GameContext& ctx, dangine::Entity npc, const std::string& speaker, const std::vector<std::string>& text) {
+    ::say(ctx, npc, text, {.name = speaker, .log = true});
 }
 
 } // namespace
@@ -76,16 +78,16 @@ std::string talkTo(GameContext& ctx, const QuestBook& book, dangine::Entity npcE
         if (ctx.flags.contains(done)) continue;
         if (!ctx.flags.contains(accepted)) {
             ctx.flags.insert(accepted);
-            say(ctx, npc->name, q.offer);
+            say(ctx, npcEntity, npc->name, q.offer);
             ctx.hud->banner(q.title, "New quest");
             return "offered " + q.id;
         }
         if (!has(ctx, q.goal)) {
-            say(ctx, npc->name, q.progress.empty() ? std::vector<std::string>{"Well? Go on."} : q.progress);
+            say(ctx, npcEntity, npc->name, q.progress.empty() ? std::vector<std::string>{"Well? Go on."} : q.progress);
             return "progress " + q.id;
         }
         ctx.flags.insert(done);
-        say(ctx, npc->name, q.done);
+        say(ctx, npcEntity, npc->name, q.done);
         ctx.hud->banner(q.title, "Quest complete");
         if (Inventory* inv = ctx.registry.get<Inventory>(ctx.playerEntity); inv && q.gems > 0) {
             inv->gems += q.gems;
@@ -99,7 +101,7 @@ std::string talkTo(GameContext& ctx, const QuestBook& book, dangine::Entity npcE
     }
     for (const std::string& l : book.idle) {
         if (l.starts_with(npc->id + "|")) {
-            say(ctx, npc->name, {l.substr(npc->id.size() + 1)});
+            say(ctx, npcEntity, npc->name, {l.substr(npc->id.size() + 1)});
             break;
         }
     }
