@@ -1,0 +1,777 @@
+// The "Data tables" window (editor_tables.h): the game's CSV tables as spreadsheets.
+//
+// The window edits the game's own DataTables (game_data.h) in place: every reader rebuilds from
+// gameDataVersion(), so a change shows in the running game the next frame. Each table keeps a
+// copy of itself as last loaded or saved; a cell that differs from it is highlighted and the table
+// is dirty until saved or reverted. Undo keeps whole-table snapshots (the tables are small).
+//
+// pollGameData() reloads a table whose file changes on disk. When that happens under unsaved
+// edits, sync() puts the edits back and raises the "changed on disk" notice (Reload / Keep mine).
+#include "editor_tables.h"
+
+#include "game_data.h"
+
+#include <dangine/console.h>
+#include <dangine/data_table.h>
+#include <dangine/devtools.h>
+
+#include <imgui.h>
+#include <imgui_stdlib.h>
+
+#include <algorithm>
+#include <cctype>
+#include <charconv>
+#include <cmath>
+#include <format>
+#include <fstream>
+#include <map>
+#include <sstream>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+namespace {
+
+enum class Kind { Text, Int, Float, Bool };
+
+// How a column is shown and edited, worked out from its cells.
+struct Column {
+    Kind kind = Kind::Text;
+    int decimals = 0;    // Float: digits after the point (at least 1)
+    float speed = 1.0f;  // drag speed per pixel
+    std::string format;  // drag format ("%d", "%.2f")
+    std::string yes = "1", no = "0"; // Bool: what to write
+};
+
+struct Sheet {
+    std::string name;            // the game's table name ("weapons")
+    dangine::DataTable saved;    // as last loaded or saved: the highlights and the dirty state
+    std::string savedText;       // saved.serialize()
+    std::unordered_map<std::string, int> savedRows; // id -> row of `saved`
+    std::uint64_t known = ~0ull; // the table version everything here was built for
+    bool dirty = false;
+    std::string mine;            // the edited text while dirty (put back over a reload from disk)
+    bool diskChanged = false;    // the file changed on disk under unsaved edits
+    std::vector<std::string> undo; // snapshots (serialize()) before each edit
+    std::vector<Column> columns;
+    std::vector<int> order;      // rows in display order (sorted)
+    int orderRows = -1;          // the row count `order` was built for
+    bool resort = true;
+    int selected = -1;           // a row index
+    int scrollTo = -1;           // a row to bring into view next frame
+    std::string filter;
+    std::string status;
+    std::string rename;          // the row context menu's id field
+};
+
+struct State {
+    bool open = false;
+    bool focused = false;  // the window had focus last frame
+    std::vector<Sheet> sheets;
+    int current = 0;       // the tab shown
+    int selectTab = -1;    // a tab to bring forward next frame
+    std::map<std::string, std::map<std::string, std::string>> help; // table -> column -> description
+    bool helpLoaded = false;
+};
+
+State& state() {
+    static State s;
+    return s;
+}
+
+std::string lower(std::string_view s) {
+    std::string out(s);
+    for (char& c : out) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return out;
+}
+
+bool parseNumber(std::string_view s, double& v) {
+    while (!s.empty() && s.front() == ' ') s.remove_prefix(1);
+    while (!s.empty() && s.back() == ' ') s.remove_suffix(1);
+    if (!s.empty() && s.front() == '+') s.remove_prefix(1);
+    if (s.empty()) return false;
+    const auto [end, ec] = std::from_chars(s.data(), s.data() + s.size(), v);
+    return ec == std::errc() && end == s.data() + s.size();
+}
+
+std::string readFile(const std::filesystem::path& path, bool& ok) {
+    std::ifstream f(path, std::ios::binary);
+    ok = static_cast<bool>(f);
+    std::stringstream ss;
+    ss << f.rdbuf();
+    return ss.str();
+}
+
+// Column descriptions from assets/data/README.md: under a heading that names a table
+// ("## weapons.csv", "## Weapons"), a table row "| `damage` | text |" or a list item
+// "- `damage`: text" describes one column.
+void loadHelp(State& st) {
+    st.helpLoaded = true;
+    bool ok = false;
+    const std::string text = readFile(gameDataDir() / "README.md", ok);
+    if (!ok) return;
+    std::string table;
+    std::istringstream in(text);
+    for (std::string line; std::getline(in, line);) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.starts_with("#")) {
+            table.clear();
+            const std::string l = lower(line);
+            for (const std::string& name : gameTableNames()) {
+                if (l.find(name) != std::string::npos) table = name;
+            }
+            continue;
+        }
+        if (table.empty()) continue;
+        const std::size_t a = line.find('`');
+        const std::size_t b = a == std::string::npos ? a : line.find('`', a + 1);
+        if (b == std::string::npos) continue;
+        const std::string_view head = std::string_view(line).substr(0, a);
+        if (head.find_first_not_of(" |-*") != std::string_view::npos) continue; // the name starts the row
+        std::string rest = line.substr(b + 1);
+        const std::size_t start = rest.find_first_not_of(" |:-");
+        if (start == std::string::npos) continue;
+        rest = rest.substr(start);
+        while (!rest.empty() && (rest.back() == '|' || rest.back() == ' ')) rest.pop_back();
+        for (std::size_t bar; (bar = rest.find(" | ")) != std::string::npos;) rest.replace(bar, 3, ". "); // more cells
+        st.help[table][line.substr(a + 1, b - a - 1)] = rest;
+    }
+}
+
+const std::string& columnHelp(const std::string& table, const std::string& column) {
+    static const std::string none;
+    State& st = state();
+    if (!st.helpLoaded) loadHelp(st);
+    const auto t = st.help.find(table);
+    if (t == st.help.end()) return none;
+    const auto c = t->second.find(column);
+    return c == t->second.end() ? none : c->second;
+}
+
+dangine::DataTable* tableOf(const Sheet& s) { return gameTable(s.name); }
+
+// Kinds, formats and drag speeds from the cells (column 0, the id, is text).
+void buildColumns(Sheet& s) {
+    const dangine::DataTable& t = *tableOf(s);
+    s.columns.assign(static_cast<std::size_t>(t.columnCount()), Column{});
+    for (int c = 1; c < t.columnCount(); ++c) {
+        Column& col = s.columns[static_cast<std::size_t>(c)];
+        bool words = true, numbers = true, bits = true;
+        int filled = 0, decimals = 0;
+        double maxAbs = 0.0;
+        std::string firstWord;
+        for (int r = 0; r < t.rowCount(); ++r) {
+            const std::string& v = t.cell(r, c);
+            if (v.empty()) continue;
+            ++filled;
+            const std::string l = lower(v);
+            if (l == "true" || l == "false" || l == "yes" || l == "no") {
+                if (firstWord.empty()) firstWord = l;
+            } else {
+                words = false;
+            }
+            if (l != "0" && l != "1") bits = false;
+            double d = 0.0;
+            if (parseNumber(v, d)) {
+                maxAbs = std::max(maxAbs, std::abs(d));
+                if (const std::size_t dot = v.find('.'); dot != std::string::npos)
+                    decimals = std::max(decimals, static_cast<int>(v.size() - dot - 1));
+            } else {
+                numbers = false;
+            }
+        }
+        // A 0 / 1 column whose description reads like a switch is a checkbox too.
+        const std::string help = lower(columnHelp(s.name, t.columnName(c)));
+        const bool switchy = help.find("1 =") != std::string::npos || help.find("0/1") != std::string::npos ||
+                             help.find("1/0") != std::string::npos || help.find("yes/no") != std::string::npos ||
+                             help.find("true/false") != std::string::npos;
+        if (filled == 0) {
+            col.kind = Kind::Text;
+        } else if (words) {
+            col.kind = Kind::Bool;
+            if (firstWord == "true" || firstWord == "false") col.yes = "true", col.no = "false";
+            else col.yes = "yes", col.no = "no";
+        } else if (bits && switchy) {
+            col.kind = Kind::Bool;
+        } else if (numbers && decimals == 0) {
+            col.kind = Kind::Int;
+            col.speed = static_cast<float>(std::max(0.05, maxAbs / 200.0));
+            col.format = "%d";
+        } else if (numbers) {
+            col.kind = Kind::Float;
+            col.decimals = std::clamp(decimals, 1, 4);
+            col.speed = static_cast<float>(std::max(std::pow(10.0, -col.decimals), maxAbs / 300.0));
+            col.format = std::format("%.{}f", col.decimals);
+        }
+    }
+}
+
+void setSaved(Sheet& s, const std::string& text) {
+    std::string error;
+    s.saved.parse(text, error);
+    s.savedText = s.saved.serialize();
+    s.savedRows.clear();
+    for (int r = s.saved.rowCount() - 1; r >= 0; --r) s.savedRows[s.saved.id(r)] = r; // the first of a repeated id
+}
+
+// The table matches its file again (loaded, reloaded or saved by the window).
+void resetSaved(Sheet& s) {
+    dangine::DataTable* t = tableOf(s);
+    if (!t) return;
+    setSaved(s, t->serialize());
+    s.dirty = false;
+    s.mine.clear();
+    s.diskChanged = false;
+    s.known = t->version();
+    s.resort = true;
+    buildColumns(s);
+}
+
+// Catches changes made elsewhere: a reload from disk (pollGameData, data_reload) or a console
+// `data_set`. Called before the window or a command looks at the table.
+void sync(Sheet& s) {
+    dangine::DataTable* t = tableOf(s);
+    if (!t || t->version() == s.known) return;
+    std::string text = t->serialize();
+    bool fromDisk = false;
+    if (text != s.savedText && text != s.mine) {
+        bool ok = false;
+        const std::string disk = readFile(gameTablePath(s.name), ok);
+        dangine::DataTable file;
+        std::string error;
+        fromDisk = ok && file.parse(disk, error) && file.serialize() == text;
+    }
+    if (fromDisk) {
+        setSaved(s, text);
+        if (s.dirty && !s.mine.empty()) { // under unsaved edits: keep them, and say so
+            std::string error;
+            t->parse(s.mine, error);
+            text = s.mine;
+            s.diskChanged = true;
+            s.status = s.name + ".csv changed on disk";
+        } else {
+            s.status = "Reloaded " + s.name + ".csv (changed on disk)";
+        }
+    }
+    s.dirty = text != s.savedText;
+    s.mine = s.dirty ? text : std::string();
+    if (!s.dirty) s.diskChanged = false;
+    s.known = t->version();
+    s.resort = true;
+    buildColumns(s);
+}
+
+std::vector<Sheet>& sheets() {
+    State& st = state();
+    if (st.sheets.empty()) {
+        for (const std::string& name : gameTableNames()) {
+            if (!gameTable(name)) continue;
+            Sheet& s = st.sheets.emplace_back();
+            s.name = name;
+            resetSaved(s);
+        }
+    }
+    for (Sheet& s : st.sheets) sync(s);
+    return st.sheets;
+}
+
+Sheet* findSheet(std::string_view name) {
+    for (Sheet& s : sheets()) {
+        if (s.name == name) return &s;
+    }
+    return nullptr;
+}
+
+// ---- Edits: the window and the console both come through here ----
+
+void record(Sheet& s) {
+    s.undo.push_back(tableOf(s)->serialize());
+    if (s.undo.size() > 200) s.undo.erase(s.undo.begin());
+}
+
+// After an edit by the window: the dirty state, and the text to keep over a reload.
+void edited(Sheet& s, bool structure = false) {
+    dangine::DataTable* t = tableOf(s);
+    const std::string text = t->serialize();
+    s.dirty = text != s.savedText;
+    s.mine = s.dirty ? text : std::string();
+    if (!s.dirty) s.diskChanged = false;
+    s.known = t->version();
+    if (structure) {
+        s.resort = true;
+        buildColumns(s);
+    }
+}
+
+void setCell(Sheet& s, int row, int column, const std::string& value, bool recordUndo = true) {
+    dangine::DataTable* t = tableOf(s);
+    if (t->cell(row, column) == value) return;
+    if (recordUndo) record(s);
+    t->setCell(row, column, value);
+    edited(s, column == 0);
+}
+
+std::string uniqueId(const dangine::DataTable& t, const std::string& base) {
+    if (t.findRow(base) < 0) return base;
+    for (int n = 2;; ++n) {
+        const std::string id = base + "_" + std::to_string(n);
+        if (t.findRow(id) < 0) return id;
+    }
+}
+
+int addRow(Sheet& s, const std::string& id) {
+    dangine::DataTable* t = tableOf(s);
+    record(s);
+    const int row = t->addRow(uniqueId(*t, id.empty() ? "new" : id));
+    edited(s, true);
+    s.selected = s.scrollTo = row;
+    return row;
+}
+
+int duplicateRow(Sheet& s, int row, const std::string& newId = {}) {
+    dangine::DataTable* t = tableOf(s);
+    if (row < 0 || row >= t->rowCount()) return -1;
+    record(s);
+    const int copy = t->duplicateRow(row, uniqueId(*t, newId.empty() ? t->id(row) + "_copy" : newId));
+    edited(s, true);
+    s.selected = s.scrollTo = copy;
+    return copy;
+}
+
+bool deleteRow(Sheet& s, int row) {
+    dangine::DataTable* t = tableOf(s);
+    if (row < 0 || row >= t->rowCount()) return false;
+    record(s);
+    t->removeRow(row);
+    edited(s, true);
+    s.selected = std::min(row, t->rowCount() - 1);
+    return true;
+}
+
+bool undo(Sheet& s) {
+    if (s.undo.empty()) return false;
+    std::string error;
+    tableOf(s)->parse(s.undo.back(), error);
+    s.undo.pop_back();
+    edited(s, true);
+    s.status = "Undone";
+    return true;
+}
+
+bool save(Sheet& s) {
+    std::string message;
+    const bool ok = saveGameTable(s.name, message);
+    if (ok) resetSaved(s);
+    s.status = message;
+    return ok;
+}
+
+bool revert(Sheet& s) {
+    std::string message;
+    const bool ok = reloadGameTable(s.name, message);
+    resetSaved(s);
+    s.undo.clear();
+    s.status = message;
+    return ok;
+}
+
+// The cell differs from the file (or its row or column is new).
+bool cellChanged(const Sheet& s, const dangine::DataTable& t, int row, int column) {
+    const auto it = s.savedRows.find(t.id(row));
+    if (it == s.savedRows.end()) return true;
+    const int c = column == 0 ? 0 : s.saved.findColumn(t.columnName(column));
+    return c < 0 || s.saved.cell(it->second, c) != t.cell(row, column);
+}
+
+int changedCells(const Sheet& s) {
+    const dangine::DataTable& t = *gameTable(s.name);
+    int n = 0;
+    for (int r = 0; r < t.rowCount(); ++r) {
+        for (int c = 0; c < t.columnCount(); ++c) n += cellChanged(s, t, r, c) ? 1 : 0;
+    }
+    return n;
+}
+
+// ---- The window ----
+
+void sortRows(Sheet& s, const ImGuiTableSortSpecs* specs) {
+    const dangine::DataTable& t = *tableOf(s);
+    s.order.resize(static_cast<std::size_t>(t.rowCount()));
+    for (int r = 0; r < t.rowCount(); ++r) s.order[static_cast<std::size_t>(r)] = r;
+    s.orderRows = t.rowCount();
+    if (!specs || specs->SpecsCount == 0) return; // file order
+    std::stable_sort(s.order.begin(), s.order.end(), [&](int a, int b) {
+        for (int i = 0; i < specs->SpecsCount; ++i) {
+            const ImGuiTableColumnSortSpecs& spec = specs->Specs[i];
+            const std::string &x = t.cell(a, spec.ColumnIndex), &y = t.cell(b, spec.ColumnIndex);
+            double dx = 0.0, dy = 0.0;
+            int cmp = 0;
+            if (parseNumber(x, dx) && parseNumber(y, dy)) cmp = dx < dy ? -1 : dx > dy ? 1 : 0;
+            else cmp = lower(x).compare(lower(y));
+            if (cmp != 0) return spec.SortDirection == ImGuiSortDirection_Ascending ? cmp < 0 : cmp > 0;
+        }
+        return false;
+    });
+}
+
+bool matches(const dangine::DataTable& t, int row, const std::string& filter) {
+    if (filter.empty()) return true;
+    for (int c = 0; c < t.columnCount(); ++c) {
+        if (lower(t.cell(row, c)).find(filter) != std::string::npos) return true;
+    }
+    return false;
+}
+
+const char* kindName(Kind k) {
+    switch (k) {
+    case Kind::Int: return "whole number";
+    case Kind::Float: return "number";
+    case Kind::Bool: return "on / off";
+    default: return "text";
+    }
+}
+
+// One cell's editor. Returns nothing: edits go straight to the table.
+void cellUi(Sheet& s, dangine::DataTable& t, int row, int c) {
+    const Column& col = s.columns[static_cast<std::size_t>(c)];
+    const std::string& text = t.cell(row, c);
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    switch (col.kind) {
+    case Kind::Bool: {
+        const std::string l = lower(text);
+        bool on = l == "1" || l == "true" || l == "yes" || l == "on";
+        if (ImGui::Checkbox("##v", &on)) setCell(s, row, c, on ? col.yes : col.no);
+        break;
+    }
+    case Kind::Int: {
+        double d = 0.0;
+        const bool number = parseNumber(text, d);
+        int v = static_cast<int>(std::lround(d));
+        const bool changed = ImGui::DragInt("##v", &v, col.speed, 0, 0, number || !text.empty() ? "%d" : "");
+        if (ImGui::IsItemActivated()) record(s);
+        if (changed) setCell(s, row, c, std::to_string(v), false);
+        break;
+    }
+    case Kind::Float: {
+        double d = 0.0;
+        const bool number = parseNumber(text, d);
+        float v = static_cast<float>(d);
+        const bool changed = ImGui::DragFloat("##v", &v, col.speed, 0.0f, 0.0f, number || !text.empty() ? col.format.c_str() : "");
+        if (ImGui::IsItemActivated()) record(s);
+        if (changed) setCell(s, row, c, dangine::DataTable::formatFloat(v), false);
+        break;
+    }
+    case Kind::Text: {
+        std::string v = text;
+        const bool changed = ImGui::InputText("##v", &v);
+        if (ImGui::IsItemActivated()) record(s);
+        if (changed) setCell(s, row, c, v, false);
+        break;
+    }
+    }
+    // An undo snapshot that changed nothing (clicked, not edited) is dropped.
+    if (ImGui::IsItemDeactivated() && !s.undo.empty() && s.undo.back() == t.serialize()) s.undo.pop_back();
+}
+
+// The id cell: selects the row; right-click for rename, duplicate, delete.
+void idCellUi(Sheet& s, dangine::DataTable& t, int row) {
+    if (ImGui::Selectable(t.id(row).c_str(), s.selected == row,
+                          ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowOverlap))
+        s.selected = row;
+    if (ImGui::BeginPopupContextItem("##row")) {
+        s.selected = row;
+        if (ImGui::IsWindowAppearing()) s.rename = t.id(row);
+        ImGui::TextDisabled("Row %s", t.id(row).c_str());
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 12.0f);
+        if (ImGui::InputText("Id", &s.rename, ImGuiInputTextFlags_EnterReturnsTrue)) {
+            const int other = t.findRow(s.rename);
+            if (!s.rename.empty() && (other < 0 || other == row)) {
+                setCell(s, row, 0, s.rename);
+                ImGui::CloseCurrentPopup();
+            }
+        }
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Enter renames the row (ids are unique)");
+        if (ImGui::MenuItem("Duplicate", "Ctrl+D")) duplicateRow(s, row);
+        if (ImGui::MenuItem("Delete", "Del")) deleteRow(s, row);
+        ImGui::EndPopup();
+    }
+}
+
+void sheetUi(Sheet& s) {
+    dangine::DataTable& t = *tableOf(s);
+    const float em = ImGui::GetFontSize();
+    const ImGuiIO& io = ImGui::GetIO();
+    const bool focused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
+    const bool typing = ImGui::GetIO().WantTextInput;
+
+    // Toolbar.
+    ImGui::BeginDisabled(!s.dirty);
+    if (ImGui::Button("Save")) save(s);
+    ImGui::SetItemTooltip("Ctrl+S: write %s.csv to the source tree and next to the game", s.name.c_str());
+    ImGui::SameLine();
+    if (ImGui::Button("Revert")) revert(s);
+    ImGui::SetItemTooltip("Read %s.csv again, dropping the edits", s.name.c_str());
+    ImGui::EndDisabled();
+    ImGui::SameLine(0.0f, em);
+    if (ImGui::Button("Add row")) addRow(s, "new");
+    ImGui::SameLine();
+    ImGui::BeginDisabled(s.selected < 0 || s.selected >= t.rowCount());
+    if (ImGui::Button("Duplicate")) duplicateRow(s, s.selected);
+    ImGui::SameLine();
+    if (ImGui::Button("Delete")) deleteRow(s, s.selected);
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    ImGui::BeginDisabled(s.undo.empty());
+    if (ImGui::Button("Undo")) undo(s);
+    ImGui::SetItemTooltip("Ctrl+Z");
+    ImGui::EndDisabled();
+    ImGui::SameLine(0.0f, em);
+    ImGui::SetNextItemWidth(std::max(em * 8.0f, ImGui::GetContentRegionAvail().x));
+    ImGui::InputTextWithHint("##filter", "Filter rows", &s.filter);
+
+    // Keys while the window has focus (not while typing in a cell).
+    if (focused && io.KeyCtrl) {
+        if (ImGui::IsKeyPressed(ImGuiKey_S, false) && s.dirty) save(s);
+        if (!typing && ImGui::IsKeyPressed(ImGuiKey_Z, false)) undo(s);
+        if (!typing && ImGui::IsKeyPressed(ImGuiKey_D, false)) duplicateRow(s, s.selected);
+    }
+    if (focused && !typing && ImGui::IsKeyPressed(ImGuiKey_Delete, false)) deleteRow(s, s.selected);
+
+    if (s.diskChanged) {
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.75f, 0.3f, 1.0f));
+        ImGui::TextWrapped("%s.csv was changed outside the editor. Your unsaved edits are still here.", s.name.c_str());
+        ImGui::PopStyleColor();
+        if (ImGui::Button("Reload from disk")) revert(s);
+        ImGui::SetItemTooltip("Take the file's version (your edits are dropped)");
+        ImGui::SameLine();
+        if (ImGui::Button("Keep mine")) s.diskChanged = false;
+        ImGui::SetItemTooltip("Keep editing; Save overwrites the file");
+    }
+
+    // The grid.
+    const int columns = t.columnCount();
+    if (columns <= 0 || columns > 512) {
+        ImGui::TextDisabled("%s has no columns", s.name.c_str());
+        return;
+    }
+    const float footer = ImGui::GetFrameHeightWithSpacing();
+    const ImGuiTableFlags flags = ImGuiTableFlags_ScrollX | ImGuiTableFlags_ScrollY | ImGuiTableFlags_Resizable |
+                                  ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_BordersOuter |
+                                  ImGuiTableFlags_Sortable | ImGuiTableFlags_SortTristate | ImGuiTableFlags_SizingFixedFit |
+                                  ImGuiTableFlags_Hideable;
+    if (ImGui::BeginTable("##grid", columns, flags, ImVec2(0.0f, -footer))) {
+        ImGui::TableSetupScrollFreeze(1, 1);
+        for (int c = 0; c < columns; ++c) {
+            const std::string& name = t.columnName(c);
+            const float width = std::max(ImGui::CalcTextSize(name.c_str()).x + em * 1.5f, em * (c == 0 ? 8.0f : 5.0f));
+            ImGui::TableSetupColumn(name.c_str(), ImGuiTableColumnFlags_WidthFixed | (c == 0 ? ImGuiTableColumnFlags_NoHide : 0), width);
+        }
+        if (ImGuiTableSortSpecs* specs = ImGui::TableGetSortSpecs(); specs && (specs->SpecsDirty || s.resort || s.orderRows != t.rowCount())) {
+            sortRows(s, specs);
+            specs->SpecsDirty = false;
+            s.resort = false;
+        }
+        // Header row, with each column's description as its tooltip.
+        ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
+        for (int c = 0; c < columns; ++c) {
+            if (!ImGui::TableSetColumnIndex(c)) continue;
+            ImGui::TableHeader(t.columnName(c).c_str());
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort) && ImGui::BeginTooltip()) {
+                ImGui::TextUnformatted(t.columnName(c).c_str());
+                ImGui::SameLine();
+                ImGui::TextDisabled("(%s)", c == 0 ? "row id, unique" : kindName(s.columns[static_cast<std::size_t>(c)].kind));
+                if (const std::string& help = columnHelp(s.name, t.columnName(c)); !help.empty()) {
+                    ImGui::PushTextWrapPos(em * 24.0f);
+                    ImGui::TextUnformatted(help.c_str());
+                    ImGui::PopTextWrapPos();
+                }
+                ImGui::TextDisabled("Click to sort");
+                ImGui::EndTooltip();
+            }
+        }
+
+        std::vector<int> rows;
+        const std::string filter = lower(s.filter);
+        for (const int r : s.order) {
+            if (r < t.rowCount() && matches(t, r, filter)) rows.push_back(r);
+        }
+        const ImU32 changedBg = IM_COL32(150, 105, 20, 110), newBg = IM_COL32(40, 130, 60, 110);
+        ImGuiListClipper clipper;
+        clipper.Begin(static_cast<int>(rows.size()));
+        if (s.scrollTo >= 0) {
+            const auto at = std::find(rows.begin(), rows.end(), s.scrollTo);
+            if (at != rows.end()) clipper.IncludeItemByIndex(static_cast<int>(at - rows.begin()));
+        }
+        while (clipper.Step()) {
+            for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i) {
+                const int r = rows[static_cast<std::size_t>(i)];
+                ImGui::TableNextRow();
+                ImGui::PushID(r);
+                const bool fresh = !s.savedRows.contains(t.id(r));
+                for (int c = 0; c < columns; ++c) {
+                    if (!ImGui::TableSetColumnIndex(c)) continue;
+                    ImGui::PushID(c);
+                    if (cellChanged(s, t, r, c)) ImGui::TableSetBgColor(ImGuiTableBgTarget_CellBg, fresh ? newBg : changedBg);
+                    if (c == 0) {
+                        idCellUi(s, t, r);
+                        if (r == s.scrollTo) {
+                            ImGui::SetScrollHereY();
+                            s.scrollTo = -1;
+                        }
+                    } else {
+                        cellUi(s, t, r, c);
+                    }
+                    ImGui::PopID();
+                    if (r >= t.rowCount()) break; // deleted from its menu
+                }
+                ImGui::PopID();
+                if (r >= t.rowCount()) break;
+            }
+        }
+        ImGui::EndTable();
+    }
+
+    // Footer.
+    const std::string where = gameTablePath(s.name).filename().string();
+    ImGui::TextDisabled("%s   %d rows   %d columns", where.c_str(), t.rowCount(), columns);
+    ImGui::SameLine();
+    if (s.dirty) ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.3f, 1.0f), "  unsaved (%d cells)", changedCells(s));
+    else ImGui::TextDisabled("  saved");
+    if (!s.status.empty()) {
+        ImGui::SameLine();
+        ImGui::TextDisabled("   %s", s.status.c_str());
+    }
+}
+
+std::string listing() {
+    std::string out;
+    for (Sheet& s : sheets()) {
+        const dangine::DataTable& t = *tableOf(s);
+        out += std::format("{:<10} {:>3} rows {:>3} columns  {}{}{}\n", s.name, t.rowCount(), t.columnCount(),
+                           s.dirty ? std::format("unsaved ({} cells)", changedCells(s)) : "saved",
+                           s.diskChanged ? "  changed on disk" : "", s.undo.empty() ? "" : std::format("  undo {}", s.undo.size()));
+    }
+    return out;
+}
+
+} // namespace
+
+void registerDataTablesCommands() {
+    auto& c = dangine::console();
+    c.addCommand("ed_tables", "ed_tables [open|close]: the Data tables window; lists the tables (rows, unsaved edits)",
+                 [](const dangine::Console::Args& a, std::string& out) {
+                     if (a.size() > 1 && a[1] == "open") state().open = true;
+                     if (a.size() > 1 && a[1] == "close") state().open = false;
+                     out += listing();
+                 });
+    const auto sheetArg = [](const dangine::Console::Args& a, std::size_t i, std::string& out) -> Sheet* {
+        Sheet* s = a.size() > i ? findSheet(a[i]) : nullptr;
+        if (!s) {
+            out += "unknown table; one of:";
+            for (const std::string& n : gameTableNames()) out += " " + n;
+            out += "\n";
+        }
+        return s;
+    };
+    c.addCommand("table_set", "table_set <table> <id> <column> <value>: edit a cell as the Data tables window does (live, unsaved)",
+                 [sheetArg](const dangine::Console::Args& a, std::string& out) {
+                     Sheet* s = sheetArg(a, 1, out);
+                     if (!s) return;
+                     if (a.size() < 5) {
+                         out += "table_set <table> <id> <column> <value>\n";
+                         return;
+                     }
+                     dangine::DataTable& t = *tableOf(*s);
+                     const int row = t.findRow(a[2]), column = t.findColumn(a[3]);
+                     if (row < 0 || column < 0) {
+                         out += row < 0 ? "no row " + a[2] + "\n" : "no column " + a[3] + "\n";
+                         return;
+                     }
+                     std::string value = a[4];
+                     for (std::size_t i = 5; i < a.size(); ++i) value += " " + a[i];
+                     setCell(*s, row, column, value);
+                     out += std::format("{} {} {} = {}\n", s->name, t.id(row), a[3], t.cell(row, column));
+                 });
+    c.addCommand("table_row", "table_row add|dup|del <table> <id> [new id]: add, duplicate or delete a row (unsaved)",
+                 [sheetArg](const dangine::Console::Args& a, std::string& out) {
+                     Sheet* s = sheetArg(a, 2, out);
+                     if (!s || a.size() < 4) return;
+                     dangine::DataTable& t = *tableOf(*s);
+                     int row = -1;
+                     if (a[1] == "add") row = addRow(*s, a[3]);
+                     else if (a[1] == "dup") row = duplicateRow(*s, t.findRow(a[3]), a.size() > 4 ? a[4] : std::string());
+                     else if (a[1] == "del") out += deleteRow(*s, t.findRow(a[3])) ? "deleted\n" : "no row " + a[3] + "\n";
+                     if (row >= 0) out += "row " + t.id(row) + "\n";
+                 });
+    c.addCommand("table_save", "table_save <table|all>: write the table(s) (source tree and next to the game)",
+                 [sheetArg](const dangine::Console::Args& a, std::string& out) {
+                     for (Sheet& s : sheets()) {
+                         if (a.size() > 1 && a[1] != "all" && a[1] != s.name) continue;
+                         save(s);
+                         out += s.status + "\n";
+                     }
+                 });
+    c.addCommand("table_revert", "table_revert <table|all>: read the table(s) from disk again, dropping edits",
+                 [](const dangine::Console::Args& a, std::string& out) {
+                     for (Sheet& s : sheets()) {
+                         if (a.size() > 1 && a[1] != "all" && a[1] != s.name) continue;
+                         revert(s);
+                         out += s.status + "\n";
+                     }
+                 });
+    c.addCommand("table_undo", "table_undo <table>: undo the table's last edit in the Data tables window",
+                 [sheetArg](const dangine::Console::Args& a, std::string& out) {
+                     if (Sheet* s = sheetArg(a, 1, out)) out += undo(*s) ? "undone\n" : "nothing to undo\n";
+                 });
+    dangine::watch("ed_tables_open", [] { return state().open ? 1.0 : 0.0; }, "1 while the Data tables window is open");
+    dangine::watch("ed_tables_dirty", [] {
+        double n = 0.0;
+        for (const Sheet& s : sheets()) n += s.dirty ? 1.0 : 0.0;
+        return n;
+    }, "data tables with unsaved edits");
+}
+
+void dataTablesMenuItem() { ImGui::MenuItem("Data tables", nullptr, &state().open); }
+
+void dataTablesButton() {
+    if (ImGui::Button(state().open ? "Close data tables" : "Data tables")) state().open = !state().open;
+}
+
+void dataTablesWindow() {
+    State& st = state();
+    if (!st.open) {
+        st.focused = false;
+        return;
+    }
+    // While the window has focus the keyboard is its own (Ctrl+S saves the table, not the level).
+    if (st.focused) ImGui::SetNextFrameWantCaptureKeyboard(true);
+    const float em = ImGui::GetFontSize();
+    ImGui::SetNextWindowSize(ImVec2(em * 60.0f, em * 26.0f), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_FirstUseEver, ImVec2(0.5f, 0.5f));
+    std::vector<Sheet>& list = sheets();
+    bool anyDirty = false;
+    for (const Sheet& s : list) anyDirty = anyDirty || s.dirty;
+    const ImGuiWindowFlags flags = ImGuiWindowFlags_NoCollapse | (anyDirty ? ImGuiWindowFlags_UnsavedDocument : 0);
+    if (!ImGui::Begin("Data tables###datatables", &st.open, flags)) {
+        st.focused = false;
+        ImGui::End();
+        return;
+    }
+    st.focused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
+    if (list.empty()) ImGui::TextDisabled("No data tables loaded");
+    if (ImGui::BeginTabBar("##tables")) {
+        for (int i = 0; i < static_cast<int>(list.size()); ++i) {
+            Sheet& s = list[static_cast<std::size_t>(i)];
+            ImGuiTabItemFlags tf = s.dirty ? ImGuiTabItemFlags_UnsavedDocument : 0;
+            if (st.selectTab == i) tf |= ImGuiTabItemFlags_SetSelected;
+            if (ImGui::BeginTabItem(s.name.c_str(), nullptr, tf)) {
+                st.current = i;
+                sheetUi(s);
+                ImGui::EndTabItem();
+            }
+        }
+        st.selectTab = -1;
+        ImGui::EndTabBar();
+    }
+    ImGui::End();
+}

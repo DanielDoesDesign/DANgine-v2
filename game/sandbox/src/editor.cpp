@@ -1,5 +1,6 @@
 #include "editor.h"
 #include "editor_math.h"
+#include "editor_tables.h"
 #include "bindings.h"
 
 #include "thumbnails.h"
@@ -1163,6 +1164,7 @@ void Editor::imgui() {
                 }
                 if (changed) applyEditCheats(false), applyEditCheats(true), saveEditorSettings(fromStudio_ ? false : true);
             }
+            dataTablesButton();
             if (!status_.empty()) ImGui::TextWrapped("%s", status_.c_str());
             const std::string fly = dangine::keyName(boundKey(Act::Fly)) + (flying_ ? ": back to body" : ": fly");
             ImGui::TextDisabled("%s   %s", fly.c_str(), fromStudio_ ? "Esc x2: studio   F4: play" : "Esc: cursor   F4: game");
@@ -1211,6 +1213,7 @@ void Editor::studioUi() {
             if (ImGui::MenuItem("3D only", nullptr, !four)) showOrtho_ = false;
             if (ImGui::MenuItem("Frame selection", "F")) frameViews_ = true;
             if (ImGui::MenuItem("Reset layout")) layoutBuilt_ = false;
+            dataTablesMenuItem();
             dangine::CVar* wire = dangine::cvars().find("r_wireframe");
             if (wire && ImGui::MenuItem("Wireframe 3D", nullptr, wire->asBool())) dangine::cvars().set("r_wireframe", wire->asBool() ? "0" : "1");
             if (ImGui::MenuItem("Animations", nullptr, animate())) dangine::cvars().set("ed_animate", animate() ? "0" : "1");
