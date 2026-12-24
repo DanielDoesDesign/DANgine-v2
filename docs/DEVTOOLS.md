@@ -64,3 +64,15 @@ Command line: `sandbox --script file.json --script-exit` (exit code 0 = pass).
 
 **Rule of thumb:** every new gameplay feature gets watches for its state and at least one
 scenario; verify it live over MCP before merging.
+
+## Low-frame-rate reports
+
+While a person plays, the engine watches frame rate in one-second windows. A second slower than
+`perf_min_fps` (default 30; 0 turns it off) is reported once: a `WARN low frame rate` log line
+and a JSON line appended to `perf_reports.jsonl` next to the executable (`build/debug/bin/`).
+A line holds the time, fps, average and worst frame ms, draw calls, triangles, target and window
+size, vsync, and the game's context (`App::perfContext`: level, region, position, yaw, entity
+count, weapon). At most one report per `perf_interval` seconds (60), and none again until the
+frame rate has recovered, so one slump is one line. Not judged: paused, `--script` runs, hidden,
+minimised or unfocused windows, the first 5 s, and whatever the game excludes
+(`App::perfCounts`: the sandbox skips its menus).

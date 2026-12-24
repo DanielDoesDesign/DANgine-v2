@@ -82,6 +82,8 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `mcp_control_timeout` | `30` | seconds without MCP activity before control returns to you (0 = never) |
 | `mcp_enable` | `1` | run the MCP dev server (takes effect on restart) |
 | `mcp_port` | `7777` | MCP dev server port on 127.0.0.1 (takes effect on restart) |
+| `perf_interval` | `60` | seconds between low-frame-rate reports, at least |
+| `perf_min_fps` | `30` | report when a second of play runs slower than this (0 = off) |
 | `r_fit` | `1` | internal width follows the window aspect so the image fills the screen |
 | `r_fullscreen` | `0` | borderless fullscreen on the current display (F11 / Alt+Enter) |
 | `r_height` | `400` | internal render height in lines (textures stay chunky at any value) |

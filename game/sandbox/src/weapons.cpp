@@ -2,12 +2,15 @@
 
 #include "hud.h"
 #include "player.h"
+#include "prefabs.h"
 #include "progression.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <format>
+#include <glm/gtc/matrix_transform.hpp>
+
 #include <numbers>
 
 namespace {
@@ -18,14 +21,14 @@ constexpr float kHurtFlash = 0.25f;
 constexpr float kArrowGravity = 9.81f * 0.3f; // arrows arc, but gently
 constexpr float kArrowHitRadius = 0.55f;
 
-// id, name, sprite, damage, reach, arc, targets, cooldown, knockback, arrowSpeed, price
+// id, name, damage, reach, arc, targets, cooldown, knockback, arrowSpeed, price
 constexpr std::array kWeapons{
-    WeaponDef{"fists", "Fists", "", 12.0f, 1.8f, 0.70f, 1, 0.45f, 4.0f, 0.0f, 0},
-    WeaponDef{"dagger", "Dagger", "assets/textures/dagger.png", 14.0f, 1.7f, 0.75f, 1, 0.25f, 2.0f, 0.0f, 2},
-    WeaponDef{"sword", "Sword", "assets/textures/sword.png", 18.0f, 2.1f, 0.55f, 2, 0.50f, 4.0f, 0.0f, 4},
-    WeaponDef{"axe", "Axe", "assets/textures/axe.png", 26.0f, 2.0f, 0.60f, 3, 0.80f, 5.0f, 0.0f, 5},
-    WeaponDef{"hammer", "Hammer", "assets/textures/hammer.png", 38.0f, 1.9f, 0.70f, 1, 1.15f, 9.0f, 0.0f, 7},
-    WeaponDef{"bow", "Bow", "assets/textures/bow.png", 22.0f, 0.0f, 1.00f, 1, 0.65f, 3.0f, 30.0f, 4},
+    WeaponDef{"fists", "Fists", 12.0f, 1.8f, 0.70f, 1, 0.45f, 4.0f, 0.0f, 0},
+    WeaponDef{"dagger", "Dagger", 14.0f, 1.7f, 0.75f, 1, 0.25f, 2.0f, 0.0f, 2},
+    WeaponDef{"sword", "Sword", 18.0f, 2.1f, 0.55f, 2, 0.50f, 4.0f, 0.0f, 4},
+    WeaponDef{"axe", "Axe", 26.0f, 2.0f, 0.60f, 3, 0.80f, 5.0f, 0.0f, 5},
+    WeaponDef{"hammer", "Hammer", 38.0f, 1.9f, 0.70f, 1, 1.15f, 9.0f, 0.0f, 7},
+    WeaponDef{"bow", "Bow", 22.0f, 0.0f, 1.00f, 1, 0.65f, 3.0f, 30.0f, 4},
 };
 
 Armory* armoryOf(GameContext& ctx) { return ctx.registry.get<Armory>(ctx.playerEntity); }
@@ -39,10 +42,8 @@ void fireArrow(GameContext& ctx, const WeaponDef& w) {
     const glm::vec3 start = cam.position + cam.forward() * 0.4f - glm::vec3(0.0f, 0.15f, 0.0f);
     const Entity e = ctx.registry.create();
     ctx.registry.add<Name>(e, {"arrow"});
-    ctx.registry.add<Transform>(e, {start});
-    ctx.registry.add<SpriteVisual>(e, {.texture = ctx.assets.texture(*ctx.renderer, "assets/textures/arrow.png"),
-                                       .size = {0.45f, 0.45f}, .lift = -0.22f});
-    ctx.registry.add<LitTint>(e, {dangine::sampleGridLight(*ctx.map, ctx.lighting, start)});
+    ctx.registry.add<Transform>(e, {start, glm::degrees(cam.yaw)}); // the model flies tip first along its -z
+    ctx.registry.add<ModelVisual>(e, {ctx.assets.model(*ctx.renderer, blockbenchModelPath("arrow"))});
     ctx.registry.add<Projectile>(e, {.velocity = cam.forward() * w.arrowSpeed, .damage = w.damage * playerDamageScale(ctx),
                                      .knockback = w.knockback, .owner = ctx.playerEntity});
 }
@@ -199,33 +200,44 @@ void projectileSystem(GameContext& ctx, float dt) {
 void drawViewModel(GameContext& ctx, dangine::Renderer& r, double time) {
     const WeaponDef& w = equippedWeapon(ctx);
     const Armory* a = ctx.registry.get<Armory>(ctx.playerEntity);
-    if (w.sprite.empty() || !a || ctx.player->noclip()) return;
-    const dangine::TextureHandle tex = ctx.assets.texture(r, std::string(w.sprite));
-    const glm::vec2 ui = r.uiSize();
-    const float size = std::floor(ui.y * 0.46f); // a 32 px sprite at a whole-ish multiple
+    if (w.id == "fists" || !a || ctx.player->noclip()) return;
+    const ModelAsset* model = ctx.assets.model(r, blockbenchModelPath(w.id));
+    if (!model) return;
+    const bool bow = w.arrowSpeed > 0.0f;
+
+    // Held in camera space (x right, y up, -z ahead), small and close: the same picture as a
+    // full-size weapon at arm's length, but it never pokes through a wall you stand against.
+    const float shrink = bow ? 0.2f : 0.28f;
+    glm::vec3 grip = bow ? glm::vec3(0.07f, -0.07f, -0.2f) : glm::vec3(0.105f, -0.1f, -0.2f);
+    float lean = bow ? -5.0f : -28.0f, tilt = bow ? 18.0f : 18.0f, turn = bow ? -70.0f : -25.0f; // bow: its curve shows
 
     // Walk bob: a figure-of-eight scaled by ground speed.
     const auto& body = ctx.player->body();
     const float speed = body.onGround ? std::min(1.0f, std::hypot(body.velocity.x, body.velocity.z) / 6.0f) : 0.0f;
     const float phase = static_cast<float>(time) * 9.0f;
-    const float bob = ui.y / 200.0f; // sway in screen terms, whatever the UI scale
-    float x = ui.x * 0.60f + std::sin(phase * 0.5f) * 5.0f * bob * speed;
-    float y = ui.y - size * 0.80f + std::abs(std::cos(phase * 0.5f)) * 4.0f * bob * speed;
+    grip.x += std::sin(phase * 0.5f) * 0.006f * speed;
+    grip.y -= std::abs(std::cos(phase * 0.5f)) * 0.005f * speed;
 
-    // Attack: melee chops up-left and back; the bow kicks back toward the player.
+    // Attack: melee chops forward and across; the bow kicks back toward the player.
     const float swingTime = std::min(0.3f, w.cooldown * 0.8f);
     if (a->swing < swingTime) {
         const float k = std::sin(a->swing / swingTime * std::numbers::pi_v<float>);
-        if (w.arrowSpeed > 0.0f) {
-            y += k * size * 0.12f;
-            x += k * size * 0.05f;
+        if (bow) {
+            grip.z += k * 0.03f;
         } else {
-            x -= k * size * 0.45f;
-            y -= k * size * 0.25f;
+            lean -= k * 75.0f;
+            tilt += k * 30.0f;
+            grip += glm::vec3(-0.06f, 0.02f, -0.02f) * k;
         }
     }
+    const glm::mat4 held = glm::scale(
+        glm::rotate(glm::rotate(glm::rotate(glm::translate(glm::mat4(1.0f), grip), glm::radians(tilt), {0, 0, 1}),
+                                glm::radians(lean), {1, 0, 0}),
+                    glm::radians(turn), {0, 1, 0}),
+        glm::vec3(shrink));
+    const glm::mat4 world = glm::inverse(ctx.player->camera().view()) * held;
     // Lit like the world where the player stands, never pitch black.
-    const glm::vec3 light = glm::max(
-        dangine::sampleGridLight(*ctx.map, ctx.lighting, ctx.player->camera().position), glm::vec3(0.35f));
-    r.drawImage(tex, std::floor(x), std::floor(y), size, size, {0.0f, 0.0f, 1.0f, 1.0f}, glm::vec4(glm::min(light, glm::vec3(1.0f)), 1.0f));
+    const glm::vec3 light = glm::clamp(
+        dangine::sampleGridLight(*ctx.map, ctx.lighting, ctx.player->camera().position), glm::vec3(0.35f), glm::vec3(1.0f));
+    for (std::size_t i = 0; i < model->meshes.size(); ++i) r.drawMesh(model->meshes[i], model->textures[i], world, glm::vec4(light, 1.0f));
 }

@@ -4,6 +4,7 @@
 #include "core/input_impl.h"
 #include "devtools/control.h"
 #include "devtools/mcp_server.h"
+#include "devtools/perf_watch.h"
 #include "devtools/script.h"
 #include "devtools/tools.h"
 #include "render/render_util.h"
@@ -22,8 +23,10 @@
 #include <SDL3/SDL_main.h>
 #include <imgui.h>
 #include <imgui_impl_sdl3.h>
+#include <nlohmann/json.hpp>
 
 #include <cstdio>
+#include <fstream>
 #include <format>
 #include <string>
 #include <utility>
@@ -172,6 +175,9 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
     cvars().add("con_font_size", "20", "console text size in pixels");
     cvars().add("script_active", cmdLine.scriptPath.empty() ? "0" : "1",
                 "1 when started with --script (games skip their title menu)", CVAR_READONLY);
+    const CVar* perfMinFps = cvars().add("perf_min_fps", "30", "report when a second of play runs slower than this (0 = off)");
+    const CVar* perfInterval = cvars().add("perf_interval", "60", "seconds between low-frame-rate reports, at least");
+    PerfWatch perfWatch;
     int exitCode = 0;
 
     log::info("DANgine 0.1.0 starting ({})", config.title);
@@ -390,6 +396,28 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
 
         e.realTime += realDt;
         e.stats.push(static_cast<float>(realDt * 1000.0));
+        {
+            // Judge only real play: not paused, not scripted, window shown and in front.
+            const SDL_WindowFlags wf = SDL_GetWindowFlags(e.window);
+            const bool counts = perfMinFps->asFloat() > 0.0f && !e.paused && cmdLine.scriptPath.empty() &&
+                                !(wf & (SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED)) && (wf & SDL_WINDOW_INPUT_FOCUS) &&
+                                app.perfCounts();
+            const PerfWatch::Settings ps{.minFps = perfMinFps->asFloat(), .interval = perfInterval->asFloat()};
+            perfWatch.frame(e.realTime, static_cast<float>(realDt * 1000.0), counts, ps, [&](const PerfWatch::Window& w) {
+                const RenderStats rs = e.renderer->lastFrameStats();
+                int ww = 0, wh = 0;
+                SDL_GetWindowSizeInPixels(e.window, &ww, &wh);
+                const std::string game = app.perfContext();
+                const nlohmann::json line = {
+                    {"time", localTimestamp()}, {"uptime_s", std::round(e.realTime)},
+                    {"fps", std::round(w.fps * 10.0f) / 10.0f}, {"frame_ms_avg", std::round(w.avgMs * 10.0f) / 10.0f},
+                    {"frame_ms_max", std::round(w.maxMs)}, {"frames", w.frames}, {"draw_calls", rs.drawCalls},
+                    {"triangles", rs.triangles}, {"target", std::format("{}x{}", targetW, targetH)},
+                    {"window", std::format("{}x{}", ww, wh)}, {"vsync", cv.vsync->asBool()}, {"game", game}};
+                log::warn("low frame rate ({:.1f} fps, worst frame {:.0f} ms) -> perf_reports.jsonl: {}", w.fps, w.maxMs, game);
+                std::ofstream("perf_reports.jsonl", std::ios::app) << line.dump() << '\n';
+            });
+        }
         ++e.frameIndex;
     }
 

@@ -5,6 +5,7 @@
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_video.h>
 #include <array>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -46,6 +47,10 @@ private:
     bool captured_ = false;
     glm::vec2 pointer_{-1.0f};
     bool clicked_ = false;
+    // Mouse buttons held, from our own down/up events: only presses that begin while captured
+    // count, and capture changes clear them (a release lost across a relative-mode switch must
+    // not leave a button stuck down).
+    std::uint32_t held_ = 0;
 };
 
 InputImpl& inputImpl();

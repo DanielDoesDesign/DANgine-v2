@@ -12,6 +12,7 @@ add_executable(dangine_tests
     test_model.cpp
     test_registry.cpp
     test_bb_models.cpp
+    test_perf_watch.cpp
 )
 target_compile_definitions(dangine_tests PRIVATE DANGINE_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 # Tests may reach into engine internals (src/) for pure-logic units.

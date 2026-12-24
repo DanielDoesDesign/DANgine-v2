@@ -59,12 +59,6 @@ void addModelColliders(GameContext& ctx, Entity e, const ModelAsset& model) {
     ctx.registry.add<Solid>(e, {placedBounds(model.obj, t)});
 }
 
-// Something lying on the ground to walk over and take.
-void addPickup(GameContext& ctx, Entity e, dangine::TextureHandle texture, glm::vec2 size, std::string item, int count = 1) {
-    ctx.registry.add<SpriteVisual>(e, {.texture = texture, .size = size, .lift = 0.25f, .bob = 0.06f, .minLight = 0.6f});
-    ctx.registry.add<Pickup>(e, {std::move(item), 0.8f, count});
-}
-
 // Blockbench props (tools/blockbench/scripts/assets.js, models/bb/<name>.obj): one art style,
 // 16 texels per metre. Returns the model, or nullptr if the file is missing (logged once).
 const ModelAsset* addBbModel(GameContext& ctx, Entity e, std::string_view name) {
@@ -277,11 +271,8 @@ const std::map<std::string_view, Recipe>& recipes() {
     for (std::string_view name : kBbPieces) t[name] = [name](GameContext& ctx, Entity e) { addBbPiece(ctx, e, name); };
     // One pickup per weapon (its id is the prefab name), straight from the weapons table.
     for (const WeaponDef& w : weaponDefs()) {
-        if (w.sprite.empty()) continue;
-        t[w.id] = [&w](GameContext& ctx, Entity e) {
-            addPickup(ctx, e, ctx.assets.texture(*ctx.renderer, std::string(w.sprite)), {0.8f, 0.8f},
-                      "weapon:" + std::string(w.id));
-        };
+        if (w.id == "fists") continue;
+        t[w.id] = [&w](GameContext& ctx, Entity e) { addBbPickup(ctx, e, w.id, "weapon:" + std::string(w.id)); };
     }
     return t;
     }();
@@ -297,6 +288,9 @@ const std::vector<std::string_view>& blockbenchPrefabs() {
         std::vector<std::string_view> n = {"barrel", "gem",   "tree",  "rock",     "quiver",  "potion",
                                            "chest",  "dead_tree", "reeds", "grave", "pillar", "lamppost", "campfire"};
         n.insert(n.end(), std::begin(kBbPieces), std::end(kBbPieces));
+        for (const WeaponDef& w : weaponDefs()) {
+            if (w.id != "fists") n.push_back(w.id);
+        }
         return n;
     }();
     return names;

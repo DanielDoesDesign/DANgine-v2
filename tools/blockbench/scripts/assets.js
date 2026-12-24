@@ -26,6 +26,7 @@ const PAL = {
     rock: [[66, 62, 60], [94, 90, 86], [120, 114, 106], [146, 138, 126]],
     moss: [[44, 66, 36], [62, 88, 46], [84, 110, 56], [110, 132, 66]],
     metal: [[38, 40, 46], [62, 64, 72], [92, 96, 104], [140, 144, 152]],
+    steel: [[84, 90, 102], [130, 136, 148], [176, 182, 192], [226, 230, 238]],
     brass: [[110, 74, 26], [160, 116, 44], [210, 166, 76], [240, 212, 130]],
     leather: [[60, 38, 26], [94, 60, 38], [122, 82, 50], [146, 104, 66]],
     red: [[86, 24, 30], [130, 36, 40], [168, 58, 52], [200, 96, 76]],
@@ -152,6 +153,16 @@ const PAINT = {
     },
     iron(w, h, f, rnd, o) { return PAINT.metal(w, h, f, rnd, { ...o, pal: 'metal' }); },
     brass(w, h, f, rnd, o) { return PAINT.metal(w, h, f, rnd, { ...o, pal: 'brass' }); },
+    // Blades: bright steel with lit edges and a darker fuller down the middle of wide faces.
+    blade(w, h, f, rnd) {
+        const long = h >= w; // the edge runs along the longer side
+        return grid(w, h, (x, y) => {
+            const a = long ? x : y, n = long ? w : h;
+            if (n >= 2 && (a === 0 || a === n - 1)) return ['steel', 3];
+            if (n >= 3 && a === Math.floor(n / 2)) return ['steel', 1];
+            return ['steel', rnd() < 0.1 ? 1 : 2];
+        });
+    },
     leather(w, h, f, rnd) {
         const out = grid(w, h, () => ['leather', noisy(rnd, 1, 1)]);
         if (w >= 4 && h >= 6) for (let y = 1; y < h - 1; y += 2) { out[y][0] = ['leather', 3]; out[y][w - 1] = ['leather', 3]; } // stitching
@@ -543,6 +554,42 @@ const SPECS = [
         b('planks', [-4, 0, -4], [4, 7, 4], { grain: 'v', faces: { up: 'water' } }),
         b('iron', [-4.5, 1, -4.5], [4.5, 2, 4.5]), b('iron', [-4.5, 5, -4.5], [4.5, 6, 4.5]),
         b('iron', [-5, 6, -0.5], [-4, 11, 0.5]), b('iron', [4, 6, -0.5], [5, 11, 0.5]), b('iron', [-5, 11, -0.5], [5, 12, 0.5]),
+    ] },
+    // ---- weapons: the grip is at the origin, blades point up +y (bow string and arrow fletching: +z) ----
+    { name: 'dagger', parts: [
+        b('brass', [-1, -3, -1], [1, -2, 1]), b('leather', [-1, -2, -1], [1, 1, 1]),
+        b('brass', [-2.5, 1, -1], [2.5, 2, 1]),
+        b('blade', [-1, 2, -0.5], [1, 7, 0.5]), b('blade', [-0.5, 7, -0.5], [0.5, 8, 0.5]),
+    ] },
+    { name: 'sword', parts: [
+        b('brass', [-1.5, -5, -1.5], [1.5, -3, 1.5]), b('leather', [-1, -3, -1], [1, 2, 1]),
+        b('brass', [-3.5, 2, -1], [3.5, 3, 1]), b('brass', [-1.5, 1, -1.5], [1.5, 2, 1.5]),
+        b('blade', [-1.5, 3, -0.5], [1.5, 13, 0.5]),
+        b('blade', [-1, 13, -0.5], [1, 14, 0.5]), b('blade', [-0.5, 14, -0.5], [0.5, 15, 0.5]),
+    ] },
+    { name: 'axe', parts: [
+        b('planks', [-1, -6, -1], [1, 12, 1], { grain: 'v' }), b('leather', [-1.5, -6, -1.5], [1.5, -1, 1.5]),
+        b('iron', [-1.5, 8, -1.5], [1.5, 12, 1.5]), b('iron', [-3.5, 9, -1], [-1.5, 11, 1]),
+        b('iron', [1, 7, -0.5], [5, 13, 0.5]), b('blade', [5, 6, -0.5], [6, 14, 0.5]),
+    ] },
+    { name: 'hammer', parts: [
+        b('planks', [-1, -6, -1], [1, 10, 1], { grain: 'v' }), b('leather', [-1.5, -6, -1.5], [1.5, -1, 1.5]),
+        b('brass', [-1.5, 9, -1.5], [1.5, 10, 1.5]),
+        b('iron', [-5, 10, -2.5], [5, 15, 2.5]),
+        b('blade', [-6, 10.5, -2], [-5, 14.5, 2]), b('blade', [5, 10.5, -2], [6, 14.5, 2]),
+    ] },
+    { name: 'bow', parts: [
+        b('darkplanks', [-1, -3, -1], [1, 3, 1]), b('leather', [-1.5, -2, -1.5], [1.5, 1, 1.5]),
+        ...[1, -1].flatMap((sgn) => [[3, 7, -1], [7, 10, 0], [10, 12, 1], [12, 13, 2]].map(([y0, y1, z0]) => {
+            const lo = sgn > 0 ? y0 : -y1, hi = sgn > 0 ? y1 : -y0;
+            return b('planks', [-0.5, lo, z0], [0.5, hi, z0 + 2], { grain: 'v' });
+        })),
+        b('rope', [-0.5, -12, 4], [0.5, 12, 5]),
+    ] },
+    { name: 'arrow', parts: [ // flies tip first along -z, centred on the origin
+        b('planks', [-0.5, -0.5, -5], [0.5, 0.5, 6], { grain: 'h' }),
+        b('iron', [-1, -1, -7], [1, 1, -5]), b('blade', [-0.5, -0.5, -8], [0.5, 0.5, -7]),
+        b('feather', [-0.5, -1.5, 3], [0.5, 1.5, 6]), b('feather', [-1.5, -0.5, 3], [1.5, 0.5, 6]),
     ] },
 ];
 

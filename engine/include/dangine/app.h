@@ -31,6 +31,10 @@ public:
     // A click into the window captures the mouse for looking around, unless this says no
     // (a menu wants the cursor).
     virtual bool wantsMouseCapture() const { return true; }
+    // Where the game is, for low-frame-rate reports (perf_reports.jsonl): level, position,
+    // counts... Return false to skip judging this frame (menus, loading screens).
+    virtual std::string perfContext() const { return {}; }
+    virtual bool perfCounts() const { return true; }
 };
 
 // Runs the engine until quit. Command line:

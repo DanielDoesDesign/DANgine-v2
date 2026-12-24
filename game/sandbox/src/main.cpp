@@ -136,6 +136,13 @@ public:
         return true;
     }
     bool wantsMouseCapture() const override { return !menu_.isOpen(); }
+    bool perfCounts() const override { return levelOk_ && !menu_.isOpen(); } // play, not menus
+    std::string perfContext() const override {
+        const glm::vec3 p = player_.body().position;
+        return std::format("level={} region={} pos=({:.1f},{:.1f},{:.1f}) yaw={:.0f} entities={} weapon={}", ctx_.level,
+                           ctx_.region, p.x, p.y, p.z, glm::degrees(player_.camera().yaw), ctx_.registry.entities().size(),
+                           equippedWeapon(ctx_).id);
+    }
 
     void onUpdate(float dt) override {
         if (!levelOk_) return;

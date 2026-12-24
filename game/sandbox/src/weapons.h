@@ -6,10 +6,11 @@
 #include <span>
 #include <string_view>
 
+// Each weapon but fists has a Blockbench model, models/bb/<id>.obj: the pickup in the world
+// and the held view-model.
 struct WeaponDef {
     std::string_view id;
     std::string_view name;
-    std::string_view sprite; // texture: pickup in the world and the held view-model
     float damage = 10.0f;
     float reach = 1.8f;     // melee: metres from the eye
     float arc = 0.7f;       // melee: cosine of the half-angle of the hit cone

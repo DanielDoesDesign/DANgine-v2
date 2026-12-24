@@ -17,8 +17,11 @@ void InputImpl::handleEvent(const SDL_Event& e) {
         mouseDelta_ += glm::vec2(e.motion.xrel, e.motion.yrel);
     } else if (e.type == SDL_EVENT_MOUSE_WHEEL && captured_) {
         wheel_ += e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -e.wheel.y : e.wheel.y;
-    } else if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && !captured_ && e.button.button == SDL_BUTTON_LEFT) {
-        clicked_ = true;
+    } else if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+        if (captured_) held_ |= SDL_BUTTON_MASK(e.button.button);
+        else if (e.button.button == SDL_BUTTON_LEFT) clicked_ = true;
+    } else if (e.type == SDL_EVENT_MOUSE_BUTTON_UP) {
+        held_ &= ~SDL_BUTTON_MASK(e.button.button);
     } else if (e.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
         setMouseCaptured(false);
     }
@@ -31,8 +34,8 @@ void InputImpl::endEvents(bool keyboardBlocked) {
         const bool real = !keyboardBlocked && static_cast<int>(i) < count && state[i];
         current_[i] = real || injected_[i] > 0;
     }
-    const SDL_MouseButtonFlags buttons = captured_ ? SDL_GetMouseState(nullptr, nullptr) : 0;
-    const auto mouse = [&](Key k, SDL_MouseButtonFlags mask) {
+    const std::uint32_t buttons = captured_ ? held_ : 0;
+    const auto mouse = [&](Key k, std::uint32_t mask) {
         const auto i = static_cast<std::size_t>(k);
         current_[i] = (buttons & mask) != 0 || injected_[i] > 0;
     };
@@ -61,6 +64,7 @@ bool InputImpl::pressed(Key key) const {
 void InputImpl::setMouseCaptured(bool captured) {
     if (window_ && captured != captured_) {
         SDL_SetWindowRelativeMouseMode(window_, captured);
+        held_ = 0;
     }
     captured_ = captured;
 }
