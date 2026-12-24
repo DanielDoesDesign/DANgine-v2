@@ -1,0 +1,13 @@
+{
+  "name": "vertical level: spawn on a raised platform",
+  "steps": [
+    {"exec": "level vertical_test"},
+    {"note": "the 'S' tile is on a platform 1 m up (flat: a box collider); slopes are brushes, solid once the brushes stream lands"},
+    {"exec": "respawn"},
+    {"step": 30},
+    {"expect": "pl_ground", "eq": 1},
+    {"expect": "pl_y", "near": 1.0, "tol": 0.02},
+    {"expect": "pl_x", "near": 13.0, "tol": 0.05},
+    {"expect": "pl_z", "near": 17.0, "tol": 0.05}
+  ]
+}

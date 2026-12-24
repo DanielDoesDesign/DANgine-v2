@@ -203,7 +203,7 @@ bool gridPointOpen(const GridMap& map, const glm::vec3& point, float margin = 0.
 // Walking rules for paths: a step up or down between neighbouring tiles of at most `maxStep`
 // (slopes join without steps) and at least `headroom` between floor and ceiling at the edge.
 struct GridWalkRules {
-    float maxStep = 0.5f;
+    float maxStep = 0.25f; // PlayerMoveSettings::stepHeight
     float headroom = 1.0f;
 };
 // Whether a walker can cross from one cell to its 4-neighbour (shared edge open on both sides,

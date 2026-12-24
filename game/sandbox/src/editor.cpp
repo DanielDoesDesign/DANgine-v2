@@ -631,7 +631,7 @@ std::optional<Editor::Hit> Editor::castRay(const glm::vec3& origin, const glm::v
             continue;
         }
         if (!ctx_.map->isOpen(tile.x, tile.y)) return Hit{p, tile, true};
-        if (p.y <= 0.0f || p.y >= ctx_.map->wallHeight) return Hit{{p.x, 0.0f, p.z}, tile, false};
+        if (!dangine::gridPointOpen(*ctx_.map, p)) return Hit{{p.x, dangine::gridFloorHeight(*ctx_.map, p), p.z}, tile, false};
     }
     return std::nullopt;
 }
