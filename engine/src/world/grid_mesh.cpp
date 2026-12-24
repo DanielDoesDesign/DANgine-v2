@@ -268,7 +268,9 @@ bool gridLineOfSight(const GridMap& map, const glm::vec3& from, const glm::vec3&
     const int steps = static_cast<int>(len / 0.2f);
     for (int i = 1; i < steps; ++i) {
         const glm::vec3 p = from + d * (static_cast<float>(i) / static_cast<float>(steps));
-        if (!gridPointOpen(map, p, 0.02f)) return false;
+        if (hasVerticality(map) ? !gridPointOpen(map, p, 0.02f) : !map.isOpen(gridTileAt(map, p).x, gridTileAt(map, p).y)) {
+            return false;
+        }
     }
     return true;
 }
@@ -289,46 +291,47 @@ GridMapMeshes buildGridMapMeshes(const GridMap& map, const GridLighting& lightin
     const SpanGrid grid(map);
     const float s = map.tileSize;
 
-    for (int r = map.origin.y; r < map.origin.y + map.height(); ++r) {
-        for (int c = map.origin.x; c < map.origin.x + map.width(); ++c) {
+    for (int r = grid.lo.y; r < grid.lo.y + grid.size.y; ++r) {
+        for (int c = grid.lo.x; c < grid.lo.x + grid.size.x; ++c) {
             if (!region.contains(c, r)) continue;
             const glm::vec3 origin(static_cast<float>(c) * s, 0.0f, static_cast<float>(r) * s);
-            const auto corner = [&](int i, float y) { return origin + glm::vec3(kCorner[i].x * s, y, kCorner[i].y * s); };
+            const auto at = [&](glm::vec2 local, float y) { return origin + glm::vec3(local.x * s, y, local.y * s); };
             for (const GridSpan& span : grid.at(c, r)) {
-                // Floor (counter-clockwise from above: corners 0, 3, 2, 1) and ceiling (0, 1, 2, 3).
-                const auto surface = [&](MeshData& m, const float (&h)[4], const int (&order)[4], bool up) {
-                    std::array<glm::vec3, 4> p;
-                    std::array<int, 4> idx;
-                    int count = 0;
-                    for (int i : order) {
-                        if (i == span.cut) continue;
-                        idx[static_cast<std::size_t>(count)] = i;
-                        p[static_cast<std::size_t>(count++)] = corner(i, h[i]);
-                    }
-                    const auto tri = [&](const glm::vec3& a, const glm::vec3& b, const glm::vec3& cc) {
-                        glm::vec3 n = faceNormal(a, b, cc);
-                        if ((n.y > 0.0f) != up) n = -n;
-                        face.triangle(m, a, b, cc, n, planeProjection(n, origin, s));
-                    };
-                    if (count == 3) {
-                        tri(p[0], p[1], p[2]);
-                        return;
-                    }
-                    if (std::abs(h[0] + h[2] - h[1] - h[3]) < kEps) { // planar
+                const GridTile& tile = span.shape;
+                const std::vector<glm::vec2> outline = gridTileOutline(tile); // clockwise from above
+
+                // Floor (counter-clockwise from above: the outline reversed) and ceiling (the outline).
+                const auto surface = [&](MeshData& m, const std::array<float, 4>& h, bool up) {
+                    std::vector<glm::vec2> poly = outline;
+                    if (up) std::reverse(poly.begin() + 1, poly.end()); // keep the first corner first
+                    const bool planar = std::abs(h[0] + h[2] - h[1] - h[3]) < kEps;
+                    const auto point = [&](glm::vec2 l) { return at(l, gridCornerLerp(h, l)); };
+                    if (planar && poly.size() == 4) { // the whole tile: one quad (as the flat builder)
+                        const std::array<glm::vec3, 4> p{point(poly[0]), point(poly[1]), point(poly[2]), point(poly[3])};
                         const glm::vec3 n = faceNormal(p[0], p[1], p[2]);
                         face.quad(m, p, n, planeProjection(n, origin, s));
                         return;
                     }
-                    // Twisted: two triangles split along the 0-2 diagonal (as surfaceAt).
-                    const int d = idx[1] == 0 || idx[1] == 2 ? 1 : 0; // p[d] and p[d + 2] are corners 0 and 2
-                    tri(p[static_cast<std::size_t>(d)], p[static_cast<std::size_t>(d + 1)], p[static_cast<std::size_t>(d + 2)]);
-                    tri(p[static_cast<std::size_t>(d + 2)], p[static_cast<std::size_t>((d + 3) % 4)], p[static_cast<std::size_t>(d)]);
+                    std::vector<std::vector<glm::vec2>> pieces; // planar parts (the NW-SE split when twisted)
+                    if (planar) pieces.push_back(poly);
+                    else pieces = {clipDiagonal(poly, 1.0f), clipDiagonal(poly, -1.0f)};
+                    for (const auto& piece : pieces) {
+                        for (std::size_t i = 1; i + 1 < piece.size(); ++i) { // fan
+                            const glm::vec3 a = point(piece[0]), b = point(piece[i]), cc = point(piece[i + 1]);
+                            if (glm::length(glm::cross(b - a, cc - a)) < 1e-6f) continue;
+                            const glm::vec3 n = faceNormal(a, b, cc);
+                            face.triangle(m, a, b, cc, n, planeProjection(n, origin, s));
+                        }
+                    }
                 };
-                surface(out.floor, span.floor, {0, 3, 2, 1}, true);
-                surface(out.ceiling, span.ceil, {0, 1, 2, 3}, false);
+                surface(out.floor, tile.floor, true);
+                surface(out.ceiling, tile.ceiling, false);
 
-                const auto wall = [&](int left, int right, const glm::vec3& n, const std::vector<WallPiece>& pieces) {
-                    const glm::vec3 a = corner(left, 0.0f), b = corner(right, 0.0f);
+                // A vertical face from local point la (left, seen from inside) to lb, facing n.
+                const auto wall = [&](glm::vec2 la, glm::vec2 lb, const std::vector<WallPiece>& pieces) {
+                    const glm::vec2 d = lb - la;
+                    const glm::vec3 n = glm::normalize(glm::vec3(-d.y, 0.0f, d.x));
+                    const glm::vec3 a = at(la, 0.0f), b = at(lb, 0.0f);
                     const Projection pr = wallProjection(n, a, s, map.wallHeight);
                     for (const WallPiece& w : pieces) {
                         const glm::vec3 p0 = glm::mix(a, b, w.t0), p1 = glm::mix(a, b, w.t1);
@@ -341,23 +344,49 @@ GridMapMeshes buildGridMapMeshes(const GridMap& map, const GridLighting& lightin
                         else face.quad(out.walls, {bl, br, tr, tl}, n, pr);
                     }
                 };
+                // Heights along the segment la..lb of this tile (linear: it lies in one triangle).
+                const auto lines = [&](glm::vec2 la, glm::vec2 lb) {
+                    return std::pair<Line, Line>{{gridCornerLerp(tile.floor, la), gridCornerLerp(tile.floor, lb)},
+                                                 {gridCornerLerp(tile.ceiling, la), gridCornerLerp(tile.ceiling, lb)}};
+                };
                 for (int e : {0, 2, 3, 1}) { // N, S, W, E (the order of the flat builder)
-                    if (!edgeOpen(span, e)) continue;
-                    const int l = e, rr = (e + 1) % 4;
-                    std::vector<std::pair<Line, Line>> open; // the neighbour's spans open on this edge
+                    const glm::vec2 ca = kCorner[e], cb = kCorner[(e + 1) % 4];
                     const glm::ivec2 nb = glm::ivec2(c, r) + kEdgeStep[e];
-                    const int opp = (e + 2) % 4, nl = (e + 3) % 4, nr = (e + 2) % 4; // neighbour corners at our left/right
-                    for (const GridSpan& o : grid.at(nb.x, nb.y)) {
-                        if (!edgeOpen(o, opp)) continue;
-                        open.push_back({{o.floor[nl], o.floor[nr]}, {o.ceil[nl], o.ceil[nr]}});
+                    const int back = (e + 2) % 4; // the neighbour's edge, running the other way
+                    const std::vector<GridSpan>& others = grid.at(nb.x, nb.y);
+                    // Half chamfers open or close half an edge: work in halves where one is involved.
+                    bool halves = tile.chamfer >= 0;
+                    for (const GridSpan& o : others) halves |= o.shape.chamfer >= 0;
+                    const float cuts[3] = {0.0f, halves ? 0.5f : 1.0f, 1.0f};
+                    for (int k = 0; k < (halves ? 2 : 1); ++k) {
+                        const float t0 = cuts[k], t1 = cuts[k + 1], tm = 0.5f * (t0 + t1);
+                        if (!gridTileEdgeOpen(tile, e, tm)) continue;
+                        const glm::vec2 la = glm::mix(ca, cb, t0), lb = glm::mix(ca, cb, t1);
+                        std::vector<std::pair<Line, Line>> open; // the neighbour's spans open here
+                        for (const GridSpan& o : others) {
+                            if (!gridTileEdgeOpen(o.shape, back, 1.0f - tm)) continue;
+                            const glm::vec2 step(kEdgeStep[e]);
+                            const glm::vec2 na = la - step, nbp = lb - step; // the same points in its tile
+                            open.push_back({{gridCornerLerp(o.shape.floor, na), gridCornerLerp(o.shape.floor, nbp)},
+                                            {gridCornerLerp(o.shape.ceiling, na), gridCornerLerp(o.shape.ceiling, nbp)}});
+                        }
+                        const auto [fl, ce] = lines(la, lb);
+                        wall(la, lb, wallPieces(fl, ce, open));
                     }
-                    wall(l, rr, kEdgeNormal[e], wallPieces({span.floor[l], span.floor[rr]}, {span.ceil[l], span.ceil[rr]}, open));
                 }
-                if (span.cut >= 0) { // the chamfer: a diagonal wall facing away from the cut corner
-                    const int l = (span.cut + 3) % 4, rr = (span.cut + 1) % 4;
-                    const glm::vec2 in = glm::normalize(glm::vec2(0.5f) - kCorner[span.cut]);
-                    wall(l, rr, glm::vec3(in.x, 0.0f, in.y),
-                         wallPieces({span.floor[l], span.floor[rr]}, {span.ceil[l], span.ceil[rr]}, {}));
+                // The chamfer: the outline's diagonal side, split where it crosses the NW-SE
+                // diagonal (floor and ceiling bend there when the tile is twisted).
+                for (std::size_t i = 0; i < outline.size(); ++i) {
+                    const glm::vec2 la = outline[i], lb = outline[(i + 1) % outline.size()];
+                    if (std::abs(la.x - lb.x) < kEps || std::abs(la.y - lb.y) < kEps) continue; // a tile edge
+                    const float da = la.x - la.y, db = lb.x - lb.y;
+                    std::vector<glm::vec2> pts{la};
+                    if ((da > kEps && db < -kEps) || (da < -kEps && db > kEps)) pts.push_back(glm::mix(la, lb, da / (da - db)));
+                    pts.push_back(lb);
+                    for (std::size_t k = 0; k + 1 < pts.size(); ++k) {
+                        const auto [fl, ce] = lines(pts[k], pts[k + 1]);
+                        wall(pts[k], pts[k + 1], wallPieces(fl, ce, {}));
+                    }
                 }
             }
         }
