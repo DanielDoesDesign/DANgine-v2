@@ -65,7 +65,7 @@ std::string texturePath(const GameContext& ctx, const Block& b) {
     const bool surface = b.tex == "wall" || b.tex == "floor" || b.tex == "ceiling";
     if (!surface) return b.tex.empty() ? kBlockoutTexture : b.tex;
     if (ctx.terrain || ctx.surfaces.walls.empty()) return kBlockoutTexture; // only grid levels have them
-    const glm::ivec2 tile = glm::max(gridTileAt(*ctx.map, b.pos), glm::ivec2(0));
+    const glm::ivec2 tile = gridTileAt(*ctx.map, b.pos);
     return b.tex == "wall" ? ctx.surfaces.wall(tile) : b.tex == "floor" ? ctx.surfaces.floor(tile) : ctx.surfaces.ceiling(tile);
 }
 

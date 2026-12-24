@@ -129,7 +129,11 @@ public:
         watch("ed_selected", [this] { return static_cast<double>(editor_.selected()); }, "editor: selected entity index (-1 none)");
         watch("ed_entities", [this] { return static_cast<double>(editor_.entityCount()); }, "editor: entities in the level document");
         watch("ed_blocks", [this] { return static_cast<double>(editor_.blockCount()); }, "editor: blockout shapes in the document");
-        watch("ed_dirty", [this] { return editor_.dirty() ? 1.0 : 0.0; }, "editor: unsaved edits");
+        watch("map_w", [this] { return static_cast<double>(ctx_.map->width()); }, "loaded grid: width in tiles");
+        watch("map_h", [this] { return static_cast<double>(ctx_.map->height()); }, "loaded grid: height in tiles");
+        watch("map_origin_c", [this] { return static_cast<double>(ctx_.map->origin.x); }, "loaded grid: world column of its first tile");
+        watch("map_origin_r", [this] { return static_cast<double>(ctx_.map->origin.y); }, "loaded grid: world row of its first tile");
+        watch("ed_dirty",[this] { return editor_.dirty() ? 1.0 : 0.0; }, "editor: unsaved edits");
         watch("sb_outdoors", [this] { return ctx_.terrain ? 1.0 : 0.0; }, "1 in the overworld, 0 underground");
         watch("ed_ground", [this] {
             const glm::vec3 p = ctx_.player->body().position;
@@ -545,7 +549,7 @@ private:
                      });
         c.addCommand("edit",
                      "edit [on|off|tool <name>|select <i>|nudge <dx> <dz>|rotate <deg>|delete|dup|place <prefab> <x> <z> [yaw]|"
-                     "paint wall|floor <col> <row>|sculpt <x> <z> <h>|block <x> <y> <z> [yaw]|selblock <i>|raise <dy>|undo|redo|save [name]|aim]: "
+                     "paint wall|floor <col> <row>|sculpt <x> <z> <h>|block <x> <y> <z> [yaw]|selblock <i>|raise <dy>|grow <n> [n|s|e|w]|bounds|undo|redo|save [name]|aim]: "
                      "the level editor",
                      [this](const Console::Args& a, std::string& out) {
                          const std::string what = a.size() > 1 ? a[1] : "on";
@@ -574,6 +578,7 @@ private:
                          else if (what == "place" && a.size() > 4) editor_.place(a[2], {f(3), f(4)}, f(5));
                          else if (what == "paint" && a.size() > 4) editor_.paint({static_cast<int>(f(3)), static_cast<int>(f(4))}, a[2] == "wall");
                          else if (what == "sculpt") editor_.sculpt({f(2), f(3)}, f(4));
+                         else if (what == "grow") editor_.grow(static_cast<int>(f(2)), a.size() > 3 ? a[3][0] : 0);
                          else if (what == "undo") editor_.undo();
                          else if (what == "redo") editor_.redo();
                          else if (what == "save") {
@@ -588,6 +593,7 @@ private:
                                                          hit->point.z, hit->tile.x, hit->tile.y, hit->wall ? 1 : 0);
                          }
                          editor_.flush(); // tests see the rebuilt level at once
+                         if (what == "bounds" || what == "grow" || what == "paint") out += editor_.bounds() + "\n";
                          out += std::format("editing {} selected {} entities {} dirty {}\n", editor_.active() ? 1 : 0,
                                             editor_.selected(), editor_.entityCount(), editor_.dirty() ? 1 : 0);
                      });

@@ -313,7 +313,7 @@ void registerSandboxTools(Player& player, const dangine::GridMap& map, GameConte
     dangine::addTool(ToolSpec{
         "map_view",
         "ASCII top-down map: # wall, . floor, player as ^ < v > (facing), X goto target, * path. "
-        "Row 0 is north (-Z); tile [c, r] spans x [c, c+1) and z [r, r+1) times tileSize. Entities are "
+        "Rows count from north (-Z), labelled with world rows; tile [c, r] spans x [c, c+1) and z [r, r+1) times tileSize. Entities are "
         "letters, one per kind (legend under the map); {\"entities\": false} hides them.",
         R"json({"type":"object","properties":{"entities":{"type":"boolean"}}})json", false,
         [p, m, ctx = c](std::string_view text) {
@@ -324,7 +324,9 @@ void registerSandboxTools(Player& player, const dangine::GridMap& map, GameConte
                     if (c == 'S') c = '.';
                 }
             }
+            const glm::ivec2 o = m->origin; // rows[0][0] is world tile o (a grown grid)
             auto plot = [&](glm::ivec2 t, char c) {
+                t -= o;
                 if (t.y >= 0 && t.y < m->height() && t.x >= 0 && t.x < m->width()) {
                     rows[static_cast<std::size_t>(t.y)][static_cast<std::size_t>(t.x)] = c;
                 }
@@ -351,10 +353,12 @@ void registerSandboxTools(Player& player, const dangine::GridMap& map, GameConte
             plot(dangine::gridTileAt(*m, p->body().position), headingGlyph(p->camera().yaw));
 
             std::string header = "    ";
-            for (int c = 0; c < m->width(); ++c) header += static_cast<char>('0' + c % 10);
-            std::string out = std::format("{} (tileSize {})\n{}\n", m->name, m->tileSize, header);
+            for (int c = o.x; c < o.x + m->width(); ++c) header += static_cast<char>('0' + ((c % 10) + 10) % 10);
+            std::string out = std::format("{} (tileSize {}", m->name, m->tileSize);
+            if (o != glm::ivec2(0)) out += std::format(", gridOrigin [{}, {}]: columns from {}", o.x, o.y, o.x);
+            out += std::format(")\n{}\n", header);
             for (int r = 0; r < m->height(); ++r) {
-                out += std::format("{:3} {}\n", r, rows[static_cast<std::size_t>(r)]);
+                out += std::format("{:3} {}\n", r + o.y, rows[static_cast<std::size_t>(r)]);
             }
             if (!letters.empty()) {
                 out += "legend:";

@@ -44,6 +44,8 @@ std::vector<CadSegment> gridOutlines(const GridMap& map) {
     std::vector<glm::ivec2> ends; // grid vertices where a run ends: one vertical each
     const int w = map.width(), h = map.height();
     const float t = map.tileSize, top = map.wallHeight;
+    const glm::ivec2 o = map.origin; // scan in grid indices, emit world tiles
+    const auto open = [&](int c, int r) { return map.isOpen(c + o.x, r + o.y); };
     // Edge k along boundary line `line`: 0 none, 1 open on the + side, 2 open on the - side.
     const auto scan = [&](int lines, int count, auto&& edgeAt, auto&& point) {
         for (int line = 0; line <= lines; ++line) {
@@ -56,7 +58,7 @@ std::vector<CadSegment> gridOutlines(const GridMap& map) {
                 }
                 const int start = k;
                 while (k < count && edgeAt(line, k) == side) ++k;
-                const glm::ivec2 p0 = point(line, start), p1 = point(line, k);
+                const glm::ivec2 p0 = point(line, start) + o, p1 = point(line, k) + o;
                 const glm::vec3 a(static_cast<float>(p0.x) * t, 0.0f, static_cast<float>(p0.y) * t);
                 const glm::vec3 b(static_cast<float>(p1.x) * t, 0.0f, static_cast<float>(p1.y) * t);
                 add(out, a, b, CadKind::Wall);
@@ -68,10 +70,10 @@ std::vector<CadSegment> gridOutlines(const GridMap& map) {
     };
     const auto side = [](bool minus, bool plus) { return minus == plus ? 0 : plus ? 1 : 2; };
     // Lines of constant z (between rows line-1 and line), running along x over columns.
-    scan(h, w, [&](int line, int c) { return side(map.isOpen(c, line - 1), map.isOpen(c, line)); },
+    scan(h, w, [&](int line, int c) { return side(open(c, line - 1), open(c, line)); },
          [](int line, int c) { return glm::ivec2(c, line); });
     // Lines of constant x (between columns line-1 and line), running along z over rows.
-    scan(w, h, [&](int line, int r) { return side(map.isOpen(line - 1, r), map.isOpen(line, r)); },
+    scan(w, h, [&](int line, int r) { return side(open(line - 1, r), open(line, r)); },
          [](int line, int r) { return glm::ivec2(line, r); });
     std::sort(ends.begin(), ends.end(), [](glm::ivec2 a, glm::ivec2 b) { return a.y != b.y ? a.y < b.y : a.x < b.x; });
     ends.erase(std::unique(ends.begin(), ends.end()), ends.end());
