@@ -1,0 +1,33 @@
+{
+  "name": "editor shape tools on a painted grid: lift a tile, slope a corridor down, chamfer a corner; you stand on the results",
+  "steps": [
+    {"exec": "level test_room"},
+    {"exec": "respawn"},
+    {"exec": "edit on"},
+    {"note": "tile (10, 8) lifted 1 m"},
+    {"exec": "edit height 10 8 1"},
+    {"expect": "ed_dirty", "eq": 1},
+    {"note": "row 10, tiles 9..14 slope down 0.5 m per tile, east"},
+    {"exec": "edit slope 9 10 14 10 -0.5"},
+    {"exec": "edit chamfer 1 8 nw"},
+    {"step": 90},
+    {"exec": "edit off"},
+    {"step": 5},
+    {"tool": "player_teleport", "args": {"x": 21, "z": 17}},
+    {"step": 30},
+    {"expect": "pl_ground", "eq": 1},
+    {"expect": "pl_y", "near": 1.0, "tol": 0.05},
+    {"note": "tile 13's centre is 4.5 tiles along the slope: 2.25 m down"},
+    {"tool": "player_teleport", "args": {"x": 27, "z": 21}},
+    {"step": 30},
+    {"expect": "pl_ground", "eq": 1},
+    {"expect": "pl_y", "near": -2.25, "tol": 0.15},
+    {"exec": "edit on; edit undo; edit undo; edit undo"},
+    {"step": 90},
+    {"exec": "edit off"},
+    {"step": 5},
+    {"tool": "player_teleport", "args": {"x": 21, "z": 17}},
+    {"step": 30},
+    {"expect": "pl_y", "near": 0.0, "tol": 0.05}
+  ]
+}

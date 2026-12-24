@@ -30,6 +30,7 @@
 #include <imgui.h>
 #include <nlohmann/json.hpp>
 
+#include <array>
 #include <functional>
 #include <optional>
 #include <utility>
@@ -77,6 +78,9 @@ public:
     std::optional<SpawnPoint> playerStart() const;
     bool setPlayerStart(const glm::vec3& at, float yawDeg); // in the document; false (status_ says why) if not open ground
     const std::string& status() const { return status_; }
+    // Console forms of the shape tools (edit height c r delta [ceiling] | slope c0 r0 c1 r1 [rise] |
+    // chamfer c r nw|ne|se|sw): "height", "slope" (call twice: start, end), "chamfer:<corner>".
+    void shapeCommand(const std::string& what, glm::ivec2 tile, float value, bool ceiling = false);
     // The studio's 3D view clicked into: the mouse is captured (look, WASD, the crosshair aims).
     bool aiming3D() const { return aim3D_; }
     bool aimsAtHandle() const { return gizmoHover_ >= 0; }
@@ -203,6 +207,18 @@ private:
     void toolsUi();       // the tool list, the mode bar and the selection's actions (editor_tools.cpp)
     std::string mouseLine() const; // the current tool's hint, and what the cursor is on
     void terrainBrushUi(); // Raise / Lower options
+    // Shaping grid tiles (editor_vertical.cpp): Height, Slope and Chamfer tools.
+    bool shapeReady(glm::ivec2 tile);                // a grid level and an open tile (else status_ says why)
+    nlohmann::ordered_json& tileEntry(glm::ivec2 tile); // this tile's own entry in "tiles" (merged, last)
+    void setTileCorners(glm::ivec2 tile, bool ceiling, const std::array<float, 4>& relative);
+    void liftTile(glm::ivec2 tile, float delta);     // floor (or ceiling, shapeCeiling_) up / down
+    void slopeClick(glm::ivec2 tile);                // first click: start; second: slope the run
+    void chamferAt(glm::ivec2 tile, const glm::vec3& point); // the corner nearest `point`: half, full, none
+    void shapeUi(int which);                         // mode bar: 0 Height, 1 Slope
+    bool shapeCeiling_ = false;
+    float shapeStep_ = 0.5f, slopeRise_ = -0.5f;
+    bool slopeCeiling_ = true;
+    std::optional<glm::ivec2> slopeStart_;
     void placeUi();        // Place: the prefab palette
     bool toolDrags() const; // the current tool repeats along a held drag
     float sculptHeight() const; // Raise / Lower: metres per stroke, signed (Shift flips)

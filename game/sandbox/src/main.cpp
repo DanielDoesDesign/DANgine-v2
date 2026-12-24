@@ -677,6 +677,11 @@ private:
                          else if (what == "place" && a.size() > 4) editor_.place(a[2], {f(3), f(4)}, f(5));
                          else if (what == "paint" && a.size() > 4) editor_.paint({static_cast<int>(f(3)), static_cast<int>(f(4))}, a[2] == "wall");
                          else if (what == "sculpt") editor_.sculpt({f(2), f(3)}, f(4));
+                         else if (what == "height" && a.size() > 4) editor_.shapeCommand("height", {static_cast<int>(f(2)), static_cast<int>(f(3))}, f(4), a.size() > 5 && a[5] == "ceiling");
+                         else if (what == "slope" && a.size() > 5) {
+                             editor_.shapeCommand("slope", {static_cast<int>(f(2)), static_cast<int>(f(3))}, a.size() > 6 ? f(6) : -0.5f);
+                             editor_.shapeCommand("slope", {static_cast<int>(f(4)), static_cast<int>(f(5))}, a.size() > 6 ? f(6) : -0.5f);
+                         } else if (what == "chamfer" && a.size() > 4) editor_.shapeCommand("chamfer:" + a[4], {static_cast<int>(f(2)), static_cast<int>(f(3))}, 0.0f);
                          else if (what == "grow") editor_.grow(static_cast<int>(f(2)), a.size() > 3 ? a[3][0] : 0);
                          else if (what == "start") { // edit start [x z [yaw]]: the player start (no args: below the camera)
                              const dangine::Camera& cam = player_.camera();

@@ -82,6 +82,27 @@ const std::vector<EditorTool>& Editor::toolTable() {
                          ImGui::SliderFloat("Snap", &ed.snap_, 0.05f, 2.0f, "%.2f m");
                          ed.blockoutUi();
                      }});
+        // Shape tools (editor_vertical.cpp), after the built-in seven.
+        t.push_back({.id = "height", .label = "Height", .glyph = "_-", .group = ToolGroup::Paint,
+                     .summary = "Lift or sink a floor tile; with Ceiling ticked, raise ceilings (dig up)",
+                     .hint = "Click a floor tile to lift it one step. Shift sinks it. Tick Ceiling to raise or lower ceilings.",
+                     .controls = "Left click: floor up one step\nShift + click: down\nCeiling ticked: the ceiling instead",
+                     .levels = Grid, .acts = Tile,
+                     .options = [](Editor& ed) { ed.shapeUi(0); },
+                     .use = [](Editor& ed, const EditorHit& h) { ed.liftTile(h.tile, h.shift ? -ed.shapeStep_ : ed.shapeStep_); }});
+        t.push_back({.id = "slope", .label = "Slope", .glyph = "/_", .group = ToolGroup::Paint,
+                     .summary = "Tilt a run of tiles into a ramp or a sloping corridor",
+                     .hint = "Click the first tile, then the last tile in the same row or column: the run slopes by Rise per tile.",
+                     .controls = "Left click: start tile\nLeft click again: end tile (same row or column)\nRise per tile: negative slopes down",
+                     .levels = Grid, .acts = Tile,
+                     .options = [](Editor& ed) { ed.shapeUi(1); },
+                     .use = [](Editor& ed, const EditorHit& h) { ed.slopeClick(h.tile); }});
+        t.push_back({.id = "chamfer", .label = "Chamfer", .glyph = "/|", .group = ToolGroup::Paint,
+                     .summary = "Cut a tile's corner at 45 degrees",
+                     .hint = "Click near a tile's corner to cut it (half). Again: a full cut. Again: no cut.",
+                     .controls = "Left click near a corner: half cut -> full cut -> none",
+                     .levels = Grid, .acts = Tile,
+                     .use = [](Editor& ed, const EditorHit& h) { ed.chamferAt(h.tile, h.point); }});
         return t;
     }();
     return table;
