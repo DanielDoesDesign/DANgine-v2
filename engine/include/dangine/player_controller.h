@@ -20,6 +20,7 @@ struct PlayerMoveSettings {
     float halfWidth = 0.3f;   // box half extent on X/Z
     float height = 1.75f;
     float eyeHeight = 1.6f;
+    float stepHeight = 0.25f; // walks up ledges this high (stairs, ramp colliders); 0 = off
 };
 
 struct PlayerInput {

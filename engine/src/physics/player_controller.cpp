@@ -62,7 +62,25 @@ void PlayerController::step(const CollisionWorld& world, const PlayerInput& inpu
         velocity.y -= s.gravity * dt;
     }
 
-    const MoveResult result = world.move(bounds(s), velocity * dt);
+    const bool wasOnGround = onGround;
+    const glm::vec3 delta = velocity * dt;
+    MoveResult result = world.move(bounds(s), delta);
+    if (wasOnGround && s.stepHeight > 0.0f && (result.blocked[0] || result.blocked[2])) {
+        // Blocked on the ground: try the move a step higher (up, across, back down) and keep it if
+        // it gets further, so low ledges and staircases are walked up instead of stopping dead.
+        AABB b = bounds(s);
+        const MoveResult up = world.move(b, {0.0f, s.stepHeight, 0.0f});
+        b = b.translated(up.moved);
+        const MoveResult across = world.move(b, {delta.x, 0.0f, delta.z});
+        b = b.translated(across.moved);
+        const MoveResult down = world.move(b, {0.0f, -up.moved.y - kGroundProbe, 0.0f});
+        const glm::vec3 stepped = up.moved + across.moved + down.moved;
+        const auto flat = [](const glm::vec3& v) { return v.x * v.x + v.z * v.z; };
+        if (down.blocked[1] && flat(stepped) > flat(result.moved) + 1e-8f) {
+            result = across;
+            result.moved = stepped;
+        }
+    }
     position += result.moved;
     for (int axis = 0; axis < 3; ++axis) {
         if (result.blocked[axis]) velocity[axis] = 0.0f;
@@ -72,7 +90,10 @@ void PlayerController::step(const CollisionWorld& world, const PlayerInput& inpu
     // When it hits, snap onto the surface so the player never hovers a few millimetres up.
     onGround = false;
     if (velocity.y <= 0.0f) {
-        const MoveResult probe = world.move(bounds(s), {0.0f, -kGroundProbe, 0.0f});
+        // Walking (not jumping) off a ledge no higher than a step follows it down, so stairs and
+        // ramps are walked down rather than hopped.
+        const float reach = wasOnGround ? std::max(kGroundProbe, s.stepHeight) : kGroundProbe;
+        const MoveResult probe = world.move(bounds(s), {0.0f, -reach, 0.0f});
         if (probe.blocked[1]) {
             onGround = true;
             position.y += probe.moved.y;

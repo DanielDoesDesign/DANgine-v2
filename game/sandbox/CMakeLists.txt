@@ -4,6 +4,7 @@ find_package(nlohmann_json CONFIG REQUIRED)
 add_executable(sandbox
     src/assets.cpp
     src/biomes.cpp
+    src/blocks.cpp
     src/dungeons.cpp
     src/errands.cpp
     src/gallery.cpp

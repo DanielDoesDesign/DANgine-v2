@@ -30,12 +30,18 @@ class CollisionWorld {
 public:
     void clear() {
         boxes_.clear();
+        tags_.clear();
         terrain_ = nullptr;
     }
     // Optional ground: boxes never sink below it (checked at the box's centre). Not owned.
     void setTerrain(const Heightfield* terrain) { terrain_ = terrain; }
     const Heightfield* terrain() const { return terrain_; }
-    void addBox(const AABB& box) { boxes_.push_back(box); }
+    // `tag` groups boxes that are rebuilt together (e.g. editable level pieces); 0 = untagged.
+    void addBox(const AABB& box, int tag = 0) {
+        boxes_.push_back(box);
+        tags_.push_back(tag);
+    }
+    void removeBoxes(int tag); // every box added with this (non-zero) tag
     const std::vector<AABB>& boxes() const { return boxes_; }
 
     bool overlaps(const AABB& box) const;
@@ -44,6 +50,7 @@ public:
 
 private:
     std::vector<AABB> boxes_;
+    std::vector<int> tags_; // parallel to boxes_
     const Heightfield* terrain_ = nullptr;
 };
 

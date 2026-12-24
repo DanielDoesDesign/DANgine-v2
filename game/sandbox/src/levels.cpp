@@ -1,6 +1,7 @@
 #include "levels.h"
 
 #include "biomes.h"
+#include "blocks.h"
 #include "dungeons.h"
 #include "gallery.h"
 
@@ -379,6 +380,7 @@ bool loadLevel(GameContext& ctx, const std::string& name, const std::string& spa
             ctx.view.fog.heightFalloff = fj.value("heightFalloff", outdoors ? 0.12f : 0.45f);
             ctx.view.fog.scatter = fj.value("scatter", outdoors ? 0.35f : 0.7f);
             finishDungeon(ctx, j);
+            rebuildBlocks(ctx, j.value("blocks", json())); // blockout shapes, after the level's geometry and light
         }
         if (ok && j.contains("gallery")) finishGallery(ctx, j);
     } catch (const json::exception& e) {

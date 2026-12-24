@@ -84,6 +84,23 @@ def planks():
 CLEAR = (0, 0, 0, 0)
 
 
+def blockout():
+    """32x32 dev texture for blockout shapes: two muted checker tones in 1 m squares (the
+    texture spans one 2 m tile) with a dark grid line, plus a faint quarter line."""
+    light, dark = (150, 130, 100, 255), (124, 106, 82, 255)
+    line, quarter = (70, 58, 46, 255), (138, 118, 90, 255)
+    px = []
+    for y in range(SIZE):
+        for x in range(SIZE):
+            if x % 16 == 0 or y % 16 == 0:
+                px.append(line)
+            elif x % 8 == 0 or y % 8 == 0:
+                px.append(quarter)
+            else:
+                px.append(light if (x // 16 + y // 16) % 2 == 0 else dark)
+    return px
+
+
 def torch_sheet():
     """4 frames of 16x32: iron cup on a wooden pole, flickering flame. 64x32."""
     rng = random.Random(4)
@@ -623,7 +640,7 @@ def main():
         write_png(out / f"{name}.png", pixels, w, h)
         print("wrote", out / f"{name}.png")
     out.mkdir(parents=True, exist_ok=True)
-    for name, gen in (("brick", brick), ("flagstone", flagstone), ("planks", planks)):
+    for name, gen in (("brick", brick), ("flagstone", flagstone), ("planks", planks), ("blockout", blockout)):
         write_png(out / f"{name}.png", gen(), SIZE, SIZE)
         print("wrote", out / f"{name}.png")
     for name, gen in (("torch", torch_sheet), ("barrel", barrel), ("gem", gem_sheet)):
