@@ -6,6 +6,7 @@
 #include <SDL3/SDL_video.h>
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -22,20 +23,29 @@ public:
     bool down(Key key) const override;
     bool pressed(Key key) const override;
     glm::vec2 mouseDelta() const override { return mouseDelta_ + injectedMouse_; }
-    float mouseWheel() const override { return wheel_; }
+    float mouseWheel() const override { return wheel_ + injectedWheel_; }
     bool mouseCaptured() const override { return captured_; }
     void setMouseCaptured(bool captured) override;
-    glm::vec2 pointer() const override { return captured_ ? glm::vec2(-1.0f) : pointer_; }
-    bool pointerClicked() const override { return clicked_ && !captured_; }
+    glm::vec2 pointer() const override {
+        return captured_ ? glm::vec2(-1.0f) : pointerFrames_ > 0 ? injectedPointer_ : pointer_;
+    }
+    bool pointerClicked() const override { return (clicked_ || injectedClick_) && !captured_; }
     bool pointerDown(int button) const override;
     std::optional<Key> anyPressed() const override;
-    void setPointer(glm::vec2 ui) { pointer_ = ui; } // engine: cursor mapped into UI pixels
+    void setPointer(glm::vec2 ui) { pointer_ = ui; } // engine: real cursor in UI pixels (an injected one wins)
 
     // Devtools: hold keys (SDL key names, e.g. "W", "Space", "Left Shift") for the next `frames`
     // game updates, and add a mouse delta to the next update. Counting game updates (not
     // rendered frames) makes injection exact with engine_pause / engine_step.
     // Returns unknown key names.
     std::vector<std::string> inject(const std::vector<std::string>& keys, int frames, glm::vec2 mouse);
+    // Devtools: the free cursor. `pointer` (UI pixels) overrides the real cursor and `buttons`
+    // (bit 0 left, 1 right, 2 middle) replaces the injected held set, each for the next `frames`
+    // game updates; `wheel` adds notches to the next update. An injected left press that was not
+    // already held is a pointerClicked for the next update. Nothing here is cleared by
+    // beginFrame, only consumed by afterUpdate, so a call made after endEvents (MCP pump) or
+    // while paused reaches the next update intact.
+    void injectPointer(std::optional<glm::vec2> pointer, std::optional<unsigned> buttons, float wheel, int frames);
 
 private:
     static constexpr std::size_t kKeys = 512;
@@ -53,6 +63,11 @@ private:
     // count, and capture changes clear them (a release lost across a relative-mode switch must
     // not leave a button stuck down).
     std::uint32_t held_ = 0;
+    glm::vec2 injectedPointer_{-1.0f};
+    int pointerFrames_ = 0;             // remaining updates the injected pointer holds
+    std::array<int, 3> buttonFrames_{}; // remaining updates per injected button
+    bool injectedClick_ = false;
+    float injectedWheel_ = 0.0f;
 };
 
 InputImpl& inputImpl();

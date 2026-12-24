@@ -49,11 +49,18 @@ void InputImpl::afterUpdate() {
         if (frames > 0) --frames;
     }
     injectedMouse_ = glm::vec2(0.0f);
+    if (pointerFrames_ > 0) --pointerFrames_;
+    for (int& frames : buttonFrames_) {
+        if (frames > 0) --frames;
+    }
+    injectedClick_ = false;
+    injectedWheel_ = 0.0f;
 }
 
 bool InputImpl::pointerDown(int button) const {
     static constexpr std::uint32_t kMasks[] = {SDL_BUTTON_LMASK, SDL_BUTTON_RMASK, SDL_BUTTON_MMASK};
     if (captured_ || button < 0 || button > 2) return false;
+    if (buttonFrames_[static_cast<std::size_t>(button)] > 0) return true;
     return (SDL_GetMouseState(nullptr, nullptr) & kMasks[button]) != 0;
 }
 
@@ -115,6 +122,19 @@ std::vector<std::string> InputImpl::inject(const std::vector<std::string>& keys,
     }
     injectedMouse_ += mouse;
     return unknown;
+}
+
+void InputImpl::injectPointer(std::optional<glm::vec2> pointer, std::optional<unsigned> buttons, float wheel,
+                              int frames) {
+    if (pointer) {
+        injectedPointer_ = *pointer;
+        pointerFrames_ = frames;
+    }
+    if (buttons) {
+        if ((*buttons & 1u) && buttonFrames_[0] == 0) injectedClick_ = true; // a fresh left press
+        for (std::size_t b = 0; b < buttonFrames_.size(); ++b) buttonFrames_[b] = (*buttons >> b) & 1u ? frames : 0;
+    }
+    injectedWheel_ += wheel;
 }
 
 InputImpl& inputImpl() {
