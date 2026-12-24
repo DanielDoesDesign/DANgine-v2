@@ -1,0 +1,8 @@
+/** @defgroup engine Engine
+ *  The reusable engine library (engine/include/dangine, engine/src): platform, rendering,
+ *  collision, entity registry, devtools and the MCP server. Knows nothing about the game.
+ */
+
+/** @defgroup game Sandbox game
+ *  The sandbox game built on the engine (game/sandbox/src): components, systems, editor, levels.
+ */

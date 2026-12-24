@@ -4,6 +4,7 @@ simple graphics, but craftly made. Old school vibes.
 
 ## Start here
 
+- `docs/ARCHITECTURE.md` — the architecture; browse it as generated docs with `cmake --build --preset debug --target docs` (build/debug/docs/html/index.html).
 - `docs/BRIEF.md` — what this project is, its premise, theme, goals and constraints.
 - `docs/STACK.md` — the chosen technologies and why.
 - `docs/KICKOFF.md` — the first planning task to do.
