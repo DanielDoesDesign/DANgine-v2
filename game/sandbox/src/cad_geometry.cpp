@@ -1,5 +1,7 @@
 #include "cad_geometry.h"
 
+#include <dangine/mesh_edges.h>
+
 #include <glm/ext/matrix_transform.hpp>
 #include <glm/mat4x4.hpp>
 #include <nlohmann/json.hpp>
@@ -39,7 +41,30 @@ bool cadShowIn(CadKind kind, CadView view) {
     }
 }
 
+namespace {
+// Maps with heights, slopes, chamfers or storeys: the real edges of the level mesh (corners,
+// folds, slope breaks), so the views show the shapes, not the tile plan.
+std::vector<CadSegment> meshOutlines(const GridMap& map) {
+    std::vector<CadSegment> out;
+    const dangine::GridMapMeshes m = dangine::buildGridMapMeshes(map);
+    dangine::MeshData all;
+    for (const dangine::MeshData* part : {&m.walls, &m.floor, &m.ceiling}) {
+        const auto base = static_cast<std::uint32_t>(all.vertices.size());
+        all.vertices.insert(all.vertices.end(), part->vertices.begin(), part->vertices.end());
+        for (std::uint32_t i : part->indices) all.indices.push_back(base + i);
+    }
+    const dangine::MeshData edges = dangine::featureEdges(all);
+    for (std::size_t i = 0; i + 1 < edges.indices.size(); i += 2) {
+        const glm::vec3 a = edges.vertices[edges.indices[i]].position, b = edges.vertices[edges.indices[i + 1]].position;
+        const bool vertical = std::abs(a.x - b.x) < 1e-3f && std::abs(a.z - b.z) < 1e-3f;
+        out.push_back({a, b, static_cast<std::uint8_t>(vertical ? CadKind::WallVertical : CadKind::Wall)});
+    }
+    return out;
+}
+} // namespace
+
 std::vector<CadSegment> gridOutlines(const GridMap& map) {
+    if (map.storeyCount() > 1 || !map.overrides(0).empty()) return meshOutlines(map);
     std::vector<CadSegment> out;
     std::vector<glm::ivec2> ends; // grid vertices where a run ends: one vertical each
     const int w = map.width(), h = map.height();

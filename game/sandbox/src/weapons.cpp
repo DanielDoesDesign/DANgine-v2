@@ -5,6 +5,7 @@
 #include "player.h"
 #include "prefabs.h"
 #include "progression.h"
+#include "rigs.h"
 
 #include <algorithm>
 #include <array>
@@ -45,6 +46,7 @@ const std::vector<WeaponDef>& weaponTable() {
         w.knockback = t->getFloat(r, "knockback", d.knockback);
         w.arrowSpeed = t->getFloat(r, "arrow_speed", d.arrowSpeed);
         w.price = t->getInt(r, "price", d.price);
+        w.attack = t->getString(r, "attack");
         if (w.id == "fists") defs.insert(defs.begin(), std::move(w));
         else defs.push_back(std::move(w));
     }
@@ -247,8 +249,24 @@ void drawViewModel(GameContext& ctx, dangine::Renderer& r, double time) {
     grip.y -= std::abs(std::cos(phase * 0.5f)) * 0.005f * speed;
 
     // Attack: melee chops forward and across; the bow kicks back toward the player.
+    // An attack clip from the library (weapons.csv "attack"): it moves the bone "grip" in the
+    // view-model frame (x right, y up, -z away); played fast enough to end before the next attack.
+    glm::mat4 clipPose(1.0f);
+    const dangine::Clip* clip = nullptr;
+    if (!w.attack.empty()) {
+        if (const dangine::ClipLibrary* lib = loadAnimLibrary(ctx, "assets/anims/weapon_attacks.bbmodel")) clip = lib->find(w.attack);
+    }
+    if (clip && clip->duration > 0.0f) {
+        const float speed = std::max(1.0f, clip->duration / std::max(0.05f, w.cooldown));
+        const float t = a->swing * speed;
+        if (t < clip->duration) {
+            const dangine::BoneTRS trs = clip->sample("grip", t);
+            clipPose = glm::translate(glm::mat4(1.0f), trs.position * shrink) * glm::mat4_cast(dangine::eulerRotation(trs.rotation)) *
+                       glm::scale(glm::mat4(1.0f), trs.scale);
+        }
+    }
     const float swingTime = std::min(0.3f, w.cooldown * 0.8f);
-    if (a->swing < swingTime) {
+    if (!clip && a->swing < swingTime) {
         const float k = std::sin(a->swing / swingTime * std::numbers::pi_v<float>);
         if (bow) {
             grip.z += k * 0.03f;
@@ -259,7 +277,7 @@ void drawViewModel(GameContext& ctx, dangine::Renderer& r, double time) {
         }
     }
     const glm::mat4 held = glm::scale(
-        glm::rotate(glm::rotate(glm::rotate(glm::translate(glm::mat4(1.0f), grip), glm::radians(tilt), {0, 0, 1}),
+        glm::rotate(glm::rotate(glm::rotate(glm::translate(glm::mat4(1.0f), grip) * clipPose, glm::radians(tilt), {0, 0, 1}),
                                 glm::radians(lean), {1, 0, 0}),
                     glm::radians(turn), {0, 1, 0}),
         glm::vec3(shrink));

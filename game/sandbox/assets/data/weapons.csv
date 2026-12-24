@@ -1,7 +1,18 @@
-id,name,model,damage,reach,arc,targets,cooldown,knockback,arrow_speed,price,notes
-fists,Fists,,12,1.8,0.7,1,0.45,4,0,0,Always carried; slot 1
-dagger,Dagger,dagger,14,1.7,0.75,1,0.25,2,0,2,Quick jabs
-sword,Sword,sword,18,2.1,0.55,2,0.5,4,0,4,Cleaves two
-axe,Axe,axe,26,2,0.6,3,0.8,5,0,5,Wide arc; cleaves three
-hammer,Hammer,hammer,38,1.9,0.7,1,1.15,9,0,7,Slow; huge knockback
-bow,Bow,bow,22,0,1,1,0.65,3,30,4,Ranged: each shot costs one arrow
+id,name,model,damage,reach,arc,targets,cooldown,knockback,arrow_speed,price,notes,attack
+fists,Fists,,12,1.8,0.7,1,0.45,4,0,0,Always carried; slot 1,jab_right
+dagger,Dagger,dagger,14,1.7,0.75,1,0.25,2,0,2,Quick jabs,stab
+sword,Sword,sword,18,2.1,0.55,2,0.5,4,0,4,Cleaves two,slash_right
+axe,Axe,axe,26,2,0.6,3,0.8,5,0,5,Wide arc; cleaves three,overhead_chop
+hammer,Hammer,hammer,38,1.9,0.7,1,1.15,9,0,7,Slow; huge knockback,smash
+bow,Bow,bow,22,0,1,1,0.65,3,30,4,Ranged: each shot costs one arrow,bow_shoot
+spear,Spear,spear,16,2.6,0.85,1,0.6,5,0,4,Long reach; thrusts,thrust
+mace,Mace,mace,30,1.9,0.65,1,0.9,7,0,5,Heavy overhead blows,overhead_chop
+greatsword,Greatsword,greatsword,32,2.3,0.45,3,1.1,6,0,8,Wide sweeps hit several,sweep
+halberd,Halberd,halberd,28,2.5,0.6,2,1,6,0,7,Reach and a heavy chop,overhead_chop
+scythe,Scythe,scythe,24,2.3,0.4,3,0.95,4,0,6,Wide reaping sweep,sweep
+crossbow,Crossbow,crossbow,30,0,1,1,1,4,40,6,"Slow, hard-hitting bolts (uses arrows)",crossbow_shoot
+war_pick,War pick,war_pick,34,1.9,0.75,1,1,6,0,6,Piercing overhead strike,overhead_chop
+quarterstaff,Quarterstaff,quarterstaff,15,2.2,0.55,2,0.55,6,0,3,Fast sweeps and good knockback,sweep
+throwing_knife,Throwing knife,throwing_knife,13,1.7,0.8,1,0.22,1,0,2,Quick stabs,quick_stab
+flail,Flail,flail,29,2,0.55,2,1,8,0,6,Crushing smash,smash
+staff,Staff,staff,20,0,1,1,0.8,3,26,7,Casts bolts (uses arrows),staff_cast

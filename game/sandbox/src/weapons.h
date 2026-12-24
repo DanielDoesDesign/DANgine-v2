@@ -21,6 +21,7 @@ struct WeaponDef {
     float knockback = 4.0f; // horizontal push on hit
     float arrowSpeed = 0.0f; // > 0: ranged, fires an arrow, costs one Inventory::arrows
     int price = 0;           // gems at the merchant
+    std::string attack;      // clip in assets/anims/weapon_attacks.bbmodel played on the held weapon ("" = generic swing)
 };
 
 // The weapons table, rebuilt when the data changes (so do not keep pointers across frames).
