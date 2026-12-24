@@ -1,7 +1,13 @@
 #pragma once
-// Static collision world of axis-aligned boxes with swept collide-and-slide.
-// Movement is resolved one axis at a time against every box, clamping to the first
-// contact, so fast movers cannot tunnel through thin walls.
+// Static collision world of axis-aligned boxes and convex brushes, with swept collide-and-slide.
+// Away from brushes, movement is resolved one axis at a time against every box (Y, then X, then Z),
+// clamping to the first contact, so fast movers cannot tunnel through thin walls. A move whose
+// sweep reaches a brush is traced in 3D instead, Quake style: each solid is expanded by the moving
+// box's half extents (brush planes pushed out by |n.x|hx + |n.y|hy + |n.z|hz, plus axial bevel
+// planes from its bounds so corners don't snag), the box stops at the first plane it enters and the
+// rest of the move slides along that plane (and along the crease of two planes). Contacts are
+// reported as normals, so a caller can tell a floor it can stand on (normal.y >= kWalkableNormalY)
+// from a wall.
 #include <glm/vec3.hpp>
 #include <vector>
 
@@ -41,9 +47,29 @@ Brush boxBrush(const AABB& box);
 // Points must not all lie in one plane.
 Brush brushFromPoints(const std::vector<glm::vec3>& points);
 
+// A surface whose normal has at least this much up (Y) is ground one can stand and walk on (about
+// 45 degrees, like Quake's 0.7); steeper ones are walls.
+inline constexpr float kWalkableNormalY = 0.7f;
+
 struct MoveResult {
+    static constexpr int kMaxContacts = 4;
     glm::vec3 moved{0.0f};       // actual displacement applied
-    bool blocked[3] = {false, false, false}; // per axis x, y, z
+    // Per axis x, y, z: a contact pushed back along it (on a slope: each axis its normal has at
+    // least 0.5 of, so a 45 degree wall blocks x and z and a ramp y and z).
+    bool blocked[3] = {false, false, false};
+    // Normals (out of the solid) of the surfaces the move ran into, in order; box faces give axis
+    // normals, the terrain (0, 1, 0).
+    glm::vec3 contactNormals[kMaxContacts];
+    int contactCount = 0;
+    // The most upward contact normal that is walkable (y >= kWalkableNormalY), else zero.
+    glm::vec3 groundNormal{0.0f};
+};
+
+// Where a ray first meets a solid (see CollisionWorld::raycast).
+struct RayHit {
+    float distance = 0.0f; // along the ray, from its origin
+    glm::vec3 point{0.0f};
+    glm::vec3 normal{0.0f}; // of the surface hit, out of the solid
 };
 
 class CollisionWorld {
@@ -74,9 +100,18 @@ public:
     const std::vector<int>& tags() const { return tags_; } // parallel to boxes()
     void moveBox(std::size_t index, const glm::vec3& delta) { boxes_[index] = boxes_[index].translated(delta); }
 
+    // Does `box` overlap a box or a brush? Resting on or touching a face is not an overlap.
     bool overlaps(const AABB& box) const;
-    // Moves `box` by `delta`: Y first (so landing resolves before sliding), then X, then Z.
-    MoveResult move(const AABB& box, const glm::vec3& delta) const;
+    // Moves `box` by `delta` and slides along what it hits (see the top of this file). Away from
+    // brushes: Y first (so landing resolves before sliding), then X, then Z. A box that starts inside
+    // a solid is not stopped by it (it can get out). `walking`: slopes too steep to stand on act as
+    // upright walls (the box slides along them horizontally instead of being pushed up them), and
+    // ground it runs into (walkable) is followed keeping the move's horizontal course, without
+    // sliding down it (a straight-down move stops on it).
+    MoveResult move(const AABB& box, const glm::vec3& delta, bool walking = false) const;
+    // First solid (box, brush or terrain) along the ray origin + t * dir, t in [0, maxDist]; `dir`
+    // unit length. Solids the origin is inside are skipped. False when nothing is hit.
+    bool raycast(const glm::vec3& origin, const glm::vec3& dir, float maxDist, RayHit& hit) const;
 
 private:
     std::vector<AABB> boxes_;
