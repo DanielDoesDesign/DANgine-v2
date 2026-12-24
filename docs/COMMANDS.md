@@ -38,6 +38,8 @@ The debug screen (Esc > Debug, or F3) and these commands: `god`, `noclip`, `infa
 |---|---|
 | `buy` | buy <n>: buy offer n (1-based) from the open shop |
 | `cam_look` | cam_look yaw pitch (degrees; yaw 0 = north/-Z, 90 = west/-X) |
+| `convo` | convo [start <id> [who] | pick <n> | next | end | list]: run a conversation (assets/dialogue); who: player, an NPC id or kind (default: the NPC named by the id's file) |
+| `cutscene` | cutscene <name> | stop: play assets/cutscenes/<name>.json, or end the one playing |
 | `cvar_list` | list all cvars |
 | `data_get` | data_get <table> <id> [column]: a row of a data table, or one cell |
 | `data_reload` | data_reload [table]: read the data tables from disk again (all, or one) |
@@ -47,8 +49,9 @@ The debug screen (Esc > Debug, or F3) and these commands: `god`, `noclip`, `infa
 | `doc_commands` | doc_commands [file]: write every command and setting to a Markdown file |
 | `drink` | drink a healing potion (Q) |
 | `echo` | print the arguments |
+| `ed_tables` | ed_tables [open|close]: the Data tables window; lists the tables (rows, unsaved edits) |
 | `ed_tools` | the editor's tools for this level (keys, * current) and the selection's actions |
-| `edit` | edit [on|off|tool <name>|select <i>|nudge <dx> <dz>|rotate <deg>|delete|dup|place <prefab> <x> <z> [yaw]|paint wall|floor <col> <row>|sculpt <x> <z> <h>|block <x> <y> <z> [yaw]|selblock <i>|raise <dy>|grow <n> [n|s|e|w]|bounds|undo|redo|save [name]|aim]: the level editor |
+| `edit` | edit [on|off|tool <name>|select <i>|nudge <dx> <dz>|rotate <deg>|delete|dup|place <prefab> <x> <z> [yaw]|paint wall|floor <col> <row>|sculpt <x> <z> <h>|block <x> <y> <z> [yaw]|selblock <i>|raise <dy>|grow <n> [n|s|e|w]|storey [n|add [height]]|bounds|undo|redo|save [name]|aim]: the level editor |
 | `errand` | errand hunt <boss|nearest|kind> | visit <npc> | enter <level> | stop: let the bot do it |
 | `flag` | flag [name]: list world flags, or set one (e.g. cleared:crypt) |
 | `freeze` | toggle frozen monsters (they stand still and do not attack) |
@@ -75,9 +78,14 @@ The debug screen (Esc > Debug, or F3) and these commands: `god`, `noclip`, `infa
 | `say` | say <text>: print a line in the HUD message log |
 | `set` | set <cvar> <value> |
 | `spawn` | spawn <prefab> [distance=2]: create a prefab in front of the player |
-| `speak` | speak <who> [text]: a speech bubble over player / entity number / nearest npc id or prefab kind (no text: stop; no args: list speakers); '\|' separates lines |
+| `speak` | speak <who> [text]: a speech bubble over player / entity number / nearest npc id or prefab kind (no text: stop; no args: list speakers); '|' separates lines |
 | `speak_next` | speak_next [who]: finish the line being typed, or go to the next (like E) |
 | `step` | advance N game frames while paused |
+| `table_revert` | table_revert <table|all>: read the table(s) from disk again, dropping edits |
+| `table_row` | table_row add|dup|del <table> <id> [new id]: add, duplicate or delete a row (unsaved) |
+| `table_save` | table_save <table|all>: write the table(s) (source tree and next to the game) |
+| `table_set` | table_set <table> <id> <column> <value>: edit a cell as the Data tables window does (live, unsaved) |
+| `table_undo` | table_undo <table>: undo the table's last edit in the Data tables window |
 | `thumbs_test` | thumbs_test [path=thumbs.png]: build every prefab thumbnail and write a contact sheet |
 | `use` | use the thing in front of the player (E): well, merchant |
 | `weapon` | weapon <slot|id>: ready a carried weapon (slot 1 = fists) |
@@ -90,7 +98,7 @@ Change with `set <name> <value>`, read with `get <name>`.
 | Name | Default | What it does |
 |---|---|---|
 | `bind_attack` | `Mouse 1` | key: Attack |
-| `bind_attack_alt` | `F` | key: Attack (other key) |
+| `bind_attack_alt` | `Mouse 2` | key: Second attack |
 | `bind_back` | `S` | key: Move back |
 | `bind_down` | `C` | key: Fly down (noclip) |
 | `bind_edit` | `F4` | key: Edit mode |
@@ -139,6 +147,7 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `sb_god` | `0` | debug: nothing hurts the player |
 | `sb_hud` | `1` | sandbox: draw the HUD and message log |
 | `sb_infinite_ammo` | `0` | debug: arrows are not used up |
+| `sb_intro` | `1` | sandbox: play the intro cutscene on New game |
 | `sb_invert_y` | `0` | sandbox: 1 = mouse up looks down |
 | `sb_mouse_sens` | `0.0025` | sandbox: radians per mouse pixel |
 | `sb_test_pattern` | `0` | sandbox: show the diagnostic pattern instead of the level |

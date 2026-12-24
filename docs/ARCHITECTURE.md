@@ -83,8 +83,9 @@ Prefer text tools (`entity_list`, `map_view`, `player_state`, `watch_get`, `ui_t
   a Quake-style controller.
 - **Animation**: keyframe tracks with easing (`anim.h`), clips sampled onto named bones, rigs loaded
   from Blockbench `.bbmodel` files (`bbmodel.h`).
-- **Cutscenes**: an engine sequencer runs timed cues; the game supplies the verbs (move actor, say,
-  play clip, camera path) and loads scenes from `assets/cutscenes/*.json`.
+- **Cutscenes**: the engine's `Sequence` (`sequence.h`) runs steps of parallel actions and can skip
+  to their end state; the game supplies the verbs (`cutscene.h`: camera, spawn, move, say, anim,
+  fade, title...) and loads scenes from `assets/cutscenes/*.json` (the intro: `intro.json`).
 - **Data tables**: CSV files (`assets/data/*.csv`) for weapons, enemies, NPCs, editable in a
   spreadsheet or in the editor's table window, hot reloaded.
 
