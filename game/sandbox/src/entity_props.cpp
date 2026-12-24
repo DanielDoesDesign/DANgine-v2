@@ -28,6 +28,10 @@ constexpr ParamSpec kExit[] = {
     {"requires", ParamKind::Flag, "", "Flag that unseals the stairs (outdoor levels only)."},
     {"sealed", ParamKind::Text, "The way is barred.", "Message shown while sealed (needs \"requires\")."},
 };
+constexpr ParamSpec kRig[] = {
+    {"model", ParamKind::Text, "assets/models/rigs/totem.bbmodel", "Blockbench model (.bbmodel) to show, animated."},
+    {"clip", ParamKind::Text, "idle", "Clip (animation) it plays, looping."},
+};
 // No param is read for every type yet (pos / tile / yaw are the caller's).
 constexpr std::array<ParamSpec, 0> kCommon{};
 
@@ -35,7 +39,7 @@ struct TypeSpecs {
     std::string_view type;
     std::span<const ParamSpec> params;
 };
-constexpr TypeSpecs kTypes[] = {{"crypt", kCrypt}, {"exit", kExit}};
+constexpr TypeSpecs kTypes[] = {{"crypt", kCrypt}, {"exit", kExit}, {"rig", kRig}};
 
 constexpr std::string_view kCallerKeys[] = {"type", "pos", "tile", "yaw", "scale"};
 

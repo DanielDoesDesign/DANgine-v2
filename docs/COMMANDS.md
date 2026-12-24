@@ -70,6 +70,8 @@ The debug screen (Esc > Debug, or F3) and these commands: `god`, `noclip`, `infa
 | `quit` | exit the engine |
 | `release` | take control back from Claude (same as F2) |
 | `respawn` | restart the current level: player to its start, items and monsters back |
+| `rig_play` | rig_play <clip> [once|loop|hold] [speed]: play a clip on the nearest rig ('stop' stops it) |
+| `rig_spawn` | rig_spawn <model.bbmodel> [clip]: an animated model 3 m in front of the player (clip loops) |
 | `say` | say <text>: print a line in the HUD message log |
 | `set` | set <cvar> <value> |
 | `spawn` | spawn <prefab> [distance=2]: create a prefab in front of the player |

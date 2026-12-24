@@ -1,0 +1,27 @@
+{
+  "name": "an animated Blockbench rig spawns, plays its clips, fires their events and finishes",
+  "steps": [
+    {"exec": "level test_room"},
+    {"exec": "rig_spawn assets/models/rigs/totem.bbmodel idle"},
+    {"expect": "rig_count", "eq": 1},
+    {"expect": "rig_time", "near": 0, "tol": 0.001},
+    {"step": 30},
+    {"note": "idle loops: half a second in"},
+    {"expect": "rig_time", "near": 0.5, "tol": 0.02},
+    {"expect": "rig_finished", "eq": 0},
+    {"step": 60},
+    {"note": "the idle's 'step' event at 1.0 s"},
+    {"expect": "rig_events", "ge": 1},
+    {"exec": "rig_play wave once"},
+    {"expect": "rig_time", "near": 0, "tol": 0.001},
+    {"step": 45},
+    {"note": "the wave's 'sound swing' (0.2 s) and 'hit' (0.6 s)"},
+    {"expect": "rig_events", "ge": 3},
+    {"expect": "rig_finished", "eq": 0},
+    {"until": {"watch": "rig_finished", "eq": 1}, "max": 60},
+    {"note": "the prefab: the default totem, idling"},
+    {"exec": "spawn rig 4"},
+    {"expect": "rig_count", "eq": 2},
+    {"step": 10}
+  ]
+}

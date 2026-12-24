@@ -7,6 +7,7 @@
 
 #include "player.h"
 #include "prefabs.h"
+#include "rigs.h"
 #include "systems.h"
 
 #include <nlohmann/json.hpp>
@@ -79,7 +80,8 @@ void scaleEntity(GameContext& ctx, Entity e, float s) {
     if (LightSource* l = ctx.registry.get<LightSource>(e)) l->height *= s;
 }
 
-void spawnMapEntities(GameContext& ctx) {
+void spawnMapEntities(GameContext& ctx, const json& doc) {
+    const json entries = doc.is_object() ? doc.value("entities", json::array()) : json::array(); // their params
     for (std::size_t i = 0; i < ctx.map->entities.size(); ++i) {
         const MapEntity& me = ctx.map->entities[i];
         glm::vec3 p = me.position;
@@ -87,6 +89,7 @@ void spawnMapEntities(GameContext& ctx) {
         const Entity e = spawnPrefab(ctx, me.type, p, me.yawDeg);
         if (e == kNoEntity) log::warn("sandbox: unknown entity type '{}'", me.type);
         else scaleEntity(ctx, e, me.scale), ctx.registry.add<LevelRef>(e, {static_cast<int>(i)});
+        if (e != kNoEntity && i < entries.size()) applyRigParams(ctx, e, entries[i]);
     }
 }
 
@@ -135,7 +138,7 @@ bool loadDungeon(GameContext& ctx, const std::string& text) {
     addGridMapColliders(*ctx.collision, *ctx.map);
     const json doc = json::parse(text, nullptr, false);
     ctx.spawns["start"] = {ctx.map->spawn, doc.is_object() ? doc.value("startYaw", 0.0f) : 0.0f};
-    spawnMapEntities(ctx);
+    spawnMapEntities(ctx, doc);
     levelMonsters(ctx);
     lightingSystem(ctx);
     Renderer& r = *ctx.renderer;
@@ -257,7 +260,7 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
         const Entity spawned = spawnPrefab(ctx, e["type"].get<std::string>(), {p.x, ground.heightAt(p.x, p.y), p.y},
                                            e.value("yaw", 0.0f));
         if (spawned == kNoEntity) log::warn("sandbox: unknown entity type '{}'", e["type"].get<std::string>());
-        else applyEntityParams(ctx, spawned, e), scaleEntity(ctx, spawned, e.value("scale", 1.0f)), ctx.registry.add<LevelRef>(spawned, {index});
+        else applyEntityParams(ctx, spawned, e), applyRigParams(ctx, spawned, e), scaleEntity(ctx, spawned, e.value("scale", 1.0f)), ctx.registry.add<LevelRef>(spawned, {index});
         ++index;
     }
     std::vector<glm::vec2> taken;

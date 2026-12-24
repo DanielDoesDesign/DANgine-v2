@@ -4,6 +4,7 @@
 
 #include "probe.h"
 #include "systems.h"
+#include "rigs.h"
 #include "weapons.h"
 
 #include <glm/gtc/constants.hpp>
@@ -102,6 +103,10 @@ void registerSandboxTools(Player& player, const dangine::GridMap& map, GameConte
                 if (const Pickup* pk = c->registry.get<Pickup>(e)) j["pickup"] = pk->item;
                 if (c->registry.has<Solid>(e)) j["solid"] = true;
                 if (c->registry.has<LightSource>(e)) j["light"] = true;
+                if (const Animator* an = c->registry.get<Animator>(e); an && an->player.clip()) {
+                    j["clip"] = an->clip;
+                    j["clip_time"] = std::round(an->player.time() * 1000.0f) / 1000.0f;
+                }
                 list.push_back(j);
             });
             std::sort(list.begin(), list.end(),

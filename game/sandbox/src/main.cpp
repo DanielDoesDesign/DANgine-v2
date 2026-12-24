@@ -23,6 +23,7 @@
 #include "prefabs.h"
 #include "progression.h"
 #include "quests.h"
+#include "rigs.h"
 #include "sandbox_tools.h"
 #include "systems.h"
 #include "thumbnails.h"
@@ -173,6 +174,7 @@ public:
         registerGameDataCommands();
         watch("sb_weapon_damage", [this] { return static_cast<double>(equippedWeapon(ctx_).damage); }, "equipped weapon: damage per hit (weapons.csv)");
         registerEditorTools(editor_); // ed_tools, ed_tool_<id>, ed_action_<id>
+        registerRigCommands(ctx_);
         editor_.setThumbnails(&thumbs_);
         // Player settings, and the title menu (not for test runs: they drive the game directly).
         scripted_ = cvars().find("script_active") && cvars().find("script_active")->asBool();
@@ -275,7 +277,7 @@ public:
             player_.setMoveKeys(true);
             player_.setMouseLook(true);
             editor_.update(in, dt);
-            if (editor_.animate()) time_ += dt;
+            if (editor_.animate()) time_ += dt, animatorSystem(ctx_, dt);
             if (!editor_.freezesWorld()) { // Settings > Edit mode: the level runs around you
                 playerSyncSystem(ctx_);
                 brainSystem(ctx_, dt);
@@ -296,6 +298,7 @@ public:
         armorySystem(ctx_, dt);
         projectileSystem(ctx_, dt);
         combatSystem(ctx_, dt);
+        animatorSystem(ctx_, dt);
         pickupSystem(ctx_);
         townSystem(ctx_);
         dialogueSystem(ctx_, dt);
