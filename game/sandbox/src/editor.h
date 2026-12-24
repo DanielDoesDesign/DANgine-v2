@@ -15,7 +15,8 @@
 // wireframe drawings of walls, blocks, terrain and entities made from the level data, where you
 // select, drag, place and paint. In game, F4 keeps the whole window as the 3D view with one small
 // tool window. In the 3D view the right button held looks around (WASD flies), left uses the
-// tool where the cursor points, and the arrows on the selection drag it along X or Z.
+// tool where the cursor points, and the gizmo on the selection (overlay geometry; Q cycles move /
+// rotate / scale) drags it. In game the crosshair aims: hold left on a handle to drag it.
 #include "cad_geometry.h"
 #include "entity_props.h"
 #include "game_context.h"

@@ -11,7 +11,7 @@ F2 takes control back.
 | `engine_status`, `engine_log` | fps, frame times, draw stats, control state; recent log lines |
 | `console_exec`, `cvar_get`, `cvar_set` | console commands and settings |
 | `engine_pause`, `engine_step` | freeze the game; advance exact fixed 1/60 s updates |
-| `input_inject` | hold keys (SDL names: `W`, `Space`, `Left Shift`) / mouse delta for N game updates; free cursor: `pointer` [x, y] (UI pixels), `buttons` (`left`/`right`/`middle`, `[]` releases), `wheel` (see below) |
+| `input_inject` | hold keys (SDL names: `W`, `Space`, `Left Shift`; game mouse buttons `Mouse 1`/`Mouse 2`/`Mouse 3`) / mouse delta for N game updates; free cursor: `pointer` [x, y] (UI pixels), `buttons` (`left`/`right`/`middle`, `[]` releases), `wheel` (see below) |
 | `capture_frame` | the low-res frame as a PNG; `window: true`: the whole window as presented (ImGui, editor studio), answered after the next frame |
 | `ui_text` | text on screen last frame (HUD, log) with positions; cheaper than a capture |
 | `watch_get` | live values published by the game (`dangine::watch`) |

@@ -791,10 +791,9 @@ void Editor::view3D(ImVec2 min, ImVec2 size, bool hovered, ImDrawList* dl) {
         chipBase_ = chipTarget(p, mouse);
         chipYaw_ = shape_ == 1 ? snapTo(glm::degrees(p.camera.yaw), 90.0f) : 0.0f; // a ramp rises away from you
     }
-    const bool empty = hover < 0 && !item() && !aiming; // nothing to draw: the camera may move freely
-    const OverlayStamp stamp{W, H, empty ? glm::vec3(0.0f) : p.camera.position, empty ? 0.0f : p.camera.yaw, empty ? 0.0f : p.camera.pitch,
-                             revision_, selected_, blockSel_, hover, aiming, tool_ == Tool::Select,
-                             0, overlayKick_, static_cast<int>(tool_)};
+    // Only the crosshair is drawn here now (the game marks the hover and selection, the gizmo is
+    // overlay geometry), so the camera moving never redraws it.
+    const OverlayStamp stamp{W, H, glm::vec3(0.0f), 0.0f, 0.0f, 0, -1, false, -1, aiming, false, 0, overlayKick_, 0};
     const auto overlayStart = std::chrono::steady_clock::now();
     if (renderer_ && !(stamp == overlayLast_)) {
         ++paints_;
@@ -802,36 +801,6 @@ void Editor::view3D(ImVec2 min, ImVec2 size, bool hovered, ImDrawList* dl) {
         BLContext& c = overlay_.begin(W, H);
         c.clearAll();
         const auto px = [&](glm::vec2 q) { return BLPoint(q.x / t.x * W, q.y / t.y * H); };
-        const auto marker = [&](glm::vec3 base, BLRgba32 color, bool arrows) {
-            const glm::vec3 centre = base + glm::vec3(0.0f, 0.5f, 0.0f);
-            const auto a = projectTo(p, centre), up = projectTo(p, centre + glm::vec3(0.0f, 0.6f, 0.0f));
-            if (!a || !up) return;
-            const BLPoint m = px(*a);
-            const double h = std::clamp(static_cast<double>(glm::length(*up - *a) / t.y * H), 5.0 * k, 60.0 * k), l = h * 0.4;
-            BLPath brackets; // four corners
-            for (const glm::dvec2 q : {glm::dvec2(-1, -1), glm::dvec2(1, -1), glm::dvec2(-1, 1), glm::dvec2(1, 1)}) {
-                const double x = m.x + q.x * h, y = m.y + q.y * h;
-                brackets.moveTo(x - q.x * l, y), brackets.lineTo(x, y), brackets.lineTo(x, y - q.y * l);
-            }
-            c.setStrokeWidth(1.5 * k);
-            c.strokePath(brackets, color);
-            if (!arrows) return;
-            c.setStrokeWidth(2.5 * k);
-            for (int axis = 0; axis < 2; ++axis) { // the move handles: X red, Z blue, with heads
-                const auto from = projectTo(p, base), to = projectTo(p, base + (axis == 0 ? glm::vec3(1, 0, 0) : glm::vec3(0, 0, 1)));
-                if (!from || !to) continue;
-                const BLPoint f = px(*from), e = px(*to);
-                const BLRgba32 col = axis == 0 ? BLRgba32(255, 80, 64) : BLRgba32(80, 130, 255);
-                c.strokeLine(f.x, f.y, e.x, e.y, col);
-                const glm::dvec2 dir = glm::normalize(glm::dvec2(e.x - f.x, e.y - f.y) + glm::dvec2(1e-9)), side(-dir.y, dir.x);
-                const double hs = 7.0 * k;
-                c.fillTriangle(e.x + dir.x * hs, e.y + dir.y * hs, e.x + side.x * hs * 0.5, e.y + side.y * hs * 0.5,
-                               e.x - side.x * hs * 0.5, e.y - side.y * hs * 0.5, col);
-            }
-        };
-        const Entity he = hover >= 0 ? entityFor(hover) : dangine::kNoEntity;
-        if (const Transform* tr = he == dangine::kNoEntity ? nullptr : ctx_.registry.get<Transform>(he)) marker(tr->position, BLRgba32(210, 210, 210, 150), false);
-        if (item()) marker(focus(), BLRgba32(255, 205, 80), false);
         if (aiming) {
             const BLPoint m = px(t * 0.5f);
             c.setStrokeWidth(1.5 * k);
