@@ -77,6 +77,19 @@ Change with `set <name> <value>`, read with `get <name>`.
 
 | Name | Default | What it does |
 |---|---|---|
+| `bind_attack` | `Mouse 1` | key: Attack |
+| `bind_attack_alt` | `F` | key: Attack (other key) |
+| `bind_back` | `S` | key: Move back |
+| `bind_down` | `C` | key: Fly down (noclip) |
+| `bind_edit` | `F4` | key: Edit mode |
+| `bind_forward` | `W` | key: Move forward |
+| `bind_jump` | `Space` | key: Jump / fly up |
+| `bind_left` | `A` | key: Strafe left |
+| `bind_noclip` | `N` | key: Noclip |
+| `bind_potion` | `Q` | key: Drink potion |
+| `bind_right` | `D` | key: Strafe right |
+| `bind_run` | `Left Shift` | key: Run |
+| `bind_use` | `E` | key: Use / talk |
 | `con_font_size` | `20` | console text size in pixels |
 | `dev_overlay` | `1` | show the developer overlay (F1) |
 | `mcp_control_timeout` | `30` | seconds without MCP activity before control returns to you (0 = never) |
@@ -87,9 +100,12 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `r_aniso` | `1` | anisotropic filtering samples (1 = off; blurs everything on some drivers) |
 | `r_fit` | `1` | internal width follows the window aspect so the image fills the screen |
 | `r_fullscreen` | `0` | borderless fullscreen on the current display (F11 / Alt+Enter) |
+| `r_haze` | `1` | sandbox: 0 = no height haze or light scattering (distance fog stays) |
 | `r_height` | `400` | internal render height in lines (textures stay chunky at any value) |
 | `r_integer_scale` | `0` | upscale by whole numbers only (crisp pixels, may leave borders) |
+| `r_light_bands` | `8` | sandbox: light and fog bands (0 = smooth) |
 | `r_lod_bias` | `-1` | mipmap bias: negative keeps distant textures crisp (0 = smoothest) |
+| `r_mipmaps` | `1` | texture filtering: 1 = mipmaps (calm at a distance), 0 = raw pixels (shimmer) |
 | `r_vsync` | `1` | wait for vertical sync |
 | `r_width` | `320` | internal (low-res) render width (ignored while r_fit is 1) |
 | `r_wireframe` | `0` | draw the world as lines (debug) |

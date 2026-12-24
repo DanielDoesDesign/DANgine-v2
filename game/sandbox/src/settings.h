@@ -5,7 +5,8 @@
 #include <vector>
 
 struct Setting {
-    enum class Kind { Toggle, Range, Choice };
+    enum class Kind { Toggle, Range, Choice, Key }; // Key: cvar holds a key name (bindings.h)
+    std::string group;                     // the Settings sub-screen: Game, Graphics, Controls
     std::string label;
     Kind kind = Kind::Toggle;
     std::string cvar;                      // Toggle / Range: the cvar; Choice: see choices
@@ -17,6 +18,7 @@ struct Setting {
 };
 
 const std::vector<Setting>& settingsList();
+const std::vector<std::string>& settingGroups();
 std::string settingText(const Setting& s); // current value as shown, e.g. "ON", "90", "640 x 400"
 void stepSetting(const Setting& s, int direction); // -1 / +1 (wraps for toggles and choices)
 void loadSettings(const std::string& path);

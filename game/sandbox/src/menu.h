@@ -26,6 +26,8 @@ public:
     bool isOpen() const { return screen_ != Screen::Closed; }
     Screen screen() const { return screen_; }
     bool inGame() const { return inGame_; }
+    const std::string& group() const { return group_; }
+    bool capturing() const { return capturing_; }
     // Escape: settings -> main; main -> Resume when a game is running.
     Action back();
     Action update(const dangine::Input& in);
@@ -39,11 +41,14 @@ private:
     std::vector<std::pair<std::string, std::string>> rows() const;
     void selectMain(const std::string& item);
     int itemCount() const;
+    std::vector<const struct Setting*> groupSettings() const; // the open Settings group's rows
     Action activate(int index, int direction);
 
     Screen screen_ = Screen::Closed;
     bool inGame_ = false;
     int selected_ = 0;
+    std::string group_;      // Settings: the open group ("" = the list of groups)
+    bool capturing_ = false; // Settings: waiting for a key to bind to the selected row
     std::vector<DebugItem> debug_;
     glm::vec2 lastPointer_{-1.0f};
     // Hit boxes from the last draw (UI pixels), one per item.

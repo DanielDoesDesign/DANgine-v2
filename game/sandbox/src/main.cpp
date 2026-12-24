@@ -5,6 +5,7 @@
 #include "game_context.h"
 #include "hud.h"
 #include "errands.h"
+#include "bindings.h"
 #include "dungeon_gates.h"
 #include "gallery.h"
 #include "command_doc.h"
@@ -40,6 +41,9 @@ public:
         showHud_ = cvars().add("sb_hud", "1", "sandbox: draw the HUD and message log");
         fov_ = cvars().add("sb_fov", "75", "sandbox: vertical field of view in degrees");
         invertY_ = cvars().add("sb_invert_y", "0", "sandbox: 1 = mouse up looks down");
+        haze_ = cvars().add("r_haze", "1", "sandbox: 0 = no height haze or light scattering (distance fog stays)");
+        lightBands_ = cvars().add("r_light_bands", "8", "sandbox: light and fog bands (0 = smooth)");
+        registerBindings();
         god_ = cvars().add("sb_god", "0", "debug: nothing hurts the player");
         infiniteAmmo_ = cvars().add("sb_infinite_ammo", "0", "debug: arrows are not used up");
         freezeAI_ = cvars().add("sb_freeze_ai", "0", "debug: monsters stand still and do not attack");
@@ -163,7 +167,7 @@ public:
             time_ += dt;
             return;
         }
-        if (in.pressed(dangine::Key::N)) player_.setNoclip(!player_.noclip());
+        if (hit(in, Act::Noclip)) player_.setNoclip(!player_.noclip());
         player_.update(dt, in, mouseSensitivity_->asFloat());
         handleActions(in);
         time_ += dt;
@@ -205,8 +209,10 @@ public:
             sky.time = static_cast<float>(time_);
             r.drawSky(sky);
         }
-        r.setFog(view.fog);
-        r.setLightLevels(8);
+        dangine::FogSettings fog = view.fog;
+        if (!haze_->asBool()) fog.density = fog.scatter = 0.0f;
+        r.setFog(fog);
+        r.setLightLevels(std::max(lightBands_->asInt(), 0));
         for (const LevelView::Static& s : view.statics) r.drawMesh(s.mesh, s.texture, glm::mat4(1.0f));
         renderSystem(ctx_, r, time_);
         if (!menu_.isOpen()) drawViewModel(ctx_, r, time_);
@@ -281,9 +287,9 @@ private:
     // Keys and mouse -> game actions. With a shop open, number keys buy instead of switching weapons.
     void handleActions(dangine::Input& in) {
         using dangine::Key;
-        if (in.down(Key::F) || in.down(Key::MouseLeft)) playerAttack(ctx_); // held: attacks at the weapon's rhythm
-        if (in.pressed(Key::E)) interact(ctx_);
-        if (in.pressed(Key::Q)) drinkPotion(ctx_);
+        if (held(in, Act::Attack) || held(in, Act::AttackAlt)) playerAttack(ctx_); // held: attacks at the weapon's rhythm
+        if (hit(in, Act::Use)) interact(ctx_);
+        if (hit(in, Act::Potion)) drinkPotion(ctx_);
         const Key digits[] = {Key::Num1, Key::Num2, Key::Num3, Key::Num4, Key::Num5, Key::Num6, Key::Num7, Key::Num8, Key::Num9};
         for (int i = 0; i < 9; ++i) {
             if (!in.pressed(digits[i])) continue;
@@ -529,6 +535,8 @@ private:
     double time_ = 0.0;
     dangine::CVar* showHud_ = nullptr;
     dangine::CVar* fov_ = nullptr;
+    dangine::CVar* haze_ = nullptr;
+    dangine::CVar* lightBands_ = nullptr;
     dangine::CVar* god_ = nullptr;
     dangine::CVar* infiniteAmmo_ = nullptr;
     dangine::CVar* freezeAI_ = nullptr;

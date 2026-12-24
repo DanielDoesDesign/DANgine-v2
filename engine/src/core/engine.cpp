@@ -209,8 +209,10 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
     const CVar* aniso = cvars().add("r_aniso", "1", "anisotropic filtering samples (1 = off; blurs everything on some drivers)");
     const CVar* lodBias = cvars().add("r_lod_bias", "-1", "mipmap bias: negative keeps distant textures crisp (0 = smoothest)");
     e.renderer->setAnisotropy(aniso->asFloat());
+    const CVar* mipmaps = cvars().add("r_mipmaps", "1", "texture filtering: 1 = mipmaps (calm at a distance), 0 = raw pixels (shimmer)");
     e.renderer->setLodBias(lodBias->asFloat());
-    std::uint64_t anisoMod = aniso->modificationCount, lodMod = lodBias->modificationCount;
+    e.renderer->setMipmaps(mipmaps->asBool());
+    std::uint64_t anisoMod = aniso->modificationCount, lodMod = lodBias->modificationCount, mipMod = mipmaps->modificationCount;
     InputImpl& in = inputImpl();
     in.attach(e.window);
     std::uint64_t vsyncMod = cv.vsync->modificationCount;
@@ -287,6 +289,18 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         last = now;
 
         in.beginFrame();
+        bool escapeEvent = false;
+        const auto escape = [&] {
+            if (consoleView().open()) {
+                consoleView().close();
+            } else if (app.onEscape()) {
+                // the game took it (menu)
+            } else if (in.mouseCaptured()) {
+                in.setMouseCaptured(false); // first Esc frees the mouse
+            } else {
+                e.quit = true;
+            }
+        };
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
             ImGui_ImplSDL3_ProcessEvent(&event);
@@ -301,15 +315,8 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
                     consoleView().toggle();
                     if (consoleView().open()) in.setMouseCaptured(false);
                 } else if (event.key.key == SDLK_ESCAPE) {
-                    if (consoleView().open()) {
-                        consoleView().close();
-                    } else if (app.onEscape()) {
-                        // the game took it (menu)
-                    } else if (in.mouseCaptured()) {
-                        in.setMouseCaptured(false); // first Esc frees the mouse
-                    } else {
-                        e.quit = true;
-                    }
+                    escapeEvent = true;
+                    escape();
                 } else if (event.key.key == SDLK_F1) {
                     cvars().set("dev_overlay", cv.overlay->asBool() ? "0" : "1");
                 } else if (event.key.key == SDLK_F11 ||
@@ -345,6 +352,10 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         scripts.update(e); // may pause the game and schedule fixed steps
         notifyControlChange(e, static_cast<int>(control::update(e.control, e.realTime,
                                                                  cv.controlTimeout->asFloat())));
+        if (mipmaps->modificationCount != mipMod) {
+            mipMod = mipmaps->modificationCount;
+            e.renderer->setMipmaps(mipmaps->asBool());
+        }
         if (lodBias->modificationCount != lodMod) {
             lodMod = lodBias->modificationCount;
             e.renderer->setLodBias(lodBias->asFloat());
@@ -377,6 +388,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         }
         if (dt > 0.0f) {
             e.gameTime += dt;
+            if (!escapeEvent && in.pressed(Key::Escape)) escape(); // injected (MCP / scripts): same as the key
             app.onUpdate(dt);
             in.afterUpdate();
             scripts.afterUpdate(e);

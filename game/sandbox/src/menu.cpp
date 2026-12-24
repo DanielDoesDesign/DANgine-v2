@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <optional>
 
 using dangine::Key;
 
@@ -52,6 +53,11 @@ void shadowText(dangine::Renderer& r, float x, float y, const std::string& t, co
     r.drawText(x, y, t, c);
 }
 
+std::string upper(std::string s) {
+    for (char& c : s) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    return s;
+}
+
 std::string lower(std::string s) {
     for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     return s;
@@ -63,6 +69,8 @@ void Menu::open(Screen screen, bool inGame) {
     screen_ = screen;
     inGame_ = inGame;
     selected_ = 0;
+    group_.clear();
+    capturing_ = false;
 }
 
 std::vector<std::string> Menu::mainItems() const {
@@ -80,10 +88,24 @@ void Menu::selectMain(const std::string& item) {
 
 std::vector<std::pair<std::string, std::string>> Menu::rows() const {
     std::vector<std::pair<std::string, std::string>> out;
-    if (screen_ == Screen::Settings) {
-        for (const Setting& s : settingsList()) out.emplace_back(s.label, settingText(s));
+    if (screen_ == Screen::Settings && group_.empty()) {
+        for (const std::string& g : settingGroups()) out.emplace_back(g, "");
+    } else if (screen_ == Screen::Settings) {
+        const auto list = groupSettings();
+        for (std::size_t i = 0; i < list.size(); ++i) {
+            const bool waiting = capturing_ && static_cast<int>(i) == selected_;
+            out.emplace_back(list[i]->label, waiting ? "press a key" : settingText(*list[i]));
+        }
     } else if (screen_ == Screen::Debug) {
         for (const DebugItem& d : debug_) out.emplace_back(d.label, d.value ? d.value() : "");
+    }
+    return out;
+}
+
+std::vector<const Setting*> Menu::groupSettings() const {
+    std::vector<const Setting*> out;
+    for (const Setting& s : settingsList()) {
+        if (s.group == group_) out.push_back(&s);
     }
     return out;
 }
@@ -93,6 +115,17 @@ int Menu::itemCount() const {
 }
 
 Menu::Action Menu::back() {
+    if (capturing_) { // Esc cancels a key capture
+        capturing_ = false;
+        return Action::None;
+    }
+    if (screen_ == Screen::Settings && !group_.empty()) { // group -> list of groups
+        const auto& groups = settingGroups();
+        const auto it = std::find(groups.begin(), groups.end(), group_);
+        selected_ = it == groups.end() ? 0 : static_cast<int>(it - groups.begin());
+        group_.clear();
+        return Action::None;
+    }
     if (screen_ == Screen::Settings || screen_ == Screen::Debug) {
         const std::string from = screen_ == Screen::Settings ? "Settings" : "Debug";
         screen_ = Screen::Main;
@@ -114,10 +147,19 @@ Menu::Action Menu::choose(const std::string& label) {
 }
 
 Menu::Action Menu::activate(int index, int direction) {
+    if (screen_ == Screen::Settings && group_.empty()) {
+        const auto& groups = settingGroups();
+        if (index >= static_cast<int>(groups.size())) return back(); // "Back"
+        group_ = groups[static_cast<std::size_t>(index)];
+        selected_ = 0;
+        return Action::None;
+    }
     if (screen_ == Screen::Settings) {
-        const auto& list = settingsList();
+        const auto list = groupSettings();
         if (index >= static_cast<int>(list.size())) return back(); // "Back"
-        stepSetting(list[static_cast<std::size_t>(index)], direction);
+        const Setting& s = *list[static_cast<std::size_t>(index)];
+        if (s.kind == Setting::Kind::Key) capturing_ = direction > 0;
+        else stepSetting(s, direction);
         return Action::None;
     }
     if (screen_ == Screen::Debug) {
@@ -140,6 +182,16 @@ Menu::Action Menu::activate(int index, int direction) {
 
 Menu::Action Menu::update(const dangine::Input& in) {
     if (!isOpen()) return Action::None;
+    if (capturing_) { // the next key (or a click: Mouse 1) becomes the binding; Esc (back()) cancels
+        std::optional<Key> k = in.anyPressed();
+        if (!k && in.pointerClicked()) k = Key::MouseLeft;
+        if (k && *k != Key::Escape) {
+            const auto list = groupSettings();
+            if (selected_ < static_cast<int>(list.size())) dangine::cvars().set(list[static_cast<std::size_t>(selected_)]->cvar, dangine::keyName(*k));
+            capturing_ = false;
+        }
+        return Action::None;
+    }
     const int n = itemCount();
     if (in.pressed(Key::Up) || in.pressed(Key::W)) selected_ = (selected_ + n - 1) % n;
     if (in.pressed(Key::Down) || in.pressed(Key::S)) selected_ = (selected_ + 1) % n;
@@ -190,7 +242,9 @@ void Menu::draw(dangine::Renderer& r, double time) {
             y += kRow;
         }
     } else {
-        const std::string title = screen_ == Screen::Settings ? "- SETTINGS -" : "- DEBUG -";
+        const std::string title = screen_ == Screen::Debug ? "- DEBUG -"
+                                  : group_.empty()         ? "- SETTINGS -"
+                                                           : "- " + upper(group_) + " -";
         shadowText(r, std::floor((w - dangine::textWidth(title)) / 2), y, title, kGold);
         y += 22;
         const auto list = rows();
@@ -208,14 +262,16 @@ void Menu::draw(dangine::Renderer& r, double time) {
             }
             shadowText(r, left, y, list[i].first, sel ? kGold : kText);
             const std::string& value = list[i].second;
-            const std::string v = value.empty() ? (sel ? "< run >" : "") : sel ? "< " + value + " >" : value;
+            const std::string open = screen_ == Screen::Settings ? "< open >" : "< run >";
+            const std::string v = value.empty() ? (sel ? open : "") : sel ? "< " + value + " >" : value;
             const glm::vec4 on{0.55f, 0.9f, 0.55f, 1.0f};
             shadowText(r, right - dangine::textWidth(v), y, v, sel ? kGold : value == "ON" ? on : kText);
             boxes_.push_back({left - 8, y - 3, right - left + 16, row});
             y += row;
         }
     }
-    const std::string help = screen_ != Screen::Main ? "Up/Down choose   Left/Right change   Esc back"
+    const std::string help = capturing_ ? "Press a key or click to bind   Esc cancel"
+                             : screen_ != Screen::Main ? "Up/Down choose   Left/Right change   Esc back"
                                                          : "Up/Down choose   Enter select" ;
     shadowText(r, std::floor((w - dangine::textWidth(help)) / 2), h - 14, help, kDim);
 }

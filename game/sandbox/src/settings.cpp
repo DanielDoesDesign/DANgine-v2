@@ -1,5 +1,7 @@
 #include "settings.h"
 
+#include "bindings.h"
+
 #include <dangine/cvar.h>
 #include <dangine/log.h>
 #include <nlohmann/json.hpp>
@@ -56,29 +58,52 @@ std::set<std::string> settingCvars() {
 
 } // namespace
 
+const std::vector<std::string>& settingGroups() {
+    static const std::vector<std::string> groups = {"Game", "Graphics", "Controls"};
+    return groups;
+}
+
 const std::vector<Setting>& settingsList() {
-    static const std::vector<Setting> list = {
-        {.label = "Mouse sensitivity", .kind = Setting::Kind::Range, .cvar = "sb_mouse_sens",
-         .min = 0.0005f, .max = 0.008f, .step = 0.0005f, .decimals = 1, .displayScale = 1000.0f},
-        {.label = "Invert mouse", .kind = Setting::Kind::Toggle, .cvar = "sb_invert_y"},
-        {.label = "Field of view", .kind = Setting::Kind::Range, .cvar = "sb_fov", .min = 60.0f, .max = 110.0f, .step = 5.0f},
-        {.label = "Pixel size", .kind = Setting::Kind::Choice,
-         .choices = {{"Chunky  200 lines", "r_height=200"}, // width follows the window (r_fit)
-                     {"Retro   300 lines", "r_height=300"},
-                     {"Crisp   400 lines", "r_height=400"},
-                     {"Fine    600 lines", "r_height=600"}}},
-        {.label = "Fullscreen", .kind = Setting::Kind::Toggle, .cvar = "r_fullscreen"},
-        {.label = "VSync", .kind = Setting::Kind::Toggle, .cvar = "r_vsync"},
-        {.label = "Whole-pixel scaling", .kind = Setting::Kind::Toggle, .cvar = "r_integer_scale"},
-        {.label = "Show HUD", .kind = Setting::Kind::Toggle, .cvar = "sb_hud"},
-        {.label = "Debug overlay", .kind = Setting::Kind::Toggle, .cvar = "dev_overlay"},
-    };
+    static const std::vector<Setting> list = [] {
+        using K = Setting::Kind;
+        std::vector<Setting> l = {
+            {.group = "Game", .label = "Show HUD", .kind = K::Toggle, .cvar = "sb_hud"},
+            {.group = "Game", .label = "Debug overlay", .kind = K::Toggle, .cvar = "dev_overlay"},
+
+            {.group = "Graphics", .label = "Pixel size", .kind = K::Choice,
+             .choices = {{"Chunky  200 lines", "r_height=200"}, // width follows the window (r_fit)
+                         {"Retro   300 lines", "r_height=300"},
+                         {"Crisp   400 lines", "r_height=400"},
+                         {"Fine    600 lines", "r_height=600"}}},
+            {.group = "Graphics", .label = "Field of view", .kind = K::Range, .cvar = "sb_fov", .min = 60.0f, .max = 110.0f, .step = 5.0f},
+            {.group = "Graphics", .label = "Texture filtering", .kind = K::Choice,
+             .choices = {{"Sharp", "r_mipmaps=1;r_lod_bias=-1"},
+                         {"Smooth", "r_mipmaps=1;r_lod_bias=0"},
+                         {"Off (raw texels)", "r_mipmaps=0;r_lod_bias=0"}}},
+            {.group = "Graphics", .label = "Anisotropic", .kind = K::Choice,
+             .choices = {{"Off", "r_aniso=1"}, {"4x", "r_aniso=4"}, {"16x", "r_aniso=16"}}},
+            {.group = "Graphics", .label = "Haze", .kind = K::Toggle, .cvar = "r_haze"},
+            {.group = "Graphics", .label = "Light bands", .kind = K::Choice,
+             .choices = {{"Few  4", "r_light_bands=4"}, {"Doom  8", "r_light_bands=8"},
+                         {"Many  16", "r_light_bands=16"}, {"Smooth", "r_light_bands=0"}}},
+            {.group = "Graphics", .label = "Fullscreen", .kind = K::Toggle, .cvar = "r_fullscreen"},
+            {.group = "Graphics", .label = "VSync", .kind = K::Toggle, .cvar = "r_vsync"},
+            {.group = "Graphics", .label = "Whole-pixel scaling", .kind = K::Toggle, .cvar = "r_integer_scale"},
+
+            {.group = "Controls", .label = "Mouse sensitivity", .kind = K::Range, .cvar = "sb_mouse_sens",
+             .min = 0.0005f, .max = 0.008f, .step = 0.0005f, .decimals = 1, .displayScale = 1000.0f},
+            {.group = "Controls", .label = "Invert mouse", .kind = K::Toggle, .cvar = "sb_invert_y"},
+        };
+        for (const BindingDef& d : bindingDefs()) l.push_back({.group = "Controls", .label = d.label, .kind = K::Key, .cvar = d.cvar});
+        return l;
+    }();
     return list;
 }
 
 std::string settingText(const Setting& s) {
     switch (s.kind) {
     case Setting::Kind::Toggle: return value(s.cvar) == "1" ? "ON" : "OFF";
+    case Setting::Kind::Key: return value(s.cvar).empty() ? "---" : value(s.cvar);
     case Setting::Kind::Range: {
         const dangine::CVar* v = cvars().find(s.cvar);
         return v ? std::format("{:.{}f}", v->asFloat() * s.displayScale, s.decimals) : "?";
@@ -86,7 +111,8 @@ std::string settingText(const Setting& s) {
     case Setting::Kind::Choice: {
         const int i = currentChoice(s);
         if (i >= 0) return s.choices[static_cast<std::size_t>(i)].first;
-        return std::format("Custom  {} lines", value("r_height"));
+        if (s.choices.front().second.starts_with("r_height=")) return std::format("Custom  {} lines", value("r_height"));
+        return "Custom";
     }
     }
     return "";
@@ -95,6 +121,7 @@ std::string settingText(const Setting& s) {
 void stepSetting(const Setting& s, int direction) {
     switch (s.kind) {
     case Setting::Kind::Toggle: cvars().set(s.cvar, value(s.cvar) == "1" ? "0" : "1"); break;
+    case Setting::Kind::Key: break; // the menu captures the next key press
     case Setting::Kind::Range: {
         const dangine::CVar* v = cvars().find(s.cvar);
         if (!v) break;

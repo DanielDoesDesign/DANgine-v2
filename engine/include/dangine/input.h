@@ -3,6 +3,8 @@
 // so they map 1:1 without exposing SDL types.
 #include <glm/vec2.hpp>
 #include <cstdint>
+#include <optional>
+#include <string>
 
 namespace dangine {
 
@@ -31,7 +33,14 @@ public:
     // captured or outside the picture. `pointerClicked`: left button went down this frame.
     virtual glm::vec2 pointer() const = 0;
     virtual bool pointerClicked() const = 0;
+    // A key (or mouse button) that went down this frame, for "press a key" prompts.
+    virtual std::optional<Key> anyPressed() const = 0;
 };
+
+// Names for key bindings: SDL's key names ("W", "Space", "Left Shift", "F4") and
+// "Mouse 1/2/3". keyFromName returns nullopt for an unknown name.
+std::string keyName(Key key);
+std::optional<Key> keyFromName(const std::string& name);
 
 Input& input(); // engine-owned, valid while dangine::run() is running
 

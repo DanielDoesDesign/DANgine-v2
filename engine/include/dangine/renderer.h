@@ -106,6 +106,8 @@ public:
     // Mipmap level-of-detail bias: negative picks sharper mip levels, so distant textures stay
     // crisp instead of averaging into mush (at the cost of a little shimmer).
     virtual void setLodBias(float /*bias*/) {}
+    // Mipmaps for minified textures (off: raw nearest texels at every distance, which shimmer).
+    virtual void setMipmaps(bool /*on*/) {}
     // World meshes and sprites as lines (debug); the 2D overlay and the sky stay solid.
     virtual void setWireframe(bool /*on*/) {}
     // `tint` multiplies the mesh's vertex colours: use it to light moving objects

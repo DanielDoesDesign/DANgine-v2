@@ -7,6 +7,7 @@ add_executable(sandbox
     src/dungeons.cpp
     src/errands.cpp
     src/gallery.cpp
+    src/bindings.cpp
     src/dungeon_gates.cpp
     src/command_doc.cpp
     src/menu.cpp

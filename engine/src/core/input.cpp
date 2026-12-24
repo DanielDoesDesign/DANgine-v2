@@ -51,6 +51,33 @@ void InputImpl::afterUpdate() {
     injectedMouse_ = glm::vec2(0.0f);
 }
 
+std::optional<Key> InputImpl::anyPressed() const {
+    for (std::size_t i = 0; i < kKeys; ++i) {
+        if (current_[i] && !previous_[i]) return static_cast<Key>(i);
+    }
+    return std::nullopt;
+}
+
+std::string keyName(Key key) {
+    switch (key) {
+    case Key::MouseLeft: return "Mouse 1";
+    case Key::MouseRight: return "Mouse 2";
+    case Key::MouseMiddle: return "Mouse 3";
+    default: break;
+    }
+    const char* n = SDL_GetScancodeName(static_cast<SDL_Scancode>(key));
+    return n && *n ? n : "?";
+}
+
+std::optional<Key> keyFromName(const std::string& name) {
+    if (name == "Mouse 1") return Key::MouseLeft;
+    if (name == "Mouse 2") return Key::MouseRight;
+    if (name == "Mouse 3") return Key::MouseMiddle;
+    const SDL_Scancode code = SDL_GetScancodeFromName(name.c_str());
+    if (code == SDL_SCANCODE_UNKNOWN) return std::nullopt;
+    return static_cast<Key>(code);
+}
+
 bool InputImpl::down(Key key) const {
     const auto i = static_cast<std::size_t>(key);
     return i < kKeys && current_[i];

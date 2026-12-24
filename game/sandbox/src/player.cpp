@@ -1,5 +1,7 @@
 #include "player.h"
 
+#include "bindings.h"
+
 #include <glm/geometric.hpp>
 #include <glm/gtc/constants.hpp>
 #include <algorithm>
@@ -70,8 +72,8 @@ void Player::update(float dt, dangine::Input& in, float mouseSensitivity) {
     camera_.yaw = wrapAngle(camera_.yaw - look.x);
     camera_.pitch = std::clamp(camera_.pitch - look.y, -kPitchLimit, kPitchLimit);
 
-    const glm::vec2 keys((in.down(Key::D) ? 1.0f : 0.0f) - (in.down(Key::A) ? 1.0f : 0.0f),
-                         (in.down(Key::W) ? 1.0f : 0.0f) - (in.down(Key::S) ? 1.0f : 0.0f));
+    const glm::vec2 keys((held(in, Act::Right) ? 1.0f : 0.0f) - (held(in, Act::Left) ? 1.0f : 0.0f),
+                         (held(in, Act::Forward) ? 1.0f : 0.0f) - (held(in, Act::Back) ? 1.0f : 0.0f));
     if (goalActive() && keys != glm::vec2(0.0f)) {
         stop(GoalStatus::Cancelled); // the human takes over
     }
@@ -80,10 +82,10 @@ void Player::update(float dt, dangine::Input& in, float mouseSensitivity) {
 
     if (noclip_) {
         glm::vec3 move = camera_.forward() * keys.y + camera_.right() * keys.x;
-        if (in.down(Key::Space)) move.y += 1.0f;
-        if (in.down(Key::C)) move.y -= 1.0f;
+        if (held(in, Act::Jump)) move.y += 1.0f;
+        if (held(in, Act::Down)) move.y -= 1.0f;
         if (glm::dot(move, move) > 0.0f) {
-            const float speed = kFlySpeed * (in.down(Key::LShift) ? 3.0f : 1.0f);
+            const float speed = kFlySpeed * (held(in, Act::Run) ? 3.0f : 1.0f);
             camera_.position += glm::normalize(move) * speed * dt;
         }
         body_.position = camera_.position - glm::vec3(0.0f, settings_.eyeHeight, 0.0f);
@@ -96,10 +98,10 @@ void Player::update(float dt, dangine::Input& in, float mouseSensitivity) {
         if (goalActive() && !tracking_ && !look_.active) easeAutopilotView(dt);
     } else {
         pin.move = keys;
-        pin.run = in.down(Key::LShift);
+        pin.run = held(in, Act::Run);
         pin.yaw = camera_.yaw;
     }
-    pin.jump = in.down(Key::Space) || jumpRequested_;
+    pin.jump = held(in, Act::Jump) || jumpRequested_;
     jumpRequested_ = false;
     body_.update(*world_, pin, dt, settings_);
     syncCamera();

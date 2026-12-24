@@ -27,6 +27,7 @@ public:
     void setMouseCaptured(bool captured) override;
     glm::vec2 pointer() const override { return captured_ ? glm::vec2(-1.0f) : pointer_; }
     bool pointerClicked() const override { return clicked_ && !captured_; }
+    std::optional<Key> anyPressed() const override;
     void setPointer(glm::vec2 ui) { pointer_ = ui; } // engine: cursor mapped into UI pixels
 
     // Devtools: hold keys (SDL key names, e.g. "W", "Space", "Left Shift") for the next `frames`

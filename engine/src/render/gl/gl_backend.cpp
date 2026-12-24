@@ -304,7 +304,7 @@ public:
         glGenerateTextureMipmap(tex);
         // Magnified: hard nearest texels (the low-res look at any screen resolution).
         // Minified: mipmaps, so distant surfaces do not shimmer.
-        glTextureParameteri(tex, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_LINEAR);
+        glTextureParameteri(tex, GL_TEXTURE_MIN_FILTER, mipmaps_ ? GL_NEAREST_MIPMAP_LINEAR : GL_NEAREST);
         glTextureParameteri(tex, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         glTextureParameterf(tex, GL_TEXTURE_MAX_ANISOTROPY, anisotropy_);
         glTextureParameterf(tex, GL_TEXTURE_LOD_BIAS, lodBias_);
@@ -332,6 +332,12 @@ public:
     void setAnisotropy(float samples) override {
         anisotropy_ = std::clamp(samples, 1.0f, std::max(1.0f, maxAnisotropy_));
         textures_.forEach([&](GLuint tex) { glTextureParameterf(tex, GL_TEXTURE_MAX_ANISOTROPY, anisotropy_); });
+    }
+    void setMipmaps(bool on) override {
+        mipmaps_ = on;
+        textures_.forEach([&](GLuint tex) {
+            glTextureParameteri(tex, GL_TEXTURE_MIN_FILTER, mipmaps_ ? GL_NEAREST_MIPMAP_LINEAR : GL_NEAREST);
+        });
     }
     void setLodBias(float bias) override {
         lodBias_ = std::clamp(bias, -4.0f, 4.0f);
@@ -582,6 +588,7 @@ private:
     std::vector<ScatterLight> scatterLights_;
     bool volumeDirty_ = true;
     float anisotropy_ = 1.0f, maxAnisotropy_ = 1.0f, lodBias_ = 0.0f;
+    bool mipmaps_ = true;
     std::chrono::steady_clock::time_point started_ = std::chrono::steady_clock::now();
     GLuint fbo_ = 0, colorTex_ = 0, depthRb_ = 0;
     HandlePool<GLMesh> meshes_;
