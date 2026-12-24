@@ -140,6 +140,7 @@ bool parseGridMap(const std::string& text, GridMap& out, std::string& error) {
                 return false;
             }
             ent.yawDeg = ej.value("yaw", 0.0f);
+            ent.scale = ej.value("scale", 1.0f);
             map.entities.push_back(std::move(ent));
         }
         out = std::move(map);

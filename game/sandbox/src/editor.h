@@ -60,10 +60,14 @@ public:
     void setFromStudio(bool on) { fromStudio_ = on; } // the in-game mode inside the studio's Play (Esc goes back)
     // A gizmo handle grabbed at the crosshair: the mouse drags it, so the camera must not turn or move.
     bool holdsCamera() const { return gizmoDrag_ >= 0 && gizmoAim_; }
+    bool flying() const { return flying_; }
+    // The studio's 3D view clicked into: the mouse is captured (look, WASD, the crosshair aims).
+    bool aiming3D() const { return aim3D_; }
     bool aimsAtHandle() const { return gizmoHover_ >= 0; }
     int gizmoHover() const { return gizmoHover_; }
     int gizmoDragged() const { return gizmoDrag_; }
-    glm::vec4 selectionPos(); // x, y, z and yaw of the selected entry (zeros: none)
+    glm::vec4 selectionPos();
+    float selectionScale() { const auto* it = item(); return it && !blockSel_ ? it->value("scale", 1.0f) : 0.0f; } // x, y, z and yaw of the selected entry (zeros: none)
     void setThumbnails(const class Thumbnails* thumbs) { thumbs_ = thumbs; } // the Place palette's pictures
     dangine::ScreenRect sceneArea() const; // where the 3D view goes (empty: the whole window)
     float paintMs() const { return lastPaintMs_; } // Blend2D drawing last frame
@@ -150,6 +154,8 @@ private:
     glm::vec3 gizmoAxis(int axis);
     bool gizmoShown();
     float gizmoLength(const dangine::Camera& cam);
+    bool gizmoAxisOn(int axis);                      // Move: no Y for entities; Scale: entities only Y
+    void scaleEntityBy(float metres, bool fine);     // an entity's uniform scale: scaleStart_ * (1 + metres)
     int gizmoPick(const glm::vec3& origin, const glm::vec3& dir); // the handle a ray points at (-1 none)
     void gizmoBegin(const glm::vec3& origin, const glm::vec3& dir, int handle);
     void gizmoUpdate(const glm::vec3& origin, const glm::vec3& dir);
@@ -251,12 +257,19 @@ private:
     bool hover3D_ = false;  // the cursor is over the 3D view this frame
     bool animate_ = true;
     bool fromStudio_ = false;
+    bool aim3D_ = false; // the studio 3D view holds the mouse (Esc lets go)
+    // In game the editor walks; the fly key leaves the body (noclip) and comes back to it.
+    bool flying_ = false;
+    glm::vec3 bodyFeet_{0.0f};
+    float bodyYaw_ = 0.0f, bodyPitch_ = 0.0f;
+    void setFlying(bool on);
     bool nudging_ = false, nudgeRecorded_ = false; // the nudge key held (WASD move the selection)
     float nudgeRepeat_ = 0.0f;
     Gizmo gizmo_ = Gizmo::Move;
     int gizmoHover_ = -1, gizmoDrag_ = -1; // handle: 0-2 axes, 3 the rotate ring
     glm::vec3 gizmoAnchor_{0.0f}, gizmoDir_{0.0f}, gizmoStartPos_{0.0f}, gizmoStartSize_{1.0f};
     float gizmoLen_ = 1.0f, gizmoStartYaw_ = 0.0f, gizmoStartParam_ = 0.0f, gizmoLastParam_ = 0.0f;
+    float scaleStart_ = 1.0f;        // the selected entity's scale when a scale drag began
     bool gizmoAim_ = false;          // the drag began at the crosshair: the camera holds still and
     glm::vec2 gizmoCursor_{0.0f};    // the mouse moves this cursor (target pixels) instead
     dangine::MeshHandle gizmoMeshes_[4] = {}; // arrow, scale handle, ring, cube (made on first draw)

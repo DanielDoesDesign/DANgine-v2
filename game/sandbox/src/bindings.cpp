@@ -21,6 +21,7 @@ const std::vector<BindingDef>& bindingDefs() {
         {Act::Edit, "bind_edit", "Edit mode", "F4"},
         {Act::Nudge, "bind_nudge", "Editor: hold to nudge (WASD, Space / C)", "Left Alt"},
         {Act::GizmoMode, "bind_gizmo", "Editor: gizmo move / rotate / scale", "Q"},
+        {Act::Fly, "bind_fly", "Editor in game: fly out of body (back to it after)", "F5"},
     };
     return defs;
 }

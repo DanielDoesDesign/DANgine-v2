@@ -66,6 +66,16 @@ void clearLevel(GameContext& ctx) {
     ctx.danger = 1;
 }
 
+// A placed entity's "scale": its model, collision box and light height grow about its base.
+void scaleEntity(GameContext& ctx, Entity e, float s) {
+    if (std::abs(s - 1.0f) < 1e-4f || s <= 0.0f) return;
+    Transform* t = ctx.registry.get<Transform>(e);
+    if (!t) return;
+    t->scale *= s;
+    if (Solid* solid = ctx.registry.get<Solid>(e)) solid->box = {t->position + (solid->box.min - t->position) * s, t->position + (solid->box.max - t->position) * s};
+    if (LightSource* l = ctx.registry.get<LightSource>(e)) l->height *= s;
+}
+
 void spawnMapEntities(GameContext& ctx) {
     for (std::size_t i = 0; i < ctx.map->entities.size(); ++i) {
         const MapEntity& me = ctx.map->entities[i];
@@ -73,7 +83,7 @@ void spawnMapEntities(GameContext& ctx) {
         if (ctx.terrain) p.y = ctx.terrain->heightAt(p.x, p.z);
         const Entity e = spawnPrefab(ctx, me.type, p, me.yawDeg);
         if (e == kNoEntity) log::warn("sandbox: unknown entity type '{}'", me.type);
-        else ctx.registry.add<LevelRef>(e, {static_cast<int>(i)});
+        else scaleEntity(ctx, e, me.scale), ctx.registry.add<LevelRef>(e, {static_cast<int>(i)});
     }
 }
 
@@ -237,7 +247,7 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
         const Entity spawned = spawnPrefab(ctx, e["type"].get<std::string>(), {p.x, ground.heightAt(p.x, p.y), p.y},
                                            e.value("yaw", 0.0f));
         if (spawned == kNoEntity) log::warn("sandbox: unknown entity type '{}'", e["type"].get<std::string>());
-        else applyEntityParams(ctx, spawned, e), ctx.registry.add<LevelRef>(spawned, {index});
+        else applyEntityParams(ctx, spawned, e), scaleEntity(ctx, spawned, e.value("scale", 1.0f)), ctx.registry.add<LevelRef>(spawned, {index});
         ++index;
     }
     std::vector<glm::vec2> taken;

@@ -149,7 +149,8 @@ bool Editor::begin(std::string& why) {
     if (validName(ctx_.level)) recent_.add(ctx_.level);
     active_ = true;
     wasNoclip_ = ctx_.player->noclip();
-    ctx_.player->setNoclip(true);
+    flying_ = false;
+    ctx_.player->setNoclip(studio_); // the studio flies its camera; in game you walk (the fly key flies)
     status_ = savedAs_.empty() ? "Generated level: Save as a new name to keep it" : "Editing " + ctx_.level;
     return true;
 }
@@ -159,6 +160,8 @@ void Editor::end() {
     active_ = false;
     ctx_.highlight = ctx_.selectedEntity = dangine::kNoEntity; // the game draws its marks no more
     ctx_.highlightBlock = ctx_.selectedBlock = -1;
+    setFlying(false); // back in the body
+    aim3D_ = false;
     ctx_.player->setNoclip(wasNoclip_);
     if (dirty_) ctx_.hud->message("The level has unsaved edits (edit mode, Ctrl+S).");
 }
@@ -216,8 +219,27 @@ void Editor::reload() {
     if (!loadLevel(ctx_, ctx_.level, "start")) status_ = "Rebuild failed: see the log";
     p.teleport(feet);
     p.lookAngles(yaw, pitch);
-    p.setNoclip(true);
+    p.setNoclip(studio_ || flying_);
     rebuildIn_ = -1.0f;
+}
+
+// Out of body: the camera flies through walls from where you stand; flying off again puts you
+// back where you stood, looking the way you looked.
+void Editor::setFlying(bool on) {
+    if (on == flying_ || studio_) return;
+    Player& p = *ctx_.player;
+    flying_ = on;
+    if (on) {
+        bodyFeet_ = p.body().position;
+        bodyYaw_ = glm::degrees(p.camera().yaw), bodyPitch_ = glm::degrees(p.camera().pitch);
+        p.setNoclip(true);
+        status_ = "Flying (out of body): the fly key returns you";
+        return;
+    }
+    p.setNoclip(false);
+    p.teleport(bodyFeet_);
+    p.lookAngles(bodyYaw_, bodyPitch_);
+    status_ = "Back in the body";
 }
 
 void Editor::flush() {
@@ -598,6 +620,7 @@ void Editor::update(const dangine::Input& in, float dt) {
         return;
     }
     if (rebuildIn_ >= 0.0f && (rebuildIn_ -= dt) <= 0.0f) reload();
+    if (aim3D_ && !dangine::input().mouseCaptured()) aim3D_ = false, focus3D_ = false; // Esc let the mouse go
     ctx_.selectedEntity = !blockSel_ && selected_ >= 0 ? entityFor(selected_) : dangine::kNoEntity; // drawn gold by the game
     ctx_.selectedBlock = blockSel_ ? selected_ : -1;
     trackCamera(dt);
@@ -653,6 +676,7 @@ void Editor::update(const dangine::Input& in, float dt) {
             if (blockSel_ && d.y != 0.0f) (*e)["pos"][1] = std::round(((*e)["pos"][1].get<float>() + d.y * step) * 1000.0f) / 1000.0f, changed();
         }
     }
+    if (!studio_ && hit(in, Act::Fly)) setFlying(!flying_);
     if (hit(in, Act::GizmoMode) && (!studio_ || focus3D_)) gizmo_ = static_cast<Gizmo>((static_cast<int>(gizmo_) + 1) % 3);
     if (in.pressed(Key::Up)) nudge(fwd * step);
     if (in.pressed(Key::Down)) nudge(-fwd * step);
@@ -837,20 +861,23 @@ void Editor::view3D(ImVec2 min, ImVec2 size, bool hovered, ImDrawList* dl) {
     }
     hover3D_ = hovered;
     if (!hovered || aiming) return;
-    if (studio_ && !focus3D_ && (ImGui::IsMouseClicked(ImGuiMouseButton_Left) || ImGui::IsMouseClicked(ImGuiMouseButton_Right) ||
-                                 ImGui::IsMouseClicked(ImGuiMouseButton_Middle))) {
-        focus3D_ = true; // the first click only takes the keyboard (WASD flies)
-        if (!ImGui::IsMouseClicked(ImGuiMouseButton_Right)) return;
-    }
+    if (studio_ && !focus3D_ && ImGui::IsMouseClicked(ImGuiMouseButton_Middle)) focus3D_ = true; // the keyboard only
     if (ImGui::IsMouseClicked(ImGuiMouseButton_Right)) { // hold to look around (WASD flies)
         dangine::input().setMouseCaptured(true);
         looking_ = true;
+        focus3D_ = studio_ || focus3D_;
         return;
     }
     if (!ImGui::IsMouseClicked(ImGuiMouseButton_Left)) return;
     if (gizmoHover_ >= 0) { // grab a gizmo handle
         gizmoAim_ = false;
+        focus3D_ = studio_ || focus3D_;
         gizmoBegin(rayO, rayD, gizmoHover_);
+        return;
+    }
+    if (studio_) { // into the game view: the mouse looks, WASD fly, the crosshair aims (Esc lets go)
+        dangine::input().setMouseCaptured(true);
+        aim3D_ = focus3D_ = true;
         return;
     }
     glm::vec3 o, d;
@@ -1041,7 +1068,8 @@ void Editor::imgui() {
                 else save("", status_);
             }
             if (!status_.empty()) ImGui::TextWrapped("%s", status_.c_str());
-            ImGui::TextDisabled(fromStudio_ ? "Esc x2: studio   F4: play" : "Esc: cursor   F4: back to the game");
+            const std::string fly = dangine::keyName(boundKey(Act::Fly)) + (flying_ ? ": back to body" : ": fly");
+            ImGui::TextDisabled("%s   %s", fly.c_str(), fromStudio_ ? "Esc x2: studio   F4: play" : "Esc: cursor   F4: game");
         }
         ImGui::End();
         saveAsPopup();
@@ -1255,6 +1283,13 @@ void Editor::selectionUi() {
         float yaw = e->value("yaw", 0.0f);
         const float yawBefore = yaw;
         if (ImGui::DragFloat("Yaw", &yaw, 1.0f, -360.0f, 360.0f, "%.0f")) rotate(yaw - yawBefore);
+        float scale = e->value("scale", 1.0f);
+        const bool scaled = ImGui::DragFloat("Scale", &scale, 0.01f, 0.1f, 20.0f, "%.2f");
+        if (ImGui::IsItemActivated()) dragRecorded_ = false; // one undo step per drag
+        if (scaled) {
+            scaleStart_ = e->value("scale", 1.0f);
+            scaleEntityBy(std::max(scale, 0.1f) / scaleStart_ - 1.0f, true);
+        }
         ImGui::Separator();
         if (props_.levels.empty()) { // suggestions for the parameter widgets, read once
             props_.mapsDir = levelsDir();

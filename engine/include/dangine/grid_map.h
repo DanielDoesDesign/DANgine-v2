@@ -29,6 +29,7 @@ struct MapEntity {
     std::string type;
     glm::vec3 position{0.0f}; // at floor height
     float yawDeg = 0.0f;
+    float scale = 1.0f; // uniform, about the base
 };
 
 struct GridMap {

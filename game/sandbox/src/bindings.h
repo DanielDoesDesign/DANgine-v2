@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-enum class Act { Forward, Back, Left, Right, Jump, Down, Run, Attack, AttackAlt, Use, Potion, Noclip, Edit, Nudge, GizmoMode };
+enum class Act { Forward, Back, Left, Right, Jump, Down, Run, Attack, AttackAlt, Use, Potion, Noclip, Edit, Nudge, GizmoMode, Fly };
 
 struct BindingDef {
     Act act;

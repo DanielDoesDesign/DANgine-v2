@@ -139,6 +139,11 @@ public:
         watch("ed_sel_y", [this] { return static_cast<double>(editor_.selectionPos().y); }, "editor: selected block's base y");
         watch("ed_sel_z", [this] { return static_cast<double>(editor_.selectionPos().z); }, "editor: selected entry's position z");
         watch("ed_sel_yaw", [this] { return static_cast<double>(editor_.selectionPos().w); }, "editor: selected entry's yaw (degrees)");
+        watch("ed_aim3d", [this] { return editor_.aiming3D() ? 1.0 : 0.0; }, "editor studio: the 3D view holds the mouse");
+        watch("ed_flying", [this] { return editor_.flying() ? 1.0 : 0.0; }, "editor in game: out of body (flying)");
+        watch("ed_sel_scale", [this] { return static_cast<double>(editor_.selectionScale()); }, "editor: selected entity's scale");
+        watch("sb_playing", [this] { return playing_ ? 1.0 : 0.0; }, "editor exe: Play is running");
+        watch("in_captured", [] { return dangine::input().mouseCaptured() ? 1.0 : 0.0; }, "the mouse is captured (look)");
         watch("ed_dirty",[this] { return editor_.dirty() ? 1.0 : 0.0; }, "editor: unsaved edits");
         watch("sb_outdoors", [this] { return ctx_.terrain ? 1.0 : 0.0; }, "1 in the overworld, 0 underground");
         watch("ed_ground", [this] {
@@ -217,6 +222,10 @@ public:
             if (!started_) player_.idleTurn(dt * 0.05f);
             time_ += dt;
             return;
+        }
+        if (launcher_ && in.pressed(dangine::Key::Return)) { // Enter: play from the captured 3D view, and back
+            if (editor_.active() && !playing_ && editor_.aiming3D() && dangine::input().mouseCaptured()) startPlay();
+            else if (playing_ && !editor_.active()) backToEditor();
         }
         if (hit(in, Act::Edit) || editor_.takePlay()) {
             if (launcher_ && editor_.active() && !playing_) startPlay(); // the studio's Play
@@ -416,7 +425,7 @@ private:
         playPitch_ = glm::degrees(player_.camera().pitch);
         editor_.end();
         playing_ = true;
-        hud_.message("Playing. F4: in-game edit mode, Esc: back to the studio.");
+        hud_.message("Playing. F4: in-game edit mode, Enter or Esc: back to the studio.");
     }
     void backToEditor() {
         playing_ = false;

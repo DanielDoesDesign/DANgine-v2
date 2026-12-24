@@ -52,9 +52,25 @@ glm::vec4 Editor::selectionPos() {
     return {xz.x, y, xz.y, it->value("yaw", 0.0f)};
 }
 
-bool Editor::gizmoShown() {
-    if (!item() || (tool_ != Tool::Select && tool_ != Tool::Block)) return false;
-    return gizmo_ != Gizmo::Scale || blockSel_; // only blocks scale
+bool Editor::gizmoShown() { return item() && (tool_ == Tool::Select || tool_ == Tool::Block); }
+
+bool Editor::gizmoAxisOn(int a) {
+    if (gizmo_ == Gizmo::Scale && !blockSel_) return a == 1; // entities: one handle, uniform scale
+    return a != 1 || blockSel_;                              // entities stand on the ground
+}
+
+// An entity's uniform scale from the drag (1 m out doubles it); one undo step per drag.
+void Editor::scaleEntityBy(float metres, bool fine) {
+    json* it = blockSel_ ? nullptr : item();
+    if (!it) return;
+    const float s = std::max(0.1f, snapTo(scaleStart_ * (1.0f + metres), fine ? 0.01f : 0.05f));
+    const float was = it->value("scale", 1.0f);
+    if (std::abs(s - was) < 1e-4f) return;
+    if (!dragRecorded_) edit(false), dragRecorded_ = true;
+    if (std::abs(s - 1.0f) < 1e-4f) it->erase("scale");
+    else (*it)["scale"] = round2(s);
+    if (Transform* t = ctx_.registry.get<Transform>(entityFor(selected_))) t->scale *= s / was; // on screen now
+    changed();
 }
 
 // The same size on screen at any distance; fixed while a drag lasts (it would creep otherwise).
@@ -70,7 +86,7 @@ int Editor::gizmoPick(const glm::vec3& origin, const glm::vec3& dir) {
     h.length = gizmoLength(ctx_.player->camera());
     h.mode = static_cast<gizmo3d::Mode>(gizmo_);
     for (int a = 0; a < 3; ++a) h.axes[a] = gizmoAxis(a);
-    h.axisOn[1] = blockSel_; // entities stand on the ground
+    for (int a = 0; a < 3; ++a) h.axisOn[a] = gizmoAxisOn(a);
     return gizmo3d::pick(h, origin, dir, kPickRadius * h.length);
 }
 
@@ -82,6 +98,7 @@ void Editor::gizmoBegin(const glm::vec3& origin, const glm::vec3& dir, int handl
     gizmoAnchor_ = gizmoAnchor();
     gizmoDir_ = handle < 3 ? gizmoAxis(handle) : glm::vec3(0.0f);
     gizmoStartYaw_ = it->value("yaw", 0.0f);
+    scaleStart_ = it->value("scale", 1.0f);
     if (blockSel_) {
         gizmoStartPos_ = vec3Of((*it)["pos"]);
         gizmoStartSize_ = vec3Of((*it)["size"]);
@@ -130,6 +147,10 @@ void Editor::gizmoUpdate(const glm::vec3& origin, const glm::vec3& dir) {
         changed();
         return;
     }
+    if (gizmo_ == Gizmo::Scale) { // an entity: uniform
+        scaleEntityBy(m, fine);
+        return;
+    }
     const glm::vec3 to = gizmoStartPos_ + gizmoDir_ * m;
     if (!blockSel_) { // entities: the floor plane (their height follows the ground)
         moveTo({snapTo(to.x, step), snapTo(to.z, step)});
@@ -164,7 +185,7 @@ void Editor::drawGizmo(dangine::Renderer& r) {
     } else {
         const dangine::MeshHandle handle = gizmo_ == Gizmo::Scale ? gizmoMeshes_[1] : gizmoMeshes_[0];
         for (int a = 0; a < 3; ++a) {
-            if (a == 1 && !blockSel_) continue;
+            if (!gizmoAxisOn(a)) continue;
             const glm::vec3 axis = gizmoDrag_ == a ? gizmoDir_ : gizmoAxis(a);
             r.drawOverlayMesh(handle, gizmo3d::axisTransform(o, axis, len), lit == a ? hot : axisColor[a]);
         }

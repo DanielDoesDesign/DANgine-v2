@@ -38,7 +38,6 @@ bool isTop(const glm::vec3& v) { return std::abs(v.y) < 0.5f; } // the view's v 
 // Top only).
 int Editor::orthoGizmoMode(const OrthoView& v) {
     if (!item() || (tool_ != Tool::Select && tool_ != Tool::Block)) return -1;
-    if (gizmo_ == Gizmo::Scale && !blockSel_) return -1; // only blocks scale
     if (gizmo_ == Gizmo::Rotate && !isTop(v.v)) return -2;
     return static_cast<int>(gizmo_);
 }
@@ -70,7 +69,7 @@ int Editor::orthoGizmoPick(const OrthoView& v, glm::vec2 mouse) {
     const glm::vec2 d = mouse - a;
     if (mode == static_cast<int>(Gizmo::Rotate)) return std::abs(glm::length(d) - kRingRadius) < kSlack ? 3 : -1;
     if (mode == static_cast<int>(Gizmo::Move) && std::abs(d.x) <= kCentre + 1.0f && std::abs(d.y) <= kCentre + 1.0f) return 2;
-    const bool up = blockSel_ || axisOf(v.v) != 1; // entities never move in Y
+    const bool up = blockSel_ || axisOf(v.v) != 1 || mode == static_cast<int>(Gizmo::Scale); // entities never move in Y
     if (segmentDistance(mouse, a + glm::vec2(kCentre, 0.0f), a + glm::vec2(kArrow + 2.0f, 0.0f)) < kSlack) return 0;
     if (up && segmentDistance(mouse, a - glm::vec2(0.0f, kCentre), a - glm::vec2(0.0f, kArrow + 2.0f)) < kSlack) return 1;
     return -1;
@@ -89,6 +88,7 @@ bool Editor::orthoGizmo(OrthoView& v, ImVec2 mid, bool hovered) {
         dragFrom_ = mouse;
         dragRecorded_ = false;
         orthoStartYaw_ = it->value("yaw", 0.0f);
+        scaleStart_ = it->value("scale", 1.0f);
         if (blockSel_) {
             orthoStartPos_ = vec3Of((*it)["pos"]);
             orthoStartSize_ = vec3Of((*it)["size"]);
@@ -135,6 +135,10 @@ bool Editor::orthoGizmo(OrthoView& v, ImVec2 mid, bool hovered) {
         record();
         (*it)["size"] = {round3(size.x), round3(size.y), round3(size.z)};
         changed();
+        return true;
+    }
+    if (gizmo_ == Gizmo::Scale) { // an entity: uniform, either handle
+        scaleEntityBy(orthoHandle_ == 0 ? d.x : -d.y, fine);
         return true;
     }
     // Move: along the handle's world axis (the centre: both of the view's), snapped on those only.

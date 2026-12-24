@@ -1,0 +1,30 @@
+{
+  "name": "in-game edit mode walks; the fly key leaves the body and returns to it",
+  "steps": [
+    {"exec": "level test_room"},
+    {"exec": "menu open; menu close"},
+    {"tool": "input_inject", "args": {"keys": ["F4"], "frames": 1}},
+    {"step": 2},
+    {"expect": "ed_active", "eq": 1},
+    {"expect": "ed_flying", "eq": 0},
+    {"tool": "player_teleport", "args": {"x": 5, "z": 13}},
+    {"tool": "player_look", "args": {"yaw": 0, "pitch": 0}},
+    {"step": 2},
+    {"note": "fly out of body: forward through the level, turn"},
+    {"tool": "input_inject", "args": {"keys": ["F5"], "frames": 1}},
+    {"step": 2},
+    {"expect": "ed_flying", "eq": 1},
+    {"tool": "input_inject", "args": {"keys": ["W"], "frames": 40}},
+    {"step": 40},
+    {"tool": "input_inject", "args": {"mouse": [60, 0], "frames": 1}},
+    {"step": 2},
+    {"expect": "pl_z", "lt": 12.5},
+    {"note": "fly key again: back where you stood, looking the way you looked"},
+    {"tool": "input_inject", "args": {"keys": ["F5"], "frames": 1}},
+    {"step": 2},
+    {"expect": "ed_flying", "eq": 0},
+    {"expect": "pl_x", "near": 5, "tol": 0.01},
+    {"expect": "pl_z", "near": 13, "tol": 0.01},
+    {"expect": "pl_yaw", "near": 0, "tol": 0.01}
+  ]
+}
