@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <deque>
+#include <stdexcept>
 
 namespace dangine {
 
@@ -18,60 +19,368 @@ int GridMap::width() const {
     return static_cast<int>(w);
 }
 
-bool GridMap::isOpen(int col, int row) const {
+namespace {
+
+bool openIn(const std::vector<std::string>& rows, glm::ivec2 origin, int col, int row) {
     col -= origin.x;
     row -= origin.y;
-    if (row < 0 || row >= height() || col < 0) return false;
+    if (row < 0 || row >= static_cast<int>(rows.size()) || col < 0) return false;
     const std::string& r = rows[static_cast<std::size_t>(row)];
     if (col >= static_cast<int>(r.size())) return false;
     const char t = r[static_cast<std::size_t>(col)];
     return t == '.' || t == 'S';
 }
 
+int widthOf(const std::vector<std::string>& rows) {
+    std::size_t w = 0;
+    for (const auto& row : rows) w = std::max(w, row.size());
+    return static_cast<int>(w);
+}
+
+constexpr glm::vec2 kCornerPos[4] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+constexpr float kHeightEps = 1e-4f;
+
+} // namespace
+
+bool GridMap::isOpen(int col, int row) const { return openIn(rows, origin, col, row); }
+
+bool GridMap::isOpen(int col, int row, int storey) const {
+    if (storey <= 0) return storey == 0 && isOpen(col, row);
+    if (storey > static_cast<int>(upper.size())) return false;
+    const GridStorey& s = upper[static_cast<std::size_t>(storey - 1)];
+    return openIn(s.rows, s.origin, col, row);
+}
+
+GridTile GridMap::tile(int col, int row, int storey) const {
+    const auto& map = overrides(storey);
+    if (const auto it = map.find(gridTileKey(col, row)); it != map.end()) return it->second;
+    GridTile t;
+    const float base = storeyBase(storey), top = base + storeyHeight(storey);
+    t.floor.fill(base);
+    t.ceiling.fill(top);
+    return t;
+}
+
+void GridMap::tileBounds(glm::ivec2& min, glm::ivec2& max) const {
+    min = origin;
+    max = origin + glm::ivec2(width(), height());
+    for (const GridStorey& s : upper) {
+        min = glm::min(min, s.origin);
+        max = glm::max(max, s.origin + glm::ivec2(widthOf(s.rows), static_cast<int>(s.rows.size())));
+    }
+}
+
+float gridCornerLerp(const std::array<float, 4>& h, glm::vec2 p) {
+    if (p.x >= p.y) return h[0] + (h[1] - h[0]) * p.x + (h[2] - h[1]) * p.y; // NW-NE-SE
+    return h[0] + (h[3] - h[0]) * p.y + (h[2] - h[3]) * p.x;                  // NW-SE-SW
+}
+
+std::vector<glm::vec2> gridTileOutline(const GridTile& tile) {
+    std::vector<glm::vec2> out;
+    for (int k = 0; k < 4; ++k) {
+        if (k != tile.chamfer) {
+            out.push_back(kCornerPos[k]);
+        } else if (!tile.chamferFull) {
+            out.push_back((kCornerPos[(k + 3) % 4] + kCornerPos[k]) * 0.5f);
+            out.push_back((kCornerPos[k] + kCornerPos[(k + 1) % 4]) * 0.5f);
+        }
+    }
+    return out;
+}
+
+bool gridTileOpenAt(const GridTile& tile, glm::vec2 local) {
+    if (tile.chamfer < 0 || tile.chamfer > 3) return true;
+    const glm::vec2 d = glm::abs(local - kCornerPos[tile.chamfer]);
+    return d.x + d.y >= (tile.chamferFull ? 1.0f : 0.5f) - 1e-5f;
+}
+
+bool gridTileEdgeOpen(const GridTile& tile, int edge, float t) {
+    const int k = tile.chamfer;
+    if (k < 0 || k > 3) return true;
+    if (edge == k) return !tile.chamferFull && t >= 0.5f;           // the edge leaving the cut corner
+    if (edge == (k + 3) % 4) return !tile.chamferFull && t <= 0.5f; // the edge arriving at it
+    return true;
+}
+
+std::vector<GridSpan> gridColumn(const GridMap& map, int col, int row) {
+    std::vector<GridSpan> spans;
+    for (int s = 0; s < map.storeyCount(); ++s) {
+        if (map.isOpen(col, row, s)) spans.push_back({map.tile(col, row, s), s, s});
+    }
+    const auto lowest = [](const GridSpan& a) { return *std::min_element(a.shape.floor.begin(), a.shape.floor.end()); };
+    std::sort(spans.begin(), spans.end(), [&](const GridSpan& a, const GridSpan& b) { return lowest(a) < lowest(b); });
+    std::vector<GridSpan> merged;
+    for (const GridSpan& s : spans) {
+        if (!merged.empty()) {
+            GridSpan& below = merged.back();
+            bool joins = true;
+            for (int k = 0; k < 4; ++k) joins &= below.shape.ceiling[k] >= s.shape.floor[k] - kHeightEps;
+            if (joins) { // a shaft: one open space
+                for (int k = 0; k < 4; ++k) below.shape.ceiling[k] = std::max(below.shape.ceiling[k], s.shape.ceiling[k]);
+                below.topStorey = s.topStorey;
+                continue;
+            }
+        }
+        merged.push_back(s);
+    }
+    return merged;
+}
+
 glm::ivec2 gridTileAt(const GridMap& map, const glm::vec3& p) {
     return {static_cast<int>(std::floor(p.x / map.tileSize)), static_cast<int>(std::floor(p.z / map.tileSize))};
 }
 
-glm::vec3 gridTileCenter(const GridMap& map, glm::ivec2 t) {
-    return {(t.x + 0.5f) * map.tileSize, 0.0f, (t.y + 0.5f) * map.tileSize};
+namespace {
+
+glm::vec2 localIn(const GridMap& map, glm::ivec2 t, float x, float z) {
+    return glm::clamp(glm::vec2(x, z) / map.tileSize - glm::vec2(t), glm::vec2(0.0f), glm::vec2(1.0f));
 }
 
-std::vector<glm::ivec2> findGridPath(const GridMap& map, glm::ivec2 from, glm::ivec2 to) {
-    if (!map.isOpen(from.x, from.y) || !map.isOpen(to.x, to.y)) return {};
-    const int w = map.width(), h = map.height();
-    std::vector<int> cameFrom(static_cast<std::size_t>(w * h), -1);
-    const glm::ivec2 o = map.origin;
-    auto index = [w, o](glm::ivec2 t) { return (t.y - o.y) * w + (t.x - o.x); };
-    std::deque<glm::ivec2> frontier{from};
+} // namespace
+
+float gridFloorHeightIn(const GridMap& map, float x, float z, int storey) {
+    const glm::ivec2 t = gridTileAt(map, {x, 0.0f, z});
+    if (!map.isOpen(t.x, t.y, storey)) return map.storeyBase(storey);
+    return gridCornerLerp(map.tile(t.x, t.y, storey).floor, localIn(map, t, x, z));
+}
+
+glm::vec3 gridTileCenter(const GridMap& map, glm::ivec2 t, int storey) {
+    const float x = (t.x + 0.5f) * map.tileSize, z = (t.y + 0.5f) * map.tileSize;
+    return {x, gridFloorHeightIn(map, x, z, storey), z};
+}
+
+GridCell gridCellAt(const GridMap& map, const glm::vec3& p) {
+    const glm::ivec2 t = gridTileAt(map, p);
+    int best = -1, lowest = -1;
+    float bestFloor = -1e30f, lowestFloor = 1e30f;
+    for (int s = 0; s < map.storeyCount(); ++s) {
+        if (!map.isOpen(t.x, t.y, s)) continue;
+        const float f = gridFloorHeightIn(map, p.x, p.z, s);
+        if (f <= p.y + 0.05f && f > bestFloor) best = s, bestFloor = f;
+        if (f < lowestFloor) lowest = s, lowestFloor = f;
+    }
+    return {t, best >= 0 ? best : lowest};
+}
+
+float gridFloorHeight(const GridMap& map, const glm::vec3& p, float stepUp) {
+    const GridCell c = gridCellAt(map, p + glm::vec3(0.0f, stepUp, 0.0f));
+    return c.storey < 0 ? 0.0f : gridFloorHeightIn(map, p.x, p.z, c.storey);
+}
+
+bool gridPointOpen(const GridMap& map, const glm::vec3& p, float margin) {
+    const glm::ivec2 t = gridTileAt(map, p);
+    const glm::vec2 local = localIn(map, t, p.x, p.z);
+    for (int s = 0; s < map.storeyCount(); ++s) {
+        if (!map.isOpen(t.x, t.y, s)) continue;
+        const GridTile tile = map.tile(t.x, t.y, s);
+        if (!gridTileOpenAt(tile, local)) continue;
+        if (p.y >= gridCornerLerp(tile.floor, local) - margin && p.y <= gridCornerLerp(tile.ceiling, local) + margin) {
+            return true;
+        }
+    }
+    // A shaft: between a ceiling and the floor of the storey above where they meet.
+    for (const GridSpan& span : gridColumn(map, t.x, t.y)) {
+        if (span.storey == span.topStorey || !gridTileOpenAt(span.shape, local)) continue;
+        if (p.y >= gridCornerLerp(span.shape.floor, local) - margin &&
+            p.y <= gridCornerLerp(span.shape.ceiling, local) + margin) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool gridCanStep(const GridMap& map, GridCell from, GridCell to, const GridWalkRules& rules) {
+    const glm::ivec2 d = to.tile - from.tile;
+    if (std::abs(d.x) + std::abs(d.y) != 1) return false;
+    if (!map.isOpen(from.tile.x, from.tile.y, from.storey) || !map.isOpen(to.tile.x, to.tile.y, to.storey)) return false;
+    const int edge = d.y < 0 ? 0 : d.x > 0 ? 1 : d.y > 0 ? 2 : 3;
+    const int back = (edge + 2) % 4;
+    const GridTile a = map.tile(from.tile.x, from.tile.y, from.storey);
+    const GridTile b = map.tile(to.tile.x, to.tile.y, to.storey);
+    for (float t : {0.5f, 0.25f, 0.75f}) {
+        if (!gridTileEdgeOpen(a, edge, t) || !gridTileEdgeOpen(b, back, 1.0f - t)) continue;
+        const glm::vec2 la = glm::mix(kCornerPos[edge], kCornerPos[(edge + 1) % 4], t);
+        const glm::vec2 lb = la - glm::vec2(d);
+        const float fa = gridCornerLerp(a.floor, la), fb = gridCornerLerp(b.floor, lb);
+        const float ca = gridCornerLerp(a.ceiling, la), cb = gridCornerLerp(b.ceiling, lb);
+        if (std::abs(fa - fb) > rules.maxStep + kHeightEps) continue;
+        if (std::min(ca, cb) - std::max(fa, fb) < rules.headroom) continue;
+        return true;
+    }
+    return false;
+}
+
+std::vector<GridCell> findGridPath(const GridMap& map, GridCell from, GridCell to, const GridWalkRules& rules) {
+    if (!map.isOpen(from.tile.x, from.tile.y, from.storey) || !map.isOpen(to.tile.x, to.tile.y, to.storey)) return {};
+    glm::ivec2 lo, hi;
+    map.tileBounds(lo, hi);
+    const int w = hi.x - lo.x, h = hi.y - lo.y, storeys = map.storeyCount();
+    std::vector<int> cameFrom(static_cast<std::size_t>(w * h * storeys), -1);
+    const auto index = [&](GridCell c) { return (c.storey * h + (c.tile.y - lo.y)) * w + (c.tile.x - lo.x); };
+    const auto cellOf = [&](int i) {
+        return GridCell{glm::ivec2(i % w, (i / w) % h) + lo, i / (w * h)};
+    };
+    const auto inside = [&](glm::ivec2 t) { return t.x >= lo.x && t.y >= lo.y && t.x < hi.x && t.y < hi.y; };
+    std::deque<GridCell> frontier{from};
     cameFrom[static_cast<std::size_t>(index(from))] = index(from);
     static constexpr glm::ivec2 kDirs[8] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
+    // A side cell X (any storey) with cur -> X -> next walkable.
+    const auto via = [&](GridCell cur, glm::ivec2 side, GridCell next) {
+        for (int s = 0; s < storeys; ++s) {
+            const GridCell x{side, s};
+            if (gridCanStep(map, cur, x, rules) && gridCanStep(map, x, next, rules)) return true;
+        }
+        return false;
+    };
     while (!frontier.empty()) {
-        const glm::ivec2 cur = frontier.front();
+        const GridCell cur = frontier.front();
         frontier.pop_front();
         if (cur == to) break;
         for (glm::ivec2 d : kDirs) {
-            const glm::ivec2 next = cur + d;
-            if (!map.isOpen(next.x, next.y)) continue;
-            if (d.x != 0 && d.y != 0 && (!map.isOpen(cur.x + d.x, cur.y) || !map.isOpen(cur.x, cur.y + d.y)))
-                continue; // diagonal would clip a wall corner
-            int& seen = cameFrom[static_cast<std::size_t>(index(next))];
-            if (seen != -1) continue;
-            seen = index(cur);
-            frontier.push_back(next);
+            const glm::ivec2 t = cur.tile + d;
+            if (!inside(t)) continue;
+            for (int s = 0; s < storeys; ++s) {
+                const GridCell next{t, s};
+                if (!map.isOpen(t.x, t.y, s)) continue;
+                if (d.x != 0 && d.y != 0) { // diagonal: both sides must be walkable (no corner cutting)
+                    if (!via(cur, cur.tile + glm::ivec2(d.x, 0), next) || !via(cur, cur.tile + glm::ivec2(0, d.y), next)) continue;
+                } else if (!gridCanStep(map, cur, next, rules)) {
+                    continue;
+                }
+                int& seen = cameFrom[static_cast<std::size_t>(index(next))];
+                if (seen != -1) continue;
+                seen = index(cur);
+                frontier.push_back(next);
+            }
         }
     }
     if (cameFrom[static_cast<std::size_t>(index(to))] == -1) return {};
-    std::vector<glm::ivec2> path{to};
+    std::vector<GridCell> path{to};
     for (int i = index(to); i != index(from);) {
         i = cameFrom[static_cast<std::size_t>(i)];
-        path.push_back(glm::ivec2(i % w, i / w) + o);
+        path.push_back(cellOf(i));
     }
     std::reverse(path.begin(), path.end());
     return path;
 }
 
+std::vector<glm::ivec2> findGridPath(const GridMap& map, glm::ivec2 from, glm::ivec2 to) {
+    const auto lowestOpen = [&](glm::ivec2 t) {
+        for (int s = 0; s < map.storeyCount(); ++s) {
+            if (map.isOpen(t.x, t.y, s)) return s;
+        }
+        return 0;
+    };
+    std::vector<glm::ivec2> out;
+    for (const GridCell& c : findGridPath(map, GridCell{from, lowestOpen(from)}, GridCell{to, lowestOpen(to)})) out.push_back(c.tile);
+    return out;
+}
+
+namespace {
+
+using nlohmann::json;
+
+int cornerOf(const std::string& name) {
+    static const char* kNames[4] = {"nw", "ne", "se", "sw"};
+    for (int k = 0; k < 4; ++k) {
+        if (name == kNames[k]) return k;
+    }
+    return -1;
+}
+
+std::array<float, 4> corners4(const json& j) {
+    if (!j.is_array() || j.size() != 4) throw std::runtime_error("\"corners\" heights need 4 numbers [nw, ne, se, sw]");
+    return {j[0].get<float>(), j[1].get<float>(), j[2].get<float>(), j[3].get<float>()};
+}
+
+// Applies a "tiles" array (see the header) onto `out`, heights relative to `base`.
+void parseTiles(const json& list, float base, float height, std::unordered_map<std::int64_t, GridTile>& out) {
+    if (!list.is_array()) throw std::runtime_error("\"tiles\" must be an array");
+    for (const json& e : list) {
+        const glm::ivec2 a(e.at("at").at(0).get<int>(), e.at("at").at(1).get<int>());
+        const glm::ivec2 b = e.contains("to") ? glm::ivec2(e["to"].at(0).get<int>(), e["to"].at(1).get<int>()) : a;
+        const glm::ivec2 lo = glm::min(a, b), hi = glm::max(a, b);
+        const glm::vec2 size = glm::vec2(hi - lo + 1);
+        const std::string slope = e.value("slope", "");
+        // Fraction (0 at the first value, 1 at the second) of a world corner along the slope.
+        const auto along = [&](glm::vec2 corner) {
+            if (slope == "e") return (corner.x - lo.x) / size.x;
+            if (slope == "w") return (hi.x + 1 - corner.x) / size.x;
+            if (slope == "s") return (corner.y - lo.y) / size.y;
+            if (slope == "n") return (hi.y + 1 - corner.y) / size.y;
+            throw std::runtime_error("a height pair needs \"slope\": \"n\", \"e\", \"s\" or \"w\"");
+        };
+        const auto heights = [&](const json& v, glm::ivec2 t, std::array<float, 4>& dst) {
+            if (v.is_number()) {
+                dst.fill(base + v.get<float>());
+            } else if (v.is_array() && v.size() == 2) {
+                const float h0 = v[0].get<float>(), h1 = v[1].get<float>();
+                for (int k = 0; k < 4; ++k) dst[k] = base + h0 + (h1 - h0) * along(glm::vec2(t) + kCornerPos[k]);
+            } else {
+                throw std::runtime_error("a height is a number or a pair [from, to]");
+            }
+        };
+        int chamfer = -2; // -2: unchanged
+        if (e.contains("chamfer")) {
+            const std::string name = e["chamfer"].get<std::string>();
+            chamfer = name == "none" ? -1 : cornerOf(name);
+            if (chamfer == -2 || (chamfer == -1 && name != "none")) throw std::runtime_error("bad chamfer '" + name + "'");
+        }
+        for (int r = lo.y; r <= hi.y; ++r) {
+            for (int c = lo.x; c <= hi.x; ++c) {
+                const auto key = gridTileKey(c, r);
+                auto it = out.find(key);
+                if (it == out.end()) {
+                    GridTile t;
+                    t.floor.fill(base);
+                    t.ceiling.fill(base + height);
+                    it = out.emplace(key, t).first;
+                }
+                GridTile& t = it->second;
+                if (e.contains("floor")) heights(e["floor"], {c, r}, t.floor);
+                if (e.contains("ceiling")) heights(e["ceiling"], {c, r}, t.ceiling);
+                if (e.contains("corners")) {
+                    const json& k = e["corners"];
+                    if (k.contains("floor")) {
+                        t.floor = corners4(k["floor"]);
+                        for (float& f : t.floor) f += base;
+                    }
+                    if (k.contains("ceiling")) {
+                        t.ceiling = corners4(k["ceiling"]);
+                        for (float& f : t.ceiling) f += base;
+                    }
+                }
+                if (chamfer != -2) t.chamfer = chamfer;
+                if (e.contains("cut")) t.chamferFull = e["cut"].get<std::string>() == "full";
+            }
+        }
+    }
+    for (const auto& [key, t] : out) {
+        for (int k = 0; k < 4; ++k) {
+            if (t.ceiling[k] < t.floor[k] - kHeightEps) {
+                throw std::runtime_error("tile [" + std::to_string(static_cast<int>(key >> 32)) + ", " +
+                                         std::to_string(static_cast<std::int32_t>(key & 0xffffffff)) +
+                                         "]: ceiling below floor");
+            }
+        }
+    }
+}
+
+std::vector<std::string> rowsOf(const json& grid) {
+    if (!grid.is_array() || grid.empty()) throw std::runtime_error("missing \"grid\" array");
+    std::vector<std::string> rows;
+    for (const json& row : grid) rows.push_back(row.get<std::string>());
+    return rows;
+}
+
+glm::ivec2 originOf(const json& j) {
+    return j.contains("gridOrigin") ? glm::ivec2(j["gridOrigin"].at(0).get<int>(), j["gridOrigin"].at(1).get<int>())
+                                    : glm::ivec2(0);
+}
+
+} // namespace
+
 bool parseGridMap(const std::string& text, GridMap& out, std::string& error) {
-    using nlohmann::json;
     json j;
     try {
         j = json::parse(text);
@@ -109,18 +418,30 @@ bool parseGridMap(const std::string& text, GridMap& out, std::string& error) {
             error = "missing \"grid\" array";
             return false;
         }
-        if (j.contains("gridOrigin")) map.origin = {j["gridOrigin"].at(0).get<int>(), j["gridOrigin"].at(1).get<int>()};
-        bool spawnFound = false;
-        for (const json& row : j["grid"]) {
-            map.rows.push_back(row.get<std::string>());
+        map.origin = originOf(j);
+        map.rows = rowsOf(j["grid"]);
+        if (j.contains("tiles")) parseTiles(j["tiles"], 0.0f, map.wallHeight, map.tiles);
+        for (const json& sj : j.value("storeys", json::array())) {
+            GridStorey s;
+            s.base = sj.value("base", 0.0f);
+            s.height = sj.value("height", map.wallHeight);
+            if (s.height <= 0.0f) throw std::runtime_error("storey height must be positive");
+            s.origin = originOf(sj);
+            s.rows = rowsOf(sj.value("grid", json()));
+            if (sj.contains("tiles")) parseTiles(sj["tiles"], s.base, s.height, s.tiles);
+            map.upper.push_back(std::move(s));
         }
-        for (int r = 0; r < map.height(); ++r) {
-            const std::string& row = map.rows[static_cast<std::size_t>(r)];
-            for (int c = 0; c < static_cast<int>(row.size()); ++c) {
-                if (row[static_cast<std::size_t>(c)] == 'S') {
-                    map.spawn = gridTileCenter(map, glm::ivec2(c, r) + map.origin);
-                    spawnFound = true;
-                }
+        bool spawnFound = false;
+        for (int s = 0; s < map.storeyCount() && !spawnFound; ++s) {
+            const std::vector<std::string>& rows = s == 0 ? map.rows : map.upper[static_cast<std::size_t>(s - 1)].rows;
+            const glm::ivec2 o = s == 0 ? map.origin : map.upper[static_cast<std::size_t>(s - 1)].origin;
+            for (int r = 0; r < static_cast<int>(rows.size()); ++r) {
+                const std::size_t c = rows[static_cast<std::size_t>(r)].find('S');
+                if (c == std::string::npos) continue;
+                map.spawn = gridTileCenter(map, glm::ivec2(static_cast<int>(c), r) + o, s);
+                map.spawnStorey = s;
+                spawnFound = true;
+                break;
             }
         }
         if (!spawnFound) {
@@ -130,6 +451,11 @@ bool parseGridMap(const std::string& text, GridMap& out, std::string& error) {
         for (const json& ej : j.value("entities", json::array())) {
             MapEntity ent;
             ent.type = ej.at("type").get<std::string>();
+            ent.storey = ej.value("storey", 0);
+            if (ent.storey < 0 || ent.storey >= map.storeyCount()) {
+                error = "entity '" + ent.type + "': no storey " + std::to_string(ent.storey);
+                return false;
+            }
             if (ej.contains("tile")) {
                 const int c = ej["tile"].at(0).get<int>(), r = ej["tile"].at(1).get<int>();
                 ent.position = {(c + 0.5f) * map.tileSize, 0.0f, (r + 0.5f) * map.tileSize};
@@ -139,16 +465,54 @@ bool parseGridMap(const std::string& text, GridMap& out, std::string& error) {
                 error = "entity '" + ent.type + "' needs \"tile\" or \"pos\"";
                 return false;
             }
+            ent.position.y = gridFloorHeightIn(map, ent.position.x, ent.position.z, ent.storey);
             ent.yawDeg = ej.value("yaw", 0.0f);
             ent.scale = ej.value("scale", 1.0f);
             map.entities.push_back(std::move(ent));
         }
         out = std::move(map);
         return true;
-    } catch (const json::exception& e) {
+    } catch (const std::exception& e) { // json::exception and our own messages
         error = e.what();
         return false;
     }
+}
+
+std::string gridTilesToJson(const GridMap& map, int storey) {
+    const auto& tiles = map.overrides(storey);
+    std::vector<std::pair<glm::ivec2, const GridTile*>> sorted;
+    for (const auto& [key, t] : tiles) {
+        sorted.push_back({{static_cast<int>(key >> 32), static_cast<std::int32_t>(key & 0xffffffff)}, &t});
+    }
+    std::sort(sorted.begin(), sorted.end(), [](const auto& a, const auto& b) {
+        return a.first.y != b.first.y ? a.first.y < b.first.y : a.first.x < b.first.x;
+    });
+    const float base = map.storeyBase(storey), top = base + map.storeyHeight(storey);
+    const auto rel = [&](float v) { return std::round((v - base) * 10000.0f) / 10000.0f; };
+    static const char* kNames[4] = {"nw", "ne", "se", "sw"};
+    json out = json::array();
+    for (const auto& [at, t] : sorted) {
+        json e = json::object();
+        e["at"] = {at.x, at.y};
+        json corners = json::object();
+        if (!t->flatFloor()) {
+            corners["floor"] = {rel(t->floor[0]), rel(t->floor[1]), rel(t->floor[2]), rel(t->floor[3])};
+        } else if (std::abs(t->floor[0] - base) > kHeightEps) {
+            e["floor"] = rel(t->floor[0]);
+        }
+        if (!t->flatCeiling()) {
+            corners["ceiling"] = {rel(t->ceiling[0]), rel(t->ceiling[1]), rel(t->ceiling[2]), rel(t->ceiling[3])};
+        } else if (std::abs(t->ceiling[0] - top) > kHeightEps) {
+            e["ceiling"] = rel(t->ceiling[0]);
+        }
+        if (!corners.empty()) e["corners"] = corners;
+        if (t->chamfer >= 0 && t->chamfer < 4) {
+            e["chamfer"] = kNames[t->chamfer];
+            if (t->chamferFull) e["cut"] = "full";
+        }
+        if (e.size() > 1) out.push_back(std::move(e));
+    }
+    return out.dump();
 }
 
 bool loadGridMap(const std::string& relativePath, GridMap& out, std::string& error) {
