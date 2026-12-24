@@ -1,5 +1,6 @@
 #include "weapons.h"
 
+#include "game_data.h"
 #include "hud.h"
 #include "player.h"
 #include "prefabs.h"
@@ -8,6 +9,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <format>
 #include <glm/gtc/matrix_transform.hpp>
 
@@ -21,15 +23,37 @@ constexpr float kHurtFlash = 0.25f;
 constexpr float kArrowGravity = 9.81f * 0.3f; // arrows arc, but gently
 constexpr float kArrowHitRadius = 0.55f;
 
-// id, name, damage, reach, arc, targets, cooldown, knockback, arrowSpeed, price
-constexpr std::array kWeapons{
-    WeaponDef{"fists", "Fists", 12.0f, 1.8f, 0.70f, 1, 0.45f, 4.0f, 0.0f, 0},
-    WeaponDef{"dagger", "Dagger", 14.0f, 1.7f, 0.75f, 1, 0.25f, 2.0f, 0.0f, 2},
-    WeaponDef{"sword", "Sword", 18.0f, 2.1f, 0.55f, 2, 0.50f, 4.0f, 0.0f, 4},
-    WeaponDef{"axe", "Axe", 26.0f, 2.0f, 0.60f, 3, 0.80f, 5.0f, 0.0f, 5},
-    WeaponDef{"hammer", "Hammer", 38.0f, 1.9f, 0.70f, 1, 1.15f, 9.0f, 0.0f, 7},
-    WeaponDef{"bow", "Bow", 22.0f, 0.0f, 1.00f, 1, 0.65f, 3.0f, 30.0f, 4},
-};
+// Rows of assets/data/weapons.csv; rebuilt when the table changes (hot reload, editor).
+const std::vector<WeaponDef>& weaponTable() {
+    static std::vector<WeaponDef> defs;
+    static std::uint64_t built = ~0ull;
+    const dangine::DataTable* t = gameTable("weapons");
+    if (built == t->version() && !defs.empty()) return defs;
+    built = t->version();
+    defs.clear();
+    for (int r = 0; r < t->rowCount(); ++r) {
+        const WeaponDef d;
+        WeaponDef w{.id = t->id(r)};
+        if (w.id.empty()) continue;
+        w.name = t->getString(r, "name", w.id);
+        w.model = t->getString(r, "model");
+        w.damage = t->getFloat(r, "damage", d.damage);
+        w.reach = t->getFloat(r, "reach", d.reach);
+        w.arc = t->getFloat(r, "arc", d.arc);
+        w.targets = t->getInt(r, "targets", d.targets);
+        w.cooldown = t->getFloat(r, "cooldown", d.cooldown);
+        w.knockback = t->getFloat(r, "knockback", d.knockback);
+        w.arrowSpeed = t->getFloat(r, "arrow_speed", d.arrowSpeed);
+        w.price = t->getInt(r, "price", d.price);
+        if (w.id == "fists") defs.insert(defs.begin(), std::move(w));
+        else defs.push_back(std::move(w));
+    }
+    if (defs.empty() || defs.front().id != "fists") {
+        dangine::log::warn("weapons: no 'fists' row in weapons.csv; using defaults");
+        defs.insert(defs.begin(), WeaponDef{.id = "fists", .name = "Fists", .damage = 12.0f, .cooldown = 0.45f});
+    }
+    return defs;
+}
 
 Armory* armoryOf(GameContext& ctx) { return ctx.registry.get<Armory>(ctx.playerEntity); }
 
@@ -50,10 +74,10 @@ void fireArrow(GameContext& ctx, const WeaponDef& w) {
 
 } // namespace
 
-std::span<const WeaponDef> weaponDefs() { return kWeapons; }
+std::span<const WeaponDef> weaponDefs() { return weaponTable(); }
 
 const WeaponDef* findWeapon(std::string_view id) {
-    for (const WeaponDef& w : kWeapons) {
+    for (const WeaponDef& w : weaponTable()) {
         if (w.id == id) return &w;
     }
     return nullptr;
@@ -61,9 +85,9 @@ const WeaponDef* findWeapon(std::string_view id) {
 
 const WeaponDef& equippedWeapon(const GameContext& ctx) {
     const Armory* a = ctx.registry.get<Armory>(ctx.playerEntity);
-    if (!a || a->owned.empty()) return kWeapons[0];
+    if (!a || a->owned.empty()) return weaponTable()[0];
     const WeaponDef* w = findWeapon(a->owned[static_cast<std::size_t>(a->equipped) % a->owned.size()]);
-    return w ? *w : kWeapons[0];
+    return w ? *w : weaponTable()[0];
 }
 
 void hurtEntity(GameContext& ctx, Entity target, float damage, const glm::vec3& from, float knockback) {
@@ -200,8 +224,8 @@ void projectileSystem(GameContext& ctx, float dt) {
 void drawViewModel(GameContext& ctx, dangine::Renderer& r, double time) {
     const WeaponDef& w = equippedWeapon(ctx);
     const Armory* a = ctx.registry.get<Armory>(ctx.playerEntity);
-    if (w.id == "fists" || !a || ctx.player->noclip()) return;
-    const ModelAsset* model = ctx.assets.model(r, blockbenchModelPath(w.id));
+    if (w.model.empty() || !a || ctx.player->noclip()) return;
+    const ModelAsset* model = ctx.assets.model(r, blockbenchModelPath(w.model));
     if (!model) return;
     const bool bow = w.arrowSpeed > 0.0f;
 

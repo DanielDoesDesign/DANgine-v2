@@ -9,6 +9,7 @@
 #include "dungeon_gates.h"
 #include "editor.h"
 #include "gallery.h"
+#include "game_data.h"
 #include "command_doc.h"
 #include "menu.h"
 #include "settings.h"
@@ -151,6 +152,8 @@ public:
             return ctx_.terrain ? static_cast<double>(ctx_.terrain->heightAt(p.x, p.z)) : 0.0;
         }, "terrain height under the player (m; 0 underground)");
         registerCommands();
+        registerGameDataCommands();
+        watch("sb_weapon_damage", [this] { return static_cast<double>(equippedWeapon(ctx_).damage); }, "equipped weapon: damage per hit (weapons.csv)");
         editor_.setThumbnails(&thumbs_);
         // Player settings, and the title menu (not for test runs: they drive the game directly).
         scripted_ = cvars().find("script_active") && cvars().find("script_active")->asBool();
@@ -207,6 +210,7 @@ public:
     }
 
     void onUpdate(float dt) override {
+        pollGameData(); // hot reload of assets/data/*.csv
         if (!levelOk_) return;
         dangine::Input& in = dangine::input();
         if (launcher_ && !launched_) { // +ed_level arrives after onInit: open that level now

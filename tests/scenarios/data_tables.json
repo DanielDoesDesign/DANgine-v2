@@ -1,0 +1,25 @@
+{
+  "name": "data tables drive weapons and monsters; edits apply live; reload restores the files",
+  "steps": [
+    {"exec": "level test_room"},
+    {"exec": "respawn"},
+    {"exec": "data_tables"},
+    {"expect": "sb_weapon_damage", "eq": 12},
+    {"exec": "give weapon:sword"},
+    {"expect": "sb_weapon_damage", "eq": 18},
+    {"exec": "data_set weapons sword damage 99"},
+    {"expect": "sb_weapon_damage", "eq": 99},
+    {"exec": "data_reload weapons"},
+    {"expect": "sb_weapon_damage", "eq": 18},
+
+    {"note": "a one-hp slime from the enemies table dies to one sword blow"},
+    {"exec": "data_set enemies slime hp 1"},
+    {"exec": "spawn slime 1.2"},
+    {"expect": "sb_enemies", "eq": 4},
+    {"tool": "player_attack"},
+    {"step": 5},
+    {"expect": "sb_enemies", "eq": 3},
+    {"exec": "data_reload"},
+    {"exec": "data_get enemies slime hp"}
+  ]
+}

@@ -1,0 +1,6 @@
+id,name,model,sprite,sprite_w,sprite_h,frames,fps,lift,bob,min_light,scale,tint,squash,hp,damage,range,cooldown,speed,jump,half_width,height,sight,leash,xp,loot,loot_count,notes
+slime,Slime,assets/models/slime.obj,,,,,,,,,1,,1,30,8,1.2,1.1,2.4,3.6,0.35,0.65,9,14,10,gem,1,The first monster you meet
+bog_slime,Bog slime,assets/models/slime.obj,,,,,,,,,1.25,0.55 0.72 0.4,1,38,9,1.4,1.1,2.2,3.6,0.45,0.8,9,14,14,gem,1,The slime's swamp cousin: murkier and tougher
+wolf,Wolf,,assets/textures/wolf.png,1.3,1.3,2,6,0,0,0,1,,0,24,7,1.3,0.8,4,3.6,0.4,0.9,12,14,12,gem,1,Fast; sees far
+skeleton,Skeleton,,assets/textures/skeleton.png,1.1,2.2,2,3,0,0,0,1,,0,34,11,1.5,1.2,2.6,3.6,0.35,1.8,10,14,16,gem,1,
+wraith,Wraith,,assets/textures/wraith.png,1.3,1.95,2,2.5,0.25,0.12,0.3,1,,0,30,13,1.5,1.3,3,3.6,0.4,1.8,14,14,20,gem,1,Floats; hits hard

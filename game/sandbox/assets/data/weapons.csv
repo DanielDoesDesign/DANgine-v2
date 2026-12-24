@@ -1,0 +1,7 @@
+id,name,model,damage,reach,arc,targets,cooldown,knockback,arrow_speed,price,notes
+fists,Fists,,12,1.8,0.7,1,0.45,4,0,0,Always carried; slot 1
+dagger,Dagger,dagger,14,1.7,0.75,1,0.25,2,0,2,Quick jabs
+sword,Sword,sword,18,2.1,0.55,2,0.5,4,0,4,Cleaves two
+axe,Axe,axe,26,2,0.6,3,0.8,5,0,5,Wide arc; cleaves three
+hammer,Hammer,hammer,38,1.9,0.7,1,1.15,9,0,7,Slow; huge knockback
+bow,Bow,bow,22,0,1,1,0.65,3,30,4,Ranged: each shot costs one arrow
