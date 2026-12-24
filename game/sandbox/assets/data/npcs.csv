@@ -1,0 +1,6 @@
+id,name,sprite,sprite_w,sprite_h,frames,fps,lift,bob,min_light,action,prompt,use_radius,solid_width,solid_height,light,light_radius,light_height,greeting,shop,notes
+elder,Elder Maren,assets/textures/elder.png,1.1,2.2,2,1.2,0,0,0.45,talk,,2.6,0.3,1.8,,,,,,
+hermit,Tobin the hermit,assets/textures/hermit.png,1.1,2.2,2,1.2,0,0,0.45,talk,,2.6,0.3,1.8,,,,,,
+witch,Mother Sedge,assets/textures/witch.png,1.1,2.2,2,1.2,0,0,0.45,talk,,2.6,0.3,1.8,,,,,,
+ghost,The barrow ghost,assets/textures/ghost.png,1.1,2.2,2,1.2,0.3,0.1,0.8,talk,,2.6,0.3,1.8,,,,,,
+merchant,Merchant,assets/textures/merchant.png,1.1,2.2,2,1.2,0,0,0.55,shop,Trade with the merchant,2.8,0,0,1.1 0.8 0.45,5,1.2,"""Steel and arrows, potions for the brave. What'll it be?""",arrows*10@1 potion@2 weapon:dagger weapon:sword weapon:axe weapon:bow weapon:hammer,Stands behind the market stall; lantern-lit

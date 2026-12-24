@@ -36,6 +36,7 @@ add_library(dangine STATIC
     src/devtools/watch.cpp
     src/devtools/script.cpp
     src/devtools/perf_watch.cpp
+    src/data/data_table.cpp
     src/ui/control_indicator.cpp
 )
 add_library(DANgine::engine ALIAS dangine)

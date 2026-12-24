@@ -11,6 +11,7 @@ add_library(sandbox_game STATIC
     src/cad_geometry.cpp
     src/dungeons.cpp
     src/entity_props.cpp
+    src/game_data.cpp
     src/errands.cpp
     src/gallery.cpp
     src/bindings.cpp
