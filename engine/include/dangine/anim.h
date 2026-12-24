@@ -15,8 +15,8 @@
 //   dangine::BoneTRS head = p.sample("head");                 // add to the bone's rest pose
 //
 // Conventions (Blockbench's): positions in model units (bbmodel: 16 per metre, converted by the
-// loader to metres), rotations as Euler angles in degrees (applied Z, then Y, then X: see
-// eulerRotation), scale as a factor (1 = unchanged). Rotation keys are interpolated per angle,
+// loader to metres), rotations as Euler angles in degrees (see
+// eulerRotation: X first, then Y, then Z), scale as a factor (1 = unchanged). Rotation keys are interpolated per angle,
 // not as quaternions, so a 0 -> 360 key spins a full turn.
 #include <glm/gtc/quaternion.hpp>
 #include <glm/vec3.hpp>
@@ -72,7 +72,7 @@ struct BoneTRS {
 };
 BoneTRS mix(const BoneTRS& a, const BoneTRS& b, float w); // blends (w = 0: a, 1: b)
 
-// Rotation of Euler degrees in Blockbench's order (Z first, then Y, then X; R = Rx * Ry * Rz applied to column vectors).
+// Rotation of Euler degrees in Blockbench's order: R = Rz * Ry * Rx (X applied first), as Blockbench 5 composes bone rotations; no sign flips.
 glm::quat eulerRotation(const glm::vec3& degrees);
 
 // The tracks that move one bone (by name).
