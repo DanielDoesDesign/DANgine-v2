@@ -311,27 +311,107 @@ bool CollisionWorld::raycast(const glm::vec3& origin, const glm::vec3& dir, floa
     return true;
 }
 
+namespace {
+
+bool planar(const std::array<float, 4>& h) { return std::abs(h[0] + h[2] - h[1] - h[3]) < 1e-4f; }
+bool flat(const std::array<float, 4>& h) { return h[0] == h[1] && h[1] == h[2] && h[2] == h[3]; }
+
+// The solid of one tile between two height surfaces (corner heights NW, NE, SE, SW): a box when
+// both are flat, one brush when both are planes, else two wedge brushes split NW-SE (the same
+// triangles as the mesh and gridCornerLerp).
+void addColumnSolid(CollisionWorld& world, float x0, float z0, float s, const std::array<float, 4>& bottom,
+                    const std::array<float, 4>& top) {
+    bool any = false;
+    for (int k = 0; k < 4; ++k) any |= top[k] > bottom[k] + 1e-4f;
+    if (!any) return;
+    if (flat(bottom) && flat(top)) {
+        world.addBox({{x0, bottom[0], z0}, {x0 + s, top[0], z0 + s}});
+        return;
+    }
+    const glm::vec2 corner[4] = {{x0, z0}, {x0 + s, z0}, {x0 + s, z0 + s}, {x0, z0 + s}};
+    const auto prism = [&](std::initializer_list<int> ks) {
+        std::vector<glm::vec3> pts;
+        for (int k : ks) {
+            pts.push_back({corner[k].x, bottom[k], corner[k].y});
+            if (top[k] > bottom[k] + 1e-4f) pts.push_back({corner[k].x, top[k], corner[k].y});
+        }
+        world.addBrush(brushFromPoints(pts));
+    };
+    if (planar(bottom) && planar(top)) {
+        prism({0, 1, 2, 3});
+    } else {
+        prism({0, 1, 2});
+        prism({0, 2, 3});
+    }
+}
+
+} // namespace
+
 void addGridMapColliders(CollisionWorld& world, const GridMap& map) {
     const float s = map.tileSize;
-    const float h = map.wallHeight;
-    const int w = map.width();
-    const int rows = map.height();
-    // Include a one-tile border: tiles outside the grid are solid.
-    const glm::ivec2 o = map.origin;
-    for (int r = o.y - 1; r <= o.y + rows; ++r) {
-        for (int c = o.x - 1; c <= o.x + w; ++c) {
-            if (map.isOpen(c, r)) continue;
-            const bool bordersOpen =
-                map.isOpen(c - 1, r) || map.isOpen(c + 1, r) || map.isOpen(c, r - 1) || map.isOpen(c, r + 1);
-            if (bordersOpen) {
-                world.addBox({{c * s, 0.0f, r * s}, {(c + 1) * s, h, (r + 1) * s}});
+    glm::ivec2 lo, hi;
+    map.tileBounds(lo, hi);
+    // The open heights span [yMin, yMax]; everything else in that range is rock.
+    float yMin = 1e30f, yMax = -1e30f;
+    for (int r = lo.y; r < hi.y; ++r) {
+        for (int c = lo.x; c < hi.x; ++c) {
+            for (const GridSpan& span : gridColumn(map, c, r)) {
+                for (int k = 0; k < 4; ++k) {
+                    yMin = std::min(yMin, span.shape.floor[k]);
+                    yMax = std::max(yMax, span.shape.ceiling[k]);
+                }
             }
         }
     }
-    const glm::vec3 lo((o.x - 1) * s, 0.0f, (o.y - 1) * s);
-    const glm::vec3 hi((o.x + w + 1) * s, h, (o.y + rows + 1) * s);
-    world.addBox({{lo.x, -1.0f, lo.z}, {hi.x, 0.0f, hi.z}});    // floor slab
-    world.addBox({{lo.x, h, lo.z}, {hi.x, h + 1.0f, hi.z}});    // ceiling slab
+    if (yMin > yMax) yMin = 0.0f, yMax = map.wallHeight;
+    const std::array<float, 4> floorOfWorld{yMin, yMin, yMin, yMin}, roofOfWorld{yMax, yMax, yMax, yMax};
+    const auto anyOpen = [&](int c, int r) {
+        for (int st = 0; st < map.storeyCount(); ++st) {
+            if (map.isOpen(c, r, st)) return true;
+        }
+        return false;
+    };
+    // Include a one-tile border: tiles outside the grid are solid.
+    for (int r = lo.y - 1; r <= hi.y; ++r) {
+        for (int c = lo.x - 1; c <= hi.x; ++c) {
+            const std::vector<GridSpan> spans = gridColumn(map, c, r);
+            if (spans.empty()) {
+                if (anyOpen(c - 1, r) || anyOpen(c + 1, r) || anyOpen(c, r - 1) || anyOpen(c, r + 1)) {
+                    world.addBox({{c * s, yMin, r * s}, {(c + 1) * s, yMax, (r + 1) * s}});
+                }
+                continue;
+            }
+            // Rock under the lowest floor, between storeys, over the highest ceiling.
+            const std::array<float, 4>* below = &floorOfWorld;
+            for (const GridSpan& span : spans) {
+                addColumnSolid(world, c * s, r * s, s, *below, span.shape.floor);
+                below = &span.shape.ceiling;
+            }
+            addColumnSolid(world, c * s, r * s, s, *below, roofOfWorld);
+            // Chamfer cuts: a triangular prism over the span's height.
+            for (const GridSpan& span : spans) {
+                const int k = span.shape.chamfer;
+                if (k < 0 || k > 3) continue;
+                static constexpr glm::vec2 kCorner[4] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+                const glm::vec2 prev = kCorner[(k + 3) % 4], at = kCorner[k], next = kCorner[(k + 1) % 4];
+                const glm::vec2 tri[3] = {span.shape.chamferFull ? prev : (prev + at) * 0.5f, at,
+                                          span.shape.chamferFull ? next : (at + next) * 0.5f};
+                const float y0 = *std::min_element(span.shape.floor.begin(), span.shape.floor.end());
+                const float y1 = *std::max_element(span.shape.ceiling.begin(), span.shape.ceiling.end());
+                std::vector<glm::vec3> pts;
+                for (const glm::vec2& p : tri) {
+                    const glm::vec2 w = (glm::vec2(c, r) + p) * s;
+                    pts.push_back({w.x, y0, w.y});
+                    pts.push_back({w.x, y1, w.y});
+                }
+                world.addBrush(brushFromPoints(pts));
+            }
+        }
+    }
+    const glm::vec3 a((lo.x - 1) * s, 0.0f, (lo.y - 1) * s);
+    const glm::vec3 b((hi.x + 1) * s, 0.0f, (hi.y + 1) * s);
+    world.addBox({{a.x, yMin - 1.0f, a.z}, {b.x, yMin, b.z}}); // floor slab
+    world.addBox({{a.x, yMax, a.z}, {b.x, yMax + 1.0f, b.z}}); // ceiling slab
 }
 
 } // namespace dangine

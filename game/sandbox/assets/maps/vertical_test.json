@@ -1,0 +1,81 @@
+{
+  "name": "Vertical Test",
+  "tileSize": 2.0,
+  "wallHeight": 3.0,
+  "textures": {
+    "wall": "assets/textures/brick.png",
+    "floor": "assets/textures/flagstone.png",
+    "ceiling": "assets/textures/planks.png"
+  },
+  "fog": { "color": [0.02, 0.015, 0.03], "start": 4.0, "end": 30.0 },
+  "ambient": [0.4, 0.4, 0.5],
+  "startYaw": 0,
+  "grid": [
+    "######################",
+    "#......#######.......#",
+    "#......#######.......#",
+    "#....................#",
+    "#......#######.......#",
+    "#......#######.......#",
+    "###.##################",
+    "#........#",
+    "#.....S..#",
+    "#........#",
+    "#........#",
+    "##########"
+  ],
+  "tiles": [
+    { "at": [1, 1], "to": [6, 5], "ceiling": 6 },
+    { "at": [1, 1], "to": [5, 1], "slope": "e", "floor": [0, 4] },
+    { "at": [6, 1], "floor": 4 },
+    { "at": [1, 5], "chamfer": "sw" },
+    { "at": [6, 5], "chamfer": "se" },
+    { "at": [7, 3], "to": [13, 3], "slope": "e", "floor": [0, -2], "ceiling": [3, 1] },
+    { "at": [10, 3], "ceiling": 4 },
+    { "at": [14, 1], "to": [20, 5], "floor": -2 },
+    { "at": [14, 1], "chamfer": "nw" },
+    { "at": [20, 1], "chamfer": "ne", "cut": "full" },
+    { "at": [20, 5], "chamfer": "se", "cut": "full" },
+    { "at": [14, 5], "chamfer": "sw" },
+    { "at": [2, 8], "to": [2, 9], "floor": 0.25 },
+    { "at": [3, 8], "to": [3, 9], "floor": 0.5 },
+    { "at": [4, 8], "to": [4, 9], "floor": 0.75 },
+    { "at": [5, 8], "to": [7, 9], "floor": 1.0 },
+    { "at": [1, 7], "chamfer": "nw" },
+    { "at": [8, 7], "chamfer": "ne" },
+    { "at": [8, 10], "chamfer": "se" },
+    { "at": [1, 10], "chamfer": "sw" }
+  ],
+  "storeys": [
+    {
+      "base": 4.0,
+      "height": 3.0,
+      "gridOrigin": [6, 0],
+      "grid": [
+        "########",
+        "#......#",
+        "##.....#",
+        "##.....#",
+        "##.....#",
+        "########"
+      ],
+      "tiles": [
+        { "at": [12, 1], "chamfer": "ne" },
+        { "at": [12, 4], "chamfer": "se" }
+      ]
+    }
+  ],
+  "entities": [
+    { "type": "torch", "pos": [2.4, 9.6] },
+    { "type": "torch", "pos": [11.6, 9.6] },
+    { "type": "torch", "pos": [29.6, 2.4] },
+    { "type": "torch", "pos": [29.6, 9.6] },
+    { "type": "torch", "pos": [2.4, 16.4] },
+    { "type": "torch", "pos": [15.6, 20.4] },
+    { "type": "torch", "pos": [24.4, 3.4], "storey": 1 },
+    { "type": "gem", "tile": [7, 9] },
+    { "type": "gem", "tile": [11, 2], "storey": 1 },
+    { "type": "barrel", "pos": [37.0, 9.0] },
+    { "type": "barrel", "pos": [31.0, 3.4] }
+  ]
+}

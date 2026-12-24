@@ -121,7 +121,10 @@ private:
     const Heightfield* terrain_ = nullptr;
 };
 
-// Adds a box per solid tile that borders an open tile, plus floor and ceiling slabs.
+// Adds the grid map's rock: a box per solid tile that borders an open tile (from the lowest
+// floor to the highest ceiling), the rock under raised floors, over lowered ceilings and between
+// storeys (boxes where flat, brushes where sloped), a brush per chamfer cut, plus floor and
+// ceiling slabs.
 void addGridMapColliders(CollisionWorld& world, const GridMap& map);
 
 } // namespace dangine
