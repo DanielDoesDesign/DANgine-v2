@@ -796,10 +796,12 @@ void Editor::orthoView(OrthoView& v) {
         const glm::vec2 a = glm::vec2((s.x - mid.x) / v.scale, (s.y - mid.y) / v.scale) + v.centre;
         return v.u * a.x + v.v * a.y;
     };
+    const bool gizmoBusy = orthoGizmo(v, mid, hovered); // the selection's handles come first
     if (renderer_) { // the Blend2D drawing, redrawn when what it shows changes
         const float k = io.DisplayFramebufferScale.x > 0.0f ? io.DisplayFramebufferScale.x : 1.0f;
         const OrthoView::Stamp now{std::max(1, static_cast<int>(size.x * k)), std::max(1, static_cast<int>(size.y * k)), v.centre, v.scale,
-                                   revision_ + reloads_ * 1000003u, selected_, blockSel_, camRest_, camRestFwd_};
+                                   revision_ + reloads_ * 1000003u, selected_, blockSel_, camRest_, camRestFwd_,
+                                   orthoGizmoMode(v), v.hover, orthoGizmoView_ == &v ? orthoHandle_ : -1};
         if (!(now == v.last)) {
             const auto t0 = std::chrono::steady_clock::now();
             paintOrtho(v, now.w, now.h, k);
@@ -823,6 +825,7 @@ void Editor::orthoView(OrthoView& v) {
         v.centre -= glm::vec2(io.MouseDelta.x, io.MouseDelta.y) / v.scale; // pan
         v.touched = true;
     }
+    if (gizmoBusy) return;
     if (orthoDrag_ == &v) { // moving the selection with the cursor, snapped
         if (!ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
             orthoDrag_ = nullptr;
