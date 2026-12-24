@@ -112,6 +112,26 @@ public:
     // The low-res frame as an ImGui texture id (for showing it in a tool window; rows bottom-up,
     // so draw it with uv0 (0, 1), uv1 (1, 0)). 0 if the backend cannot.
     virtual std::uintptr_t frameTexture() const { return 0; }
+    // Any texture (createTexture or createRenderTexture) as an ImGui texture id. 0 if unknown.
+    virtual std::uintptr_t imguiTexture(TextureHandle /*texture*/) const { return 0; }
+
+    // Offscreen rendering (thumbnails, previews). A render texture is an ordinary texture
+    // (drawImage, imguiTexture, destroyTexture) that 3D draws can go into. Its rows are bottom-up
+    // like frameTexture: show it with uv0 (0, 1), uv1 (1, 0) in ImGui, or uvRect (0, 1, 1, 0).
+    virtual TextureHandle createRenderTexture(int /*width*/, int /*height*/) { return 0; }
+    // Between beginOffscreen and endOffscreen, the 3D calls (setCamera, setFog, setLightLevels,
+    // setScatterLights, clearViewport, drawSky, drawMesh, drawSprite) draw into `target`, which
+    // is cleared to `clearColor` (depth too) with the viewport covering it and wireframe off.
+    // The 2D overlay (drawRect, drawText, drawImage) still goes to the frame. Call during the
+    // game's onRender, before or after the scene: the frame's camera, fog, light levels, scatter
+    // lights, viewport, wireframe and queued sprites are kept and restored by endOffscreen.
+    // No nesting. Returns false (and draws nothing offscreen) if `target` is not a render texture.
+    virtual bool beginOffscreen(TextureHandle /*target*/, const glm::vec4& /*clearColor*/) { return false; }
+    virtual void endOffscreen() {}
+    // Reads a texture back as RGBA8, top row first (render textures are flipped for you). Slow:
+    // tools and tests only.
+    virtual bool readTexture(TextureHandle /*texture*/, int& /*width*/, int& /*height*/,
+                             std::vector<std::uint8_t>& /*rgba*/) { return false; }
     // World meshes and sprites as lines (debug); the 2D overlay and the sky stay solid.
     // Applies to 3D draws after the call, so it can differ per viewport within a frame.
     virtual void setWireframe(bool /*on*/) {}
@@ -172,5 +192,7 @@ float textHeight(std::string_view text);
 
 // Loads a PNG/TGA/BMP (path relative to the executable) via stb_image. 0 on failure.
 TextureHandle loadTexture(Renderer& renderer, const std::string& relativePath);
+// Writes RGBA8 pixels (top row first) as a PNG file. False on failure.
+bool savePng(const std::string& path, int width, int height, const std::uint8_t* rgba);
 
 } // namespace dangine

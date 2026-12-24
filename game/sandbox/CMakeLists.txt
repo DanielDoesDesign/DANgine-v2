@@ -26,6 +26,7 @@ add_library(sandbox_game STATIC
     src/player.cpp
     src/sandbox_tools.cpp
     src/systems.cpp
+    src/thumbnails.cpp
     src/town.cpp
     src/weapons.cpp
 )

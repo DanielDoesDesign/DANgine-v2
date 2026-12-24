@@ -68,6 +68,7 @@ The debug screen (Esc > Debug, or F3) and these commands: `god`, `noclip`, `infa
 | `set` | set <cvar> <value> |
 | `spawn` | spawn <prefab> [distance=2]: create a prefab in front of the player |
 | `step` | advance N game frames while paused |
+| `thumbs_test` | thumbs_test [path=thumbs.png]: build every prefab thumbnail and write a contact sheet |
 | `use` | use the thing in front of the player (E): well, merchant |
 | `weapon` | weapon <slot|id>: ready a carried weapon (slot 1 = fists) |
 | `wireframe` | toggle drawing the world as lines |

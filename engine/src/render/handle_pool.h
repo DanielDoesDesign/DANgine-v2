@@ -22,6 +22,7 @@ public:
         if (handle == 0 || handle > slots_.size() || !slots_[handle - 1]) return nullptr;
         return &*slots_[handle - 1];
     }
+    const T* get(std::uint32_t handle) const { return const_cast<HandlePool*>(this)->get(handle); }
     std::optional<T> remove(std::uint32_t handle) {
         if (!get(handle)) return std::nullopt;
         std::optional<T> out = std::move(slots_[handle - 1]);
