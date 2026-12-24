@@ -23,6 +23,14 @@ find_package(nlohmann_json CONFIG REQUIRED)
 find_package(SDL3 CONFIG REQUIRED)
 target_link_libraries(dangine_tests PRIVATE DANgine::engine doctest::doctest nlohmann_json::nlohmann_json SDL3::SDL3)
 
+# Game-side pure logic (the editor's level files) when the sandbox is built.
+if(TARGET sandbox_game)
+    target_sources(dangine_tests PRIVATE test_level_files.cpp)
+    target_include_directories(dangine_tests PRIVATE ${PROJECT_SOURCE_DIR}/game/sandbox/src)
+    target_link_libraries(dangine_tests PRIVATE sandbox_game)
+    add_dependencies(dangine_tests sandbox_assets)
+endif()
+
 include(${doctest_DIR}/doctest.cmake)
 doctest_discover_tests(dangine_tests)
 

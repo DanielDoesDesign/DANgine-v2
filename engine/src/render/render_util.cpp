@@ -59,4 +59,8 @@ glm::mat4 cameraProjection(const Camera& camera, float aspect) {
 
 namespace dangine {
 std::string readTextAsset(const std::string& relativePath, bool* ok) { return readAssetFile(relativePath, ok); }
+std::string executableDir() {
+    const char* base = SDL_GetBasePath();
+    return base ? base : "";
+}
 } // namespace dangine

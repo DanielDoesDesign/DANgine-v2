@@ -19,6 +19,7 @@ add_library(sandbox_game STATIC
     src/probe.cpp
     src/hud.cpp
     src/levels.cpp
+    src/level_files.cpp
     src/main.cpp
     src/prefabs.cpp
     src/quests.cpp
