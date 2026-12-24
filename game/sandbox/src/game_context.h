@@ -77,7 +77,13 @@ struct Errand {
 struct SurfaceTextures {
     int size = 1 << 20;
     std::vector<std::string> floors, walls, ceilings;
-    std::size_t square(glm::ivec2 tile) const { return static_cast<std::size_t>(tile.x / size + 2 * (tile.y / size)); }
+    static int floorDiv(int a, int b) { return a / b - (a % b != 0 && (a < 0) != (b < 0)); }
+    glm::ivec2 squareOf(glm::ivec2 tile) const { return {floorDiv(tile.x, size), floorDiv(tile.y, size)}; }
+    std::size_t square(glm::ivec2 tile) const { // tiles north/west of 0 (a grown grid) wrap round too
+        const glm::ivec2 q = squareOf(tile);
+        const long long n = q.x + 2LL * q.y;
+        return static_cast<std::size_t>(((n % 1000003) + 1000003) % 1000003);
+    }
     const std::string& floor(glm::ivec2 tile) const { return floors[square(tile) % floors.size()]; }
     const std::string& wall(glm::ivec2 openTile) const { return walls[(square(openTile) + 1) % walls.size()]; }
     const std::string& ceiling(glm::ivec2 tile) const { return ceilings[square(tile) % ceilings.size()]; }

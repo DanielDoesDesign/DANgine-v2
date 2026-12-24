@@ -84,7 +84,11 @@ public:
     void remove();
     void duplicate();
     bool place(const std::string& prefab, glm::vec2 xz, float yawDeg);
-    bool paint(glm::ivec2 tile, bool wall);
+    bool paint(glm::ivec2 tile, bool wall); // world tile; floor on or past the edge grows the grid
+    // Enlarges the level: dungeon grids by `amount` wall tiles on every side (or one: n/s/e/w);
+    // outdoor terrain by `amount` metres east and south (its heightfield starts at 0, 0).
+    bool grow(int amount, char side = 0);
+    std::string bounds() const; // the level's extent, as text
     void sculpt(glm::vec2 xz, float height);
     void undo();
     void redo();

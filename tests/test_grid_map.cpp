@@ -174,3 +174,33 @@ TEST_CASE("generated dungeons: walled, connected, deterministic, start and end r
         CHECK(dangine::generateDungeon(s).rows == d.rows);
     }
 }
+
+TEST_CASE("grid map: gridOrigin keeps world tiles when a grid grows north-west") {
+    // The same room as "#S.#" at origin 0, grown by one wall tile west and north.
+    GridMap a = parse(R"({"tileSize":2,"grid":["####","#S.#","####"],
+        "entities":[{"type":"torch","tile":[2,1]}]})");
+    GridMap b = parse(R"({"tileSize":2,"gridOrigin":[-1,-1],"grid":["#####","#####","##S.#","#####"],
+        "entities":[{"type":"torch","tile":[2,1]}]})");
+    CHECK(b.origin == glm::ivec2(-1, -1));
+    CHECK(b.spawn == a.spawn); // the spawn tile kept its world place
+    CHECK(b.entities[0].position == a.entities[0].position);
+    CHECK(b.isOpen(1, 1));
+    CHECK(b.isOpen(2, 1));
+    CHECK_FALSE(b.isOpen(0, 1));
+    CHECK_FALSE(b.isOpen(-1, -1));
+    CHECK(b.contains(-1, -1));
+    CHECK_FALSE(b.contains(4, 0));
+    CHECK(findGridPath(b, {1, 1}, {2, 1}).size() == 2);
+
+    // Open tiles west of 0: path, meshes and line of sight all work in world tiles.
+    GridMap c = parse(R"({"tileSize":2,"gridOrigin":[-3,0],"grid":["######","#...S#","######"]})");
+    CHECK(c.spawn.x == doctest::Approx(3.0f)); // column 1 in the world (index 4)
+    const auto path = findGridPath(c, {1, 1}, {-2, 1});
+    REQUIRE(path.size() == 4);
+    CHECK(path.back() == glm::ivec2(-2, 1));
+    CHECK(gridLineOfSight(c, {-3.0f, 1.0f, 3.0f}, {3.0f, 1.0f, 3.0f}));
+    const GridMapMeshes m = buildGridMapMeshes(c);
+    float minX = 1e9f;
+    for (const Vertex& v : m.floor.vertices) minX = std::min(minX, v.position.x);
+    CHECK(minX == doctest::Approx(-4.0f)); // floor reaches world column -2
+}

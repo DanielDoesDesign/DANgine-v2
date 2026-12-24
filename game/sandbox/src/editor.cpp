@@ -77,6 +77,48 @@ bool validName(const std::string& name) {
     });
 }
 
+// Dungeon grids are counted in world tiles: "gridOrigin" [c, r] is the world tile of grid[0][0].
+glm::ivec2 gridOrigin(const json& doc) {
+    const json& o = doc.value("gridOrigin", json());
+    return o.is_array() && o.size() == 2 ? glm::ivec2(o[0].get<int>(), o[1].get<int>()) : glm::ivec2(0);
+}
+
+glm::ivec2 gridSize(const json& grid) {
+    std::size_t w = 0;
+    for (const json& row : grid) w = std::max(w, row.get<std::string>().size());
+    return {static_cast<int>(w), static_cast<int>(grid.size())};
+}
+
+// Pads the grid with wall tiles on each side (all rows squared up to the new width). Growing west
+// or north moves "gridOrigin" back by as much, so every tile keeps its world position.
+void growGrid(json& doc, int west, int north, int east, int south) {
+    json& grid = doc["grid"];
+    const glm::ivec2 size = gridSize(grid);
+    const std::size_t width = static_cast<std::size_t>(west + size.x + east);
+    json rows = json::array();
+    const std::string solid(width, '#');
+    for (int i = 0; i < north; ++i) rows.push_back(solid);
+    for (const json& row : grid) {
+        std::string r = std::string(static_cast<std::size_t>(west), '#') + row.get<std::string>();
+        r.resize(width, '#');
+        rows.push_back(r);
+    }
+    for (int i = 0; i < south; ++i) rows.push_back(solid);
+    grid = rows;
+    if (west == 0 && north == 0) return;
+    const glm::ivec2 o = gridOrigin(doc) - glm::ivec2(west, north);
+    if (doc.contains("gridOrigin")) {
+        doc["gridOrigin"] = {o.x, o.y};
+        return;
+    }
+    json out = json::object(); // a new key: just before "grid", where a reader looks for it
+    for (auto it = doc.begin(); it != doc.end(); ++it) {
+        if (it.key() == "grid") out["gridOrigin"] = {o.x, o.y};
+        out[it.key()] = it.value();
+    }
+    doc = std::move(out);
+}
+
 } // namespace
 
 bool Editor::begin(std::string& why) {
@@ -325,24 +367,76 @@ bool Editor::paint(glm::ivec2 tile, bool wall) {
         status_ = "Walls and floors are painted in dungeon (grid) levels";
         return false;
     }
-    json& grid = doc_["grid"];
-    if (tile.y < 0 || tile.y >= static_cast<int>(grid.size())) return false;
-    std::string row = grid[static_cast<std::size_t>(tile.y)].get<std::string>();
-    if (tile.x < 0 || tile.x >= static_cast<int>(row.size())) return false;
-    const bool edge = tile.x == 0 || tile.y == 0 || tile.x + 1 == static_cast<int>(row.size()) ||
-                      tile.y + 1 == static_cast<int>(grid.size());
-    char& c = row[static_cast<std::size_t>(tile.x)];
-    if (c == 'S' || (!wall && edge)) { // keep the spawn, and the level closed
-        status_ = c == 'S' ? "That is the spawn tile" : "The outer wall stays";
-        return false;
+    // `tile` is a world tile; the grid grows (with a wall ring) to take floor painted on or past
+    // its outer wall, so a level is never closed in by its first size.
+    glm::ivec2 local = tile - gridOrigin(doc_);
+    const glm::ivec2 size = gridSize(doc_["grid"]);
+    const bool inside = local.x >= 0 && local.y >= 0 && local.x < size.x && local.y < size.y;
+    if (wall && !inside) return false; // out there is solid already
+    const int west = std::max(0, 1 - local.x), north = std::max(0, 1 - local.y);
+    const int east = std::max(0, local.x + 2 - size.x), south = std::max(0, local.y + 2 - size.y);
+    const bool grows = !wall && (west || north || east || south);
+    if (inside) {
+        const std::string& row = doc_["grid"][static_cast<std::size_t>(local.y)].get_ref<const std::string&>();
+        const char c = local.x < static_cast<int>(row.size()) ? row[static_cast<std::size_t>(local.x)] : ' ';
+        if (c == 'S') {
+            status_ = "That is the spawn tile";
+            return false;
+        }
+        if (c == (wall ? '#' : '.') && !grows) return false;
     }
-    const char want = wall ? '#' : '.';
-    if (c == want) return false;
     edit();
-    c = want;
-    grid[static_cast<std::size_t>(tile.y)] = row;
+    if (grows) {
+        growGrid(doc_, west, north, east, south);
+        local += glm::ivec2(west, north);
+        const glm::ivec2 now = gridSize(doc_["grid"]);
+        status_ = std::format("Grid grown to {} x {} tiles", now.x, now.y);
+    }
+    json& grid = doc_["grid"];
+    std::string row = grid[static_cast<std::size_t>(local.y)].get<std::string>();
+    if (static_cast<int>(row.size()) <= local.x) row.resize(static_cast<std::size_t>(local.x) + 1, '#');
+    row[static_cast<std::size_t>(local.x)] = wall ? '#' : '.';
+    grid[static_cast<std::size_t>(local.y)] = row;
     rebuildIn_ = 0.0f;
     return true;
+}
+
+bool Editor::grow(int amount, char side) {
+    if (amount <= 0) return false;
+    if (ctx_.terrain && doc_.contains("terrain")) { // outdoors: metres, east and south (see header)
+        json& t = doc_["terrain"];
+        const float cell = t.value("cellSize", 2.0f);
+        const int cells = std::max(1, static_cast<int>(std::ceil(static_cast<float>(amount) / cell)));
+        edit();
+        t["size"] = t.value("size", 128) + cells;
+        status_ = std::format("Terrain grown to {} cells ({} m)", t["size"].get<int>(), t["size"].get<int>() * cell);
+        return true;
+    }
+    if (!doc_.contains("grid")) {
+        status_ = "Only dungeon grids and outdoor terrain grow";
+        return false;
+    }
+    const auto on = [&](char c) { return side == 0 || side == c ? amount : 0; };
+    edit();
+    growGrid(doc_, on('w'), on('n'), on('e'), on('s'));
+    rebuildIn_ = 0.0f;
+    status_ = bounds();
+    return true;
+}
+
+std::string Editor::bounds() const {
+    if (doc_.contains("terrain")) {
+        const json& t = doc_["terrain"];
+        const int n = t.value("size", 128);
+        return std::format("terrain {} x {} cells of {} m: x and z 0 .. {}", n, n, t.value("cellSize", 2.0f),
+                           n * t.value("cellSize", 2.0f));
+    }
+    if (!doc_.contains("grid")) return "no grid";
+    const glm::ivec2 o = gridOrigin(doc_), size = gridSize(doc_["grid"]);
+    const float s = doc_.value("tileSize", 2.0f);
+    return std::format("grid {} x {} tiles, origin [{}, {}]: tiles {}..{} x {}..{}, metres x {} .. {}, z {} .. {}", size.x,
+                       size.y, o.x, o.y, o.x, o.x + size.x - 1, o.y, o.y + size.y - 1, o.x * s, (o.x + size.x) * s, o.y * s,
+                       (o.y + size.y) * s);
 }
 
 void Editor::sculpt(glm::vec2 xz, float height) {
@@ -438,7 +532,10 @@ std::optional<Editor::Hit> Editor::castRay(const glm::vec3& origin, const glm::v
         }
         if (!ctx_.map) return std::nullopt;
         const glm::ivec2 tile = dangine::gridTileAt(*ctx_.map, p);
-        if (tile.x < 0 || tile.y < 0 || tile.x >= ctx_.map->width() || tile.y >= ctx_.map->height()) return std::nullopt;
+        if (!ctx_.map->contains(tile.x, tile.y)) { // past the grid: an open floor plane to build out on
+            if (p.y <= 0.0f) return Hit{{p.x, 0.0f, p.z}, tile, false};
+            continue;
+        }
         if (!ctx_.map->isOpen(tile.x, tile.y)) return Hit{p, tile, true};
         if (p.y <= 0.0f || p.y >= ctx_.map->wallHeight) return Hit{{p.x, 0.0f, p.z}, tile, false};
     }
@@ -584,8 +681,8 @@ void Editor::act(const glm::vec3& origin, const glm::vec3& dir) {
     case Tool::Wall:
         if (hit && !hit->wall) paint(hit->tile, true);
         break;
-    case Tool::Floor:
-        if (hit && hit->wall) paint(hit->tile, false);
+    case Tool::Floor: // a wall, or the floor plane past the grid (it grows)
+        if (hit && (hit->wall || (ctx_.map && !ctx_.map->contains(hit->tile.x, hit->tile.y)))) paint(hit->tile, false);
         break;
     case Tool::Raise:
     case Tool::Lower:

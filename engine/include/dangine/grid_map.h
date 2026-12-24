@@ -6,12 +6,15 @@
 //     "fog": { "color": [r,g,b], "start": 4, "end": 24 },
 //     "ambient": [r, g, b],             (base light level for baked lighting, default [1,1,1])
 //     "grid": [ "#####", "#S..#", "#####" ],
+//     "gridOrigin": [c, r],             (optional: the world tile of grid[0][0], default [0, 0])
 //     "entities": [ { "type": "torch", "tile": [1, 1] }, { "type": "gem", "pos": [3.5, 2.0] } ] }
 // Entities are placed by tile (centre) or by "pos": [x, z] in world units; "yaw" in degrees is
 // optional. The engine only places them; their meaning (type) belongs to the game.
 // Tiles: '#' wall, '.' floor, 'S' floor + player spawn, anything else = solid void.
-// Row 0 is the far (-Z) edge; column 0 is the -X edge. Tile (c, r) covers
-// x in [c, c+1) * tileSize and z in [r, r+1) * tileSize. Floor at y = 0.
+// Row 0 is the far (-Z) edge; column 0 is the -X edge. Tiles are counted in world tiles: tile
+// (c, r) covers x in [c, c+1) * tileSize and z in [r, r+1) * tileSize, floor at y = 0, and is
+// grid[r - origin.r][c - origin.c]. The origin lets a grid grow north/west (editor) without
+// moving anything placed in world units or by "tile" (entity tiles are world tiles too).
 #include <dangine/renderer.h>
 
 #include <glm/vec2.hpp>
@@ -35,13 +38,17 @@ struct GridMap {
     std::string wallTexture, floorTexture, ceilingTexture;
     FogSettings fog;
     std::vector<std::string> rows;
+    glm::ivec2 origin{0}; // world tile of rows[0][0]
     glm::vec3 spawn{0.0f}; // centre of the 'S' tile, at floor height
     glm::vec3 ambient{1.0f};
     std::vector<MapEntity> entities;
 
     int width() const;
     int height() const { return static_cast<int>(rows.size()); }
-    bool isOpen(int col, int row) const; // floor or spawn
+    bool isOpen(int col, int row) const; // floor or spawn (world tile)
+    bool contains(int col, int row) const { // inside the grid's rectangle (world tile)
+        return col >= origin.x && row >= origin.y && col < origin.x + width() && row < origin.y + height();
+    }
 };
 
 // Baked lighting for grid-map meshes: ambient plus point lights with distance falloff,
@@ -77,7 +84,7 @@ bool parseGridMap(const std::string& json, GridMap& out, std::string& error);
 bool loadGridMap(const std::string& relativePath, GridMap& out, std::string& error);
 // Tiles [c0, c1) x [r0, r1): lets a game build one mesh per region (e.g. a texture per square).
 struct GridTileRect {
-    int c0 = 0, r0 = 0, c1 = 1 << 30, r1 = 1 << 30;
+    int c0 = -(1 << 30), r0 = -(1 << 30), c1 = 1 << 30, r1 = 1 << 30; // world tiles
     bool contains(int c, int r) const { return c >= c0 && c < c1 && r >= r0 && r < r1; }
 };
 // Only open tiles inside `region` emit faces (their floor, ceiling and the walls they face).

@@ -49,7 +49,7 @@ Games add their own tools with `dangine::addTool` (see `engine/include/dangine/d
 `player_jump`, `player_stop`, `player_teleport`, `player_noclip`, `player_attack`, `entity_list`, and `map_view` (ASCII map:
 cheapest way to see where the player is). Watches: `pl_x/y/z`, `pl_vx/vy/vz`, `pl_speed`,
 `pl_ground`, `pl_yaw`, `pl_pitch`, `pl_noclip`, `pl_goal_active`, `pl_goal_arrived`, `pl_goal_dist`,
-`pl_flying`, `sb_gems`, `sb_hp`, `sb_enemies`, `sb_outdoors`, `sb_arrows`, `sb_weapons`, `sb_shop`. Console: `give <item> [n]` (gem, arrows, potion, weapon:<id>), `weapon <slot|id>`, `use` (E), `buy <n>`, `drink` (Q), `hurt <hp>`, `spawn <prefab> [distance]`, `respawn` (restarts the level, fresh HP and inventory), `level [name] [spawn]` (travel to `assets/maps/<name>.json`, keeping HP and inventory; scenarios start with `level test_room`).
+`pl_flying`, `sb_gems`, `sb_hp`, `sb_enemies`, `sb_outdoors`, `sb_arrows`, `sb_weapons`, `sb_shop`, `map_w`, `map_h`, `map_origin_c`, `map_origin_r` (the loaded grid). Console: `give <item> [n]` (gem, arrows, potion, weapon:<id>), `weapon <slot|id>`, `use` (E), `buy <n>`, `drink` (Q), `hurt <hp>`, `spawn <prefab> [distance]`, `respawn` (restarts the level, fresh HP and inventory), `level [name] [spawn]` (travel to `assets/maps/<name>.json`, keeping HP and inventory; scenarios start with `level test_room`).
 
 Progression (M10-M12): watches `sb_plevel`, `sb_xp`, `sb_level_max`, `sb_quests` (completed), `sb_bosses`
 (dungeon masters slain), `sb_errand` (1 while the bot works), `sb_danger`, `sb_region`. Console: `xp <n>`,

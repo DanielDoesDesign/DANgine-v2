@@ -19,6 +19,8 @@ int GridMap::width() const {
 }
 
 bool GridMap::isOpen(int col, int row) const {
+    col -= origin.x;
+    row -= origin.y;
     if (row < 0 || row >= height() || col < 0) return false;
     const std::string& r = rows[static_cast<std::size_t>(row)];
     if (col >= static_cast<int>(r.size())) return false;
@@ -38,7 +40,8 @@ std::vector<glm::ivec2> findGridPath(const GridMap& map, glm::ivec2 from, glm::i
     if (!map.isOpen(from.x, from.y) || !map.isOpen(to.x, to.y)) return {};
     const int w = map.width(), h = map.height();
     std::vector<int> cameFrom(static_cast<std::size_t>(w * h), -1);
-    auto index = [w](glm::ivec2 t) { return t.y * w + t.x; };
+    const glm::ivec2 o = map.origin;
+    auto index = [w, o](glm::ivec2 t) { return (t.y - o.y) * w + (t.x - o.x); };
     std::deque<glm::ivec2> frontier{from};
     cameFrom[static_cast<std::size_t>(index(from))] = index(from);
     static constexpr glm::ivec2 kDirs[8] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
@@ -61,7 +64,7 @@ std::vector<glm::ivec2> findGridPath(const GridMap& map, glm::ivec2 from, glm::i
     std::vector<glm::ivec2> path{to};
     for (int i = index(to); i != index(from);) {
         i = cameFrom[static_cast<std::size_t>(i)];
-        path.push_back({i % w, i / w});
+        path.push_back(glm::ivec2(i % w, i / w) + o);
     }
     std::reverse(path.begin(), path.end());
     return path;
@@ -106,6 +109,7 @@ bool parseGridMap(const std::string& text, GridMap& out, std::string& error) {
             error = "missing \"grid\" array";
             return false;
         }
+        if (j.contains("gridOrigin")) map.origin = {j["gridOrigin"].at(0).get<int>(), j["gridOrigin"].at(1).get<int>()};
         bool spawnFound = false;
         for (const json& row : j["grid"]) {
             map.rows.push_back(row.get<std::string>());
@@ -114,7 +118,7 @@ bool parseGridMap(const std::string& text, GridMap& out, std::string& error) {
             const std::string& row = map.rows[static_cast<std::size_t>(r)];
             for (int c = 0; c < static_cast<int>(row.size()); ++c) {
                 if (row[static_cast<std::size_t>(c)] == 'S') {
-                    map.spawn = {(c + 0.5f) * map.tileSize, 0.0f, (r + 0.5f) * map.tileSize};
+                    map.spawn = gridTileCenter(map, glm::ivec2(c, r) + map.origin);
                     spawnFound = true;
                 }
             }
@@ -257,8 +261,8 @@ GridMapMeshes buildGridMapMeshes(const GridMap& map, const GridLighting& lightin
     const float h = map.wallHeight;
     const float vBottom = h / s; // walls repeat the texture every tileSize vertically
 
-    for (int r = 0; r < map.height(); ++r) {
-        for (int c = 0; c < map.width(); ++c) {
+    for (int r = map.origin.y; r < map.origin.y + map.height(); ++r) {
+        for (int c = map.origin.x; c < map.origin.x + map.width(); ++c) {
             if (!map.isOpen(c, r) || !region.contains(c, r)) continue;
             const float x0 = c * s, x1 = (c + 1) * s;
             const float z0 = r * s, z1 = (r + 1) * s;

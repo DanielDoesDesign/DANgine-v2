@@ -80,8 +80,9 @@ void addGridMapColliders(CollisionWorld& world, const GridMap& map) {
     const int w = map.width();
     const int rows = map.height();
     // Include a one-tile border: tiles outside the grid are solid.
-    for (int r = -1; r <= rows; ++r) {
-        for (int c = -1; c <= w; ++c) {
+    const glm::ivec2 o = map.origin;
+    for (int r = o.y - 1; r <= o.y + rows; ++r) {
+        for (int c = o.x - 1; c <= o.x + w; ++c) {
             if (map.isOpen(c, r)) continue;
             const bool bordersOpen =
                 map.isOpen(c - 1, r) || map.isOpen(c + 1, r) || map.isOpen(c, r - 1) || map.isOpen(c, r + 1);
@@ -90,8 +91,8 @@ void addGridMapColliders(CollisionWorld& world, const GridMap& map) {
             }
         }
     }
-    const glm::vec3 lo(-s, 0.0f, -s);
-    const glm::vec3 hi((w + 1) * s, h, (rows + 1) * s);
+    const glm::vec3 lo((o.x - 1) * s, 0.0f, (o.y - 1) * s);
+    const glm::vec3 hi((o.x + w + 1) * s, h, (o.y + rows + 1) * s);
     world.addBox({{lo.x, -1.0f, lo.z}, {hi.x, 0.0f, hi.z}});    // floor slab
     world.addBox({{lo.x, h, lo.z}, {hi.x, h + 1.0f, hi.z}});    // ceiling slab
 }

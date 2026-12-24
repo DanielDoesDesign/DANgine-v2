@@ -141,8 +141,10 @@ bool loadDungeon(GameContext& ctx, const std::string& text) {
     tex.walls = textures("walls", ctx.map->wallTexture);
     tex.ceilings = textures("ceilings", ctx.map->ceilingTexture);
     ctx.view.statics.clear();
-    for (int zr = 0; zr * tex.size < ctx.map->height(); ++zr) {
-        for (int zc = 0; zc * tex.size < ctx.map->width(); ++zc) {
+    const glm::ivec2 o = ctx.map->origin;
+    const glm::ivec2 q0 = tex.squareOf(o), q1 = tex.squareOf(o + glm::ivec2(ctx.map->width(), ctx.map->height()) - 1);
+    for (int zr = q0.y; zr <= q1.y; ++zr) {
+        for (int zc = q0.x; zc <= q1.x; ++zc) {
             const glm::ivec2 corner(zc * tex.size, zr * tex.size);
             const GridTileRect rect{corner.x, corner.y, corner.x + tex.size, corner.y + tex.size};
             const GridMapMeshes meshes = buildGridMapMeshes(*ctx.map, ctx.lighting, rect);

@@ -42,7 +42,7 @@ The debug screen (Esc > Debug, or F3) and these commands: `god`, `noclip`, `infa
 | `doc_commands` | doc_commands [file]: write every command and setting to a Markdown file |
 | `drink` | drink a healing potion (Q) |
 | `echo` | print the arguments |
-| `edit` | edit [on|off|tool <name>|select <i>|nudge <dx> <dz>|rotate <deg>|delete|dup|place <prefab> <x> <z> [yaw]|paint wall|floor <col> <row>|sculpt <x> <z> <h>|block <x> <y> <z> [yaw]|selblock <i>|raise <dy>|undo|redo|save [name]|aim]: the level editor |
+| `edit` | edit [on|off|tool <name>|select <i>|nudge <dx> <dz>|rotate <deg>|delete|dup|place <prefab> <x> <z> [yaw]|paint wall|floor <col> <row>|sculpt <x> <z> <h>|block <x> <y> <z> [yaw]|selblock <i>|raise <dy>|grow <n> [n|s|e|w]|bounds|undo|redo|save [name]|aim]: the level editor |
 | `errand` | errand hunt <boss|nearest|kind> | visit <npc> | enter <level> | stop: let the bot do it |
 | `flag` | flag [name]: list world flags, or set one (e.g. cleared:crypt) |
 | `freeze` | toggle frozen monsters (they stand still and do not attack) |
@@ -85,9 +85,11 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `bind_down` | `C` | key: Fly down (noclip) |
 | `bind_edit` | `F4` | key: Edit mode |
 | `bind_forward` | `W` | key: Move forward |
+| `bind_gizmo` | `Q` | key: Editor: gizmo move / rotate / scale |
 | `bind_jump` | `Space` | key: Jump / fly up |
 | `bind_left` | `A` | key: Strafe left |
 | `bind_noclip` | `N` | key: Noclip |
+| `bind_nudge` | `Left Alt` | key: Editor: hold to nudge (WASD, Space / C) |
 | `bind_potion` | `Q` | key: Drink potion |
 | `bind_right` | `D` | key: Strafe right |
 | `bind_run` | `Left Shift` | key: Run |
