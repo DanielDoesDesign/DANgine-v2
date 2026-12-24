@@ -39,6 +39,7 @@ struct LevelView {
     struct Static {
         dangine::MeshHandle mesh = 0;
         dangine::TextureHandle texture = 0;
+        bool block = false; // a blockout shape (blocks.h): rebuilt on its own by the editor
     };
     std::vector<Static> statics;
     dangine::FogSettings fog;

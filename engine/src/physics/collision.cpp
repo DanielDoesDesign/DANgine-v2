@@ -21,6 +21,18 @@ bool overlapsOnOtherAxes(const AABB& a, const AABB& b, int axis) {
 
 } // namespace
 
+void CollisionWorld::removeBoxes(int tag) {
+    if (tag == 0) return;
+    std::size_t kept = 0;
+    for (std::size_t i = 0; i < boxes_.size(); ++i) {
+        if (tags_[i] == tag) continue;
+        boxes_[kept] = boxes_[i];
+        tags_[kept++] = tags_[i];
+    }
+    boxes_.resize(kept);
+    tags_.resize(kept);
+}
+
 bool CollisionWorld::overlaps(const AABB& box) const {
     return std::any_of(boxes_.begin(), boxes_.end(), [&](const AABB& b) { return box.overlaps(b); });
 }

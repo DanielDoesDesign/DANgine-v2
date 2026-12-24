@@ -1,0 +1,25 @@
+#pragma once
+// Blockout shapes for prototyping levels: plain textured boxes and ramps listed in the level
+// JSON (key "blocks"), drawn as level statics with colliders. Works in grid and terrain levels.
+//
+//   "blocks": [ { "shape": "box" | "ramp",
+//                 "pos":  [x, y, z],   centre of the base, metres, world space
+//                 "size": [w, h, d],   along the block's local x, y, z
+//                 "yaw":  degrees,     optional (0); turns the block like an entity (+ = towards -X)
+//                 "tex":  "wall" | "floor" | "ceiling" | "assets/textures/....png" } ]
+//                                       optional; default the blockout dev texture. The surface names
+//                                       pick the grid level's texture at the block's tile.
+//
+// Ramp convention: at yaw 0 a ramp rises towards -Z (north, the yaw-0 forward). Its low edge
+// (height 0) is the +Z face, its high edge (height h) is the -Z face, which is a full-height
+// vertical back wall; the sides are right triangles. So "walk forward up the ramp" = the
+// ramp's yaw is your view yaw.
+#include "game_context.h"
+
+#include <nlohmann/json_fwd.hpp>
+
+// Replaces the level's blocks (meshes in ctx.view.statics flagged `block`, colliders tagged in
+// ctx.collision) with `blocks`, leaving the rest of the level alone: the level loader calls it
+// once the geometry and lighting exist, the editor after each edit. clearLevel frees them with
+// the other statics.
+void rebuildBlocks(GameContext& ctx, const nlohmann::json& blocks);

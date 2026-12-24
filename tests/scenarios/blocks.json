@@ -1,0 +1,28 @@
+{
+  "name": "blockout shapes: a yawed pillar blocks, a ramp leads up onto a platform",
+  "steps": [
+    {"exec": "level test_room"},
+    {"exec": "freeze"},
+    {"note": "pillar: 0.8 m box at (8.5, 3.5) turned 30 deg; its collider is the turned box's AABB (half extent 0.546)"},
+    {"tool": "player_teleport", "args": {"x": 8.5, "z": 5.6}},
+    {"tool": "player_look", "args": {"yaw": 0, "pitch": 0}},
+    {"step": 5},
+    {"hold": ["W"], "frames": 120},
+    {"step": 120},
+    {"expect": "pl_z", "near": 4.346, "tol": 0.01, "note": "stopped at the pillar, not the wall at z = 2"},
+    {"expect": "pl_y", "eq": 0},
+    {"note": "ramp at (12, 6.5), 3 m long, rising north to 0.8 m; the platform behind it reaches the wall"},
+    {"tool": "player_teleport", "args": {"x": 12, "z": 9.5}},
+    {"step": 5},
+    {"hold": ["W"], "frames": 50},
+    {"step": 50},
+    {"expect": "pl_y", "gt": 0.1, "note": "part-way up the ramp"},
+    {"expect": "pl_y", "lt": 0.7},
+    {"expect": "pl_ground", "eq": 1},
+    {"hold": ["W"], "frames": 200},
+    {"step": 200},
+    {"expect": "pl_y", "near": 0.8, "tol": 0.001, "note": "standing on the platform"},
+    {"expect": "pl_z", "near": 2.3, "tol": 0.01, "note": "walked across it to the wall"},
+    {"expect": "pl_ground", "eq": 1}
+  ]
+}

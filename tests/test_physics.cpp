@@ -176,3 +176,37 @@ TEST_CASE("heightfield: interpolation matches corners, flattening, and terrain c
     CHECK(mesh.vertices.size() == 9);
     CHECK(mesh.indices.size() == 2 * 2 * 6);
 }
+
+TEST_CASE("collision: removeBoxes drops only that tag") {
+    CollisionWorld w;
+    w.addBox(unitBox({0, 0, 0}));
+    w.addBox(unitBox({2, 0, 0}), 7);
+    w.addBox(unitBox({4, 0, 0}), 8);
+    w.removeBoxes(7);
+    REQUIRE(w.boxes().size() == 2);
+    CHECK(w.boxes()[0].min.x == 0);
+    CHECK(w.boxes()[1].min.x == 4);
+    w.removeBoxes(0); // untagged boxes are not a group
+    CHECK(w.boxes().size() == 2);
+}
+
+TEST_CASE("player: walks up a ledge no higher than a step, not a taller one") {
+    PlayerInput in;
+    in.move = {0, 1};
+    in.yaw = -1.5707963f; // face +X
+    for (const float ledge : {0.2f, 0.4f}) {
+        CollisionWorld w = roomWithWall(); // wall at x = 5
+        w.addBox({{2, 0, -50}, {4, ledge, 50}});
+        PlayerController p;
+        p.position = {0, 0, 0};
+        simulate(p, w, {}, 0.2f);
+        simulate(p, w, in, 3.0f);
+        if (ledge <= PlayerMoveSettings{}.stepHeight) {
+            CHECK(p.position.x > 4.0f); // over the ledge, down the far side, at the wall
+            CHECK(p.position.y == doctest::Approx(0.0f));
+        } else {
+            CHECK(p.position.x == doctest::Approx(1.7f).epsilon(0.001));
+        }
+        CHECK(p.onGround);
+    }
+}
