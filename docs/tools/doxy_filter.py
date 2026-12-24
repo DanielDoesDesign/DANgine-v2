@@ -25,7 +25,7 @@ def safe(line):
         line = line.replace("`", "'")
     parts = line.split("`")  # even parts are outside code spans
     for k in range(0, len(parts), 2):
-        parts[k] = PLACEHOLDER.sub(r"\<\>", parts[k])
+        parts[k] = PLACEHOLDER.sub(r"&lt;\1&gt;", parts[k]).replace("/*", "/ *")
     return "`".join(parts)
 
 
@@ -78,9 +78,7 @@ def main(path):
     if path.endswith((".h", ".cpp", ".hpp", ".inl")):
         text = convert(path, text)
     elif path.endswith(".md"):
-        text = "
-".join(safe(l) for l in text.split("
-"))
+        text = chr(10).join(safe(l) for l in text.split(chr(10)))
     sys.stdout.write(text)
 
 
