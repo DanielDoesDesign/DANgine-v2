@@ -375,10 +375,14 @@ void Editor::sculpt(glm::vec2 xz, float height) {
         status_ = "Raise and Lower work on outdoor terrain";
         return;
     }
-    edit();
+    const glm::vec2 at(snapTo(xz.x, 0.5f), snapTo(xz.y, 0.5f));
+    if (painting_ && paintRecorded_ && glm::length(at - lastStroke_) < brush_ * 0.35f) return; // spaced along a drag
+    if (!painting_ || !paintRecorded_) edit(false); // a drag undoes as one step
+    paintRecorded_ = painting_;
+    lastStroke_ = at;
     if (!doc_.contains("sculpt")) doc_["sculpt"] = json::array();
-    doc_["sculpt"].push_back({{"pos", {snapTo(xz.x, 0.5f), snapTo(xz.y, 0.5f)}}, {"radius", brush_}, {"height", height}});
-    rebuildIn_ = 0.0f;
+    doc_["sculpt"].push_back({{"pos", {at.x, at.y}}, {"radius", brush_}, {"height", height}});
+    sculptTerrain(ctx_, at, brush_, height); // just the terrain, live: the same as a rebuild would give
 }
 
 void Editor::undo() {
@@ -515,7 +519,10 @@ void Editor::update(const dangine::Input& in, float dt) {
         cursor(in);
         return;
     }
-    if (in.pressed(Key::MouseLeft)) act(cam.position, cam.forward(), nullptr, glm::vec3(0.0f)); // the crosshair
+    const bool brush = tool_ == Tool::Raise || tool_ == Tool::Lower;
+    if (in.pressed(Key::MouseLeft)) painting_ = brush, paintRecorded_ = false;
+    if (!in.down(Key::MouseLeft)) painting_ = false;
+    if (in.pressed(Key::MouseLeft) || painting_) act(cam.position, cam.forward(), nullptr, glm::vec3(0.0f)); // the crosshair
 }
 
 void Editor::act(const glm::vec3& origin, const glm::vec3& dir, const Panel* flat, glm::vec3 point) {
@@ -612,6 +619,7 @@ void Editor::moveTo(glm::vec2 xz) {
 }
 
 void Editor::cursor(const dangine::Input& in) {
+    if (paintPanel_ < 0) painting_ = false; // a crosshair stroke ends when the cursor is freed
     if (looking_) { // the right button held: looking around until it is let go
         if (!in.down(Key::MouseRight)) dangine::input().setMouseCaptured(false), looking_ = false;
         return;
@@ -651,6 +659,19 @@ void Editor::cursor(const dangine::Input& in) {
         }
         const glm::vec2 to = dragStartPos_ + delta;
         moveTo({snapTo(to.x, snap_), snapTo(to.y, snap_)});
+        return;
+    }
+    if (paintPanel_ >= 0) { // a brush stroke: keeps painting while the button is held
+        if (!in.pointerDown(0) || paintPanel_ >= static_cast<int>(list.size())) {
+            paintPanel_ = -1;
+            painting_ = false;
+            return;
+        }
+        if (index != paintPanel_) return;
+        const Panel& p = list[static_cast<std::size_t>(index)];
+        glm::vec3 origin, dir;
+        rayAt(p, px, origin, dir);
+        act(origin, dir, p.camera.ortho ? &p : nullptr, origin);
         return;
     }
     if (index < 0) return;
@@ -706,6 +727,7 @@ void Editor::cursor(const dangine::Input& in) {
         if (!select(pickEntity(origin, dir))) selectBlock(pickBlock(origin, dir));
         return;
     }
+    if (tool_ == Tool::Raise || tool_ == Tool::Lower) painting_ = true, paintRecorded_ = false, paintPanel_ = index;
     act(origin, dir, p.camera.ortho ? &p : nullptr, origin);
 }
 

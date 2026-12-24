@@ -12,6 +12,7 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <random>
 
@@ -56,6 +57,7 @@ void clearLevel(GameContext& ctx) {
     ctx.view = {};
     ctx.spawns.clear();
     ctx.terrain.reset();
+    ctx.terrainLook = {};
     ctx.lighting = {};
     ctx.openShop = kNoEntity;
     ctx.errand.target = kNoEntity; // entities are gone; an enter errand notices the level change
@@ -73,6 +75,42 @@ void spawnMapEntities(GameContext& ctx) {
         if (e == kNoEntity) log::warn("sandbox: unknown entity type '{}'", me.type);
         else ctx.registry.add<LevelRef>(e, {static_cast<int>(i)});
     }
+}
+
+// One "sculpt" stroke: a smooth bump (or hollow) of `height` metres over `radius`. Strokes add, so
+// their order does not matter (and the editor can apply one to the live terrain).
+void applySculpt(Heightfield& hf, glm::vec2 c, float radius, float height) {
+    radius = std::max(radius, 0.1f);
+    const int c0 = std::max(0, static_cast<int>(std::floor((c.x - radius - hf.origin.x) / hf.cellSize)));
+    const int c1 = std::min(hf.cols - 1, static_cast<int>(std::ceil((c.x + radius - hf.origin.x) / hf.cellSize)));
+    const int r0 = std::max(0, static_cast<int>(std::floor((c.y - radius - hf.origin.z) / hf.cellSize)));
+    const int r1 = std::min(hf.rows - 1, static_cast<int>(std::ceil((c.y + radius - hf.origin.z) / hf.cellSize)));
+    for (int r = r0; r <= r1; ++r) {
+        for (int col = c0; col <= c1; ++col) {
+            const glm::vec2 p(hf.origin.x + static_cast<float>(col) * hf.cellSize, hf.origin.z + static_cast<float>(r) * hf.cellSize);
+            const float k = 1.0f - glm::length(p - c) / radius;
+            if (k > 0.0f) hf.at(col, r) += height * k * k * (3.0f - 2.0f * k);
+        }
+    }
+}
+
+// The terrain mesh, lit and tinted: biome turf, paths, rock on steep slopes, snow up high.
+MeshData buildTerrainMesh(const GameContext& ctx) {
+    const TerrainLook& look = ctx.terrainLook;
+    return buildHeightfieldMesh(*ctx.terrain, look.uvScale, [&](const glm::vec3& p, const glm::vec3& n) {
+        glm::vec3 turf = look.grassTint;
+        if (!ctx.biomes.empty()) { // each region's turf, blended across borders
+            const std::vector<float> wt = ctx.biomes.weights({p.x, p.z});
+            turf = glm::vec3(0.0f);
+            for (std::size_t i = 0; i < wt.size(); ++i) turf += wt[i] * ctx.biomes.biomes[i].groundTint;
+        }
+        glm::vec3 tint = turf * (0.9f + 0.2f * hash01(std::floor(p.x / 6.0f), std::floor(p.z / 6.0f))); // patchy
+        const float onPath = 1.0f - std::clamp((distanceToPaths(look.paths, {p.x, p.z}) - 1.2f) / 1.5f, 0.0f, 1.0f);
+        tint = glm::mix(tint, look.pathColor * 1.4f, onPath);
+        if (n.y < 0.8f) tint = glm::mix(tint, glm::vec3(0.75f, 0.72f, 0.7f), 0.6f); // steep: rocky
+        if (p.y > look.snowLine) tint = glm::mix(tint, glm::vec3(1.6f), std::clamp((p.y - look.snowLine) / 4.0f, 0.0f, 0.85f));
+        return glm::vec4(sampleGridLight(*ctx.map, ctx.lighting, p, n) * tint, 1.0f);
+    });
 }
 
 bool loadDungeon(GameContext& ctx, const std::string& text) {
@@ -143,18 +181,6 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
         const glm::vec2 c(f["pos"][0].get<float>(), f["pos"][1].get<float>());
         flattenHeightfield(hf, c, f.value("radius", 10.0f), hf.heightAt(c.x, c.y));
     }
-    // "sculpt": hills and hollows painted in the editor: {pos [x, z], radius, height (+/- metres)}.
-    for (const json& s : j.value("sculpt", json::array())) {
-        const glm::vec2 c(s["pos"][0].get<float>(), s["pos"][1].get<float>());
-        const float radius = std::max(s.value("radius", 4.0f), 0.1f), height = s.value("height", 1.0f);
-        for (int r = 0; r < hf.rows; ++r) {
-            for (int col = 0; col < hf.cols; ++col) {
-                const glm::vec2 p(hf.origin.x + static_cast<float>(col) * hf.cellSize, hf.origin.z + static_cast<float>(r) * hf.cellSize);
-                const float k = 1.0f - glm::length(p - c) / radius;
-                if (k > 0.0f) hf.at(col, r) += height * k * k * (3.0f - 2.0f * k);
-            }
-        }
-    }
     std::vector<std::vector<glm::vec2>> paths; // "path": one polyline; "paths": several
     const auto readPath = [&](const json& list) {
         auto& path = paths.emplace_back();
@@ -170,6 +196,11 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
                 flattenHeightfield(hf, c, 4.0f, hf.heightAt(c.x, c.y), 0.3f);
             }
         }
+    }
+    // "sculpt": hills and hollows painted in the editor: {pos [x, z], radius, height (+/- metres)}.
+    // Last, over the finished shape, so the editor's live strokes (sculptTerrain) match a reload.
+    for (const json& s : j.value("sculpt", json::array())) {
+        applySculpt(hf, {s["pos"][0].get<float>(), s["pos"][1].get<float>()}, s.value("radius", 4.0f), s.value("height", 1.0f));
     }
     ctx.terrain = std::move(hf);
     const Heightfield& ground = *ctx.terrain;
@@ -298,24 +329,15 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
     ctx.lighting.sunColor = vec3Of(sun.value("color", json()), glm::vec3(0.7f));
     lightingSystem(ctx);
 
-    const glm::vec3 pathColor = vec3Of(t.value("pathColor", json()), glm::vec3(0.62f, 0.5f, 0.36f));
-    const glm::vec3 grassTint = vec3Of(t.value("grassTint", json()), glm::vec3(1.0f));
-    const MeshData mesh = buildHeightfieldMesh(ground, t.value("uvScale", 4.0f), [&](const glm::vec3& p, const glm::vec3& n) {
-        glm::vec3 turf = grassTint;
-        if (!ctx.biomes.empty()) { // each region's turf, blended across borders
-            const std::vector<float> wt = ctx.biomes.weights({p.x, p.z});
-            turf = glm::vec3(0.0f);
-            for (std::size_t i = 0; i < wt.size(); ++i) turf += wt[i] * ctx.biomes.biomes[i].groundTint;
-        }
-        glm::vec3 tint = turf * (0.9f + 0.2f * hash01(std::floor(p.x / 6.0f), std::floor(p.z / 6.0f))); // patchy
-        const float onPath = 1.0f - std::clamp((distanceToPaths(paths, {p.x, p.z}) - 1.2f) / 1.5f, 0.0f, 1.0f);
-        tint = glm::mix(tint, pathColor * 1.4f, onPath);
-        if (n.y < 0.8f) tint = glm::mix(tint, glm::vec3(0.75f, 0.72f, 0.7f), 0.6f); // steep: rocky
-        if (p.y > snowLine) tint = glm::mix(tint, glm::vec3(1.6f), std::clamp((p.y - snowLine) / 4.0f, 0.0f, 0.85f));
-        return glm::vec4(sampleGridLight(map, ctx.lighting, p, n) * tint, 1.0f);
-    });
+    TerrainLook& look = ctx.terrainLook;
+    look.paths = paths;
+    look.pathColor = vec3Of(t.value("pathColor", json()), look.pathColor);
+    look.grassTint = vec3Of(t.value("grassTint", json()), look.grassTint);
+    look.snowLine = snowLine;
+    look.uvScale = t.value("uvScale", 4.0f);
     Renderer& r = *ctx.renderer;
-    ctx.view.statics = {{r.createMesh(mesh), ctx.assets.texture(r, t.value("texture", "assets/textures/grass.png"))}};
+    // The terrain is the first static (blocks follow it); sculptTerrain swaps its mesh.
+    ctx.view.statics = {{r.createMesh(buildTerrainMesh(ctx)), ctx.assets.texture(r, t.value("texture", "assets/textures/grass.png"))}};
 
     SkySettings sky;
     const json& sj = j.value("sky", json::object());
@@ -428,4 +450,56 @@ bool loadLevel(GameContext& ctx, const std::string& name, const std::string& spa
     log::info("sandbox: level '{}' ({}): {} entities, {} colliders", name, ctx.levelTitle, ctx.registry.entities().size(),
               ctx.collision->boxes().size());
     return true;
+}
+
+void sculptTerrain(GameContext& ctx, glm::vec2 centre, float radius, float height) {
+    if (!ctx.terrain || ctx.view.statics.empty() || ctx.view.statics.front().block) return;
+    const auto t0 = std::chrono::steady_clock::now();
+    Heightfield& ground = *ctx.terrain;
+    const Heightfield before = ground;
+    applySculpt(ground, centre, radius, height);
+
+    // What stood on the ground moves with it: its transform, body, solid and colliders.
+    struct Moved {
+        AABB box;
+        float dy;
+    };
+    std::vector<Moved> solids;
+    const float reach = radius + 2.0f;
+    ctx.registry.each<Transform>([&](Entity e, Transform& t) {
+        if (e == ctx.playerEntity || glm::length(glm::vec2(t.position.x, t.position.z) - centre) > reach) return;
+        const float was = before.heightAt(t.position.x, t.position.z), now = ground.heightAt(t.position.x, t.position.z);
+        if (std::abs(t.position.y - was) > 0.05f || std::abs(now - was) < 1e-5f) return; // not standing on it
+        const float dy = now - was;
+        t.position.y += dy;
+        if (Body* b = ctx.registry.get<Body>(e)) b->controller.position.y += dy;
+        if (Solid* s = ctx.registry.get<Solid>(e)) {
+            solids.push_back({s->box, dy});
+            s->box = s->box.translated({0.0f, dy, 0.0f});
+        }
+    });
+    if (!solids.empty()) { // the untagged boxes inside each moved solid (a prop's, a building's cubes)
+        const std::vector<AABB>& boxes = ctx.collision->boxes();
+        for (std::size_t i = 0; i < boxes.size(); ++i) {
+            if (ctx.collision->tags()[i] != 0) continue; // editor blocks stay where they are
+            for (const Moved& m : solids) {
+                const glm::vec3 lo = m.box.min - 0.01f, hi = m.box.max + 0.01f;
+                if (glm::all(glm::greaterThanEqual(boxes[i].min, lo)) && glm::all(glm::lessThanEqual(boxes[i].max, hi))) {
+                    ctx.collision->moveBox(i, {0.0f, m.dy, 0.0f});
+                    break;
+                }
+            }
+        }
+    }
+
+    Renderer& r = *ctx.renderer;
+    LevelView::Static& terrain = ctx.view.statics.front();
+    r.destroyMesh(terrain.mesh);
+    terrain.mesh = r.createMesh(buildTerrainMesh(ctx));
+    static bool logged = false;
+    if (!logged) {
+        logged = true;
+        const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        log::info("sandbox: sculpt: terrain updated in {:.1f} ms ({}x{} vertices)", ms, ground.cols, ground.rows);
+    }
 }

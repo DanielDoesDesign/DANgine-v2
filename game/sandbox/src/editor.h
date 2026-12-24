@@ -6,7 +6,8 @@
 //
 // Tools (keys 1-6 while flying, or the panel): Select (click an entity; arrows nudge, R rotates,
 // Delete, Ctrl+D duplicates), Place (click to drop the chosen prefab; wheel picks), Wall / Floor
-// (click to paint grid tiles in dungeons), Raise / Lower (outdoor terrain), Block (blockout boxes
+// (click to paint grid tiles in dungeons), Raise / Lower (outdoor terrain: hold
+// and drag to paint; only the terrain is rebuilt), Block (blockout boxes
 // and ramps; PgUp / PgDn lift the selected block). Ctrl+Z / Ctrl+Y undo.
 //
 // Views: V switches between the one 3D view and four panels (top, front and side wireframe plus
@@ -129,4 +130,8 @@ private:
     int dragAxis_ = -1;         // 3D panel arrows: 0 = X, 1 = Z
     glm::vec2 dragFrom_{0.0f}, dragStartPos_{0.0f};
     bool dragRecorded_ = false;
+    // Raise / Lower painting: strokes while the button is held, spaced along the way; one undo step.
+    bool painting_ = false, paintRecorded_ = false;
+    int paintPanel_ = -1; // the panel a free-cursor stroke started in
+    glm::vec2 lastStroke_{0.0f};
 };

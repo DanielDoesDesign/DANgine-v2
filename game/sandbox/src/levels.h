@@ -8,3 +8,8 @@
 
 // Loads `name` and places the player at spawn point `spawn` ("start" if unknown).
 bool loadLevel(GameContext& ctx, const std::string& name, const std::string& spawn = "start");
+
+// Adds one editor "sculpt" stroke ({pos, radius, height}) to the live outdoor terrain: its heights,
+// its mesh (same colours as on load), and whatever stands on the ground moves up or down with it.
+// The same as reloading the level with the stroke appended to "sculpt", in a few milliseconds.
+void sculptTerrain(GameContext& ctx, glm::vec2 centre, float radius, float height);
