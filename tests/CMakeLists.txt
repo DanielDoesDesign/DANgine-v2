@@ -19,6 +19,8 @@ add_executable(dangine_tests
     test_mesh_edges.cpp
     test_data_table.cpp
     test_speech_bubble.cpp
+    test_anim.cpp
+    test_bbmodel.cpp
 )
 # Game-side pure logic (the sandbox library) is tested too when the sandbox is built.
 if(TARGET sandbox_game) # game-side pure logic: the editor's modules

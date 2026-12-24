@@ -1,0 +1,52 @@
+{
+  "meta": {"format_version": "5.0", "model_format": "free", "box_uv": false},
+  "name": "rig_test",
+  "resolution": {"width": 16, "height": 16},
+  "elements": [
+    {"name": "torso", "type": "cube", "from": [-4, 0, -2], "to": [4, 12, 2], "origin": [0, 0, 0],
+     "faces": {"north": {"uv": [0, 0, 8, 12], "texture": 0}, "south": {"uv": [0, 0, 8, 12], "texture": 0},
+               "east": {"uv": [0, 0, 4, 12], "texture": 0}, "west": {"uv": [0, 0, 4, 12], "texture": 0},
+               "up": {"uv": [0, 0, 8, 4], "texture": 0}, "down": {"uv": [0, 0, 8, 4], "texture": null}},
+     "uuid": "e-torso"},
+    {"name": "blade", "type": "cube", "from": [-1, 12, -1], "to": [1, 28, 1], "origin": [0, 12, 0],
+     "rotation": [0, 45, 0], "inflate": 0.5,
+     "faces": {"north": {"uv": [0, 0, 2, 16], "texture": 0}, "south": {"uv": [0, 0, 2, 16], "texture": 0},
+               "east": {"uv": [0, 0, 2, 16], "texture": 0}, "west": {"uv": [0, 0, 2, 16], "texture": 0},
+               "up": {"uv": [0, 0, 2, 2], "texture": 0, "rotation": 90}, "down": {"uv": [0, 0, 2, 2], "texture": 0}},
+     "uuid": "e-blade"},
+    {"name": "tri", "type": "mesh", "origin": [0, 0, 0], "rotation": [0, 0, 0],
+     "vertices": {"a": [0, 0, 8], "b": [16, 0, 8], "c": [0, 16, 8]},
+     "faces": {"f": {"vertices": ["a", "b", "c"], "uv": {"a": [0, 16], "b": [16, 16], "c": [0, 0]}, "texture": 0}},
+     "uuid": "e-tri"}
+  ],
+  "groups": [
+    {"name": "body", "origin": [0, 0, 0], "rotation": [0, 0, 0], "uuid": "g-body"},
+    {"name": "grip", "origin": [0, 12, 0], "rotation": [0, 0, 0], "uuid": "g-grip"}
+  ],
+  "outliner": [
+    {"uuid": "g-body", "isOpen": true, "children": ["e-torso", {"uuid": "g-grip", "children": ["e-blade"]}]},
+    "e-tri"
+  ],
+  "textures": [
+    {"name": "pixel.png", "id": "0", "uv_width": 16, "uv_height": 16, "uuid": "t-0",
+     "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg=="}
+  ],
+  "animations": [
+    {"uuid": "a-1", "name": "swing", "loop": "loop", "length": 1.0,
+     "animators": {
+       "g-grip": {"name": "grip", "type": "bone", "keyframes": [
+         {"channel": "rotation", "time": 0, "interpolation": "linear", "data_points": [{"x": "0", "y": "0", "z": "0"}]},
+         {"channel": "rotation", "time": 0.5, "interpolation": "linear", "data_points": [{"x": -90, "y": 0, "z": 0}]},
+         {"channel": "rotation", "time": 1.0, "interpolation": "step", "data_points": [{"x": "0", "y": "0", "z": "0"}]},
+         {"channel": "position", "time": 0.5, "interpolation": "linear", "data_points": [{"x": "0", "y": "8", "z": "math.sin(1)"}]}
+       ]},
+       "effects": {"name": "Effects", "type": "effect", "keyframes": [
+         {"channel": "timeline", "time": 0.5, "data_points": [{"script": "hit\nsound swing big"}]},
+         {"channel": "sound", "time": 0.1, "data_points": [{"effect": "whoosh", "file": ""}]}
+       ]}
+     }},
+    {"uuid": "a-2", "name": "idle", "loop": "hold", "length": 0,
+     "animators": {"g-body": {"name": "body", "type": "bone", "keyframes": [
+         {"channel": "scale", "time": 0.25, "interpolation": "catmullrom", "data_points": [{"x": 1, "y": 2, "z": 1}]}]}}}
+  ]
+}
