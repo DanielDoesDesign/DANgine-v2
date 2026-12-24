@@ -21,6 +21,26 @@ struct AABB {
     AABB translated(const glm::vec3& d) const { return {min + d, max + d}; }
 };
 
+// A plane: points p with dot(normal, p) <= dist are behind it (inside). `normal` is unit length
+// and points out of the solid.
+struct Plane {
+    glm::vec3 normal{0.0f, 1.0f, 0.0f};
+    float dist = 0.0f;
+};
+
+// A convex solid bounded by planes (Quake's brushes): ramps, sloped floors, chamfered (diagonal)
+// walls. `bounds` encloses it (a quick reject). Boxes stay AABBs; use brushes for the rest.
+struct Brush {
+    std::vector<Plane> planes;
+    AABB bounds;
+};
+
+// The six planes of a box.
+Brush boxBrush(const AABB& box);
+// Convex hull of `points` (corners of a wedge, a prism...): planes of its faces, bounds of the points.
+// Points must not all lie in one plane.
+Brush brushFromPoints(const std::vector<glm::vec3>& points);
+
 struct MoveResult {
     glm::vec3 moved{0.0f};       // actual displacement applied
     bool blocked[3] = {false, false, false}; // per axis x, y, z
@@ -31,6 +51,8 @@ public:
     void clear() {
         boxes_.clear();
         tags_.clear();
+        brushes_.clear();
+        brushTags_.clear();
         terrain_ = nullptr;
     }
     // Optional ground: boxes never sink below it (checked at the box's centre). Not owned.
@@ -41,7 +63,13 @@ public:
         boxes_.push_back(box);
         tags_.push_back(tag);
     }
-    void removeBoxes(int tag); // every box added with this (non-zero) tag
+    void removeBoxes(int tag); // every box (and brush) added with this (non-zero) tag
+    // A convex solid (see Brush); `tag` as for boxes.
+    void addBrush(const Brush& brush, int tag = 0) {
+        brushes_.push_back(brush);
+        brushTags_.push_back(tag);
+    }
+    const std::vector<Brush>& brushes() const { return brushes_; }
     const std::vector<AABB>& boxes() const { return boxes_; }
     const std::vector<int>& tags() const { return tags_; } // parallel to boxes()
     void moveBox(std::size_t index, const glm::vec3& delta) { boxes_[index] = boxes_[index].translated(delta); }
@@ -53,6 +81,8 @@ public:
 private:
     std::vector<AABB> boxes_;
     std::vector<int> tags_; // parallel to boxes_
+    std::vector<Brush> brushes_;
+    std::vector<int> brushTags_; // parallel to brushes_
     const Heightfield* terrain_ = nullptr;
 };
 

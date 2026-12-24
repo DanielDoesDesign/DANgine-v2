@@ -1,0 +1,89 @@
+# DANgine architecture
+
+The brief every contributor (human or agent) reads before writing code. Doxygen uses it as the
+main page (`cmake --build --preset debug --target docs`, output in `build/debug/docs/html/index.html`).
+
+## The two halves
+
+| | `engine/` (static library `dangine`) | `game/sandbox/` (library `sandbox_game` + two executables) |
+|---|---|---|
+| Knows about | windows, input, rendering, maths, files, physics, data formats, devtools | prefabs, levels, quests, weapons, the editor, the HUD |
+| Public API | `engine/include/dangine/*.h` only | — |
+| Depends on | SDL3, OpenGL, ImGui, GLM, stb, nlohmann-json (private), cpp-httplib | the engine's public headers |
+
+The engine never includes a game header and never names a game concept ("slime", "sword",
+"quest"). If a feature needs both, the **mechanism** goes in the engine (generic, tested, documented
+in its header) and the **meaning** goes in the game. Example: the engine plays animation clips on
+named bones; the game decides that an axe's primary attack plays `slash_overhead`.
+
+`sandbox.exe` (the game) and `dangine-editor.exe` (the studio) are both `runSandbox(argc, argv, editor)`
+in `sandbox_game`.
+
+## Composition over inheritance
+
+This is the rule that matters most.
+
+- **Entities are ids.** Data lives in plain-struct **components** (`game/sandbox/src/components.h`):
+  no methods beyond trivial helpers, no virtuals, no base classes.
+- **Behaviour lives in systems**: free functions `fooSystem(GameContext&, float dt)` that iterate
+  `registry.each<A, B>(...)`. A system reads and writes only the components it names.
+- **Prefabs** (`prefabs.cpp`) assemble components; data tables (`assets/data/*.csv`) give the numbers.
+- **Add a feature by adding a component + a system**, not by subclassing or by adding a flag to an
+  unrelated component. Removing the system must remove the feature and nothing else.
+- Engine classes that hold state (Renderer, CollisionWorld, PlayerController) are small and
+  concrete; the only virtual interfaces are at real seams (`Renderer` backend, `App`).
+- Prefer a free function over a member function when it needs only public data.
+- Prefer data (JSON / CSV / Blockbench files) over code for content: levels, cutscenes,
+  animation clips, weapon stats.
+
+## Where things go
+
+```
+engine/include/dangine/   public headers: the API. Every type and function gets a doc comment.
+engine/src/core/          app loop, cvars, console, input, logging
+engine/src/render/        renderer interface helpers, GL backend (render/gl), mesh utilities
+engine/src/world/         grid maps, heightfields, dungeon generation
+engine/src/physics/       collision world, character controller
+engine/src/anim/          keyframe tracks, clips, Blockbench rigs (anim.h, bbmodel.h)
+engine/src/data/          data tables (CSV)
+engine/src/devtools/      MCP server, tools, scripted scenarios
+game/sandbox/src/         components.h, systems, prefabs, levels, editor_*.cpp, hud, menu
+game/sandbox/assets/      maps/*.json, models/bb/*.obj|.bbmodel, anims/, data/*.csv, cutscenes/
+tools/blockbench/         the project's own Blockbench + build scripts for models
+tests/                    doctest unit tests (test_*.cpp) and scenario tests (scenarios/*.json)
+```
+
+## Conventions
+
+- C++20, clang-format (`.clang-format`), 4-space indent, 120 columns.
+- Names: `PascalCase` types, `camelCase` functions and variables, `trailing_` members,
+  `kConstant`, cvars `prefix_name` (`r_` render, `sb_` sandbox, `ed_` editor).
+- Public headers start with a comment block saying what the module is for and how to use it;
+  each declaration has a `//` comment (Doxygen reads them through a filter, so no `///` churn).
+- Units: metres; Blockbench files are 16 px per metre. +Y up, yaw 0 looks down -Z, angles in
+  radians in code, degrees in data files.
+- No exceptions across the API; loaders return `bool` with an `std::string& error`.
+- No new third-party library without asking the user first.
+- Tests: a unit test for every engine module (`tests/test_<module>.cpp`); a scenario for every
+  gameplay feature (`tests/scenarios/<feature>.json`), driven through the same MCP tools Claude uses.
+
+## Devtools
+
+Every running engine serves MCP on `127.0.0.1:<mcp_port>` (default 7790). See `docs/DEVTOOLS.md`.
+Prefer text tools (`entity_list`, `map_view`, `player_state`, `watch_get`, `ui_text`) to screenshots.
+
+## Major systems (short)
+
+- **Rendering**: everything draws into a low-res target, scaled up nearest-neighbour. 3D meshes,
+  billboard sprites, a 2D UI canvas (`drawRect`/`drawText`/`drawImage`, chunky pixels), and
+  full-resolution overlay meshes for editor gizmos.
+- **Levels**: grid maps (tile painting, `grid_map.h`), outdoor heightfields, blockout blocks, and
+  entities placed from the level JSON. The level JSON is also the editor's document.
+- **Physics**: a static `CollisionWorld` (boxes and convex brushes), swept collide-and-slide with
+  a Quake-style controller.
+- **Animation**: keyframe tracks with easing (`anim.h`), clips sampled onto named bones, rigs loaded
+  from Blockbench `.bbmodel` files (`bbmodel.h`).
+- **Cutscenes**: an engine sequencer runs timed cues; the game supplies the verbs (move actor, say,
+  play clip, camera path) and loads scenes from `assets/cutscenes/*.json`.
+- **Data tables**: CSV files (`assets/data/*.csv`) for weapons, enemies, NPCs, editable in a
+  spreadsheet or in the editor's table window, hot reloaded.

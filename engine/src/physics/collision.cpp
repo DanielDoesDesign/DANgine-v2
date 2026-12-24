@@ -3,6 +3,8 @@
 #include <dangine/heightfield.h>
 
 #include <algorithm>
+#include <cmath>
+#include <glm/geometric.hpp>
 
 namespace dangine {
 
@@ -31,6 +33,66 @@ void CollisionWorld::removeBoxes(int tag) {
     }
     boxes_.resize(kept);
     tags_.resize(kept);
+    kept = 0;
+    for (std::size_t i = 0; i < brushes_.size(); ++i) {
+        if (brushTags_[i] == tag) continue;
+        brushes_[kept] = std::move(brushes_[i]);
+        brushTags_[kept++] = brushTags_[i];
+    }
+    brushes_.resize(kept);
+    brushTags_.resize(kept);
+}
+
+Brush boxBrush(const AABB& box) {
+    Brush b;
+    b.bounds = box;
+    for (int axis = 0; axis < 3; ++axis) {
+        glm::vec3 n(0.0f);
+        n[axis] = 1.0f;
+        b.planes.push_back({n, box.max[axis]});
+        b.planes.push_back({-n, -box.min[axis]});
+    }
+    return b;
+}
+
+Brush brushFromPoints(const std::vector<glm::vec3>& points) {
+    // Brute force over point triples: fine for the handful of corners a brush has.
+    Brush b;
+    if (points.empty()) return b;
+    b.bounds = {points[0], points[0]};
+    for (const glm::vec3& p : points) {
+        b.bounds.min = glm::min(b.bounds.min, p);
+        b.bounds.max = glm::max(b.bounds.max, p);
+    }
+    constexpr float kEps = 1e-4f;
+    const std::size_t n = points.size();
+    for (std::size_t i = 0; i < n; ++i) {
+        for (std::size_t j = i + 1; j < n; ++j) {
+            for (std::size_t k = j + 1; k < n; ++k) {
+                glm::vec3 normal = glm::cross(points[j] - points[i], points[k] - points[i]);
+                const float len = glm::length(normal);
+                if (len < 1e-6f) continue;
+                normal /= len;
+                float dist = glm::dot(normal, points[i]);
+                bool front = false, back = false;
+                for (const glm::vec3& p : points) {
+                    const float s = glm::dot(normal, p) - dist;
+                    front |= s > kEps;
+                    back |= s < -kEps;
+                }
+                if (front && back) continue;
+                if (front) { // every point is in front: flip so they are behind
+                    normal = -normal;
+                    dist = -dist;
+                }
+                const bool dup = std::any_of(b.planes.begin(), b.planes.end(), [&](const Plane& q) {
+                    return glm::dot(q.normal, normal) > 1.0f - 1e-5f && std::abs(q.dist - dist) < kEps;
+                });
+                if (!dup) b.planes.push_back({normal, dist});
+            }
+        }
+    }
+    return b;
 }
 
 bool CollisionWorld::overlaps(const AABB& box) const {
