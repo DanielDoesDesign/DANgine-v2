@@ -21,6 +21,7 @@ add_executable(dangine_tests
     test_data_table.cpp
     test_speech_bubble.cpp
     test_anim.cpp
+    test_sequence.cpp
     test_bbmodel.cpp
 )
 # Game-side pure logic (the sandbox library) is tested too when the sandbox is built.

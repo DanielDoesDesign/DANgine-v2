@@ -25,6 +25,7 @@
 #include "quests.h"
 #include "rigs.h"
 #include "conversation.h"
+#include "cutscene.h"
 #include "sandbox_tools.h"
 #include "editor_tables.h"
 #include "systems.h"
@@ -51,6 +52,7 @@ public:
         showHud_ = cvars().add("sb_hud", "1", "sandbox: draw the HUD and message log");
         fov_ = cvars().add("sb_fov", "75", "sandbox: vertical field of view in degrees");
         invertY_ = cvars().add("sb_invert_y", "0", "sandbox: 1 = mouse up looks down");
+        intro_ = cvars().add("sb_intro", "1", "sandbox: play the intro cutscene on New game");
         haze_ = cvars().add("r_haze", "1", "sandbox: 0 = no height haze or light scattering (distance fog stays)");
         lightBands_ = cvars().add("r_light_bands", "8", "sandbox: light and fog bands (0 = smooth)");
         registerBindings();
@@ -111,6 +113,8 @@ public:
             const Armory* a = ctx_.registry.get<Armory>(ctx_.playerEntity);
             return a ? static_cast<double>(a->owned.size()) : 0.0;
         }, "weapons carried (fists count)");
+        watch("cs_active", [] { return cutsceneActive() ? 1.0 : 0.0; }, "a cutscene is playing");
+        watch("cs_step", [] { return static_cast<double>(cutsceneStep()); }, "the playing cutscene's step (-1: none)");
         watch("sb_speaking", [this] { return static_cast<double>(ctx_.registry.count<Speech>()); }, "entities speaking (bubbles)");
         watch("sb_bubbles", [this] { return static_cast<double>(bubbles_); }, "speech bubbles drawn last frame");
         watch("sb_shop", [this] { return ctx_.openShop ? 1.0 : 0.0; }, "1 while talking to a merchant");
@@ -297,6 +301,14 @@ public:
             }
             return;
         }
+        if (cutsceneActive()) { // the scene has the camera; Space / E / Enter skips it
+            const bool skip = in.pressed(dangine::Key::Space) || in.pressed(dangine::Key::E) || in.pressed(dangine::Key::Return);
+            time_ += dt;
+            cutsceneSystem(ctx_, dt, skip);
+            animatorSystem(ctx_, dt);
+            dialogueSystem(ctx_, dt);
+            return;
+        }
         if (hit(in, Act::Noclip)) player_.setNoclip(!player_.noclip());
         player_.update(dt, in, mouseSensitivity_->asFloat());
         handleActions(in);
@@ -337,12 +349,16 @@ public:
         const LevelView& view = ctx_.view;
         r.clear({view.clearColor, 1.0f});
         r.setLightLevels(std::max(lightBands_->asInt(), 0));
-        drawWorld(r, player_.camera()); // in the editor too: its 3D view is this frame
+        const bool scene = cutsceneActive() && !editor_.active();
+        const dangine::Camera& cam = scene ? cutsceneCamera() : player_.camera();
+        drawWorld(r, cam); // in the editor too: its 3D view is this frame
         if (editor_.active()) thumbs_.update(ctx_, r); // the Place palette (a few per frame, then nothing)
-        if (!menu_.isOpen() && !editor_.active()) drawViewModel(ctx_, r, time_);
-        if (!menu_.isOpen() && !editor_.active()) bubbles_ = drawDialogue(ctx_, r, player_.camera());
+        if (!menu_.isOpen() && !editor_.active() && !scene) drawViewModel(ctx_, r, time_);
+        if (!menu_.isOpen() && !editor_.active()) bubbles_ = drawDialogue(ctx_, r, cam);
         if (menu_.isOpen()) {
             menu_.draw(r, time_);
+        } else if (scene) {
+            drawCutscene(r);
         } else if (editor_.active()) {
             editor_.draw(r);
         } else if (showHud_->asBool()) {
@@ -434,6 +450,10 @@ private:
             dangine::console().exec("level overworld");
             dangine::console().exec("respawn");
             closeMenu();
+            if (intro_->asBool() && !scripted_) {
+                std::string why;
+                if (!playCutscene(ctx_, "intro", player_.camera(), why)) dangine::log::warn("intro: {}", why);
+            }
             break;
         case Menu::Action::Gallery:
             dangine::console().exec("level gallery");
@@ -568,6 +588,21 @@ private:
                          }
                          if (menu_.isOpen()) menu_.close(), started_ = true; // tests and MCP drive the game directly
                          out += enter(a[1], a.size() > 2 ? a[2] : "start") ? "ok\n" : "failed (see log)\n";
+                     });
+        c.addCommand("cutscene", "cutscene <name> | stop: play assets/cutscenes/<name>.json, or end the one playing",
+                     [this](const Console::Args& a, std::string& out) {
+                         if (a.size() < 2) {
+                             out += cutsceneActive() ? std::format("{} (step {})\n", cutsceneName(), cutsceneStep()) : "none\n";
+                             return;
+                         }
+                         if (a[1] == "stop") {
+                             stopCutscene(ctx_);
+                             out += "ok\n";
+                             return;
+                         }
+                         if (menu_.isOpen()) menu_.close(), started_ = true;
+                         std::string why;
+                         out += playCutscene(ctx_, a[1], player_.camera(), why) ? "ok\n" : why + "\n";
                      });
         c.addCommand("spawn", "spawn <prefab> [distance=2]: create a prefab in front of the player",
                      [this](const Console::Args& a, std::string& out) {
@@ -844,6 +879,7 @@ private:
     dangine::CVar* freezeAI_ = nullptr;
     dangine::CVar* invertY_ = nullptr;
     Menu menu_;
+    dangine::CVar* intro_ = nullptr;
     bool started_ = false;         // a game is under way (the menu offers Continue)
     bool scripted_ = false;        // a test script runs the show: no title menu, no settings file
     bool settingsTouched_ = false; // save on leaving the settings screen

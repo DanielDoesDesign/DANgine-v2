@@ -1,0 +1,23 @@
+{
+  "name": "cutscenes: the intro plays (camera, walking actor, the elder speaks), Space skips to its end, a missing scene does not start",
+  "steps": [
+    {"exec": "level overworld"},
+    {"exec": "respawn"},
+    {"exec": "cutscene no_such_scene"},
+    {"expect": "cs_active", "eq": 0},
+    {"exec": "cutscene intro"},
+    {"expect": "cs_active", "eq": 1},
+    {"note": "the hero walks up and the elder speaks (step 6)"},
+    {"until": {"watch": "sb_speaking", "eq": 1}, "max": 1200},
+    {"expect": "cs_step", "eq": 6},
+    {"expect": "cs_active", "eq": 1},
+    {"tool": "input_inject", "args": {"keys": ["Space"], "frames": 1}},
+    {"step": 2},
+    {"expect": "cs_active", "eq": 0},
+    {"expect": "cs_step", "eq": -1},
+    {"expect": "sb_speaking", "eq": 0},
+    {"note": "the game runs again after the scene"},
+    {"step": 5},
+    {"expect": "cs_active", "eq": 0}
+  ]
+}

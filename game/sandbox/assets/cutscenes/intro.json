@@ -1,0 +1,21 @@
+{
+  "about": "The game intro: a traveller walks up the valley to the elder, who sends them on. Played on New game (cvar sb_intro 0 turns it off); console: cutscene intro.",
+  "steps": [
+    {"fade": {"to": 1, "time": 0}, "letterbox": true},
+    {"spawn": {"id": "hero", "model": "assets/models/bb/actor.bbmodel", "at": [46, 90], "yaw": 0, "clip": "idle"},
+     "camera": {"pos": [58, 13, 124], "look": [40, -1, 104], "time": 0}},
+    {"fade": {"to": 0, "time": 2}, "title": {"text": "DANGINE", "sub": "the valley of Vaelmoor", "time": 4}},
+    {"camera": {"pos": [50, 4, 112], "look": [44, -1, 96], "time": 4}},
+    {"move": {"id": "hero", "to": [39, 107], "time": 5, "clip": "walk", "then": "idle"},
+     "camera": {"pos": [45, 1.2, 101], "look": [38, -0.6, 109], "time": 5}},
+    {"turn": {"id": "hero", "yaw": 0, "time": 0.4}},
+    {"say": {"id": "elder", "text": ["So the road brought you here at last.", "The barrows stir again. Monsters walk the valley."]},
+     "camera": {"pos": [42.6, 0.6, 105.6], "look": [36.4, 0.1, 111.6], "time": 1.5}},
+    {"anim": {"id": "hero", "clip": "nod", "wait": true}},
+    {"say": {"id": "elder", "text": ["Find me when you are ready. Take a weapon from the stalls first."]}},
+    {"anim": {"id": "hero", "clip": "wave", "wait": true}},
+    {"fade": {"to": 1, "time": 1}},
+    {"remove": "hero", "flag": "seen:intro"},
+    {"fade": {"to": 0, "time": 1}, "letterbox": false}
+  ]
+}

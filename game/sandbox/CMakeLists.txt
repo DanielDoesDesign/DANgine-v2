@@ -11,6 +11,7 @@ add_library(sandbox_game STATIC
     src/blocks.cpp
     src/cad_geometry.cpp
     src/conversation.cpp
+    src/cutscene.cpp
     src/dialogue.cpp
     src/dungeons.cpp
     src/entity_props.cpp
