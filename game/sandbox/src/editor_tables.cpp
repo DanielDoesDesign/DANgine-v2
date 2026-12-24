@@ -12,6 +12,7 @@
 #include "game_data.h"
 
 #include <dangine/console.h>
+#include <dangine/bbmodel.h>
 #include <dangine/data_table.h>
 #include <dangine/devtools.h>
 
@@ -431,11 +432,39 @@ const char* kindName(Kind k) {
     }
 }
 
+// Clip names of the weapon attack library (loaded once; the weapons table's attack columns pick
+// from it). Empty if the file does not load.
+const std::vector<std::string>& attackClipNames() {
+    static std::vector<std::string> names = [] {
+        std::vector<std::string> out;
+        dangine::ClipLibrary lib;
+        std::string error;
+        if (dangine::loadBbmodelClips("assets/anims/weapon_attacks.bbmodel", lib, error)) {
+            for (const dangine::Clip& c : lib.clips) out.push_back(c.name);
+            std::sort(out.begin(), out.end());
+        }
+        return out;
+    }();
+    return names;
+}
+
 // One cell's editor. Returns nothing: edits go straight to the table.
 void cellUi(Sheet& s, dangine::DataTable& t, int row, int c) {
     const Column& col = s.columns[static_cast<std::size_t>(c)];
     const std::string& text = t.cell(row, c);
     ImGui::SetNextItemWidth(-FLT_MIN);
+    // Weapons: "attack" / "attack2" choose a clip of the attack library (the held weapon plays it).
+    if (s.name == "weapons" && (t.columnName(c) == "attack" || t.columnName(c) == "attack2") &&
+        !attackClipNames().empty()) {
+        if (ImGui::BeginCombo("##v", text.empty() ? "(none)" : text.c_str())) {
+            if (ImGui::Selectable("(none)", text.empty())) setCell(s, row, c, "");
+            for (const std::string& n : attackClipNames()) {
+                if (ImGui::Selectable(n.c_str(), n == text)) setCell(s, row, c, n);
+            }
+            ImGui::EndCombo();
+        }
+        return;
+    }
     switch (col.kind) {
     case Kind::Bool: {
         const std::string l = lower(text);
