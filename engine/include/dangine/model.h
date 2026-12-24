@@ -10,6 +10,7 @@
 
 namespace dangine {
 
+// One material's mesh and its texture path.
 struct ModelPart {
     MeshData mesh;
     std::string texture; // path from the material's map_Kd, relative to the executable; may be empty
@@ -21,6 +22,8 @@ struct ObjObject {
     glm::vec3 boundsMin{1e30f}, boundsMax{-1e30f};
 };
 
+// A loaded model: parts per material, per-object bounds, overall bounds. Upload the parts with
+// Renderer::createMesh.
 struct ObjModel {
     std::vector<ModelPart> parts;
     std::vector<ObjObject> objects; // in file order; faces before any `o` go to an unnamed one

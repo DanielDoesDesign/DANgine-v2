@@ -10,6 +10,7 @@
 #include <string_view>
 #include <vector>
 
+// The thumbnail cache. Create one in the editor; call update every frame until ready().
 class Thumbnails {
 public:
     explicit Thumbnails(int size = 64);
@@ -23,8 +24,11 @@ public:
     std::uintptr_t texture(std::string_view prefab) const;
     // Drops every thumbnail so they build again (after assets change).
     void reset(dangine::Renderer& r);
+    // The renderer texture (not the ImGui id), 0 if not built.
     dangine::TextureHandle handle(std::string_view prefab) const;
+    // Side length in pixels.
     int size() const { return size_; }
+    // True when every prefab has one.
     bool ready() const { return built_ == prefabNames_.size(); }
     // Writes every thumbnail into one PNG grid in prefabNames() order (row-major). Needs them ready.
     bool saveContactSheet(dangine::Renderer& r, const std::string& path, int columns = 8) const;

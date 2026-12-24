@@ -9,11 +9,14 @@
 
 namespace dangine {
 
+// Command registry plus the executor. The in-game view is engine/src/ui/console_view.cpp.
 class Console {
 public:
+    // Tokens after the command name; the command appends its reply to `out`.
     using Args = std::vector<std::string>;
     using Command = std::function<void(const Args& args, std::string& out)>;
 
+    // Registers `name` (help is shown by `help` and in the generated command doc).
     void addCommand(std::string_view name, std::string_view help, Command fn);
 
     // Executes one or more ';'-separated commands. Unknown names fall back to cvars:
@@ -33,6 +36,7 @@ private:
     std::map<std::string, Entry, std::less<>> commands_;
 };
 
+// The global console.
 Console& console(); // global console
 
 } // namespace dangine

@@ -6,17 +6,22 @@
 #include <string>
 #include <vector>
 
+// Every rebindable action.
 enum class Act { Forward, Back, Left, Right, Jump, Down, Run, Attack, AttackAlt, Use, Potion, Noclip, Edit, Nudge, GizmoMode, Fly };
 
+// One action's cvar, menu label and default key.
 struct BindingDef {
     Act act;
     const char* cvar;
     const char* label;
     const char* key; // default
 };
+// All bindings, in Settings > Controls order.
 const std::vector<BindingDef>& bindingDefs();
 
 void registerBindings(); // the bind_* cvars (once, at start-up)
+// The key an action is bound to now (parsed from its cvar).
 dangine::Key boundKey(Act act);
+// True while the action's key is down.
 bool held(const dangine::Input& in, Act act);
 bool hit(const dangine::Input& in, Act act); // went down this frame

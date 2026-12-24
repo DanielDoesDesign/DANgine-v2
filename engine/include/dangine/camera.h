@@ -10,6 +10,7 @@
 
 namespace dangine {
 
+// Where and how the renderer looks: set it each frame with Renderer::setCamera.
 struct Camera {
     glm::vec3 position{0.0f};
     float yaw = 0.0f;   // + turns left (counter-clockwise seen from above)
@@ -20,11 +21,14 @@ struct Camera {
     bool ortho = false;
     float orthoHeight = 20.0f;
 
+    // Unit view direction.
     glm::vec3 forward() const {
         return {-std::sin(yaw) * std::cos(pitch), std::sin(pitch), -std::cos(yaw) * std::cos(pitch)};
     }
+    // Unit vector to the camera's right (horizontal).
     glm::vec3 right() const { return {std::cos(yaw), 0.0f, -std::sin(yaw)}; }
     glm::vec3 up() const { return glm::cross(right(), forward()); } // stays valid looking straight up/down
+    // World-to-camera matrix.
     glm::mat4 view() const;
 };
 

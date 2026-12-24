@@ -8,6 +8,7 @@
 
 namespace dangine {
 
+// Keys and mouse buttons by USB HID usage code (the letters, digits, F-keys and arrows used here).
 enum class Key : std::uint16_t {
     A = 4, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S, T, U, V, W, X, Y, Z,
     Num1 = 30, Num2, Num3, Num4, Num5, Num6, Num7, Num8, Num9, Num0,
@@ -21,6 +22,7 @@ enum class Key : std::uint16_t {
     MouseLeft = 500, MouseRight = 501, MouseMiddle = 502,
 };
 
+// Per-frame input state. Read it in onUpdate; get the instance with input().
 class Input {
 public:
     virtual ~Input() = default;
@@ -28,6 +30,7 @@ public:
     virtual bool pressed(Key key) const = 0; // went down this frame
     virtual glm::vec2 mouseDelta() const = 0; // pixels moved this frame (while captured)
     virtual float mouseWheel() const = 0;     // wheel notches this frame (+ = away from the user)
+    // Captured: the cursor is hidden and held, mouseDelta turns the camera.
     virtual bool mouseCaptured() const = 0;
     virtual void setMouseCaptured(bool captured) = 0;
     // The free (uncaptured) cursor for menus, in the 2D overlay's UI pixels; (-1, -1) when it is
@@ -46,6 +49,7 @@ public:
 std::string keyName(Key key);
 std::optional<Key> keyFromName(const std::string& name);
 
+// The engine's input state.
 Input& input(); // engine-owned, valid while dangine::run() is running
 
 } // namespace dangine

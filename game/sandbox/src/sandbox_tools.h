@@ -1,4 +1,5 @@
 #pragma once
+// The sandbox's MCP tools: the game-specific half of the devtools (see docs/DEVTOOLS.md).
 #include "game_context.h"
 #include "player.h"
 
