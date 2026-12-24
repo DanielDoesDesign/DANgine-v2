@@ -23,3 +23,9 @@
 // once the geometry and lighting exist, the editor after each edit. clearLevel frees them with
 // the other statics.
 void rebuildBlocks(GameContext& ctx, const nlohmann::json& blocks);
+
+// The first of `blocks` that the ray origin + t * dir (dir unit length, t <= maxDist) meets, by its
+// exact solid (a ramp by its slope, a turned box by its turned faces): its index, with `hit` set;
+// -1 when none. Blocks the origin is inside are skipped.
+int raycastBlocks(const nlohmann::json& blocks, const glm::vec3& origin, const glm::vec3& dir, float maxDist,
+                  dangine::RayHit& hit);

@@ -37,6 +37,13 @@ glm::mat4 modelMatrix(const Transform& t) {
 }
 
 float horizontal(const glm::vec3& a, const glm::vec3& b) { return std::hypot(a.x - b.x, a.z - b.z); }
+
+// A solid (a box, a block or ramp, a hill) between the two points?
+bool blocksSight(const dangine::CollisionWorld& world, const glm::vec3& from, const glm::vec3& to) {
+    const float len = glm::length(to - from);
+    dangine::RayHit hit;
+    return len > 1e-4f && world.raycast(from, (to - from) / len, len, hit);
+}
 } // namespace
 
 const char* brainStateName(Brain::State s) {
@@ -126,9 +133,9 @@ void brainSystem(GameContext& ctx, float dt) {
         // Senses: can it see the player?
         const float dist = target ? horizontal(pos, target->position) : 1e9f;
         const bool leashed = horizontal(pos, brain.home) > brain.leash * 1.6f; // too far from home: go back
+        const glm::vec3 eye = pos + glm::vec3(0, 0.4f, 0), seen = target ? target->position + glm::vec3(0, 1.0f, 0) : eye;
         const bool sees = target && !ctx.player->noclip() && !leashed && dist < brain.sightRange &&
-                          dangine::gridLineOfSight(*ctx.map, pos + glm::vec3(0, 0.4f, 0),
-                                                   target->position + glm::vec3(0, 1.0f, 0));
+                          dangine::gridLineOfSight(*ctx.map, eye, seen) && !blocksSight(*ctx.collision, eye, seen);
         const Attacker* attacker = reg.get<Attacker>(e);
         const float reach = attacker ? attacker->range * 0.85f : brain.attackRange;
 

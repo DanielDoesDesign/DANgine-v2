@@ -105,6 +105,8 @@ void Player::update(float dt, dangine::Input& in, float mouseSensitivity) {
     pin.jump = held(in, Act::Jump) || jumpRequested_;
     jumpRequested_ = false;
     body_.update(*world_, pin, dt, settings_);
+    airTime_ = body_.onGround ? 0.0f : airTime_ + dt;
+    airMax_ = std::max(airMax_, airTime_);
     syncCamera();
     if (tracking_) lookAt(track_);
 }
@@ -349,6 +351,7 @@ void Player::teleport(const glm::vec3& feet) {
     body_.position = feet;
     body_.velocity = glm::vec3(0.0f);
     body_.onGround = false;
+    airTime_ = airMax_ = 0.0f;
     stop(GoalStatus::Cancelled);
     syncCamera();
 }
@@ -373,6 +376,7 @@ void Player::registerWatches() {
     watch("pl_vz", [this] { return body_.velocity.z; }, "velocity z");
     watch("pl_speed", [this] { return std::hypot(body_.velocity.x, body_.velocity.z); }, "horizontal speed");
     watch("pl_ground", [this] { return body_.onGround ? 1.0 : 0.0; }, "1 when standing on ground");
+    watch("pl_air_max", [this] { return airMax_; }, "longest time off the ground since the last teleport, seconds");
     watch("pl_yaw", [this] { return glm::degrees(camera_.yaw); }, "view yaw, degrees (0 = -Z/north, 90 = -X/west)");
     watch("pl_pitch", [this] { return glm::degrees(camera_.pitch); }, "view pitch, degrees");
     watch("pl_flying", [this] { return fly_.active || orbit_.active || glide_.active ? 1.0 : 0.0; },
