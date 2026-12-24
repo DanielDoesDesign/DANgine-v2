@@ -1031,6 +1031,9 @@ void Editor::studioUi() {
         area_ = {min.x * fb.x, min.y * fb.y, std::max(size.x, 1.0f) * fb.x, std::max(size.y, 1.0f) * fb.y}; // shapes the frame
         if (frameTexture_ && size.x > 1.0f && size.y > 1.0f) {
             ImGui::Image(static_cast<ImTextureID>(frameTexture_), size, ImVec2(0, 1), ImVec2(1, 0));
+            // Overlay meshes (gizmos), rendered at window resolution over the same rectangle.
+            if (const std::uintptr_t ov = renderer_ ? renderer_->overlayTexture() : 0)
+                ImGui::GetWindowDrawList()->AddImage(static_cast<ImTextureID>(ov), min, ImVec2(min.x + size.x, min.y + size.y), ImVec2(0, 1), ImVec2(1, 0));
             view3D(min, size, ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem), ImGui::GetWindowDrawList());
             if (focus3D_) ImGui::GetWindowDrawList()->AddRect(min, ImVec2(min.x + size.x, min.y + size.y), IM_COL32(90, 160, 255, 200), 0.0f, 0, 2.0f);
         }

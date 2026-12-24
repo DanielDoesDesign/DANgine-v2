@@ -157,6 +157,23 @@ public:
     virtual void drawMesh(MeshHandle mesh, TextureHandle texture, const glm::mat4& model,
                           const glm::vec4& tint = glm::vec4(1.0f)) = 0;
 
+    // Overlay meshes (editor gizmos: arrows, rings, handles, translucent boxes): drawn after the
+    // frame at the window's full resolution over the frame's area, so they stay crisp however
+    // low-res the frame is. Each uses the camera current when queued (setCamera) with the frame's
+    // aspect and the current viewport's place in the frame, so it lines up with the world. Depth
+    // tested only among themselves (always on top of the world); colour x vertex colour x (ambient
+    // + a light fixed to the viewer); alpha-blended: opaque ones (color.a >= 1) first, then
+    // translucent ones far to near without writing depth. Queue during onRender; cleared each
+    // frame. Ignored between beginOffscreen and endOffscreen. Not counted in lastFrameStats.
+    virtual void drawOverlayMesh(MeshHandle /*mesh*/, const glm::mat4& /*model*/, const glm::vec4& /*color*/) {}
+    // When the app shows the frame itself (App::showsFrame: an ImGui window with frameTexture),
+    // the overlay is rendered into this texture instead of over the blit: sized to the scene area
+    // in window pixels, transparent where empty (straight alpha, fine for ImGui's blending), rows
+    // bottom-up like frameTexture (ImGui uv0 (0, 1), uv1 (1, 0)); draw it over the frame image.
+    // Non-zero only once an overlay mesh has been queued this frame (call it after onRender);
+    // the id stays the same across resizes.
+    virtual std::uintptr_t overlayTexture() const { return 0; }
+
     // Billboard sprite (Doom-style): an upright quad standing on `position` (bottom centre),
     // turned about the vertical axis to face the camera. Uses the texture's alpha as a cut-out
     // and gets the same fog and light bands as the world. `uvRect` = (u0, v0, u1, v1) selects

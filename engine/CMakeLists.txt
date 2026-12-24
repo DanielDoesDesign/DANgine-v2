@@ -66,6 +66,9 @@ set(DANGINE_SHADERS
     ui.vert
     ui.frag
     sky.frag
+    overlay.vert
+    overlay.frag
+    overlay_composite.frag
 )
 set(shader_outputs "")
 foreach(name IN LISTS DANGINE_SHADERS)

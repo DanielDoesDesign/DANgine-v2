@@ -157,7 +157,10 @@ public:
         worldProgram_ = loadProgram("world.vert", "world.frag");
         uiProgram_ = loadProgram("ui.vert", "ui.frag");
         skyProgram_ = loadProgram("fullscreen.vert", "sky.frag");
-        if (!testProgram_ || !blitProgram_ || !worldProgram_ || !uiProgram_ || !skyProgram_) {
+        overlayProgram_ = loadProgram("overlay.vert", "overlay.frag");
+        compositeProgram_ = loadProgram("fullscreen.vert", "overlay_composite.frag");
+        if (!testProgram_ || !blitProgram_ || !worldProgram_ || !uiProgram_ || !skyProgram_ || !overlayProgram_ ||
+            !compositeProgram_) {
             return false;
         }
 
@@ -194,6 +197,24 @@ public:
         glEnableVertexArrayAttrib(uiVao_, 2);
         glVertexArrayAttribFormat(uiVao_, 2, 2, GL_FLOAT, GL_FALSE, offsetof(UIVertex, u));
         glVertexArrayAttribBinding(uiVao_, 2, 0);
+
+        // Overlay: created now so overlayTexture's id is known before the first endFrame.
+        glCreateFramebuffers(1, &ovFbo_);
+        glCreateFramebuffers(1, &ovResolveFbo_);
+        glCreateFramebuffers(1, &ovOutFbo_);
+        glCreateRenderbuffers(1, &ovColorRb_);
+        glCreateRenderbuffers(1, &ovDepthRb_);
+        for (GLuint* t : {&ovResolveTex_, &ovOutTex_}) {
+            glCreateTextures(GL_TEXTURE_2D, 1, t);
+            glTextureParameteri(*t, GL_TEXTURE_MAX_LEVEL, 0);
+            glTextureParameteri(*t, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            glTextureParameteri(*t, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            glTextureParameteri(*t, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTextureParameteri(*t, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        }
+        GLint maxSamples = 0;
+        glGetIntegerv(GL_MAX_SAMPLES, &maxSamples);
+        ovSamples_ = std::clamp(maxSamples, 0, 4);
         return true;
     }
 
@@ -204,13 +225,17 @@ public:
         destroyTarget();
         glDeleteFramebuffers(1, &offFbo_);
         glDeleteRenderbuffers(1, &offDepth_);
+        for (GLuint f : {ovFbo_, ovResolveFbo_, ovOutFbo_}) glDeleteFramebuffers(1, &f);
+        for (GLuint r : {ovColorRb_, ovDepthRb_}) glDeleteRenderbuffers(1, &r);
+        for (GLuint t : {ovResolveTex_, ovOutTex_}) glDeleteTextures(1, &t);
         meshes_.forEach([](GLMesh& m) { deleteMesh(m); });
         meshes_.clear();
         textures_.forEach([](GLuint& t) { glDeleteTextures(1, &t); });
         textures_.clear();
         for (GLuint b : {paramsUbo_, worldVsUbo_, worldFsUbo_, volumeUbo_, uiUbo_, uiVbo_, spriteVbo_, skyUbo_}) glDeleteBuffers(1, &b);
         for (GLuint v : {emptyVao_, uiVao_, spriteVao_}) glDeleteVertexArrays(1, &v);
-        for (GLuint p : {testProgram_, blitProgram_, worldProgram_, uiProgram_, skyProgram_}) glDeleteProgram(p);
+        for (GLuint p : {testProgram_, blitProgram_, worldProgram_, uiProgram_, skyProgram_, overlayProgram_, compositeProgram_})
+            glDeleteProgram(p);
         SDL_GL_DestroyContext(context_);
         context_ = nullptr;
     }
@@ -492,6 +517,22 @@ public:
         stats_.triangles += static_cast<std::uint32_t>(mesh->indexCount / 3);
     }
 
+    void drawOverlayMesh(MeshHandle mesh, const glm::mat4& model, const glm::vec4& color) override {
+        if (offscreen_.texture || !meshes_.get(mesh)) return; // offscreen: ignored (documented)
+        OverlayItem it;
+        it.mesh = mesh;
+        it.model = model;
+        it.color = color;
+        it.viewProj = cameraProjection(camera_, viewAspect()) * camera_.view(); // as the world is drawn
+        // The light sits over the viewer's left shoulder, so handles look alike from every side.
+        it.light = glm::normalize(-0.35f * camera_.right() + 0.8f * camera_.up() - 0.5f * camera_.forward());
+        const float fw = static_cast<float>(drawW_), fh = static_cast<float>(drawH_);
+        it.rect = {vp_.x / fw, (drawH_ - vp_.y - vp_.height) / fh, vp_.width / fw, vp_.height / fh}; // GL, bottom-up
+        it.depth = glm::dot(glm::vec3(model[3]) - camera_.position, camera_.forward());
+        overlay_.push_back(it);
+    }
+    std::uintptr_t overlayTexture() const override { return overlay_.empty() ? 0 : ovOutTex_; }
+
     void drawSprite(TextureHandle texture, const glm::vec3& position, glm::vec2 size, const glm::vec4& uvRect,
                     const glm::vec4& tint) override {
         sprites_.push_back({texture, position, size, uvRect, tint});
@@ -524,13 +565,34 @@ public:
         glClear(GL_COLOR_BUFFER_BIT);
 
         const Viewport vp = computeLetterbox(width_, height_, area.width, area.height, integerScale);
+        // Overlay meshes: over the blit, at its size, or (the app shows the frame) into
+        // overlayTexture at the scene area's size.
+        const bool overlay = !overlay_.empty() && (blit ? vp.width > 0 && vp.height > 0 : area.width > 0 && area.height > 0);
+        if (overlay) {
+            renderOverlay(blit ? vp.width : area.width, blit ? vp.height : area.height);
+            glDisable(GL_DEPTH_TEST);
+            glDisable(GL_CULL_FACE);
+            if (!blit) { // straight alpha for ImGui
+                glBindFramebuffer(GL_FRAMEBUFFER, ovOutFbo_);
+                glViewport(0, 0, ovW_, ovH_);
+                compositeOverlay(true);
+            }
+        }
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
         if (blit) {
             glViewport(area.x + vp.x, area.y + vp.y, vp.width, vp.height);
             glUseProgram(blitProgram_);
             glBindTextureUnit(0, colorTex_);
             glBindVertexArray(emptyVao_);
             glDrawArrays(GL_TRIANGLES, 0, 3);
+            if (overlay) {
+                glEnable(GL_BLEND);
+                glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA); // premultiplied
+                compositeOverlay(false);
+                glDisable(GL_BLEND);
+            }
         }
+        overlay_.clear();
 
         glViewport(0, 0, ww, wh);
         if (imgui) {
@@ -671,6 +733,88 @@ private:
         }
     }
 
+    // Overlay meshes into ovResolveTex_ (premultiplied alpha, w x h), through a multisampled
+    // colour + depth target of their own.
+    void renderOverlay(int w, int h) {
+        ensureOverlayTarget(w, h);
+        glBindFramebuffer(GL_FRAMEBUFFER, ovFbo_);
+        glDisable(GL_SCISSOR_TEST);
+        glDepthMask(GL_TRUE);
+        const float clearColor[4] = {0.0f, 0.0f, 0.0f, 0.0f}, depth = 1.0f;
+        glClearNamedFramebufferfv(ovFbo_, GL_COLOR, 0, clearColor);
+        glClearNamedFramebufferfv(ovFbo_, GL_DEPTH, 0, &depth);
+        // Opaque first (writing depth), then translucent far to near (testing, not writing).
+        std::stable_sort(overlay_.begin(), overlay_.end(), [](const OverlayItem& a, const OverlayItem& b) {
+            const bool ta = a.color.a < 1.0f, tb = b.color.a < 1.0f;
+            if (ta != tb) return tb;
+            return ta && a.depth > b.depth;
+        });
+        glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+        glEnable(GL_DEPTH_TEST);
+        glDepthFunc(GL_LESS);
+        glEnable(GL_CULL_FACE);
+        glCullFace(GL_BACK);
+        glEnable(GL_BLEND); // accumulates premultiplied colour over the transparent clear
+        glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+        glUseProgram(overlayProgram_);
+        glm::vec4 lastRect(-1.0f);
+        for (const OverlayItem& it : overlay_) {
+            const GLMesh* mesh = meshes_.get(it.mesh);
+            if (!mesh) continue; // destroyed since it was queued
+            if (it.rect != lastRect) {
+                lastRect = it.rect;
+                const int x0 = static_cast<int>(std::lround(it.rect.x * w)), y0 = static_cast<int>(std::lround(it.rect.y * h));
+                const int x1 = static_cast<int>(std::lround((it.rect.x + it.rect.z) * w));
+                const int y1 = static_cast<int>(std::lround((it.rect.y + it.rect.w) * h));
+                glViewport(x0, y0, std::max(x1 - x0, 1), std::max(y1 - y0, 1));
+            }
+            glDepthMask(it.color.a >= 1.0f ? GL_TRUE : GL_FALSE);
+            glProgramUniformMatrix4fv(overlayProgram_, 0, 1, GL_FALSE, &it.model[0][0]);
+            glProgramUniformMatrix4fv(overlayProgram_, 1, 1, GL_FALSE, &it.viewProj[0][0]);
+            glProgramUniform4f(overlayProgram_, 2, it.color.r, it.color.g, it.color.b, it.color.a);
+            glProgramUniform3f(overlayProgram_, 3, it.light.x, it.light.y, it.light.z);
+            glBindVertexArray(mesh->vao);
+            glDrawElements(GL_TRIANGLES, mesh->indexCount, GL_UNSIGNED_INT, nullptr);
+        }
+        glDepthMask(GL_TRUE);
+        glDisable(GL_BLEND);
+        glBlitNamedFramebuffer(ovFbo_, ovResolveFbo_, 0, 0, w, h, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    }
+
+    // Draws ovResolveTex_ over the bound framebuffer's viewport (same size): premultiplied, or
+    // (straight) with the alpha divided back out.
+    void compositeOverlay(bool straight) {
+        glUseProgram(compositeProgram_);
+        glProgramUniform1i(compositeProgram_, 0, straight ? 1 : 0);
+        glBindTextureUnit(0, ovResolveTex_);
+        glBindVertexArray(emptyVao_);
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+    }
+
+    // Sizes the overlay targets. Textures get mutable storage so ovOutTex_ keeps its id (ImGui
+    // may hold it from this frame) when the area is resized.
+    void ensureOverlayTarget(int w, int h) {
+        w = std::clamp(w, 1, 8192), h = std::clamp(h, 1, 8192);
+        if (w == ovW_ && h == ovH_) return;
+        ovW_ = w, ovH_ = h;
+        for (GLuint t : {ovResolveTex_, ovOutTex_}) {
+            glBindTexture(GL_TEXTURE_2D, t);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        }
+        glBindTexture(GL_TEXTURE_2D, 0);
+        glNamedFramebufferTexture(ovResolveFbo_, GL_COLOR_ATTACHMENT0, ovResolveTex_, 0);
+        glNamedFramebufferTexture(ovOutFbo_, GL_COLOR_ATTACHMENT0, ovOutTex_, 0);
+        for (;;) { // 4x MSAA for smooth edges; plain if the driver refuses it
+            glNamedRenderbufferStorageMultisample(ovColorRb_, ovSamples_, GL_RGBA8, w, h);
+            glNamedRenderbufferStorageMultisample(ovDepthRb_, ovSamples_, GL_DEPTH_COMPONENT32F, w, h);
+            glNamedFramebufferRenderbuffer(ovFbo_, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, ovColorRb_);
+            glNamedFramebufferRenderbuffer(ovFbo_, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, ovDepthRb_);
+            if (glCheckNamedFramebufferStatus(ovFbo_, GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE || ovSamples_ == 0) break;
+            log::warn("GL: overlay target incomplete with {}x MSAA; without", ovSamples_);
+            ovSamples_ = 0;
+        }
+    }
+
     void flushUI() {
         glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
         lastText_ = ui_.texts();
@@ -744,6 +888,18 @@ private:
     GLuint testProgram_ = 0, blitProgram_ = 0, worldProgram_ = 0, uiProgram_ = 0, emptyVao_ = 0;
     GLuint uiUbo_ = 0, uiVbo_ = 0, uiVao_ = 0, spriteVbo_ = 0, spriteVao_ = 0, skyProgram_ = 0, skyUbo_ = 0;
     std::vector<SpriteItem> sprites_;
+    struct OverlayItem { // drawOverlayMesh, queued for endFrame
+        MeshHandle mesh = 0;
+        glm::mat4 model{1.0f}, viewProj{1.0f};
+        glm::vec4 color{1.0f};
+        glm::vec4 rect{0.0f, 0.0f, 1.0f, 1.0f}; // the viewport's place in the frame, 0..1, GL (bottom-up)
+        glm::vec3 light{0.0f, 1.0f, 0.0f};      // world space, toward the light
+        float depth = 0.0f;                     // along the view axis, for sorting translucent ones
+    };
+    std::vector<OverlayItem> overlay_;
+    GLuint overlayProgram_ = 0, compositeProgram_ = 0;
+    GLuint ovFbo_ = 0, ovColorRb_ = 0, ovDepthRb_ = 0, ovResolveFbo_ = 0, ovResolveTex_ = 0, ovOutFbo_ = 0, ovOutTex_ = 0;
+    int ovW_ = 0, ovH_ = 0, ovSamples_ = 4;
     std::vector<Vertex> spriteVerts_;
     std::vector<SpriteRange> spriteRanges_;
     UIBatch ui_;
