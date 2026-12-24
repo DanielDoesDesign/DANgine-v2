@@ -167,12 +167,22 @@ std::vector<mcp::ToolDef> engineToolDefinitions() {
          "Call this when you are done driving the engine.",
          schema()},
         {"input_inject",
-         "Hold keys and/or move the mouse as if the player did, starting this frame. Keys use SDL names "
-         "(\"W\", \"A\", \"Space\", \"Left Shift\", \"Up\"). Combine with engine_step for exact timing.",
+         "Hold keys and/or move the mouse as if the player did, from the next game update. Keys use SDL "
+         "names (\"W\", \"A\", \"Space\", \"Left Shift\", \"Up\"). The free cursor (menus, editor): "
+         "`pointer` [x, y] in UI pixels overrides the real cursor and `buttons` (\"left\", \"right\", "
+         "\"middle\") replaces the held set, both for `frames` updates; [] releases. A left press not already "
+         "held is a click. `wheel` adds notches (+ = away) to the next update. Drag: {pointer A, buttons "
+         "[left], frames big} -> {pointer B, buttons [left]} -> {pointer B, buttons []}. Works hidden and "
+         "paused; combine with engine_step for exact timing.",
          schema({{"keys", {{"type", "array"}, {"items", {{"type", "string"}}}}},
-                 {"frames", {{"type", "integer"}, {"description", "how many frames to hold (default 30)"}}},
+                 {"frames", {{"type", "integer"}, {"description", "how many game updates to hold (default 30)"}}},
                  {"mouse", {{"type", "array"}, {"items", {{"type", "number"}}},
-                            {"description", "[dx, dy] pixels, applied this frame"}}}})},
+                            {"description", "[dx, dy] pixels of mouse-look, applied to the next update"}}},
+                 {"pointer", {{"type", "array"}, {"items", {{"type", "number"}}},
+                              {"description", "[x, y] free cursor in UI pixels (origin top-left)"}}},
+                 {"buttons", {{"type", "array"}, {"items", {{"type", "string"}}},
+                              {"description", "pointer buttons held: left, right, middle ([] = release)"}}},
+                 {"wheel", {{"type", "number"}, {"description", "wheel notches for the next update"}}}})},
         {"capture_frame",
          "Capture the low-res game frame as a PNG (nearest-upscaled), returned inline and saved to disk.",
          schema({{"scale", {{"type", "integer"}, {"description", "integer upscale 1-8 (default 2)"}}},
@@ -365,13 +375,35 @@ json runEngineTool(EngineState& e, const std::string& name, const json& args) {
         if (args.contains("mouse") && args["mouse"].size() == 2) {
             mouse = {args["mouse"][0].get<float>(), args["mouse"][1].get<float>()};
         }
+        std::optional<glm::vec2> pointer;
+        if (args.contains("pointer")) {
+            if (!args["pointer"].is_array() || args["pointer"].size() != 2)
+                return Protocol::textResult("pointer must be [x, y]", true);
+            pointer = glm::vec2(args["pointer"][0].get<float>(), args["pointer"][1].get<float>());
+        }
+        std::optional<unsigned> buttons;
+        if (args.contains("buttons")) {
+            buttons = 0u;
+            for (const auto& b : args["buttons"]) {
+                const std::string n = b.get<std::string>();
+                if (n == "left") *buttons |= 1u;
+                else if (n == "right") *buttons |= 2u;
+                else if (n == "middle") *buttons |= 4u;
+                else return Protocol::textResult("unknown button: " + n + " (left, right, middle)", true);
+            }
+        }
         std::vector<std::string> unknown = inputImpl().inject(keys, frames, mouse);
         if (!unknown.empty()) {
             std::string list;
             for (const auto& k : unknown) list += (list.empty() ? "" : ", ") + k;
             return Protocol::textResult("unknown key name(s): " + list, true);
         }
-        return Protocol::textResult(std::format("holding {} key(s) for the next {} game update(s)", keys.size(), frames));
+        inputImpl().injectPointer(pointer, buttons, args.value("wheel", 0.0f), frames);
+        std::string text = std::format("holding {} key(s) for the next {} game update(s)", keys.size(), frames);
+        if (pointer) text += std::format("; pointer ({:.1f}, {:.1f})", pointer->x, pointer->y);
+        if (buttons) text += std::format("; buttons {}{}{}", *buttons & 1u ? "L" : "-", *buttons & 2u ? "R" : "-",
+                                         *buttons & 4u ? "M" : "-");
+        return Protocol::textResult(text);
     }
     if (name == "capture_frame") {
         return captureFrame(e, args);

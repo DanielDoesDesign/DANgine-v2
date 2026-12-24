@@ -11,12 +11,25 @@ F2 takes control back.
 | `engine_status`, `engine_log` | fps, frame times, draw stats, control state; recent log lines |
 | `console_exec`, `cvar_get`, `cvar_set` | console commands and settings |
 | `engine_pause`, `engine_step` | freeze the game; advance exact fixed 1/60 s updates |
-| `input_inject` | hold keys (SDL names: `W`, `Space`, `Left Shift`) / mouse delta for N game updates |
+| `input_inject` | hold keys (SDL names: `W`, `Space`, `Left Shift`) / mouse delta for N game updates; free cursor: `pointer` [x, y] (UI pixels), `buttons` (`left`/`right`/`middle`, `[]` releases), `wheel` (see below) |
 | `capture_frame` | the low-res frame as a PNG |
 | `ui_text` | text on screen last frame (HUD, log) with positions; cheaper than a capture |
 | `watch_get` | live values published by the game (`dangine::watch`) |
 | `run_script` | run a scenario (inline `steps` or `file`) and get pass/fail, log, recordings |
 | `control_acquire`, `control_release` | explicit control hand-over |
+
+**Pointer (menus, editor).** `input_inject` drives the free cursor without a real mouse, also with
+the window hidden or paused. `pointer` overrides the cursor and `buttons` replaces the held set, each
+for `frames` game updates (then the real mouse returns); a left press that was not already held is one
+`pointerClicked`; `wheel` lasts one update. A click, then a drag (also usable as scenario `tool` steps):
+```json
+{"tool": "input_inject", "args": {"pointer": [60, 40], "buttons": ["left"], "frames": 2}}
+{"tool": "input_inject", "args": {"pointer": [60, 40], "buttons": ["left"], "frames": 100000}}
+{"step": 5}
+{"tool": "input_inject", "args": {"pointer": [90, 40], "buttons": ["left"], "frames": 100000}}
+{"step": 5}
+{"tool": "input_inject", "args": {"pointer": [90, 40], "buttons": [], "frames": 2}}
+```
 
 Games add their own tools with `dangine::addTool` (see `engine/include/dangine/devtools.h`).
 
