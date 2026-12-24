@@ -115,6 +115,7 @@ private:
         bool touched = false;     // zoomed, panned or framed: stop fitting the level
         glm::vec2 fitSize{0.0f};  // the size the level was last fitted to
         VectorCanvas canvas;
+        int hover = -1; // the gizmo handle under the cursor (editor_ortho.cpp)
         // What the canvas last showed: redrawn only when this changes.
         struct Stamp {
             int w = 0, h = 0;
@@ -124,6 +125,7 @@ private:
             int selected = -1;
             bool blockSel = false;
             glm::vec3 camRest{0.0f}, camFwd{0.0f};
+            int gizmo = -1, hover = -1, drag = -1; // gizmo mode (-1: hidden), handles hovered and dragged
             bool operator==(const Stamp&) const = default;
         } last;
     };
@@ -144,6 +146,14 @@ private:
     void view3D(ImVec2 min, ImVec2 size, bool hovered, ImDrawList* dl);
     void orthoView(OrthoView& v);
     void paintOrtho(OrthoView& v, int w, int h, float pixelScale); // the drawing (editor_ortho.cpp)
+    // The ortho views' 2D gizmo on the selection (editor_ortho.cpp): move arrows, the yaw ring (Top)
+    // and scale handles. Handles are in view pixels about the anchor.
+    int orthoGizmoMode(const OrthoView& v);      // the gizmo shown in this view (-1: none)
+    glm::vec3 orthoAnchor();
+    int orthoGizmoPick(const OrthoView& v, glm::vec2 mouse); // mouse: pixels from the view's centre
+    int orthoScaleAxis(const OrthoView& v, int handle);      // the block size index a scale handle changes
+    bool orthoGizmo(OrthoView& v, ImVec2 mid, bool hovered); // hover / drag; true: it has the mouse
+    void drawOrthoGizmo(BLContext& c, const OrthoView& v, double mx, double my, double k);
     void ensureGeometry();      // wall and terrain lines for the level as built
     void trackCamera(float dt); // where the camera came to rest
     static std::vector<std::pair<glm::vec3, glm::vec3>> blockEdges(const nlohmann::ordered_json& b);
@@ -254,6 +264,10 @@ private:
     glm::vec2 dragFrom_{0.0f}, dragStartPos_{0.0f};
     glm::vec3 dragBase_{0.0f};
     bool dragRecorded_ = false;
+    OrthoView* orthoGizmoView_ = nullptr; // an ortho gizmo drag: its view and handle
+    int orthoHandle_ = -1;
+    glm::vec3 orthoStartPos_{0.0f}, orthoStartSize_{1.0f};
+    float orthoStartYaw_ = 0.0f, orthoStartAngle_ = 0.0f;
     // Raise / Lower painting: strokes while the button is held, spaced along the way; one undo step.
     bool painting_ = false, paintRecorded_ = false;
     glm::vec2 lastStroke_{0.0f};
