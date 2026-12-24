@@ -371,7 +371,7 @@ async function buildModel(spec) {
 // (Blockbench's Euler order), scale as a factor. Events become timeline keyframes (one per time;
 // the script is the event name plus data, e.g. 'hit' or 'sound swing').
 function addClip(clip, bones) {
-    const anim = new Animation({ name: clip.name, length: clip.length, loop: clip.loop || 'once', snapping: clip.snapping || 60 }).add();
+    const anim = new Animation({ name: clip.name, length: clip.length, loop: clip.loop || 'once', snapping: clip.snapping || 100 }).add();
     for (const [boneName, tracks] of Object.entries(clip.bones || {})) {
         const bone = bones[boneName];
         if (!bone) throw new Error(`clip ${clip.name}: no bone '${boneName}'`);

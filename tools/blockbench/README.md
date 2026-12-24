@@ -47,3 +47,33 @@ gate pieces (gateway, wall panel, panel button, danger lamp; backs at z = 0 agai
 - Output goes to `game/sandbox/assets/models/bb/<name>.obj/.mtl/.png` (the prefabs load these),
   plus editable `.bbmodel` files in `tools/blockbench/models/`.
 - In game: `level gallery models` puts you in the model hall, where they all stand in a grid.
+
+## Build scripts (`scripts/`)
+All run inside Blockbench with `node tools/blockbench/bb.mjs -f tools/blockbench/scripts/<script>.js`
+(Blockbench started with `launch.ps1 -Hidden`; another instance: set `BB_DEBUG_PORT`). Outputs go into
+the checkout that holds the `bb.mjs` you ran (`BB_ROOT`), so a worktree builds into itself.
+
+- `lib.js`: shared by every build (a `// @include lib.js` line, pasted in by bb.mjs): the palette, the
+  material painters, `buildModel(spec)` (cubes, atlas, bones, clips, save + OBJ export) and `addClip`.
+  A spec may give `bones` ([{name, origin, parent}]; parts go in `part.bone` or the first bone),
+  `clips` (see the comment on `addClip`), `save` (extra .bbmodel paths) and `obj: false`.
+- `assets.js`: the prop set (above) and the first six weapons.
+- `weapons2.js`: eleven more weapons: spear, mace, greatsword, halberd, scythe, crossbow, war_pick,
+  quarterstaff, throwing_knife, flail, staff. Held weapons point up +y from the grip; the crossbow
+  points forward along -z.
+- `attacks.js`: the attack animation library `game/sandbox/assets/anims/weapon_attacks.bbmodel`
+  (see docs/milestones/M14.md, `## blockbench`).
+- `validate.mjs` (node, outside Blockbench): `node tools/blockbench/scripts/validate.mjs [-v] [files]`
+  checks every runtime .bbmodel (models/bb and anims): cubes with whole sizes, embedded textures, UVs
+  inside the atlas, `grip` as the outermost bone of weapons, animators that point at real bones,
+  key times inside clips, a `hit` (melee) or `release` (ranged) event in every attack, the actor rig
+  bones and clips. `-v` lists the clips with their lengths and events.
+- `weapons.js`, `tower.js`: older one-off builds (weapons.js predates the prop set's weapons).
+
+Every weapon (old and new) has its cubes in one bone `grip` at the origin: the hand. Its `.bbmodel`
+is saved next to its OBJ in `game/sandbox/assets/models/bb/` for the runtime rig loader; the OBJ
+is unchanged by the bone (rebuilding only renames the material, a fresh uuid).
+
+Bone rotations in Blockbench 5 (free format) are Euler degrees applied as three.js order `'ZYX'`:
+the matrix is Rz * Ry * Rx, so x is applied first. Keyframe values are stored as shown (no sign
+flips): rot x -90 tips a +y blade forward to -z; rot y + turns -z toward -x (left).
