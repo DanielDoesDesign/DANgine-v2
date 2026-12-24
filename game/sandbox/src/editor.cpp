@@ -1,4 +1,5 @@
 #include "editor.h"
+#include "editor_math.h"
 
 #include "thumbnails.h"
 
@@ -73,40 +74,6 @@ bool validName(const std::string& name) {
     return !name.empty() && std::all_of(name.begin(), name.end(), [](char c) {
         return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
     });
-}
-
-float snapTo(float v, float step) { return step > 0.0f ? std::round(v / step) * step : v; }
-
-glm::mat4 viewProjection(const Editor::Panel& p) {
-    const dangine::Camera& c = p.camera;
-    const float aspect = static_cast<float>(p.w) / static_cast<float>(std::max(p.h, 1));
-    const float h = c.orthoHeight * 0.5f;
-    const glm::mat4 proj = c.ortho ? glm::ortho(-h * aspect, h * aspect, -h, h, c.nearPlane, c.farPlane)
-                                   : glm::perspective(c.fovY, aspect, c.nearPlane, c.farPlane);
-    return proj * c.view();
-}
-
-// World -> target pixels in the panel (nothing behind the camera).
-std::optional<glm::vec2> projectTo(const Editor::Panel& p, const glm::vec3& world) {
-    const glm::vec4 c = viewProjection(p) * glm::vec4(world, 1.0f);
-    if (c.w <= 1e-3f) return std::nullopt;
-    return glm::vec2(p.x + (c.x / c.w * 0.5f + 0.5f) * static_cast<float>(p.w), p.y + (0.5f - c.y / c.w * 0.5f) * static_cast<float>(p.h));
-}
-
-// Target pixel -> the ray through it.
-void rayAt(const Editor::Panel& p, glm::vec2 px, glm::vec3& origin, glm::vec3& dir) {
-    const glm::mat4 inv = glm::inverse(viewProjection(p));
-    const glm::vec2 ndc((px.x - static_cast<float>(p.x)) / static_cast<float>(p.w) * 2.0f - 1.0f,
-                        1.0f - (px.y - static_cast<float>(p.y)) / static_cast<float>(p.h) * 2.0f);
-    const glm::vec4 a = inv * glm::vec4(ndc, -1.0f, 1.0f), b = inv * glm::vec4(ndc, 1.0f, 1.0f);
-    origin = glm::vec3(a) / a.w;
-    dir = glm::normalize(glm::vec3(b) / b.w - origin);
-}
-
-float segmentDistance(glm::vec2 p, glm::vec2 a, glm::vec2 b) {
-    const glm::vec2 ab = b - a;
-    const float t = std::clamp(glm::dot(p - a, ab) / std::max(glm::dot(ab, ab), 1e-6f), 0.0f, 1.0f);
-    return glm::length(p - (a + ab * t));
 }
 
 } // namespace
@@ -304,6 +271,8 @@ void Editor::placeBlock(glm::vec3 base, float yawDeg) {
                               {"pos", {snapTo(base.x, snap_), std::round(base.y * 100.0f) / 100.0f, snapTo(base.z, snap_)}},
                               {"size", {size.x, size.y, size.z}},
                               {"yaw", yawDeg}});
+    static const char* kTex[] = {"blockout", "wall", "floor", "ceiling"};
+    if (blockTex_ > 0) doc_["blocks"].back()["tex"] = kTex[blockTex_];
     blockSel_ = true;
     selected_ = blockCount() - 1;
     changed();
@@ -654,9 +623,20 @@ void Editor::view3D(ImVec2 min, ImVec2 size, bool hovered, ImDrawList* dl) {
     }
     const float k = io.DisplayFramebufferScale.x > 0.0f ? io.DisplayFramebufferScale.x : 1.0f;
     const int W = std::max(1, static_cast<int>(size.x * k)), H = std::max(1, static_cast<int>(size.y * k));
-    const bool empty = hover < 0 && !item() && !aiming; // nothing to draw: the camera may move freely
+    const float slack = 7.0f * t.x / s.x; // how near a handle counts, in target pixels
+    if (gizmoDrag_ < 0) gizmoHover_ = hovered && !aiming ? gizmoPick(p, mouse, slack) : -1;
+    if (chipDrag_) { // the block chip from the panel: its ghost follows the cursor
+        if (hovered && io.MouseWheel != 0.0f) blockDistance_ = std::clamp(blockDistance_ * std::pow(1.15f, io.MouseWheel), 1.0f, 40.0f);
+        chipOverView_ = hovered;
+        chipBase_ = chipTarget(p, mouse);
+        chipYaw_ = shape_ == 1 ? snapTo(glm::degrees(p.camera.yaw), 90.0f) : 0.0f; // a ramp rises away from you
+        ++overlayKick_;
+    }
+    if (gizmoDrag_ >= 0) ++overlayKick_;
+    const bool empty = hover < 0 && !item() && !aiming && !chipDrag_; // nothing to draw: the camera may move freely
     const OverlayStamp stamp{W, H, empty ? glm::vec3(0.0f) : p.camera.position, empty ? 0.0f : p.camera.yaw, empty ? 0.0f : p.camera.pitch,
-                             revision_, selected_, blockSel_, hover, aiming, tool_ == Tool::Select};
+                             revision_, selected_, blockSel_, hover, aiming, tool_ == Tool::Select,
+                             static_cast<int>(gizmo_) * 16 + gizmoHover_ + 1 + (gizmoDrag_ + 1) * 256, overlayKick_, static_cast<int>(tool_)};
     const auto overlayStart = std::chrono::steady_clock::now();
     if (renderer_ && !(stamp == overlayLast_)) {
         ++paints_;
@@ -693,7 +673,9 @@ void Editor::view3D(ImVec2 min, ImVec2 size, bool hovered, ImDrawList* dl) {
         };
         const Entity he = hover >= 0 ? entityFor(hover) : dangine::kNoEntity;
         if (const Transform* tr = he == dangine::kNoEntity ? nullptr : ctx_.registry.get<Transform>(he)) marker(tr->position, BLRgba32(210, 210, 210, 150), false);
-        if (item()) marker(focus(), BLRgba32(255, 205, 80), tool_ == Tool::Select);
+        if (item()) marker(focus(), BLRgba32(255, 205, 80), false);
+        drawGizmo(c, p, px, k);
+        drawChipGhost(c, p, px, k);
         if (aiming) {
             const BLPoint m = px(t * 0.5f);
             c.setStrokeWidth(1.5 * k);
@@ -704,19 +686,18 @@ void Editor::view3D(ImVec2 min, ImVec2 size, bool hovered, ImDrawList* dl) {
         paintMs_ += std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - overlayStart).count();
     }
     if (const std::uintptr_t tex = renderer_ ? overlay_.texture(*renderer_) : 0) dl->AddImage(static_cast<ImTextureID>(tex), min, ImVec2(min.x + size.x, min.y + size.y));
-    if (dragAxis_ >= 0) { // sliding the selection along an arrow, in its screen direction
-        if (!ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
-            dragAxis_ = -1;
-            return;
+    if (chipDrag_ && !ImGui::IsMouseDown(ImGuiMouseButton_Left)) { // the chip let go: over the view, a block
+        chipDrag_ = false;
+        if (chipOverView_) {
+            placeBlock(chipBase_, chipYaw_);
+            focus3D_ = true;
         }
-        const glm::vec3 axis = dragAxis_ == 0 ? glm::vec3(1, 0, 0) : glm::vec3(0, 0, 1);
-        const auto a = projectTo(p, dragBase_), b = projectTo(p, dragBase_ + axis);
-        if (a && b && glm::length(*b - *a) > 0.5f) {
-            const glm::vec2 dir = *b - *a;
-            const float m = glm::dot(mouse - dragFrom_, dir) / glm::dot(dir, dir);
-            const glm::vec2 to = dragStartPos_ + (dragAxis_ == 0 ? glm::vec2(m, 0.0f) : glm::vec2(0.0f, m));
-            moveTo({snapTo(to.x, snap_), snapTo(to.y, snap_)});
-        }
+        chipOverView_ = false;
+        return;
+    }
+    if (gizmoDrag_ >= 0) { // a gizmo handle held
+        if (!ImGui::IsMouseDown(ImGuiMouseButton_Left)) gizmoDrag_ = -1;
+        else gizmoUpdate(p, mouse);
         return;
     }
     if (painting_ && !aiming) { // a Raise / Lower stroke with the cursor: paints while held
@@ -742,19 +723,9 @@ void Editor::view3D(ImVec2 min, ImVec2 size, bool hovered, ImDrawList* dl) {
         return;
     }
     if (!ImGui::IsMouseClicked(ImGuiMouseButton_Left)) return;
-    if (tool_ == Tool::Select && item()) { // grab an arrow?
-        const glm::vec3 base = focus();
-        for (int axis = 0; axis < 2; ++axis) {
-            const auto a = projectTo(p, base), b = projectTo(p, base + (axis == 0 ? glm::vec3(1, 0, 0) : glm::vec3(0, 0, 1)));
-            if (a && b && segmentDistance(mouse, *a, *b) < 3.0f) {
-                dragAxis_ = axis;
-                dragFrom_ = mouse;
-                dragBase_ = base;
-                dragStartPos_ = entryPos(*item());
-                dragRecorded_ = false;
-                return;
-            }
-        }
+    if (gizmoHover_ >= 0) { // grab a gizmo handle
+        gizmoBegin(p, mouse, gizmoHover_);
+        return;
     }
     glm::vec3 o, d;
     rayAt(p, mouse, o, d);
@@ -921,7 +892,8 @@ void Editor::imgui() {
     if (!studio_) { // in game: the whole window is the 3D view; one small tool window
         const dangine::ScreenRect r = dangine::sceneRect();
         const glm::vec2 fb(io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
-        view3D(ImVec2(r.x / fb.x, r.y / fb.y), ImVec2(r.w / fb.x, r.h / fb.y), !io.WantCaptureMouse, ImGui::GetBackgroundDrawList());
+        view3D(ImVec2(r.x / fb.x, r.y / fb.y), ImVec2(r.w / fb.x, r.h / fb.y),
+               !ImGui::IsWindowHovered(ImGuiHoveredFlags_AnyWindow | ImGuiHoveredFlags_AllowWhenBlockedByActiveItem), ImGui::GetBackgroundDrawList());
         ImGui::SetNextWindowPos(ImVec2(10, 10), ImGuiCond_FirstUseEver);
         ImGui::SetNextWindowSize(ImVec2(250, 0), ImGuiCond_FirstUseEver);
         if (ImGui::Begin("Edit mode")) {
@@ -1059,7 +1031,7 @@ void Editor::studioUi() {
         area_ = {min.x * fb.x, min.y * fb.y, std::max(size.x, 1.0f) * fb.x, std::max(size.y, 1.0f) * fb.y}; // shapes the frame
         if (frameTexture_ && size.x > 1.0f && size.y > 1.0f) {
             ImGui::Image(static_cast<ImTextureID>(frameTexture_), size, ImVec2(0, 1), ImVec2(1, 0));
-            view3D(min, size, ImGui::IsItemHovered(), ImGui::GetWindowDrawList());
+            view3D(min, size, ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem), ImGui::GetWindowDrawList());
             if (focus3D_) ImGui::GetWindowDrawList()->AddRect(min, ImVec2(min.x + size.x, min.y + size.y), IM_COL32(90, 160, 255, 200), 0.0f, 0, 2.0f);
         }
     }
@@ -1091,10 +1063,8 @@ void Editor::toolsUi() {
     ImGui::Separator();
     ImGui::SliderFloat("Snap", &snap_, 0.05f, 2.0f, "%.2f m");
     if (tool_ == Tool::Raise || tool_ == Tool::Lower) ImGui::SliderFloat("Brush", &brush_, 1.0f, 16.0f, "%.1f m");
-    if (tool_ == Tool::Block) {
-        ImGui::Combo("Shape", &shape_, "Box\0Ramp\0");
-        ImGui::DragFloat3("Size", &blockSize_.x, 0.05f, 0.05f, 64.0f, "%.2f");
-    }
+    if (tool_ == Tool::Block) blockoutUi();
+    if (tool_ == Tool::Select || tool_ == Tool::Block) gizmoUi();
     if (tool_ == Tool::Place) {
         ImGui::InputTextWithHint("##filter", "filter prefabs", prefabFilter_, sizeof(prefabFilter_));
         if (thumbs_) {

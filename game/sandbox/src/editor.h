@@ -128,6 +128,19 @@ private:
         } last;
     };
     void studioUi();
+    // The 3D view's blockout chip and gizmo (editor_gizmo.cpp).
+    enum class Gizmo { Move, Rotate, Scale };
+    void blockoutUi();
+    void gizmoUi();
+    glm::vec3 gizmoAnchor();
+    glm::vec3 gizmoAxis(int axis);
+    bool gizmoShown();
+    int gizmoPick(const Panel& p, glm::vec2 mouse, float slack);
+    void gizmoBegin(const Panel& p, glm::vec2 mouse, int handle);
+    void gizmoUpdate(const Panel& p, glm::vec2 mouse);
+    void drawGizmo(BLContext& c, const Panel& p, const std::function<BLPoint(glm::vec2)>& px, double k);
+    glm::vec3 chipTarget(const Panel& p, glm::vec2 mouse);
+    void drawChipGhost(BLContext& c, const Panel& p, const std::function<BLPoint(glm::vec2)>& px, double k);
     void view3D(ImVec2 min, ImVec2 size, bool hovered, ImDrawList* dl);
     void orthoView(OrthoView& v);
     void paintOrtho(OrthoView& v, int w, int h, float pixelScale); // the drawing (editor_ortho.cpp)
@@ -202,6 +215,7 @@ private:
         bool blockSel = false;
         int hover = -1;
         bool aiming = false, select = false;
+        int gizmo = 0, kick = 0, tool = 0;
         bool operator==(const OverlayStamp&) const = default;
     } overlayLast_;
     std::uint64_t revision_ = 1;  // counts changes to the document (the ortho views redraw)
@@ -213,6 +227,17 @@ private:
     bool focus3D_ = false;  // the 3D view was clicked into (keys fly the camera)
     bool hover3D_ = false;  // the cursor is over the 3D view this frame
     bool animate_ = true;
+    Gizmo gizmo_ = Gizmo::Move;
+    int gizmoHover_ = -1, gizmoDrag_ = -1; // handle: 0-2 axes, 3 the rotate ring
+    glm::vec2 gizmoFrom_{0.0f};
+    glm::vec3 gizmoAnchor_{0.0f}, gizmoDir_{0.0f}, gizmoStartPos_{0.0f}, gizmoStartSize_{1.0f};
+    float gizmoLen_ = 1.0f, gizmoStartYaw_ = 0.0f, gizmoStartAngle_ = 0.0f;
+    bool chipDrag_ = false, chipOverView_ = false; // the blockout chip being dragged (over the 3D view)
+    glm::vec3 chipBase_{0.0f};
+    float chipYaw_ = 0.0f;
+    float blockDistance_ = 6.0f; // how far ahead a dragged block lands
+    int blockTex_ = 0;
+    int overlayKick_ = 0;        // forces an overlay redraw while something is dragged
     float paintMs_ = 0.0f, lastPaintMs_ = 0.0f;
     int paints_ = 0, lastPaints_ = 0;
     bool looking_ = false;      // the right button captured the mouse to look around
@@ -224,7 +249,6 @@ private:
     // A drag in progress: where the cursor and the selection started.
     OrthoView* orthoDrag_ = nullptr;
     OrthoView* paintDrag_ = nullptr;
-    int dragAxis_ = -1;         // 3D view arrows: 0 = X, 1 = Z
     glm::vec2 dragFrom_{0.0f}, dragStartPos_{0.0f};
     glm::vec3 dragBase_{0.0f};
     bool dragRecorded_ = false;
