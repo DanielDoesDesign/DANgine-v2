@@ -71,6 +71,7 @@ private:
     bool invertY_ = false;
     bool noclip_ = false;
     bool jumpRequested_ = false;
+    float airTime_ = 0.0f, airMax_ = 0.0f; // seconds off the ground now, and the longest since the last teleport
 
     GoalStatus goalStatus_ = GoalStatus::Idle;
     glm::vec3 goalTarget_{0.0f};

@@ -211,12 +211,16 @@ void projectileSystem(GameContext& ctx, float dt) {
             return;
         }
 
-        const dangine::AABB box{t.position - glm::vec3(0.05f), t.position + glm::vec3(0.05f)};
-        const dangine::MoveResult moved = ctx.collision->move(box, delta);
-        t.position += moved.moved;
-        if (moved.blocked[0] || moved.blocked[1] || moved.blocked[2]) {
+        // Ray along this step's travel: the tip stops where it meets a wall, a block (a ramp's
+        // slope too) or the turf.
+        const float len = glm::length(delta);
+        dangine::RayHit hit;
+        if (len > 0.0f && ctx.collision->raycast(t.position, delta / len, len, hit)) {
+            t.position = hit.point - delta / len * 0.02f;
             p.stuck = true; // quivering in a wall or the turf for a while
             p.life = 6.0f;
+        } else {
+            t.position += delta;
         }
     });
 }

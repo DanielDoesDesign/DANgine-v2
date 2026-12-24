@@ -415,28 +415,11 @@ void Editor::placeBlock(glm::vec3 base, float yawDeg) {
     status_ = std::format("Block at {:.2f}, {:.2f}, {:.2f}", base.x, base.y, base.z);
 }
 
-int Editor::pickBlock(const glm::vec3& origin, const glm::vec3& dir, float* distance) const {
-    int best = -1;
-    float bestT = 1e9f;
-    int i = 0;
-    for (const json& b : doc_.value("blocks", json::array())) {
-        const glm::vec3 pos(b["pos"][0].get<float>(), b["pos"][1].get<float>(), b["pos"][2].get<float>());
-        const glm::vec3 size(b["size"][0].get<float>(), b["size"][1].get<float>(), b["size"][2].get<float>());
-        const float yaw = glm::radians(b.value("yaw", 0.0f)), c = std::abs(std::cos(yaw)), sn = std::abs(std::sin(yaw));
-        const glm::vec3 half((size.x * c + size.z * sn) * 0.5f, size.y * 0.5f, (size.x * sn + size.z * c) * 0.5f);
-        const glm::vec3 lo = pos + glm::vec3(-half.x, 0.0f, -half.z), hi = pos + glm::vec3(half.x, size.y, half.z);
-        float t0 = 0.0f, t1 = 1e9f; // slab test against the turned box's bounds
-        for (int k = 0; k < 3; ++k) {
-            const float inv = 1.0f / (std::abs(dir[k]) > 1e-6f ? dir[k] : 1e-6f);
-            float a = (lo[k] - origin[k]) * inv, bb = (hi[k] - origin[k]) * inv;
-            if (a > bb) std::swap(a, bb);
-            t0 = std::max(t0, a);
-            t1 = std::min(t1, bb);
-        }
-        if (t0 <= t1 && t0 < bestT) best = i, bestT = t0;
-        ++i;
-    }
-    if (distance) *distance = bestT;
+int Editor::pickBlock(const glm::vec3& origin, const glm::vec3& dir, float* distance, glm::vec3* normal) const {
+    dangine::RayHit hit;
+    const int best = raycastBlocks(doc_.value("blocks", json::array()), origin, dir, 1e4f, hit);
+    if (distance) *distance = best >= 0 ? hit.distance : 1e9f;
+    if (normal && best >= 0) *normal = hit.normal;
     return best;
 }
 
@@ -610,13 +593,13 @@ bool Editor::save(const std::string& name, std::string& message) {
 std::optional<Editor::Hit> Editor::castRay(const glm::vec3& origin, const glm::vec3& dir, float maxDist) const {
     constexpr float kStep = 0.04f;
     float blockT = 1e9f;
-    const int block = pickBlock(origin, dir, &blockT);
+    glm::vec3 blockNormal(0.0f);
+    const int block = pickBlock(origin, dir, &blockT, &blockNormal);
     for (float t = 0.0f; t < maxDist; t += kStep) {
         const glm::vec3 p = origin + dir * t;
-        if (block >= 0 && t >= blockT) { // a block's top is a floor to build on; its sides are walls
+        if (block >= 0 && t >= blockT) { // a block's top (or a ramp's slope) is a floor to build on; its sides are walls
             const glm::vec3 q = origin + dir * blockT;
-            const json& b = doc_["blocks"][static_cast<std::size_t>(block)];
-            const bool top = std::abs(q.y - (b["pos"][1].get<float>() + b["size"][1].get<float>())) < 0.02f;
+            const bool top = blockNormal.y >= dangine::kWalkableNormalY;
             return Hit{q, ctx_.map && !ctx_.terrain ? dangine::gridTileAt(*ctx_.map, q) : glm::ivec2(-1), !top};
         }
         if (ctx_.terrain) {

@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <vector>
 
 using nlohmann::json;
 using namespace dangine;
@@ -16,9 +17,6 @@ namespace {
 
 constexpr int kBlocksTag = 1; // CollisionWorld tag of every block collider
 constexpr const char* kBlockoutTexture = "assets/textures/blockout.png";
-// Ramp collider stair rise: well under the controller's step height, and small enough that
-// walking up reads as a slope rather than a staircase.
-constexpr float kRampStepRise = 0.05f;
 
 struct Block {
     bool ramp = false;
@@ -31,8 +29,7 @@ struct Block {
         const glm::mat4 m = glm::rotate(glm::translate(glm::mat4(1.0f), pos), glm::radians(yawDeg), {0, 1, 0});
         return glm::vec3(m * glm::vec4(local, 1.0f));
     }
-    // World AABB of the local box [lo, hi] after the yaw: exact at multiples of 90 degrees,
-    // larger otherwise (the collision world only has axis-aligned boxes).
+    // World AABB of the local box [lo, hi] after the yaw (exact at multiples of 90 degrees).
     AABB bounds(const glm::vec3& lo, const glm::vec3& hi) const {
         AABB b{glm::vec3(1e30f), glm::vec3(-1e30f)};
         for (int i = 0; i < 8; ++i) {
@@ -131,22 +128,29 @@ void addBlockMesh(const GameContext& ctx, MeshData& m, const Block& b) {
     }
 }
 
-// The controller has no slopes, only boxes and a step-up (PlayerMoveSettings::stepHeight), so a
-// ramp collides as a staircase of thin boxes under its slope: each step is kRampStepRise high
-// and its front edge sits where the slope is half a rise above the step top, so the feet stay
-// within half a rise of the drawn surface. Every step reaches the back, which makes the ramp
-// solid from behind and from the sides.
-void addBlockColliders(CollisionWorld& world, const Block& b) {
-    const glm::vec3 half(b.size.x * 0.5f, 0.0f, b.size.z * 0.5f);
-    if (!b.ramp) {
-        world.addBox(b.bounds({-half.x, 0.0f, -half.z}, {half.x, b.size.y, half.z}), kBlocksTag);
-        return;
+// The block's eight (box) or six (ramp) corners, exactly as addBlockMesh draws them.
+std::vector<glm::vec3> blockCorners(const Block& b) {
+    std::vector<glm::vec3> c;
+    for (int i = 0; i < 8; ++i) {
+        const bool top = (i & 2) != 0, back = (i & 4) == 0; // the ramp's top is only its -z (back) edge
+        if (b.ramp && top && !back) continue;
+        c.push_back(b.world({(i & 1 ? 0.5f : -0.5f) * b.size.x, top ? b.size.y : 0.0f, (i & 4 ? 0.5f : -0.5f) * b.size.z}));
     }
-    const int steps = std::max(1, static_cast<int>(std::ceil(b.size.y / kRampStepRise)));
-    for (int i = 1; i <= steps; ++i) {
-        const float front = half.z - b.size.z * (static_cast<float>(i) - 0.5f) / static_cast<float>(steps);
-        const float height = b.size.y * static_cast<float>(i) / static_cast<float>(steps);
-        world.addBox(b.bounds({-half.x, 0.0f, -half.z}, {half.x, height, front}), kBlocksTag);
+    return c;
+}
+
+// A box turned by a multiple of 90 degrees is an AABB; anything else (turned boxes, ramps) is a
+// brush matching its mesh.
+bool axisAligned(const Block& b) {
+    const float quarter = b.yawDeg / 90.0f;
+    return !b.ramp && std::abs(quarter - std::round(quarter)) < 1e-4f;
+}
+
+void addBlockColliders(CollisionWorld& world, const Block& b) {
+    if (axisAligned(b)) {
+        world.addBox(b.bounds({-b.size.x * 0.5f, 0.0f, -b.size.z * 0.5f}, {b.size.x * 0.5f, b.size.y, b.size.z * 0.5f}), kBlocksTag);
+    } else {
+        world.addBrush(brushFromPoints(blockCorners(b)), kBlocksTag);
     }
 }
 
@@ -179,4 +183,19 @@ void rebuildBlocks(GameContext& ctx, const json& blocks) {
         addBlockColliders(*ctx.collision, b);
         statics.push_back({r.createMesh(mesh), ctx.assets.texture(r, texturePath(ctx, b)), true, index, r.createMesh(featureEdges(mesh))});
     }
+}
+
+int raycastBlocks(const json& blocks, const glm::vec3& origin, const glm::vec3& dir, float maxDist, RayHit& hit) {
+    if (!blocks.is_array()) return -1;
+    int best = -1, index = -1;
+    for (const json& j : blocks) {
+        ++index;
+        Block b;
+        if (!parseBlock(j, b)) continue;
+        CollisionWorld one; // blockouts are few: test each block's collider on its own
+        addBlockColliders(one, b);
+        RayHit h;
+        if (one.raycast(origin, dir, maxDist, h) && (best < 0 || h.distance < hit.distance)) best = index, hit = h;
+    }
+    return best;
 }

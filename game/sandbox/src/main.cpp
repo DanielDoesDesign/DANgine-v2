@@ -85,6 +85,21 @@ public:
             const Inventory* inv = ctx_.registry.get<Inventory>(ctx_.playerEntity);
             return inv ? static_cast<double>(inv->arrows) : 0.0;
         }, "arrows carried");
+        const auto stuckArrow = [this](int axis) { // the newest arrow stuck in the world (most life left)
+            float life = -1.0f, at = 0.0f;
+            ctx_.registry.each<Projectile, Transform>([&](Entity, Projectile& p, Transform& t) {
+                if (p.stuck && p.life > life) life = p.life, at = t.position[axis];
+            });
+            return static_cast<double>(at);
+        };
+        watch("sb_stuck", [this] {
+            int n = 0;
+            ctx_.registry.each<Projectile>([&](Entity, Projectile& p) { n += p.stuck ? 1 : 0; });
+            return static_cast<double>(n);
+        }, "arrows stuck in the world");
+        watch("sb_stuck_x", [stuckArrow] { return stuckArrow(0); }, "x of the newest stuck arrow");
+        watch("sb_stuck_y", [stuckArrow] { return stuckArrow(1); }, "y of the newest stuck arrow");
+        watch("sb_stuck_z", [stuckArrow] { return stuckArrow(2); }, "z of the newest stuck arrow");
         watch("sb_weapons", [this] {
             const Armory* a = ctx_.registry.get<Armory>(ctx_.playerEntity);
             return a ? static_cast<double>(a->owned.size()) : 0.0;

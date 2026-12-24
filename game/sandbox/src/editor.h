@@ -142,7 +142,7 @@ public:
     using Hit = EditorHit;
     std::optional<Hit> castRay(const glm::vec3& origin, const glm::vec3& dir, float maxDist = 80.0f) const;
     int pickEntity(const glm::vec3& origin, const glm::vec3& dir) const; // document index, -1 none
-    int pickBlock(const glm::vec3& origin, const glm::vec3& dir, float* distance = nullptr) const;
+    int pickBlock(const glm::vec3& origin, const glm::vec3& dir, float* distance = nullptr, glm::vec3* normal = nullptr) const;
 
 private:
     // An ortho view: the level drawn as lines, looking along one axis. Screen = centre of the
