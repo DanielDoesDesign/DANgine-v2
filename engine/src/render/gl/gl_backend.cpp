@@ -401,7 +401,7 @@ public:
 
     RenderStats lastFrameStats() const override { return lastStats_; }
 
-    void endFrame(ImDrawData* imgui, bool integerScale) override {
+    void endFrame(ImDrawData* imgui, bool integerScale, const Viewport& area) override {
         flushSprites();
         flushUI(); // (back to solid polygons for the blit and ImGui)
         lastStats_ = stats_;
@@ -414,8 +414,8 @@ public:
         glClearColor(0, 0, 0, 1);
         glClear(GL_COLOR_BUFFER_BIT);
 
-        const Viewport vp = computeLetterbox(width_, height_, ww, wh, integerScale);
-        glViewport(vp.x, vp.y, vp.width, vp.height);
+        const Viewport vp = computeLetterbox(width_, height_, area.width, area.height, integerScale);
+        glViewport(area.x + vp.x, area.y + vp.y, vp.width, vp.height);
         glUseProgram(blitProgram_);
         glBindTextureUnit(0, colorTex_);
         glBindVertexArray(emptyVao_);

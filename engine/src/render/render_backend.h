@@ -3,6 +3,8 @@
 // One implementation (OpenGL 4.6); the interface keeps GL types out of the rest of the engine.
 #include <dangine/renderer.h>
 
+#include "render/render_util.h"
+
 #include <SDL3/SDL_video.h>
 #include <cstdint>
 #include <memory>
@@ -33,7 +35,8 @@ public:
     // drawn with `uiScale` target pixels per UI pixel.
     virtual void beginFrame(int targetWidth, int targetHeight, int uiScale) = 0;
     // Scales the low-res target to the window, draws ImGui on top, presents.
-    virtual void endFrame(ImDrawData* imgui, bool integerScale) = 0;
+    // Blits the frame into `area` (window pixels, origin bottom-left as GL), then draws ImGui.
+    virtual void endFrame(ImDrawData* imgui, bool integerScale, const Viewport& area) = 0;
 
     virtual void setVsync(bool enabled) = 0;
     // Reads back the low-res target. Call between frames.

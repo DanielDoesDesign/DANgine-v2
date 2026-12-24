@@ -11,6 +11,11 @@ struct AppConfig {
     int windowHeight = 800;
 };
 
+// A rectangle of the window in pixels, origin top-left.
+struct ScreenRect {
+    float x = 0.0f, y = 0.0f, w = 0.0f, h = 0.0f;
+};
+
 struct FrameContext {
     double time = 0.0; // game time in seconds (stops while paused)
     float dt = 0.0f;   // seconds since last update (0 while paused)
@@ -38,11 +43,19 @@ public:
     // Dear ImGui windows (tools such as the level editor), drawn over the frame in window pixels.
     // The game links imgui itself (it is a PUBLIC dependency of the engine).
     virtual void onImGui() {}
+    // Where in the window the game's frame goes (tools put ImGui panels around it). Empty = the
+    // whole window. The frame keeps its aspect inside (r_fit matches it), and the free cursor maps
+    // through it. Read after onImGui, so a layout made there applies to the same frame.
+    virtual ScreenRect sceneArea() const { return {}; }
 };
 
 // Runs the engine until quit. Command line:
 //   --no-mcp              disable the MCP dev server
 //   +name value           set any cvar, e.g. +r_width 160
 int run(App& app, const AppConfig& config, int argc, char** argv);
+
+// Where the game's frame was drawn last frame, in window pixels (inside sceneArea, letterboxed):
+// for overlays drawn with ImGui over the picture.
+ScreenRect sceneRect();
 
 } // namespace dangine

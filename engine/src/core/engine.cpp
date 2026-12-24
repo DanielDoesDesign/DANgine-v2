@@ -164,6 +164,12 @@ void applyRetroImGuiStyle() {
 
 } // namespace
 
+namespace {
+ScreenRect g_sceneRect; // where the frame was blitted (window pixels, top-left origin)
+} // namespace
+
+ScreenRect sceneRect() { return g_sceneRect; }
+
 int run(App& app, const AppConfig& config, int argc, char** argv) {
     EngineState e;
     e.app = &app;
@@ -282,6 +288,17 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
     }
 
     const std::uint64_t freq = SDL_GetPerformanceFrequency();
+    const auto sceneArea = [&] { // the game's choice, clamped to the window; the whole window by default
+        int ww = 0, wh = 0;
+        SDL_GetWindowSizeInPixels(e.window, &ww, &wh);
+        ScreenRect a = app.sceneArea();
+        if (a.w < 1.0f || a.h < 1.0f) return ScreenRect{0.0f, 0.0f, static_cast<float>(ww), static_cast<float>(wh)};
+        a.x = std::clamp(a.x, 0.0f, static_cast<float>(ww - 1));
+        a.y = std::clamp(a.y, 0.0f, static_cast<float>(wh - 1));
+        a.w = std::min(a.w, static_cast<float>(ww) - a.x);
+        a.h = std::min(a.h, static_cast<float>(wh) - a.y);
+        return a;
+    };
     std::uint64_t last = SDL_GetPerformanceCounter();
     while (!e.quit) {
         const std::uint64_t now = SDL_GetPerformanceCounter();
@@ -333,13 +350,14 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         { // the free cursor in UI pixels (through the letterboxed blit)
             float mx = 0.0f, my = 0.0f;
             SDL_GetMouseState(&mx, &my);
-            int ww = 0, wh = 0;
-            SDL_GetWindowSizeInPixels(e.window, &ww, &wh);
             const float density = SDL_GetWindowPixelDensity(e.window);
             const int tw = e.renderer->targetWidth(), th = e.renderer->targetHeight();
-            const Viewport vp = computeLetterbox(tw, th, ww, wh, cv.integerScale->asBool());
-            const float px = mx * density - static_cast<float>(vp.x);
-            const float pyTop = my * density - static_cast<float>(wh - vp.y - vp.height);
+            const ScreenRect a = sceneArea();
+            const Viewport vp = computeLetterbox(tw, th, static_cast<int>(a.w), static_cast<int>(a.h), cv.integerScale->asBool());
+            const float px = mx * density - a.x - static_cast<float>(vp.x);
+            const float pyTop = my * density - (a.y + a.h - static_cast<float>(vp.y + vp.height));
+            g_sceneRect = {a.x + static_cast<float>(vp.x), a.y + a.h - static_cast<float>(vp.y + vp.height),
+                           static_cast<float>(vp.width), static_cast<float>(vp.height)};
             const glm::vec2 ui = e.renderer->uiSize();
             glm::vec2 p(px / static_cast<float>(vp.width) * ui.x, pyTop / static_cast<float>(vp.height) * ui.y);
             if (vp.width <= 0 || p.x < 0 || p.y < 0 || p.x >= ui.x || p.y >= ui.y) p = glm::vec2(-1.0f);
@@ -396,10 +414,9 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
 
         int targetW = cv.width->asInt();
         const int targetH = std::max(1, cv.height->asInt());
-        if (cv.fit->asBool()) {
-            int ww = 0, wh = 0;
-            SDL_GetWindowSizeInPixels(e.window, &ww, &wh);
-            if (ww > 0 && wh > 0) targetW = std::max(1, static_cast<int>(std::lround(double(targetH) * ww / wh)));
+        if (cv.fit->asBool()) { // the frame's shape follows the area it is shown in
+            const ScreenRect a = sceneArea();
+            if (a.w > 0 && a.h > 0) targetW = std::max(1, static_cast<int>(std::lround(double(targetH) * a.w / a.h)));
         }
         const int uiScale = cv.uiScale->asInt() > 0 ? cv.uiScale->asInt()
                                                     : std::max(1, static_cast<int>(std::lround(targetH / 400.0)));
@@ -418,7 +435,13 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         drawControlIndicator(e); // always visible, even with the overlay hidden
         consoleView().draw(static_cast<float>(realDt));
         ImGui::Render();
-        e.renderer->endFrame(ImGui::GetDrawData(), cv.integerScale->asBool());
+        {
+            int ww = 0, wh = 0;
+            SDL_GetWindowSizeInPixels(e.window, &ww, &wh);
+            const ScreenRect a = sceneArea();
+            const Viewport area{static_cast<int>(a.x), wh - static_cast<int>(a.y + a.h), static_cast<int>(a.w), static_cast<int>(a.h)};
+            e.renderer->endFrame(ImGui::GetDrawData(), cv.integerScale->asBool(), area);
+        }
 
         e.realTime += realDt;
         e.stats.push(static_cast<float>(realDt * 1000.0));

@@ -485,7 +485,10 @@ void Editor::update(const dangine::Input& in, float dt) {
         if (in.pressed(Key::Z)) undo();
         if (in.pressed(Key::Y)) redo();
         if (in.pressed(Key::D)) duplicate();
-        if (in.pressed(Key::S)) save("", status_);
+        if (in.pressed(Key::S)) {
+            if (savedAs_.empty()) openSaveAs_ = true; // a generated level needs a name first
+            else save("", status_);
+        }
         return; // Ctrl+key is never also a tool or a move
     }
     for (int i = 0; i < kTools; ++i) {
@@ -710,133 +713,150 @@ void Editor::cursor(const dangine::Input& in) {
 }
 
 void Editor::draw(dangine::Renderer& r) const {
-    if (!active_) return;
+    // Nothing is drawn into the low-res frame: the editor's lines and text are ImGui (overlay()).
+    // This only records the frame's size, for mapping the cursor into the panels.
     const glm::vec2 ui = r.uiSize();
     target_ = {r.targetWidth(), r.targetHeight()};
     uiToTarget_ = glm::vec2(target_) / ui;
-    const glm::vec2 toUi = ui / glm::vec2(target_);
-    const dangine::Camera& cam = ctx_.player->camera();
-    const auto line = [&](glm::vec2 a, glm::vec2 b, glm::vec4 color) { // target pixels, dotted every pixel
-        const int n = static_cast<int>(glm::length(b - a)) + 1;
-        for (int i = 0; i <= n; ++i) {
-            const glm::vec2 q = glm::mix(a, b, static_cast<float>(i) / static_cast<float>(n)) * toUi;
-            r.drawRect(std::floor(q.x), std::floor(q.y), 1, 1, color);
-        }
-    };
-    const std::vector<Panel> list = panels(target_.x, target_.y);
-    for (const Panel& p : list) {
-        const auto marker = [&](int index, glm::vec4 color, bool block) {
-            Transform where;
-            if (block) {
-                const json* b = index == selected_ ? const_cast<Editor*>(this)->item() : nullptr;
-                if (!b) return;
-                where.position = focus();
-            } else {
-                const Entity e = entityFor(index);
-                const Transform* found = e == dangine::kNoEntity ? nullptr : ctx_.registry.get<Transform>(e);
-                if (!found) return;
-                where = *found;
-            }
-            const Transform* t = &where;
-            const glm::vec3 centre = t->position + glm::vec3(0.0f, 0.5f, 0.0f);
-            const auto s = projectTo(p, centre), up = projectTo(p, centre + glm::vec3(0.0f, 0.6f, 0.0f));
-            if (!s || !up) return;
-            const float h = std::clamp(glm::length(*up - *s), 3.0f, 30.0f), l = std::max(2.0f, std::floor(h * 0.4f));
-            for (const glm::vec2 k : {glm::vec2(-1, -1), glm::vec2(1, -1), glm::vec2(-1, 1), glm::vec2(1, 1)}) {
-                const glm::vec2 corner = *s + k * h;
-                line(corner, corner - glm::vec2(k.x * l, 0.0f), color);
-                line(corner, corner - glm::vec2(0.0f, k.y * l), color);
-            }
-            if (index != selected_ || p.camera.ortho || tool_ != Tool::Select) return;
-            // The move arrows: drag one to slide the selection along that axis.
-            for (int axis = 0; axis < 2; ++axis) {
-                const glm::vec3 dirAxis = axis == 0 ? glm::vec3(1, 0, 0) : glm::vec3(0, 0, 1);
-                const auto a = projectTo(p, t->position), b = projectTo(p, t->position + dirAxis);
-                if (a && b) line(*a, *b, axis == 0 ? glm::vec4(1.0f, 0.3f, 0.25f, 1.0f) : glm::vec4(0.3f, 0.5f, 1.0f, 1.0f));
-            }
-        };
-        if (tool_ == Tool::Select && !p.camera.ortho && dangine::input().mouseCaptured() && !looking_) {
-            const int hover = pickEntity(cam.position, cam.forward());
-            if (hover >= 0 && (hover != selected_ || blockSel_)) marker(hover, {0.8f, 0.8f, 0.8f, 0.6f}, false);
-        }
-        marker(selected_, {1.0f, 0.8f, 0.3f, 1.0f}, blockSel_);
-        if (list.size() > 1) { // label each panel, and the scale of the flat ones
-            const glm::vec2 at = glm::vec2(p.x, p.y) * toUi;
-            const std::string label = p.camera.ortho ? std::format("{}  {:.0f} m", p.name, zoom_) : std::string(p.name);
-            r.drawText(std::floor(at.x) + 3, std::floor(at.y) + (p.y == 0 ? 26 : 3), label, {0.6f, 0.8f, 1.0f, 0.9f});
-        }
-    }
-    if (list.size() > 1) { // the gutters
-        r.drawRect(0, std::floor(ui.y / 2) - 1, ui.x, 1, {0.3f, 0.35f, 0.45f, 1.0f});
-        r.drawRect(std::floor(ui.x / 2) - 1, 0, 1, ui.y, {0.3f, 0.35f, 0.45f, 1.0f});
-    }
-    if (dangine::input().mouseCaptured() && !looking_ && list.size() == 1) { // the crosshair
-        r.drawRect(std::floor(ui.x / 2) - 3, std::floor(ui.y / 2), 7, 1, {1, 1, 1, 0.8f});
-        r.drawRect(std::floor(ui.x / 2), std::floor(ui.y / 2) - 3, 1, 7, {1, 1, 1, 0.8f});
-    }
-    std::string text = std::format("EDIT  {}", kToolNames[static_cast<int>(tool_)]);
-    if (tool_ == Tool::Place) text += "  " + prefabName();
-    if (const std::optional<Hit> hit = castRay(cam.position, cam.forward())) {
-        text += hit->tile.x >= 0 ? std::format("  tile {},{}", hit->tile.x, hit->tile.y)
-                                 : std::format("  at {:.1f},{:.1f}", hit->point.x, hit->point.z);
-    }
-    if (dirty_) text += "  *unsaved";
-    r.drawRect(2, 2, dangine::textWidth(text) + 6, 11, {0, 0, 0, 0.55f});
-    r.drawText(5, 4, text, {1.0f, 0.85f, 0.4f, 1.0f});
-    if (const json* e = const_cast<Editor*>(this)->item()) {
-        const glm::vec2 p = entryPos(*e);
-        const std::string sel = std::format("{}{} {}  {:.2f},{:.2f}  yaw {:.0f}", blockSel_ ? "block #" : "#", selected_,
-                                            e->value(blockSel_ ? "shape" : "type", "?"), p.x, p.y, e->value("yaw", 0.0f));
-        r.drawText(5, 15, sel, {0.9f, 0.9f, 0.9f, 1.0f});
-    }
-    if (!status_.empty()) r.drawText(5, ui.y - 24, status_, {0.75f, 0.75f, 0.8f, 1.0f});
-    const std::string help = dangine::input().mouseCaptured() && !looking_
-                                 ? "1-6 tool  click  arrows nudge  R turn  Del  ^D ^Z ^S  V panels  Esc cursor"
-                                 : "click act  drag move  right-drag look  wheel zoom  V panels  F4 play";
-    r.drawText(std::floor((ui.x - dangine::textWidth(help)) / 2), ui.y - 12, help, {0.6f, 0.6f, 0.65f, 1.0f});
 }
 
-void Editor::imgui() {
-    if (!active_) return;
-    ImGui::SetNextWindowPos(ImVec2(10, 40), ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowSize(ImVec2(260, 420), ImGuiCond_FirstUseEver);
-    if (!ImGui::Begin("Level editor")) {
-        ImGui::End();
-        return;
-    }
-    ImGui::Text("%s%s", ctx_.level.c_str(), dirty_ ? "  (unsaved)" : "");
-    for (int i = 0; i < kTools; ++i) {
-        if (i % 3) ImGui::SameLine();
-        if (ImGui::RadioButton(kToolNames[i], tool_ == static_cast<Tool>(i))) tool_ = static_cast<Tool>(i);
-    }
-    ImGui::SliderFloat("Snap (m)", &snap_, 0.05f, 2.0f, "%.2f");
-    if (tool_ == Tool::Raise || tool_ == Tool::Lower) ImGui::SliderFloat("Brush (m)", &brush_, 1.0f, 16.0f, "%.1f");
-    if (tool_ == Tool::Place && ImGui::BeginListBox("Prefab")) {
-        const auto& names = prefabNames();
-        for (int i = 0; i < static_cast<int>(names.size()); ++i) {
-            const std::string n(names[static_cast<std::size_t>(i)]);
-            if (ImGui::Selectable(n.c_str(), i == prefab_)) prefab_ = i;
+dangine::ScreenRect Editor::sceneArea() const {
+    return active_ && studio_ ? area_ : dangine::ScreenRect{};
+}
+
+void Editor::overlay() {
+    ImDrawList* dl = ImGui::GetBackgroundDrawList(); // over the game's frame, under the windows
+    const ImGuiIO& io = ImGui::GetIO();
+    const dangine::ScreenRect scene = dangine::sceneRect();
+    if (scene.w <= 0.0f || target_.x <= 0) return;
+    const glm::vec2 fb(io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
+    const glm::vec2 scale = glm::vec2(scene.w, scene.h) / glm::vec2(target_);
+    const auto toScreen = [&](glm::vec2 px) { // target pixels -> ImGui coordinates
+        const glm::vec2 w = (glm::vec2(scene.x, scene.y) + px * scale) / fb;
+        return ImVec2(w.x, w.y);
+    };
+    const dangine::Camera& cam = ctx_.player->camera();
+    const std::vector<Panel> list = panels(target_.x, target_.y);
+    const bool aiming = dangine::input().mouseCaptured() && !looking_;
+    const ImU32 gold = IM_COL32(255, 205, 80, 255), grey = IM_COL32(210, 210, 210, 150);
+    for (const Panel& p : list) {
+        const ImVec2 lo = toScreen({static_cast<float>(p.x), static_cast<float>(p.y)});
+        const ImVec2 hi = toScreen({static_cast<float>(p.x + p.w), static_cast<float>(p.y + p.h)});
+        dl->PushClipRect(lo, hi, true);
+        if (p.camera.ortho) { // a metre grid (coarser when zoomed out), brighter every 8
+            const float metres = p.camera.orthoHeight / static_cast<float>(p.h) * scale.y / fb.y; // per screen px
+            float step = 1.0f;
+            while (step / metres < 8.0f) step *= 2.0f;
+            const glm::vec3 right = p.camera.right(), up = p.camera.up();
+            const float halfW = p.camera.orthoHeight * 0.5f * static_cast<float>(p.w) / static_cast<float>(p.h);
+            const float halfH = p.camera.orthoHeight * 0.5f;
+            const glm::vec3 c = p.camera.position;
+            const float cr = glm::dot(c, right), cu = glm::dot(c, up);
+            for (int axis = 0; axis < 2; ++axis) {
+                const glm::vec3 along = axis == 0 ? right : up, across = axis == 0 ? up : right;
+                const float centre = axis == 0 ? cr : cu, half = axis == 0 ? halfW : halfH;
+                for (float v = std::floor((centre - half) / step) * step; v <= centre + half; v += step) {
+                    const glm::vec3 base = c + along * (v - centre);
+                    const auto a = projectTo(p, base - across * 1000.0f), b = projectTo(p, base + across * 1000.0f);
+                    if (!a || !b) continue;
+                    const bool major = std::fmod(std::abs(v) + 0.001f, step * 8.0f) < 0.01f;
+                    const bool zero = std::abs(v) < 0.001f;
+                    dl->AddLine(toScreen(*a), toScreen(*b), zero ? IM_COL32(120, 140, 200, 110) : major ? IM_COL32(255, 255, 255, 40) : IM_COL32(255, 255, 255, 16));
+                }
+            }
         }
-        ImGui::EndListBox();
+        const auto marker = [&](glm::vec3 base, ImU32 color, bool arrows) {
+            const glm::vec3 centre = base + glm::vec3(0.0f, 0.5f, 0.0f);
+            const auto s = projectTo(p, centre), up = projectTo(p, centre + glm::vec3(0.0f, 0.6f, 0.0f));
+            if (!s || !up) return;
+            const ImVec2 cs = toScreen(*s);
+            const float h = std::clamp(glm::length(*up - *s) * scale.y / fb.y, 5.0f, 60.0f), l = h * 0.4f;
+            for (const glm::vec2 k : {glm::vec2(-1, -1), glm::vec2(1, -1), glm::vec2(-1, 1), glm::vec2(1, 1)}) {
+                const ImVec2 corner(cs.x + k.x * h, cs.y + k.y * h);
+                dl->AddLine(corner, ImVec2(corner.x - k.x * l, corner.y), color, 1.5f);
+                dl->AddLine(corner, ImVec2(corner.x, corner.y - k.y * l), color, 1.5f);
+            }
+            if (!arrows) return;
+            for (int axis = 0; axis < 2; ++axis) { // drag one to slide along that axis
+                const auto a = projectTo(p, base), b = projectTo(p, base + (axis == 0 ? glm::vec3(1, 0, 0) : glm::vec3(0, 0, 1)));
+                if (a && b) dl->AddLine(toScreen(*a), toScreen(*b), axis == 0 ? IM_COL32(255, 80, 64, 255) : IM_COL32(80, 130, 255, 255), 2.5f);
+            }
+        };
+        if (p.camera.ortho) { // every entity as a dot, so the flat views read at a glance
+            ctx_.registry.each<LevelRef, Transform>([&](Entity, LevelRef&, Transform& t) {
+                if (const auto s = projectTo(p, t.position)) dl->AddCircleFilled(toScreen(*s), 2.5f, IM_COL32(120, 220, 140, 200));
+            });
+        }
+        if (tool_ == Tool::Select && !p.camera.ortho && aiming) {
+            const int hover = pickEntity(cam.position, cam.forward());
+            const Entity e = hover >= 0 && (hover != selected_ || blockSel_) ? entityFor(hover) : dangine::kNoEntity;
+            if (const Transform* t = e == dangine::kNoEntity ? nullptr : ctx_.registry.get<Transform>(e)) marker(t->position, grey, false);
+        }
+        if (item()) marker(focus(), gold, !p.camera.ortho && tool_ == Tool::Select);
+        if (list.size() > 1) {
+            const std::string label = p.camera.ortho ? std::format("{}  {:.0f} m", p.name, zoom_) : std::string(p.name);
+            dl->AddText(ImVec2(lo.x + 6, lo.y + 4), IM_COL32(150, 200, 255, 230), label.c_str());
+        }
+        dl->PopClipRect();
+        if (list.size() > 1) dl->AddRect(lo, hi, IM_COL32(70, 80, 100, 255));
     }
+    if (aiming && list.size() == 1) { // the crosshair
+        const ImVec2 c = toScreen(glm::vec2(target_) * 0.5f);
+        dl->AddLine(ImVec2(c.x - 6, c.y), ImVec2(c.x + 7, c.y), IM_COL32(255, 255, 255, 200), 1.5f);
+        dl->AddLine(ImVec2(c.x, c.y - 6), ImVec2(c.x, c.y + 7), IM_COL32(255, 255, 255, 200), 1.5f);
+    }
+}
+
+std::string Editor::hoverText() const {
+    const dangine::Camera& cam = ctx_.player->camera();
+    std::string text;
+    if (const std::optional<Hit> hit = castRay(cam.position, cam.forward())) {
+        text = hit->tile.x >= 0 ? std::format("tile {}, {}", hit->tile.x, hit->tile.y)
+                                : std::format("{:.1f}, {:.1f}, {:.1f}", hit->point.x, hit->point.y, hit->point.z);
+    }
+    return text;
+}
+
+void Editor::toolsUi() {
+    for (int i = 0; i < kTools; ++i) {
+        const std::string label = std::format("{}  {}", i + 1, kToolNames[i]);
+        if (ImGui::Selectable(label.c_str(), tool_ == static_cast<Tool>(i))) tool_ = static_cast<Tool>(i);
+    }
+    ImGui::Separator();
+    ImGui::SliderFloat("Snap", &snap_, 0.05f, 2.0f, "%.2f m");
+    if (tool_ == Tool::Raise || tool_ == Tool::Lower) ImGui::SliderFloat("Brush", &brush_, 1.0f, 16.0f, "%.1f m");
     if (tool_ == Tool::Block) {
         ImGui::Combo("Shape", &shape_, "Box\0Ramp\0");
         ImGui::DragFloat3("Size", &blockSize_.x, 0.05f, 0.05f, 64.0f, "%.2f");
     }
-    ImGui::Separator();
+    if (tool_ == Tool::Place) {
+        ImGui::InputTextWithHint("##filter", "filter prefabs", prefabFilter_, sizeof(prefabFilter_));
+        if (ImGui::BeginListBox("##prefabs", ImVec2(-1, 220))) {
+            const auto& names = prefabNames();
+            for (int i = 0; i < static_cast<int>(names.size()); ++i) {
+                const std::string n(names[static_cast<std::size_t>(i)]);
+                if (prefabFilter_[0] && n.find(prefabFilter_) == std::string::npos) continue;
+                if (ImGui::Selectable(n.c_str(), i == prefab_)) prefab_ = i;
+            }
+            ImGui::EndListBox();
+        }
+    }
+}
+
+void Editor::selectionUi() {
     if (json* b = blockSel_ ? item() : nullptr) { // a block: every field, one undo step per drag
         ImGui::Text("Block #%d", selected_);
-        const auto field = [&](const char* label, const char* key, int n, float speed) {
+        const auto field = [&](const char* label, const char* key) {
             float v[3] = {};
-            for (int i = 0; i < n; ++i) v[i] = (*b)[key][static_cast<std::size_t>(i)].get<float>();
-            const bool moved = n == 3 ? ImGui::DragFloat3(label, v, speed, 0.0f, 0.0f, "%.2f") : false;
+            for (int i = 0; i < 3; ++i) v[i] = (*b)[key][static_cast<std::size_t>(i)].get<float>();
+            const bool moved = ImGui::DragFloat3(label, v, 0.05f, 0.0f, 0.0f, "%.2f");
             if (ImGui::IsItemActivated()) edit(false);
             if (!moved) return;
-            for (int i = 0; i < n; ++i) (*b)[key][static_cast<std::size_t>(i)] = std::round(std::max(v[i], key[0] == 's' ? 0.05f : -1e6f) * 100.0f) / 100.0f;
+            for (int i = 0; i < 3; ++i) (*b)[key][static_cast<std::size_t>(i)] = std::round(std::max(v[i], key[0] == 's' ? 0.05f : -1e6f) * 100.0f) / 100.0f;
             changed();
         };
-        field("Position", "pos", 3, 0.05f);
-        field("Size##block", "size", 3, 0.05f);
+        field("Position", "pos");
+        field("Size##block", "size");
         float yaw = b->value("yaw", 0.0f);
         const bool turned = ImGui::DragFloat("Yaw", &yaw, 1.0f, -360.0f, 360.0f, "%.0f");
         if (ImGui::IsItemActivated()) edit(false);
@@ -856,33 +876,167 @@ void Editor::imgui() {
             }
             ImGui::EndCombo();
         }
-        if (ImGui::Button("Duplicate")) duplicate();
-        ImGui::SameLine();
-        if (ImGui::Button("Delete")) remove();
     } else if (json* e = entry(selected_)) {
-        ImGui::Text("#%d %s", selected_, e->value("type", "?").c_str());
+        ImGui::Text("#%d  %s", selected_, e->value("type", "?").c_str());
         glm::vec2 p = entryPos(*e);
         const glm::vec2 before = p;
-        if (ImGui::DragFloat2("Position", &p.x, 0.05f)) nudge(p - before);
+        if (ImGui::DragFloat2("Position", &p.x, 0.05f, 0.0f, 0.0f, "%.2f")) nudge(p - before);
         float yaw = e->value("yaw", 0.0f);
         const float yawBefore = yaw;
         if (ImGui::DragFloat("Yaw", &yaw, 1.0f, -360.0f, 360.0f, "%.0f")) rotate(yaw - yawBefore);
-        if (ImGui::Button("Duplicate")) duplicate();
-        ImGui::SameLine();
-        if (ImGui::Button("Delete")) remove();
+        for (auto it = e->begin(); it != e->end(); ++it) { // the entry's other settings, read-only
+            if (it.key() == "type" || it.key() == "pos" || it.key() == "yaw" || it.key() == "tile") continue;
+            ImGui::TextDisabled("%s: %s", it.key().c_str(), it->dump().c_str());
+        }
     } else {
-        ImGui::TextDisabled("Nothing selected (Select tool, click)");
+        ImGui::TextDisabled("Nothing selected");
+        return;
     }
-    ImGui::Separator();
-    if (ImGui::Button("Undo")) undo();
+    if (ImGui::Button("Duplicate")) duplicate();
     ImGui::SameLine();
-    if (ImGui::Button("Redo")) redo();
+    if (ImGui::Button("Delete")) remove();
     ImGui::SameLine();
-    ImGui::Text("%zu", undo_.size());
-    if (ImGui::Button(savedAs_.empty() ? "Save (needs a name)" : ("Save " + savedAs_).c_str())) save("", status_);
-    ImGui::InputText("##name", saveName_, sizeof(saveName_));
+    if (ImGui::Button("Frame")) centre_ = focus();
+}
+
+void Editor::outlinerUi() {
+    ImGui::InputTextWithHint("##find", "filter", outlinerFilter_, sizeof(outlinerFilter_));
+    if (!ImGui::BeginChild("##list")) {
+        ImGui::EndChild();
+        return;
+    }
+    int i = 0;
+    for (const json& e : doc_.value("entities", json::array())) {
+        const glm::vec2 p = entryPos(e);
+        const std::string label = std::format("{}  #{}  ({:.1f}, {:.1f})", e.value("type", "?"), i, p.x, p.y);
+        if (!outlinerFilter_[0] || label.find(outlinerFilter_) != std::string::npos) {
+            if (ImGui::Selectable(label.c_str(), !blockSel_ && selected_ == i)) select(i);
+        }
+        ++i;
+    }
+    i = 0;
+    for (const json& b : doc_.value("blocks", json::array())) {
+        const std::string label = std::format("[{}]  block {}", b.value("shape", "box"), i);
+        if (!outlinerFilter_[0] || label.find(outlinerFilter_) != std::string::npos) {
+            if (ImGui::Selectable(label.c_str(), blockSel_ && selected_ == i)) selectBlock(i);
+        }
+        ++i;
+    }
+    ImGui::EndChild();
+}
+
+void Editor::saveAsPopup() {
+    if (openSaveAs_) ImGui::OpenPopup("Save level as"), openSaveAs_ = false;
+    if (!ImGui::BeginPopupModal("Save level as", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
+    ImGui::TextUnformatted("assets/maps/<name>.json   (a-z, 0-9, _)");
+    if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
+    const bool enter = ImGui::InputText("##saveas", saveName_, sizeof(saveName_), ImGuiInputTextFlags_EnterReturnsTrue);
+    if (ImGui::Button("Save") || enter) {
+        if (save(saveName_, status_)) ImGui::CloseCurrentPopup();
+    }
     ImGui::SameLine();
-    if (ImGui::Button("Save as")) save(saveName_, status_);
-    if (!status_.empty()) ImGui::TextWrapped("%s", status_.c_str());
+    if (ImGui::Button("Cancel")) ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
+}
+
+void Editor::imgui() {
+    if (!active_) return;
+    overlay();
+    if (!studio_) { // in game: one small window, the crosshair does the rest
+        ImGui::SetNextWindowPos(ImVec2(10, 10), ImGuiCond_FirstUseEver);
+        ImGui::SetNextWindowSize(ImVec2(250, 0), ImGuiCond_FirstUseEver);
+        if (ImGui::Begin("Edit mode")) {
+            ImGui::Text("%s%s", ctx_.level.c_str(), dirty_ ? "  *" : "");
+            ImGui::TextDisabled("%s", hoverText().c_str());
+            toolsUi();
+            ImGui::Separator();
+            selectionUi();
+            ImGui::Separator();
+            if (ImGui::Button("Undo")) undo();
+            ImGui::SameLine();
+            if (ImGui::Button("Redo")) redo();
+            ImGui::SameLine();
+            if (ImGui::Button("Save")) {
+                if (savedAs_.empty()) openSaveAs_ = true;
+                else save("", status_);
+            }
+            if (!status_.empty()) ImGui::TextWrapped("%s", status_.c_str());
+            ImGui::TextDisabled("Esc: cursor   F4: back to the game");
+        }
+        ImGui::End();
+        saveAsPopup();
+        return;
+    }
+    // The level design tool: menu bar, tools left, outliner and properties right, status bottom;
+    // the game's views fill the middle (sceneArea).
+    const ImGuiIO& io = ImGui::GetIO();
+    const float W = io.DisplaySize.x, H = io.DisplaySize.y;
+    float menuH = 0.0f;
+    if (ImGui::BeginMainMenuBar()) {
+        menuH = ImGui::GetWindowSize().y;
+        if (ImGui::BeginMenu("File")) {
+            if (ImGui::MenuItem("Save", "Ctrl+S")) {
+                if (savedAs_.empty()) openSaveAs_ = true;
+                else save("", status_);
+            }
+            if (ImGui::MenuItem("Save as...")) openSaveAs_ = true;
+            ImGui::Separator();
+            for (const char* level : {"test_room", "crypt_depths", "barrow_kings", "blackpine_hollow", "drowned_temple", "vaelmoor_spire", "overworld"}) {
+                if (ImGui::MenuItem((std::string("Open ") + level).c_str())) openLevel_ = level;
+            }
+            ImGui::Separator();
+            if (ImGui::MenuItem("Quit")) dangine::console().exec("quit");
+            ImGui::EndMenu();
+        }
+        if (ImGui::BeginMenu("Edit")) {
+            if (ImGui::MenuItem("Undo", "Ctrl+Z", false, !undo_.empty())) undo();
+            if (ImGui::MenuItem("Redo", "Ctrl+Y", false, !redo_.empty())) redo();
+            ImGui::Separator();
+            if (ImGui::MenuItem("Duplicate", "Ctrl+D", false, item() != nullptr)) duplicate();
+            if (ImGui::MenuItem("Delete", "Del", false, item() != nullptr)) remove();
+            ImGui::EndMenu();
+        }
+        if (ImGui::BeginMenu("View")) {
+            if (ImGui::MenuItem("Four panels", "V", quad_)) quad_ = !quad_;
+            if (ImGui::MenuItem("Frame selection", "F")) centre_ = focus();
+            dangine::CVar* wire = dangine::cvars().find("r_wireframe");
+            if (wire && ImGui::MenuItem("Wireframe 3D", nullptr, wire->asBool())) dangine::cvars().set("r_wireframe", wire->asBool() ? "0" : "1");
+            ImGui::EndMenu();
+        }
+        if (ImGui::BeginMenu("Play")) {
+            if (ImGui::MenuItem("Play from the camera", "F4")) playRequested_ = true;
+            ImGui::EndMenu();
+        }
+        ImGui::SameLine(W - 260.0f);
+        ImGui::TextDisabled("%s%s", ctx_.level.c_str(), dirty_ ? "  (unsaved)" : "");
+        ImGui::EndMainMenuBar();
+    }
+    const float statusH = ImGui::GetFrameHeight() + 6.0f, leftW = 230.0f, rightW = 290.0f;
+    const float top = menuH, bottom = H - statusH, mid = top + (bottom - top) * 0.45f;
+    constexpr ImGuiWindowFlags kFixed = ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse |
+                                        ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus;
+    const auto panel = [&](const char* name, float x, float y, float w, float h, auto body) {
+        ImGui::SetNextWindowPos(ImVec2(x, y));
+        ImGui::SetNextWindowSize(ImVec2(w, h));
+        if (ImGui::Begin(name, nullptr, kFixed)) body();
+        ImGui::End();
+    };
+    panel("Tools", 0.0f, top, leftW, bottom - top, [&] { toolsUi(); });
+    panel("Outliner", W - rightW, top, rightW, mid - top, [&] { outlinerUi(); });
+    panel("Properties", W - rightW, mid, rightW, bottom - mid, [&] { selectionUi(); });
+    ImGui::SetNextWindowPos(ImVec2(0.0f, bottom));
+    ImGui::SetNextWindowSize(ImVec2(W, statusH));
+    if (ImGui::Begin("##status", nullptr, kFixed | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoScrollbar)) {
+        ImGui::Text("%s", kToolNames[static_cast<int>(tool_)]);
+        ImGui::SameLine(110.0f);
+        ImGui::TextDisabled("%s", hoverText().c_str());
+        ImGui::SameLine(260.0f);
+        ImGui::TextUnformatted(status_.c_str());
+        ImGui::SameLine(std::max(560.0f, W - 520.0f));
+        ImGui::TextDisabled("click act  drag move  right-drag look (WASD)  wheel zoom  V panels  F frame  F4 play");
+    }
     ImGui::End();
+    saveAsPopup();
+    const glm::vec2 fb(io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
+    area_ = {leftW * fb.x, top * fb.y, (W - leftW - rightW) * fb.x, (bottom - top) * fb.y};
 }

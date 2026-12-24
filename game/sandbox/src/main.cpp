@@ -133,6 +133,7 @@ public:
         if (!scripted_) loadSettings(kSettingsFile);
         if (launcher_ && levelOk_) { // straight into the editor: four panels, cursor free
             started_ = true;
+            editor_.setStudio(true);
             std::string why;
             if (editor_.begin(why)) editor_.setQuad(true);
             else log::warn("editor: {}", why);
@@ -161,6 +162,7 @@ public:
     void onImGui() override {
         if (!menu_.isOpen()) editor_.imgui();
     }
+    dangine::ScreenRect sceneArea() const override { return menu_.isOpen() ? dangine::ScreenRect{} : editor_.sceneArea(); }
     bool perfCounts() const override { return levelOk_ && !menu_.isOpen(); } // play, not menus
     std::string perfContext() const override {
         const glm::vec3 p = player_.body().position;
@@ -196,7 +198,11 @@ public:
             time_ += dt;
             return;
         }
-        if (hit(in, Act::Edit)) toggleEdit();
+        if (hit(in, Act::Edit) || editor_.takePlay()) toggleEdit();
+        if (const std::string level = editor_.takeOpenLevel(); !level.empty() && enter(level, "start")) {
+            std::string why;
+            if (!editor_.begin(why)) hud_.message("Cannot edit: " + why + ".");
+        }
         if (editor_.active()) { // the game holds still; the camera flies
             player_.update(dt, in, mouseSensitivity_->asFloat());
             editor_.update(in, dt);

@@ -4,7 +4,7 @@
   "builtin-baseline": "5e7b2816be2a4e2046bab384277689402e32f2c9",
   "dependencies": [
     "sdl3",
-    { "name": "imgui", "features": ["sdl3-binding", "opengl3-binding"] },
+    { "name": "imgui", "features": ["sdl3-binding", "opengl3-binding", "docking-experimental"] },
     "glm",
     { "name": "glad", "features": ["gl-api-46"] },
     "stb",

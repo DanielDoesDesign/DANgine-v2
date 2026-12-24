@@ -20,6 +20,7 @@
 #include <nlohmann/json.hpp>
 
 #include <optional>
+#include <utility>
 #include <string>
 #include <vector>
 
@@ -45,8 +46,15 @@ public:
     void setQuad(bool on) { quad_ = on; }
 
     void update(const dangine::Input& in, float dt);
-    void draw(dangine::Renderer& r) const; // selection marker, tool and hints (UI pixels)
-    void imgui();                          // the tool panel (window pixels)
+    void draw(dangine::Renderer& r) const; // records the frame size (the editor draws in ImGui)
+    void imgui();                          // windows and overlay lines (window pixels)
+    // The level design tool (dangine-editor): menu bar, tool, outliner and property panels around
+    // the views. Off: the in-game edit mode, one small window.
+    void setStudio(bool on) { studio_ = on; }
+    dangine::ScreenRect sceneArea() const; // where the views go (empty: the whole window)
+    // Requests from the menus, taken by the game: open a level, play from the camera.
+    std::string takeOpenLevel() { return std::exchange(openLevel_, std::string()); }
+    bool takePlay() { return std::exchange(playRequested_, false); }
 
     // The edits (keys, clicks, panel and console commands all come here).
     void setTool(Tool t) { tool_ = t; }
@@ -84,6 +92,12 @@ public:
     int pickBlock(const glm::vec3& origin, const glm::vec3& dir, float* distance = nullptr) const;
 
 private:
+    void overlay();      // selection, arrows, grid, labels: ImGui lines over the frame
+    void toolsUi();
+    void selectionUi();
+    void outlinerUi();
+    void saveAsPopup();
+    std::string hoverText() const;
     void act(const glm::vec3& origin, const glm::vec3& dir, const Panel* flat, glm::vec3 flatPoint); // the tool, at a ray
     void cursor(const dangine::Input& in); // free-cursor clicks, drags and zoom
     glm::vec3 focus() const;               // the selection's position (else the camera's feet)
@@ -115,6 +129,13 @@ private:
     std::string status_;       // last message, shown in the corner
     char saveName_[64] = {};
     bool quad_ = false;
+    bool studio_ = false;
+    dangine::ScreenRect area_;
+    char prefabFilter_[32] = {};
+    char outlinerFilter_[32] = {};
+    bool openSaveAs_ = false;
+    bool playRequested_ = false;
+    std::string openLevel_;
     bool blockSel_ = false;     // selected_ is an index into "blocks", not "entities"
     int shape_ = 0;             // Block tool: 0 box, 1 ramp
     glm::vec3 blockSize_{2.0f, 1.0f, 2.0f};
