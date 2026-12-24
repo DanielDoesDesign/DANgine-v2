@@ -47,6 +47,9 @@ public:
     // whole window. The frame keeps its aspect inside (r_fit matches it), and the free cursor maps
     // through it. Read after onImGui, so a layout made there applies to the same frame.
     virtual ScreenRect sceneArea() const { return {}; }
+    // True when the game shows the frame itself (an ImGui window with Renderer::frameTexture):
+    // the engine then skips its blit. sceneArea still shapes the frame and maps the cursor.
+    virtual bool showsFrame() const { return false; }
 };
 
 // Runs the engine until quit. Command line:

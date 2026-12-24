@@ -401,7 +401,7 @@ public:
 
     RenderStats lastFrameStats() const override { return lastStats_; }
 
-    void endFrame(ImDrawData* imgui, bool integerScale, const Viewport& area) override {
+    void endFrame(ImDrawData* imgui, bool integerScale, const Viewport& area, bool blit) override {
         flushSprites();
         flushUI(); // (back to solid polygons for the blit and ImGui)
         lastStats_ = stats_;
@@ -415,11 +415,13 @@ public:
         glClear(GL_COLOR_BUFFER_BIT);
 
         const Viewport vp = computeLetterbox(width_, height_, area.width, area.height, integerScale);
-        glViewport(area.x + vp.x, area.y + vp.y, vp.width, vp.height);
-        glUseProgram(blitProgram_);
-        glBindTextureUnit(0, colorTex_);
-        glBindVertexArray(emptyVao_);
-        glDrawArrays(GL_TRIANGLES, 0, 3);
+        if (blit) {
+            glViewport(area.x + vp.x, area.y + vp.y, vp.width, vp.height);
+            glUseProgram(blitProgram_);
+            glBindTextureUnit(0, colorTex_);
+            glBindVertexArray(emptyVao_);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+        }
 
         glViewport(0, 0, ww, wh);
         if (imgui) {
@@ -456,6 +458,7 @@ public:
         if (on != wireframe_) flushSprites();
         wireframe_ = on;
     }
+    std::uintptr_t frameTexture() const override { return colorTex_; }
     int targetWidth() const override { return width_; }
     int targetHeight() const override { return height_; }
     glm::vec2 uiSize() const override {

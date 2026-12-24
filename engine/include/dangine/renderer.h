@@ -109,6 +109,9 @@ public:
     virtual void setLodBias(float /*bias*/) {}
     // Mipmaps for minified textures (off: raw nearest texels at every distance, which shimmer).
     virtual void setMipmaps(bool /*on*/) {}
+    // The low-res frame as an ImGui texture id (for showing it in a tool window; rows bottom-up,
+    // so draw it with uv0 (0, 1), uv1 (1, 0)). 0 if the backend cannot.
+    virtual std::uintptr_t frameTexture() const { return 0; }
     // World meshes and sprites as lines (debug); the 2D overlay and the sky stay solid.
     // Applies to 3D draws after the call, so it can differ per viewport within a frame.
     virtual void setWireframe(bool /*on*/) {}

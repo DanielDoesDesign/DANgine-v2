@@ -36,7 +36,7 @@ public:
     virtual void beginFrame(int targetWidth, int targetHeight, int uiScale) = 0;
     // Scales the low-res target to the window, draws ImGui on top, presents.
     // Blits the frame into `area` (window pixels, origin bottom-left as GL), then draws ImGui.
-    virtual void endFrame(ImDrawData* imgui, bool integerScale, const Viewport& area) = 0;
+    virtual void endFrame(ImDrawData* imgui, bool integerScale, const Viewport& area, bool blit = true) = 0;
 
     virtual void setVsync(bool enabled) = 0;
     // Reads back the low-res target. Call between frames.

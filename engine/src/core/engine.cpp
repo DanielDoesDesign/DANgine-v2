@@ -233,6 +233,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
 
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
+    ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_DockingEnable; // tool windows (the level editor) dock
     ImGui::GetIO().IniFilename = nullptr;
     applyRetroImGuiStyle();
     if (!e.renderer->imguiInit()) {
@@ -440,7 +441,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
             SDL_GetWindowSizeInPixels(e.window, &ww, &wh);
             const ScreenRect a = sceneArea();
             const Viewport area{static_cast<int>(a.x), wh - static_cast<int>(a.y + a.h), static_cast<int>(a.w), static_cast<int>(a.h)};
-            e.renderer->endFrame(ImGui::GetDrawData(), cv.integerScale->asBool(), area);
+            e.renderer->endFrame(ImGui::GetDrawData(), cv.integerScale->asBool(), area, !app.showsFrame());
         }
 
         e.realTime += realDt;
