@@ -349,6 +349,13 @@ void Player::teleport(const glm::vec3& feet) {
     fly_.active = false;
     orbit_.active = false;
     body_.position = feet;
+    // Feet given at floor height may be inside a ramp or block there: stand on its surface instead
+    // (a box starting inside a brush is not stopped by it).
+    dangine::RayHit hit;
+    constexpr float kLook = 1.5f; // from this far above the feet, under a grid ceiling
+    if (world_ && world_->raycast(feet + glm::vec3(0.0f, kLook, 0.0f), {0.0f, -1.0f, 0.0f}, kLook, hit)) {
+        body_.position.y = std::max(feet.y, hit.point.y);
+    }
     body_.velocity = glm::vec3(0.0f);
     body_.onGround = false;
     airTime_ = airMax_ = 0.0f;
