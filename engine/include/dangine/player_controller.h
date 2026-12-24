@@ -8,6 +8,7 @@
 
 namespace dangine {
 
+// Tuning for the controller (units are metres and seconds).
 struct PlayerMoveSettings {
     float walkSpeed = 4.5f;   // units/s (1 unit ~ 1 m)
     float runMultiplier = 1.7f;
@@ -23,6 +24,7 @@ struct PlayerMoveSettings {
     float stepHeight = 0.25f; // walks up ledges this high (stairs, ramp colliders); 0 = off
 };
 
+// What the mover wants this step: filled by the keyboard, the autopilot or a monster's Brain.
 struct PlayerInput {
     glm::vec2 move{0.0f}; // x = strafe right, y = forward; each -1..1
     float yaw = 0.0f;     // radians, same convention as Camera::yaw
@@ -30,13 +32,16 @@ struct PlayerInput {
     bool run = false;
 };
 
+// A character's position and velocity, moved against a CollisionWorld by update().
 class PlayerController {
 public:
     glm::vec3 position{0.0f}; // feet (bottom centre of the box)
     glm::vec3 velocity{0.0f};
     bool onGround = false;
 
+    // Advances by dt in fixed substeps.
     void update(const CollisionWorld& world, const PlayerInput& input, float dt, const PlayerMoveSettings& s);
+    // The character's collision box at its position.
     AABB bounds(const PlayerMoveSettings& s) const;
     glm::vec3 eye(const PlayerMoveSettings& s) const { return position + glm::vec3(0.0f, s.eyeHeight, 0.0f); }
 

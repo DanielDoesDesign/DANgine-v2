@@ -9,6 +9,8 @@
 
 namespace dangine {
 
+// The terrain: heights on a regular grid. Query it with heightAt / normalAt; the physics world
+// uses it as ground.
 struct Heightfield {
     int cols = 0, rows = 0;    // vertices along X and Z
     float cellSize = 2.0f;     // metres between vertices
@@ -24,6 +26,7 @@ struct Heightfield {
     glm::vec3 normalAt(float x, float z) const;
 };
 
+// Inputs to makeNoiseHeightfield.
 struct NoiseTerrainSettings {
     int cols = 129, rows = 129;
     float cellSize = 2.0f;

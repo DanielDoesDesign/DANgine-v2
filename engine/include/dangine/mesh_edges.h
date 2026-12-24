@@ -7,6 +7,7 @@
 
 namespace dangine {
 
+// Boundary and crease edges of `triangles` as a line mesh.
 MeshData featureEdges(const MeshData& triangles, float creaseDeg = 20.0f);
 
 } // namespace dangine

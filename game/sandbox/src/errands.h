@@ -11,5 +11,7 @@
 
 // Starts an errand; returns false (with a reason in `error`) if there is nothing to do it on.
 bool startErrand(GameContext& ctx, const std::string& kind, const std::string& what, std::string& error);
+// Cancels the current errand, recording `why` as its result.
 void stopErrand(GameContext& ctx, const std::string& why);
+// Each update: steers the player toward the errand's goal and finishes or fails it.
 void errandSystem(GameContext& ctx, float dt);

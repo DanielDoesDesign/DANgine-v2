@@ -10,6 +10,7 @@
 
 namespace dangine {
 
+// Inputs to generateDungeon. The same settings and seed always give the same layout.
 struct DungeonGenSettings {
     int width = 40;  // tiles, including the outer wall
     int height = 30;
@@ -20,6 +21,7 @@ struct DungeonGenSettings {
     std::uint32_t seed = 1;
 };
 
+// One room: its interior in tiles.
 struct DungeonRoom {
     glm::ivec2 min{0}; // first interior tile
     glm::ivec2 size{0};
@@ -29,6 +31,7 @@ struct DungeonRoom {
     }
 };
 
+// The result: tile rows ready for GridMap, plus the rooms for the game to furnish.
 struct DungeonLayout {
     std::vector<std::string> rows; // '#' wall, '.' floor (GridMap tiles; no 'S')
     std::vector<DungeonRoom> rooms;
@@ -36,6 +39,7 @@ struct DungeonLayout {
     int endRoom = 0;   // the room furthest (by walking) from the start
 };
 
+// Lays out a dungeon from the settings.
 DungeonLayout generateDungeon(const DungeonGenSettings& settings);
 
 } // namespace dangine

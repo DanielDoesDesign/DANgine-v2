@@ -9,8 +9,11 @@
 #include <string>
 #include <vector>
 
+// The menu state machine. It does not own the game: update() and back() return an Action for
+// Sandbox::apply to carry out.
 class Menu {
 public:
+    // Which page is showing.
     enum class Screen { Closed, Main, Settings, Debug };
     // A debug row: `value` shows its state (empty for an action), `act` toggles or runs it.
     struct DebugItem {
@@ -19,8 +22,10 @@ public:
         std::function<void()> act;
     };
     void setDebugItems(std::vector<DebugItem> items) { debug_ = std::move(items); }
+    // What the game should do after a menu step.
     enum class Action { None, Resume, NewGame, Gallery, Quit };
 
+    // Opens a screen; inGame says whether a game is running (Continue is offered).
     void open(Screen screen, bool inGame);
     void close() { screen_ = Screen::Closed; }
     bool isOpen() const { return screen_ != Screen::Closed; }
@@ -30,9 +35,11 @@ public:
     bool capturing() const { return capturing_; }
     // Escape: settings -> main; main -> Resume when a game is running.
     Action back();
+    // One update: keyboard and pointer navigation.
     Action update(const dangine::Input& in);
     // Picks a main-menu item by its label (console / tests): "continue", "new game", "gallery", ...
     Action choose(const std::string& label);
+    // Draws the open screen into the UI canvas.
     void draw(dangine::Renderer& r, double time);
 
 private:

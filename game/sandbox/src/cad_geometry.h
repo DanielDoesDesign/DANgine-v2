@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <vector>
 
+// What a segment is, so views can style and filter them.
 enum class CadKind : std::uint8_t {
     Wall,          // horizontal wall edge (floor line at y = 0 or top line at wallHeight)
     WallVertical,  // vertical wall edge at a wall corner / run end (a point in Top)
@@ -24,8 +25,10 @@ enum class CadKind : std::uint8_t {
     BlockVertical, // vertical block edge (a point in Top)
 };
 
+// The three orthographic views.
 enum class CadView : std::uint8_t { Top, Front, Side };
 
+// One world-space line; `kind` is a CadKind.
 struct CadSegment {
     glm::vec3 a, b;
     std::uint8_t kind; // a CadKind

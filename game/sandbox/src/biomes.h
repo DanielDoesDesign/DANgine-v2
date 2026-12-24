@@ -11,6 +11,7 @@
 
 struct GameContext;
 
+// One region of the overworld.
 struct Biome {
     std::string name;
     int danger = 1;               // monster level here (1..5)
@@ -22,10 +23,12 @@ struct Biome {
     float fogEnd = 140.0f;
 };
 
+// All regions, with lookup and blend weights.
 struct BiomeMap {
     std::vector<Biome> biomes;
     float blend = 14.0f; // metres over which neighbouring biomes mix
 
+    // True for levels with no biomes (dungeons).
     bool empty() const { return biomes.empty(); }
     int at(glm::vec2 xz) const; // index of the region containing xz (-1 if none)
     // Soft weights (sum 1) for blending per-biome values at xz.
