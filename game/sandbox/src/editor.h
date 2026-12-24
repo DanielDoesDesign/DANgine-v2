@@ -6,7 +6,8 @@
 //
 // Tools (keys 1-6 while flying, or the panel): Select (click an entity; arrows nudge, R rotates,
 // Delete, Ctrl+D duplicates), Place (click to drop the chosen prefab; wheel picks), Wall / Floor
-// (click to paint grid tiles in dungeons), Raise / Lower (outdoor terrain). Ctrl+Z / Ctrl+Y undo.
+// (click to paint grid tiles in dungeons), Raise / Lower (outdoor terrain), Block (blockout boxes
+// and ramps; PgUp / PgDn lift the selected block). Ctrl+Z / Ctrl+Y undo.
 //
 // Views: V switches between the one 3D view and four panels (top, front and side wireframe plus
 // 3D). With the cursor free (Esc), clicks act where the cursor points in any panel, the right
@@ -23,7 +24,7 @@
 
 class Editor {
 public:
-    enum class Tool { Select, Place, Wall, Floor, Raise, Lower };
+    enum class Tool { Select, Place, Wall, Floor, Raise, Lower, Block };
 
     explicit Editor(GameContext& ctx) : ctx_(ctx) {}
 
@@ -49,7 +50,12 @@ public:
     // The edits (keys, clicks, panel and console commands all come here).
     void setTool(Tool t) { tool_ = t; }
     Tool tool() const { return tool_; }
-    bool select(int index); // an entry of the document's "entities" (-1: none)
+    bool select(int index);      // an entry of the document's "entities" (-1: none)
+    bool selectBlock(int index); // an entry of "blocks"
+    bool blockSelected() const { return blockSel_ && selected_ >= 0; }
+    int blockCount() const;
+    void placeBlock(glm::vec3 base, float yawDeg); // the panel's shape and size
+    void raise(float dy);                          // a block, up or down
     int selected() const { return selected_; }
     void nudge(glm::vec2 deltaXZ);
     void rotate(float degrees);
@@ -74,6 +80,7 @@ public:
     };
     std::optional<Hit> castRay(const glm::vec3& origin, const glm::vec3& dir, float maxDist = 80.0f) const;
     int pickEntity(const glm::vec3& origin, const glm::vec3& dir) const; // document index, -1 none
+    int pickBlock(const glm::vec3& origin, const glm::vec3& dir, float* distance = nullptr) const;
 
 private:
     void act(const glm::vec3& origin, const glm::vec3& dir, const Panel* flat, glm::vec3 flatPoint); // the tool, at a ray
@@ -81,18 +88,20 @@ private:
     glm::vec3 focus() const;               // what the flat panels centre on
     void moveTo(glm::vec2 xz);             // dragging: one undo step per drag
     void setPos(glm::vec2 xz);             // the selection's document position, and on screen
-    void edit();   // record the document before a change (undo) and mark the rebuild
+    void edit(bool rebuild = true); // record the document before a change (undo), and mark the rebuild
+    void changed();                 // after changing the selection: blocks rebuild now, entities soon
+    nlohmann::ordered_json* item();         // the selected entity or block entry
     void reload(); // rebuild the level from the document, keeping the camera
     dangine::Entity entityFor(int index) const;
-    nlohmann::json* entry(int index);
-    glm::vec2 entryPos(const nlohmann::json& e) const;
+    nlohmann::ordered_json* entry(int index);
+    glm::vec2 entryPos(const nlohmann::ordered_json& e) const;
     std::string prefabName() const;
 
     GameContext& ctx_;
     bool active_ = false;
     bool wasNoclip_ = false;
     Tool tool_ = Tool::Select;
-    nlohmann::json doc_;
+    nlohmann::ordered_json doc_;
     std::string savedAs_;      // file name to save to ("" until chosen, for generated levels)
     std::vector<std::string> undo_, redo_;
     bool dirty_ = false;       // differs from the file on disk
@@ -104,6 +113,9 @@ private:
     std::string status_;       // last message, shown in the corner
     char saveName_[64] = {};
     bool quad_ = false;
+    bool blockSel_ = false;     // selected_ is an index into "blocks", not "entities"
+    int shape_ = 0;             // Block tool: 0 box, 1 ramp
+    glm::vec3 blockSize_{2.0f, 1.0f, 2.0f};
     float zoom_ = 24.0f;        // metres the flat panels show top to bottom
     mutable glm::vec2 uiToTarget_{1.0f}; // from the last draw: UI pixels -> target pixels
     mutable glm::ivec2 target_{0};

@@ -1,7 +1,9 @@
 # Sandbox: a test game on top of the engine. Links only the engine's public target.
+# The game is a library with two front doors: sandbox (the game) and dangine-editor (the same
+# game opened straight into the level editor, four panels).
 find_package(nlohmann_json CONFIG REQUIRED)
 
-add_executable(sandbox
+add_library(sandbox_game STATIC
     src/assets.cpp
     src/biomes.cpp
     src/blocks.cpp
@@ -28,11 +30,17 @@ add_executable(sandbox
     src/weapons.cpp
 )
 # The level editor saves to the source tree too, so edits survive the next build's asset copy.
-target_compile_definitions(sandbox PRIVATE SANDBOX_SOURCE_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/assets")
-target_link_libraries(sandbox PRIVATE DANgine::engine nlohmann_json::nlohmann_json)
+target_compile_definitions(sandbox_game PRIVATE SANDBOX_SOURCE_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/assets")
+target_link_libraries(sandbox_game PUBLIC DANgine::engine nlohmann_json::nlohmann_json)
+
+add_executable(sandbox src/entry_game.cpp)
+target_link_libraries(sandbox PRIVATE sandbox_game)
+add_executable(dangine-editor src/entry_editor.cpp)
+target_link_libraries(dangine-editor PRIVATE sandbox_game)
 
 # Copy assets next to the executable on every build (they are tiny; a data-only edit needs no relink).
 add_custom_target(sandbox_assets ALL
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/assets $<TARGET_FILE_DIR:sandbox>/assets
     COMMENT "Copying sandbox assets")
 add_dependencies(sandbox sandbox_assets)
+add_dependencies(dangine-editor sandbox_assets)

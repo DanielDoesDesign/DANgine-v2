@@ -35,6 +35,8 @@ namespace {
 
 class Sandbox final : public dangine::App {
 public:
+    explicit Sandbox(bool launcher) : launcher_(launcher) {}
+
     bool onInit(dangine::Renderer& renderer) override {
         using namespace dangine;
         testPattern_ = cvars().add("sb_test_pattern", "0", "sandbox: show the diagnostic pattern instead of the level");
@@ -61,7 +63,9 @@ public:
             log::error("sandbox: asset load failed");
             return true; // test pattern makes the problem visible
         }
-        levelOk_ = enter("overworld", "start");
+        edLevel_ = cvars().add("ed_level", "test_room", "dangine-editor: the level it opens");
+        levelOk_ = enter(launcher_ ? edLevel_->value : "overworld", "start");
+        if (!levelOk_ && launcher_) levelOk_ = enter("test_room", "start");
         player_.registerWatches();
         registerSandboxTools(player_, map_, ctx_);
         watch("sb_gems", [this] {
@@ -120,13 +124,19 @@ public:
         watch("ed_active", [this] { return editor_.active() ? 1.0 : 0.0; }, "1 while the level editor is on");
         watch("ed_selected", [this] { return static_cast<double>(editor_.selected()); }, "editor: selected entity index (-1 none)");
         watch("ed_entities", [this] { return static_cast<double>(editor_.entityCount()); }, "editor: entities in the level document");
+        watch("ed_blocks", [this] { return static_cast<double>(editor_.blockCount()); }, "editor: blockout shapes in the document");
         watch("ed_dirty", [this] { return editor_.dirty() ? 1.0 : 0.0; }, "editor: unsaved edits");
         watch("sb_outdoors", [this] { return ctx_.terrain ? 1.0 : 0.0; }, "1 in the overworld, 0 underground");
         registerCommands();
         // Player settings, and the title menu (not for test runs: they drive the game directly).
         scripted_ = cvars().find("script_active") && cvars().find("script_active")->asBool();
-        if (!scripted_) {
-            loadSettings(kSettingsFile);
+        if (!scripted_) loadSettings(kSettingsFile);
+        if (launcher_ && levelOk_) { // straight into the editor: four panels, cursor free
+            started_ = true;
+            std::string why;
+            if (editor_.begin(why)) editor_.setQuad(true);
+            else log::warn("editor: {}", why);
+        } else if (!scripted_) {
             menu_.open(Menu::Screen::Main, false);
         }
         watch("sb_menu", [this] { return static_cast<double>(menu_.screen()); }, "0 closed, 1 main menu, 2 settings, 3 debug");
@@ -162,6 +172,15 @@ public:
     void onUpdate(float dt) override {
         if (!levelOk_) return;
         dangine::Input& in = dangine::input();
+        if (launcher_ && !launched_) { // +ed_level arrives after onInit: open that level now
+            launched_ = true;
+            if (edLevel_->value != ctx_.level && enter(edLevel_->value, "start")) {
+                std::string why;
+                editor_.end();
+                if (editor_.begin(why)) editor_.setQuad(true);
+                else hud_.message("Cannot edit: " + why + ".");
+            }
+        }
         if (in.pressed(dangine::Key::F3)) { // straight to the debug screen (and back)
             if (menu_.screen() == Menu::Screen::Debug) apply(menu_.back()), apply(menu_.back());
             else menu_.open(Menu::Screen::Debug, started_), dangine::input().setMouseCaptured(false);
@@ -472,7 +491,8 @@ private:
                      });
         c.addCommand("edit",
                      "edit [on|off|tool <name>|select <i>|nudge <dx> <dz>|rotate <deg>|delete|dup|place <prefab> <x> <z> [yaw]|"
-                     "paint wall|floor <col> <row>|sculpt <x> <z> <h>|undo|redo|save [name]|aim]: the level editor",
+                     "paint wall|floor <col> <row>|sculpt <x> <z> <h>|block <x> <y> <z> [yaw]|selblock <i>|raise <dy>|undo|redo|save [name]|aim]: "
+                     "the level editor",
                      [this](const Console::Args& a, std::string& out) {
                          const std::string what = a.size() > 1 ? a[1] : "on";
                          const auto f = [&](std::size_t i) { return a.size() > i ? std::stof(a[i]) : 0.0f; };
@@ -485,11 +505,14 @@ private:
                              out += "not editing (edit on)\n";
                              return;
                          } else if (what == "tool" && a.size() > 2) {
-                             static const char* kTools[] = {"select", "place", "wall", "floor", "raise", "lower"};
-                             for (int i = 0; i < 6; ++i) {
+                             static const char* kTools[] = {"select", "place", "wall", "floor", "raise", "lower", "block"};
+                             for (int i = 0; i < 7; ++i) {
                                  if (a[2] == kTools[i]) editor_.setTool(static_cast<Editor::Tool>(i));
                              }
                          } else if (what == "select") editor_.select(static_cast<int>(f(2)));
+                         else if (what == "selblock") editor_.selectBlock(static_cast<int>(f(2)));
+                         else if (what == "block" && a.size() > 4) editor_.placeBlock({f(2), f(3), f(4)}, f(5));
+                         else if (what == "raise") editor_.raise(f(2));
                          else if (what == "nudge") editor_.nudge({f(2), f(3)});
                          else if (what == "rotate") editor_.rotate(f(2));
                          else if (what == "delete") editor_.remove();
@@ -626,6 +649,9 @@ private:
     dangine::CVar* showHud_ = nullptr;
     dangine::CVar* fov_ = nullptr;
     Editor editor_{ctx_};
+    bool launcher_ = false;            // dangine-editor: opens in the editor
+    bool launched_ = false;
+    dangine::CVar* edLevel_ = nullptr;
     dangine::CVar* haze_ = nullptr;
     dangine::CVar* lightBands_ = nullptr;
     dangine::CVar* god_ = nullptr;
@@ -643,9 +669,9 @@ private:
 
 } // namespace
 
-int main(int argc, char** argv) {
-    Sandbox app;
+int runSandbox(int argc, char** argv, bool editor) {
+    Sandbox app(editor);
     dangine::AppConfig config;
-    config.title = "DANgine Sandbox";
+    config.title = editor ? "DANgine Editor" : "DANgine Sandbox";
     return dangine::run(app, config, argc, argv);
 }

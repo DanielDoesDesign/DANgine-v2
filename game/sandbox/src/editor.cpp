@@ -1,5 +1,6 @@
 #include "editor.h"
 
+#include "blocks.h"
 #include "components.h"
 #include "hud.h"
 #include "levels.h"
@@ -17,15 +18,29 @@
 
 using dangine::Entity;
 using dangine::Key;
-using nlohmann::json;
+using json = nlohmann::ordered_json; // saved files keep their key order
 
 namespace {
 
 constexpr std::size_t kUndoDepth = 200;
-constexpr const char* kToolNames[] = {"Select", "Place", "Wall", "Floor", "Raise", "Lower"};
+constexpr const char* kToolNames[] = {"Select", "Place", "Wall", "Floor", "Raise", "Lower", "Block"};
+constexpr int kTools = 7;
 
 bool scalarArray(const json& j) {
     return j.is_array() && std::all_of(j.begin(), j.end(), [](const json& v) { return v.is_primitive(); });
+}
+
+// One line, spaced like the hand-written files: { "type": "torch", "pos": [2.4, 2.4] }.
+std::string inlineDump(const json& j) {
+    if (j.is_primitive()) return j.dump();
+    std::string s = j.is_object() ? "{ " : "[";
+    bool first = true;
+    for (auto it = j.begin(); it != j.end(); ++it, first = false) {
+        if (!first) s += ", ";
+        if (j.is_object()) s += json(it.key()).dump() + ": ";
+        s += inlineDump(*it);
+    }
+    return s + (j.is_object() ? (j.empty() ? "}" : " }") : "]");
 }
 
 // Level files stay readable and diff well: scalar arrays (positions, grid rows aside) and small
@@ -34,7 +49,7 @@ void pretty(const json& j, std::string& out, int indent) {
     const std::string pad(static_cast<std::size_t>(indent) * 2, ' '), inner(static_cast<std::size_t>(indent + 1) * 2, ' ');
     const bool flat = j.is_object() && std::all_of(j.begin(), j.end(), [](const json& v) { return v.is_primitive() || scalarArray(v); });
     if (j.is_primitive() || (scalarArray(j) && (j.empty() || !j[0].is_string())) || (flat && j.dump().size() < 140)) {
-        out += j.dump();
+        out += inlineDump(j);
         return;
     }
     const bool obj = j.is_object();
@@ -138,6 +153,7 @@ json* Editor::entry(int index) {
 }
 
 glm::vec2 Editor::entryPos(const json& e) const {
+    if (e.contains("pos") && e["pos"].size() == 3) return {e["pos"][0].get<float>(), e["pos"][2].get<float>()}; // a block
     if (e.contains("pos")) return {e["pos"][0].get<float>(), e["pos"][1].get<float>()};
     if (e.contains("tile") && ctx_.map) {
         const float s = ctx_.map->tileSize;
@@ -159,12 +175,12 @@ std::string Editor::prefabName() const {
     return names.empty() ? std::string() : std::string(names[static_cast<std::size_t>(prefab_) % names.size()]);
 }
 
-void Editor::edit() {
+void Editor::edit(bool rebuild) {
     undo_.push_back(doc_.dump());
     if (undo_.size() > kUndoDepth) undo_.erase(undo_.begin());
     redo_.clear();
     dirty_ = true;
-    rebuildIn_ = 0.3f; // after a burst of nudges, not on every one
+    if (rebuild) rebuildIn_ = 0.3f; // after a burst of nudges, not on every one
 }
 
 void Editor::reload() {
@@ -186,46 +202,125 @@ void Editor::flush() {
 }
 
 bool Editor::select(int index) {
+    blockSel_ = false;
     selected_ = entry(index) ? index : -1;
     return selected_ >= 0;
 }
 
+bool Editor::selectBlock(int index) {
+    blockSel_ = true;
+    selected_ = index >= 0 && index < blockCount() ? index : -1;
+    if (selected_ < 0) blockSel_ = false;
+    return selected_ >= 0;
+}
+
+int Editor::blockCount() const {
+    return doc_.is_object() ? static_cast<int>(doc_.value("blocks", json::array()).size()) : 0;
+}
+
+json* Editor::item() {
+    if (!blockSel_) return entry(selected_);
+    if (selected_ < 0 || selected_ >= blockCount()) return nullptr;
+    return &doc_["blocks"][static_cast<std::size_t>(selected_)];
+}
+
+void Editor::changed() {
+    if (blockSel_) rebuildBlocks(ctx_, nlohmann::json::parse(doc_.value("blocks", json::array()).dump())); // cheap: just the blocks
+    else rebuildIn_ = std::max(rebuildIn_, 0.0f) > 0.0f ? rebuildIn_ : 0.3f;
+}
+
 void Editor::nudge(glm::vec2 d) {
-    json* e = entry(selected_);
+    json* e = item();
     if (!e) return;
-    edit();
+    edit(false);
     setPos(entryPos(*e) + d);
 }
 
+void Editor::raise(float dy) {
+    json* e = item();
+    if (!e || !blockSel_) return;
+    edit(false);
+    (*e)["pos"][1] = std::round(((*e)["pos"][1].get<float>() + dy) * 1000.0f) / 1000.0f;
+    changed();
+}
+
 void Editor::rotate(float degrees) {
-    json* e = entry(selected_);
+    json* e = item();
     if (!e) return;
-    edit();
+    edit(false);
     float yaw = std::fmod(e->value("yaw", 0.0f) + degrees, 360.0f);
     if (yaw < 0.0f) yaw += 360.0f;
     (*e)["yaw"] = yaw;
-    if (Transform* t = ctx_.registry.get<Transform>(entityFor(selected_))) t->yawDeg = yaw;
+    if (Transform* t = blockSel_ ? nullptr : ctx_.registry.get<Transform>(entityFor(selected_))) t->yawDeg = yaw;
+    changed();
 }
 
 void Editor::remove() {
-    if (!entry(selected_)) return;
-    edit();
-    doc_["entities"].erase(static_cast<std::size_t>(selected_));
+    if (!item()) return;
+    edit(false);
+    doc_[blockSel_ ? "blocks" : "entities"].erase(static_cast<std::size_t>(selected_));
+    if (blockSel_) changed();
+    else rebuildIn_ = 0.0f;
     selected_ = -1;
-    rebuildIn_ = 0.0f;
 }
 
 void Editor::duplicate() {
-    json* e = entry(selected_);
+    json* e = item();
     if (!e) return;
     json copy = *e;
-    edit();
+    edit(false);
     const glm::vec2 p = entryPos(copy) + glm::vec2(1.0f, 0.0f);
+    if (blockSel_) {
+        copy["pos"][0] = p.x;
+        doc_["blocks"].push_back(copy);
+        selected_ = blockCount() - 1;
+        changed();
+        return;
+    }
     copy["pos"] = {p.x, p.y};
     copy.erase("tile");
     doc_["entities"].push_back(copy);
     selected_ = entityCount() - 1;
     rebuildIn_ = 0.0f;
+}
+
+void Editor::placeBlock(glm::vec3 base, float yawDeg) {
+    edit(false);
+    if (!doc_.contains("blocks")) doc_["blocks"] = json::array();
+    const glm::vec3 size = glm::max(blockSize_, glm::vec3(0.05f));
+    doc_["blocks"].push_back({{"shape", shape_ == 0 ? "box" : "ramp"},
+                              {"pos", {snapTo(base.x, snap_), std::round(base.y * 100.0f) / 100.0f, snapTo(base.z, snap_)}},
+                              {"size", {size.x, size.y, size.z}},
+                              {"yaw", yawDeg}});
+    blockSel_ = true;
+    selected_ = blockCount() - 1;
+    changed();
+    status_ = std::format("Block at {:.2f}, {:.2f}, {:.2f}", base.x, base.y, base.z);
+}
+
+int Editor::pickBlock(const glm::vec3& origin, const glm::vec3& dir, float* distance) const {
+    int best = -1;
+    float bestT = 1e9f;
+    int i = 0;
+    for (const json& b : doc_.value("blocks", json::array())) {
+        const glm::vec3 pos(b["pos"][0].get<float>(), b["pos"][1].get<float>(), b["pos"][2].get<float>());
+        const glm::vec3 size(b["size"][0].get<float>(), b["size"][1].get<float>(), b["size"][2].get<float>());
+        const float yaw = glm::radians(b.value("yaw", 0.0f)), c = std::abs(std::cos(yaw)), sn = std::abs(std::sin(yaw));
+        const glm::vec3 half((size.x * c + size.z * sn) * 0.5f, size.y * 0.5f, (size.x * sn + size.z * c) * 0.5f);
+        const glm::vec3 lo = pos + glm::vec3(-half.x, 0.0f, -half.z), hi = pos + glm::vec3(half.x, size.y, half.z);
+        float t0 = 0.0f, t1 = 1e9f; // slab test against the turned box's bounds
+        for (int k = 0; k < 3; ++k) {
+            const float inv = 1.0f / (std::abs(dir[k]) > 1e-6f ? dir[k] : 1e-6f);
+            float a = (lo[k] - origin[k]) * inv, bb = (hi[k] - origin[k]) * inv;
+            if (a > bb) std::swap(a, bb);
+            t0 = std::max(t0, a);
+            t1 = std::min(t1, bb);
+        }
+        if (t0 <= t1 && t0 < bestT) best = i, bestT = t0;
+        ++i;
+    }
+    if (distance) *distance = bestT;
+    return best;
 }
 
 bool Editor::place(const std::string& prefab, glm::vec2 xz, float yawDeg) {
@@ -285,7 +380,7 @@ void Editor::undo() {
     doc_ = json::parse(undo_.back());
     undo_.pop_back();
     dirty_ = true;
-    if (!entry(selected_)) selected_ = -1;
+    if (!item()) selected_ = -1;
     rebuildIn_ = 0.0f;
 }
 
@@ -295,7 +390,7 @@ void Editor::redo() {
     doc_ = json::parse(redo_.back());
     redo_.pop_back();
     dirty_ = true;
-    if (!entry(selected_)) selected_ = -1;
+    if (!item()) selected_ = -1;
     rebuildIn_ = 0.0f;
 }
 
@@ -334,8 +429,16 @@ bool Editor::save(const std::string& name, std::string& message) {
 
 std::optional<Editor::Hit> Editor::castRay(const glm::vec3& origin, const glm::vec3& dir, float maxDist) const {
     constexpr float kStep = 0.04f;
+    float blockT = 1e9f;
+    const int block = pickBlock(origin, dir, &blockT);
     for (float t = 0.0f; t < maxDist; t += kStep) {
         const glm::vec3 p = origin + dir * t;
+        if (block >= 0 && t >= blockT) { // a block's top is a floor to build on; its sides are walls
+            const glm::vec3 q = origin + dir * blockT;
+            const json& b = doc_["blocks"][static_cast<std::size_t>(block)];
+            const bool top = std::abs(q.y - (b["pos"][1].get<float>() + b["size"][1].get<float>())) < 0.02f;
+            return Hit{q, ctx_.map && !ctx_.terrain ? dangine::gridTileAt(*ctx_.map, q) : glm::ivec2(-1), !top};
+        }
         if (ctx_.terrain) {
             if (p.y <= ctx_.terrain->heightAt(p.x, p.z)) return Hit{p, {-1, -1}, false};
             continue;
@@ -378,7 +481,7 @@ void Editor::update(const dangine::Input& in, float dt) {
         if (in.pressed(Key::S)) save("", status_);
         return; // Ctrl+key is never also a tool or a move
     }
-    for (int i = 0; i < 6; ++i) {
+    for (int i = 0; i < kTools; ++i) {
         if (in.pressed(static_cast<Key>(static_cast<int>(Key::Num1) + i))) tool_ = static_cast<Tool>(i);
     }
     const dangine::Camera& cam = ctx_.player->camera();
@@ -391,7 +494,9 @@ void Editor::update(const dangine::Input& in, float dt) {
     if (in.pressed(Key::Down)) nudge(-fwd * step);
     if (in.pressed(Key::Right)) nudge(right * step);
     if (in.pressed(Key::Left)) nudge(-right * step);
-    if (in.pressed(Key::R)) rotate(shift ? -15.0f : 15.0f);
+    if (in.pressed(Key::R)) rotate(blockSel_ ? (shift ? -90.0f : 90.0f) : (shift ? -15.0f : 15.0f));
+    if (in.pressed(Key::PageUp)) raise(step);
+    if (in.pressed(Key::PageDown)) raise(-step);
     if (in.pressed(Key::Delete) || in.pressed(Key::Backspace)) remove();
     if (tool_ == Tool::Place && in.mouseWheel() != 0.0f) {
         const int n = static_cast<int>(prefabNames().size());
@@ -416,11 +521,17 @@ void Editor::act(const glm::vec3& origin, const glm::vec3& dir, const Panel* fla
         if (tool_ == Tool::Place) place(prefabName(), xz, 0.0f);
         else if ((tool_ == Tool::Wall || tool_ == Tool::Floor) && ctx_.map) paint(dangine::gridTileAt(*ctx_.map, point), tool_ == Tool::Wall);
         else if (tool_ == Tool::Raise || tool_ == Tool::Lower) sculpt(xz, tool_ == Tool::Raise ? 1.0f : -1.0f);
+        else if (tool_ == Tool::Block) placeBlock({xz.x, ctx_.terrain ? ctx_.terrain->heightAt(xz.x, xz.y) : 0.0f, xz.y}, 0.0f);
         return;
     }
     const std::optional<Hit> hit = castRay(origin, dir);
     switch (tool_) {
-    case Tool::Select: select(pickEntity(origin, dir)); break;
+    case Tool::Select:
+        if (!select(pickEntity(origin, dir))) selectBlock(pickBlock(origin, dir));
+        break;
+    case Tool::Block: // on the floor or on top of another block; a ramp faces the way you look
+        if (hit && !hit->wall) placeBlock(hit->point, shape_ == 1 ? snapTo(glm::degrees(ctx_.player->camera().yaw), 90.0f) : 0.0f);
+        break;
     case Tool::Place:
         if (hit && !hit->wall) place(prefabName(), {hit->point.x, hit->point.z}, yaw);
         break;
@@ -438,6 +549,9 @@ void Editor::act(const glm::vec3& origin, const glm::vec3& dir, const Panel* fla
 }
 
 glm::vec3 Editor::focus() const {
+    if (const json* b = blockSel_ ? const_cast<Editor*>(this)->item() : nullptr) {
+        return {(*b)["pos"][0].get<float>(), (*b)["pos"][1].get<float>(), (*b)["pos"][2].get<float>()};
+    }
     const Entity e = entityFor(selected_);
     if (const Transform* t = e == dangine::kNoEntity ? nullptr : ctx_.registry.get<Transform>(e)) return t->position;
     return ctx_.player->body().position;
@@ -466,8 +580,14 @@ std::vector<Editor::Panel> Editor::panels(int tw, int th) const {
 }
 
 void Editor::setPos(glm::vec2 p) {
-    json* e = entry(selected_);
+    json* e = item();
     if (!e) return;
+    if (blockSel_) {
+        (*e)["pos"][0] = std::round(p.x * 1000.0f) / 1000.0f;
+        (*e)["pos"][2] = std::round(p.y * 1000.0f) / 1000.0f;
+        changed();
+        return;
+    }
     (*e)["pos"] = {std::round(p.x * 1000.0f) / 1000.0f, std::round(p.y * 1000.0f) / 1000.0f};
     e->erase("tile");
     if (Transform* t = ctx_.registry.get<Transform>(entityFor(selected_))) { // on screen now, rebuilt soon
@@ -478,9 +598,8 @@ void Editor::setPos(glm::vec2 p) {
 }
 
 void Editor::moveTo(glm::vec2 xz) {
-    if (!entry(selected_)) return;
-    if (!dragRecorded_) edit(), dragRecorded_ = true; // the whole drag undoes as one step
-    else rebuildIn_ = 0.3f;
+    if (!item()) return;
+    if (!dragRecorded_) edit(false), dragRecorded_ = true; // the whole drag undoes as one step
     setPos(xz);
 }
 
@@ -541,10 +660,10 @@ void Editor::cursor(const dangine::Input& in) {
         dragPanel_ = index;
         dragAxis_ = axis;
         dragFrom_ = px;
-        dragStartPos_ = entryPos(*entry(selected_));
+        dragStartPos_ = entryPos(*item());
         dragRecorded_ = false;
     };
-    if (tool_ == Tool::Select && entry(selected_) && !p.camera.ortho) { // the arrows on the selection
+    if (tool_ == Tool::Select && item() && !p.camera.ortho) { // the arrows on the selection
         const glm::vec3 base = focus();
         for (int axis = 0; axis < 2; ++axis) {
             const auto a = projectTo(p, base), b = projectTo(p, base + (axis == 0 ? glm::vec3(1, 0, 0) : glm::vec3(0, 0, 1)));
@@ -560,11 +679,21 @@ void Editor::cursor(const dangine::Input& in) {
                 if (d < bestD) best = ref.index, bestD = d;
             }
         });
+        if (best < 0) { // or a block, by its base centre
+            int i = 0;
+            for (const json& b : doc_.value("blocks", json::array())) {
+                const glm::vec3 at(b["pos"][0].get<float>(), b["pos"][1].get<float>(), b["pos"][2].get<float>());
+                if (const auto s = projectTo(p, at); s && glm::length(*s - px) < bestD) best = i, bestD = glm::length(*s - px);
+                ++i;
+            }
+            if (selectBlock(best)) startDrag(-1);
+            return;
+        }
         if (select(best)) startDrag(-1);
         return;
     }
     if (tool_ == Tool::Select) {
-        select(pickEntity(origin, dir));
+        if (!select(pickEntity(origin, dir))) selectBlock(pickBlock(origin, dir));
         return;
     }
     act(origin, dir, p.camera.ortho ? &p : nullptr, origin);
@@ -586,10 +715,19 @@ void Editor::draw(dangine::Renderer& r) const {
     };
     const std::vector<Panel> list = panels(target_.x, target_.y);
     for (const Panel& p : list) {
-        const auto marker = [&](int index, glm::vec4 color) {
-            const Entity e = entityFor(index);
-            const Transform* t = e == dangine::kNoEntity ? nullptr : ctx_.registry.get<Transform>(e);
-            if (!t) return;
+        const auto marker = [&](int index, glm::vec4 color, bool block) {
+            Transform where;
+            if (block) {
+                const json* b = index == selected_ ? const_cast<Editor*>(this)->item() : nullptr;
+                if (!b) return;
+                where.position = focus();
+            } else {
+                const Entity e = entityFor(index);
+                const Transform* found = e == dangine::kNoEntity ? nullptr : ctx_.registry.get<Transform>(e);
+                if (!found) return;
+                where = *found;
+            }
+            const Transform* t = &where;
             const glm::vec3 centre = t->position + glm::vec3(0.0f, 0.5f, 0.0f);
             const auto s = projectTo(p, centre), up = projectTo(p, centre + glm::vec3(0.0f, 0.6f, 0.0f));
             if (!s || !up) return;
@@ -609,9 +747,9 @@ void Editor::draw(dangine::Renderer& r) const {
         };
         if (tool_ == Tool::Select && !p.camera.ortho && dangine::input().mouseCaptured() && !looking_) {
             const int hover = pickEntity(cam.position, cam.forward());
-            if (hover >= 0 && hover != selected_) marker(hover, {0.8f, 0.8f, 0.8f, 0.6f});
+            if (hover >= 0 && (hover != selected_ || blockSel_)) marker(hover, {0.8f, 0.8f, 0.8f, 0.6f}, false);
         }
-        marker(selected_, {1.0f, 0.8f, 0.3f, 1.0f});
+        marker(selected_, {1.0f, 0.8f, 0.3f, 1.0f}, blockSel_);
         if (list.size() > 1) { // label each panel, and the scale of the flat ones
             const glm::vec2 at = glm::vec2(p.x, p.y) * toUi;
             const std::string label = p.camera.ortho ? std::format("{}  {:.0f} m", p.name, zoom_) : std::string(p.name);
@@ -635,9 +773,10 @@ void Editor::draw(dangine::Renderer& r) const {
     if (dirty_) text += "  *unsaved";
     r.drawRect(2, 2, dangine::textWidth(text) + 6, 11, {0, 0, 0, 0.55f});
     r.drawText(5, 4, text, {1.0f, 0.85f, 0.4f, 1.0f});
-    if (const json* e = const_cast<Editor*>(this)->entry(selected_)) {
+    if (const json* e = const_cast<Editor*>(this)->item()) {
         const glm::vec2 p = entryPos(*e);
-        const std::string sel = std::format("#{} {}  {:.2f},{:.2f}  yaw {:.0f}", selected_, e->value("type", "?"), p.x, p.y, e->value("yaw", 0.0f));
+        const std::string sel = std::format("{}{} {}  {:.2f},{:.2f}  yaw {:.0f}", blockSel_ ? "block #" : "#", selected_,
+                                            e->value(blockSel_ ? "shape" : "type", "?"), p.x, p.y, e->value("yaw", 0.0f));
         r.drawText(5, 15, sel, {0.9f, 0.9f, 0.9f, 1.0f});
     }
     if (!status_.empty()) r.drawText(5, ui.y - 24, status_, {0.75f, 0.75f, 0.8f, 1.0f});
@@ -656,7 +795,7 @@ void Editor::imgui() {
         return;
     }
     ImGui::Text("%s%s", ctx_.level.c_str(), dirty_ ? "  (unsaved)" : "");
-    for (int i = 0; i < 6; ++i) {
+    for (int i = 0; i < kTools; ++i) {
         if (i % 3) ImGui::SameLine();
         if (ImGui::RadioButton(kToolNames[i], tool_ == static_cast<Tool>(i))) tool_ = static_cast<Tool>(i);
     }
@@ -670,8 +809,47 @@ void Editor::imgui() {
         }
         ImGui::EndListBox();
     }
+    if (tool_ == Tool::Block) {
+        ImGui::Combo("Shape", &shape_, "Box\0Ramp\0");
+        ImGui::DragFloat3("Size", &blockSize_.x, 0.05f, 0.05f, 64.0f, "%.2f");
+    }
     ImGui::Separator();
-    if (json* e = entry(selected_)) {
+    if (json* b = blockSel_ ? item() : nullptr) { // a block: every field, one undo step per drag
+        ImGui::Text("Block #%d", selected_);
+        const auto field = [&](const char* label, const char* key, int n, float speed) {
+            float v[3] = {};
+            for (int i = 0; i < n; ++i) v[i] = (*b)[key][static_cast<std::size_t>(i)].get<float>();
+            const bool moved = n == 3 ? ImGui::DragFloat3(label, v, speed, 0.0f, 0.0f, "%.2f") : false;
+            if (ImGui::IsItemActivated()) edit(false);
+            if (!moved) return;
+            for (int i = 0; i < n; ++i) (*b)[key][static_cast<std::size_t>(i)] = std::round(std::max(v[i], key[0] == 's' ? 0.05f : -1e6f) * 100.0f) / 100.0f;
+            changed();
+        };
+        field("Position", "pos", 3, 0.05f);
+        field("Size##block", "size", 3, 0.05f);
+        float yaw = b->value("yaw", 0.0f);
+        const bool turned = ImGui::DragFloat("Yaw", &yaw, 1.0f, -360.0f, 360.0f, "%.0f");
+        if (ImGui::IsItemActivated()) edit(false);
+        if (turned) (*b)["yaw"] = yaw, changed();
+        int ramp = b->value("shape", std::string("box")) == "ramp" ? 1 : 0;
+        if (ImGui::Combo("Shape##block", &ramp, "Box\0Ramp\0")) edit(false), (*b)["shape"] = ramp ? "ramp" : "box", changed();
+        static const char* kTex[] = {"blockout", "wall", "floor", "ceiling"};
+        const std::string tex = b->value("tex", std::string("blockout"));
+        if (ImGui::BeginCombo("Texture", tex.c_str())) {
+            for (const char* t : kTex) {
+                if (ImGui::Selectable(t, tex == t)) {
+                    edit(false);
+                    if (std::string_view(t) == "blockout") b->erase("tex");
+                    else (*b)["tex"] = t;
+                    changed();
+                }
+            }
+            ImGui::EndCombo();
+        }
+        if (ImGui::Button("Duplicate")) duplicate();
+        ImGui::SameLine();
+        if (ImGui::Button("Delete")) remove();
+    } else if (json* e = entry(selected_)) {
         ImGui::Text("#%d %s", selected_, e->value("type", "?").c_str());
         glm::vec2 p = entryPos(*e);
         const glm::vec2 before = p;
