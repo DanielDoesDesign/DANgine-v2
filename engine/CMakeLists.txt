@@ -45,8 +45,8 @@ target_include_directories(dangine
 )
 target_compile_features(dangine PUBLIC cxx_std_20)
 target_link_libraries(dangine
-    PUBLIC  glm::glm
-    PRIVATE SDL3::SDL3 imgui::imgui glad::glad nlohmann_json::nlohmann_json httplib::httplib
+    PUBLIC  glm::glm imgui::imgui
+    PRIVATE SDL3::SDL3 glad::glad nlohmann_json::nlohmann_json httplib::httplib
 )
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
     target_compile_options(dangine PRIVATE -Wall -Wextra -Wno-unused-parameter)

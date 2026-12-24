@@ -8,6 +8,7 @@ add_executable(sandbox
     src/errands.cpp
     src/gallery.cpp
     src/bindings.cpp
+    src/editor.cpp
     src/dungeon_gates.cpp
     src/command_doc.cpp
     src/menu.cpp
@@ -25,6 +26,8 @@ add_executable(sandbox
     src/town.cpp
     src/weapons.cpp
 )
+# The level editor saves to the source tree too, so edits survive the next build's asset copy.
+target_compile_definitions(sandbox PRIVATE SANDBOX_SOURCE_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/assets")
 target_link_libraries(sandbox PRIVATE DANgine::engine nlohmann_json::nlohmann_json)
 
 # Copy assets next to the executable on every build (they are tiny; a data-only edit needs no relink).

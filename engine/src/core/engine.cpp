@@ -414,6 +414,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         if (cv.overlay->asBool()) {
             drawDebugOverlay(e);
         }
+        app.onImGui();
         drawControlIndicator(e); // always visible, even with the overlay hidden
         consoleView().draw(static_cast<float>(realDt));
         ImGui::Render();

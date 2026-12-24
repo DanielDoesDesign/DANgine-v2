@@ -7,6 +7,7 @@
 #include "errands.h"
 #include "bindings.h"
 #include "dungeon_gates.h"
+#include "editor.h"
 #include "gallery.h"
 #include "command_doc.h"
 #include "menu.h"
@@ -116,6 +117,10 @@ public:
             for (const auto& st : ctx_.view.statics) seen.insert(st.texture);
             return static_cast<double>(seen.size());
         }, "distinct textures on the level's floor, walls and ceiling");
+        watch("ed_active", [this] { return editor_.active() ? 1.0 : 0.0; }, "1 while the level editor is on");
+        watch("ed_selected", [this] { return static_cast<double>(editor_.selected()); }, "editor: selected entity index (-1 none)");
+        watch("ed_entities", [this] { return static_cast<double>(editor_.entityCount()); }, "editor: entities in the level document");
+        watch("ed_dirty", [this] { return editor_.dirty() ? 1.0 : 0.0; }, "editor: unsaved edits");
         watch("sb_outdoors", [this] { return ctx_.terrain ? 1.0 : 0.0; }, "1 in the overworld, 0 underground");
         registerCommands();
         // Player settings, and the title menu (not for test runs: they drive the game directly).
@@ -134,6 +139,8 @@ public:
         if (menu_.isOpen()) {
             leaveSettings();
             apply(menu_.back());
+        } else if (editor_.active() && dangine::input().mouseCaptured()) {
+            dangine::input().setMouseCaptured(false); // the cursor, for the editor panel
         } else {
             menu_.open(Menu::Screen::Main, started_);
             dangine::input().setMouseCaptured(false);
@@ -141,6 +148,9 @@ public:
         return true;
     }
     bool wantsMouseCapture() const override { return !menu_.isOpen(); }
+    void onImGui() override {
+        if (!menu_.isOpen()) editor_.imgui();
+    }
     bool perfCounts() const override { return levelOk_ && !menu_.isOpen(); } // play, not menus
     std::string perfContext() const override {
         const glm::vec3 p = player_.body().position;
@@ -164,6 +174,13 @@ public:
             if (before == Menu::Screen::Settings) settingsTouched_ = true;
             if (menu_.screen() != Menu::Screen::Settings) leaveSettings();
             if (!started_) player_.idleTurn(dt * 0.05f);
+            time_ += dt;
+            return;
+        }
+        if (hit(in, Act::Edit)) toggleEdit();
+        if (editor_.active()) { // the game holds still; the camera flies
+            player_.update(dt, in, mouseSensitivity_->asFloat());
+            editor_.update(in, dt);
             time_ += dt;
             return;
         }
@@ -215,9 +232,11 @@ public:
         r.setLightLevels(std::max(lightBands_->asInt(), 0));
         for (const LevelView::Static& s : view.statics) r.drawMesh(s.mesh, s.texture, glm::mat4(1.0f));
         renderSystem(ctx_, r, time_);
-        if (!menu_.isOpen()) drawViewModel(ctx_, r, time_);
+        if (!menu_.isOpen() && !editor_.active()) drawViewModel(ctx_, r, time_);
         if (menu_.isOpen()) {
             menu_.draw(r, time_);
+        } else if (editor_.active()) {
+            editor_.draw(r);
         } else if (showHud_->asBool()) {
             const Health* h = ctx_.registry.get<Health>(ctx_.playerEntity);
             hud_.draw(r, player_, time_, h ? h->hp : 0.0f, h && h->hurtFlash > 0.0f);
@@ -312,6 +331,16 @@ private:
         for (char& c : name) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
         hud_.setLoadout(name, items);
         if (const Experience* x = ctx_.registry.get<Experience>(ctx_.playerEntity)) hud_.setLevel(x->level, levelProgress(*x));
+    }
+
+    void toggleEdit() {
+        if (editor_.active()) {
+            editor_.end();
+            hud_.message("Edit mode off.");
+            return;
+        }
+        std::string why;
+        if (!editor_.begin(why)) hud_.message("Cannot edit: " + why + ".");
     }
 
     bool enter(const std::string& level, const std::string& spawn) {
@@ -424,6 +453,50 @@ private:
                          if (a.size() > 1) ctx_.flags.insert(a[1]);
                          for (const std::string& f : ctx_.flags) out += f + "\n";
                      });
+        c.addCommand("edit",
+                     "edit [on|off|tool <name>|select <i>|nudge <dx> <dz>|rotate <deg>|delete|dup|place <prefab> <x> <z> [yaw]|"
+                     "paint wall|floor <col> <row>|sculpt <x> <z> <h>|undo|redo|save [name]|aim]: the level editor",
+                     [this](const Console::Args& a, std::string& out) {
+                         const std::string what = a.size() > 1 ? a[1] : "on";
+                         const auto f = [&](std::size_t i) { return a.size() > i ? std::stof(a[i]) : 0.0f; };
+                         std::string why;
+                         if (what == "on") {
+                             if (!editor_.active() && !editor_.begin(why)) out += "cannot edit: " + why + "\n";
+                         } else if (what == "off") {
+                             if (editor_.active()) editor_.end();
+                         } else if (!editor_.active()) {
+                             out += "not editing (edit on)\n";
+                             return;
+                         } else if (what == "tool" && a.size() > 2) {
+                             static const char* kTools[] = {"select", "place", "wall", "floor", "raise", "lower"};
+                             for (int i = 0; i < 6; ++i) {
+                                 if (a[2] == kTools[i]) editor_.setTool(static_cast<Editor::Tool>(i));
+                             }
+                         } else if (what == "select") editor_.select(static_cast<int>(f(2)));
+                         else if (what == "nudge") editor_.nudge({f(2), f(3)});
+                         else if (what == "rotate") editor_.rotate(f(2));
+                         else if (what == "delete") editor_.remove();
+                         else if (what == "dup") editor_.duplicate();
+                         else if (what == "place" && a.size() > 4) editor_.place(a[2], {f(3), f(4)}, f(5));
+                         else if (what == "paint" && a.size() > 4) editor_.paint({static_cast<int>(f(3)), static_cast<int>(f(4))}, a[2] == "wall");
+                         else if (what == "sculpt") editor_.sculpt({f(2), f(3)}, f(4));
+                         else if (what == "undo") editor_.undo();
+                         else if (what == "redo") editor_.redo();
+                         else if (what == "save") {
+                             std::string msg;
+                             editor_.save(a.size() > 2 ? a[2] : "", msg);
+                             out += msg + "\n";
+                         } else if (what == "aim") {
+                             const dangine::Camera& cam = player_.camera();
+                             const auto hit = editor_.castRay(cam.position, cam.forward());
+                             out += std::format("entity {}\n", editor_.pickEntity(cam.position, cam.forward()));
+                             if (hit) out += std::format("hit {:.2f} {:.2f} {:.2f} tile {} {} wall {}\n", hit->point.x, hit->point.y,
+                                                         hit->point.z, hit->tile.x, hit->tile.y, hit->wall ? 1 : 0);
+                         }
+                         editor_.flush(); // tests see the rebuilt level at once
+                         out += std::format("editing {} selected {} entities {} dirty {}\n", editor_.active() ? 1 : 0,
+                                            editor_.selected(), editor_.entityCount(), editor_.dirty() ? 1 : 0);
+                     });
         c.addCommand("look", "what the crosshair is on (exhibit label and use prompt)",
                      [this](const Console::Args&, std::string& out) {
                          const std::string t = lookText(ctx_);
@@ -535,6 +608,7 @@ private:
     double time_ = 0.0;
     dangine::CVar* showHud_ = nullptr;
     dangine::CVar* fov_ = nullptr;
+    Editor editor_{ctx_};
     dangine::CVar* haze_ = nullptr;
     dangine::CVar* lightBands_ = nullptr;
     dangine::CVar* god_ = nullptr;

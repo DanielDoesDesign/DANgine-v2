@@ -15,6 +15,11 @@ struct Name {
     std::string kind;
 };
 
+// Spawned from the level file's "entities" list, at this index (the level editor edits it).
+struct LevelRef {
+    int index = -1;
+};
+
 struct Transform {
     glm::vec3 position{0.0f}; // feet / base
     float yawDeg = 0.0f;

@@ -14,6 +14,7 @@ enum class Key : std::uint16_t {
     Return = 40, Escape = 41, Backspace = 42, Tab = 43, Space = 44,
     Grave = 53,
     F1 = 58, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12,
+    Insert = 73, Home, PageUp, Delete, End, PageDown,
     Right = 79, Left = 80, Down = 81, Up = 82,
     LCtrl = 224, LShift = 225, LAlt = 226, RCtrl = 228, RShift = 229, RAlt = 230,
     // Mouse buttons share the key state (only while the mouse is captured by the game).

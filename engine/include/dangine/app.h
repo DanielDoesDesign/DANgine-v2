@@ -35,6 +35,9 @@ public:
     // counts... Return false to skip judging this frame (menus, loading screens).
     virtual std::string perfContext() const { return {}; }
     virtual bool perfCounts() const { return true; }
+    // Dear ImGui windows (tools such as the level editor), drawn over the frame in window pixels.
+    // The game links imgui itself (it is a PUBLIC dependency of the engine).
+    virtual void onImGui() {}
 };
 
 // Runs the engine until quit. Command line:

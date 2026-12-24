@@ -64,10 +64,13 @@ void clearLevel(GameContext& ctx) {
 }
 
 void spawnMapEntities(GameContext& ctx) {
-    for (const MapEntity& me : ctx.map->entities) {
+    for (std::size_t i = 0; i < ctx.map->entities.size(); ++i) {
+        const MapEntity& me = ctx.map->entities[i];
         glm::vec3 p = me.position;
         if (ctx.terrain) p.y = ctx.terrain->heightAt(p.x, p.z);
-        if (spawnPrefab(ctx, me.type, p, me.yawDeg) == kNoEntity) log::warn("sandbox: unknown entity type '{}'", me.type);
+        const Entity e = spawnPrefab(ctx, me.type, p, me.yawDeg);
+        if (e == kNoEntity) log::warn("sandbox: unknown entity type '{}'", me.type);
+        else ctx.registry.add<LevelRef>(e, {static_cast<int>(i)});
     }
 }
 
@@ -139,6 +142,18 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
         const glm::vec2 c(f["pos"][0].get<float>(), f["pos"][1].get<float>());
         flattenHeightfield(hf, c, f.value("radius", 10.0f), hf.heightAt(c.x, c.y));
     }
+    // "sculpt": hills and hollows painted in the editor: {pos [x, z], radius, height (+/- metres)}.
+    for (const json& s : j.value("sculpt", json::array())) {
+        const glm::vec2 c(s["pos"][0].get<float>(), s["pos"][1].get<float>());
+        const float radius = std::max(s.value("radius", 4.0f), 0.1f), height = s.value("height", 1.0f);
+        for (int r = 0; r < hf.rows; ++r) {
+            for (int col = 0; col < hf.cols; ++col) {
+                const glm::vec2 p(hf.origin.x + static_cast<float>(col) * hf.cellSize, hf.origin.z + static_cast<float>(r) * hf.cellSize);
+                const float k = 1.0f - glm::length(p - c) / radius;
+                if (k > 0.0f) hf.at(col, r) += height * k * k * (3.0f - 2.0f * k);
+            }
+        }
+    }
     std::vector<std::vector<glm::vec2>> paths; // "path": one polyline; "paths": several
     const auto readPath = [&](const json& list) {
         auto& path = paths.emplace_back();
@@ -182,12 +197,14 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
 
     // Props: placed entities (with their options), then scattered ones (deterministic), avoiding
     // plots, the path and each other.
+    int index = 0;
     for (const json& e : j.value("entities", json::array())) {
         const glm::vec2 p(e["pos"][0].get<float>(), e["pos"][1].get<float>());
         const Entity spawned = spawnPrefab(ctx, e["type"].get<std::string>(), {p.x, ground.heightAt(p.x, p.y), p.y},
                                            e.value("yaw", 0.0f));
         if (spawned == kNoEntity) log::warn("sandbox: unknown entity type '{}'", e["type"].get<std::string>());
-        else applyEntityParams(ctx, spawned, e);
+        else applyEntityParams(ctx, spawned, e), ctx.registry.add<LevelRef>(spawned, {index});
+        ++index;
     }
     std::vector<glm::vec2> taken;
     for (const json& f : j.value("flatten", json::array())) taken.emplace_back(f["pos"][0].get<float>(), f["pos"][1].get<float>());
@@ -330,7 +347,8 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
 bool loadLevel(GameContext& ctx, const std::string& name, const std::string& spawn) {
     bool ok = false;
     const std::string path = "assets/maps/" + name + ".json";
-    const std::string file = readTextAsset(path, &ok);
+    std::string file = ctx.levelOverride.empty() ? readTextAsset(path, &ok) : ctx.levelOverride;
+    if (!ctx.levelOverride.empty()) ok = true, ctx.levelOverride.clear();
     if (!ok) {
         log::error("sandbox: no level '{}' ({})", name, path);
         return false;
@@ -368,6 +386,7 @@ bool loadLevel(GameContext& ctx, const std::string& name, const std::string& spa
         const bool built = j.contains("generate") || j.contains("gallery");
         if (j.contains("generate")) j = buildGeneratedDungeon(j);
         if (j.contains("gallery")) j = buildGallery(j, ctx);
+        ctx.levelSource = built ? j.dump() : file;
         ok = j.contains("terrain") ? loadOutdoors(ctx, j) : loadDungeon(ctx, built ? j.dump() : file);
         if (ok) {
             // Volumetric haze over the distance fog ("fog": density, heightBase, heightFalloff,
