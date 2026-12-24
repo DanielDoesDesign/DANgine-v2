@@ -1,0 +1,29 @@
+{
+  "name": "the Data tables window edits a weapon live, undoes, adds and deletes rows, and reverts without saving",
+  "steps": [
+    {"exec": "level test_room"},
+    {"exec": "table_revert all"},
+    {"exec": "ed_tables open"},
+    {"step": 3},
+    {"expect": "ed_tables_open", "eq": 1},
+    {"expect": "ed_tables_dirty", "eq": 0},
+    {"note": "an edit goes through the window's own path: the table is dirty and the game sees it at once"},
+    {"exec": "table_set weapons sword damage 99"},
+    {"step": 3},
+    {"expect": "ed_tables_dirty", "eq": 1},
+    {"exec": "table_undo weapons"},
+    {"expect": "ed_tables_dirty", "eq": 0},
+    {"exec": "table_set enemies slime hp 55; table_row dup weapons axe big_axe; table_row add npcs villager"},
+    {"step": 3},
+    {"expect": "ed_tables_dirty", "eq": 3},
+    {"exec": "table_row del weapons big_axe; table_row del npcs villager; table_set enemies slime hp 30"},
+    {"expect": "ed_tables_dirty", "eq": 0},
+    {"exec": "table_set weapons sword damage 99"},
+    {"exec": "table_revert all"},
+    {"step": 3},
+    {"expect": "ed_tables_dirty", "eq": 0},
+    {"exec": "ed_tables close"},
+    {"step": 2},
+    {"expect": "ed_tables_open", "eq": 0}
+  ]
+}

@@ -25,6 +25,7 @@
 #include "quests.h"
 #include "rigs.h"
 #include "sandbox_tools.h"
+#include "editor_tables.h"
 #include "systems.h"
 #include "thumbnails.h"
 #include "town.h"
@@ -73,6 +74,7 @@ public:
         if (!levelOk_ && launcher_) levelOk_ = enter("test_room", "start");
         player_.registerWatches();
         registerSandboxTools(player_, map_, ctx_);
+        registerDataTablesCommands();
         watch("sb_gems", [this] {
             const Inventory* inv = ctx_.registry.get<Inventory>(ctx_.playerEntity);
             return inv ? static_cast<double>(inv->gems) : 0.0;
@@ -218,7 +220,9 @@ public:
     }
     bool wantsMouseCapture() const override { return !menu_.isOpen() && !editor_.active(); } // the editor captures itself
     void onImGui() override {
-        if (!menu_.isOpen()) editor_.imgui();
+        if (menu_.isOpen()) return;
+        editor_.imgui();
+        dataTablesWindow(); // editor_tables.h: open from the editor or `ed_tables open`
     }
     dangine::ScreenRect sceneArea() const override { return menu_.isOpen() ? dangine::ScreenRect{} : editor_.sceneArea(); }
     bool showsFrame() const override { return !menu_.isOpen() && editor_.showsFrame(); } // the studio's 3D window
