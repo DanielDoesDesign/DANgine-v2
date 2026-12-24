@@ -49,6 +49,14 @@
     {"tool": "input_inject", "args": {"keys": ["3"], "frames": 1}},
     {"step": 2},
     {"expect": "ed_tool_lower", "eq": 3},
+    {"note": "F1 opens and closes the help window"},
+    {"expect": "ed_help", "eq": 0},
+    {"tool": "input_inject", "args": {"keys": ["F1"], "frames": 1}},
+    {"step": 2},
+    {"expect": "ed_help", "eq": 1},
+    {"tool": "input_inject", "args": {"keys": ["F1"], "frames": 1}},
+    {"step": 2},
+    {"expect": "ed_help", "eq": 0},
     {"exec": "edit off"}
   ]
 }

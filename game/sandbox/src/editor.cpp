@@ -683,10 +683,13 @@ void Editor::update(const dangine::Input& in, float dt) {
     ctx_.selectedEntity = !blockSel_ && selected_ >= 0 ? entityFor(selected_) : dangine::kNoEntity; // drawn gold by the game
     ctx_.selectedBlock = blockSel_ ? selected_ : -1;
     trackCamera(dt);
+    if (looking_) lookHeld_ += dt;
     if (looking_ && !in.down(Key::MouseRight)) { // the right button let go: the cursor comes back
         dangine::input().setMouseCaptured(false);
         looking_ = false;
+        if (lookHeld_ < 0.25f) openContext_ = true; // a click, not a look: the context menu
     }
+    if (in.pressed(Key::F1)) helpOpen_ = !helpOpen_;
     const bool ctrl = in.down(Key::LCtrl) || in.down(Key::RCtrl);
     const bool shift = in.down(Key::LShift) || in.down(Key::RShift);
     if (ctrl) {
@@ -951,6 +954,7 @@ void Editor::view3D(ImVec2 min, ImVec2 size, bool hovered, ImDrawList* dl) {
     if (ImGui::IsMouseClicked(ImGuiMouseButton_Right)) { // hold to look around (WASD flies)
         dangine::input().setMouseCaptured(true);
         looking_ = true;
+        lookHeld_ = 0.0f;
         focus3D_ = studio_ || focus3D_;
         return;
     }
@@ -1036,6 +1040,8 @@ void Editor::orthoView(OrthoView& v) {
         v.centre -= glm::vec2(io.MouseDelta.x, io.MouseDelta.y) / v.scale; // pan
         v.touched = true;
     }
+    if (hovered && ImGui::IsMouseReleased(ImGuiMouseButton_Right) && io.MouseDragMaxDistanceSqr[ImGuiMouseButton_Right] < 16.0f)
+        openContext_ = true; // a right click, not a pan
     if (gizmoBusy) return;
     if (orthoDrag_ == &v) { // moving the selection with the cursor, snapped
         if (!ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
@@ -1326,6 +1332,8 @@ void Editor::studioUi() {
     ImGui::PopStyleVar();
     saveAsPopup();
     settingsUi();
+    helpUi();
+    contextMenuUi();
     std::string name;
     if (openDialog_ && openLevelDialog(openDialog_, name)) openLevel_ = name;
     if (newDialog_ && newLevelDialog(newDialog_, newOptions_, name)) {

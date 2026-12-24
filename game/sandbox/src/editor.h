@@ -146,6 +146,7 @@ public:
     // Writes the document to assets/maps/<name>.json (both trees); name "" = the current level.
     bool save(const std::string& name, std::string& message);
     bool dirty() const { return dirty_; }
+    bool helpOpen() const { return helpOpen_; } // F1 help window
     int entityCount() const;
     void flush(); // rebuild now if an edit is waiting
 
@@ -222,7 +223,15 @@ private:
     void slopeClick(glm::ivec2 tile);                // first click: start; second: slope the run
     void chamferAt(glm::ivec2 tile, const glm::vec3& point); // the corner nearest `point`: half, full, none
     void shapeUi(int which);                         // mode bar: 0 Height, 1 Slope
-    void storeyUi();                                 // the storey picker (grid tools' options)
+    void storeyUi();
+    // Hints (editor_tools.cpp): F1 opens a help window (the current tool's controls, every tool for
+    // this level, the selection's actions and their keys); a right click (not a drag) in the 3D or
+    // an ortho view opens a menu of the same tools and actions.
+    void helpUi();
+    void contextMenuUi();
+    bool helpOpen_ = false;
+    bool openContext_ = false;
+    float lookHeld_ = 0.0f; // seconds the right button has been down in the 3D view                                 // the storey picker (grid tools' options)
     nlohmann::ordered_json& plan();                  // the active storey's object ("grid", "gridOrigin", "tiles")
     float planBase() const;                          // the active storey's floor height (world y)
     int storey_ = 0;

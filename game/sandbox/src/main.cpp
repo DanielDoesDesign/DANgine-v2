@@ -176,6 +176,7 @@ public:
         watch("in_captured", [] { return dangine::input().mouseCaptured() ? 1.0 : 0.0; }, "the mouse is captured (look)");
         watch("ed_storey", [this] { return static_cast<double>(editor_.storey()); }, "editor: the storey Wall, Floor and the shape tools work on");
         watch("ed_storeys", [this] { return static_cast<double>(editor_.storeyCount()); }, "editor: storeys in the level");
+        watch("ed_help", [this] { return editor_.helpOpen() ? 1.0 : 0.0; }, "editor: the F1 help window is open");
         watch("ed_dirty",[this] { return editor_.dirty() ? 1.0 : 0.0; }, "editor: unsaved edits");
         watch("sb_outdoors", [this] { return ctx_.terrain ? 1.0 : 0.0; }, "1 in the overworld, 0 underground");
         watch("ed_ground", [this] {

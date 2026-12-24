@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <utility>
 
 using json = nlohmann::ordered_json;
 using dangine::Key;
@@ -393,4 +394,87 @@ void registerEditorTools(Editor& editor) {
                                   [ed](const dangine::Console::Args&, std::string& out) {
                                       out += ed->active() ? ed->toolsText() : "not editing (edit on)\n";
                                   });
+}
+
+void Editor::helpUi() {
+    if (!helpOpen_) return;
+    ImGui::SetNextWindowSize(ImVec2(ImGui::GetFontSize() * 26.0f, ImGui::GetFontSize() * 30.0f), ImGuiCond_FirstUseEver);
+    if (!ImGui::Begin("Editor help (F1)", &helpOpen_)) {
+        ImGui::End();
+        return;
+    }
+    const auto& table = toolTable();
+    const EditorTool& cur = currentTool();
+    ImGui::SeparatorText(std::format("{} (current tool)", cur.label).c_str());
+    ImGui::PushTextWrapPos(0.0f);
+    ImGui::TextUnformatted(cur.summary);
+    ImGui::TextDisabled("%s", cur.controls);
+    ImGui::SeparatorText("Everywhere");
+    ImGui::TextDisabled("Right drag (3D): look around; WASD flies\n"
+                        "Right click: this tool and action menu\n"
+                        "Middle / right drag (Top, Front, Side): pan; wheel: zoom\n"
+                        "1-9: tools in panel order   Ctrl+Z / Ctrl+Y: undo / redo\n"
+                        "Ctrl+S: save   Ctrl+D: duplicate   F1: this window");
+    ImGui::SeparatorText("Tools for this level");
+    const auto shown = visibleTools();
+    for (std::size_t k = 0; k < shown.size(); ++k) {
+        const EditorTool& t = table[static_cast<std::size_t>(shown[k])];
+        ImGui::Text("%s %-14s", k < 9 ? std::format("{}", k + 1).c_str() : " ", t.label);
+        ImGui::SameLine();
+        ImGui::TextDisabled("%s", t.summary);
+    }
+    const auto& actions = actionTable();
+    bool any = false;
+    for (int i = 0; i < static_cast<int>(actions.size()); ++i) {
+        if (!actionShown(i)) continue;
+        if (!any) ImGui::SeparatorText("The selection");
+        any = true;
+        const EditorAction& a = actions[static_cast<std::size_t>(i)];
+        ImGui::Text("%-8s %s", a.key, a.label);
+        ImGui::SameLine();
+        ImGui::TextDisabled("%s", a.tip);
+    }
+    if (!any) {
+        ImGui::SeparatorText("The selection");
+        ImGui::TextDisabled("Nothing selected: Select, then click an entity or block for its actions.");
+    }
+    ImGui::PopTextWrapPos();
+    ImGui::End();
+}
+
+void Editor::contextMenuUi() {
+    if (std::exchange(openContext_, false)) ImGui::OpenPopup("##editor_context");
+    if (!ImGui::BeginPopup("##editor_context")) return;
+    const auto& table = toolTable();
+    const auto shown = visibleTools();
+    ImGui::TextDisabled("Tools");
+    for (std::size_t k = 0; k < shown.size(); ++k) {
+        const int i = shown[k];
+        const EditorTool& t = table[static_cast<std::size_t>(i)];
+        const std::string key = k < 9 ? std::format("{}", k + 1) : std::string();
+        if (ImGui::MenuItem(t.label, key.c_str(), static_cast<int>(tool_) == i, toolUsable(i))) tool_ = static_cast<Tool>(i);
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", t.summary);
+    }
+    const auto& actions = actionTable();
+    bool any = false;
+    for (int i = 0; i < static_cast<int>(actions.size()); ++i) {
+        if (!actionShown(i)) continue;
+        if (!any) ImGui::Separator(), ImGui::TextDisabled("Selection");
+        any = true;
+        const EditorAction& a = actions[static_cast<std::size_t>(i)];
+        if (ImGui::MenuItem(a.label, a.key, a.on && a.on(*this)) && a.run) a.run(*this);
+        if (ImGui::IsItemHovered() && a.tip[0]) ImGui::SetTooltip("%s", a.tip);
+    }
+    if (doc_.contains("grid")) {
+        ImGui::Separator();
+        if (ImGui::BeginMenu(std::format("Storey: {}", storey_ == 0 ? std::string("ground") : std::format("{}", storey_)).c_str())) {
+            for (int s = 0; s < storeyCount(); ++s)
+                if (ImGui::MenuItem(s == 0 ? "ground" : std::format("storey {}", s).c_str(), nullptr, s == storey_)) setStorey(s);
+            if (ImGui::MenuItem("Add storey")) addStorey();
+            ImGui::EndMenu();
+        }
+    }
+    ImGui::Separator();
+    if (ImGui::MenuItem("Help", "F1", helpOpen_)) helpOpen_ = !helpOpen_;
+    ImGui::EndPopup();
 }
