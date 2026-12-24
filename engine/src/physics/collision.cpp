@@ -245,7 +245,11 @@ MoveResult CollisionWorld::move(const AABB& box, const glm::vec3& delta, bool wa
                 if (glm::dot(flat, flat) > 1e-8f) n = glm::normalize(flat);
             }
             planes[planeCount++] = n;
-            rest -= n * std::min(glm::dot(rest, n), 0.0f); // slide along the plane
+            if (walking && n.y >= kWalkableNormalY) { // onto ground: go on along it, same horizontal course
+                rest.y = -(n.x * rest.x + n.z * rest.z) / n.y;
+            } else {
+                rest -= n * std::min(glm::dot(rest, n), 0.0f); // slide along the plane
+            }
             for (int j = 0; j + 1 < planeCount; ++j) {
                 if (glm::dot(rest, planes[j]) >= -kParallel) continue;
                 // Into an earlier plane too: follow the crease of the two, or stop in a corner.

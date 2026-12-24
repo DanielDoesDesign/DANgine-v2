@@ -8,6 +8,7 @@ add_executable(dangine_tests
     test_control.cpp
     test_grid_map.cpp
     test_physics.cpp
+    test_brushes.cpp
     test_ui.cpp
     test_model.cpp
     test_registry.cpp

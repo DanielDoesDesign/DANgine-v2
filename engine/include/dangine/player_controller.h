@@ -1,6 +1,9 @@
 #pragma once
 // Quake-style first-person movement: ground/air acceleration, friction, gravity, jump,
 // collide-and-slide against a CollisionWorld. Runs in fixed substeps for stable results.
+// Slopes (brushes): ground whose normal has y >= kWalkableNormalY is walked up and down at the
+// same horizontal speed, following it down instead of hopping off, and standing on it does not
+// slide; steeper slopes are walls (walked into: slid along; stood on: slid down by gravity).
 #include <dangine/collision.h>
 
 #include <glm/vec2.hpp>
@@ -35,6 +38,7 @@ public:
     glm::vec3 position{0.0f}; // feet (bottom centre of the box)
     glm::vec3 velocity{0.0f};
     bool onGround = false;
+    glm::vec3 groundNormal{0.0f, 1.0f, 0.0f}; // of the ground stood on (while onGround)
 
     void update(const CollisionWorld& world, const PlayerInput& input, float dt, const PlayerMoveSettings& s);
     AABB bounds(const PlayerMoveSettings& s) const;
