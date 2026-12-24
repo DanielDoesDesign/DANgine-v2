@@ -7,6 +7,7 @@ add_library(sandbox_game STATIC
     src/assets.cpp
     src/biomes.cpp
     src/blocks.cpp
+    src/cad_geometry.cpp
     src/dungeons.cpp
     src/errands.cpp
     src/gallery.cpp
