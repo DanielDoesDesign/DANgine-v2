@@ -26,7 +26,6 @@ glm::vec3 vec3Of(const json& j) { return {j[0].get<float>(), j[1].get<float>(), 
 float round2(float v) { return std::round(v * 100.0f) / 100.0f; }
 
 constexpr int kRing = gizmo3d::kRing;
-constexpr float kScreenFraction = 0.14f; // a handle's length, as a part of the view's height
 constexpr float kPickRadius = 0.12f;     // how near a ray counts, as a part of the handle length
 
 } // namespace
@@ -76,7 +75,9 @@ void Editor::scaleEntityBy(float metres, bool fine) {
 // The same size on screen at any distance; fixed while a drag lasts (it would creep otherwise).
 float Editor::gizmoLength(const dangine::Camera& cam) {
     if (gizmoDrag_ >= 0) return gizmoLen_;
-    return std::max(0.25f, gizmo3d::screenConstantLength(cam.position, gizmoAnchor(), cam.fovY, kScreenFraction));
+    static const dangine::CVar* size = dangine::cvars().find("ed_gizmo_size"); // a part of the view's height
+    const float fraction = std::clamp(size ? size->asFloat() : 0.14f, 0.03f, 0.5f);
+    return std::max(0.1f, gizmo3d::screenConstantLength(cam.position, gizmoAnchor(), cam.fovY, fraction));
 }
 
 int Editor::gizmoPick(const glm::vec3& origin, const glm::vec3& dir) {

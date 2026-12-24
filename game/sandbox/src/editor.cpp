@@ -772,8 +772,19 @@ void Editor::draw(dangine::Renderer& r) {
     frameTexture_ = r.frameTexture();
     renderer_ = &r;
     r.setCamera(ctx_.player->camera()); // the thumbnails may have used their own since the world
+    static const dangine::CVar* wire = dangine::cvars().find("ed_wire");
+    static const dangine::CVar* wireAlpha = dangine::cvars().find("ed_wire_alpha");
+    if (wire && wire->asBool()) { // white full-resolution lines over walls, floors, terrain and blocks
+        const glm::vec4 white(1.0f, 1.0f, 1.0f, std::clamp(wireAlpha ? wireAlpha->asFloat() : 0.2f, 0.0f, 1.0f));
+        for (const LevelView::Static& s : ctx_.view.statics) r.drawOverlayWire(s.mesh, glm::mat4(1.0f), white);
+    }
     drawGizmo(r);
     drawChipGhost(r);
+}
+
+bool Editor::animate() const {
+    static const dangine::CVar* a = dangine::cvars().find("ed_animate");
+    return !a || a->asBool();
 }
 
 dangine::ScreenRect Editor::sceneArea() const {
@@ -1117,29 +1128,41 @@ void Editor::studioUi() {
             if (ImGui::MenuItem("Reset layout")) layoutBuilt_ = false;
             dangine::CVar* wire = dangine::cvars().find("r_wireframe");
             if (wire && ImGui::MenuItem("Wireframe 3D", nullptr, wire->asBool())) dangine::cvars().set("r_wireframe", wire->asBool() ? "0" : "1");
-            ImGui::MenuItem("Animations", nullptr, &animate_); // item spin, flames, flicker, sky
+            if (ImGui::MenuItem("Animations", nullptr, animate())) dangine::cvars().set("ed_animate", animate() ? "0" : "1");
+            if (dangine::CVar* w = dangine::cvars().find("ed_wire"); w && ImGui::MenuItem("Wireframe overlay", nullptr, w->asBool()))
+                dangine::cvars().set("ed_wire", w->asBool() ? "0" : "1");
+            ImGui::EndMenu();
+        }
+        if (ImGui::BeginMenu("Settings")) {
+            if (ImGui::MenuItem("Editor settings...")) showSettings_ = true;
             ImGui::EndMenu();
         }
         if (ImGui::BeginMenu("Play")) {
             if (ImGui::MenuItem("Play from the camera", "F4")) playRequested_ = true;
             ImGui::EndMenu();
         }
-        ImGui::SameLine(io.DisplaySize.x - 260.0f);
-        ImGui::TextDisabled("%s%s", ctx_.level.c_str(), dirty_ ? "  (unsaved)" : "");
+        const std::string title = ctx_.level + (dirty_ ? "  (unsaved)" : "");
+        ImGui::SameLine(io.DisplaySize.x - ImGui::CalcTextSize(title.c_str()).x - ImGui::GetFontSize() * 1.5f);
+        ImGui::TextDisabled("%s", title.c_str());
         ImGui::EndMainMenuBar();
     }
     ImGuiViewport* vp = ImGui::GetMainViewport();
     if (ImGui::BeginViewportSideBar("##status", vp, ImGuiDir_Down, ImGui::GetFrameHeight(), ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_MenuBar)) {
         if (ImGui::BeginMenuBar()) {
+            const float em = ImGui::GetFontSize(); // columns in font units, so a bigger font still fits
             ImGui::Text("%s", kToolNames[static_cast<int>(tool_)]);
-            ImGui::SameLine(110.0f);
+            ImGui::SameLine(em * 7.0f);
             ImGui::TextDisabled("%s", hoverShown_.empty() ? hoverText().c_str() : hoverShown_.c_str());
-            ImGui::SameLine(330.0f);
+            ImGui::SameLine(em * 20.0f);
             ImGui::TextUnformatted(status_.c_str());
-            ImGui::SameLine(io.DisplaySize.x - 300.0f);
-            ImGui::TextDisabled("%s", focus3D_ ? "3D: WASD fly, right drag look" : "click the 3D view to fly");
-            ImGui::SameLine(io.DisplaySize.x - 90.0f);
-            ImGui::Text("%.0f fps", io.Framerate);
+            const char* hint = aim3D_ ? "3D: mouse looks, WASD fly, Esc lets go, Enter plays"
+                             : focus3D_ ? "3D: WASD fly, right drag looks" : "click the 3D view to fly";
+            const std::string fps = std::format("{:.0f} fps", io.Framerate);
+            const float fpsW = ImGui::CalcTextSize("0000 fps").x;
+            ImGui::SameLine(io.DisplaySize.x - fpsW - ImGui::CalcTextSize(hint).x - em * 2.0f);
+            ImGui::TextDisabled("%s", hint);
+            ImGui::SameLine(io.DisplaySize.x - fpsW - em * 0.5f);
+            ImGui::TextUnformatted(fps.c_str());
             ImGui::EndMenuBar();
         }
     }
@@ -1175,6 +1198,8 @@ void Editor::studioUi() {
     ImGui::End();
     if (ImGui::Begin("Properties")) selectionUi();
     ImGui::End();
+    static const dangine::CVar* fontSize = dangine::cvars().find("ed_font_size");
+    if (fontSize) ImGui::GetStyle().FontScaleMain = static_cast<float>(std::clamp(fontSize->asInt(), 10, 32)) / 13.0f; // (13 px base)
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
     if (showOrtho_) {
         for (OrthoView& v : views_) {
@@ -1198,6 +1223,7 @@ void Editor::studioUi() {
     ImGui::End();
     ImGui::PopStyleVar();
     saveAsPopup();
+    settingsUi();
     std::string name;
     if (openDialog_ && openLevelDialog(openDialog_, name)) openLevel_ = name;
     if (newDialog_ && newLevelDialog(newDialog_, newOptions_, name)) {

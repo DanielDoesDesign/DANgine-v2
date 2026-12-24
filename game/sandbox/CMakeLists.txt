@@ -16,6 +16,7 @@ add_library(sandbox_game STATIC
     src/bindings.cpp
     src/editor.cpp
     src/editor_gizmo.cpp
+    src/editor_settings.cpp
     src/gizmo3d.cpp
     src/editor_ortho.cpp
     src/dungeon_gates.cpp

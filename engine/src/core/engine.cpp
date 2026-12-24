@@ -198,7 +198,8 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
     e.renderer = createGLRenderer();
     e.window = SDL_CreateWindow(config.title.c_str(), config.windowWidth, config.windowHeight,
                                 SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY |
-                                    (cmdLine.hidden ? SDL_WINDOW_HIDDEN : 0));
+                                    (cmdLine.hidden ? SDL_WINDOW_HIDDEN : 0) |
+                                    (config.maximized && !cmdLine.hidden ? SDL_WINDOW_MAXIMIZED : 0));
     if (!e.window) {
         log::error("SDL_CreateWindow failed: {}", SDL_GetError());
         SDL_Quit();

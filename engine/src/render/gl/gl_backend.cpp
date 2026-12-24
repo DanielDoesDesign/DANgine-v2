@@ -531,6 +531,11 @@ public:
         it.depth = glm::dot(glm::vec3(model[3]) - camera_.position, camera_.forward());
         overlay_.push_back(it);
     }
+    void drawOverlayWire(MeshHandle mesh, const glm::mat4& model, const glm::vec4& color) override {
+        const std::size_t before = overlay_.size();
+        drawOverlayMesh(mesh, model, color);
+        if (overlay_.size() > before) overlay_.back().wire = true;
+    }
     std::uintptr_t overlayTexture() const override { return overlay_.empty() ? 0 : ovOutTex_; }
 
     void drawSprite(TextureHandle texture, const glm::vec3& position, glm::vec2 size, const glm::vec4& uvRect,
@@ -743,12 +748,62 @@ private:
         const float clearColor[4] = {0.0f, 0.0f, 0.0f, 0.0f}, depth = 1.0f;
         glClearNamedFramebufferfv(ovFbo_, GL_COLOR, 0, clearColor);
         glClearNamedFramebufferfv(ovFbo_, GL_DEPTH, 0, &depth);
-        // Opaque first (writing depth), then translucent far to near (testing, not writing).
+        // Wire first, then opaque meshes (writing depth), then translucent far to near (testing,
+        // not writing).
         std::stable_sort(overlay_.begin(), overlay_.end(), [](const OverlayItem& a, const OverlayItem& b) {
+            if (a.wire != b.wire) return a.wire;
             const bool ta = a.color.a < 1.0f, tb = b.color.a < 1.0f;
             if (ta != tb) return tb;
             return ta && a.depth > b.depth;
         });
+        glm::vec4 lastRect(-1.0f);
+        const auto place = [&](const OverlayItem& it) {
+            if (it.rect == lastRect) return;
+            lastRect = it.rect;
+            const int x0 = static_cast<int>(std::lround(it.rect.x * w)), y0 = static_cast<int>(std::lround(it.rect.y * h));
+            const int x1 = static_cast<int>(std::lround((it.rect.x + it.rect.z) * w));
+            const int y1 = static_cast<int>(std::lround((it.rect.y + it.rect.w) * h));
+            glViewport(x0, y0, std::max(x1 - x0, 1), std::max(y1 - y0, 1));
+        };
+        const auto draw = [&](const OverlayItem& it, const GLMesh& mesh) {
+            glProgramUniformMatrix4fv(overlayProgram_, 0, 1, GL_FALSE, &it.model[0][0]);
+            glProgramUniformMatrix4fv(overlayProgram_, 1, 1, GL_FALSE, &it.viewProj[0][0]);
+            glProgramUniform4f(overlayProgram_, 2, it.color.r, it.color.g, it.color.b, it.color.a);
+            glProgramUniform3f(overlayProgram_, 3, it.light.x, it.light.y, it.light.z);
+            glBindVertexArray(mesh.vao);
+            glDrawElements(GL_TRIANGLES, mesh.indexCount, GL_UNSIGNED_INT, nullptr);
+        };
+        glUseProgram(overlayProgram_);
+        const auto wireEnd = std::find_if(overlay_.begin(), overlay_.end(), [](const OverlayItem& it) { return !it.wire; });
+        if (wireEnd != overlay_.begin()) { // the wire: the surfaces' depth (pushed back a little), then their edges
+            glEnable(GL_DEPTH_TEST);
+            glDisable(GL_CULL_FACE);
+            glDisable(GL_BLEND);
+            glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+            glEnable(GL_POLYGON_OFFSET_FILL);
+            glPolygonOffset(1.0f, 1.0f);
+            glDepthFunc(GL_LESS);
+            glDepthMask(GL_TRUE);
+            glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+            glProgramUniform1i(overlayProgram_, 4, 1);
+            for (auto i = overlay_.begin(); i != wireEnd; ++i) {
+                if (const GLMesh* mesh = meshes_.get(i->mesh)) place(*i), draw(*i, *mesh);
+            }
+            glDisable(GL_POLYGON_OFFSET_FILL);
+            glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+            glEnable(GL_BLEND);
+            glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+            glDepthFunc(GL_LEQUAL);
+            glDepthMask(GL_FALSE);
+            glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
+            for (auto i = overlay_.begin(); i != wireEnd; ++i) {
+                if (const GLMesh* mesh = meshes_.get(i->mesh)) place(*i), draw(*i, *mesh);
+            }
+            glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+            glProgramUniform1i(overlayProgram_, 4, 0);
+            glDepthMask(GL_TRUE); // (a clear honours the mask)
+            glClearNamedFramebufferfv(ovFbo_, GL_DEPTH, 0, &depth); // the meshes go on top of it all
+        }
         glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
         glEnable(GL_DEPTH_TEST);
         glDepthFunc(GL_LESS);
@@ -756,25 +811,12 @@ private:
         glCullFace(GL_BACK);
         glEnable(GL_BLEND); // accumulates premultiplied colour over the transparent clear
         glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-        glUseProgram(overlayProgram_);
-        glm::vec4 lastRect(-1.0f);
-        for (const OverlayItem& it : overlay_) {
-            const GLMesh* mesh = meshes_.get(it.mesh);
+        for (auto i = wireEnd; i != overlay_.end(); ++i) {
+            const GLMesh* mesh = meshes_.get(i->mesh);
             if (!mesh) continue; // destroyed since it was queued
-            if (it.rect != lastRect) {
-                lastRect = it.rect;
-                const int x0 = static_cast<int>(std::lround(it.rect.x * w)), y0 = static_cast<int>(std::lround(it.rect.y * h));
-                const int x1 = static_cast<int>(std::lround((it.rect.x + it.rect.z) * w));
-                const int y1 = static_cast<int>(std::lround((it.rect.y + it.rect.w) * h));
-                glViewport(x0, y0, std::max(x1 - x0, 1), std::max(y1 - y0, 1));
-            }
-            glDepthMask(it.color.a >= 1.0f ? GL_TRUE : GL_FALSE);
-            glProgramUniformMatrix4fv(overlayProgram_, 0, 1, GL_FALSE, &it.model[0][0]);
-            glProgramUniformMatrix4fv(overlayProgram_, 1, 1, GL_FALSE, &it.viewProj[0][0]);
-            glProgramUniform4f(overlayProgram_, 2, it.color.r, it.color.g, it.color.b, it.color.a);
-            glProgramUniform3f(overlayProgram_, 3, it.light.x, it.light.y, it.light.z);
-            glBindVertexArray(mesh->vao);
-            glDrawElements(GL_TRIANGLES, mesh->indexCount, GL_UNSIGNED_INT, nullptr);
+            place(*i);
+            glDepthMask(i->color.a >= 1.0f ? GL_TRUE : GL_FALSE);
+            draw(*i, *mesh);
         }
         glDepthMask(GL_TRUE);
         glDisable(GL_BLEND);
@@ -895,6 +937,7 @@ private:
         glm::vec4 rect{0.0f, 0.0f, 1.0f, 1.0f}; // the viewport's place in the frame, 0..1, GL (bottom-up)
         glm::vec3 light{0.0f, 1.0f, 0.0f};      // world space, toward the light
         float depth = 0.0f;                     // along the view axis, for sorting translucent ones
+        bool wire = false;                      // drawOverlayWire: edges only, flat colour
     };
     std::vector<OverlayItem> overlay_;
     GLuint overlayProgram_ = 0, compositeProgram_ = 0;

@@ -154,7 +154,15 @@ public:
         editor_.setThumbnails(&thumbs_);
         // Player settings, and the title menu (not for test runs: they drive the game directly).
         scripted_ = cvars().find("script_active") && cvars().find("script_active")->asBool();
+        registerEditorSettings();
         if (!scripted_) loadSettings(kSettingsFile);
+        if (launcher_) { // the editor: a maximized window (not the game's fullscreen), its own settings, bigger text
+            gameFullscreen_ = dangine::cvars().find("r_fullscreen")->value;
+            dangine::cvars().set("r_fullscreen", "0");
+            if (!scripted_) loadEditorSettings();
+            ImGuiIO& io = ImGui::GetIO();
+            io.FontDefault = io.Fonts->AddFontDefaultVector(); // scalable, so ed_font_size stays sharp
+        }
         if (launcher_ && levelOk_) { // straight into the editor studio, cursor free
             started_ = true;
             editor_.setStudio(true);
@@ -355,7 +363,12 @@ private:
     }
 
     void leaveSettings() {
-        if (settingsTouched_ && !scripted_) saveSettings(kSettingsFile);
+        if (settingsTouched_ && !scripted_) { // the editor never changes the game's fullscreen choice
+            std::string fullscreen;
+            if (launcher_) fullscreen = dangine::cvars().find("r_fullscreen")->value, dangine::cvars().set("r_fullscreen", gameFullscreen_);
+            saveSettings(kSettingsFile);
+            if (launcher_) dangine::cvars().set("r_fullscreen", fullscreen);
+        }
         settingsTouched_ = false;
     }
 
@@ -745,6 +758,7 @@ private:
     Editor editor_{ctx_};
     Thumbnails thumbs_;
     std::string thumbsSheet_; // thumbs_test: contact sheet to write next frame
+    std::string gameFullscreen_ = "0"; // the game's r_fullscreen, kept for its settings file (editor exe)
     bool launcher_ = false;            // dangine-editor: opens in the editor
     bool launched_ = false;
     dangine::CVar* edLevel_ = nullptr;
@@ -769,5 +783,6 @@ int runSandbox(int argc, char** argv, bool editor) {
     Sandbox app(editor);
     dangine::AppConfig config;
     config.title = editor ? "DANgine Editor" : "DANgine Sandbox";
+    config.maximized = editor;
     return dangine::run(app, config, argc, argv);
 }

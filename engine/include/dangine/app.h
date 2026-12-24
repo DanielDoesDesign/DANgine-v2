@@ -9,6 +9,7 @@ struct AppConfig {
     std::string title = "DANgine";
     int windowWidth = 1280;
     int windowHeight = 800;
+    bool maximized = false; // open the window maximized (a tool, not a game)
 };
 
 // A rectangle of the window in pixels, origin top-left.

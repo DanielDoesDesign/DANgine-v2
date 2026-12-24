@@ -166,6 +166,10 @@ public:
     // translucent ones far to near without writing depth. Queue during onRender; cleared each
     // frame. Ignored between beginOffscreen and endOffscreen. Not counted in lastFrameStats.
     virtual void drawOverlayMesh(MeshHandle /*mesh*/, const glm::mat4& /*model*/, const glm::vec4& /*color*/) {}
+    // A mesh's triangle edges as thin full-resolution lines in a flat colour (editor wireframe over
+    // the level), drawn before the overlay meshes. Edges hidden behind other queued wire meshes
+    // stay hidden (they are depth tested against all of them); overlay meshes draw on top.
+    virtual void drawOverlayWire(MeshHandle /*mesh*/, const glm::mat4& /*model*/, const glm::vec4& /*color*/) {}
     // When the app shows the frame itself (App::showsFrame: an ImGui window with frameTexture),
     // the overlay is rendered into this texture instead of over the blit: sized to the scene area
     // in window pixels, transparent where empty (straight alpha, fine for ImGui's blending), rows

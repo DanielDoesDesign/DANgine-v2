@@ -33,6 +33,11 @@
 #include <string>
 #include <vector>
 
+// Editor settings (editor_settings.cpp): the ed_* cvars, and dangine-editor's own settings file.
+void registerEditorSettings();
+void loadEditorSettings();
+void saveEditorSettings();
+
 class Editor {
 public:
     enum class Tool { Select, Place, Wall, Floor, Raise, Lower, Block };
@@ -74,7 +79,7 @@ public:
     int paints() const { return lastPaints_; }
     // The studio's 3D view has the keyboard (clicked into): WASD flies. Always in game.
     bool cameraKeys() const { return (!studio_ || focus3D_) && !nudging_ && !holdsCamera(); } // (not while nudging or dragging)
-    bool animate() const { return animate_; } // View > Animations: off freezes item spin, flames, sky
+    bool animate() const; // ed_animate (View > Animations): off freezes item spin, flames, sky
     void restore() { reload(); }              // rebuild from the document (after playing)
     bool showsFrame() const { return active_ && studio_; } // the frame is shown in the 3D window, not blitted
     // Requests from the menus, taken by the game: open a level, play from the camera.
@@ -150,6 +155,7 @@ private:
     enum class Gizmo { Move, Rotate, Scale };
     void blockoutUi();
     void gizmoUi();
+    void settingsUi();
     glm::vec3 gizmoAnchor();
     glm::vec3 gizmoAxis(int axis);
     bool gizmoShown();
@@ -255,7 +261,8 @@ private:
     bool camRestValid_ = false;
     bool focus3D_ = false;  // the 3D view was clicked into (keys fly the camera)
     bool hover3D_ = false;  // the cursor is over the 3D view this frame
-    bool animate_ = true;
+    bool showSettings_ = false, settingsDirty_ = false; // Settings > Editor settings
+    int settingsCategory_ = 0;
     bool fromStudio_ = false;
     bool aim3D_ = false; // the studio 3D view holds the mouse (Esc lets go)
     // In game the editor walks; the fly key leaves the body (noclip) and comes back to it.
