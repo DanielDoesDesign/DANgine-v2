@@ -57,6 +57,7 @@ public:
     // The level design tool (dangine-editor): menu bar, tool, outliner and property panels around
     // the views. Off: the in-game edit mode, one small window.
     void setStudio(bool on) { studio_ = on; }
+    void setFromStudio(bool on) { fromStudio_ = on; } // the in-game mode inside the studio's Play (Esc goes back)
     // A gizmo handle grabbed at the crosshair: the mouse drags it, so the camera must not turn or move.
     bool holdsCamera() const { return gizmoDrag_ >= 0 && gizmoAim_; }
     bool aimsAtHandle() const { return gizmoHover_ >= 0; }
@@ -249,6 +250,7 @@ private:
     bool focus3D_ = false;  // the 3D view was clicked into (keys fly the camera)
     bool hover3D_ = false;  // the cursor is over the 3D view this frame
     bool animate_ = true;
+    bool fromStudio_ = false;
     bool nudging_ = false, nudgeRecorded_ = false; // the nudge key held (WASD move the selection)
     float nudgeRepeat_ = 0.0f;
     Gizmo gizmo_ = Gizmo::Move;

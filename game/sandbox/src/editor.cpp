@@ -1041,7 +1041,7 @@ void Editor::imgui() {
                 else save("", status_);
             }
             if (!status_.empty()) ImGui::TextWrapped("%s", status_.c_str());
-            ImGui::TextDisabled("Esc: cursor   F4: back to the game");
+            ImGui::TextDisabled(fromStudio_ ? "Esc x2: studio   F4: play" : "Esc: cursor   F4: back to the game");
         }
         ImGui::End();
         saveAsPopup();

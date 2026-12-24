@@ -165,15 +165,13 @@ public:
 
     bool onEscape() override {
         if (!levelOk_) return false;
-        if (launcher_ && playing_ && !editor_.active() && !menu_.isOpen()) { // the editor exe: Esc ends the test play
-            backToEditor();
-            return true;
-        }
         if (menu_.isOpen()) {
             leaveSettings();
             apply(menu_.back());
         } else if (editor_.active() && dangine::input().mouseCaptured()) {
             dangine::input().setMouseCaptured(false); // the cursor, for the editor panel
+        } else if (launcher_ && playing_) { // the editor exe: Esc ends the test play (and its in-game edit mode)
+            backToEditor();
         } else {
             menu_.open(Menu::Screen::Main, started_);
             dangine::input().setMouseCaptured(false);
@@ -221,9 +219,8 @@ public:
             return;
         }
         if (hit(in, Act::Edit) || editor_.takePlay()) {
-            if (launcher_ && !editor_.active() && playing_) backToEditor();
-            else if (launcher_ && editor_.active()) startPlay();
-            else toggleEdit();
+            if (launcher_ && editor_.active() && !playing_) startPlay(); // the studio's Play
+            else toggleEdit(); // in game, and in the studio's Play: the in-game edit mode
         }
         if (const std::string level = editor_.takeOpenLevel(); !level.empty() && enter(level, "start")) {
             std::string why;
@@ -419,10 +416,12 @@ private:
         playPitch_ = glm::degrees(player_.camera().pitch);
         editor_.end();
         playing_ = true;
-        hud_.message("Playing. F4 or Esc: back to the editor.");
+        hud_.message("Playing. F4: in-game edit mode, Esc: back to the studio.");
     }
     void backToEditor() {
         playing_ = false;
+        editor_.end(); // the in-game edit mode, if on (its edits stay in the document)
+        editor_.setStudio(true);
         if (ctx_.level != playLevel_ && !enter(playLevel_, "start")) return;
         std::string why;
         if (!editor_.begin(why)) {
@@ -441,6 +440,14 @@ private:
             hud_.message("Edit mode off.");
             return;
         }
+        if (launcher_ && playing_) { // the studio's Play: the small in-game edit mode, same document
+            if (ctx_.level != playLevel_ && editor_.dirty()) { // a fresh document would replace the studio's edits
+                hud_.message("Unsaved edits in " + playLevel_ + ": save them in the studio to edit this level.");
+                return;
+            }
+            editor_.setStudio(false);
+        }
+        editor_.setFromStudio(launcher_ && playing_);
         std::string why;
         if (!editor_.begin(why)) hud_.message("Cannot edit: " + why + ".");
     }
