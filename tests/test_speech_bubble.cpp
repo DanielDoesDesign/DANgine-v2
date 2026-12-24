@@ -130,7 +130,8 @@ TEST_CASE("layoutSpeechBubble: raise lifts the box, a plain box sits on its anch
     const auto a = layoutSpeechBubble({160.0f, 150.0f}, "Hi.", "", kCanvas);
     const auto b = layoutSpeechBubble({160.0f, 150.0f}, "Hi.", "", kCanvas, {}, 20.0f);
     CHECK(b.boxPos.y == a.boxPos.y - 20.0f);
-    CHECK(b.tailTip == a.tailTip);
+    CHECK(b.tailTip.y == b.tailBase.y + BubbleStyle{}.tailLength + 1.0f); // raised: a short stub, not a stalk
+    CHECK(b.tailTip.x == a.tailTip.x);
     BubbleStyle plain;
     plain.tail = false;
     const auto c = layoutSpeechBubble({160.0f, 150.0f}, "Hi.", "", kCanvas, plain);

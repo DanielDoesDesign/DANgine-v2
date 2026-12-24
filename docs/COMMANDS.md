@@ -67,6 +67,8 @@ The debug screen (Esc > Debug, or F3) and these commands: `god`, `noclip`, `infa
 | `say` | say <text>: print a line in the HUD message log |
 | `set` | set <cvar> <value> |
 | `spawn` | spawn <prefab> [distance=2]: create a prefab in front of the player |
+| `speak` | speak <who> [text]: a speech bubble over player / entity number / nearest npc id or prefab kind (no text: stop; no args: list speakers); '\|' separates lines |
+| `speak_next` | speak_next [who]: finish the line being typed, or go to the next (like E) |
 | `step` | advance N game frames while paused |
 | `thumbs_test` | thumbs_test [path=thumbs.png]: build every prefab thumbnail and write a contact sheet |
 | `use` | use the thing in front of the player (E): well, merchant |

@@ -137,16 +137,16 @@ BubbleLayout layoutSpeechBubble(glm::vec2 anchor, std::string_view text, std::st
     } else {
         L.tailBase = {L.side == BubbleSide::Right ? hi.x : lo.x, clampTo(anchor.y, lo.y + inset, hi.y - inset)};
     }
-    if (!off) {
+    if (!off && raise <= 0.0f) {
         L.tailTip = anchor;
-    } else { // point toward the speaker, one tail length out
+    } else { // point toward the speaker, one tail length out (raised: a stub, not a long stalk)
         const glm::vec2 out = L.side == BubbleSide::Bottom ? glm::vec2(0, 1)
                               : L.side == BubbleSide::Top  ? glm::vec2(0, -1)
                               : L.side == BubbleSide::Left ? glm::vec2(-1, 0)
                                                            : glm::vec2(1, 0);
         const glm::vec2 lateral = vertical ? glm::vec2(1, 0) : glm::vec2(0, 1);
         const float slide = std::clamp(glm::dot(anchor - L.tailBase, lateral), -tail, tail);
-        L.tailTip = L.tailBase + out * tail + lateral * std::floor(slide);
+        L.tailTip = L.tailBase + out * (tail + 1.0f) + lateral * std::floor(slide);
     }
     return L;
 }
