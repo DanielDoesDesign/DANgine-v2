@@ -1,0 +1,15 @@
+schema_version = "1.0.0"
+
+id = "dangine_blender"
+version = "0.1.0"
+name = "DANgine"
+tagline = "Author, validate and export DANgine cave levels"
+maintainer = "DANgine"
+type = "add-on"
+
+blender_version_min = "5.0.0"
+
+license = ["SPDX:GPL-3.0-or-later"]
+
+[permissions]
+files = "Writes level exports (.glb and .export.json)"
