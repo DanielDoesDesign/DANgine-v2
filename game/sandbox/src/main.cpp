@@ -76,13 +76,11 @@ public:
         freezeAI_ = cvars().add("sb_freeze_ai", "0", "debug: monsters stand still and do not attack");
         cvars().add("sb_charge", "1", "sandbox: hold the attack button to build power with weapons that charge (weapons.csv charge); 0 strikes at once");
         ctx_.cheats = {god_, infiniteAmmo_, freezeAI_};
-        ctx_.map = &map_;
-        ctx_.collision = &world_;
         ctx_.chunks = &chunks_;
         registerChunkStreamer(chunks_);
         // The instant path (every chunk at once) in the editor, and in test runs unless a scenario turns streaming on.
         if (const CVar* script = cvars().find("script_active"); launcher_ || (script && script->asBool())) cvars().set("ch_stream", "0");
-        ctx_.renderer = &renderer;
+        ctx_.scene.renderer = &renderer;
         ctx_.hud = &hud_;
         ctx_.player = &player_;
         if (!loadQuests(quests_, "assets/quests.json")) dangine::log::warn("sandbox: no quests loaded");
@@ -101,40 +99,40 @@ public:
         levelOk_ = enter(launcher_ ? edLevel_->value : "overworld", "start");
         if (!levelOk_ && launcher_) levelOk_ = enter("test_room", "start");
         player_.registerWatches();
-        registerSandboxTools(player_, map_, ctx_);
+        registerSandboxTools(player_, ctx_);
         registerAreaView(ctx_); // r_show_areas, the areas command
         registerChunkView();    // r_show_chunks
         registerDataTablesCommands();
         watch("sb_gems", [this] {
-            const Inventory* inv = ctx_.registry.get<Inventory>(ctx_.playerEntity);
+            const Inventory* inv = ctx_.scene.registry.get<Inventory>(ctx_.scene.playerEntity);
             return inv ? static_cast<double>(inv->gems) : 0.0;
         }, "gems picked up");
         watch("sb_hp", [this] {
-            const Health* h = ctx_.registry.get<Health>(ctx_.playerEntity);
+            const Health* h = ctx_.scene.registry.get<Health>(ctx_.scene.playerEntity);
             return h ? static_cast<double>(h->hp) : 0.0;
         }, "player health");
-        watch("sb_enemies", [this] { return static_cast<double>(ctx_.registry.count<Brain>()); }, "monsters alive");
+        watch("sb_enemies", [this] { return static_cast<double>(ctx_.scene.registry.count<Brain>()); }, "monsters alive");
         watch("sb_arrows", [this] {
-            const Inventory* inv = ctx_.registry.get<Inventory>(ctx_.playerEntity);
+            const Inventory* inv = ctx_.scene.registry.get<Inventory>(ctx_.scene.playerEntity);
             return inv ? static_cast<double>(inv->arrows) : 0.0;
         }, "arrows carried");
         const auto stuckArrow = [this](int axis) { // the newest arrow stuck in the world (most life left)
             float life = -1.0f, at = 0.0f;
-            ctx_.registry.each<Projectile, Transform>([&](Entity, Projectile& p, Transform& t) {
+            ctx_.scene.registry.each<Projectile, Transform>([&](Entity, Projectile& p, Transform& t) {
                 if (p.stuck && p.life > life) life = p.life, at = t.position[axis];
             });
             return static_cast<double>(at);
         };
         watch("sb_stuck", [this] {
             int n = 0;
-            ctx_.registry.each<Projectile>([&](Entity, Projectile& p) { n += p.stuck ? 1 : 0; });
+            ctx_.scene.registry.each<Projectile>([&](Entity, Projectile& p) { n += p.stuck ? 1 : 0; });
             return static_cast<double>(n);
         }, "arrows stuck in the world");
         watch("sb_stuck_x", [stuckArrow] { return stuckArrow(0); }, "x of the newest stuck arrow");
         watch("sb_stuck_y", [stuckArrow] { return stuckArrow(1); }, "y of the newest stuck arrow");
         watch("sb_stuck_z", [stuckArrow] { return stuckArrow(2); }, "z of the newest stuck arrow");
         watch("sb_weapons", [this] {
-            const Armory* a = ctx_.registry.get<Armory>(ctx_.playerEntity);
+            const Armory* a = ctx_.scene.registry.get<Armory>(ctx_.scene.playerEntity);
             return a ? static_cast<double>(a->owned.size()) : 0.0;
         }, "weapons carried (fists count)");
         watch("cs_active", [] { return cutsceneActive() ? 1.0 : 0.0; }, "a cutscene is playing");
@@ -142,9 +140,9 @@ public:
         watch("sb_awake", [this] { return static_cast<double>(sleepCounts(ctx_).awake); }, "brains, bodies and animators awake (near the player)");
         watch("sb_asleep", [this] { return static_cast<double>(sleepCounts(ctx_).asleep); }, "brains, bodies and animators asleep (far away)");
         watch("ar_entities_tracked", [this] { return static_cast<double>(areaTrackedCount(ctx_)); }, "entities carrying their dungeon area (InArea)");
-        watch("ar_player_area", [this] { const InArea* a = ctx_.registry.get<InArea>(ctx_.playerEntity); return a ? a->area : -1.0; }, "the dungeon area the player is in (-1: none)");
+        watch("ar_player_area", [this] { const InArea* a = ctx_.scene.registry.get<InArea>(ctx_.scene.playerEntity); return a ? a->area : -1.0; }, "the dungeon area the player is in (-1: none)");
         watch("sb_doors_open", [this] { return static_cast<double>(doorsOpen(ctx_)); }, "doors open");
-        watch("sb_speaking", [this] { return static_cast<double>(ctx_.registry.count<Speech>()); }, "entities speaking (bubbles)");
+        watch("sb_speaking", [this] { return static_cast<double>(ctx_.scene.registry.count<Speech>()); }, "entities speaking (bubbles)");
         watch("sb_bubbles", [this] { return static_cast<double>(bubbles_); }, "speech bubbles drawn last frame");
         watch("sb_statics_drawn", [this] { return static_cast<double>(staticsDrawn_); }, "level meshes drawn last frame");
         watch("sb_statics_culled", [this] { return static_cast<double>(staticsCulled_); }, "level meshes skipped last frame: outside the view (r_cull)");
@@ -154,34 +152,34 @@ public:
         watch("sb_bosses", [this] {
             int n = 0;
             for (const char* f : {"cleared:crypt", "cleared:hollow", "cleared:temple", "cleared:barrow", "cleared:spire"}) {
-                n += ctx_.flags.contains(f) ? 1 : 0;
+                n += ctx_.scene.flags.contains(f) ? 1 : 0;
             }
             return static_cast<double>(n);
         }, "dungeon masters slain");
         watch("sb_plevel", [this] {
-            const Experience* x = ctx_.registry.get<Experience>(ctx_.playerEntity);
+            const Experience* x = ctx_.scene.registry.get<Experience>(ctx_.scene.playerEntity);
             return x ? static_cast<double>(x->level) : 0.0;
         }, "player level (1..5)");
         watch("sb_xp", [this] {
-            const Experience* x = ctx_.registry.get<Experience>(ctx_.playerEntity);
+            const Experience* x = ctx_.scene.registry.get<Experience>(ctx_.scene.playerEntity);
             return x ? static_cast<double>(x->xp) : 0.0;
         }, "player experience");
         watch("sb_danger", [this] {
-            const Transform* t = ctx_.registry.get<Transform>(ctx_.playerEntity);
+            const Transform* t = ctx_.scene.registry.get<Transform>(ctx_.scene.playerEntity);
             return t ? static_cast<double>(dangerAt(ctx_, t->position)) : 0.0;
         }, "danger level where the player stands");
         watch("sb_region", [this] { return static_cast<double>(ctx_.region); }, "biome index (-1 underground)");
         watch("sb_level_max", [this] {
             int m = 0;
-            ctx_.registry.each<Level>([&](dangine::Entity, Level& l) { m = std::max(m, l.value); });
+            ctx_.scene.registry.each<Level>([&](dangine::Entity, Level& l) { m = std::max(m, l.value); });
             return static_cast<double>(m);
         }, "highest monster level in the level");
         watch("sb_exhibits_missing", [this] {
-            return static_cast<double>(prefabNames().size()) - static_cast<double>(ctx_.registry.count<Exhibit>()) - ctx_.galleryLeftOut;
+            return static_cast<double>(prefabNames().size()) - static_cast<double>(ctx_.scene.registry.count<Exhibit>()) - ctx_.galleryLeftOut;
         }, "gallery: prefabs not on show (besides those its skip lists leave out)");
         watch("sb_texture_squares", [this] {
             std::set<dangine::TextureHandle> seen;
-            for (const auto& st : ctx_.view.statics) seen.insert(st.texture);
+            for (const auto& st : ctx_.scene.world.view.statics) seen.insert(st.texture);
             return static_cast<double>(seen.size());
         }, "distinct textures on the level's floor, walls and ceiling");
         watch("ed_paint_ms", [this] { return static_cast<double>(editor_.paintMs()); }, "ms the editor spent drawing its Blend2D views last frame");
@@ -190,10 +188,10 @@ public:
         watch("ed_selected", [this] { return static_cast<double>(editor_.selected()); }, "editor: selected entity index (-1 none)");
         watch("ed_entities", [this] { return static_cast<double>(editor_.entityCount()); }, "editor: entities in the level document");
         watch("ed_blocks", [this] { return static_cast<double>(editor_.blockCount()); }, "editor: blockout shapes in the document");
-        watch("map_w", [this] { return static_cast<double>(ctx_.map->width()); }, "loaded grid: width in tiles");
-        watch("map_h", [this] { return static_cast<double>(ctx_.map->height()); }, "loaded grid: height in tiles");
-        watch("map_origin_c", [this] { return static_cast<double>(ctx_.map->origin.x); }, "loaded grid: world column of its first tile");
-        watch("map_origin_r", [this] { return static_cast<double>(ctx_.map->origin.y); }, "loaded grid: world row of its first tile");
+        watch("map_w", [this] { return static_cast<double>(ctx_.scene.world.map.width()); }, "loaded grid: width in tiles");
+        watch("map_h", [this] { return static_cast<double>(ctx_.scene.world.map.height()); }, "loaded grid: height in tiles");
+        watch("map_origin_c", [this] { return static_cast<double>(ctx_.scene.world.map.origin.x); }, "loaded grid: world column of its first tile");
+        watch("map_origin_r", [this] { return static_cast<double>(ctx_.scene.world.map.origin.y); }, "loaded grid: world row of its first tile");
         watch("ed_gizmo_hover", [this] { return static_cast<double>(editor_.gizmoHover()); }, "editor: gizmo handle aimed at (-1 none, 0-2 axes, 3 ring, 4-6 move planes: 5 the floor)");
         watch("ed_gizmo_drag", [this] { return static_cast<double>(editor_.gizmoDragged()); }, "editor: gizmo handle being dragged (-1 none)");
         watch("ed_sel_x", [this] { return static_cast<double>(editor_.selectionPos().x); }, "editor: selected entry's position x");
@@ -221,28 +219,28 @@ public:
         watch("ed_storeys", [this] { return static_cast<double>(editor_.storeyCount()); }, "editor: storeys in the level");
         watch("ed_help", [this] { return editor_.helpOpen() ? 1.0 : 0.0; }, "editor: the F1 help window is open");
         watch("ed_dirty",[this] { return editor_.dirty() ? 1.0 : 0.0; }, "editor: unsaved edits");
-        watch("sb_outdoors", [this] { return ctx_.terrain ? 1.0 : 0.0; }, "1 in the overworld, 0 underground");
+        watch("sb_outdoors", [this] { return ctx_.scene.world.terrain ? 1.0 : 0.0; }, "1 in the overworld, 0 underground");
         watch("ed_ground", [this] {
             const glm::vec3 p = ctx_.player->body().position;
-            return ctx_.terrain ? static_cast<double>(ctx_.terrain->heightAt(p.x, p.z)) : 0.0;
+            return ctx_.scene.world.terrain ? static_cast<double>(ctx_.scene.world.terrain->heightAt(p.x, p.z)) : 0.0;
         }, "terrain height under the player (m; 0 underground)");
         registerCommands();
         registerGameDataCommands();
         registerAreaCull(cull_);
-        watch("sb_weapons", [this] { const Armory* a = ctx_.registry.get<Armory>(ctx_.playerEntity); return a ? static_cast<double>(a->owned.size()) : 0.0; }, "weapons carried, fists included (at most 1 + Armory::kSlots)");
-        watch("sb_blow_pending", [this] { const Armory* a = ctx_.registry.get<Armory>(ctx_.playerEntity); return a && a->hitAt >= 0.0f ? 1.0 : 0.0; }, "1 while an attack clip is before its hit / release moment");
+        watch("sb_weapons", [this] { const Armory* a = ctx_.scene.registry.get<Armory>(ctx_.scene.playerEntity); return a ? static_cast<double>(a->owned.size()) : 0.0; }, "weapons carried, fists included (at most 1 + Armory::kSlots)");
+        watch("sb_blow_pending", [this] { const Armory* a = ctx_.scene.registry.get<Armory>(ctx_.scene.playerEntity); return a && a->hitAt >= 0.0f ? 1.0 : 0.0; }, "1 while an attack clip is before its hit / release moment");
         watch("sb_charge", [this] { return static_cast<double>(playerCharge(ctx_)); }, "the attack being charged, 0..1 (-1 not charging)");
-        // The last level load (LoadStats): total, phases, what it built.
-        watch("ld_ms_total", [this] { return ctx_.loadStats.totalMs; }, "last level load: milliseconds in all");
+        // The last level load (dangine::LoadStats): total, phases, what it built.
+        watch("ld_ms_total", [this] { return ctx_.scene.loadStats.totalMs; }, "last level load: milliseconds in all");
         for (const char* phase : kLoadPhases) {
-            watch(std::string("ld_ms_") + phase, [this, phase] { return ctx_.loadStats.ms(phase); },
+            watch(std::string("ld_ms_") + phase, [this, phase] { return ctx_.scene.loadStats.ms(phase); },
                   std::string("last level load: milliseconds in phase ") + phase);
         }
-        watch("ld_ms_assets", [this] { return ctx_.loadStats.assetMs; }, "last level load: milliseconds reading models/textures from disk (inside the phases)");
-        watch("ld_asset_loads", [this] { return static_cast<double>(ctx_.loadStats.assetLoads); }, "last level load: models/textures read from disk");
-        watch("ld_entities", [this] { return static_cast<double>(ctx_.loadStats.entities); }, "last level load: entities");
-        watch("ld_colliders", [this] { return static_cast<double>(ctx_.loadStats.colliders); }, "last level load: collision boxes");
-        watch("ld_statics", [this] { return static_cast<double>(ctx_.loadStats.statics); }, "last level load: level meshes (statics)");
+        watch("ld_ms_assets", [this] { return ctx_.scene.loadStats.assetMs; }, "last level load: milliseconds reading models/textures from disk (inside the phases)");
+        watch("ld_asset_loads", [this] { return static_cast<double>(ctx_.scene.loadStats.assetLoads); }, "last level load: models/textures read from disk");
+        watch("ld_entities", [this] { return static_cast<double>(ctx_.scene.loadStats.entities); }, "last level load: entities");
+        watch("ld_colliders", [this] { return static_cast<double>(ctx_.scene.loadStats.colliders); }, "last level load: collision boxes");
+        watch("ld_statics", [this] { return static_cast<double>(ctx_.scene.loadStats.statics); }, "last level load: level meshes (statics)");
         watch("sb_shells", [this] { const int* n = ammoCount(ctx_, "shells"); return n ? static_cast<double>(*n) : 0.0; }, "shotgun shells carried");
         watch("sb_spikes", [this] { const int* n = ammoCount(ctx_, "spikes"); return n ? static_cast<double>(*n) : 0.0; }, "spikes carried (the spike gun)");
         watch("sb_rockets", [this] { const int* n = ammoCount(ctx_, "rockets"); return n ? static_cast<double>(*n) : 0.0; }, "rockets / grenades carried");
@@ -252,11 +250,11 @@ public:
         registerChunkEntityCommands(ctx_); // chunk_load / chunk_unload / chunk_reload, ce_* watches
         editor_.setThumbnails(&thumbs_);
         // The loot popup's icons: the item's prefab thumbnail, built the first time it is shown.
-        hud_.setIconSource([this](const std::string& item) { return thumbs_.ensure(ctx_, *ctx_.renderer, itemPrefab(item)); });
+        hud_.setIconSource([this](const std::string& item) { return thumbs_.ensure(ctx_, *ctx_.scene.renderer, itemPrefab(item)); });
         watch("hud_loot", [this] { return static_cast<double>(hud_.lootShown()); }, "entries on the loot popup (a chest's haul, right side)");
         watch("sb_chests_open", [this] {
             int n = 0;
-            ctx_.registry.each<Chest>([&](dangine::Entity, Chest& c) { n += c.opened ? 1 : 0; });
+            ctx_.scene.registry.each<Chest>([&](dangine::Entity, Chest& c) { n += c.opened ? 1 : 0; });
             return static_cast<double>(n);
         }, "chests in the level that are open");
         // Player settings, and the title menu (not for test runs: they drive the game directly).
@@ -314,7 +312,7 @@ public:
     void onDebugOverlay() override {
         chunkOverlay(chunks_);
         areaStreamOverlay(ctx_); // dungeon areas: total, loaded, loading, visible
-        const LoadStats& ls = ctx_.loadStats;
+        const dangine::LoadStats& ls = ctx_.scene.loadStats;
         if (ls.level.empty() || !ImGui::CollapsingHeader("Level load", ImGuiTreeNodeFlags_DefaultOpen)) return;
         ImGui::Text("%s: %.1f ms   (disk %.1f ms, %d files)", ls.level.c_str(), ls.totalMs, ls.assetMs, ls.assetLoads);
         if (ImGui::BeginTable("##phases", 2, ImGuiTableFlags_SizingFixedFit)) {
@@ -330,7 +328,7 @@ public:
         ImGui::Text("%d entities  %d colliders  %d statics", ls.entities, ls.colliders, ls.statics);
         const SandboxAssets& a = ctx_.assets;
         ImGui::Text("cached: %zu models  %zu textures  %zu rigs", a.models.size(), a.cache.size(), a.rigs.size());
-        ImGui::Text("now: %zu entities", ctx_.registry.entities().size());
+        ImGui::Text("now: %zu entities", ctx_.scene.registry.entities().size());
     }
 
     bool devOverlayAllowed() const override { return !menu_.isOpen(); }
@@ -342,8 +340,8 @@ public:
     bool perfCounts() const override { return levelOk_ && !menu_.isOpen(); } // play, not menus
     std::string perfContext() const override {
         const glm::vec3 p = player_.body().position;
-        return std::format("level={} region={} pos=({:.1f},{:.1f},{:.1f}) yaw={:.0f} entities={} weapon={}", ctx_.level,
-                           ctx_.region, p.x, p.y, p.z, glm::degrees(player_.camera().yaw), ctx_.registry.entities().size(),
+        return std::format("level={} region={} pos=({:.1f},{:.1f},{:.1f}) yaw={:.0f} entities={} weapon={}", ctx_.scene.world.name,
+                           ctx_.region, p.x, p.y, p.z, glm::degrees(player_.camera().yaw), ctx_.scene.registry.entities().size(),
                            equippedWeapon(ctx_).id);
     }
 
@@ -356,7 +354,7 @@ public:
         dangine::Input& in = dangine::input();
         if (launcher_ && !launched_) { // +ed_level arrives after onInit: open that level now
             launched_ = true;
-            if (edLevel_->value != ctx_.level && enter(edLevel_->value, "start")) {
+            if (edLevel_->value != ctx_.scene.world.name && enter(edLevel_->value, "start")) {
                 std::string why;
                 editor_.end();
                 if (!editor_.begin(why)) hud_.message("Cannot edit: " + why + ".");
@@ -454,9 +452,9 @@ public:
         portalSystem(ctx_, dt);
         regionSystem(ctx_, dt);
         hud_.observe(player_, time_);
-        if (ctx_.travel) {
-            const Travel travel = *ctx_.travel;
-            ctx_.travel.reset();
+        if (ctx_.scene.travel) {
+            const dangine::Travel travel = *ctx_.scene.travel;
+            ctx_.scene.travel.reset();
             if (!travel.message.empty()) hud_.message(travel.message);
             enter(travel.level, travel.spawn);
         }
@@ -469,7 +467,7 @@ public:
             r.drawTestPattern(static_cast<float>(frame.time));
             return;
         }
-        const LevelView& view = ctx_.view;
+        const dangine::LevelView& view = ctx_.scene.world.view;
         r.clear({view.clearColor, 1.0f});
         r.setLightLevels(std::max(lightBands_->asInt(), 0));
         r.setBrightness(brightness_->asFloat());
@@ -489,7 +487,7 @@ public:
         } else if (editor_.active()) {
             editor_.draw(r);
         } else if (showHud_->asBool()) {
-            const Health* h = ctx_.registry.get<Health>(ctx_.playerEntity);
+            const Health* h = ctx_.scene.registry.get<Health>(ctx_.scene.playerEntity);
             hud_.setShowFps(showFps_->asBool());
             hud_.draw(r, player_, time_, h ? h->hp : 0.0f, h && h->hurtFlash > 0.0f);
             drawConversation(ctx_, r);
@@ -510,7 +508,7 @@ private:
     static constexpr const char* kSettingsFile = "settings.json";
 
     void drawWorld(dangine::Renderer& r, const dangine::Camera& camera) {
-        const LevelView& view = ctx_.view;
+        const dangine::LevelView& view = ctx_.scene.world.view;
         r.setCamera(camera);
         if (view.sky) {
             dangine::SkySettings sky = *view.sky;
@@ -526,7 +524,7 @@ private:
         const bool cull = cullStatics_->asBool();
         staticsDrawn_ = staticsCulled_ = 0;
         cull_ = cullForCamera(ctx_, camera, aspect, !editor_.active()); // dungeon areas out of sight (area_cull.h)
-        for (const LevelView::Static& s : view.statics) {
+        for (const dangine::LevelView::Static& s : view.statics) {
             if (!cull_.shows(s.area)) {
                 ++cull_.staticsHidden;
                 continue;
@@ -536,7 +534,7 @@ private:
                 continue;
             }
             ++staticsDrawn_;
-            const bool sel = s.blockIndex >= 0 && s.blockIndex == ctx_.selectedBlock, hov = s.blockIndex >= 0 && s.blockIndex == ctx_.highlightBlock;
+            const bool sel = s.blockIndex >= 0 && s.blockIndex == ctx_.scene.selectedBlock, hov = s.blockIndex >= 0 && s.blockIndex == ctx_.scene.highlightBlock;
             if (sel || hov) r.drawMesh(s.mesh, s.texture, glm::mat4(1.0f), glm::vec4(markTint(glm::vec3(1.0f), sel, hov, time_), 1.0f));
             else r.drawMesh(s.mesh, s.texture, glm::mat4(1.0f));
         }
@@ -633,7 +631,7 @@ private:
     }
 
     void updateLoadout() {
-        const Inventory* inv = ctx_.registry.get<Inventory>(ctx_.playerEntity);
+        const Inventory* inv = ctx_.scene.registry.get<Inventory>(ctx_.scene.playerEntity);
         const WeaponDef& w = equippedWeapon(ctx_);
         std::string items;
         if (inv) {
@@ -649,18 +647,18 @@ private:
         for (char& c : name) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
         hud_.setLoadout(name, items);
         hud_.setCharge(playerCharge(ctx_));
-        if (const Experience* x = ctx_.registry.get<Experience>(ctx_.playerEntity)) hud_.setLevel(x->level, levelProgress(*x));
+        if (const Experience* x = ctx_.scene.registry.get<Experience>(ctx_.scene.playerEntity)) hud_.setLevel(x->level, levelProgress(*x));
     }
 
     // The editor exe's Play: the game runs from the camera; F4 or Esc comes back to the level as it
     // was being edited (the camera where it was, the level rebuilt from the document: whatever play
     // changed, picked up or killed is undone), also after play went through a door to another level.
     void startPlay() {
-        playLevel_ = ctx_.level;
+        playLevel_ = ctx_.scene.world.name;
         playFeet_ = player_.body().position; // the editor's camera, back there afterwards
         playYaw_ = glm::degrees(player_.camera().yaw);
         playPitch_ = glm::degrees(player_.camera().pitch);
-        const std::optional<SpawnPoint> start = editor_.playerStart();
+        const std::optional<dangine::SpawnPoint> start = editor_.playerStart();
         editor_.end();
         if (start) { // the player starts at the level's player start, whatever the camera was doing
             player_.teleport(start->position);
@@ -674,7 +672,7 @@ private:
         playing_ = false;
         editor_.end(); // the in-game edit mode, if on (its edits stay in the document)
         editor_.setStudio(true);
-        if (ctx_.level != playLevel_ && !enter(playLevel_, "start")) return;
+        if (ctx_.scene.world.name != playLevel_ && !enter(playLevel_, "start")) return;
         std::string why;
         if (!editor_.begin(why)) {
             hud_.message("Cannot edit: " + why + ".");
@@ -693,7 +691,7 @@ private:
             return;
         }
         if (launcher_ && playing_) { // the studio's Play: the small in-game edit mode, same document
-            if (ctx_.level != playLevel_ && editor_.dirty()) { // a fresh document would replace the studio's edits
+            if (ctx_.scene.world.name != playLevel_ && editor_.dirty()) { // a fresh document would replace the studio's edits
                 hud_.message("Unsaved edits in " + playLevel_ + ": save them in the studio to edit this level.");
                 return;
             }
@@ -706,9 +704,9 @@ private:
 
     bool enter(const std::string& level, const std::string& spawn) {
         if (!loadLevel(ctx_, level, spawn)) return false;
-        hud_.setTitle(ctx_.levelTitle);
+        hud_.setTitle(ctx_.scene.world.title);
         hud_.fadeIn(0.8);
-        hud_.message(std::format("{}.", ctx_.levelTitle));
+        hud_.message(std::format("{}.", ctx_.scene.world.title));
         return true;
     }
 
@@ -722,18 +720,18 @@ private:
                      });
         c.addCommand("respawn", "restart the current level: player to its start, items and monsters back",
                      [this](const Console::Args&, std::string& out) {
-                         ctx_.registry.remove<Health>(ctx_.playerEntity); // a fresh start, not a level change:
-                         ctx_.registry.remove<Inventory>(ctx_.playerEntity); // nothing carries over
-                         ctx_.registry.remove<Armory>(ctx_.playerEntity);
-                         ctx_.registry.remove<Experience>(ctx_.playerEntity);
-                         ctx_.flags.clear(); // quests, cleared dungeons: the world forgets
-                         enter(ctx_.level, "start");
+                         ctx_.scene.registry.remove<Health>(ctx_.scene.playerEntity); // a fresh start, not a level change:
+                         ctx_.scene.registry.remove<Inventory>(ctx_.scene.playerEntity); // nothing carries over
+                         ctx_.scene.registry.remove<Armory>(ctx_.scene.playerEntity);
+                         ctx_.scene.registry.remove<Experience>(ctx_.scene.playerEntity);
+                         ctx_.scene.flags.clear(); // quests, cleared dungeons: the world forgets
+                         enter(ctx_.scene.world.name, "start");
                          out += "ok\n";
                      });
         c.addCommand("level", "level [name] [spawn]: show or change the level (overworld, test_room)",
                      [this](const Console::Args& a, std::string& out) {
                          if (a.size() < 2) {
-                             out += std::format("{} ({})\n", ctx_.level, ctx_.levelTitle);
+                             out += std::format("{} ({})\n", ctx_.scene.world.name, ctx_.scene.world.title);
                              return;
                          }
                          if (menu_.isOpen()) menu_.close(), started_ = true; // tests and MCP drive the game directly
@@ -763,7 +761,7 @@ private:
                          const float dist = a.size() > 2 ? std::stof(a[2]) : 2.0f;
                          const glm::vec3 f = player_.camera().forward();
                          glm::vec3 at = player_.body().position + glm::normalize(glm::vec3(f.x, 0.0f, f.z)) * dist;
-                         if (ctx_.terrain) at.y = ctx_.terrain->heightAt(at.x, at.z);
+                         if (ctx_.scene.world.terrain) at.y = ctx_.scene.world.terrain->heightAt(at.x, at.z);
                          const Entity e = spawnPrefab(ctx_, a[1], at);
                          if (e == kNoEntity) {
                              out += "unknown prefab; try:";
@@ -772,8 +770,8 @@ private:
                              return;
                          }
                          levelMonsters(ctx_);
-                         if (ctx_.registry.has<SpriteVisual>(e)) {
-                             ctx_.registry.add<LitTint>(e, {sampleGridLight(map_, ctx_.lighting, at + glm::vec3(0, 0.5f, 0))});
+                         if (ctx_.scene.registry.has<SpriteVisual>(e)) {
+                             ctx_.scene.registry.add<LitTint>(e, {sampleGridLight(ctx_.scene.world.map, ctx_.scene.world.lighting, at + glm::vec3(0, 0.5f, 0))});
                          }
                          out += std::format("spawned {} #{} at ({:.1f}, {:.1f})\n", a[1], e, at.x, at.z);
                      });
@@ -788,7 +786,7 @@ private:
                      });
         c.addCommand("weapon", "weapon <slot|id>: ready a carried weapon (slot 1 = fists)",
                      [this](const Console::Args& a, std::string& out) {
-                         const Armory* arm = ctx_.registry.get<Armory>(ctx_.playerEntity);
+                         const Armory* arm = ctx_.scene.registry.get<Armory>(ctx_.scene.playerEntity);
                          if (a.size() < 2 || !arm) {
                              out += std::format("equipped: {}\n", equippedWeapon(ctx_).id);
                              return;
@@ -810,7 +808,7 @@ private:
         c.addCommand("xp", "xp <n>: grant experience (levels up at 100, 260, 480, 760)",
                      [this](const Console::Args& a, std::string& out) {
                          if (a.size() > 1) giveXp(ctx_, std::stoi(a[1]), "granted");
-                         const Experience* x = ctx_.registry.get<Experience>(ctx_.playerEntity);
+                         const Experience* x = ctx_.scene.registry.get<Experience>(ctx_.scene.playerEntity);
                          out += x ? std::format("level {} xp {}", x->level, x->xp) : std::string("no player");
                          out += "\n";
                      });
@@ -831,23 +829,23 @@ private:
                      });
         c.addCommand("area_stream", "area_stream load|unload [area]: run the area streaming hooks (area_entities.h) on an area, the player's by default",
                      [this](const Console::Args& a, std::string& out) {
-                         const InArea* here = ctx_.registry.get<InArea>(ctx_.playerEntity);
+                         const InArea* here = ctx_.scene.registry.get<InArea>(ctx_.scene.playerEntity);
                          const int area = a.size() > 2 ? std::stoi(a[2]) : here ? here->area : -1;
-                         if (a.size() < 2 || area < 0 || area >= static_cast<int>(ctx_.areas.areas.size())) {
-                             out += std::format("{} areas; player in area {}\n", ctx_.areas.areas.size(), here ? here->area : -1);
+                         if (a.size() < 2 || area < 0 || area >= static_cast<int>(ctx_.scene.world.areas.areas.size())) {
+                             out += std::format("{} areas; player in area {}\n", ctx_.scene.world.areas.areas.size(), here ? here->area : -1);
                              return;
                          }
                          if (a[1] == "unload") onAreaUnloaded(ctx_, area);
                          else {
-                             const nlohmann::json doc = nlohmann::json::parse(ctx_.levelSource, nullptr, false);
+                             const nlohmann::json doc = nlohmann::json::parse(ctx_.scene.world.source, nullptr, false);
                              onAreaLoaded(ctx_, area, doc.is_object() ? doc.value("entities", nlohmann::json::array()) : nlohmann::json::array());
                          }
                          out += std::format("area {}: {}\n", area, a[1]);
                      });
         c.addCommand("flag", "flag [name]: list world flags, or set one (e.g. cleared:crypt)",
                      [this](const Console::Args& a, std::string& out) {
-                         if (a.size() > 1) ctx_.flags.insert(a[1]);
-                         for (const std::string& f : ctx_.flags) out += f + "\n";
+                         if (a.size() > 1) ctx_.scene.flags.insert(a[1]);
+                         for (const std::string& f : ctx_.scene.flags) out += f + "\n";
                      });
         c.addCommand("edit",
                      "edit [on|off|tool <name>|select <i>|nudge <dx> <dz>|rotate <deg>|delete|dup|place <prefab> <x> <z> [yaw]|"
@@ -967,11 +965,11 @@ private:
             out += "all weapons and ammo\n";
         });
         c.addCommand("heal", "back to full health", [this](const Console::Args&, std::string& out) {
-            if (Health* h = ctx_.registry.get<Health>(ctx_.playerEntity)) h->hp = h->max;
+            if (Health* h = ctx_.scene.registry.get<Health>(ctx_.scene.playerEntity)) h->hp = h->max;
             out += "healed\n";
         });
         c.addCommand("maxlevel", "jump to the level cap (5)", [this](const Console::Args&, std::string& out) {
-            const Experience* x = ctx_.registry.get<Experience>(ctx_.playerEntity);
+            const Experience* x = ctx_.scene.registry.get<Experience>(ctx_.scene.playerEntity);
             const int need = xpForLevel(kMaxPlayerLevel) - (x ? x->xp : 0);
             if (need > 0) giveXp(ctx_, need, "granted");
             out += std::format("level {}\n", kMaxPlayerLevel);
@@ -979,7 +977,7 @@ private:
         c.addCommand("killall", "every monster in the level dies (bounties and drops as usual)",
                      [this](const Console::Args&, std::string& out) {
                          int n = 0;
-                         ctx_.registry.each<Brain, Health>([&](dangine::Entity, Brain&, Health& h) { h.hp = 0.0f; ++n; });
+                         ctx_.scene.registry.each<Brain, Health>([&](dangine::Entity, Brain&, Health& h) { h.hp = 0.0f; ++n; });
                          out += std::format("{} monsters slain\n", n);
                      });
         c.addCommand("doc_commands", "doc_commands [file]: write every command and setting to a Markdown file",
@@ -992,7 +990,7 @@ private:
         });
         c.addCommand("hurt", "hurt <hp>: take damage (testing the well and potions)",
                      [this](const Console::Args& a, std::string& out) {
-                         Health* h = ctx_.registry.get<Health>(ctx_.playerEntity);
+                         Health* h = ctx_.scene.registry.get<Health>(ctx_.scene.playerEntity);
                          if (!h || a.size() < 2) return;
                          h->hp = std::max(1.0f, h->hp - std::stof(a[1]));
                          out += std::format("hp {:.0f}\n", h->hp);
@@ -1023,8 +1021,6 @@ private:
                      });
     }
 
-    dangine::GridMap map_;
-    dangine::CollisionWorld world_;
     ChunkStreamer chunks_; // the overworld terrain chunks (ctx_.chunks)
     Player player_;
     Hud hud_;

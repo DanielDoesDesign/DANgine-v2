@@ -81,26 +81,26 @@ TEST_CASE("conversation: runner speaks, offers choices, applies effects and ends
     REQUIRE_MESSAGE(parseConversations(book, "hermit", kSample, error), error);
     GameContext ctx;
     ctx.conversations = &book;
-    const dangine::Entity hermit = ctx.registry.create();
-    ctx.registry.add<Npc>(hermit, {"hermit", "Tobin"});
+    const dangine::Entity hermit = ctx.scene.registry.create();
+    ctx.scene.registry.add<Npc>(hermit, {"hermit", "Tobin"});
 
     CHECK_FALSE(startConversation(ctx, hermit, "hermit/missing"));
     REQUIRE(startConversation(ctx, hermit, "hermit/talk"));
     CHECK(conversationActive(ctx));
-    CHECK(ctx.flags.contains("met")); // node 0's effect, applied as it was entered
+    CHECK(ctx.scene.flags.contains("met")); // node 0's effect, applied as it was entered
     CHECK(isSpeaking(ctx, hermit));
     runUntilChoiceOrEnd(ctx);
     REQUIRE(conversationChoices(ctx) == 2); // "Secret." needs knows_secret
     CHECK(pickChoice(ctx, 0));
-    CHECK(ctx.flags.contains("wants_help"));
-    CHECK(ctx.flags.contains("helped"));
-    CHECK_FALSE(ctx.flags.contains("met")); // clear
+    CHECK(ctx.scene.flags.contains("wants_help"));
+    CHECK(ctx.scene.flags.contains("helped"));
+    CHECK_FALSE(ctx.scene.flags.contains("met")); // clear
     runUntilChoiceOrEnd(ctx);
     CHECK_FALSE(conversationActive(ctx));
 
     SUBCASE("met already: the first node is skipped, the hidden choice shows, wheel + E picks") {
-        ctx.flags.insert("met");
-        ctx.flags.insert("knows_secret");
+        ctx.scene.flags.insert("met");
+        ctx.scene.flags.insert("knows_secret");
         REQUIRE(startConversation(ctx, hermit, "hermit/talk"));
         runUntilChoiceOrEnd(ctx);
         REQUIRE(conversationChoices(ctx) == 3);
@@ -113,7 +113,7 @@ TEST_CASE("conversation: runner speaks, offers choices, applies effects and ends
         endConversation(ctx);
         CHECK_FALSE(conversationActive(ctx));
         CHECK_FALSE(isSpeaking(ctx, hermit));
-        CHECK(ctx.flags.contains("met"));
+        CHECK(ctx.scene.flags.contains("met"));
     }
 }
 
@@ -137,33 +137,33 @@ TEST_CASE("conversation: talking to an NPC runs its quest step") {
     ]})", error));
     GameContext ctx;
     ctx.conversations = &book;
-    const dangine::Entity elder = ctx.registry.create();
-    ctx.registry.add<Npc>(elder, {"elder", "Maren"});
+    const dangine::Entity elder = ctx.scene.registry.create();
+    ctx.scene.registry.add<Npc>(elder, {"elder", "Maren"});
 
     CHECK(talkTo(ctx, quests, elder) == "offered crypt");
-    CHECK(ctx.flags.contains("quest:crypt:accepted"));
+    CHECK(ctx.scene.flags.contains("quest:crypt:accepted"));
     runUntilChoiceOrEnd(ctx);
     REQUIRE(conversationChoices(ctx) == 2);
     CHECK(pickChoice(ctx, 0));
-    CHECK(ctx.flags.contains("said_yes"));
+    CHECK(ctx.scene.flags.contains("said_yes"));
     runUntilChoiceOrEnd(ctx);
     CHECK_FALSE(conversationActive(ctx));
 
     CHECK(talkTo(ctx, quests, elder) == "progress crypt"); // no choices this time
     runUntilChoiceOrEnd(ctx);
     CHECK_FALSE(conversationActive(ctx));
-    ctx.flags.insert("cleared:crypt");
+    ctx.scene.flags.insert("cleared:crypt");
     CHECK(talkTo(ctx, quests, elder) == "completed crypt");
-    CHECK(ctx.flags.contains("quest:crypt:done"));
+    CHECK(ctx.scene.flags.contains("quest:crypt:done"));
     CHECK(talkTo(ctx, quests, elder) == "idle");
 
     SUBCASE("an NPC without a talk file says its quest lines, else its idle line") {
         quests.idle.push_back("hermit|Leave me.");
-        const dangine::Entity hermit = ctx.registry.create();
-        ctx.registry.add<Npc>(hermit, {"hermit", "Tobin"});
+        const dangine::Entity hermit = ctx.scene.registry.create();
+        ctx.scene.registry.add<Npc>(hermit, {"hermit", "Tobin"});
         CHECK(talkTo(ctx, quests, hermit) == "idle");
         CHECK(conversationActive(ctx));
-        REQUIRE(ctx.registry.get<Speech>(hermit));
-        CHECK(ctx.registry.get<Speech>(hermit)->line == "Leave me.");
+        REQUIRE(ctx.scene.registry.get<Speech>(hermit));
+        CHECK(ctx.scene.registry.get<Speech>(hermit)->line == "Leave me.");
     }
 }

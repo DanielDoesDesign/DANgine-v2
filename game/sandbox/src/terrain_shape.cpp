@@ -163,8 +163,8 @@ Heightfield buildTerrainHeights(const json& level, const BiomeMap& biomes) {
     return buildWindow(level, biomes, {0, 0, size, size});
 }
 
-Heightfield buildChunkHeights(const json& level, const BiomeMap& biomes, ChunkKey key) {
-    return buildWindow(level, biomes, chunkCells(key));
+Heightfield buildChunkHeights(const json& level, const BiomeMap& biomes, dangine::ChunkKey key) {
+    return buildWindow(level, biomes, dangine::chunkCells(key));
 }
 
 void applySculpt(Heightfield& hf, glm::vec2 centre, float radius, float height) {

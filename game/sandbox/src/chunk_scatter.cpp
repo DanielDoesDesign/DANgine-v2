@@ -61,11 +61,11 @@ struct Placed {
     float yawDeg;
     int entry;
 };
-using ChunkCache = std::map<ChunkKey, std::vector<Placed>>;
+using ChunkCache = std::map<dangine::ChunkKey, std::vector<Placed>>;
 
 // The chunk's square: [lo, hi) in x and z. Neighbours compute their shared edge the same way.
-void chunkSquare(const ScatterRules& rules, ChunkKey key, glm::vec2& lo, glm::vec2& hi) {
-    const float s = chunkSize(rules.cellSize);
+void chunkSquare(const ScatterRules& rules, dangine::ChunkKey key, glm::vec2& lo, glm::vec2& hi) {
+    const float s = dangine::chunkSize(rules.cellSize);
     lo = {static_cast<float>(key.cx) * s, static_cast<float>(key.cz) * s};
     hi = {static_cast<float>(key.cx + 1) * s, static_cast<float>(key.cz + 1) * s};
 }
@@ -73,13 +73,13 @@ void chunkSquare(const ScatterRules& rules, ChunkKey key, glm::vec2& lo, glm::ve
 // Chunks scatter in four phases by (cx, cz) parity; a chunk keeps its spacing from its earlier-phase
 // neighbours' items, which never depend on it. So a chunk's items depend only on the chunks within three
 // of it, never on which loaded first.
-int phase(ChunkKey k) { return (k.cx & 1) + 2 * (k.cz & 1); }
+int phase(dangine::ChunkKey k) { return (k.cx & 1) + 2 * (k.cz & 1); }
 
 // Chunk `key`'s items (memoised in `cache`). Each entry places its share of `count` (by the allowed spots
 // in the chunk) at random allowed points off cliffs and peaks, kept `spacing` from the chunk's earlier
 // items and its earlier-phase neighbours' (props from props, monsters from monsters). The random numbers
 // come from (seed, cx, cz, entry) alone.
-const std::vector<Placed>& chunkItems(const ScatterRules& rules, const BiomeMap& biomes, ChunkKey key, const Heightfield& ground,
+const std::vector<Placed>& chunkItems(const ScatterRules& rules, const BiomeMap& biomes, dangine::ChunkKey key, const Heightfield& ground,
                                       ChunkCache& cache) {
     if (const auto it = cache.find(key); it != cache.end()) return it->second;
     glm::vec2 c0, c1;
@@ -87,7 +87,7 @@ const std::vector<Placed>& chunkItems(const ScatterRules& rules, const BiomeMap&
     std::vector<Placed> out;
     for (int dz = -1; dz <= 1; ++dz) { // start from the earlier-phase neighbours' items near this chunk
         for (int dx = -1; dx <= 1; ++dx) {
-            const ChunkKey n{key.cx + dx, key.cz + dz};
+            const dangine::ChunkKey n{key.cx + dx, key.cz + dz};
             if (phase(n) >= phase(key)) continue;
             for (const Placed& q : chunkItems(rules, biomes, n, ground, cache)) {
                 if (glm::length(q.p - glm::clamp(q.p, c0, c1)) < rules.maxSpacing) out.push_back(q);
@@ -186,7 +186,7 @@ ScatterRules scatterRules(const json& level, const BiomeMap& biomes, const std::
         e.lo = glm::max(near - range, glm::vec2(margin));
         e.hi = glm::min(near + range, glm::vec2(size - margin));
         if (e.lo.x < e.hi.x && e.lo.y < e.hi.y) { // count the allowed spots chunk by chunk
-            const ChunkKey k0 = chunkOf(e.lo.x, e.lo.y, rules.cellSize), k1 = chunkOf(e.hi.x, e.hi.y, rules.cellSize);
+            const dangine::ChunkKey k0 = dangine::chunkOf(e.lo.x, e.lo.y, rules.cellSize), k1 = dangine::chunkOf(e.hi.x, e.hi.y, rules.cellSize);
             for (int cz = k0.cz; cz <= k1.cz; ++cz) {
                 for (int cx = k0.cx; cx <= k1.cx; ++cx) {
                     glm::vec2 c0, c1;
@@ -201,7 +201,7 @@ ScatterRules scatterRules(const json& level, const BiomeMap& biomes, const std::
     return rules;
 }
 
-std::vector<ScatterItem> scatterChunk(const ScatterRules& rules, const BiomeMap& biomes, ChunkKey key, const Heightfield& ground) {
+std::vector<ScatterItem> scatterChunk(const ScatterRules& rules, const BiomeMap& biomes, dangine::ChunkKey key, const Heightfield& ground) {
     ChunkCache cache;
     std::vector<ScatterItem> out;
     appendItems(rules, ground, chunkItems(rules, biomes, key, ground, cache), out);
@@ -209,7 +209,7 @@ std::vector<ScatterItem> scatterChunk(const ScatterRules& rules, const BiomeMap&
 }
 
 std::vector<ScatterItem> scatterLevel(const ScatterRules& rules, const BiomeMap& biomes, const Heightfield& ground) {
-    const int n = static_cast<int>(std::ceil(rules.size / chunkSize(rules.cellSize)));
+    const int n = static_cast<int>(std::ceil(rules.size / dangine::chunkSize(rules.cellSize)));
     ChunkCache cache; // each chunk once
     std::vector<ScatterItem> out;
     for (int cz = 0; cz < n; ++cz)
@@ -220,8 +220,8 @@ std::vector<ScatterItem> scatterLevel(const ScatterRules& rules, const BiomeMap&
 bool isMonsterPrefab(GameContext& ctx, const std::string& type) {
     const Entity probe = spawnPrefab(ctx, type, glm::vec3(0.0f));
     if (probe == kNoEntity) return false;
-    const bool monster = ctx.registry.has<Brain>(probe);
-    ctx.registry.destroy(probe);
+    const bool monster = ctx.scene.registry.has<Brain>(probe);
+    ctx.scene.registry.destroy(probe);
     return monster;
 }
 
@@ -237,10 +237,10 @@ std::vector<Entity> spawnScatter(GameContext& ctx, const std::vector<ScatterItem
 
 void despawnScatter(GameContext& ctx, const std::vector<Entity>& spawned) {
     for (const Entity e : spawned) {
-        if (!ctx.registry.alive(e)) continue;
-        if (const ModelVisual* m = ctx.registry.get<ModelVisual>(e)) {
-            for (const MeshHandle h : m->baked) ctx.renderer->destroyMesh(h);
+        if (!ctx.scene.registry.alive(e)) continue;
+        if (const ModelVisual* m = ctx.scene.registry.get<ModelVisual>(e)) {
+            for (const MeshHandle h : m->baked) ctx.scene.renderer->destroyMesh(h);
         }
-        ctx.registry.destroy(e);
+        ctx.scene.registry.destroy(e);
     }
 }

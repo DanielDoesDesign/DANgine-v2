@@ -40,7 +40,7 @@ bool sameBox(const dangine::AABB& a, const dangine::AABB& b) {
 
 void dropCollider(GameContext& ctx, Entity e, Door& d) {
     if (!d.collider) return;
-    ctx.collision->removeBoxes(colliderTag(e));
+    ctx.scene.world.collision.removeBoxes(colliderTag(e));
     d.collider = false;
 }
 
@@ -84,16 +84,16 @@ float doorAngle(const Door& d) {
 }
 
 void setupDoor(GameContext& ctx, Entity e) {
-    if (Transform* t = ctx.registry.get<Transform>(e)) t->scale = {1.37f, 2.4f, 0.17f}; // a crate, made a 1.2 x 2.1 m leaf
-    ctx.registry.add<Door>(e, {});
-    ctx.registry.add<Interactable>(e, {"Open the door", "door", 2.4f});
+    if (Transform* t = ctx.scene.registry.get<Transform>(e)) t->scale = {1.37f, 2.4f, 0.17f}; // a crate, made a 1.2 x 2.1 m leaf
+    ctx.scene.registry.add<Door>(e, {});
+    ctx.scene.registry.add<Interactable>(e, {"Open the door", "door", 2.4f});
     // The collider (and Solid) comes on the first doorSystem tick, after any level scale.
 }
 
 std::string useDoor(GameContext& ctx, Entity e) {
-    Door* d = ctx.registry.get<Door>(e);
+    Door* d = ctx.scene.registry.get<Door>(e);
     if (!d) return "nothing happens";
-    switch (doorUse(*d, ctx.flags)) {
+    switch (doorUse(*d, ctx.scene.flags)) {
     case DoorUse::Opening: return "door opening";
     case DoorUse::Closing: return "door closing";
     case DoorUse::Locked:
@@ -105,9 +105,9 @@ std::string useDoor(GameContext& ctx, Entity e) {
 }
 
 void doorSystem(GameContext& ctx, float dt) {
-    const Transform* pt = ctx.registry.get<Transform>(ctx.playerEntity);
-    ctx.registry.each<Door, Transform>([&](Entity e, Door& d, Transform& t) {
-        const ModelVisual* mv = ctx.registry.get<ModelVisual>(e);
+    const Transform* pt = ctx.scene.registry.get<Transform>(ctx.scene.playerEntity);
+    ctx.scene.registry.each<Door, Transform>([&](Entity e, Door& d, Transform& t) {
+        const ModelVisual* mv = ctx.scene.registry.get<ModelVisual>(e);
         if (!mv || !mv->model) return;
         // Shut and still: the Transform is the truth (the editor may have moved it).
         if (d.state == Door::State::Closed || !d.posed) {
@@ -116,7 +116,7 @@ void doorSystem(GameContext& ctx, float dt) {
             d.posed = true;
         }
         doorStep(d, dt);
-        if (Interactable* it = ctx.registry.get<Interactable>(e)) {
+        if (Interactable* it = ctx.scene.registry.get<Interactable>(e)) {
             const bool opening = d.state == Door::State::Open || d.state == Door::State::Opening;
             it->prompt = opening ? "Close the door" : "Open the door";
         }
@@ -138,16 +138,16 @@ void doorSystem(GameContext& ctx, float dt) {
             const dangine::AABB body{pt->position + glm::vec3(-0.35f, 0.0f, -0.35f), pt->position + glm::vec3(0.35f, 1.8f, 0.35f)};
             if (body.overlaps(box)) return;
         }
-        ctx.collision->addBox(box, colliderTag(e));
+        ctx.scene.world.collision.addBox(box, colliderTag(e));
         d.box = box;
         d.collider = true;
-        if (Solid* s = ctx.registry.get<Solid>(e)) s->box = box;
-        else ctx.registry.add<Solid>(e, {box});
+        if (Solid* s = ctx.scene.registry.get<Solid>(e)) s->box = box;
+        else ctx.scene.registry.add<Solid>(e, {box});
     });
 }
 
 int doorsOpen(GameContext& ctx) {
     int n = 0;
-    ctx.registry.each<Door>([&](Entity, Door& d) { n += d.state == Door::State::Open || d.state == Door::State::Opening; });
+    ctx.scene.registry.each<Door>([&](Entity, Door& d) { n += d.state == Door::State::Open || d.state == Door::State::Opening; });
     return n;
 }

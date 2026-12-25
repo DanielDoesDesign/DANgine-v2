@@ -24,7 +24,7 @@ std::vector<std::string> lines(const json& j, const char* key) {
     return out;
 }
 
-bool has(const GameContext& ctx, const std::string& flag) { return flag.empty() || ctx.flags.contains(flag); }
+bool has(const GameContext& ctx, const std::string& flag) { return flag.empty() || ctx.scene.flags.contains(flag); }
 
 } // namespace
 
@@ -74,7 +74,7 @@ const Quest* findQuest(const QuestBook& book, const std::string& id) {
 
 void reward(GameContext& ctx, const Quest& q) {
     if (ctx.hud) ctx.hud->banner(q.title, "Quest complete");
-    if (Inventory* inv = ctx.registry.get<Inventory>(ctx.playerEntity); inv && q.gems > 0) {
+    if (Inventory* inv = ctx.scene.registry.get<Inventory>(ctx.scene.playerEntity); inv && q.gems > 0) {
         inv->gems += q.gems;
         if (ctx.hud) ctx.hud->message(std::format("You receive {} gems.", q.gems));
     }
@@ -87,15 +87,15 @@ void reward(GameContext& ctx, const Quest& q) {
 } // namespace
 
 std::string questStep(GameContext& ctx, const QuestBook& book, dangine::Entity npcEntity, std::vector<std::string>& said) {
-    const Npc* npc = ctx.registry.get<Npc>(npcEntity);
+    const Npc* npc = ctx.scene.registry.get<Npc>(npcEntity);
     if (!npc) return "idle";
     // The NPC's first quest that is available and not yet rewarded drives the conversation.
     for (const Quest& q : book.quests) {
         if (q.giver != npc->id || !has(ctx, q.prerequisite)) continue;
         const std::string accepted = "quest:" + q.id + ":accepted", done = "quest:" + q.id + ":done";
-        if (ctx.flags.contains(done)) continue;
-        if (!ctx.flags.contains(accepted)) {
-            ctx.flags.insert(accepted);
+        if (ctx.scene.flags.contains(done)) continue;
+        if (!ctx.scene.flags.contains(accepted)) {
+            ctx.scene.flags.insert(accepted);
             said.insert(said.end(), q.offer.begin(), q.offer.end());
             if (ctx.hud) ctx.hud->banner(q.title, "New quest");
             return "offered " + q.id;
@@ -105,7 +105,7 @@ std::string questStep(GameContext& ctx, const QuestBook& book, dangine::Entity n
             said.insert(said.end(), q.progress.begin(), q.progress.end());
             return "progress " + q.id;
         }
-        ctx.flags.insert(done);
+        ctx.scene.flags.insert(done);
         said.insert(said.end(), q.done.begin(), q.done.end());
         reward(ctx, q);
         return "completed " + q.id;
@@ -122,36 +122,36 @@ std::string idleLine(const QuestBook& book, const std::string& npcId) {
 
 bool startQuest(GameContext& ctx, const QuestBook& book, const std::string& id) {
     const Quest* q = findQuest(book, id);
-    if (!q || !ctx.flags.insert("quest:" + id + ":accepted").second) return false;
+    if (!q || !ctx.scene.flags.insert("quest:" + id + ":accepted").second) return false;
     if (ctx.hud) ctx.hud->banner(q->title, "New quest");
     return true;
 }
 
 bool finishQuest(GameContext& ctx, const QuestBook& book, const std::string& id) {
     const Quest* q = findQuest(book, id);
-    if (!q || !ctx.flags.insert("quest:" + id + ":done").second) return false;
-    ctx.flags.insert("quest:" + id + ":accepted");
+    if (!q || !ctx.scene.flags.insert("quest:" + id + ":done").second) return false;
+    ctx.scene.flags.insert("quest:" + id + ":accepted");
     reward(ctx, *q);
     return true;
 }
 
 std::string talkTo(GameContext& ctx, const QuestBook& book, dangine::Entity npcEntity) {
-    const Npc* npc = ctx.registry.get<Npc>(npcEntity);
+    const Npc* npc = ctx.scene.registry.get<Npc>(npcEntity);
     if (!npc) return "idle";
     return talkConversation(ctx, npcEntity, book);
 }
 
 int questsDone(const GameContext& ctx, const QuestBook& book) {
     int n = 0;
-    for (const Quest& q : book.quests) n += ctx.flags.contains("quest:" + q.id + ":done") ? 1 : 0;
+    for (const Quest& q : book.quests) n += ctx.scene.flags.contains("quest:" + q.id + ":done") ? 1 : 0;
     return n;
 }
 
 std::string questJournal(const GameContext& ctx, const QuestBook& book) {
     std::string out;
     for (const Quest& q : book.quests) {
-        const bool done = ctx.flags.contains("quest:" + q.id + ":done");
-        const bool accepted = ctx.flags.contains("quest:" + q.id + ":accepted");
+        const bool done = ctx.scene.flags.contains("quest:" + q.id + ":done");
+        const bool accepted = ctx.scene.flags.contains("quest:" + q.id + ":accepted");
         const char* state = done ? "done" : accepted ? (has(ctx, q.goal) ? "ready to hand in" : "active") : "not started";
         out += std::format("{:<10} {:<28} {}\n", q.id, q.title, state);
     }

@@ -124,7 +124,7 @@ void growGrid(json& doc, int west, int north, int east, int south) {
 
 bool Editor::begin(std::string& why) {
     storey_ = 0;
-    json doc = json::parse(ctx_.levelSource, nullptr, false);
+    json doc = json::parse(ctx_.scene.world.source, nullptr, false);
     if (!doc.is_object()) {
         why = "the level's JSON is not available";
         return false;
@@ -133,22 +133,22 @@ bool Editor::begin(std::string& why) {
         why = "the gallery is laid out in code (gallery.cpp) and cannot be edited here";
         return false;
     }
-    if (doc_.is_null() || doc_.value("_level", std::string()) != ctx_.level) { // a fresh document
+    if (doc_.is_null() || doc_.value("_level", std::string()) != ctx_.scene.world.name) { // a fresh document
         undo_.clear();
         redo_.clear();
         dirty_ = false;
-        savedAs_ = ctx_.level;
+        savedAs_ = ctx_.scene.world.name;
         if (doc.contains("generate")) { // a generated layout: edit the result, save it under a new name
             doc.erase("generate");
             savedAs_.clear();
         }
-        doc["_level"] = ctx_.level;
+        doc["_level"] = ctx_.scene.world.name;
         doc_ = std::move(doc);
         selected_ = -1;
     }
     for (OrthoView& v : views_) v.touched = false, v.fitSize = glm::vec2(0.0f); // fit the new level
     ++reloads_;
-    if (validName(ctx_.level)) recent_.add(ctx_.level);
+    if (validName(ctx_.scene.world.name)) recent_.add(ctx_.scene.world.name);
     if (!toolUsable(static_cast<int>(tool_))) tool_ = Tool::Select; // e.g. Raise, and now a dungeon
     active_ = true;
     rightMode_ = -1; // hold mode frees the cursor on the first update
@@ -156,15 +156,15 @@ bool Editor::begin(std::string& why) {
     flying_ = false;
     applyEditCheats(true);
     ctx_.player->setNoclip(studio_); // the studio flies its camera; in game you walk (the fly key flies)
-    status_ = savedAs_.empty() ? "Generated level: Save as a new name to keep it" : "Editing " + ctx_.level;
+    status_ = savedAs_.empty() ? "Generated level: Save as a new name to keep it" : "Editing " + ctx_.scene.world.name;
     return true;
 }
 
 void Editor::end() {
     flush();
     active_ = false;
-    ctx_.highlight = ctx_.selectedEntity = dangine::kNoEntity; // the game draws its marks no more
-    ctx_.highlightBlock = ctx_.selectedBlock = -1;
+    ctx_.scene.highlight = ctx_.scene.selectedEntity = dangine::kNoEntity; // the game draws its marks no more
+    ctx_.scene.highlightBlock = ctx_.scene.selectedBlock = -1;
     setFlying(false); // back in the body
     aim3D_ = false;
     applyEditCheats(false);
@@ -189,7 +189,7 @@ glm::vec2 Editor::entryPos(const json& e) const {
 
 Entity Editor::entityFor(int index) const {
     Entity found = dangine::kNoEntity;
-    ctx_.registry.each<LevelRef>([&](Entity e, LevelRef& ref) {
+    ctx_.scene.registry.each<LevelRef>([&](Entity e, LevelRef& ref) {
         if (ref.index == index) found = e;
     });
     return found;
@@ -217,8 +217,8 @@ void Editor::reload() {
     const float yaw = glm::degrees(p.camera().yaw), pitch = glm::degrees(p.camera().pitch);
     json doc = doc_;
     doc.erase("_level");
-    ctx_.levelOverride = doc.dump();
-    if (!loadLevel(ctx_, ctx_.level, "start")) status_ = "Rebuild failed: see the log";
+    ctx_.scene.levelOverride = doc.dump();
+    if (!loadLevel(ctx_, ctx_.scene.world.name, "start")) status_ = "Rebuild failed: see the log";
     p.teleport(feet);
     p.lookAngles(yaw, pitch);
     p.setNoclip(studio_ || flying_);
@@ -265,9 +265,9 @@ bool Editor::freezesWorld() const {
     return !f || f->asBool();
 }
 
-std::optional<SpawnPoint> Editor::playerStart() const {
-    const auto it = ctx_.spawns.find("start");
-    if (it == ctx_.spawns.end()) return std::nullopt;
+std::optional<dangine::SpawnPoint> Editor::playerStart() const {
+    const auto it = ctx_.scene.world.spawns.find("start");
+    if (it == ctx_.scene.world.spawns.end()) return std::nullopt;
     return it->second;
 }
 
@@ -275,13 +275,13 @@ std::optional<SpawnPoint> Editor::playerStart() const {
 // `yawDeg` (the camera's: its front is +z at yaw 0, so 180 more). Refused where the player could not stand.
 bool Editor::setPlayerStart(const glm::vec3& at, float yawDeg) {
     if (!doc_.is_object()) return false;
-    if (doc_.contains("grid") && ctx_.map) {
-        const glm::ivec2 t = dangine::gridTileAt(*ctx_.map, at);
-        if (!ctx_.map->isOpen(t.x, t.y)) {
+    if (doc_.contains("grid")) {
+        const glm::ivec2 t = dangine::gridTileAt(ctx_.scene.world.map, at);
+        if (!ctx_.scene.world.map.isOpen(t.x, t.y)) {
             status_ = std::format("Player start: tile {}, {} is not open floor", t.x, t.y);
             return false;
         }
-    } else if (ctx_.terrain && (at.x < 0.0f || at.z < 0.0f || at.x > ctx_.terrain->width() || at.z > ctx_.terrain->width())) {
+    } else if (ctx_.scene.world.terrain && (at.x < 0.0f || at.z < 0.0f || at.x > ctx_.scene.world.terrain->width() || at.z > ctx_.scene.world.terrain->width())) {
         status_ = "Player start: outside the terrain";
         return false;
     }
@@ -355,7 +355,7 @@ void Editor::rotate(float degrees) {
     float yaw = std::fmod(e->value("yaw", 0.0f) + degrees, 360.0f);
     if (yaw < 0.0f) yaw += 360.0f;
     (*e)["yaw"] = yaw;
-    if (Transform* t = blockSel_ ? nullptr : ctx_.registry.get<Transform>(entityFor(selected_))) t->yawDeg = yaw;
+    if (Transform* t = blockSel_ ? nullptr : ctx_.scene.registry.get<Transform>(entityFor(selected_))) t->yawDeg = yaw;
     changed();
 }
 
@@ -427,7 +427,7 @@ bool Editor::place(const std::string& prefab, glm::vec2 xz, float yawDeg) {
 }
 
 bool Editor::paint(glm::ivec2 tile, bool wall) {
-    if (ctx_.terrain || !doc_.contains("grid")) {
+    if (ctx_.scene.world.terrain || !doc_.contains("grid")) {
         status_ = "Walls and floors are painted in dungeon (grid) levels";
         return false;
     }
@@ -466,7 +466,7 @@ bool Editor::paint(glm::ivec2 tile, bool wall) {
 
 bool Editor::grow(int amount, char side) {
     if (amount <= 0) return false;
-    if (ctx_.terrain && doc_.contains("terrain")) { // outdoors: metres, east and south (see header)
+    if (ctx_.scene.world.terrain && doc_.contains("terrain")) { // outdoors: metres, east and south (see header)
         json& t = doc_["terrain"];
         const float cell = t.value("cellSize", 2.0f);
         const int cells = std::max(1, static_cast<int>(std::ceil(static_cast<float>(amount) / cell)));
@@ -503,7 +503,7 @@ std::string Editor::bounds() const {
 }
 
 void Editor::sculpt(glm::vec2 xz, float height) {
-    if (!ctx_.terrain) {
+    if (!ctx_.scene.world.terrain) {
         status_ = "Raise and Lower work on outdoor terrain";
         return;
     }
@@ -569,8 +569,8 @@ bool Editor::save(const std::string& name, std::string& message) {
         message = "Could not write " + target + ".json";
         return false;
     }
-    if (target != ctx_.level) { // from now on this is that level (respawn, travel back)
-        ctx_.level = target;
+    if (target != ctx_.scene.world.name) { // from now on this is that level (respawn, travel back)
+        ctx_.scene.world.name = target;
         doc_["_level"] = target;
     }
     savedAs_ = target;
@@ -589,20 +589,19 @@ std::optional<Editor::Hit> Editor::castRay(const glm::vec3& origin, const glm::v
         if (block >= 0 && t >= blockT) { // a block's top (or a ramp's slope) is a floor to build on; its sides are walls
             const glm::vec3 q = origin + dir * blockT;
             const bool top = blockNormal.y >= dangine::kWalkableNormalY;
-            return Hit{q, ctx_.map && !ctx_.terrain ? dangine::gridTileAt(*ctx_.map, q) : glm::ivec2(-1), !top};
+            return Hit{q, !ctx_.scene.world.terrain ? dangine::gridTileAt(ctx_.scene.world.map, q) : glm::ivec2(-1), !top};
         }
-        if (ctx_.terrain) {
-            if (p.y <= ctx_.terrain->heightAt(p.x, p.z)) return Hit{p, {-1, -1}, false};
+        if (ctx_.scene.world.terrain) {
+            if (p.y <= ctx_.scene.world.terrain->heightAt(p.x, p.z)) return Hit{p, {-1, -1}, false};
             continue;
         }
-        if (!ctx_.map) return std::nullopt;
-        const glm::ivec2 tile = dangine::gridTileAt(*ctx_.map, p);
-        if (!ctx_.map->contains(tile.x, tile.y)) { // past the grid: an open floor plane to build out on
+        const glm::ivec2 tile = dangine::gridTileAt(ctx_.scene.world.map, p);
+        if (!ctx_.scene.world.map.contains(tile.x, tile.y)) { // past the grid: an open floor plane to build out on
             if (p.y <= 0.0f) return Hit{{p.x, 0.0f, p.z}, tile, false};
             continue;
         }
-        if (!ctx_.map->isOpen(tile.x, tile.y)) return Hit{p, tile, true};
-        if (!dangine::gridPointOpen(*ctx_.map, p)) return Hit{{p.x, dangine::gridFloorHeight(*ctx_.map, p), p.z}, tile, false};
+        if (!ctx_.scene.world.map.isOpen(tile.x, tile.y)) return Hit{p, tile, true};
+        if (!dangine::gridPointOpen(ctx_.scene.world.map, p)) return Hit{{p.x, dangine::gridFloorHeight(ctx_.scene.world.map, p), p.z}, tile, false};
     }
     return std::nullopt;
 }
@@ -612,7 +611,7 @@ int Editor::pickEntity(const glm::vec3& origin, const glm::vec3& dir) const {
     const float limit = wall ? glm::length(wall->point - origin) + 0.6f : 80.0f;
     int best = -1;
     float bestT = limit;
-    ctx_.registry.each<LevelRef, Transform>([&](Entity, LevelRef& ref, Transform& t) {
+    ctx_.scene.registry.each<LevelRef, Transform>([&](Entity, LevelRef& ref, Transform& t) {
         const glm::vec3 centre = t.position + glm::vec3(0.0f, 0.5f, 0.0f);
         const float along = glm::dot(centre - origin, dir);
         if (along < 0.3f || along > bestT) return;
@@ -626,7 +625,7 @@ glm::vec3 Editor::focus() const {
         return {(*b)["pos"][0].get<float>(), (*b)["pos"][1].get<float>(), (*b)["pos"][2].get<float>()};
     }
     const Entity e = entityFor(selected_);
-    if (const Transform* t = e == dangine::kNoEntity ? nullptr : ctx_.registry.get<Transform>(e)) return t->position;
+    if (const Transform* t = e == dangine::kNoEntity ? nullptr : ctx_.scene.registry.get<Transform>(e)) return t->position;
     return ctx_.player->body().position;
 }
 
@@ -641,10 +640,10 @@ void Editor::setPos(glm::vec2 p) {
         return;
     }
     (*e)["pos"] = {std::round(p.x * 1000.0f) / 1000.0f, std::round(p.y * 1000.0f) / 1000.0f};
-    if (Transform* t = ctx_.registry.get<Transform>(entityFor(selected_))) { // on screen now, rebuilt soon
+    if (Transform* t = ctx_.scene.registry.get<Transform>(entityFor(selected_))) { // on screen now, rebuilt soon
         t->position.x = p.x;
         t->position.z = p.y;
-        if (ctx_.terrain) t->position.y = ctx_.terrain->heightAt(p.x, p.y) + e->value("lift", 0.0f);
+        if (ctx_.scene.world.terrain) t->position.y = ctx_.scene.world.terrain->heightAt(p.x, p.y) + e->value("lift", 0.0f);
     }
 }
 
@@ -655,14 +654,14 @@ void Editor::moveTo(glm::vec2 xz) {
 }
 
 void Editor::update(const dangine::Input& in, float dt) {
-    if (doc_.value("_level", std::string()) != ctx_.level) { // the level changed under us (console)
+    if (doc_.value("_level", std::string()) != ctx_.scene.world.name) { // the level changed under us (console)
         end();
         return;
     }
     if (rebuildIn_ >= 0.0f && (rebuildIn_ -= dt) <= 0.0f) reload();
     if (aim3D_ && !dangine::input().mouseCaptured()) aim3D_ = false, focus3D_ = false; // Esc let the mouse go
-    ctx_.selectedEntity = !blockSel_ && selected_ >= 0 ? entityFor(selected_) : dangine::kNoEntity; // drawn gold by the game
-    ctx_.selectedBlock = blockSel_ ? selected_ : -1;
+    ctx_.scene.selectedEntity = !blockSel_ && selected_ >= 0 ? entityFor(selected_) : dangine::kNoEntity; // drawn gold by the game
+    ctx_.scene.selectedBlock = blockSel_ ? selected_ : -1;
     trackCamera(dt);
     if (looking_) lookHeld_ += dt;
     if (looking_ && !in.down(Key::MouseRight)) { // the right button let go: the cursor comes back
@@ -801,7 +800,7 @@ void Editor::act(const glm::vec3& origin, const glm::vec3& dir) {
         if (hit && (!hit->wall || storey_ > 0)) paint(hit->tile, true);
         break;
     case Tool::Floor: // a wall, or the floor plane past the grid (it grows); upper storeys: any tile
-        if (hit && (hit->wall || storey_ > 0 || (ctx_.map && !ctx_.map->contains(hit->tile.x, hit->tile.y)))) paint(hit->tile, false);
+        if (hit && (hit->wall || storey_ > 0 || (!ctx_.scene.world.map.contains(hit->tile.x, hit->tile.y)))) paint(hit->tile, false);
         break;
     case Tool::Raise:
     case Tool::Lower:
@@ -819,13 +818,13 @@ void Editor::actAt(glm::vec3 point) {
     case Tool::Place: place(prefabName(), xz, 0.0f); break;
     case Tool::Wall:
     case Tool::Floor:
-        if (ctx_.map) paint(dangine::gridTileAt(*ctx_.map, point), tool_ == Tool::Wall);
+        paint(dangine::gridTileAt(ctx_.scene.world.map, point), tool_ == Tool::Wall);
         break;
     case Tool::Raise:
     case Tool::Lower: sculpt(xz, sculptHeight()); break;
-    case Tool::Block: placeBlock({xz.x, ctx_.terrain ? ctx_.terrain->heightAt(xz.x, xz.y) : 0.0f, xz.y}, 0.0f); break;
+    case Tool::Block: placeBlock({xz.x, ctx_.scene.world.terrain ? ctx_.scene.world.terrain->heightAt(xz.x, xz.y) : 0.0f, xz.y}, 0.0f); break;
     case Tool::Select: break;
-    default: useTool(Hit{point, ctx_.map && !ctx_.terrain ? dangine::gridTileAt(*ctx_.map, point) : glm::ivec2(-1), false}); break;
+    default: useTool(Hit{point, !ctx_.scene.world.terrain ? dangine::gridTileAt(ctx_.scene.world.map, point) : glm::ivec2(-1), false}); break;
     }
 }
 
@@ -851,7 +850,7 @@ void Editor::draw(dangine::Renderer& r) {
     if (wire && wire->asBool()) { // white full-resolution lines over walls, floors, terrain and blocks
         const glm::vec4 white(1.0f, 1.0f, 1.0f, std::clamp(wireAlpha ? wireAlpha->asFloat() : 0.2f, 0.0f, 1.0f));
         const bool edgesOnly = wireMode && wireMode->asInt() == 1; // only where the shape has an edge
-        for (const LevelView::Static& s : ctx_.view.statics) {
+        for (const dangine::LevelView::Static& s : ctx_.scene.world.view.statics) {
             if (!edgesOnly) r.drawOverlayWire(s.mesh, glm::mat4(1.0f), white);
             else r.drawOverlayWire(s.mesh, glm::mat4(1.0f), s.edges ? white : glm::vec4(0.0f), s.edges); // (still hides what is behind)
         }
@@ -897,8 +896,8 @@ void Editor::view3D(ImVec2 min, ImVec2 size, bool hovered, ImDrawList* dl) {
         if (hover == selected_ && !blockSel_) hover = -1;
         if (hoverBlock == selected_ && blockSel_) hoverBlock = -1;
     }
-    ctx_.highlight = hover >= 0 ? entityFor(hover) : dangine::kNoEntity; // drawn brighter by the game
-    ctx_.highlightBlock = hoverBlock;
+    ctx_.scene.highlight = hover >= 0 ? entityFor(hover) : dangine::kNoEntity; // drawn brighter by the game
+    ctx_.scene.highlightBlock = hoverBlock;
     const float k = io.DisplayFramebufferScale.x > 0.0f ? io.DisplayFramebufferScale.x : 1.0f;
     const int W = std::max(1, static_cast<int>(size.x * k)), H = std::max(1, static_cast<int>(size.y * k));
     glm::vec3 rayO, rayD; // the ray under the cursor
@@ -1071,7 +1070,7 @@ void Editor::orthoView(OrthoView& v) {
             return;
         }
         const glm::vec3 w = toWorld(io.MousePos);
-        if ((tool_ == Tool::Wall || tool_ == Tool::Floor) && ctx_.map) paint(dangine::gridTileAt(*ctx_.map, w), tool_ == Tool::Wall);
+        if ((tool_ == Tool::Wall || tool_ == Tool::Floor)) paint(dangine::gridTileAt(ctx_.scene.world.map, w), tool_ == Tool::Wall);
         else if (toolDrags()) actAt(w); // Raise / Lower, and table tools that drag
         return;
     }
@@ -1091,7 +1090,7 @@ void Editor::orthoView(OrthoView& v) {
     // cursor, else a block under the cursor; then drag it.
     int best = -1;
     float bestArea = 1e30f;
-    ctx_.registry.each<LevelRef, Transform>([&](Entity e, LevelRef& ref, Transform& tr) {
+    ctx_.scene.registry.each<LevelRef, Transform>([&](Entity e, LevelRef& ref, Transform& tr) {
         ImVec2 lo(1e30f, 1e30f), hi(-1e30f, -1e30f);
         if (std::array<glm::vec3, 8> box; entityBox(e, box)) {
             for (const glm::vec3& corner : box) {
@@ -1174,7 +1173,7 @@ void Editor::imgui() {
             area_ = {panel * fb.x, 0.0f, std::max(1.0f, io.DisplaySize.x - panel) * fb.x, io.DisplaySize.y * fb.y};
         }
         if (panelOpen) {
-            ImGui::Text("%s%s", ctx_.level.c_str(), dirty_ ? "  *" : "");
+            ImGui::Text("%s%s", ctx_.scene.world.name.c_str(), dirty_ ? "  *" : "");
             ImGui::TextDisabled("%s", hoverText().c_str());
             toolsUi();
             ImGui::Separator();
@@ -1288,7 +1287,7 @@ void Editor::studioUi() {
             if (ImGui::MenuItem("Open level...", "Ctrl+O")) openDialog_ = true;
             if (ImGui::BeginMenu("Recent", !recent_.names().empty())) {
                 for (const std::string& level : recent_.names()) {
-                    if (ImGui::MenuItem(level.c_str(), nullptr, level == ctx_.level)) openLevel_ = level;
+                    if (ImGui::MenuItem(level.c_str(), nullptr, level == ctx_.scene.world.name)) openLevel_ = level;
                 }
                 ImGui::EndMenu();
             }
@@ -1342,7 +1341,7 @@ void Editor::studioUi() {
             }
             ImGui::EndMenu();
         }
-        const std::string title = ctx_.level + (dirty_ ? "  (unsaved)" : "");
+        const std::string title = ctx_.scene.world.name + (dirty_ ? "  (unsaved)" : "");
         ImGui::SameLine(io.DisplaySize.x - ImGui::CalcTextSize(title.c_str()).x - ImGui::GetFontSize() * 1.5f);
         ImGui::TextDisabled("%s", title.c_str());
         ImGui::EndMenuBar();
@@ -1496,7 +1495,7 @@ void Editor::tiltFields(json& it) {
         v = std::round(std::clamp(v, -180.0f, 180.0f));
         if (v == 0.0f) it.erase(key);
         else it[key] = v;
-        if (Transform* t = blockSel_ ? nullptr : ctx_.registry.get<Transform>(entityFor(selected_))) (key[0] == 'p' ? t->pitchDeg : t->rollDeg) = v;
+        if (Transform* t = blockSel_ ? nullptr : ctx_.scene.registry.get<Transform>(entityFor(selected_))) (key[0] == 'p' ? t->pitchDeg : t->rollDeg) = v;
         changed();
     }
 }

@@ -76,7 +76,7 @@ public:
     bool flying() const { return flying_; }
     bool freezesWorld() const; // ed_freeze_world: the game's systems hold still while editing
     // The player start (the level's "start" spawn): Play begins there, never at the camera.
-    std::optional<SpawnPoint> playerStart() const;
+    std::optional<dangine::SpawnPoint> playerStart() const;
     bool setPlayerStart(const glm::vec3& at, float yawDeg); // in the document; false (status_ says why) if not open ground
     const std::string& status() const { return status_; }
     // Console forms of the shape tools (edit height c r delta [ceiling] | slope c0 r0 c1 r1 [rise] |

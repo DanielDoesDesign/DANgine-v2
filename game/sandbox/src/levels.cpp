@@ -36,45 +36,45 @@ glm::vec3 vec3Of(const json& j, glm::vec3 fallback) {
 
 void clearLevel(GameContext& ctx) {
     if (ctx.chunks) ctx.chunks->clear(); // its jobs stop; its statics and tiles go with the rest below
-    endAreaStream(ctx); // queued area jobs dropped, ctx.areas emptied
-    Renderer& r = *ctx.renderer;
-    for (const LevelView::Static& s : ctx.view.statics) {
+    endAreaStream(ctx); // queued area jobs dropped, ctx.scene.world.areas emptied
+    Renderer& r = *ctx.scene.renderer;
+    for (const dangine::LevelView::Static& s : ctx.scene.world.view.statics) {
         r.destroyMesh(s.mesh);
         if (s.edges) r.destroyMesh(s.edges);
     }
-    ctx.registry.each<ModelVisual>([&](Entity, ModelVisual& m) {
+    ctx.scene.registry.each<ModelVisual>([&](Entity, ModelVisual& m) {
         for (MeshHandle h : m.baked) r.destroyMesh(h);
     });
-    ctx.registry.clear();
-    ctx.collision->clear();
-    ctx.view = {};
-    ctx.spawns.clear();
-    ctx.terrain.reset();
-    ctx.terrainLook = {};
-    ctx.lighting = {};
+    ctx.scene.registry.clear();
+    ctx.scene.world.collision.clear();
+    ctx.scene.world.view = {};
+    ctx.scene.world.spawns.clear();
+    ctx.scene.world.terrain.reset();
+    ctx.scene.world.terrainLook = {};
+    ctx.scene.world.lighting = {};
     ctx.openShop = kNoEntity;
     ctx.errand.target = kNoEntity; // entities are gone; an enter errand notices the level change
     ctx.biomes = {};
     ctx.region = -1;
     ctx.danger = 1;
-    ctx.areas = {};
+    ctx.scene.world.areas = {};
 }
 
 // A placed entity's "scale": its model, collision box and light height grow about its base.
 void scaleEntity(GameContext& ctx, Entity e, float s) {
     if (std::abs(s - 1.0f) < 1e-4f || s <= 0.0f) return;
-    Transform* t = ctx.registry.get<Transform>(e);
+    Transform* t = ctx.scene.registry.get<Transform>(e);
     if (!t) return;
     t->scale *= s;
-    if (Solid* solid = ctx.registry.get<Solid>(e)) solid->box = {t->position + (solid->box.min - t->position) * s, t->position + (solid->box.max - t->position) * s};
-    if (LightSource* l = ctx.registry.get<LightSource>(e)) l->height *= s;
+    if (Solid* solid = ctx.scene.registry.get<Solid>(e)) solid->box = {t->position + (solid->box.min - t->position) * s, t->position + (solid->box.max - t->position) * s};
+    if (LightSource* l = ctx.scene.registry.get<LightSource>(e)) l->height *= s;
 }
 
 // A placed entity's tilt (params "pitch" / "roll", degrees; the editor's full gizmo). Its "lift"
 // (metres above the ground) goes into the spawn position, so its colliders and lights rise too.
 void applyPose(GameContext& ctx, Entity e, const json& entry) {
     if (!entry.is_object()) return;
-    if (Transform* t = ctx.registry.get<Transform>(e)) {
+    if (Transform* t = ctx.scene.registry.get<Transform>(e)) {
         t->pitchDeg = entry.value("pitch", 0.0f);
         t->rollDeg = entry.value("roll", 0.0f);
     }
@@ -84,14 +84,14 @@ float entryLift(const json& entry) { return entry.is_object() ? entry.value("lif
 // The start comes from the level's spawn point object (a "player_start" entity): its position, and
 // its front (+z at yaw 0) as the facing; the player's yaw 0 looks along -z, hence + 180.
 void applyPlayerStart(GameContext& ctx, glm::vec3 fallback) {
-    SpawnPoint start{fallback, 0.0f};
-    ctx.registry.each<PlayerStart, Transform>([&](Entity, PlayerStart&, Transform& t) { start = {t.position, t.yawDeg + 180.0f}; });
-    ctx.spawns["start"] = start;
+    dangine::SpawnPoint start{fallback, 0.0f};
+    ctx.scene.registry.each<PlayerStart, Transform>([&](Entity, PlayerStart&, Transform& t) { start = {t.position, t.yawDeg + 180.0f}; });
+    ctx.scene.world.spawns["start"] = start;
 }
 
 void spawnMapEntities(GameContext& ctx, const json& doc) {
     const json entries = doc.is_object() ? doc.value("entities", json::array()) : json::array(); // their params
-    for (std::size_t i = 0; i < ctx.map->entities.size(); ++i) spawnMapEntity(ctx, i, entries);
+    for (std::size_t i = 0; i < ctx.scene.world.map.entities.size(); ++i) spawnMapEntity(ctx, i, entries);
 }
 
 // What colours the terrain, copied once the level is built so chunk workers can read it while the
@@ -100,7 +100,7 @@ struct TerrainShade {
     GridMap map;
     GridLighting lighting;
     BiomeMap biomes;
-    TerrainLook look;
+    dangine::TerrainLook look;
 };
 
 // A terrain vertex, lit and tinted (biome turf, paths, rock on slopes, snow, baked light).
@@ -115,22 +115,22 @@ ChunkHooks::Heights fieldHeights(std::shared_ptr<const Heightfield> field) {
 
 bool loadDungeon(GameContext& ctx, const std::string& text) {
     std::string error;
-    if (!parseGridMap(text, *ctx.map, error)) {
+    if (!parseGridMap(text, ctx.scene.world.map, error)) {
         log::error("sandbox: dungeon: {}", error);
         return false;
     }
-    addGridMapColliders(*ctx.collision, *ctx.map);
-    ctx.areas = buildAreas(*ctx.map);
-    ctx.loadStats.mark("geometry");
+    addGridMapColliders(ctx.scene.world.collision, ctx.scene.world.map);
+    ctx.scene.world.areas = buildAreas(ctx.scene.world.map);
+    ctx.scene.loadStats.mark("geometry");
     const json doc = json::parse(text, nullptr, false);
-    ctx.loadStats.mark("parse");
+    ctx.scene.loadStats.mark("parse");
     spawnMapEntities(ctx, doc);
-    applyPlayerStart(ctx, ctx.map->spawn);
-    ctx.map->spawn = ctx.spawns["start"].position;
+    applyPlayerStart(ctx, ctx.scene.world.map.spawn);
+    ctx.scene.world.map.spawn = ctx.scene.world.spawns["start"].position;
     levelMonsters(ctx);
-    ctx.loadStats.mark("entities");
+    ctx.scene.loadStats.mark("entities");
     lightingSystem(ctx);
-    ctx.loadStats.mark("lighting");
+    ctx.scene.loadStats.mark("lighting");
     // "textureSquares": the floor and walls change texture in squares of `size` tiles (a wall
     // takes the texture of the square it faces into).
     const json level = json::parse(text, nullptr, false);
@@ -141,17 +141,17 @@ bool loadDungeon(GameContext& ctx, const std::string& text) {
         if (list.empty()) list.push_back(fallback);
         return list;
     };
-    SurfaceTextures& tex = ctx.surfaces;
+    dangine::SurfaceTextures& tex = ctx.scene.world.surfaces;
     tex.size = squares.is_object() ? std::max(1, squares.value("size", 6)) : 1 << 20;
-    tex.floors = textures("floors", ctx.map->floorTexture);
-    tex.walls = textures("walls", ctx.map->wallTexture);
-    tex.ceilings = textures("ceilings", ctx.map->ceilingTexture);
-    ctx.view.statics.clear();
+    tex.floors = textures("floors", ctx.scene.world.map.floorTexture);
+    tex.walls = textures("walls", ctx.scene.world.map.wallTexture);
+    tex.ceilings = textures("ceilings", ctx.scene.world.map.ceilingTexture);
+    ctx.scene.world.view.statics.clear();
     beginAreaStream(ctx); // the areas and their statics: all now, or those near the start (area_stream.h)
-    ctx.view.fog = ctx.map->fog;
-    ctx.view.clearColor = ctx.map->fog.color;
-    ctx.view.viewDistance = 80.0f;
-    ctx.levelTitle = ctx.map->name;
+    ctx.scene.world.view.fog = ctx.scene.world.map.fog;
+    ctx.scene.world.view.clearColor = ctx.scene.world.map.fog.color;
+    ctx.scene.world.view.viewDistance = 80.0f;
+    ctx.scene.world.title = ctx.scene.world.map.name;
     return true;
 }
 
@@ -165,14 +165,14 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
     ctx.biomes = parseBiomes(j.value("biomes", json::array()));
     const float wallInset = j.value("border", json::object()).value("wall", 0.0f); // walkable distance from the edge stops here
     // Shape: biome relief, border mountains, flat plots, gentle paths, sculpt strokes (terrain_shape.h).
-    ctx.terrain = buildTerrainHeights(j, ctx.biomes);
+    ctx.scene.world.terrain = buildTerrainHeights(j, ctx.biomes);
     const std::vector<std::vector<glm::vec2>> paths = terrainPaths(j);
-    const Heightfield& ground = *ctx.terrain;
+    const Heightfield& ground = *ctx.scene.world.terrain;
     const float snowLine = t.value("snowLine", 1e9f); // the ground's collision arrives with its chunks
-    ctx.loadStats.mark("terrain");
+    ctx.scene.loadStats.mark("terrain");
 
     // Walk grid for path-finding: open everywhere except the border (solids marked after spawning).
-    GridMap& map = *ctx.map;
+    GridMap& map = ctx.scene.world.map;
     map = {};
     map.name = j.value("name", "Outdoors");
     map.tileSize = ts.cellSize;
@@ -198,14 +198,14 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
     int index = 0;
     for (const json& e : j.value("entities", json::array())) spawnOutdoorEntity(ctx, e, index++);
     applyPlayerStart(ctx, map.spawn);
-    ctx.loadStats.mark("entities");
+    ctx.scene.loadStats.mark("entities");
     // Scattered ones: every chunk's share, the same as when chunks stream in one by one.
     const ScatterRules scatter = scatterRules(j, ctx.biomes, [&](const std::string& type) { return isMonsterPrefab(ctx, type); });
     spawnScatter(ctx, scatterLevel(scatter, ctx.biomes, ground));
-    ctx.loadStats.mark("scatter");
+    ctx.scene.loadStats.mark("scatter");
 
     // Large solids (buildings) block the walk grid.
-    ctx.registry.each<Solid>([&](Entity, Solid& s) {
+    ctx.scene.registry.each<Solid>([&](Entity, Solid& s) {
         if (s.box.max.x - s.box.min.x < 1.5f && s.box.max.z - s.box.min.z < 1.5f) return; // trees, rocks: steer around
         for (int r = 0; r < tiles; ++r) {
             for (int c = 0; c < tiles; ++c) {
@@ -217,7 +217,7 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
         }
     });
     // ...but a doorway stays reachable: open the tiles from each portal trigger out to its approach.
-    ctx.registry.each<Portal>([&](Entity, Portal& p) {
+    ctx.scene.registry.each<Portal>([&](Entity, Portal& p) {
         const glm::vec3 from = (p.trigger.min + p.trigger.max) * 0.5f, to = p.approach.value_or(from);
         const int steps = 1 + static_cast<int>(glm::length(to - from) / 0.5f);
         for (int i = 0; i <= steps; ++i) {
@@ -232,26 +232,26 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
     const float w = ground.width(), hi = 200.0f, in = wallInset;
     for (const AABB& b : {AABB{{in - 1, -hi, -1}, {in, hi, w + 1}}, AABB{{w - in, -hi, -1}, {w - in + 1, hi, w + 1}},
                           AABB{{-1, -hi, in - 1}, {w + 1, hi, in}}, AABB{{-1, -hi, w - in}, {w + 1, hi, w - in + 1}}}) {
-        ctx.collision->addBox(b);
+        ctx.scene.world.collision.addBox(b);
     }
 
     // Light: ambient + sun (+ any point lights the props brought), baked into terrain, sprites, models.
     const json& sun = j.value("sun", json::object());
-    ctx.lighting.sunDirection = vec3Of(sun.value("direction", json()), glm::vec3(0.4f, 0.7f, -0.5f));
-    ctx.lighting.sunColor = vec3Of(sun.value("color", json()), glm::vec3(0.7f));
-    ctx.loadStats.mark("walkgrid");
+    ctx.scene.world.lighting.sunDirection = vec3Of(sun.value("direction", json()), glm::vec3(0.4f, 0.7f, -0.5f));
+    ctx.scene.world.lighting.sunColor = vec3Of(sun.value("color", json()), glm::vec3(0.7f));
+    ctx.scene.loadStats.mark("walkgrid");
     lightingSystem(ctx);
-    ctx.loadStats.mark("lighting");
+    ctx.scene.loadStats.mark("lighting");
 
-    TerrainLook& look = ctx.terrainLook;
+    dangine::TerrainLook& look = ctx.scene.world.terrainLook;
     look.paths = paths;
     look.pathColor = vec3Of(t.value("pathColor", json()), look.pathColor);
     look.grassTint = vec3Of(t.value("grassTint", json()), look.grassTint);
     look.snowLine = snowLine;
     look.uvScale = t.value("uvScale", 4.0f);
-    Renderer& r = *ctx.renderer;
+    Renderer& r = *ctx.scene.renderer;
     const TextureHandle groundTexture = ctx.assets.texture(r, t.value("texture", "assets/textures/grass.png"));
-    ctx.loadStats.mark("upload");
+    ctx.scene.loadStats.mark("upload");
 
     SkySettings sky;
     const json& sj = j.value("sky", json::object());
@@ -261,27 +261,27 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
     sky.cloudCover = sj.value("clouds", sky.cloudCover);
     sky.cloudColor = vec3Of(sj.value("cloudColor", json()), sky.cloudColor);
     sky.sunColor = vec3Of(sj.value("sunDisc", json()), sky.sunColor);
-    sky.sunDirection = ctx.lighting.sunDirection;
-    ctx.view.sky = sky;
-    ctx.view.fog.color = vec3Of(j.value("fog", json::object()).value("color", json()), sky.horizon * 0.9f);
-    ctx.view.fog.start = j.value("fog", json::object()).value("start", 60.0f);
-    ctx.view.fog.end = j.value("fog", json::object()).value("end", 230.0f);
-    ctx.view.clearColor = sky.horizon;
-    ctx.view.viewDistance = ctx.view.fog.end + 20.0f;
-    for (const Biome& b : ctx.biomes.biomes) ctx.view.viewDistance = std::max(ctx.view.viewDistance, b.fogEnd + 20.0f);
+    sky.sunDirection = ctx.scene.world.lighting.sunDirection;
+    ctx.scene.world.view.sky = sky;
+    ctx.scene.world.view.fog.color = vec3Of(j.value("fog", json::object()).value("color", json()), sky.horizon * 0.9f);
+    ctx.scene.world.view.fog.start = j.value("fog", json::object()).value("start", 60.0f);
+    ctx.scene.world.view.fog.end = j.value("fog", json::object()).value("end", 230.0f);
+    ctx.scene.world.view.clearColor = sky.horizon;
+    ctx.scene.world.view.viewDistance = ctx.scene.world.view.fog.end + 20.0f;
+    for (const Biome& b : ctx.biomes.biomes) ctx.scene.world.view.viewDistance = std::max(ctx.scene.world.view.viewDistance, b.fogEnd + 20.0f);
     if (const int start = ctx.biomes.at({map.spawn.x, map.spawn.z}); start >= 0) { // begin in the start region's air
-        ctx.view.fog.color = ctx.biomes.biomes[static_cast<std::size_t>(start)].fogColor;
-        ctx.view.fog.end = ctx.biomes.biomes[static_cast<std::size_t>(start)].fogEnd;
-        ctx.view.clearColor = ctx.view.fog.color;
-        ctx.view.sky->horizon = ctx.view.fog.color * 1.1f;
+        ctx.scene.world.view.fog.color = ctx.biomes.biomes[static_cast<std::size_t>(start)].fogColor;
+        ctx.scene.world.view.fog.end = ctx.biomes.biomes[static_cast<std::size_t>(start)].fogEnd;
+        ctx.scene.world.view.clearColor = ctx.scene.world.view.fog.color;
+        ctx.scene.world.view.sky->horizon = ctx.scene.world.view.fog.color * 1.1f;
     }
 
     // The terrain itself: chunks, streamed around the player, or all of them now (the instant path).
     ChunkStreamer& chunks = *ctx.chunks;
     chunks.hooks.heights = fieldHeights(std::make_shared<const Heightfield>(ground));
-    chunks.hooks.vertexColor = [shade = std::make_shared<const TerrainShade>(TerrainShade{map, ctx.lighting, ctx.biomes, look})](
+    chunks.hooks.vertexColor = [shade = std::make_shared<const TerrainShade>(TerrainShade{map, ctx.scene.world.lighting, ctx.biomes, look})](
                                    const glm::vec3& p, const glm::vec3& n) { return terrainColor(*shade, p, n); };
-    chunks.hooks.meshOptions = [&ctx, cell = ts.cellSize](ChunkKey key, float) { // detail by distance (chunk_render.h)
+    chunks.hooks.meshOptions = [&ctx, cell = ts.cellSize](dangine::ChunkKey key, float) { // detail by distance (chunk_render.h)
         return chunkMeshOptions(key, ctx.player->camera().position, cell);
     };
     ChunkWorld world;
@@ -290,11 +290,11 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
     world.cellSize = ts.cellSize;
     world.uvScale = look.uvScale;
     world.texture = groundTexture;
-    world.viewDistance = ctx.view.viewDistance;
+    world.viewDistance = ctx.scene.world.view.viewDistance;
     world.streaming = chunkStreamingWanted();
     chunks.begin(ctx, std::move(world));
-    ctx.loadStats.mark("meshes");
-    ctx.levelTitle = map.name;
+    ctx.scene.loadStats.mark("meshes");
+    ctx.scene.world.title = map.name;
     return true;
 }
 
@@ -302,41 +302,41 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
 
 Entity spawnOutdoorEntity(GameContext& ctx, const json& e, int index) {
     const glm::vec2 p(e["pos"][0].get<float>(), e["pos"][1].get<float>());
-    const float ground = ctx.terrain ? ctx.terrain->heightAt(p.x, p.y) : 0.0f;
+    const float ground = ctx.scene.world.terrain ? ctx.scene.world.terrain->heightAt(p.x, p.y) : 0.0f;
     const Entity spawned = spawnPrefab(ctx, e["type"].get<std::string>(), {p.x, ground + entryLift(e), p.y}, e.value("yaw", 0.0f));
     if (spawned == kNoEntity) log::warn("sandbox: unknown entity type '{}'", e["type"].get<std::string>());
-    else applyEntityParams(ctx, spawned, e), applyRigParams(ctx, spawned, e), setupChest(ctx, spawned, e, index), applyPose(ctx, spawned, e), scaleEntity(ctx, spawned, e.value("scale", 1.0f)), ctx.registry.add<LevelRef>(spawned, {index});
+    else applyEntityParams(ctx, spawned, e), applyRigParams(ctx, spawned, e), setupChest(ctx, spawned, e, index), applyPose(ctx, spawned, e), scaleEntity(ctx, spawned, e.value("scale", 1.0f)), ctx.scene.registry.add<LevelRef>(spawned, {index});
     return spawned;
 }
 
 Entity spawnMapEntity(GameContext& ctx, std::size_t i, const json& entries) {
-    const MapEntity& me = ctx.map->entities[i];
+    const MapEntity& me = ctx.scene.world.map.entities[i];
     glm::vec3 p = me.position;
-    if (ctx.terrain) p.y = ctx.terrain->heightAt(p.x, p.z);
+    if (ctx.scene.world.terrain) p.y = ctx.scene.world.terrain->heightAt(p.x, p.z);
     if (i < entries.size()) p.y += entryLift(entries[i]);
     const Entity e = spawnPrefab(ctx, me.type, p, me.yawDeg);
     if (e == kNoEntity) {
         log::warn("sandbox: unknown entity type '{}'", me.type);
         return e;
     }
-    scaleEntity(ctx, e, me.scale), ctx.registry.add<LevelRef>(e, {static_cast<int>(i)});
+    scaleEntity(ctx, e, me.scale), ctx.scene.registry.add<LevelRef>(e, {static_cast<int>(i)});
     if (i < entries.size()) applyRigParams(ctx, e, entries[i]), setupChest(ctx, e, entries[i], static_cast<int>(i)), applyPose(ctx, e, entries[i]);
     return e;
 }
 
 bool loadLevel(GameContext& ctx, const std::string& name, const std::string& spawn) {
-    ctx.loadStats.begin(name);
+    ctx.scene.loadStats.begin(name);
     const double diskMs0 = ctx.assets.diskMs;
     const int diskLoads0 = ctx.assets.diskLoads;
     bool ok = false;
     const std::string path = "assets/maps/" + name + ".json";
-    std::string file = ctx.levelOverride.empty() ? readTextAsset(path, &ok) : ctx.levelOverride;
-    if (!ctx.levelOverride.empty()) ok = true, ctx.levelOverride.clear();
+    std::string file = ctx.scene.levelOverride.empty() ? readTextAsset(path, &ok) : ctx.scene.levelOverride;
+    if (!ctx.scene.levelOverride.empty()) ok = true, ctx.scene.levelOverride.clear();
     if (!ok) {
         log::error("sandbox: no level '{}' ({})", name, path);
         return false;
     }
-    ctx.loadStats.mark("read");
+    ctx.scene.loadStats.mark("read");
     json j;
     try {
         j = json::parse(file);
@@ -350,18 +350,18 @@ bool loadLevel(GameContext& ctx, const std::string& name, const std::string& spa
     Inventory inventory;
     Armory armory;
     Experience experience;
-    if (const Experience* x = ctx.registry.get<Experience>(ctx.playerEntity)) experience = *x;
-    if (const Armory* a = ctx.registry.get<Armory>(ctx.playerEntity)) armory = *a;
+    if (const Experience* x = ctx.scene.registry.get<Experience>(ctx.scene.playerEntity)) experience = *x;
+    if (const Armory* a = ctx.scene.registry.get<Armory>(ctx.scene.playerEntity)) armory = *a;
     armory.cooldown = 0.0f;
-    if (const Health* h = ctx.registry.get<Health>(ctx.playerEntity)) health = *h;
-    if (const Inventory* i = ctx.registry.get<Inventory>(ctx.playerEntity)) inventory = *i;
-    ctx.loadStats.mark("parse");
+    if (const Health* h = ctx.scene.registry.get<Health>(ctx.scene.playerEntity)) health = *h;
+    if (const Inventory* i = ctx.scene.registry.get<Inventory>(ctx.scene.playerEntity)) inventory = *i;
+    ctx.scene.loadStats.mark("parse");
     clearLevel(ctx);
-    ctx.loadStats.mark("clear");
+    ctx.scene.loadStats.mark("clear");
 
-    if (!ctx.levelPatch.empty()) { // a dungeon gate's settings, for this level only
-        json patch = json::parse(ctx.levelPatch);
-        ctx.levelPatch.clear();
+    if (!ctx.scene.levelPatch.empty()) { // a dungeon gate's settings, for this level only
+        json patch = json::parse(ctx.scene.levelPatch);
+        ctx.scene.levelPatch.clear();
         if (patch.value("_for", std::string()) == name) {
             patch.erase("_for");
             j.merge_patch(patch);
@@ -372,88 +372,88 @@ bool loadLevel(GameContext& ctx, const std::string& name, const std::string& spa
         const bool built = j.contains("generate") || j.contains("gallery");
         if (j.contains("generate")) j = buildGeneratedDungeon(j);
         if (j.contains("gallery")) j = buildGallery(j, ctx);
-        ctx.levelSource = built ? j.dump() : file;
-        ctx.loadStats.mark("generate");
+        ctx.scene.world.source = built ? j.dump() : file;
+        ctx.scene.loadStats.mark("generate");
         ok = j.contains("terrain") ? loadOutdoors(ctx, j) : loadDungeon(ctx, built ? j.dump() : file);
-        if (ok && j.contains("generate")) ctx.levelTitle += " [generated]"; // a seeded layout, not a hand-made map
+        if (ok && j.contains("generate")) ctx.scene.world.title += " [generated]"; // a seeded layout, not a hand-made map
         if (ok) {
             // Volumetric haze over the distance fog ("fog": density, heightBase, heightFalloff,
             // scatter); every level gets a light one unless it says otherwise.
             const json fj = j.value("fog", json::object());
             const bool outdoors = j.contains("terrain");
-            ctx.view.fog.density = fj.value("density", outdoors ? 0.006f : 0.035f);
-            ctx.view.fog.heightBase = fj.value("heightBase", 0.0f);
-            ctx.view.fog.heightFalloff = fj.value("heightFalloff", outdoors ? 0.12f : 0.45f);
-            ctx.view.fog.scatter = fj.value("scatter", outdoors ? 0.35f : 0.7f);
+            ctx.scene.world.view.fog.density = fj.value("density", outdoors ? 0.006f : 0.035f);
+            ctx.scene.world.view.fog.heightBase = fj.value("heightBase", 0.0f);
+            ctx.scene.world.view.fog.heightFalloff = fj.value("heightFalloff", outdoors ? 0.12f : 0.45f);
+            ctx.scene.world.view.fog.scatter = fj.value("scatter", outdoors ? 0.35f : 0.7f);
             finishDungeon(ctx, j);
-            ctx.loadStats.mark("entities");
+            ctx.scene.loadStats.mark("entities");
             rebuildBlocks(ctx, j.value("blocks", json())); // blockout shapes, after the level's geometry and light
-            ctx.loadStats.mark("blocks");
+            ctx.scene.loadStats.mark("blocks");
         }
-        if (ok && j.contains("gallery")) finishGallery(ctx, j), ctx.loadStats.mark("entities");
+        if (ok && j.contains("gallery")) finishGallery(ctx, j), ctx.scene.loadStats.mark("entities");
     } catch (const json::exception& e) {
         log::error("sandbox: level '{}': {}", name, e.what());
         ok = false;
     }
     if (!ok) return false;
-    ctx.level = name;
+    ctx.scene.world.name = name;
     restoreChests(ctx);
-    if (ctx.terrain && ctx.chunks && ctx.chunks->active()) { // placed entities follow the terrain's chunks (chunk_entities.h)
-        const auto level = std::make_shared<const json>(json::parse(ctx.levelSource));
+    if (ctx.scene.world.terrain && ctx.chunks && ctx.chunks->active()) { // placed entities follow the terrain's chunks (chunk_entities.h)
+        const auto level = std::make_shared<const json>(json::parse(ctx.scene.world.source));
         adoptChunkEntities(ctx, *level);
-        ctx.chunks->hooks.onChunkLoaded = [&ctx, level](ChunkKey k) { spawnChunkEntities(ctx, *level, k); };
-        ctx.chunks->hooks.onChunkUnloaded = [&ctx](ChunkKey k) { despawnChunkEntities(ctx, k); };
+        ctx.chunks->hooks.onChunkLoaded = [&ctx, level](dangine::ChunkKey k) { spawnChunkEntities(ctx, *level, k); };
+        ctx.chunks->hooks.onChunkUnloaded = [&ctx](dangine::ChunkKey k) { despawnChunkEntities(ctx, k); };
         if (ctx.chunks->streaming()) { // only the streamer's ring holds entities: its first update brings them back
-            const Heightfield& hf = *ctx.terrain;
-            for (int cz = 0; cz * kChunkCells < hf.rows - 1; ++cz)
-                for (int cx = 0; cx * kChunkCells < hf.cols - 1; ++cx) despawnChunkEntities(ctx, {cx, cz});
+            const Heightfield& hf = *ctx.scene.world.terrain;
+            for (int cz = 0; cz * dangine::kChunkCells < hf.rows - 1; ++cz)
+                for (int cx = 0; cx * dangine::kChunkCells < hf.cols - 1; ++cx) despawnChunkEntities(ctx, {cx, cz});
         }
     }
-    if (!ctx.terrain && !ctx.areas.areas.empty()) { // placed entities follow the dungeon's areas (area_entities.h)
+    if (!ctx.scene.world.terrain && !ctx.scene.world.areas.areas.empty()) { // placed entities follow the dungeon's areas (area_entities.h)
         // A new visit: the dungeon is whole again, so what went last time comes back in every area.
-        const std::string gone = std::format("gone:{}:", ctx.level);
-        std::erase_if(ctx.flags, [&gone](const std::string& f) { return f.starts_with(gone); });
-        const json doc = json::parse(ctx.levelSource);
+        const std::string gone = std::format("gone:{}:", ctx.scene.world.name);
+        std::erase_if(ctx.scene.flags, [&gone](const std::string& f) { return f.starts_with(gone); });
+        const json doc = json::parse(ctx.scene.world.source);
         const auto entries = std::make_shared<const json>(doc.value("entities", json::array()));
         setAreaHooks([entries](GameContext& c, int a) { onAreaLoaded(c, a, *entries); }, [](GameContext& c, int a) { onAreaUnloaded(c, a); });
-        for (int a = 0; a < static_cast<int>(ctx.areas.areas.size()); ++a) { // the areas not streamed in yet hold no one
+        for (int a = 0; a < static_cast<int>(ctx.scene.world.areas.areas.size()); ++a) { // the areas not streamed in yet hold no one
             if (!areaStreamLoaded(a)) onAreaUnloaded(ctx, a);
         }
     }
 
     Player& player = *ctx.player;
-    player.spawn(*ctx.map, *ctx.collision);
-    const auto it = ctx.spawns.find(spawn);
-    const SpawnPoint sp = it != ctx.spawns.end() ? it->second : ctx.spawns["start"];
+    player.spawn(ctx.scene.world.map, ctx.scene.world.collision);
+    const auto it = ctx.scene.world.spawns.find(spawn);
+    const dangine::SpawnPoint sp = it != ctx.scene.world.spawns.end() ? it->second : ctx.scene.world.spawns["start"];
     player.teleport(sp.position + glm::vec3(0.0f, 0.05f, 0.0f));
     player.lookAngles(sp.yawDeg, 0.0f);
-    player.setViewDistance(ctx.view.viewDistance);
+    player.setViewDistance(ctx.scene.world.view.viewDistance);
 
-    ctx.playerEntity = ctx.registry.create();
-    ctx.registry.add<Name>(ctx.playerEntity, {"player"});
-    ctx.registry.add<Transform>(ctx.playerEntity, {player.body().position});
-    ctx.registry.add<Health>(ctx.playerEntity, health);
-    ctx.registry.add<Inventory>(ctx.playerEntity, inventory);
-    ctx.registry.add<Armory>(ctx.playerEntity, armory);
-    ctx.registry.add<Experience>(ctx.playerEntity, experience);
-    ctx.registry.add<PlayerTag>(ctx.playerEntity);
-    ctx.loadStats.mark("player");
-    LoadStats& ls = ctx.loadStats;
+    ctx.scene.playerEntity = ctx.scene.registry.create();
+    ctx.scene.registry.add<Name>(ctx.scene.playerEntity, {"player"});
+    ctx.scene.registry.add<Transform>(ctx.scene.playerEntity, {player.body().position});
+    ctx.scene.registry.add<Health>(ctx.scene.playerEntity, health);
+    ctx.scene.registry.add<Inventory>(ctx.scene.playerEntity, inventory);
+    ctx.scene.registry.add<Armory>(ctx.scene.playerEntity, armory);
+    ctx.scene.registry.add<Experience>(ctx.scene.playerEntity, experience);
+    ctx.scene.registry.add<PlayerTag>(ctx.scene.playerEntity);
+    ctx.scene.loadStats.mark("player");
+    dangine::LoadStats& ls = ctx.scene.loadStats;
     ls.totalMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - ls.start).count();
     ls.assetMs = ctx.assets.diskMs - diskMs0;
     ls.assetLoads = ctx.assets.diskLoads - diskLoads0;
-    ls.entities = static_cast<int>(ctx.registry.entities().size());
-    ls.colliders = static_cast<int>(ctx.collision->boxes().size());
-    ls.statics = static_cast<int>(ctx.view.statics.size());
-    log::info("sandbox: level '{}' ({}): {} entities, {} colliders, loaded in {:.1f} ms", name, ctx.levelTitle, ls.entities,
+    ls.entities = static_cast<int>(ctx.scene.registry.entities().size());
+    ls.colliders = static_cast<int>(ctx.scene.world.collision.boxes().size());
+    ls.statics = static_cast<int>(ctx.scene.world.view.statics.size());
+    log::info("sandbox: level '{}' ({}): {} entities, {} colliders, loaded in {:.1f} ms", name, ctx.scene.world.title, ls.entities,
               ls.colliders, ls.totalMs);
     return true;
 }
 
 void sculptTerrain(GameContext& ctx, glm::vec2 centre, float radius, float height) {
-    if (!ctx.terrain || !ctx.chunks || !ctx.chunks->active()) return;
+    if (!ctx.scene.world.terrain || !ctx.chunks || !ctx.chunks->active()) return;
     const auto t0 = std::chrono::steady_clock::now();
-    Heightfield& ground = *ctx.terrain;
+    Heightfield& ground = *ctx.scene.world.terrain;
     const Heightfield before = ground;
     applySculpt(ground, centre, radius, height);
 
@@ -464,26 +464,26 @@ void sculptTerrain(GameContext& ctx, glm::vec2 centre, float radius, float heigh
     };
     std::vector<Moved> solids;
     const float reach = radius + 2.0f;
-    ctx.registry.each<Transform>([&](Entity e, Transform& t) {
-        if (e == ctx.playerEntity || glm::length(glm::vec2(t.position.x, t.position.z) - centre) > reach) return;
+    ctx.scene.registry.each<Transform>([&](Entity e, Transform& t) {
+        if (e == ctx.scene.playerEntity || glm::length(glm::vec2(t.position.x, t.position.z) - centre) > reach) return;
         const float was = before.heightAt(t.position.x, t.position.z), now = ground.heightAt(t.position.x, t.position.z);
         if (std::abs(t.position.y - was) > 0.05f || std::abs(now - was) < 1e-5f) return; // not standing on it
         const float dy = now - was;
         t.position.y += dy;
-        if (Body* b = ctx.registry.get<Body>(e)) b->controller.position.y += dy;
-        if (Solid* s = ctx.registry.get<Solid>(e)) {
+        if (Body* b = ctx.scene.registry.get<Body>(e)) b->controller.position.y += dy;
+        if (Solid* s = ctx.scene.registry.get<Solid>(e)) {
             solids.push_back({s->box, dy});
             s->box = s->box.translated({0.0f, dy, 0.0f});
         }
     });
     if (!solids.empty()) { // the untagged boxes inside each moved solid (a prop's, a building's cubes)
-        const std::vector<AABB>& boxes = ctx.collision->boxes();
+        const std::vector<AABB>& boxes = ctx.scene.world.collision.boxes();
         for (std::size_t i = 0; i < boxes.size(); ++i) {
-            if (ctx.collision->tags()[i] != 0) continue; // editor blocks stay where they are
+            if (ctx.scene.world.collision.tags()[i] != 0) continue; // editor blocks stay where they are
             for (const Moved& m : solids) {
                 const glm::vec3 lo = m.box.min - 0.01f, hi = m.box.max + 0.01f;
                 if (glm::all(glm::greaterThanEqual(boxes[i].min, lo)) && glm::all(glm::lessThanEqual(boxes[i].max, hi))) {
-                    ctx.collision->moveBox(i, {0.0f, m.dy, 0.0f});
+                    ctx.scene.world.collision.moveBox(i, {0.0f, m.dy, 0.0f});
                     break;
                 }
             }
@@ -495,8 +495,8 @@ void sculptTerrain(GameContext& ctx, glm::vec2 centre, float radius, float heigh
     ChunkStreamer& chunks = *ctx.chunks;
     chunks.hooks.heights = fieldHeights(std::make_shared<const Heightfield>(ground));
     const float reach2 = radius + 2.0f * ground.cellSize;
-    const ChunkKey lo = chunkOf(centre.x - reach2, centre.y - reach2, ground.cellSize);
-    const ChunkKey hi = chunkOf(centre.x + reach2, centre.y + reach2, ground.cellSize);
+    const dangine::ChunkKey lo = dangine::chunkOf(centre.x - reach2, centre.y - reach2, ground.cellSize);
+    const dangine::ChunkKey hi = dangine::chunkOf(centre.x + reach2, centre.y + reach2, ground.cellSize);
     for (int cz = lo.cz; cz <= hi.cz; ++cz)
         for (int cx = lo.cx; cx <= hi.cx; ++cx) chunks.rebuild({cx, cz});
     static bool logged = false;

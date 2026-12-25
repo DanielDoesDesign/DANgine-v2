@@ -77,15 +77,15 @@ dangine::Heightfield legacyShape(const json& j, const BiomeMap& biomes) {
 // included). Returns the largest difference.
 float worstChunkError(const json& j, const BiomeMap& biomes) {
     const dangine::Heightfield whole = buildTerrainHeights(j, biomes);
-    const int chunks = (whole.cols - 2) / kChunkCells + 1;
+    const int chunks = (whole.cols - 2) / dangine::kChunkCells + 1;
     float worst = 0.0f;
     for (int cz = 0; cz < chunks; ++cz) {
         for (int cx = 0; cx < chunks; ++cx) {
-            const ChunkKey key{cx, cz};
+            const dangine::ChunkKey key{cx, cz};
             const dangine::Heightfield chunk = buildChunkHeights(j, biomes, key);
-            REQUIRE(chunk.cols == kChunkCells + 1);
-            REQUIRE(chunk.rows == kChunkCells + 1);
-            const dangine::HeightfieldCellRect rect = chunkCells(key);
+            REQUIRE(chunk.cols == dangine::kChunkCells + 1);
+            REQUIRE(chunk.rows == dangine::kChunkCells + 1);
+            const dangine::HeightfieldCellRect rect = dangine::chunkCells(key);
             CHECK(chunk.origin.x == static_cast<float>(rect.firstCol) * whole.cellSize);
             CHECK(chunk.origin.z == static_cast<float>(rect.firstRow) * whole.cellSize);
             for (int r = 0; r < chunk.rows && rect.firstRow + r < whole.rows; ++r)

@@ -23,7 +23,7 @@ namespace {
 
 // How many tiles a prop needs, square, centred on its origin (with a little air round it).
 int tileSpan(GameContext& ctx, std::string_view prefab, float tileSize) {
-    const ModelAsset* m = ctx.assets.model(*ctx.renderer, blockbenchModelPath(prefab));
+    const ModelAsset* m = ctx.assets.model(*ctx.scene.renderer, blockbenchModelPath(prefab));
     if (!m) return 1;
     const glm::vec3 lo = m->obj.boundsMin, hi = m->obj.boundsMax;
     const float half = std::max({-lo.x, hi.x, -lo.z, hi.z});
@@ -157,23 +157,23 @@ void finishGallery(GameContext& ctx, const json& level) {
         const Entity e = spawnPrefab(ctx, type, p, x.value("yaw", 180.0f)); // main hall: facing the lobby
         if (e == dangine::kNoEntity) continue;
         // Still life: no chasing, no biting, no doors to fall through, nothing to pocket.
-        ctx.registry.remove<Brain>(e);
-        ctx.registry.remove<Attacker>(e);
-        ctx.registry.remove<Portal>(e);
-        ctx.registry.remove<Pickup>(e);
-        ctx.registry.add<Exhibit>(e, {type});
+        ctx.scene.registry.remove<Brain>(e);
+        ctx.scene.registry.remove<Attacker>(e);
+        ctx.scene.registry.remove<Portal>(e);
+        ctx.scene.registry.remove<Pickup>(e);
+        ctx.scene.registry.add<Exhibit>(e, {type});
     }
     const json& g = level.at("gallery");
     std::set<std::string> leftOut = g.value("skip", std::set<std::string>{});
     if (g.contains("modelHall")) leftOut.merge(g["modelHall"].value("skip", std::set<std::string>{}));
     ctx.galleryLeftOut = static_cast<int>(leftOut.size());
-    ctx.spawns.erase("_door");
+    ctx.scene.world.spawns.erase("_door");
     for (const json& gate : level.value("_gates", json::array())) {
         spawnDungeonGate(ctx, gate["level"], gate["x"].get<float>(), gate["wallZ"].get<float>());
     }
     const json spawns = level.value("_spawns", json::object()); // a local: items() must not outlive it
     for (const auto& [name, sp] : spawns.items()) {
-        ctx.spawns[name] = {{sp["pos"][0].get<float>(), 0.0f, sp["pos"][1].get<float>()}, sp.value("yaw", 0.0f)};
+        ctx.scene.world.spawns[name] = {{sp["pos"][0].get<float>(), 0.0f, sp["pos"][1].get<float>()}, sp.value("yaw", 0.0f)};
     }
     lightingSystem(ctx); // light the exhibits that arrived after the level's lighting pass
 }
@@ -184,7 +184,7 @@ Entity exhibitInView(GameContext& ctx) {
     const glm::vec2 fwd = glm::normalize(glm::vec2(cam.forward().x, cam.forward().z));
     Entity best = dangine::kNoEntity;
     float bestAlong = 14.0f; // the nearest exhibit under the crosshair
-    ctx.registry.each<Exhibit, Transform>([&](Entity e, Exhibit&, Transform& t) {
+    ctx.scene.registry.each<Exhibit, Transform>([&](Entity e, Exhibit&, Transform& t) {
         const glm::vec2 to = glm::vec2(t.position.x, t.position.z) - eye;
         const float along = glm::dot(to, fwd);
         const float lateral = std::abs(to.x * fwd.y - to.y * fwd.x);
@@ -196,15 +196,15 @@ Entity exhibitInView(GameContext& ctx) {
 }
 
 std::string lookText(GameContext& ctx) {
-    const Entity e = ctx.registry.count<Exhibit>() ? exhibitInView(ctx) : dangine::kNoEntity;
+    const Entity e = ctx.scene.registry.count<Exhibit>() ? exhibitInView(ctx) : dangine::kNoEntity;
     const Entity focus = interactFocus(ctx);
-    const Interactable* it = focus ? ctx.registry.get<Interactable>(focus) : nullptr;
+    const Interactable* it = focus ? ctx.scene.registry.get<Interactable>(focus) : nullptr;
     if (!e) return it ? "E: " + it->prompt : "";
-    const std::string label = std::format("[{}]", ctx.registry.get<Exhibit>(e)->label);
+    const std::string label = std::format("[{}]", ctx.scene.registry.get<Exhibit>(e)->label);
     return focus == e && it ? std::format("{}  E: {}", label, it->prompt) : label; // the use prompt only if it is this one's
 }
 
 void gallerySystem(GameContext& ctx) {
-    if (ctx.registry.count<Exhibit>() == 0 || ctx.openShop) return;
+    if (ctx.scene.registry.count<Exhibit>() == 0 || ctx.openShop) return;
     if (exhibitInView(ctx)) ctx.hud->setPrompt(lookText(ctx));
 }

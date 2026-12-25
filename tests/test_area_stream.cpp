@@ -80,7 +80,7 @@ struct Sum {
 struct Sums {
     Sum floors, ceilings, walls;
 };
-Sums sumAreas(const GridMap& map, const AreaGraph& graph, const SurfaceTextures& textures) {
+Sums sumAreas(const GridMap& map, const AreaGraph& graph, const dangine::SurfaceTextures& textures) {
     Sums out;
     for (int a = -1; a < static_cast<int>(graph.areas.size()); ++a) {
         const std::vector<AreaPart> parts = buildAreaParts(map, {}, graph, textures, a);
@@ -101,8 +101,8 @@ void requireSame(const Sum& a, const Sum& b) {
     CHECK(a.positions == doctest::Approx(b.positions));
 }
 
-SurfaceTextures oneTexture() {
-    SurfaceTextures t;
+dangine::SurfaceTextures oneTexture() {
+    dangine::SurfaceTextures t;
     t.floors = {"f.png"};
     t.walls = {"w.png"};
     t.ceilings = {"c.png"};
@@ -137,7 +137,7 @@ TEST_CASE("area parts: every area plus the strays hold exactly the whole map's f
     const GridMapMeshes all = buildGridMapMeshes(map);
 
     for (const int squareSize : {1 << 20, 3}) { // one texture square, and squares cutting through areas
-        SurfaceTextures textures = oneTexture();
+        dangine::SurfaceTextures textures = oneTexture();
         textures.size = squareSize;
         const Sums sums = sumAreas(map, graph, textures);
         Sum wholeFloor, wholeCeiling, wholeWalls;

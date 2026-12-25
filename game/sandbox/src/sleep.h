@@ -10,7 +10,7 @@
 // Hysteresis: asleep beyond wakeRadius + margin, awake again inside wakeRadius; in between an
 // entity keeps its state, so nothing flickers at the edge.
 //
-// Dungeons (ctx.areas built): portal hops count as well as the radius. A sleeper more than
+// Dungeons (ctx.scene.world.areas built): portal hops count as well as the radius. A sleeper more than
 // wakeHops + 1 hops from the player's area (or in an area it cannot reach) sleeps; it wakes once
 // within wakeHops hops and within wakeRadius. Areas come from InArea (area_entities.h); where the
 // player or the sleeper is in no area, the radius alone decides. The area of anything fighting and
@@ -18,7 +18,7 @@
 // area awake and the pack beside the chaser joins in.
 //
 // Drawing: asleep entities are still drawn. The wake radius is meant to stay inside the view
-// distance (LevelView::viewDistance, 120 m by default); if it ever goes beyond, everything asleep
+// distance (dangine::LevelView::viewDistance, 120 m by default); if it ever goes beyond, everything asleep
 // is also past the fog and renderSystem may skip it too.
 #include "game_context.h"
 
@@ -27,7 +27,7 @@
 // Kept asleep until removed: a monster stopped at the edge of the loaded overworld chunks, waiting
 // for chunk `into` to load (chunk_entities.h chunkEdgeSystem adds and removes it).
 struct EdgeHold {
-    ChunkKey into;
+    dangine::ChunkKey into;
 };
 
 // Portal hops when areas do not apply (outdoors, or the player or the sleeper is in no area).

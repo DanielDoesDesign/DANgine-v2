@@ -4,13 +4,13 @@
 //
 // A chunk is built in two halves. On a worker (jobs.h prepare): its heights, with a one-cell apron
 // so normals match across seams, its terrain mesh and edges, and its collision tile. On the main
-// thread (commit, within ld_budget_ms): the mesh upload, a LevelView static tagged `chunked`, and
+// thread (commit, within ld_budget_ms): the mesh upload, a dangine::LevelView static tagged `chunked`, and
 // CollisionWorld::addTerrainTile. Unloading removes them again.
 //
 // Other modules plug in through ChunkHooks (shaped heights, lighting, entities, scatter, LOD).
 // The instant path (ChunkWorld::streaming false) loads every chunk at once, synchronously: the
 // editor, test runs and `ch_stream 0` use it.
-#include "chunk.h"
+#include <dangine/chunk.h>
 
 #include <dangine/heightfield.h>
 #include <dangine/jobs.h>
@@ -38,10 +38,10 @@ struct ChunkHooks {
     Color vertexColor;
     // After a chunk's commit (its terrain and collision are in) / before it is unloaded. Not called
     // when a level is cleared (everything goes then) or when a chunk is rebuilt.
-    std::function<void(ChunkKey)> onChunkLoaded, onChunkUnloaded;
+    std::function<void(dangine::ChunkKey)> onChunkLoaded, onChunkUnloaded;
     // Mesh detail for a chunk `distance` metres from the player when it is queued (LOD: lodStep,
     // skirtDepth); uvScale is the level's whatever this returns. Default: full detail.
-    std::function<dangine::HeightfieldChunkMeshOptions(ChunkKey, float distance)> meshOptions;
+    std::function<dangine::HeightfieldChunkMeshOptions(dangine::ChunkKey, float distance)> meshOptions;
 };
 
 // The noise settings in a level's "terrain" block (size, cellSize, seed, amplitude, wavelength, octaves).
@@ -53,9 +53,9 @@ dangine::HeightfieldCellRect intersect(const dangine::HeightfieldCellRect& a, co
 dangine::Heightfield heightfieldWindow(const dangine::Heightfield& hf, const dangine::HeightfieldCellRect& cells);
 
 // Metres from (x, z) to the nearest point of chunk `key` (0 inside it).
-float chunkDistance(ChunkKey key, glm::vec2 xz, float cellSize);
+float chunkDistance(dangine::ChunkKey key, glm::vec2 xz, float cellSize);
 // The chunks covering `world` (cells) that lie within `radius` metres of xz, nearest first.
-std::vector<ChunkKey> chunksInRange(glm::vec2 xz, float radius, const dangine::HeightfieldCellRect& world, float cellSize);
+std::vector<dangine::ChunkKey> chunksInRange(glm::vec2 xz, float radius, const dangine::HeightfieldCellRect& world, float cellSize);
 
 // What a chunk is built from, copied into its job.
 struct ChunkBuild {
@@ -73,7 +73,7 @@ struct ChunkCpu {
 };
 
 // Builds a chunk's CPU side (any thread). Deterministic: the same inputs give the same chunk.
-ChunkCpu buildChunk(ChunkKey key, const ChunkBuild& build);
+ChunkCpu buildChunk(dangine::ChunkKey key, const ChunkBuild& build);
 
 // A level's chunked terrain: what ChunkStreamer::begin needs.
 struct ChunkWorld {
@@ -107,7 +107,7 @@ public:
     // metres (0: the level's view distance); the radius adds a small margin. Does nothing on the instant path.
     void update(glm::vec3 focus, float dt, float loadDistance);
     // Builds a loaded or loading chunk again now (synchronously), e.g. after its heights changed.
-    void rebuild(ChunkKey key);
+    void rebuild(dangine::ChunkKey key);
 
     bool active() const { return ctx_ != nullptr; }
     bool streaming() const { return ctx_ && world_.streaming; }
@@ -123,7 +123,7 @@ public:
 
     // A chunk the streamer holds (loaded, loading or queued), for drawing them (chunk_view.h).
     struct ChunkInfo {
-        ChunkKey key;
+        dangine::ChunkKey key;
         enum class State { Queued, Loading, Loaded } state = State::Queued;
         int lodStep = 1; // its mesh's detail (1 full, then 2, 4, 8); queued or loading: the coming mesh's
         bool operator==(const ChunkInfo&) const = default;
@@ -141,16 +141,16 @@ private:
         std::shared_ptr<const dangine::Heightfield> tile;
         int tileId = 0;
     };
-    ChunkBuild buildFor(ChunkKey key, float distance) const;
-    void submit(ChunkKey key, float priority, float distance);
-    void loadNow(ChunkKey key, float distance);
-    void commit(ChunkKey key, ChunkCpu& cpu);
-    void dropGpu(ChunkKey key, Chunk& chunk); // its statics and collision tile
-    void unload(ChunkKey key);
+    ChunkBuild buildFor(dangine::ChunkKey key, float distance) const;
+    void submit(dangine::ChunkKey key, float priority, float distance);
+    void loadNow(dangine::ChunkKey key, float distance);
+    void commit(dangine::ChunkKey key, ChunkCpu& cpu);
+    void dropGpu(dangine::ChunkKey key, Chunk& chunk); // its statics and collision tile
+    void unload(dangine::ChunkKey key);
 
     GameContext* ctx_ = nullptr;
     ChunkWorld world_;
-    std::map<ChunkKey, Chunk> chunks_;
+    std::map<dangine::ChunkKey, Chunk> chunks_;
     glm::vec3 lastFocus_{0.0f};
     bool hasFocus_ = false;
     float radius_ = 0.0f;

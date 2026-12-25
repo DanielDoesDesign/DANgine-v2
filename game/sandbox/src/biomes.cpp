@@ -87,22 +87,22 @@ int dangerAt(const GameContext& ctx, const glm::vec3& position) {
 
 void levelMonsters(GameContext& ctx) {
     std::vector<Entity> fresh;
-    ctx.registry.each<Brain, Transform>([&](Entity e, Brain&, Transform&) {
-        if (!ctx.registry.has<Level>(e)) fresh.push_back(e);
+    ctx.scene.registry.each<Brain, Transform>([&](Entity e, Brain&, Transform&) {
+        if (!ctx.scene.registry.has<Level>(e)) fresh.push_back(e);
     });
     for (Entity e : fresh) {
-        const int level = std::max(1, dangerAt(ctx, ctx.registry.get<Transform>(e)->position));
-        ctx.registry.add<Level>(e, {level});
+        const int level = std::max(1, dangerAt(ctx, ctx.scene.registry.get<Transform>(e)->position));
+        ctx.scene.registry.add<Level>(e, {level});
         const float up = static_cast<float>(level - 1);
-        if (Health* h = ctx.registry.get<Health>(e)) {
+        if (Health* h = ctx.scene.registry.get<Health>(e)) {
             h->max *= 1.0f + kHpPerLevel * up;
             h->hp = h->max;
         }
-        if (Attacker* a = ctx.registry.get<Attacker>(e)) a->damage *= 1.0f + kDamagePerLevel * up;
-        if (Body* b = ctx.registry.get<Body>(e)) b->settings.walkSpeed *= 1.0f + kSpeedPerLevel * up;
-        if (Brain* br = ctx.registry.get<Brain>(e)) br->sightRange += up;
-        if (Loot* l = ctx.registry.get<Loot>(e)) l->count = std::max(l->count, 1 + level / 2); // richer pickings, but not a fortune
-        if (Bounty* b = ctx.registry.get<Bounty>(e)) b->xp = b->xp * (level + 1) / 2; // x1, x1.5, x2, ...
+        if (Attacker* a = ctx.scene.registry.get<Attacker>(e)) a->damage *= 1.0f + kDamagePerLevel * up;
+        if (Body* b = ctx.scene.registry.get<Body>(e)) b->settings.walkSpeed *= 1.0f + kSpeedPerLevel * up;
+        if (Brain* br = ctx.scene.registry.get<Brain>(e)) br->sightRange += up;
+        if (Loot* l = ctx.scene.registry.get<Loot>(e)) l->count = std::max(l->count, 1 + level / 2); // richer pickings, but not a fortune
+        if (Bounty* b = ctx.scene.registry.get<Bounty>(e)) b->xp = b->xp * (level + 1) / 2; // x1, x1.5, x2, ...
     }
 }
 
@@ -136,8 +136,8 @@ void regionSystem(GameContext& ctx, float dt) {
         end += w[i] * ctx.biomes.biomes[i].fogEnd;
     }
     const float k = 1.0f - std::exp(-dt * 1.5f); // a couple of seconds to settle
-    ctx.view.fog.color = glm::mix(ctx.view.fog.color, fog, k);
-    ctx.view.fog.end = glm::mix(ctx.view.fog.end, end, k);
-    ctx.view.clearColor = ctx.view.fog.color;
-    if (ctx.view.sky) ctx.view.sky->horizon = ctx.view.fog.color * 1.1f;
+    ctx.scene.world.view.fog.color = glm::mix(ctx.scene.world.view.fog.color, fog, k);
+    ctx.scene.world.view.fog.end = glm::mix(ctx.scene.world.view.fog.end, end, k);
+    ctx.scene.world.view.clearColor = ctx.scene.world.view.fog.color;
+    if (ctx.scene.world.view.sky) ctx.scene.world.view.sky->horizon = ctx.scene.world.view.fog.color * 1.1f;
 }

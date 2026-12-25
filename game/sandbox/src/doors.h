@@ -16,7 +16,7 @@ struct Door {
     float amount = 0.0f; // 0 shut .. 1 open
     float speed = 1.6f;  // open amount per second
     float swing = 90.0f; // degrees at fully open (negative swings the other way)
-    std::string flag;    // locked until ctx.flags has it ("requires" is a C++20 keyword)
+    std::string flag;    // locked until ctx.scene.flags has it ("requires" is a C++20 keyword)
     std::string message; // said when it is locked; empty: a stock line
     bool hold = false;   // code keeps it shut (and closes it if open)
     // Runtime: the shut pose (taken from the Transform while shut) and the collider.

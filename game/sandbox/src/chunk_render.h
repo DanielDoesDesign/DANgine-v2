@@ -4,7 +4,7 @@
 // with skirts hiding the cracks where chunks of different detail meet, and hysteresis so a chunk on
 // a ring boundary does not flip back and forth as the eye moves along it.
 // The streamer asks chunkMeshOptions for each chunk it builds (levels.cpp sets the hook).
-#include "chunk.h"
+#include <dangine/chunk.h>
 
 #include <dangine/heightfield.h>
 
@@ -24,7 +24,7 @@ struct ChunkLodRings {
 };
 
 // Distance in chunks from the eye (x, z; height ignored) to the centre of `key`.
-float chunkRingDistance(ChunkKey key, glm::vec3 eye, float cellSize);
+float chunkRingDistance(dangine::ChunkKey key, glm::vec3 eye, float cellSize);
 
 // The lodStep for a chunk `ringDistance` chunks away. `current` is the step its mesh has now (0: no
 // mesh yet): it is kept while the distance is within the margin of the boundary between it and the
@@ -33,13 +33,13 @@ int chunkLodStep(float ringDistance, int current = 0, const ChunkLodRings& rings
 
 // The streamer's meshOptions hook: lodStep by ring distance (hysteresis against `current`, as in
 // chunkLodStep) and a skirt deep enough to cover the crack to a neighbour one step coarser. uvScale
-// keeps its default; the caller sets the level's (TerrainLook::uvScale).
-dangine::HeightfieldChunkMeshOptions chunkMeshOptions(ChunkKey key, glm::vec3 eye, float cellSize, int current = 0);
+// keeps its default; the caller sets the level's (dangine::TerrainLook::uvScale).
+dangine::HeightfieldChunkMeshOptions chunkMeshOptions(dangine::ChunkKey key, glm::vec3 eye, float cellSize, int current = 0);
 
 // The far ring: chunks more than `loadRadius` and at most `farRadius` rings (Chebyshev) from
 // `centre`, nearest ring first. Beyond the load ring they are drawn only, as cheap step-8 meshes:
 // no collision, walk grid or entities.
-std::vector<ChunkKey> farRingChunks(ChunkKey centre, int loadRadius, int farRadius);
+std::vector<dangine::ChunkKey> farRingChunks(dangine::ChunkKey centre, int loadRadius, int farRadius);
 
 // The sb_terrain_chunks watch.
 void registerChunkRender(GameContext& ctx);

@@ -50,7 +50,7 @@ bool same(const std::vector<ScatterItem>& a, const std::vector<ScatterItem>& b) 
 
 TEST_CASE("scatter: a chunk rebuilds identically in any load order, and the level is the union of its chunks") {
     const Level l;
-    std::map<ChunkKey, std::vector<ScatterItem>> forward, backward;
+    std::map<dangine::ChunkKey, std::vector<ScatterItem>> forward, backward;
     for (int cz = 0; cz < 4; ++cz)
         for (int cx = 0; cx < 4; ++cx) forward[{cx, cz}] = scatterChunk(l.rules, l.biomes, {cx, cz}, l.ground);
     for (int cz = 3; cz >= 0; --cz)

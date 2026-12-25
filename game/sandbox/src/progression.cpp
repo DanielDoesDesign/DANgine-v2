@@ -25,23 +25,23 @@ float levelProgress(const Experience& e) {
 }
 
 float playerDamageScale(const GameContext& ctx) {
-    const Experience* e = ctx.registry.get<Experience>(ctx.playerEntity);
+    const Experience* e = ctx.scene.registry.get<Experience>(ctx.scene.playerEntity);
     return 1.0f + kDamagePerLevel * static_cast<float>((e ? e->level : 1) - 1);
 }
 
 void giveXp(GameContext& ctx, int amount, std::string_view reason) {
-    Experience* e = ctx.registry.get<Experience>(ctx.playerEntity);
+    Experience* e = ctx.scene.registry.get<Experience>(ctx.scene.playerEntity);
     if (!e || amount <= 0) return;
     e->xp += amount;
     ctx.hud->message(std::format("+{} XP ({})", amount, reason));
     while (e->level < kMaxPlayerLevel && e->xp >= xpForLevel(e->level + 1)) {
         ++e->level;
-        if (Health* h = ctx.registry.get<Health>(ctx.playerEntity)) {
+        if (Health* h = ctx.scene.registry.get<Health>(ctx.scene.playerEntity)) {
             h->max += kHpPerLevel;
             h->hp = h->max; // a level-up is a second wind
         }
         ctx.hud->banner(std::format("LEVEL {}", e->level),
-                        std::format("Max HP {:.0f}   Damage +{:.0f}%", ctx.registry.get<Health>(ctx.playerEntity)->max,
+                        std::format("Max HP {:.0f}   Damage +{:.0f}%", ctx.scene.registry.get<Health>(ctx.scene.playerEntity)->max,
                                     (playerDamageScale(ctx) - 1.0f) * 100.0f));
         ctx.hud->message(std::format("You reach level {}!", e->level));
     }

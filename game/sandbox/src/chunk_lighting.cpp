@@ -20,7 +20,7 @@ float distanceToRect(glm::vec2 p, glm::vec2 lo, glm::vec2 hi) { return glm::leng
 
 } // namespace
 
-glm::vec4 terrainVertexColor(const TerrainLook& look, const BiomeMap& biomes, const GridLighting& lighting, const GridMap& walk,
+glm::vec4 terrainVertexColor(const dangine::TerrainLook& look, const BiomeMap& biomes, const GridLighting& lighting, const GridMap& walk,
                              const glm::vec3& p, const glm::vec3& n) {
     glm::vec3 turf = look.grassTint;
     if (!biomes.empty()) { // each region's turf, blended across borders
@@ -36,15 +36,15 @@ glm::vec4 terrainVertexColor(const TerrainLook& look, const BiomeMap& biomes, co
     return glm::vec4(sampleGridLight(walk, lighting, p, n) * tint, 1.0f);
 }
 
-ChunkColorInputs chunkColorInputs(const TerrainLook& look, const BiomeMap& biomes, const GridLighting& lighting, const GridMap& walk,
-                                  ChunkKey key, float cellSize) {
+ChunkColorInputs chunkColorInputs(const dangine::TerrainLook& look, const BiomeMap& biomes, const GridLighting& lighting, const GridMap& walk,
+                                  dangine::ChunkKey key, float cellSize) {
     ChunkColorInputs in{look, biomes, {}, {}};
     in.lighting.ambient = lighting.ambient;
     in.lighting.subdivisions = lighting.subdivisions;
     in.lighting.sunDirection = lighting.sunDirection;
     in.lighting.sunColor = lighting.sunColor;
     // A vertex's light probe sits 5 cm off the surface, so allow a little past the chunk's square.
-    const float s = chunkSize(cellSize), pad = 0.5f;
+    const float s = dangine::chunkSize(cellSize), pad = 0.5f;
     const glm::vec2 lo = glm::vec2(static_cast<float>(key.cx), static_cast<float>(key.cz)) * s - pad, hi = lo + s + 2.0f * pad;
     float reach = 0.0f;
     for (const PointLight& l : lighting.lights) { // same order as the level's list, so sums match it exactly

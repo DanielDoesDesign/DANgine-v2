@@ -61,47 +61,47 @@ const char* brainStateName(Brain::State s) {
 }
 
 void lightingSystem(GameContext& ctx) {
-    auto& reg = ctx.registry;
-    const glm::vec3 sunDirection = ctx.lighting.sunDirection, sunColor = ctx.lighting.sunColor; // set by the level
-    ctx.lighting = {};
-    ctx.lighting.ambient = ctx.map->ambient;
-    ctx.lighting.sunDirection = sunDirection;
-    ctx.lighting.sunColor = sunColor;
+    auto& reg = ctx.scene.registry;
+    const glm::vec3 sunDirection = ctx.scene.world.lighting.sunDirection, sunColor = ctx.scene.world.lighting.sunColor; // set by the level
+    ctx.scene.world.lighting = {};
+    ctx.scene.world.lighting.ambient = ctx.scene.world.map.ambient;
+    ctx.scene.world.lighting.sunDirection = sunDirection;
+    ctx.scene.world.lighting.sunColor = sunColor;
     reg.each<LightSource, Transform>([&](Entity, LightSource& l, Transform& t) {
-        ctx.lighting.lights.push_back({t.position + glm::vec3(0.0f, l.height, 0.0f), l.color, l.radius});
+        ctx.scene.world.lighting.lights.push_back({t.position + glm::vec3(0.0f, l.height, 0.0f), l.color, l.radius});
     });
     // Static sprites: one light sample each.
     reg.each<SpriteVisual, Transform>([&](Entity e, SpriteVisual& s, Transform& t) {
         if (reg.has<Body>(e)) return;
         const glm::vec3 light = s.fullbright ? glm::vec3(1.0f)
-                                             : dangine::sampleGridLight(*ctx.map, ctx.lighting,
+                                             : dangine::sampleGridLight(ctx.scene.world.map, ctx.scene.world.lighting,
                                                                         t.position + glm::vec3(0, 0.5f, 0));
         reg.add<LitTint>(e, {light});
     });
     // Static models: bake a lit copy per instance.
     reg.each<ModelVisual, Transform>([&](Entity e, ModelVisual& m, Transform& t) {
         if (reg.has<Body>(e) || !m.model) return;
-        for (dangine::MeshHandle h : m.baked) ctx.renderer->destroyMesh(h);
+        for (dangine::MeshHandle h : m.baked) ctx.scene.renderer->destroyMesh(h);
         m.baked.clear();
         for (const dangine::ModelPart& part : m.model->obj.parts) {
             dangine::MeshData mesh = part.mesh;
-            dangine::bakeGridLighting(mesh, *ctx.map, ctx.lighting, modelMatrix(t));
-            m.baked.push_back(ctx.renderer->createMesh(mesh));
+            dangine::bakeGridLighting(mesh, ctx.scene.world.map, ctx.scene.world.lighting, modelMatrix(t));
+            m.baked.push_back(ctx.scene.renderer->createMesh(mesh));
         }
     });
 }
 
 void playerSyncSystem(GameContext& ctx) {
-    if (Transform* t = ctx.registry.get<Transform>(ctx.playerEntity)) {
+    if (Transform* t = ctx.scene.registry.get<Transform>(ctx.scene.playerEntity)) {
         t->position = ctx.player->body().position;
         t->yawDeg = glm::degrees(ctx.player->camera().yaw);
     }
 }
 
 void pickupSystem(GameContext& ctx) {
-    auto& reg = ctx.registry;
-    Inventory* inv = reg.get<Inventory>(ctx.playerEntity);
-    const Transform* pt = reg.get<Transform>(ctx.playerEntity);
+    auto& reg = ctx.scene.registry;
+    Inventory* inv = reg.get<Inventory>(ctx.scene.playerEntity);
+    const Transform* pt = reg.get<Transform>(ctx.scene.playerEntity);
     if (!inv || !pt) return;
     int gemsLeft = 0;
     reg.each<Pickup>([&](Entity, Pickup& p) { gemsLeft += p.item == "gem" ? p.count : 0; });
@@ -121,7 +121,7 @@ void pickupSystem(GameContext& ctx) {
 }
 
 void brainSystem(GameContext& ctx, float dt) {
-    auto& reg = ctx.registry;
+    auto& reg = ctx.scene.registry;
     if (ctx.cheats.freezeAI()) { // frozen: stand still, never attack
         reg.each<Brain, Body>([](Entity, Brain& brain, Body& body) {
             brain.state = Brain::State::Wander;
@@ -129,7 +129,7 @@ void brainSystem(GameContext& ctx, float dt) {
         });
         return;
     }
-    const Transform* target = reg.get<Transform>(ctx.playerEntity);
+    const Transform* target = reg.get<Transform>(ctx.scene.playerEntity);
     reg.each<Brain, Body, Transform>([&](Entity e, Brain& brain, Body& body, Transform& t) {
         if (reg.has<Asleep>(e)) return; // far away: it does not think (sleep.h)
         const glm::vec3 pos = body.controller.position;
@@ -142,7 +142,7 @@ void brainSystem(GameContext& ctx, float dt) {
         const bool leashed = horizontal(pos, brain.home) > brain.leash * 1.6f; // too far from home: go back
         const glm::vec3 eye = pos + glm::vec3(0, 0.4f, 0), seen = target ? target->position + glm::vec3(0, 1.0f, 0) : eye;
         const bool sees = target && !ctx.player->noclip() && !leashed && dist < brain.sightRange &&
-                          dangine::gridLineOfSight(*ctx.map, eye, seen) && !blocksSight(*ctx.collision, eye, seen);
+                          dangine::gridLineOfSight(ctx.scene.world.map, eye, seen) && !blocksSight(ctx.scene.world.collision, eye, seen);
         const Attacker* attacker = reg.get<Attacker>(e);
         const float reach = attacker ? attacker->range * 0.85f : brain.attackRange;
 
@@ -160,12 +160,12 @@ void brainSystem(GameContext& ctx, float dt) {
             brain.thinkTimer -= dt;
             if (brain.path.empty() && brain.thinkTimer <= 0.0f) {
                 // Pick a random open tile within 3 tiles (of home, once it has strayed) and walk there.
-                const glm::ivec2 from = dangine::gridTileAt(*ctx.map, pos);
+                const glm::ivec2 from = dangine::gridTileAt(ctx.scene.world.map, pos);
                 const bool strayed = horizontal(pos, brain.home) > brain.leash * 0.5f;
-                const glm::ivec2 to = (strayed ? dangine::gridTileAt(*ctx.map, brain.home) : from) + glm::ivec2(static_cast<int>(nextRandom(brain.rng) % 7) - 3,
+                const glm::ivec2 to = (strayed ? dangine::gridTileAt(ctx.scene.world.map, brain.home) : from) + glm::ivec2(static_cast<int>(nextRandom(brain.rng) % 7) - 3,
                                                         static_cast<int>(nextRandom(brain.rng) % 7) - 3);
-                for (glm::ivec2 tile : dangine::findGridPath(*ctx.map, from, to)) {
-                    brain.path.push_back(dangine::gridTileCenter(*ctx.map, tile));
+                for (glm::ivec2 tile : dangine::findGridPath(ctx.scene.world.map, from, to)) {
+                    brain.path.push_back(dangine::gridTileCenter(ctx.scene.world.map, tile));
                 }
                 brain.waypoint = brain.path.size() > 1 ? 1 : 0;
                 brain.thinkTimer = 1.5f + static_cast<float>(nextRandom(brain.rng) % 100) / 40.0f;
@@ -197,10 +197,10 @@ void brainSystem(GameContext& ctx, float dt) {
 }
 
 void bodySystem(GameContext& ctx, float dt) {
-    const Transform* player = ctx.registry.get<Transform>(ctx.playerEntity);
-    ctx.registry.each<Body, Transform>([&](Entity e, Body& body, Transform& t) {
-        if (ctx.registry.has<Asleep>(e)) return; // far away: it holds still (sleep.h)
-        body.controller.update(*ctx.collision, body.input, dt, body.settings);
+    const Transform* player = ctx.scene.registry.get<Transform>(ctx.scene.playerEntity);
+    ctx.scene.registry.each<Body, Transform>([&](Entity e, Body& body, Transform& t) {
+        if (ctx.scene.registry.has<Asleep>(e)) return; // far away: it holds still (sleep.h)
+        body.controller.update(ctx.scene.world.collision, body.input, dt, body.settings);
         // Bodies are not in the static world, so keep them out of the player's space by hand.
         if (player && !ctx.player->noclip()) {
             const glm::vec3 d = body.controller.position - player->position;
@@ -209,11 +209,11 @@ void bodySystem(GameContext& ctx, float dt) {
             if (dist < minDist && std::abs(d.y) < 1.5f) {
                 const glm::vec2 dir = dist > 1e-4f ? glm::vec2(d.x, d.z) / dist : glm::vec2(1.0f, 0.0f);
                 const glm::vec3 push(dir.x * (minDist - dist), 0.0f, dir.y * (minDist - dist));
-                body.controller.position += ctx.collision->move(body.controller.bounds(body.settings), push).moved;
+                body.controller.position += ctx.scene.world.collision.move(body.controller.bounds(body.settings), push).moved;
             }
         }
         t.position = body.controller.position;
-        if (const Squash* sq = ctx.registry.get<Squash>(e)) {
+        if (const Squash* sq = ctx.scene.registry.get<Squash>(e)) {
             const float stretch = std::clamp(1.0f + body.controller.velocity.y * sq->amount, 0.75f, 1.3f);
             t.scale = {1.0f / std::sqrt(stretch), stretch, 1.0f / std::sqrt(stretch)};
         }
@@ -221,9 +221,9 @@ void bodySystem(GameContext& ctx, float dt) {
 }
 
 void combatSystem(GameContext& ctx, float dt) {
-    auto& reg = ctx.registry;
-    Health* playerHp = reg.get<Health>(ctx.playerEntity);
-    const Transform* pt = reg.get<Transform>(ctx.playerEntity);
+    auto& reg = ctx.scene.registry;
+    Health* playerHp = reg.get<Health>(ctx.scene.playerEntity);
+    const Transform* pt = reg.get<Transform>(ctx.scene.playerEntity);
     reg.each<Health>([&](Entity, Health& h) { h.hurtFlash = std::max(0.0f, h.hurtFlash - dt); });
 
     reg.each<Attacker, Transform>([&](Entity e, Attacker& a, Transform& t) {
@@ -241,15 +241,15 @@ void combatSystem(GameContext& ctx, float dt) {
     // Deaths: monsters drop loot and vanish; the player wakes at the entrance.
     reg.each<Health, Transform>([&](Entity e, Health& h, Transform& t) {
         if (h.hp > 0.0f) return;
-        if (e == ctx.playerEntity) {
+        if (e == ctx.scene.playerEntity) {
             ctx.hud->message("You collapse... and wake at the entrance.");
-            ctx.player->spawn(*ctx.map, *ctx.collision);
+            ctx.player->spawn(ctx.scene.world.map, ctx.scene.world.collision);
             h.hp = h.max;
             return;
         }
         if (const Bounty* b = reg.get<Bounty>(e)) giveXp(ctx, b->xp, reg.get<Name>(e)->kind);
         if (const Boss* boss = reg.get<Boss>(e)) {
-            ctx.flags.insert(boss->flag);
+            ctx.scene.flags.insert(boss->flag);
             ctx.hud->banner(boss->title, "Vanquished");
         }
         if (const Loot* loot = reg.get<Loot>(e)) {
@@ -260,7 +260,7 @@ void combatSystem(GameContext& ctx, float dt) {
             const Entity drop = spawnPrefab(ctx, prefab, at);
             if (drop != dangine::kNoEntity) {
                 if (Pickup* p = reg.get<Pickup>(drop)) p->count = count;
-                reg.add<LitTint>(drop, {dangine::sampleGridLight(*ctx.map, ctx.lighting, at + glm::vec3(0, 0.5f, 0))});
+                reg.add<LitTint>(drop, {dangine::sampleGridLight(ctx.scene.world.map, ctx.scene.world.lighting, at + glm::vec3(0, 0.5f, 0))});
             }
             return;
         }
@@ -269,21 +269,21 @@ void combatSystem(GameContext& ctx, float dt) {
 }
 
 void portalSystem(GameContext& ctx, float dt) {
-    const Transform* pt = ctx.registry.get<Transform>(ctx.playerEntity);
-    if (!pt || ctx.travel || ctx.player->noclip()) return;
+    const Transform* pt = ctx.scene.registry.get<Transform>(ctx.scene.playerEntity);
+    if (!pt || ctx.scene.travel || ctx.player->noclip()) return;
     const glm::vec3 feet = pt->position + glm::vec3(0.0f, 0.1f, 0.0f);
-    ctx.registry.each<Sealed>([&](Entity, Sealed& s) { s.cooldown = std::max(0.0f, s.cooldown - dt); });
-    ctx.registry.each<Portal>([&](Entity e, Portal& p) {
-        if (ctx.travel) return;
+    ctx.scene.registry.each<Sealed>([&](Entity, Sealed& s) { s.cooldown = std::max(0.0f, s.cooldown - dt); });
+    ctx.scene.registry.each<Portal>([&](Entity e, Portal& p) {
+        if (ctx.scene.travel) return;
         const auto& b = p.trigger;
         if (feet.x > b.min.x && feet.x < b.max.x && feet.y > b.min.y && feet.y < b.max.y && feet.z > b.min.z &&
             feet.z < b.max.z) {
-            if (Sealed* seal = ctx.registry.get<Sealed>(e); seal && !ctx.flags.contains(seal->flag)) {
+            if (Sealed* seal = ctx.scene.registry.get<Sealed>(e); seal && !ctx.scene.flags.contains(seal->flag)) {
                 if (seal->cooldown <= 0.0f) ctx.hud->message(seal->message);
                 seal->cooldown = 4.0f;
                 return;
             }
-            ctx.travel = Travel{p.level, p.spawn, p.message};
+            ctx.scene.travel = dangine::Travel{p.level, p.spawn, p.message};
         }
     });
 }
@@ -298,7 +298,7 @@ void renderSystem(GameContext& ctx, dangine::Renderer& r, double time, const Are
     { // The lights the haze glows around: the nearest few to the eye.
         const glm::vec3 eye = ctx.player->camera().position;
         std::vector<std::pair<float, dangine::ScatterLight>> near;
-        ctx.registry.each<LightSource, Transform>([&](dangine::Entity, LightSource& l, Transform& t) {
+        ctx.scene.registry.each<LightSource, Transform>([&](dangine::Entity, LightSource& l, Transform& t) {
             const glm::vec3 p = t.position + glm::vec3(0.0f, l.height, 0.0f);
             const float d = glm::length(p - eye);
             if (d < 40.0f) near.push_back({d, {p, l.radius * 0.45f, l.color}});
@@ -311,13 +311,13 @@ void renderSystem(GameContext& ctx, dangine::Renderer& r, double time, const Are
         }
         r.setScatterLights(lights);
     }
-    auto& reg = ctx.registry;
+    auto& reg = ctx.scene.registry;
     const auto hurt = [&](Entity e, glm::vec3 c) {
         if (const Tint* tint = reg.get<Tint>(e)) c *= tint->color;
         const Health* h = reg.get<Health>(e);
         return (h && h->hurtFlash > 0.0f) ? glm::vec3(1.6f, 0.4f, 0.4f) : c;
     };
-    const auto mark = [&](Entity e, glm::vec3 c) { return markTint(c, e == ctx.selectedEntity, e == ctx.highlight, time); };
+    const auto mark = [&](Entity e, glm::vec3 c) { return markTint(c, e == ctx.scene.selectedEntity, e == ctx.scene.highlight, time); };
     const auto culled = [&](Entity e) { // in an area the camera cannot see (area_cull.h)
         const InArea* in = cull ? reg.get<InArea>(e) : nullptr;
         return in && !cull->shows(in->area);
@@ -349,7 +349,7 @@ void renderSystem(GameContext& ctx, dangine::Renderer& r, double time, const Are
         }
         // Moving model: light sampled where it stands now.
         const glm::vec3 light =
-            dangine::sampleGridLight(*ctx.map, ctx.lighting, t.position + glm::vec3(0, 0.5f, 0));
+            dangine::sampleGridLight(ctx.scene.world.map, ctx.scene.world.lighting, t.position + glm::vec3(0, 0.5f, 0));
         const glm::vec4 tint(mark(e, hurt(e, light) * m.tint), 1.0f);
         for (std::size_t i = 0; i < m.model->meshes.size(); ++i) {
             r.drawMesh(m.model->meshes[i], m.model->textures[i], mm, tint);
@@ -357,7 +357,7 @@ void renderSystem(GameContext& ctx, dangine::Renderer& r, double time, const Are
     });    // Rigs (rigs.h): posed by their Animator, lit like moving models.
     reg.each<RigVisual, Transform>([&](Entity e, RigVisual& v, Transform& t) {
         if (!v.rig || culled(e)) return;
-        const glm::vec3 light = dangine::sampleGridLight(*ctx.map, ctx.lighting, t.position + glm::vec3(0, 0.5f, 0));
+        const glm::vec3 light = dangine::sampleGridLight(ctx.scene.world.map, ctx.scene.world.lighting, t.position + glm::vec3(0, 0.5f, 0));
         drawRig(r, *v.rig, reg.get<Animator>(e), modelMatrix(t), glm::vec4(mark(e, hurt(e, light) * v.tint), 1.0f));
     });
 }

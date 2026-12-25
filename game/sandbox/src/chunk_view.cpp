@@ -50,7 +50,7 @@ std::vector<ChunkLine> chunkLines(const dangine::Heightfield& hf, const std::vec
     std::vector<ChunkLine> out;
     const float cs = hf.cellSize;
     for (const ChunkStreamer::ChunkInfo& chunk : chunks) {
-        const dangine::HeightfieldCellRect cells = intersect(chunkCells(chunk.key), world);
+        const dangine::HeightfieldCellRect cells = intersect(dangine::chunkCells(chunk.key), world);
         if (cells.cols <= 0 || cells.rows <= 0) continue;
         const float x0 = hf.origin.x + static_cast<float>(cells.firstCol) * cs + inset;
         const float z0 = hf.origin.z + static_cast<float>(cells.firstRow) * cs + inset;
@@ -75,10 +75,10 @@ std::vector<ChunkLine> chunkLines(const dangine::Heightfield& hf, const std::vec
 
 void drawChunkView(const GameContext& ctx, dangine::Renderer& r, const ChunkStreamer& streamer) {
     const dangine::CVar* on = dangine::cvars().find("r_show_chunks");
-    if (!on || !on->asBool() || !streamer.active() || !ctx.terrain) return;
+    if (!on || !on->asBool() || !streamer.active() || !ctx.scene.world.terrain) return;
     ChunkMeshes& m = meshes();
     std::vector<ChunkStreamer::ChunkInfo> chunks = streamer.chunkInfo();
-    const dangine::Heightfield* ground = &*ctx.terrain;
+    const dangine::Heightfield* ground = &*ctx.scene.world.terrain;
     if (chunks != m.chunks || ground != m.ground || &r != m.renderer || ++m.age >= kRefreshFrames) {
         if (m.renderer == &r) {
             for (const auto& [colour, mesh] : m.meshes) r.destroyMesh(mesh);

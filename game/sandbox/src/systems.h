@@ -28,7 +28,7 @@ void combatSystem(GameContext& ctx, float dt);
 // Sealed portals refuse until their flag is set.
 void portalSystem(GameContext& ctx, float dt);
 
-// Sprites and models. The editor's marks (ctx.highlight, ctx.selectedEntity) tint their entity.
+// Sprites and models. The editor's marks (ctx.scene.highlight, ctx.scene.selectedEntity) tint their entity.
 // With `cull` (area_cull.h), entities whose InArea it does not show are skipped.
 void renderSystem(GameContext& ctx, dangine::Renderer& r, double time, const AreaCull* cull = nullptr);
 

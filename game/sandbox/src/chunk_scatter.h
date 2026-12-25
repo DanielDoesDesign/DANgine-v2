@@ -5,7 +5,7 @@
 // union over its chunks. Scatter keeps off building plots, tracks and placed entities, and off cliffs
 // and peaks.
 #include "biomes.h"
-#include "chunk.h"
+#include <dangine/chunk.h>
 
 #include <dangine/dangine.h>
 
@@ -34,13 +34,13 @@ struct ScatterEntry {
     glm::vec2 lo{0.0f}, hi{0.0f}; // the area sampled: a biome's or "near"'s square, inside the map's margin
     int biome = -1;               // only inside this region (-1: anywhere)
     int validSpots = 0;           // lattice spots in the area the layout allows: what `count` is spread over
-    std::map<ChunkKey, int> chunkSpots; // ...and how many of them each chunk holds (chunks with none left out)
+    std::map<dangine::ChunkKey, int> chunkSpots; // ...and how many of them each chunk holds (chunks with none left out)
 };
 
 // What every chunk's scatter reads, built once per level.
 struct ScatterRules {
     std::uint32_t seed = 1;
-    float cellSize = 2.0f; // heightfield cell; a chunk is kChunkCells of them
+    float cellSize = 2.0f; // heightfield cell; a chunk is dangine::kChunkCells of them
     float size = 0.0f;     // the map's side in metres (chunks from (0, 0) cover it)
     float snowLine = 1e9f;
     float maxSpacing = 0.0f; // the widest entry spacing: how far a neighbour's items reach into a chunk
@@ -64,7 +64,7 @@ ScatterRules scatterRules(const nlohmann::json& level, const BiomeMap& biomes, c
 // Chunk `key`'s scatter. Chunks near it scatter first (it keeps its spacing from their items), so `ground`
 // holds the shaped terrain over the chunks within three of it, plus a metre past the far (+x, +z) edges for
 // the slope test; the whole level's heightfield will do. Pure: safe on a worker thread.
-std::vector<ScatterItem> scatterChunk(const ScatterRules& rules, const BiomeMap& biomes, ChunkKey key, const dangine::Heightfield& ground);
+std::vector<ScatterItem> scatterChunk(const ScatterRules& rules, const BiomeMap& biomes, dangine::ChunkKey key, const dangine::Heightfield& ground);
 // Every chunk's scatter over the map (the instant path): the same items as scatterChunk per chunk, in
 // chunk order (z, then x).
 std::vector<ScatterItem> scatterLevel(const ScatterRules& rules, const BiomeMap& biomes, const dangine::Heightfield& ground);

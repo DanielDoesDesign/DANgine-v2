@@ -38,7 +38,7 @@ std::vector<AreaLine> areaLines(const dangine::AreaGraph& graph, const dangine::
 // `note`, when given, adds to each area's line (the streaming state, area_stream.h).
 std::string areasText(const dangine::AreaGraph& graph, int id = -1, const std::function<std::string(int)>& note = {});
 
-// The level's areas: ctx.areas once the level load fills it, else built here from the grid (once
+// The level's areas: ctx.scene.world.areas once the level load fills it, else built here from the grid (once
 // per load). Empty outdoors.
 const dangine::AreaGraph& levelAreas(GameContext& ctx);
 // The area at a world point of the level (-1: none).

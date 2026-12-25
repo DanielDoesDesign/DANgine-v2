@@ -27,16 +27,16 @@ bool sleepsAfter(bool asleep, float dist, int hops, float wakeRadius, float marg
 }
 
 void sleepSystem(GameContext& ctx, float wakeRadius, float margin, int wakeHops) {
-    auto& reg = ctx.registry;
-    const Transform* pt = reg.get<Transform>(ctx.playerEntity);
+    auto& reg = ctx.scene.registry;
+    const Transform* pt = reg.get<Transform>(ctx.scene.playerEntity);
     const glm::vec3 player = pt ? pt->position : glm::vec3(0.0f);
     const auto areaOf = [&](Entity e) { // -1: none, or not in this graph
         const InArea* in = reg.get<InArea>(e);
-        return in && in->area < static_cast<int>(ctx.areas.areas.size()) ? in->area : -1;
+        return in && in->area < static_cast<int>(ctx.scene.world.areas.areas.size()) ? in->area : -1;
     };
     // Hops from the player's area; the areas of fighters and their neighbours count as near.
-    const int playerArea = areaOf(ctx.playerEntity);
-    std::vector<int> hops = areaHops(ctx.areas, playerArea);
+    const int playerArea = areaOf(ctx.scene.playerEntity);
+    std::vector<int> hops = areaHops(ctx.scene.world.areas, playerArea);
     const auto nearer = [&](int area) {
         int& h = hops[static_cast<std::size_t>(area)];
         if (h < 0 || h > wakeHops) h = wakeHops;
@@ -44,10 +44,10 @@ void sleepSystem(GameContext& ctx, float wakeRadius, float margin, int wakeHops)
     if (playerArea >= 0) {
         for (Entity e : reg.entities()) {
             const int a = areaOf(e);
-            if (a < 0 || e == ctx.playerEntity || !isSleeper(reg, e) || !fighting(reg, e)) continue;
+            if (a < 0 || e == ctx.scene.playerEntity || !isSleeper(reg, e) || !fighting(reg, e)) continue;
             nearer(a);
-            for (const int p : ctx.areas.areas[static_cast<std::size_t>(a)].portals) {
-                for (const int side : ctx.areas.portals[static_cast<std::size_t>(p)].areas) {
+            for (const int p : ctx.scene.world.areas.areas[static_cast<std::size_t>(a)].portals) {
+                for (const int side : ctx.scene.world.areas.portals[static_cast<std::size_t>(p)].areas) {
                     if (side >= 0) nearer(side);
                 }
             }
@@ -62,7 +62,7 @@ void sleepSystem(GameContext& ctx, float wakeRadius, float margin, int wakeHops)
             continue;
         }
         const Transform* t = reg.get<Transform>(e);
-        if (!pt || !t || e == ctx.playerEntity || fighting(reg, e)) {
+        if (!pt || !t || e == ctx.scene.playerEntity || fighting(reg, e)) {
             if (asleep) reg.remove<Asleep>(e);
             continue;
         }
@@ -76,9 +76,9 @@ void sleepSystem(GameContext& ctx, float wakeRadius, float margin, int wakeHops)
 
 SleepCounts sleepCounts(const GameContext& ctx) {
     SleepCounts c;
-    for (Entity e : ctx.registry.entities()) {
-        if (!isSleeper(ctx.registry, e)) continue;
-        (ctx.registry.has<Asleep>(e) ? c.asleep : c.awake) += 1;
+    for (Entity e : ctx.scene.registry.entities()) {
+        if (!isSleeper(ctx.scene.registry, e)) continue;
+        (ctx.scene.registry.has<Asleep>(e) ? c.asleep : c.awake) += 1;
     }
     return c;
 }

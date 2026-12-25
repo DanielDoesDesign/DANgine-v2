@@ -132,7 +132,7 @@ json buildGeneratedDungeon(const json& level) {
 }
 
 void makeBoss(GameContext& ctx, Entity e, const std::string& flag, const std::string& title) {
-    auto& reg = ctx.registry;
+    auto& reg = ctx.scene.registry;
     reg.add<Boss>(e, {flag, title});
     if (Health* h = reg.get<Health>(e)) h->max = h->hp = h->max * kBossHp;
     if (Attacker* a = reg.get<Attacker>(e)) {
@@ -154,47 +154,47 @@ void makeBoss(GameContext& ctx, Entity e, const std::string& flag, const std::st
 
 void finishDungeon(GameContext& ctx, const json& level) {
     if (const json& exit = level.value("exit", json()); exit.is_object()) {
-        ctx.registry.each<Portal>([&](Entity, Portal& p) {
+        ctx.scene.registry.each<Portal>([&](Entity, Portal& p) {
             p.level = exit.value("level", p.level);
             p.spawn = exit.value("spawn", p.spawn);
         });
     }
     if (level.value("door", json()) != json(true)) { // exit doors stand open unless the level asks for doors
         std::vector<Entity> doors;
-        ctx.registry.each<DoorLeaf>([&](Entity e, DoorLeaf&) { doors.push_back(e); });
+        ctx.scene.registry.each<DoorLeaf>([&](Entity e, DoorLeaf&) { doors.push_back(e); });
         for (const Entity e : doors) {
-            const Entity leaf = ctx.registry.get<DoorLeaf>(e)->leaf;
-            if (const ModelVisual* m = ctx.registry.get<ModelVisual>(leaf)) {
-                for (const dangine::MeshHandle h : m->baked) ctx.renderer->destroyMesh(h);
+            const Entity leaf = ctx.scene.registry.get<DoorLeaf>(e)->leaf;
+            if (const ModelVisual* m = ctx.scene.registry.get<ModelVisual>(leaf)) {
+                for (const dangine::MeshHandle h : m->baked) ctx.scene.renderer->destroyMesh(h);
             }
-            ctx.registry.destroy(leaf);
-            ctx.registry.remove<DoorLeaf>(e);
+            ctx.scene.registry.destroy(leaf);
+            ctx.scene.registry.remove<DoorLeaf>(e);
         }
     }
     // The boss: the entity whose entry carries "boss": {"title": ...}.
     const json& entries = level.value("entities", json::array());
     std::vector<std::pair<Entity, std::string>> bosses;
-    ctx.registry.each<LevelRef>([&](Entity e, LevelRef& ref) {
+    ctx.scene.registry.each<LevelRef>([&](Entity e, LevelRef& ref) {
         if (ref.index < 0 || ref.index >= static_cast<int>(entries.size())) return;
         const json& b = entries[static_cast<std::size_t>(ref.index)].value("boss", json());
         if (b.is_object()) bosses.emplace_back(e, b.value("title", "The Master"));
     });
     for (const auto& [e, title] : bosses) {
-        if (ctx.flags.contains(level.value("clears", ""))) ctx.registry.destroy(e); // already slain: the hall stands empty
+        if (ctx.scene.flags.contains(level.value("clears", ""))) ctx.scene.registry.destroy(e); // already slain: the hall stands empty
         else makeBoss(ctx, e, level.value("clears", ""), title);
     }
 }
 
 void applyEntityParams(GameContext& ctx, Entity e, const json& params) {
-    if (Portal* p = ctx.registry.get<Portal>(e)) {
+    if (Portal* p = ctx.scene.registry.get<Portal>(e)) {
         p->level = params.value("to", p->level);
-        if (auto it = ctx.spawns.find("_door"); it != ctx.spawns.end()) { // the entrance's arrival point
+        if (auto it = ctx.scene.world.spawns.find("_door"); it != ctx.scene.world.spawns.end()) { // the entrance's arrival point
             const json& name = params.value("door", json());
-            ctx.spawns[name.is_string() ? name.get<std::string>() : "crypt_door"] = it->second;
-            ctx.spawns.erase(it);
+            ctx.scene.world.spawns[name.is_string() ? name.get<std::string>() : "crypt_door"] = it->second;
+            ctx.scene.world.spawns.erase(it);
         }
         if (params.contains("requires")) {
-            ctx.registry.add<Sealed>(e, {params["requires"].get<std::string>(),
+            ctx.scene.registry.add<Sealed>(e, {params["requires"].get<std::string>(),
                                          params.value("sealed", std::string("The way is barred."))});
         }
     }

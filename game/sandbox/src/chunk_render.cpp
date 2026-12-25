@@ -15,8 +15,8 @@
 #include <cmath>
 #include <format>
 
-float chunkRingDistance(ChunkKey key, glm::vec3 eye, float cellSize) {
-    const float s = chunkSize(cellSize);
+float chunkRingDistance(dangine::ChunkKey key, glm::vec3 eye, float cellSize) {
+    const float s = dangine::chunkSize(cellSize);
     const float dx = std::abs((static_cast<float>(key.cx) + 0.5f) * s - eye.x);
     const float dz = std::abs((static_cast<float>(key.cz) + 0.5f) * s - eye.z);
     return std::max(dx, dz) / s;
@@ -34,7 +34,7 @@ int chunkLodStep(float ringDistance, int current, const ChunkLodRings& rings) {
     return current >= finest && current <= coarsest ? current : stepAt(ringDistance, rings);
 }
 
-dangine::HeightfieldChunkMeshOptions chunkMeshOptions(ChunkKey key, glm::vec3 eye, float cellSize, int current) {
+dangine::HeightfieldChunkMeshOptions chunkMeshOptions(dangine::ChunkKey key, glm::vec3 eye, float cellSize, int current) {
     dangine::HeightfieldChunkMeshOptions o;
     o.lodStep = chunkLodStep(chunkRingDistance(key, eye, cellSize), current);
     // A neighbour one step coarser skips every other vertex of this chunk's border, and its straight
@@ -45,8 +45,8 @@ dangine::HeightfieldChunkMeshOptions chunkMeshOptions(ChunkKey key, glm::vec3 ey
     return o;
 }
 
-std::vector<ChunkKey> farRingChunks(ChunkKey centre, int loadRadius, int farRadius) {
-    std::vector<ChunkKey> keys;
+std::vector<dangine::ChunkKey> farRingChunks(dangine::ChunkKey centre, int loadRadius, int farRadius) {
+    std::vector<dangine::ChunkKey> keys;
     for (int ring = std::max(loadRadius + 1, 0); ring <= farRadius; ++ring) {
         if (ring == 0) {
             keys.push_back(centre);
@@ -64,7 +64,7 @@ std::vector<ChunkKey> farRingChunks(ChunkKey centre, int loadRadius, int farRadi
 
 void registerChunkRender(GameContext& ctx) {
     dangine::watch("sb_terrain_chunks", [&ctx] {
-        return static_cast<double>(std::count_if(ctx.view.statics.begin(), ctx.view.statics.end(),
-                                                 [](const LevelView::Static& s) { return s.chunked; }));
+        return static_cast<double>(std::count_if(ctx.scene.world.view.statics.begin(), ctx.scene.world.view.statics.end(),
+                                                 [](const dangine::LevelView::Static& s) { return s.chunked; }));
     }, "level statics that belong to an overworld chunk");
 }

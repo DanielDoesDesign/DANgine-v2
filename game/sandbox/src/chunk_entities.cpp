@@ -22,9 +22,9 @@ using json = nlohmann::json;
 
 ChunkPlacement placeInChunks(glm::vec2 origin, glm::vec2 boundsMin, glm::vec2 boundsMax, float cellSize) {
     constexpr float kTouch = 1e-3f; // meeting a chunk's border is not reaching into it
-    const ChunkKey owner = chunkOf(origin.x, origin.y, cellSize);
-    const ChunkKey a = chunkOf(boundsMin.x + kTouch, boundsMin.y + kTouch, cellSize);
-    const ChunkKey b = chunkOf(boundsMax.x - kTouch, boundsMax.y - kTouch, cellSize);
+    const dangine::ChunkKey owner = dangine::chunkOf(origin.x, origin.y, cellSize);
+    const dangine::ChunkKey a = dangine::chunkOf(boundsMin.x + kTouch, boundsMin.y + kTouch, cellSize);
+    const dangine::ChunkKey b = dangine::chunkOf(boundsMax.x - kTouch, boundsMax.y - kTouch, cellSize);
     return {owner, {std::min(a.cx, owner.cx), std::min(a.cz, owner.cz)}, {std::max(b.cx, owner.cx), std::max(b.cz, owner.cz)}};
 }
 
@@ -37,7 +37,7 @@ ChunkEntityIndex::ChunkEntityIndex(std::vector<ChunkPlacement> placements)
     }
 }
 
-std::vector<int> ChunkEntityIndex::load(ChunkKey key) {
+std::vector<int> ChunkEntityIndex::load(dangine::ChunkKey key) {
     std::vector<int> out;
     if (!loaded_.insert(key).second) return out;
     if (const auto it = touching_.find(key); it != touching_.end()) {
@@ -50,7 +50,7 @@ std::vector<int> ChunkEntityIndex::load(ChunkKey key) {
     return out;
 }
 
-std::vector<int> ChunkEntityIndex::unload(ChunkKey key) {
+std::vector<int> ChunkEntityIndex::unload(dangine::ChunkKey key) {
     std::vector<int> out;
     if (loaded_.erase(key) == 0) return out;
     const auto it = touching_.find(key);
@@ -97,16 +97,16 @@ struct ChunkEntityState {
 
 ChunkEntityState* findState(GameContext& ctx) {
     ChunkEntityState* found = nullptr;
-    ctx.registry.each<ChunkEntityState>([&](Entity, ChunkEntityState& s) { found = &s; });
+    ctx.scene.registry.each<ChunkEntityState>([&](Entity, ChunkEntityState& s) { found = &s; });
     return found;
 }
 
-float cellSize(const GameContext& ctx) { return ctx.terrain ? ctx.terrain->cellSize : 2.0f; }
+float cellSize(const GameContext& ctx) { return ctx.scene.world.terrain ? ctx.scene.world.terrain->cellSize : 2.0f; }
 
 // The CollisionWorld tag of a placed entity's colliders (doors use 0x40000000 | entity).
 int ownTag(Entity e) { return static_cast<int>(0x20000000u | e); }
 
-bool alive(const GameContext& ctx, Entity e) { return ctx.registry.has<Transform>(e); } // every prefab has one; ids are never reused
+bool alive(const GameContext& ctx, Entity e) { return ctx.scene.registry.has<Transform>(e); } // every prefab has one; ids are never reused
 
 glm::vec2 turned(glm::vec2 v, float yawDeg) { // (x, z) turned about +y, as glm::rotate does
     const float c = std::cos(glm::radians(yawDeg)), s = std::sin(glm::radians(yawDeg));
@@ -122,20 +122,19 @@ void grow(glm::vec2& lo, glm::vec2& hi, glm::vec2 p) {
 // every tag those boxes carry.
 std::vector<int> claimColliders(GameContext& ctx, std::size_t first, int tag) {
     std::vector<int> tags;
-    if (!ctx.collision) return tags;
-    for (std::size_t i = first; i < ctx.collision->boxes().size(); ++i) {
-        if (ctx.collision->tags()[i] == 0) ctx.collision->setBoxTag(i, tag);
-        const int t = ctx.collision->tags()[i];
+    for (std::size_t i = first; i < ctx.scene.world.collision.boxes().size(); ++i) {
+        if (ctx.scene.world.collision.tags()[i] == 0) ctx.scene.world.collision.setBoxTag(i, tag);
+        const int t = ctx.scene.world.collision.tags()[i];
         if (std::find(tags.begin(), tags.end(), t) == tags.end()) tags.push_back(t);
     }
     return tags;
 }
 
 Footprint probeFootprint(GameContext& ctx, const std::string& type) {
-    auto& reg = ctx.registry;
+    auto& reg = ctx.scene.registry;
     const std::size_t n0 = reg.entities().size();
-    const std::size_t b0 = ctx.collision ? ctx.collision->boxes().size() : 0;
-    const bool hadDoor = ctx.spawns.contains("_door"); // a crypt names its arrival point
+    const std::size_t b0 = ctx.scene.world.collision.boxes().size();
+    const bool hadDoor = ctx.scene.world.spawns.contains("_door"); // a crypt names its arrival point
     Footprint f;
     const Entity probe = spawnPrefab(ctx, type, glm::vec3(0.0f));
     if (probe == kNoEntity) return f;
@@ -155,8 +154,8 @@ Footprint probeFootprint(GameContext& ctx, const std::string& type) {
         }
     }
     for (const Entity e : made) reg.destroy(e);
-    for (const int tag : claimColliders(ctx, b0, ownTag(probe))) ctx.collision->removeBoxes(tag);
-    if (!hadDoor) ctx.spawns.erase("_door");
+    for (const int tag : claimColliders(ctx, b0, ownTag(probe))) ctx.scene.world.collision.removeBoxes(tag);
+    if (!hadDoor) ctx.scene.world.spawns.erase("_door");
     return f;
 }
 
@@ -181,7 +180,7 @@ ChunkEntityState& ensureState(GameContext& ctx, const json& level) {
         placements.push_back(p);
     }
     s.index = ChunkEntityIndex(std::move(placements));
-    return ctx.registry.add<ChunkEntityState>(ctx.registry.create(), std::move(s));
+    return ctx.scene.registry.add<ChunkEntityState>(ctx.scene.registry.create(), std::move(s));
 }
 
 glm::mat4 modelMatrix(const Transform& t) { // as renderSystem places it
@@ -193,29 +192,28 @@ glm::mat4 modelMatrix(const Transform& t) { // as renderSystem places it
 
 // Lights new static sprites and models with the level's lighting, as lightingSystem does on load.
 void lightSpawned(GameContext& ctx, const std::vector<Entity>& made) {
-    if (!ctx.map) return;
-    auto& reg = ctx.registry;
+    auto& reg = ctx.scene.registry;
     for (const Entity e : made) {
         const Transform* t = reg.get<Transform>(e);
         if (!t || reg.has<Body>(e)) continue;
         if (const SpriteVisual* s = reg.get<SpriteVisual>(e)) {
             const bool full = s->fullbright;
-            reg.add<LitTint>(e, {full ? glm::vec3(1.0f) : dangine::sampleGridLight(*ctx.map, ctx.lighting, t->position + glm::vec3(0, 0.5f, 0))});
+            reg.add<LitTint>(e, {full ? glm::vec3(1.0f) : dangine::sampleGridLight(ctx.scene.world.map, ctx.scene.world.lighting, t->position + glm::vec3(0, 0.5f, 0))});
         }
         ModelVisual* m = reg.get<ModelVisual>(e);
-        if (!m || !m->model || !ctx.renderer) continue;
+        if (!m || !m->model || !ctx.scene.renderer) continue;
         for (const dangine::ModelPart& part : m->model->obj.parts) {
             dangine::MeshData mesh = part.mesh;
-            dangine::bakeGridLighting(mesh, *ctx.map, ctx.lighting, modelMatrix(*t));
-            m->baked.push_back(ctx.renderer->createMesh(mesh));
+            dangine::bakeGridLighting(mesh, ctx.scene.world.map, ctx.scene.world.lighting, modelMatrix(*t));
+            m->baked.push_back(ctx.scene.renderer->createMesh(mesh));
         }
     }
 }
 
 Spawned spawnEntry(GameContext& ctx, const json& entry, int index) {
-    auto& reg = ctx.registry;
+    auto& reg = ctx.scene.registry;
     const std::size_t n0 = reg.entities().size();
-    const std::size_t b0 = ctx.collision ? ctx.collision->boxes().size() : 0;
+    const std::size_t b0 = ctx.scene.world.collision.boxes().size();
     Spawned sp;
     const Entity e = spawnOutdoorEntity(ctx, entry, index);
     if (e == kNoEntity) return sp;
@@ -226,27 +224,26 @@ Spawned spawnEntry(GameContext& ctx, const json& entry, int index) {
 }
 
 void despawn(GameContext& ctx, const Spawned& sp, int index) {
-    auto& reg = ctx.registry;
+    auto& reg = ctx.scene.registry;
     if (sp.entities.empty()) return;
-    if (!alive(ctx, sp.entities.front())) ctx.flags.insert(goneFlag(ctx.level, index)); // killed, picked up
+    if (!alive(ctx, sp.entities.front())) ctx.scene.flags.insert(goneFlag(ctx.scene.world.name, index)); // killed, picked up
     for (const Entity e : sp.entities) {
         if (!alive(ctx, e)) continue;
-        if (const ModelVisual* m = reg.get<ModelVisual>(e); m && ctx.renderer) {
-            for (const dangine::MeshHandle h : m->baked) ctx.renderer->destroyMesh(h);
+        if (const ModelVisual* m = reg.get<ModelVisual>(e); m && ctx.scene.renderer) {
+            for (const dangine::MeshHandle h : m->baked) ctx.scene.renderer->destroyMesh(h);
         }
         reg.destroy(e);
     }
-    if (ctx.collision)
-        for (const int tag : sp.tags) ctx.collision->removeBoxes(tag);
+    for (const int tag : sp.tags) ctx.scene.world.collision.removeBoxes(tag);
 }
 
 } // namespace
 
-void spawnChunkEntities(GameContext& ctx, const json& level, ChunkKey key) {
+void spawnChunkEntities(GameContext& ctx, const json& level, dangine::ChunkKey key) {
     ChunkEntityState& s = ensureState(ctx, level);
     bool any = false;
     for (const int i : s.index.load(key)) {
-        if (ctx.flags.contains(goneFlag(ctx.level, i))) continue;
+        if (ctx.scene.flags.contains(goneFlag(ctx.scene.world.name, i))) continue;
         s.spawned[i] = spawnEntry(ctx, s.entries[static_cast<std::size_t>(i)], i);
         any = true;
     }
@@ -255,7 +252,7 @@ void spawnChunkEntities(GameContext& ctx, const json& level, ChunkKey key) {
     restoreChests(ctx);
 }
 
-void despawnChunkEntities(GameContext& ctx, ChunkKey key) {
+void despawnChunkEntities(GameContext& ctx, dangine::ChunkKey key) {
     ChunkEntityState* s = findState(ctx);
     if (!s) return;
     for (const int i : s->index.unload(key)) {
@@ -269,16 +266,16 @@ void despawnChunkEntities(GameContext& ctx, ChunkKey key) {
 void adoptChunkEntities(GameContext& ctx, const json& level) {
     if (findState(ctx)) return;
     ChunkEntityState& s = ensureState(ctx, level);
-    auto& reg = ctx.registry;
+    auto& reg = ctx.scene.registry;
     // Every chunk counts loaded: the terrain's, and any a placed entity stands in beyond it.
-    std::set<ChunkKey> chunks;
-    if (ctx.terrain) {
-        const int nx = (ctx.terrain->cols - 1 + kChunkCells - 1) / kChunkCells, nz = (ctx.terrain->rows - 1 + kChunkCells - 1) / kChunkCells;
+    std::set<dangine::ChunkKey> chunks;
+    if (ctx.scene.world.terrain) {
+        const int nx = (ctx.scene.world.terrain->cols - 1 + dangine::kChunkCells - 1) / dangine::kChunkCells, nz = (ctx.scene.world.terrain->rows - 1 + dangine::kChunkCells - 1) / dangine::kChunkCells;
         for (int cz = 0; cz < nz; ++cz)
             for (int cx = 0; cx < nx; ++cx) chunks.insert({cx, cz});
     }
     for (const ChunkPlacement& p : s.index.placements()) chunks.insert(p.owner);
-    for (const ChunkKey k : chunks) s.index.load(k);
+    for (const dangine::ChunkKey k : chunks) s.index.load(k);
 
     // Each placed entity, and what it brought along: the entities created right after it.
     const std::vector<Entity> order = reg.entities();
@@ -291,7 +288,7 @@ void adoptChunkEntities(GameContext& ctx, const json& level) {
         if (s.entries[static_cast<std::size_t>(i)].value("type", std::string()) == kPlayerStart) continue;
         const auto found = at.find(i);
         if (found == at.end()) { // killed or picked up before the chunks were tracked
-            ctx.flags.insert(goneFlag(ctx.level, i));
+            ctx.scene.flags.insert(goneFlag(ctx.scene.world.name, i));
             continue;
         }
         Spawned& sp = s.spawned[i];
@@ -311,7 +308,6 @@ void adoptChunkEntities(GameContext& ctx, const json& level) {
     }
     // Their colliders (loadLevel added them untagged): the boxes inside their solids.
     std::sort(bySize.begin(), bySize.end());
-    if (!ctx.collision) return;
     for (const auto& [volume, i] : bySize) {
         Spawned& sp = s.spawned[i];
         const int tag = ownTag(sp.entities.front());
@@ -319,10 +315,10 @@ void adoptChunkEntities(GameContext& ctx, const json& level) {
             const Solid* solid = reg.get<Solid>(e);
             if (!solid) continue;
             const glm::vec3 lo = solid->box.min - 0.01f, hi = solid->box.max + 0.01f;
-            for (std::size_t b = 0; b < ctx.collision->boxes().size(); ++b) {
-                const dangine::AABB& box = ctx.collision->boxes()[b];
-                if (ctx.collision->tags()[b] != 0 || !glm::all(glm::greaterThanEqual(box.min, lo)) || !glm::all(glm::lessThanEqual(box.max, hi))) continue;
-                ctx.collision->setBoxTag(b, tag);
+            for (std::size_t b = 0; b < ctx.scene.world.collision.boxes().size(); ++b) {
+                const dangine::AABB& box = ctx.scene.world.collision.boxes()[b];
+                if (ctx.scene.world.collision.tags()[b] != 0 || !glm::all(glm::greaterThanEqual(box.min, lo)) || !glm::all(glm::lessThanEqual(box.max, hi))) continue;
+                ctx.scene.world.collision.setBoxTag(b, tag);
             }
         }
         sp.tags = {tag};
@@ -332,20 +328,20 @@ void adoptChunkEntities(GameContext& ctx, const json& level) {
 void chunkEdgeSystem(GameContext& ctx) {
     ChunkEntityState* s = findState(ctx);
     if (!s) return;
-    auto& reg = ctx.registry;
+    auto& reg = ctx.scene.registry;
     std::vector<Entity> released;
     reg.each<EdgeHold>([&](Entity e, EdgeHold& h) {
         if (s->index.loaded(h.into)) released.push_back(e);
     });
     for (const Entity e : released) reg.remove<EdgeHold>(e); // sleepSystem wakes it by distance as usual
     const float cell = cellSize(ctx);
-    std::vector<std::pair<Entity, ChunkKey>> held;
+    std::vector<std::pair<Entity, dangine::ChunkKey>> held;
     reg.each<Body>([&](Entity e, Body& b) {
-        if (e == ctx.playerEntity || reg.has<EdgeHold>(e)) return;
+        if (e == ctx.scene.playerEntity || reg.has<EdgeHold>(e)) return;
         const glm::vec2 at(b.controller.position.x, b.controller.position.z), v(b.controller.velocity.x, b.controller.velocity.z);
         const float speed = glm::length(v);
         const glm::vec2 ahead = speed > 0.01f ? at + v / speed * kLookAhead : at;
-        const ChunkKey next = chunkOf(ahead.x, ahead.y, cell);
+        const dangine::ChunkKey next = dangine::chunkOf(ahead.x, ahead.y, cell);
         if (s->index.loaded(next)) return;
         b.input = {};
         b.controller.velocity.x = b.controller.velocity.z = 0.0f;
@@ -359,7 +355,7 @@ void chunkEdgeSystem(GameContext& ctx) {
 
 ChunkEntityCounts chunkEntityCounts(GameContext& ctx) {
     ChunkEntityCounts c;
-    c.held = ctx.registry.count<EdgeHold>();
+    c.held = ctx.scene.registry.count<EdgeHold>();
     const ChunkEntityState* s = findState(ctx);
     if (!s) return c;
     c.chunks = s->index.loadedCount();
@@ -379,13 +375,13 @@ void registerChunkEntityCommands(GameContext& ctx) {
                 out += std::format("usage: {} <cx> <cz>\n", a[0]);
                 return;
             }
-            const json level = json::parse(c->levelSource, nullptr, false);
+            const json level = json::parse(c->scene.world.source, nullptr, false);
             if (!level.is_object() || !level.contains("terrain")) {
                 out += "not an outdoor level\n";
                 return;
             }
             adoptChunkEntities(*c, level);
-            const ChunkKey key{std::atoi(a[1].c_str()), std::atoi(a[2].c_str())};
+            const dangine::ChunkKey key{std::atoi(a[1].c_str()), std::atoi(a[2].c_str())};
             const std::size_t before = chunkEntityCounts(*c).spawned;
             if (unload) despawnChunkEntities(*c, key);
             const std::size_t between = chunkEntityCounts(*c).spawned;

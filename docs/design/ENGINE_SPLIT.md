@@ -10,7 +10,7 @@ BLENDER.md.
 | Step | What | Status |
 |---|---|---|
 | 0 | This document; branch `m15`; the main menu says SANDBOX | done |
-| A1 | `dangine::World` (per level) and `dangine::Scene` (per session) in the engine (WORLD_SPLIT.md steps 1–3) | planned |
+| A1 | `dangine::World` (per level) and `dangine::Scene` (per session) in the engine (`dangine/scene.h`; WORLD_SPLIT.md steps 1–2); chunk maths in `dangine/chunk.h` | done: `GameContext` holds a `Scene`; 306/306 tests |
 | A2 | Core components, `AssetCache`, `PrefabRegistry`, rigs | planned |
 | A3 | Level loading + `LevelHooks`; lighting / render / body / portal systems; blocks; chunk and area streaming; sleep | planned |
 | A4 | Player, bindings, settings, menu framework, message log, probe, command docs, generic MCP tools | planned |

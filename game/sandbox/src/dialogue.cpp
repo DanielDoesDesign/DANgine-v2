@@ -25,21 +25,21 @@ bool clearView(const GameContext& ctx, const glm::vec3& eye, const glm::vec3& he
     if (len < 1e-3f) return true;
     const float limit = (len - ignoreEnd) / len; // segment parameter we test up to
     if (limit <= 0.0f) return true;
-    if (ctx.collision) {
+    {
         const glm::vec3 inv{1.0f / (d.x != 0.0f ? d.x : 1e-9f), 1.0f / (d.y != 0.0f ? d.y : 1e-9f),
                             1.0f / (d.z != 0.0f ? d.z : 1e-9f)};
-        for (const dangine::AABB& b : ctx.collision->boxes()) {
+        for (const dangine::AABB& b : ctx.scene.world.collision.boxes()) {
             const glm::vec3 t0 = (b.min - eye) * inv, t1 = (b.max - eye) * inv;
             const glm::vec3 lo = glm::min(t0, t1), hi = glm::max(t0, t1);
             const float enter = std::max({lo.x, lo.y, lo.z}), exit = std::min({hi.x, hi.y, hi.z});
             if (enter <= exit && exit > 0.0f && enter > 0.0f && enter < limit) return false; // eye inside: ignore
         }
     }
-    if (ctx.terrain) {
+    if (ctx.scene.world.terrain) {
         const int steps = static_cast<int>(len * limit);
         for (int i = 1; i < steps; ++i) {
             const glm::vec3 p = eye + d * (static_cast<float>(i) / len);
-            if (ctx.terrain->heightAt(p.x, p.z) > p.y + 0.1f) return false;
+            if (ctx.scene.world.terrain->heightAt(p.x, p.z) > p.y + 0.1f) return false;
         }
     }
     return true;
@@ -47,7 +47,7 @@ bool clearView(const GameContext& ctx, const glm::vec3& eye, const glm::vec3& he
 
 // Bubble anchor height from what the entity looks like.
 float defaultHeight(const GameContext& ctx, Entity e) {
-    if (const SpriteVisual* s = ctx.registry.get<SpriteVisual>(e)) return s->lift + s->size.y + 0.1f;
+    if (const SpriteVisual* s = ctx.scene.registry.get<SpriteVisual>(e)) return s->lift + s->size.y + 0.1f;
     return 2.1f;
 }
 
@@ -85,21 +85,21 @@ float speechHoldSeconds(const std::string& line) {
 }
 
 void say(GameContext& ctx, Entity entity, const std::vector<std::string>& lines, const SayOptions& options) {
-    if (entity == dangine::kNoEntity || !ctx.registry.alive(entity)) return;
+    if (entity == dangine::kNoEntity || !ctx.scene.registry.alive(entity)) return;
     std::vector<std::string> todo;
     for (const std::string& l : lines) {
         if (!l.empty()) todo.push_back(l);
     }
     if (todo.empty()) return;
-    Speech* existing = ctx.registry.get<Speech>(entity);
+    Speech* existing = ctx.scene.registry.get<Speech>(entity);
     if (options.queue && existing) {
         existing->queue.insert(existing->queue.end(), todo.begin(), todo.end());
         return;
     }
     Speech s;
     s.name = options.name;
-    if (s.name.empty() && entity != ctx.playerEntity) {
-        if (const Npc* npc = ctx.registry.get<Npc>(entity)) s.name = npc->name;
+    if (s.name.empty() && entity != ctx.scene.playerEntity) {
+        if (const Npc* npc = ctx.scene.registry.get<Npc>(entity)) s.name = npc->name;
     }
     s.holdFor = options.seconds;
     s.autoAdvance = options.autoAdvance;
@@ -108,34 +108,34 @@ void say(GameContext& ctx, Entity entity, const std::vector<std::string>& lines,
     s.visibility = existing ? existing->visibility : 0.0f;
     s.queue.assign(todo.begin() + 1, todo.end());
     startLine(ctx, s, todo.front());
-    ctx.registry.add<Speech>(entity, std::move(s));
+    ctx.scene.registry.add<Speech>(entity, std::move(s));
 }
 
 void sayLine(GameContext& ctx, Entity entity, const std::string& text, float seconds) {
     say(ctx, entity, {text}, {.seconds = seconds});
 }
 
-bool isSpeaking(const GameContext& ctx, Entity entity) { return ctx.registry.has<Speech>(entity); }
+bool isSpeaking(const GameContext& ctx, Entity entity) { return ctx.scene.registry.has<Speech>(entity); }
 
-void stopSpeaking(GameContext& ctx, Entity entity) { ctx.registry.remove<Speech>(entity); }
+void stopSpeaking(GameContext& ctx, Entity entity) { ctx.scene.registry.remove<Speech>(entity); }
 
 bool advanceSpeech(GameContext& ctx, Entity entity) {
-    Speech* s = ctx.registry.get<Speech>(entity);
+    Speech* s = ctx.scene.registry.get<Speech>(entity);
     if (!s) return false;
     if (s->typed < static_cast<float>(s->line.size())) {
         s->typed = static_cast<float>(s->line.size());
         return true;
     }
-    if (!nextLine(ctx, *s)) ctx.registry.remove<Speech>(entity);
+    if (!nextLine(ctx, *s)) ctx.scene.registry.remove<Speech>(entity);
     return true;
 }
 
 void dialogueSystem(GameContext& ctx, float dt) {
     std::vector<Entity> done;
     const glm::vec3 eye = ctx.player ? ctx.player->camera().position : glm::vec3(0.0f);
-    ctx.registry.each<Speech>([&](Entity e, Speech& s) {
-        const Transform* t = ctx.registry.get<Transform>(e);
-        const bool isPlayer = e == ctx.playerEntity;
+    ctx.scene.registry.each<Speech>([&](Entity e, Speech& s) {
+        const Transform* t = ctx.scene.registry.get<Transform>(e);
+        const bool isPlayer = e == ctx.scene.playerEntity;
         if (!t && !isPlayer) { // nothing to stand over
             done.push_back(e);
             return;
@@ -159,7 +159,7 @@ void dialogueSystem(GameContext& ctx, float dt) {
         const float step = kFadeRate * dt;
         s.visibility = s.visibility < target ? std::min(target, s.visibility + step) : std::max(target, s.visibility - step);
     });
-    for (Entity e : done) ctx.registry.remove<Speech>(e);
+    for (Entity e : done) ctx.scene.registry.remove<Speech>(e);
 }
 
 int drawDialogue(GameContext& ctx, dangine::Renderer& r, const dangine::Camera& camera) {
@@ -173,12 +173,12 @@ int drawDialogue(GameContext& ctx, dangine::Renderer& r, const dangine::Camera& 
     };
     std::vector<Item> items;
     const Speech* mine = nullptr;
-    ctx.registry.each<Speech>([&](Entity e, Speech& s) {
-        if (e == ctx.playerEntity) {
+    ctx.scene.registry.each<Speech>([&](Entity e, Speech& s) {
+        if (e == ctx.scene.playerEntity) {
             mine = &s;
             return;
         }
-        const Transform* t = ctx.registry.get<Transform>(e);
+        const Transform* t = ctx.scene.registry.get<Transform>(e);
         if (!t || s.visibility <= 0.0f) return;
         Item it{&s, {}, 0.0f, {}};
         dangine::projectToCanvas(camera, rect, t->position + glm::vec3(0.0f, s.height, 0.0f), it.anchor, &it.depth);
@@ -218,18 +218,18 @@ int drawDialogue(GameContext& ctx, dangine::Renderer& r, const dangine::Camera& 
 }
 
 Entity findSpeaker(GameContext& ctx, const std::string& who) {
-    if (who == "player" || who == "me") return ctx.playerEntity;
+    if (who == "player" || who == "me") return ctx.scene.playerEntity;
     if (!who.empty() && std::all_of(who.begin(), who.end(), [](char c) { return c >= '0' && c <= '9'; })) {
         const Entity e = static_cast<Entity>(std::stoul(who));
-        return ctx.registry.alive(e) ? e : dangine::kNoEntity;
+        return ctx.scene.registry.alive(e) ? e : dangine::kNoEntity;
     }
     const glm::vec3 eye = ctx.player ? ctx.player->camera().position : glm::vec3(0.0f);
     Entity best = dangine::kNoEntity;
     float bestDist = 1e30f;
-    for (Entity e : ctx.registry.entities()) {
-        const Npc* npc = ctx.registry.get<Npc>(e);
-        const Name* name = ctx.registry.get<Name>(e);
-        const Transform* t = ctx.registry.get<Transform>(e);
+    for (Entity e : ctx.scene.registry.entities()) {
+        const Npc* npc = ctx.scene.registry.get<Npc>(e);
+        const Name* name = ctx.scene.registry.get<Name>(e);
+        const Transform* t = ctx.scene.registry.get<Transform>(e);
         if (!t || !((npc && npc->id == who) || (name && name->kind == who))) continue;
         const float d = glm::length(t->position - eye);
         if (d < bestDist) best = e, bestDist = d;
@@ -245,7 +245,7 @@ void addDialogueCommands(GameContext& ctx) {
                  "(no text: stop; no args: list speakers); '|' separates lines",
         [c](const Console::Args& a, std::string& out) {
             if (a.size() < 2) {
-                c->registry.each<Speech>([&](Entity e, Speech& s) {
+                c->scene.registry.each<Speech>([&](Entity e, Speech& s) {
                     out += std::format("#{} {}: \"{}\" ({} queued)\n", e, s.name, s.line, s.queue.size());
                 });
                 if (out.empty()) out += "nobody is speaking\n";
@@ -280,8 +280,8 @@ void addDialogueCommands(GameContext& ctx) {
                                   [c](const Console::Args& a, std::string& out) {
                                       Entity e = a.size() > 1 ? findSpeaker(*c, a[1]) : dangine::kNoEntity;
                                       if (a.size() < 2) { // the nearest speaker
-                                          c->registry.each<Speech>([&](Entity s, Speech&) {
-                                              if (e == dangine::kNoEntity || s != c->playerEntity) e = s;
+                                          c->scene.registry.each<Speech>([&](Entity s, Speech&) {
+                                              if (e == dangine::kNoEntity || s != c->scene.playerEntity) e = s;
                                           });
                                       }
                                       out += advanceSpeech(*c, e) ? "ok\n" : "not speaking\n";

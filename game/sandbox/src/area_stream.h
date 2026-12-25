@@ -1,6 +1,6 @@
 #pragma once
 // Dungeon area streaming (docs/design/STREAMING.md, stage 3): a grid level's geometry is built per
-// area (GameContext::areas), one LevelView static per area, texture square and surface, with
+// area (GameContext::areas), one dangine::LevelView static per area, texture square and surface, with
 // Static::area set. Open tiles in no area go into area -1 statics, which are always loaded. Blocks
 // keep their own statics.
 //
@@ -30,15 +30,15 @@ void registerAreaStream(std::function<bool()> instant);
 // -1 the stream's ("streaming within 2 hops"). Empty while no dungeon is streamed.
 std::string areaStreamNote(const GameContext& ctx, int area);
 
-// Called with the area id after its statics are in ctx.view.statics, and before they leave it.
+// Called with the area id after its statics are in ctx.scene.world.view.statics, and before they leave it.
 // endAreaStream clears them (a level's hooks end with it).
 using AreaHook = std::function<void(GameContext& ctx, int area)>;
 void setAreaHooks(AreaHook loaded, AreaHook unloaded);
 // Whether area `area`'s statics are in the level now (not unloaded, not still being built).
 bool areaStreamLoaded(int area);
 
-// The level load (levels.cpp): fills ctx.areas from ctx.map and builds the areas' statics,
-// instantly or streamed (see above). ctx.surfaces and ctx.lighting must be ready.
+// The level load (levels.cpp): fills ctx.scene.world.areas from ctx.scene.world.map and builds the areas' statics,
+// instantly or streamed (see above). ctx.scene.world.surfaces and ctx.scene.world.lighting must be ready.
 void beginAreaStream(GameContext& ctx);
 // Before a level is cleared: drops queued area jobs and forgets the areas (the statics themselves
 // are destroyed with the rest of the level's).
@@ -68,4 +68,4 @@ struct AreaPart {
 // they cover exactly the surfaces of the whole map (the same faces, but a shaft's walls are split
 // where an upper storey starts).
 std::vector<AreaPart> buildAreaParts(const dangine::GridMap& map, const dangine::GridLighting& lighting,
-                                     const dangine::AreaGraph& graph, const SurfaceTextures& textures, int area);
+                                     const dangine::AreaGraph& graph, const dangine::SurfaceTextures& textures, int area);

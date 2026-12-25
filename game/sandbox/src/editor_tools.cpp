@@ -241,7 +241,7 @@ unsigned Editor::underCursor(std::string* label) const {
         return edtool::Block;
     }
     if (!hit) return say("nothing"), edtool::Nothing;
-    if (ctx_.terrain) return say(std::format("terrain {:.1f}, {:.1f}", hit->point.x, hit->point.z)), edtool::Ground;
+    if (ctx_.scene.world.terrain) return say(std::format("terrain {:.1f}, {:.1f}", hit->point.x, hit->point.z)), edtool::Ground;
     say(std::format("{} tile {}, {}", hit->wall ? "wall" : "floor", hit->tile.x, hit->tile.y));
     return edtool::Tile;
 }

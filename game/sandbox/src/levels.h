@@ -17,7 +17,7 @@ bool loadLevel(GameContext& ctx, const std::string& name, const std::string& spa
 // params (portal, rig, chest loot, pose, scale) and LevelRef; kNoEntity (logged) for an unknown type.
 // Entities a prefab brings along (a crypt's torches) are created right after it.
 dangine::Entity spawnOutdoorEntity(GameContext& ctx, const nlohmann::json& entry, int index);
-// Spawns the loaded map's placed entity `index` (ctx.map->entities) with its params from `entries`
+// Spawns the loaded map's placed entity `index` (ctx.scene.world.map.entities) with its params from `entries`
 // (the level file's "entities"): scale, rig, chest loot, tilt, and its LevelRef. Loading does this for
 // every entry; area streaming (area_entities.h) for one area's. kNoEntity for an unknown type.
 dangine::Entity spawnMapEntity(GameContext& ctx, std::size_t index, const nlohmann::json& entries);

@@ -19,8 +19,8 @@
 
 #include <nlohmann/json_fwd.hpp>
 
-// Replaces the level's blocks (meshes in ctx.view.statics flagged `block`, colliders tagged in
-// ctx.collision) with `blocks`, leaving the rest of the level alone: the level loader calls it
+// Replaces the level's blocks (meshes in ctx.scene.world.view.statics flagged `block`, colliders tagged in
+// ctx.scene.world.collision) with `blocks`, leaving the rest of the level alone: the level loader calls it
 // once the geometry and lighting exist, the editor after each edit. clearLevel frees them with
 // the other statics.
 void rebuildBlocks(GameContext& ctx, const nlohmann::json& blocks);

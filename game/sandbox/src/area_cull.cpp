@@ -28,16 +28,16 @@ AreaCull cullAreas(const dangine::AreaGraph& graph, const glm::vec3& eye, const 
 }
 
 AreaCull cullForCamera(const GameContext& ctx, const dangine::Camera& camera, float aspect, bool allowed) {
-    if (ctx.areas.areas.empty()) return {};
+    if (ctx.scene.world.areas.areas.empty()) return {};
     const dangine::CVar* on = dangine::cvars().find("r_portals");
-    if (!allowed || camera.ortho || ctx.terrain || (on && !on->asBool())) {
+    if (!allowed || camera.ortho || ctx.scene.world.terrain || (on && !on->asBool())) {
         AreaCull all;
-        all.visibleAreas = static_cast<int>(ctx.areas.areas.size());
+        all.visibleAreas = static_cast<int>(ctx.scene.world.areas.areas.size());
         return all;
     }
     // The renderer's projection (OpenGL clip space) for this viewport.
     const glm::mat4 proj = glm::perspective(camera.fovY, aspect, camera.nearPlane, camera.farPlane);
-    return cullAreas(ctx.areas, camera.position, proj * camera.view());
+    return cullAreas(ctx.scene.world.areas, camera.position, proj * camera.view());
 }
 
 void registerAreaCull(const AreaCull& cull) {

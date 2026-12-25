@@ -1,11 +1,13 @@
 #pragma once
-// Overworld chunks (docs/design/STREAMING.md, stage 2): the key and the maths every chunk module
+// Terrain chunks (docs/design/STREAMING.md, stage 2): the key and the maths every chunk module
 // shares. A chunk is kChunkCells x kChunkCells heightfield cells (32 m at the overworld's 2 m cells);
 // neighbours share their edge vertices, so seams are continuous.
 #include <dangine/heightfield.h>
 
 #include <cmath>
 #include <compare>
+
+namespace dangine {
 
 inline constexpr int kChunkCells = 16;
 
@@ -24,6 +26,8 @@ inline ChunkKey chunkOf(float x, float z, float cellSize) {
 }
 
 // The chunk's cells in the heightfield grid (cell (0, 0) at world (0, 0)).
-inline dangine::HeightfieldCellRect chunkCells(ChunkKey k) {
+inline HeightfieldCellRect chunkCells(ChunkKey k) {
     return {k.cx * kChunkCells, k.cz * kChunkCells, kChunkCells, kChunkCells};
 }
+
+} // namespace dangine

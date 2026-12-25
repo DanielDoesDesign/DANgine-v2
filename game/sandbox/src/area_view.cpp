@@ -19,7 +19,7 @@ namespace {
 constexpr glm::ivec2 kEdgeStep[4] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}}; // the tile across edge N, E, S, W
 constexpr glm::vec2 kCorner[4] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};       // NW, NE, SE, SW (local)
 
-// The graph built here while the level load does not fill ctx.areas, and the load it is for.
+// The graph built here while the level load does not fill ctx.scene.world.areas, and the load it is for.
 struct BuiltAreas {
     std::chrono::steady_clock::time_point load{};
     bool valid = false;
@@ -132,12 +132,12 @@ std::string areasText(const dangine::AreaGraph& graph, int id, const std::functi
 
 const dangine::AreaGraph& levelAreas(GameContext& ctx) {
     static const dangine::AreaGraph none;
-    if (ctx.terrain || !ctx.map || ctx.map->rows.empty()) return none;
-    if (!ctx.areas.areas.empty()) return ctx.areas;
+    if (ctx.scene.world.terrain || ctx.scene.world.map.rows.empty()) return none;
+    if (!ctx.scene.world.areas.areas.empty()) return ctx.scene.world.areas;
     BuiltAreas& b = built();
-    if (!b.valid || b.load != ctx.loadStats.start) {
-        b.graph = dangine::buildAreas(*ctx.map);
-        b.load = ctx.loadStats.start;
+    if (!b.valid || b.load != ctx.scene.loadStats.start) {
+        b.graph = dangine::buildAreas(ctx.scene.world.map);
+        b.load = ctx.scene.loadStats.start;
         b.valid = true;
     }
     return b.graph;
@@ -148,16 +148,16 @@ int levelAreaAt(GameContext& ctx, const glm::vec3& point) { return dangine::area
 bool areasShown(bool editing) { return cvarOn(editing ? "ed_areas" : "r_show_areas"); }
 
 void drawAreaView(GameContext& ctx, dangine::Renderer& r, bool editing) {
-    if (!areasShown(editing) || !ctx.map) return;
+    if (!areasShown(editing)) return;
     const dangine::AreaGraph& graph = levelAreas(ctx);
     AreaMeshes& m = meshes();
-    if (m.graph != &graph || m.load != ctx.loadStats.start || m.renderer != &r) { // a new level (or rebuilt): new lines
+    if (m.graph != &graph || m.load != ctx.scene.loadStats.start || m.renderer != &r) { // a new level (or rebuilt): new lines
         if (m.renderer == &r) {
             for (const auto& [colour, mesh] : m.meshes) r.destroyMesh(mesh);
         }
-        m = {&graph, ctx.loadStats.start, &r, {}};
+        m = {&graph, ctx.scene.loadStats.start, &r, {}};
         std::vector<dangine::MeshData> data(areaPalette().size() + 1); // per colour, then the portals
-        for (const AreaLine& line : areaLines(graph, *ctx.map)) {
+        for (const AreaLine& line : areaLines(graph, ctx.scene.world.map)) {
             dangine::MeshData& d = data[line.colour < 0 ? areaPalette().size() : static_cast<std::size_t>(line.colour)];
             for (const glm::vec3& p : {line.a, line.b}) {
                 d.indices.push_back(static_cast<std::uint32_t>(d.vertices.size()));

@@ -86,7 +86,7 @@ TEST_CASE("chunk skirts are deep enough for the crack to a neighbour one step co
         REQUIRE(o.lodStep == step);
         const float skirt = o.skirtDepth;
         float worst = 0.0f;
-        for (int line = 0; line < s.rows; line += kChunkCells) { // every chunk border along x
+        for (int line = 0; line < s.rows; line += dangine::kChunkCells) { // every chunk border along x
             for (int c = 0; c + coarse < s.cols; c += coarse) {
                 const float a = hf.at(c, line), b = hf.at(c + coarse, line);
                 for (int k = step; k < coarse; k += step) {
@@ -102,13 +102,13 @@ TEST_CASE("chunk skirts are deep enough for the crack to a neighbour one step co
 }
 
 TEST_CASE("far ring chunks: the rings past the load radius, nearest first, each chunk once") {
-    const ChunkKey centre{3, -2};
-    const std::vector<ChunkKey> keys = farRingChunks(centre, 2, 4);
+    const dangine::ChunkKey centre{3, -2};
+    const std::vector<dangine::ChunkKey> keys = farRingChunks(centre, 2, 4);
     CHECK(keys.size() == static_cast<std::size_t>(9 * 9 - 5 * 5));
-    const std::set<ChunkKey> unique(keys.begin(), keys.end());
+    const std::set<dangine::ChunkKey> unique(keys.begin(), keys.end());
     CHECK(unique.size() == keys.size());
     int last = 0;
-    for (const ChunkKey& k : keys) {
+    for (const dangine::ChunkKey& k : keys) {
         const int ring = std::max(std::abs(k.cx - centre.cx), std::abs(k.cz - centre.cz));
         CHECK(ring > 2);
         CHECK(ring <= 4);

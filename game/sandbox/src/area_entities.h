@@ -8,7 +8,7 @@
 // wherever it has wandered since, so it loads and unloads with that area. Entries in no area (upper
 // storeys) are not streamed: the level load keeps them.
 //
-// Persistence, in ctx.flags like the opened chests (loot.h): an owned entry missing when its area
+// Persistence, in ctx.scene.flags like the opened chests (loot.h): an owned entry missing when its area
 // unloads was killed or taken, and is marked "gone:<level>:<index>"; onAreaLoaded leaves it out.
 // A full level load (loadLevel) still spawns every entry.
 #include "area_stream.h" // areaHops
@@ -26,14 +26,14 @@ struct AreaTracked {
 
 // Keeps InArea current for every entity with a Transform: an entity seen for the first time gets
 // one (spawned or loaded), and one that moved since it was last looked up is looked up again
-// (areaAt). Asleep entities are skipped (they hold still). Does nothing while ctx.areas is empty
+// (areaAt). Asleep entities are skipped (they hold still). Does nothing while ctx.scene.world.areas is empty
 // (outdoors, or not built yet).
 void areaTrackSystem(GameContext& ctx);
 
 // Entities carrying InArea right now (watch ar_entities_tracked).
 std::size_t areaTrackedCount(const GameContext& ctx);
 
-// The area owning placed entry `index` (ctx.map->entities): the area at its position, -1 if none.
+// The area owning placed entry `index` (ctx.scene.world.map.entities): the area at its position, -1 if none.
 int placedArea(const GameContext& ctx, int index);
 
 // Area streaming hook (called by the area streamer when `area` comes into range): spawns the area's

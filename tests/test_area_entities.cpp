@@ -1,5 +1,5 @@
 // Entities and the dungeon area graph (game/sandbox/src/area_entities.h): portal hops, InArea
-// tracking, and sleeping by hops (sleep.h). No window: a bare GameContext with ctx.areas built from
+// tracking, and sleeping by hops (sleep.h). No window: a bare GameContext with ctx.scene.world.areas built from
 // a small grid (sleeping and tracking touch neither map nor collision).
 #include "area_entities.h"
 #include "sleep.h"
@@ -32,42 +32,42 @@ struct World {
     GameContext ctx;
     int left = -1, middle = -1, right = -1, closet = -1;
     World() {
-        ctx.areas = dangine::buildAreas(threeRooms());
-        left = dangine::areaAtTile(ctx.areas, {2, 2});
-        middle = dangine::areaAtTile(ctx.areas, {6, 2});
-        right = dangine::areaAtTile(ctx.areas, {10, 2});
-        closet = dangine::areaAtTile(ctx.areas, {1, 5});
-        ctx.playerEntity = ctx.registry.create();
-        ctx.registry.add<Transform>(ctx.playerEntity, {.position = tile(2, 2)});
+        ctx.scene.world.areas = dangine::buildAreas(threeRooms());
+        left = dangine::areaAtTile(ctx.scene.world.areas, {2, 2});
+        middle = dangine::areaAtTile(ctx.scene.world.areas, {6, 2});
+        right = dangine::areaAtTile(ctx.scene.world.areas, {10, 2});
+        closet = dangine::areaAtTile(ctx.scene.world.areas, {1, 5});
+        ctx.scene.playerEntity = ctx.scene.registry.create();
+        ctx.scene.registry.add<Transform>(ctx.scene.playerEntity, {.position = tile(2, 2)});
     }
     dangine::Entity slime(glm::vec3 at) {
-        const dangine::Entity e = ctx.registry.create();
-        ctx.registry.add<Transform>(e, {.position = at});
-        ctx.registry.add<Brain>(e);
+        const dangine::Entity e = ctx.scene.registry.create();
+        ctx.scene.registry.add<Transform>(e, {.position = at});
+        ctx.scene.registry.add<Brain>(e);
         return e;
     }
-    void movePlayer(glm::vec3 at) { ctx.registry.get<Transform>(ctx.playerEntity)->position = at; }
+    void movePlayer(glm::vec3 at) { ctx.scene.registry.get<Transform>(ctx.scene.playerEntity)->position = at; }
     void update(int wakeHops) {
         areaTrackSystem(ctx);
         sleepSystem(ctx, 60.0f, 8.0f, wakeHops);
     }
-    bool asleep(dangine::Entity e) const { return ctx.registry.has<Asleep>(e); }
+    bool asleep(dangine::Entity e) const { return ctx.scene.registry.has<Asleep>(e); }
 };
 
 } // namespace
 
 TEST_CASE("area entities: portal hops count doorways, and a closed-off area is unreachable") {
     World w;
-    REQUIRE(w.ctx.areas.areas.size() == 4);
-    const std::vector<int> hops = areaHops(w.ctx.areas, w.left);
+    REQUIRE(w.ctx.scene.world.areas.areas.size() == 4);
+    const std::vector<int> hops = areaHops(w.ctx.scene.world.areas, w.left);
     REQUIRE(hops.size() == 4);
     CHECK(hops[static_cast<std::size_t>(w.left)] == 0);
     CHECK(hops[static_cast<std::size_t>(w.middle)] == 1);
     CHECK(hops[static_cast<std::size_t>(w.right)] == 2);
     CHECK(hops[static_cast<std::size_t>(w.closet)] == -1);
-    CHECK(areaHops(w.ctx.areas, w.middle)[static_cast<std::size_t>(w.right)] == 1);
-    for (const int h : areaHops(w.ctx.areas, -1)) CHECK(h == -1);
-    for (const int h : areaHops(w.ctx.areas, 4)) CHECK(h == -1);
+    CHECK(areaHops(w.ctx.scene.world.areas, w.middle)[static_cast<std::size_t>(w.right)] == 1);
+    for (const int h : areaHops(w.ctx.scene.world.areas, -1)) CHECK(h == -1);
+    for (const int h : areaHops(w.ctx.scene.world.areas, 4)) CHECK(h == -1);
     CHECK(areaHops(dangine::AreaGraph{}, 0).empty());
 }
 
@@ -75,23 +75,23 @@ TEST_CASE("area entities: InArea follows entities that move; nothing is tracked 
     World w;
     const dangine::Entity s = w.slime(tile(6, 1));
     areaTrackSystem(w.ctx);
-    REQUIRE(w.ctx.registry.has<InArea>(s));
-    CHECK(w.ctx.registry.get<InArea>(s)->area == w.middle);
-    CHECK(w.ctx.registry.get<InArea>(w.ctx.playerEntity)->area == w.left);
+    REQUIRE(w.ctx.scene.registry.has<InArea>(s));
+    CHECK(w.ctx.scene.registry.get<InArea>(s)->area == w.middle);
+    CHECK(w.ctx.scene.registry.get<InArea>(w.ctx.scene.playerEntity)->area == w.left);
     CHECK(areaTrackedCount(w.ctx) == 2);
 
-    w.ctx.registry.get<Transform>(s)->position = tile(10, 3);
+    w.ctx.scene.registry.get<Transform>(s)->position = tile(10, 3);
     areaTrackSystem(w.ctx);
-    CHECK(w.ctx.registry.get<InArea>(s)->area == w.right);
-    w.ctx.registry.get<Transform>(s)->position = {6.0f, 0.0f, 50.0f}; // off the map
+    CHECK(w.ctx.scene.registry.get<InArea>(s)->area == w.right);
+    w.ctx.scene.registry.get<Transform>(s)->position = {6.0f, 0.0f, 50.0f}; // off the map
     areaTrackSystem(w.ctx);
-    CHECK(w.ctx.registry.get<InArea>(s)->area == -1);
+    CHECK(w.ctx.scene.registry.get<InArea>(s)->area == -1);
 
     GameContext outdoors;
-    const dangine::Entity e = outdoors.registry.create();
-    outdoors.registry.add<Transform>(e);
+    const dangine::Entity e = outdoors.scene.registry.create();
+    outdoors.scene.registry.add<Transform>(e);
     areaTrackSystem(outdoors);
-    CHECK_FALSE(outdoors.registry.has<InArea>(e));
+    CHECK_FALSE(outdoors.scene.registry.has<InArea>(e));
 }
 
 TEST_CASE("sleep: the rule by distance and portal hops") {
@@ -145,12 +145,12 @@ TEST_CASE("sleep: a chase across a portal finds the next area awake") {
     const dangine::Entity pack = w.slime(tile(10, 2));
     w.update(0);
     REQUIRE(w.asleep(pack));
-    w.ctx.registry.get<Brain>(chaser)->state = Brain::State::Chase;
+    w.ctx.scene.registry.get<Brain>(chaser)->state = Brain::State::Chase;
     w.update(0);
     CHECK_FALSE(w.asleep(chaser));
     CHECK_FALSE(w.asleep(pack)); // next to the chaser's area
-    w.ctx.registry.get<Brain>(chaser)->state = Brain::State::Wander;
-    w.ctx.registry.get<Transform>(chaser)->position = tile(2, 2); // gave up, back beside the player
+    w.ctx.scene.registry.get<Brain>(chaser)->state = Brain::State::Wander;
+    w.ctx.scene.registry.get<Transform>(chaser)->position = tile(2, 2); // gave up, back beside the player
     w.update(0);
     CHECK(w.asleep(pack));
 }

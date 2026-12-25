@@ -11,7 +11,7 @@ namespace {
 
 struct Scene {
     dangine::Heightfield hf;
-    TerrainLook look;
+    dangine::TerrainLook look;
     BiomeMap biomes;
     dangine::GridLighting lighting;
     dangine::GridMap walk;
@@ -61,7 +61,7 @@ TEST_CASE("chunk lighting: every chunk's vertex colours equal the whole terrain'
         for (int cx = 0; cx < 4; ++cx) {
             const ChunkColorInputs in = chunkColorInputs(sc.look, sc.biomes, sc.lighting, sc.walk, {cx, cz}, sc.hf.cellSize);
             CHECK(in.lighting.lights.size() < sc.lighting.lights.size()); // only the nearby lights
-            const dangine::MeshData mesh = dangine::buildHeightfieldChunkMesh(sc.hf, chunkCells({cx, cz}), {}, chunkVertexColor(in));
+            const dangine::MeshData mesh = dangine::buildHeightfieldChunkMesh(sc.hf, dangine::chunkCells({cx, cz}), {}, chunkVertexColor(in));
             for (const dangine::Vertex& v : mesh.vertices) {
                 const auto at = cell(v.position);
                 if (v.color != wholeColor.at(at)) ++mismatches;

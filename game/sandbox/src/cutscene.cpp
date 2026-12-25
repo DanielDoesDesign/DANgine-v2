@@ -46,8 +46,8 @@ dangine::Ease easeOf(const json& j, dangine::Ease fallback) {
 
 float groundAt(GameContext& ctx, float x, float z) {
     dangine::RayHit hit;
-    if (ctx.collision && ctx.collision->raycast({x, 80.0f, z}, {0.0f, -1.0f, 0.0f}, 200.0f, hit)) return hit.point.y;
-    if (ctx.terrain) return ctx.terrain->heightAt(x, z);
+    if (ctx.scene.world.collision.raycast({x, 80.0f, z}, {0.0f, -1.0f, 0.0f}, 200.0f, hit)) return hit.point.y;
+    if (ctx.scene.world.terrain) return ctx.scene.world.terrain->heightAt(x, z);
     return 0.0f;
 }
 
@@ -115,7 +115,7 @@ dangine::SeqAction verb(GameContext& ctx, const std::string& name, const json& v
         auto t = std::make_shared<float>(0.0f);
         const auto place = [&ctx, id, dest, start, then](float k, bool end) {
             const Entity e = who(ctx, id);
-            Transform* tr = e ? ctx.registry.get<Transform>(e) : nullptr;
+            Transform* tr = e ? ctx.scene.registry.get<Transform>(e) : nullptr;
             if (!tr) return;
             const glm::vec2 p = *start + (dest - *start) * k;
             tr->position = {p.x, groundAt(ctx, p.x, p.y), p.y};
@@ -123,7 +123,7 @@ dangine::SeqAction verb(GameContext& ctx, const std::string& name, const json& v
         };
         return {[&ctx, id, dest, time, clip, start, begun, t, place](float dt) {
                     const Entity e = who(ctx, id);
-                    Transform* tr = e ? ctx.registry.get<Transform>(e) : nullptr;
+                    Transform* tr = e ? ctx.scene.registry.get<Transform>(e) : nullptr;
                     if (!tr) return true;
                     if (!*begun) {
                         *begun = true;
@@ -140,7 +140,7 @@ dangine::SeqAction verb(GameContext& ctx, const std::string& name, const json& v
                 [&ctx, id, dest, start, begun, place] {
                     if (!*begun) {
                         const Entity e = who(ctx, id);
-                        if (const Transform* tr = e ? ctx.registry.get<Transform>(e) : nullptr) *start = {tr->position.x, tr->position.z};
+                        if (const Transform* tr = e ? ctx.scene.registry.get<Transform>(e) : nullptr) *start = {tr->position.x, tr->position.z};
                     }
                     place(1.0f, true);
                 },
@@ -152,7 +152,7 @@ dangine::SeqAction verb(GameContext& ctx, const std::string& name, const json& v
         auto from = std::make_shared<float>(0.0f);
         auto begun = std::make_shared<bool>(false);
         return dangine::tweenAction(v.value("time", 0.4f), dangine::Ease::InOutQuad, [&ctx, id, yaw, from, begun](float k) {
-            Transform* tr = ctx.registry.get<Transform>(who(ctx, id));
+            Transform* tr = ctx.scene.registry.get<Transform>(who(ctx, id));
             if (!tr) return;
             if (!*begun) *from = tr->yawDeg, *begun = true;
             tr->yawDeg = *from + glm::degrees(wrapAngle(glm::radians(yaw - *from))) * k;
@@ -215,11 +215,11 @@ dangine::SeqAction verb(GameContext& ctx, const std::string& name, const json& v
         }, "title");
     }
     if (name == "letterbox") return dangine::callAction([on = v.get<bool>()] { g.letterbox = on; }, "letterbox");
-    if (name == "flag") return dangine::callAction([&ctx, f = v.get<std::string>()] { ctx.flags.insert(f); }, "flag");
+    if (name == "flag") return dangine::callAction([&ctx, f = v.get<std::string>()] { ctx.scene.flags.insert(f); }, "flag");
     if (name == "remove") {
         return dangine::callAction([&ctx, id = v.get<std::string>()] {
             if (const auto it = g.actors.find(id); it != g.actors.end()) {
-                ctx.registry.destroy(it->second);
+                ctx.scene.registry.destroy(it->second);
                 g.actors.erase(it);
             }
         }, "remove");
@@ -229,7 +229,7 @@ dangine::SeqAction verb(GameContext& ctx, const std::string& name, const json& v
 }
 
 void removeActors(GameContext& ctx) {
-    for (const auto& [id, e] : g.actors) ctx.registry.destroy(e);
+    for (const auto& [id, e] : g.actors) ctx.scene.registry.destroy(e);
     g.actors.clear();
 }
 

@@ -31,7 +31,7 @@ int offerPrice(const Shop::Offer& o) {
 }
 
 bool owns(GameContext& ctx, std::string_view item) {
-    const Armory* a = ctx.registry.get<Armory>(ctx.playerEntity);
+    const Armory* a = ctx.scene.registry.get<Armory>(ctx.scene.playerEntity);
     return item.starts_with("weapon:") && a &&
            std::find(a->owned.begin(), a->owned.end(), item.substr(7)) != a->owned.end();
 }
@@ -39,7 +39,7 @@ bool owns(GameContext& ctx, std::string_view item) {
 } // namespace
 
 bool giveItem(GameContext& ctx, std::string_view item, int count) {
-    Inventory* inv = ctx.registry.get<Inventory>(ctx.playerEntity);
+    Inventory* inv = ctx.scene.registry.get<Inventory>(ctx.scene.playerEntity);
     if (!inv) return false;
     if (item == "gem") inv->gems += count;
     else if (item == "arrows") inv->arrows += count;
@@ -72,7 +72,7 @@ Entity interactFocus(GameContext& ctx) {
     Entity best = dangine::kNoEntity;
     // Small targets first: the one the view ray passes closest to (relative to distance).
     float bestAim = 1e9f;
-    ctx.registry.each<Interactable, Transform>([&](Entity e, Interactable& it, Transform& t) {
+    ctx.scene.registry.each<Interactable, Transform>([&](Entity e, Interactable& it, Transform& t) {
         if (it.aim <= 0.0f) return;
         const glm::vec3 to = t.position - eye;
         const float along = glm::dot(to, fwd);
@@ -84,7 +84,7 @@ Entity interactFocus(GameContext& ctx) {
     });
     if (best != dangine::kNoEntity) return best;
     float bestDist = 1e9f;
-    ctx.registry.each<Interactable, Transform>([&](Entity e, Interactable& it, Transform& t) {
+    ctx.scene.registry.each<Interactable, Transform>([&](Entity e, Interactable& it, Transform& t) {
         if (it.aim > 0.0f) return;
         const float d = horizontalDistance(eye, t.position);
         if (d > it.radius || d >= bestDist) return;
@@ -104,10 +104,10 @@ std::string interact(GameContext& ctx) {
         return "closed shop";
     }
     const Entity focus = interactFocus(ctx);
-    const Interactable* it = focus ? ctx.registry.get<Interactable>(focus) : nullptr;
-    if (!it) return advanceSpeech(ctx, ctx.playerEntity) ? "next line" : "nothing to use";
+    const Interactable* it = focus ? ctx.scene.registry.get<Interactable>(focus) : nullptr;
+    if (!it) return advanceSpeech(ctx, ctx.scene.playerEntity) ? "next line" : "nothing to use";
     if (it->action == "heal") {
-        Health* h = ctx.registry.get<Health>(ctx.playerEntity);
+        Health* h = ctx.scene.registry.get<Health>(ctx.scene.playerEntity);
         if (h && h->hp < h->max) {
             h->hp = h->max;
             ctx.hud->message("The cold well water mends your wounds.");
@@ -119,9 +119,9 @@ std::string interact(GameContext& ctx) {
     if (it->action == "talk" && advanceSpeech(ctx, focus)) return "next line"; // E moves a conversation on
     if (it->action == "talk" && ctx.questBook) return talkTo(ctx, *ctx.questBook, focus);
     if (it->action == "take") {
-        const Pickup* p = ctx.registry.get<Pickup>(focus);
+        const Pickup* p = ctx.scene.registry.get<Pickup>(focus);
         if (p && p->item.starts_with("weapon:") && giveWeapon(ctx, p->item.substr(7))) {
-            ctx.registry.destroy(focus);
+            ctx.scene.registry.destroy(focus);
             return "took " + p->item.substr(7);
         }
         ctx.hud->message("You already carry one.");
@@ -130,17 +130,17 @@ std::string interact(GameContext& ctx) {
     if (it->action == "open_chest") return openChest(ctx, focus);
     if (it->action == "door") return useDoor(ctx, focus);
     if (it->action == "gate_set" || it->action == "gate_enter") return useGate(ctx, focus);
-    if (it->action == "shop" && ctx.registry.get<Shop>(focus)) {
+    if (it->action == "shop" && ctx.scene.registry.get<Shop>(focus)) {
         ctx.openShop = focus;
-        ctx.hud->message(ctx.registry.get<Shop>(focus)->greeting);
+        ctx.hud->message(ctx.scene.registry.get<Shop>(focus)->greeting);
         return "opened shop";
     }
     return "nothing happens";
 }
 
 bool buy(GameContext& ctx, int index) {
-    const Shop* shop = ctx.openShop ? ctx.registry.get<Shop>(ctx.openShop) : nullptr;
-    Inventory* inv = ctx.registry.get<Inventory>(ctx.playerEntity);
+    const Shop* shop = ctx.openShop ? ctx.scene.registry.get<Shop>(ctx.openShop) : nullptr;
+    Inventory* inv = ctx.scene.registry.get<Inventory>(ctx.scene.playerEntity);
     if (!shop || !inv || index < 0 || index >= static_cast<int>(shop->offers.size())) return false;
     const Shop::Offer& o = shop->offers[static_cast<std::size_t>(index)];
     const int price = offerPrice(o);
@@ -160,8 +160,8 @@ bool buy(GameContext& ctx, int index) {
 }
 
 bool drinkPotion(GameContext& ctx) {
-    Inventory* inv = ctx.registry.get<Inventory>(ctx.playerEntity);
-    Health* h = ctx.registry.get<Health>(ctx.playerEntity);
+    Inventory* inv = ctx.scene.registry.get<Inventory>(ctx.scene.playerEntity);
+    Health* h = ctx.scene.registry.get<Health>(ctx.scene.playerEntity);
     if (!inv || !h) return false;
     if (inv->potions <= 0) {
         ctx.hud->message("You have no potions.");
@@ -180,15 +180,15 @@ bool drinkPotion(GameContext& ctx) {
 void townSystem(GameContext& ctx) {
     // Walk away from the counter and the merchant stops talking.
     if (ctx.openShop) {
-        const Transform* st = ctx.registry.get<Transform>(ctx.openShop);
-        const Interactable* it = ctx.registry.get<Interactable>(ctx.openShop);
+        const Transform* st = ctx.scene.registry.get<Transform>(ctx.openShop);
+        const Interactable* it = ctx.scene.registry.get<Interactable>(ctx.openShop);
         if (!st || !it || horizontalDistance(ctx.player->camera().position, st->position) > it->radius + 1.0f) {
             ctx.openShop = dangine::kNoEntity;
         }
     }
     std::vector<std::string> panel;
-    if (const Shop* shop = ctx.openShop ? ctx.registry.get<Shop>(ctx.openShop) : nullptr) {
-        const Inventory* inv = ctx.registry.get<Inventory>(ctx.playerEntity);
+    if (const Shop* shop = ctx.openShop ? ctx.scene.registry.get<Shop>(ctx.openShop) : nullptr) {
+        const Inventory* inv = ctx.scene.registry.get<Inventory>(ctx.scene.playerEntity);
         panel.push_back("- MERCHANT -");
         for (std::size_t i = 0; i < shop->offers.size(); ++i) {
             const Shop::Offer& o = shop->offers[i];
@@ -202,7 +202,7 @@ void townSystem(GameContext& ctx) {
         ctx.hud->setPrompt("");
     } else {
         const Entity focus = interactFocus(ctx);
-        const Interactable* it = focus ? ctx.registry.get<Interactable>(focus) : nullptr;
+        const Interactable* it = focus ? ctx.scene.registry.get<Interactable>(focus) : nullptr;
         ctx.hud->setPrompt(it && !conversationActive(ctx) ? "E: " + it->prompt : "");
     }
     ctx.hud->setPanel(std::move(panel));

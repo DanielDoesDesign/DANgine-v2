@@ -7,11 +7,10 @@
 #include <format>
 
 void Editor::paintAreas(BLContext& c, const OrthoView& v, const std::function<BLPoint(const glm::vec3&)>& px, double k) {
-    if (!ctx_.map) return;
     const dangine::AreaGraph& graph = levelAreas(ctx_);
     const std::vector<glm::vec4>& palette = areaPalette();
     std::vector<BLPath> paths(palette.size() + 1); // per colour, then the portals
-    for (const AreaLine& line : areaLines(graph, *ctx_.map)) {
+    for (const AreaLine& line : areaLines(graph, ctx_.scene.world.map)) {
         BLPath& path = paths[line.colour < 0 ? palette.size() : static_cast<std::size_t>(line.colour)];
         path.moveTo(px(line.a));
         path.lineTo(px(line.b));

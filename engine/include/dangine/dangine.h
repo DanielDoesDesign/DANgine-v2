@@ -21,3 +21,4 @@
 #include <dangine/renderer.h>
 #include <dangine/mesh_edges.h>
 #include <dangine/speech_bubble.h>
+#include <dangine/scene.h>

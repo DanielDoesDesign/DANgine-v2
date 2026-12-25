@@ -8,7 +8,7 @@
 // before the HUD. Callers (quests, cutscenes, conversations) only use the functions below.
 //
 //   say(ctx, npc, {"Hello.", "Fine day."});                     // queue of lines, auto-advancing
-//   sayLine(ctx, ctx.playerEntity, "Where am I?", 2.5f);         // one line held 2.5 s after typing
+//   sayLine(ctx, ctx.scene.playerEntity, "Where am I?", 2.5f);         // one line held 2.5 s after typing
 //   say(ctx, npc, lines, {.autoAdvance = false});                // cutscene: waits for advanceSpeech
 //   while (isSpeaking(ctx, npc)) ...
 #include "game_context.h"

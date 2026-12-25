@@ -21,7 +21,7 @@
 //   speaker   "self" (default: whoever the conversation was started on), "player", an Npc id, or an
 //             entity kind (Name::kind) in the level
 //   say       a line or a list of lines; each is shown in a bubble over the speaker until it is done
-//   if        a flag or list of flags (ctx.flags) that must all be set; "!flag" must be unset.
+//   if        a flag or list of flags (ctx.scene.flags) that must all be set; "!flag" must be unset.
 //             A node whose conditions fail is skipped (its `goto` too).
 //   do        an effect or list, applied when the node is entered (before its lines):
 //               set <flag> | clear <flag> | give <item> [count] | start <quest> | finish <quest>

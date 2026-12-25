@@ -1,0 +1,156 @@
+#pragma once
+// The scene: what a running game holds besides its own rules. A World is one loaded level (its grid
+// or terrain, collision, lighting, the meshes drawn for it, its areas and spawn points); the Scene is
+// the session around it (the entity registry, the active World, the renderer, world flags, a pending
+// level change, editor marks). Games keep their own state next to a Scene and pass it to systems.
+// docs/design/ENGINE_SPLIT.md describes the move of these types out of the sandbox game.
+#include <dangine/areas.h>
+#include <dangine/chunk.h>
+#include <dangine/collision.h>
+#include <dangine/grid_map.h>
+#include <dangine/heightfield.h>
+#include <dangine/registry.h>
+#include <dangine/renderer.h>
+
+#include <chrono>
+#include <map>
+#include <optional>
+#include <set>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace dangine {
+
+// What the renderer draws for the level itself (besides entities).
+struct LevelView {
+    struct Static {
+        MeshHandle mesh = 0;
+        TextureHandle texture = 0;
+        bool block = false;  // a blockout shape: rebuilt on its own by the editor
+        int blockIndex = -1; // which block (index into the level's "blocks"); one mesh each
+        // Its shape's edges as lines (featureEdges), for the editor's edges-only wireframe; 0 on statics
+        // whose edges another one carries (a dungeon's walls, floors and ceilings share one).
+        MeshHandle edges = 0;
+        // Streaming (docs/design/STREAMING.md): the dungeon area it belongs to (AreaGraph id; -1: drawn
+        // whatever is visible), or the terrain chunk it belongs to (chunked: removed with the chunk).
+        int area = -1;
+        bool chunked = false;
+        ChunkKey chunk{};
+        // Its world box (meshBounds of its mesh): drawn only when it meets the view frustum. None: always drawn.
+        std::optional<AABB> bounds;
+    };
+    std::vector<Static> statics;
+    FogSettings fog;
+    std::optional<SkySettings> sky; // outdoors
+    glm::vec3 clearColor{0.0f};
+    float viewDistance = 120.0f;
+};
+
+// A named arrival point in a level.
+struct SpawnPoint {
+    glm::vec3 position{0.0f};
+    float yawDeg = 0.0f;
+};
+
+// A level change requested by a system, applied by the game between updates.
+struct Travel {
+    std::string level;
+    std::string spawn;
+    std::string message;
+};
+
+// How the last level load spent its time (the debug overlay, watches ld_*): named phases in the
+// order first reached; marking a phase again adds to it. Counts are taken when the load ends.
+struct LoadStats {
+    std::string level;
+    std::vector<std::pair<std::string, double>> phases; // name, ms
+    double totalMs = 0.0, assetMs = 0.0;                 // assetMs: disk loads inside the phases
+    int assetLoads = 0, entities = 0, colliders = 0, statics = 0;
+    std::chrono::steady_clock::time_point start, last;
+    void begin(const std::string& name) {
+        *this = {};
+        level = name;
+        start = last = std::chrono::steady_clock::now();
+    }
+    // Adds the time since the previous mark (or begin) to `phase`.
+    void mark(const std::string& phase) {
+        const auto now = std::chrono::steady_clock::now();
+        const double ms = std::chrono::duration<double, std::milli>(now - last).count();
+        last = now;
+        for (auto& [name, total] : phases) {
+            if (name == phase) {
+                total += ms;
+                return;
+            }
+        }
+        phases.emplace_back(phase, ms);
+    }
+    double ms(const std::string& phase) const {
+        for (const auto& [name, total] : phases) {
+            if (name == phase) return total;
+        }
+        return 0.0;
+    }
+};
+
+// Grid levels: the floor/wall/ceiling texture of each tile ("textureSquares": they change in
+// squares of `size` tiles; a wall takes the square of the open tile it faces).
+struct SurfaceTextures {
+    int size = 1 << 20;
+    std::vector<std::string> floors, walls, ceilings;
+    static int floorDiv(int a, int b) { return a / b - (a % b != 0 && (a < 0) != (b < 0)); }
+    glm::ivec2 squareOf(glm::ivec2 tile) const { return {floorDiv(tile.x, size), floorDiv(tile.y, size)}; }
+    std::size_t square(glm::ivec2 tile) const { // tiles north/west of 0 (a grown grid) wrap round too
+        const glm::ivec2 q = squareOf(tile);
+        const long long n = q.x + 2LL * q.y;
+        return static_cast<std::size_t>(((n % 1000003) + 1000003) % 1000003);
+    }
+    const std::string& floor(glm::ivec2 tile) const { return floors[square(tile) % floors.size()]; }
+    const std::string& wall(glm::ivec2 openTile) const { return walls[(square(openTile) + 1) % walls.size()]; }
+    const std::string& ceiling(glm::ivec2 tile) const { return ceilings[square(tile) % ceilings.size()]; }
+};
+
+// Outdoors: what colours the terrain mesh (built on load and again after sculpting).
+struct TerrainLook {
+    std::vector<std::vector<glm::vec2>> paths; // flattened tracks, drawn in pathColor
+    glm::vec3 pathColor{0.62f, 0.5f, 0.36f}, grassTint{1.0f};
+    float snowLine = 1e9f, uvScale = 4.0f;
+};
+
+// One loaded level.
+struct World {
+    std::string name;   // the level's file name (assets/maps/<name>.json)
+    std::string title;  // shown on the HUD
+    std::string source; // the JSON it was built from (after generation)
+    GridMap map;        // dungeons: the tile map; outdoors: the walk grid
+    CollisionWorld collision;
+    GridLighting lighting;
+    LevelView view;
+    std::optional<Heightfield> terrain;       // outdoors only
+    TerrainLook terrainLook;                  // outdoors only
+    AreaGraph areas;                          // dungeons: areas and portals; empty outdoors
+    std::map<std::string, SpawnPoint> spawns; // named arrival points ("start", "crypt_door", ...)
+    SurfaceTextures surfaces;                 // grid levels
+};
+
+// The session around the active World.
+struct Scene {
+    Registry registry;
+    World world;
+    Renderer* renderer = nullptr;
+    Entity playerEntity = kNoEntity;
+    LoadStats loadStats;       // the last level load
+    std::string levelOverride; // level JSON to load instead of the file, once (the editor's reload)
+    std::string levelPatch;    // JSON merge patch for the next level load, with "_for": level
+    std::optional<Travel> travel;
+    std::set<std::string> flags; // world facts: "cleared:crypt", "quest:crypt:done", ...
+    // Editor marks, drawn by the game's rendering: what the cursor / crosshair is on is drawn
+    // brighter, the selection gold. Entities, or blocks by their index in the level's "blocks".
+    Entity highlight = kNoEntity;
+    Entity selectedEntity = kNoEntity;
+    int highlightBlock = -1;
+    int selectedBlock = -1;
+};
+
+} // namespace dangine

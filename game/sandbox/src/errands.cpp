@@ -21,9 +21,9 @@ Entity pickTarget(GameContext& ctx, const std::string& what) {
     const glm::vec3 me = ctx.player->body().position;
     Entity best = dangine::kNoEntity;
     float bestDist = 1e30f;
-    ctx.registry.each<Brain, Transform>([&](Entity e, Brain&, Transform& t) {
-        const Name* n = ctx.registry.get<Name>(e);
-        const bool match = what == "nearest" || what == "all" || (what == "boss" && ctx.registry.has<Boss>(e)) || (n && n->kind == what);
+    ctx.scene.registry.each<Brain, Transform>([&](Entity e, Brain&, Transform& t) {
+        const Name* n = ctx.scene.registry.get<Name>(e);
+        const bool match = what == "nearest" || what == "all" || (what == "boss" && ctx.scene.registry.has<Boss>(e)) || (n && n->kind == what);
         const float d = flat(me, t.position);
         if (match && d < bestDist) {
             best = e;
@@ -35,7 +35,7 @@ Entity pickTarget(GameContext& ctx, const std::string& what) {
 
 // The strongest melee weapon carried (the bot does not aim arrows).
 void readyBestMelee(GameContext& ctx) {
-    const Armory* a = ctx.registry.get<Armory>(ctx.playerEntity);
+    const Armory* a = ctx.scene.registry.get<Armory>(ctx.scene.playerEntity);
     if (!a) return;
     int best = 0;
     float bestDps = 0.0f;
@@ -62,7 +62,7 @@ bool startErrand(GameContext& ctx, const std::string& kind, const std::string& w
     Errand e;
     e.kind = kind;
     e.what = what;
-    e.level = ctx.level;
+    e.level = ctx.scene.world.name;
     if (kind == "hunt") {
         e.target = pickTarget(ctx, what);
         if (!e.target) {
@@ -71,7 +71,7 @@ bool startErrand(GameContext& ctx, const std::string& kind, const std::string& w
         }
         readyBestMelee(ctx);
     } else if (kind == "visit") {
-        ctx.registry.each<Npc>([&](Entity n, Npc& npc) {
+        ctx.scene.registry.each<Npc>([&](Entity n, Npc& npc) {
             if (npc.id == what) e.target = n;
         });
         if (!e.target) {
@@ -79,7 +79,7 @@ bool startErrand(GameContext& ctx, const std::string& kind, const std::string& w
             return false;
         }
     } else if (kind == "enter") {
-        ctx.registry.each<Portal>([&](Entity p, Portal& portal) {
+        ctx.scene.registry.each<Portal>([&](Entity p, Portal& portal) {
             if (portal.level == what) e.target = p;
         });
         if (!e.target) {
@@ -110,14 +110,14 @@ void errandSystem(GameContext& ctx, float dt) {
     e.time += dt;
     e.repath -= dt;
     if (e.time > kTimeout) return stopErrand(ctx, "timed out");
-    if (ctx.level != e.level) { // went through a door (enter) or the level changed under us
+    if (ctx.scene.world.name != e.level) { // went through a door (enter) or the level changed under us
         return stopErrand(ctx, e.kind == "enter" ? "done" : "level changed");
     }
     const glm::vec3 me = ctx.player->body().position;
 
     if (e.kind == "hunt") {
-        const Transform* t = ctx.registry.get<Transform>(e.target);
-        if (!t || !ctx.registry.has<Health>(e.target)) {
+        const Transform* t = ctx.scene.registry.get<Transform>(e.target);
+        if (!t || !ctx.scene.registry.has<Health>(e.target)) {
             if (e.what != "all") return stopErrand(ctx, "done");
             e.target = pickTarget(ctx, "all"); // clearing the level: on to the next one
             e.repath = 0.0f;
@@ -140,7 +140,7 @@ void errandSystem(GameContext& ctx, float dt) {
     }
 
     if (e.kind == "visit") {
-        const Transform* t = ctx.registry.get<Transform>(e.target);
+        const Transform* t = ctx.scene.registry.get<Transform>(e.target);
         if (!t) return stopErrand(ctx, "gone");
         const float d = flat(me, t->position);
         if (d > 2.0f) {
@@ -161,10 +161,10 @@ void errandSystem(GameContext& ctx, float dt) {
     }
 
     if (e.kind == "enter") {
-        const Portal* p = ctx.registry.get<Portal>(e.target);
+        const Portal* p = ctx.scene.registry.get<Portal>(e.target);
         if (!p) return stopErrand(ctx, "gone");
         const glm::vec3 door = (p->trigger.min + p->trigger.max) * 0.5f;
-        if (const Sealed* s = ctx.registry.get<Sealed>(e.target); s && !ctx.flags.contains(s->flag) && flat(me, door) < 2.5f) {
+        if (const Sealed* s = ctx.scene.registry.get<Sealed>(e.target); s && !ctx.scene.flags.contains(s->flag) && flat(me, door) < 2.5f) {
             return stopErrand(ctx, "sealed");
         }
         if (e.repath <= 0.0f || !ctx.player->goalActive()) {

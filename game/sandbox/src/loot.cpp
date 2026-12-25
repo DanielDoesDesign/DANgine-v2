@@ -54,16 +54,16 @@ namespace {
 
 void showOpen(GameContext& ctx, Entity e, Chest& c) {
     c.opened = true;
-    if (ModelVisual* m = ctx.registry.get<ModelVisual>(e)) m->model = &ctx.assets.chestOpen;
-    ctx.registry.remove<Interactable>(e);
+    if (ModelVisual* m = ctx.scene.registry.get<ModelVisual>(e)) m->model = &ctx.assets.chestOpen;
+    ctx.scene.registry.remove<Interactable>(e);
 }
 
 } // namespace
 
-static std::string openedFlag(const GameContext& ctx, const Chest& c) { return std::format("opened:{}:{}", ctx.level, c.index); }
+static std::string openedFlag(const GameContext& ctx, const Chest& c) { return std::format("opened:{}:{}", ctx.scene.world.name, c.index); }
 
 void setupChest(GameContext& ctx, Entity e, const json& entry, int index) {
-    Chest* c = ctx.registry.get<Chest>(e);
+    Chest* c = ctx.scene.registry.get<Chest>(e);
     if (!c) return;
     if (entry.is_object() && entry.contains("loot")) c->table = lootFromJson(entry["loot"]);
     c->index = index;
@@ -71,14 +71,14 @@ void setupChest(GameContext& ctx, Entity e, const json& entry, int index) {
 
 void restoreChests(GameContext& ctx) {
     std::vector<Entity> open;
-    ctx.registry.each<Chest>([&](Entity e, Chest& c) {
-        if (c.index >= 0 && !c.opened && ctx.flags.contains(openedFlag(ctx, c))) open.push_back(e);
+    ctx.scene.registry.each<Chest>([&](Entity e, Chest& c) {
+        if (c.index >= 0 && !c.opened && ctx.scene.flags.contains(openedFlag(ctx, c))) open.push_back(e);
     });
-    for (Entity e : open) showOpen(ctx, e, *ctx.registry.get<Chest>(e)); // (removes a component: not while iterating)
+    for (Entity e : open) showOpen(ctx, e, *ctx.scene.registry.get<Chest>(e)); // (removes a component: not while iterating)
 }
 
 std::string openChest(GameContext& ctx, Entity e) {
-    Chest* c = ctx.registry.get<Chest>(e);
+    Chest* c = ctx.scene.registry.get<Chest>(e);
     if (!c || c->opened) return "";
     static std::mt19937 rng(static_cast<unsigned>(std::chrono::steady_clock::now().time_since_epoch().count()));
     std::uniform_real_distribution<float> roll(0.0f, 1.0f);
@@ -87,7 +87,7 @@ std::string openChest(GameContext& ctx, Entity e) {
         if (r.chance < 1.0f && roll(rng) >= r.chance) continue;
         ++found;
         if (!giveItem(ctx, r.item, r.count)) { // a weapon already carried: it lies in front of the chest
-            if (const Transform* t = ctx.registry.get<Transform>(e); t && r.item.starts_with("weapon:")) {
+            if (const Transform* t = ctx.scene.registry.get<Transform>(e); t && r.item.starts_with("weapon:")) {
                 const float yaw = glm::radians(t->yawDeg);
                 spawnPrefab(ctx, r.item.substr(7), t->position + glm::vec3(std::sin(yaw), 0.0f, std::cos(yaw)) * 1.0f, t->yawDeg);
             }
@@ -95,7 +95,7 @@ std::string openChest(GameContext& ctx, Entity e) {
         }
         if (ctx.hud) ctx.hud->lootPopup(r.item, r.count, itemLabel(r.item, r.count));
     }
-    if (c->index >= 0) ctx.flags.insert(openedFlag(ctx, *c));
+    if (c->index >= 0) ctx.scene.flags.insert(openedFlag(ctx, *c));
     showOpen(ctx, e, *c);
     if (!found && ctx.hud) ctx.hud->message("The chest is empty.");
     return found ? std::format("opened the chest ({} item{})", found, found == 1 ? "" : "s") : "opened an empty chest";

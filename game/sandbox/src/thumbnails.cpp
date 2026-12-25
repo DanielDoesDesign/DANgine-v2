@@ -44,7 +44,6 @@ bool containsNoCase(std::string_view text, const char* filter) {
 // touching the level. Shares the game's asset caches so nothing loads twice.
 struct Thumbnails::Scratch {
     GameContext ctx;
-    dangine::CollisionWorld collision;
 };
 
 Thumbnails::Thumbnails(int size) : size_(std::clamp(size, 8, 512)), prefabNames_(prefabNames()) {
@@ -68,10 +67,9 @@ void Thumbnails::build(GameContext& ctx, dangine::Renderer& r, std::size_t index
     if (!scratch_) {
         scratch_ = std::make_unique<Scratch>();
         scratch_->ctx.assets = ctx.assets; // handles only: the fixed models and loaded textures
-        scratch_->ctx.collision = &scratch_->collision;
     }
     GameContext& sc = scratch_->ctx;
-    sc.renderer = &r;
+    sc.scene.renderer = &r;
     // Share caches both ways (map inserts keep pointers valid; ModelAsset is plain handles).
     sc.assets.cache.insert(ctx.assets.cache.begin(), ctx.assets.cache.end());
     sc.assets.models.insert(ctx.assets.models.begin(), ctx.assets.models.end());
@@ -83,14 +81,14 @@ void Thumbnails::build(GameContext& ctx, dangine::Renderer& r, std::size_t index
 
     // Bounds of everything it made.
     glm::vec3 lo(1e30f), hi(-1e30f);
-    sc.registry.each<ModelVisual, Transform>([&](dangine::Entity, ModelVisual& m, Transform& t) {
+    sc.scene.registry.each<ModelVisual, Transform>([&](dangine::Entity, ModelVisual& m, Transform& t) {
         if (m.model) grow(lo, hi, placed(t, m.lift), m.model->obj.boundsMin, m.model->obj.boundsMax);
     });
-    sc.registry.each<SpriteVisual, Transform>([&](dangine::Entity, SpriteVisual& s, Transform& t) {
+    sc.scene.registry.each<SpriteVisual, Transform>([&](dangine::Entity, SpriteVisual& s, Transform& t) {
         const float hw = s.size.x * 0.5f;
         grow(lo, hi, placed(t, s.lift), {-hw, 0.0f, -hw}, {hw, s.size.y, hw});
     });
-    sc.registry.each<RigVisual, Transform>([&](dangine::Entity, RigVisual& v, Transform& t) {
+    sc.scene.registry.each<RigVisual, Transform>([&](dangine::Entity, RigVisual& v, Transform& t) {
         glm::vec3 a, b;
         if (v.rig) rigBounds(*v.rig, a, b), grow(lo, hi, placed(t, 0.0f), a, b);
     });
@@ -123,20 +121,20 @@ void Thumbnails::build(GameContext& ctx, dangine::Renderer& r, std::size_t index
     if (tex && r.beginOffscreen(tex, kBackground)) {
         r.setCamera(cam);
         r.setFog({});
-        sc.registry.each<ModelVisual, Transform>([&](dangine::Entity e, ModelVisual& m, Transform& t) {
+        sc.scene.registry.each<ModelVisual, Transform>([&](dangine::Entity e, ModelVisual& m, Transform& t) {
             if (!m.model) return;
             glm::vec3 tint = m.tint;
-            if (const Tint* t2 = sc.registry.get<Tint>(e)) tint *= t2->color;
+            if (const Tint* t2 = sc.scene.registry.get<Tint>(e)) tint *= t2->color;
             const glm::mat4 mm = placed(t, m.lift);
             for (std::size_t i = 0; i < m.model->meshes.size(); ++i) {
                 r.drawMesh(m.model->meshes[i], m.model->textures[i], mm, glm::vec4(tint, 1.0f));
             }
         });
-        sc.registry.each<RigVisual, Transform>([&](dangine::Entity, RigVisual& v, Transform& t) {
+        sc.scene.registry.each<RigVisual, Transform>([&](dangine::Entity, RigVisual& v, Transform& t) {
             if (v.rig) drawRig(r, *v.rig, nullptr, placed(t, 0.0f), glm::vec4(v.tint, 1.0f)); // rest pose
         });
-        sc.registry.each<SpriteVisual, Transform>([&](dangine::Entity e, SpriteVisual& s, Transform& t) {
-            const Tint* t2 = sc.registry.get<Tint>(e);
+        sc.scene.registry.each<SpriteVisual, Transform>([&](dangine::Entity e, SpriteVisual& s, Transform& t) {
+            const Tint* t2 = sc.scene.registry.get<Tint>(e);
             r.drawSprite(s.texture, t.position + glm::vec3(0.0f, s.lift, 0.0f), s.size, dangine::spriteFrame(0, s.frames),
                          glm::vec4(t2 ? t2->color : glm::vec3(1.0f), 1.0f));
         });
@@ -145,10 +143,10 @@ void Thumbnails::build(GameContext& ctx, dangine::Renderer& r, std::size_t index
     imguiIds_[index] = r.imguiTexture(tex);
     ++built_;
 
-    const std::vector<dangine::Entity> made = sc.registry.entities();
-    for (dangine::Entity e : made) sc.registry.destroy(e);
-    scratch_->collision.clear();
-    sc.spawns.clear();
+    const std::vector<dangine::Entity> made = sc.scene.registry.entities();
+    for (dangine::Entity e : made) sc.scene.registry.destroy(e);
+    scratch_->ctx.scene.world.collision.clear();
+    sc.scene.world.spawns.clear();
 }
 
 dangine::TextureHandle Thumbnails::ensure(GameContext& ctx, dangine::Renderer& r, std::string_view prefab) {

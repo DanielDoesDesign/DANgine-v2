@@ -24,15 +24,15 @@ TEST_CASE("chunk rings: distance to a chunk, the chunks in range nearest first, 
     CHECK(chunkDistance({1, 0}, {10.0f, 10.0f}, 2.0f) == doctest::Approx(22.0f)); // chunk 1 starts at x = 32
     CHECK(chunkDistance({1, 1}, {10.0f, 10.0f}, 2.0f) == doctest::Approx(std::sqrt(2.0f) * 22.0f));
 
-    const std::vector<ChunkKey> near = chunksInRange({10.0f, 10.0f}, 25.0f, kWorld, 2.0f);
+    const std::vector<dangine::ChunkKey> near = chunksInRange({10.0f, 10.0f}, 25.0f, kWorld, 2.0f);
     REQUIRE(near.size() == 3);
-    CHECK(near[0] == ChunkKey{0, 0});
-    CHECK((near[1] == ChunkKey{0, 1} || near[1] == ChunkKey{1, 0}));
+    CHECK(near[0] == dangine::ChunkKey{0, 0});
+    CHECK((near[1] == dangine::ChunkKey{0, 1} || near[1] == dangine::ChunkKey{1, 0}));
     // Everything: the 3 x 3 chunks covering 40 cells; nothing outside the world.
-    const std::vector<ChunkKey> all = chunksInRange({10.0f, 10.0f}, 1e9f, kWorld, 2.0f);
+    const std::vector<dangine::ChunkKey> all = chunksInRange({10.0f, 10.0f}, 1e9f, kWorld, 2.0f);
     CHECK(all.size() == 9);
-    CHECK(all.front() == ChunkKey{0, 0});
-    CHECK(all.back() == ChunkKey{2, 2});
+    CHECK(all.front() == dangine::ChunkKey{0, 0});
+    CHECK(all.back() == dangine::ChunkKey{2, 2});
     CHECK(chunksInRange({-500.0f, -500.0f}, 10.0f, kWorld, 2.0f).empty());
 }
 
@@ -58,10 +58,10 @@ TEST_CASE("a chunk built alone matches the whole field: heights, tile, mesh posi
     const dangine::Heightfield full = dangine::makeNoiseHeightfield(noiseSettings(*lv));
     const dangine::MeshData whole = dangine::buildHeightfieldMesh(full, 4.0f);
     const ChunkBuild build{lv, kWorld, {}, {}, {}}; // default heights: the level's noise
-    for (const ChunkKey k : {ChunkKey{0, 0}, ChunkKey{1, 1}, ChunkKey{2, 1}}) {
+    for (const dangine::ChunkKey k : {dangine::ChunkKey{0, 0}, dangine::ChunkKey{1, 1}, dangine::ChunkKey{2, 1}}) {
         const ChunkCpu cpu = buildChunk(k, build);
-        const int c0 = k.cx * kChunkCells, r0 = k.cz * kChunkCells;
-        const int cols = std::min(kChunkCells, 40 - c0), rows = std::min(kChunkCells, 40 - r0); // chunk 2 is 8 wide
+        const int c0 = k.cx * dangine::kChunkCells, r0 = k.cz * dangine::kChunkCells;
+        const int cols = std::min(dangine::kChunkCells, 40 - c0), rows = std::min(dangine::kChunkCells, 40 - r0); // chunk 2 is 8 wide
         REQUIRE(cpu.tile);
         REQUIRE(cpu.tile->cols == cols + 1);
         REQUIRE(cpu.tile->rows == rows + 1);
