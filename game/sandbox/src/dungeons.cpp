@@ -23,13 +23,15 @@ struct Pick { // deterministic tile picker inside rooms (same seed, same furnitu
     }
 };
 
-json tile(glm::ivec2 t) { return json::array({t.x, t.y}); }
+// A tile's centre as an entity "pos" (tiles exist only inside the generator; levels place by position).
+json tilePos(glm::ivec2 t, float tileSize) { return json::array({(t.x + 0.5f) * tileSize, (t.y + 0.5f) * tileSize}); }
 
 } // namespace
 
 json buildGeneratedDungeon(const json& level) {
     json out = level;
     const json& g = level.at("generate");
+    const float ts = level.value("tileSize", 2.0f);
     dangine::DungeonGenSettings s;
     s.seed = g.value("seed", 1u);
     s.width = g.value("width", 36);
@@ -89,19 +91,19 @@ json buildGeneratedDungeon(const json& level) {
         rows[static_cast<std::size_t>(door->recess.y)][static_cast<std::size_t>(door->recess.x)] = '.';
         out["grid"] = rows;
         used.push_back(door->front);
-        entities.push_back({{"type", "exit_door"}, {"tile", tile(door->recess)}, {"yaw", door->yaw}});
+        entities.push_back({{"type", "exit_door"}, {"pos", tilePos(door->recess, ts)}, {"yaw", door->yaw}});
         const glm::vec2 away = glm::vec2(start.centre() - door->recess); // arrive facing away from the door
-        entities.push_back({{"type", "player_start"}, {"tile", tile(start.centre())}, {"yaw", std::round(glm::degrees(std::atan2(away.x, away.y)))}});
+        entities.push_back({{"type", "player_start"}, {"pos", tilePos(start.centre(), ts)}, {"yaw", std::round(glm::degrees(std::atan2(away.x, away.y)))}});
     } else {
         used.push_back(start.min);
-        entities.push_back({{"type", "exit"}, {"tile", tile(start.min)}}); // stairs back up, beside the arrival
-        entities.push_back({{"type", "player_start"}, {"tile", tile(start.centre())}, {"yaw", 0.0}});
+        entities.push_back({{"type", "exit"}, {"pos", tilePos(start.min, ts)}}); // stairs back up, beside the arrival
+        entities.push_back({{"type", "player_start"}, {"pos", tilePos(start.centre(), ts)}, {"yaw", 0.0}});
     }
     for (const dangine::DungeonRoom& r : d.rooms) { // two torches per room, opposite corners
         for (glm::ivec2 t : {glm::ivec2(r.min.x + r.size.x - 1, r.min.y), glm::ivec2(r.min.x, r.min.y + r.size.y - 1)}) {
             if (std::find(used.begin(), used.end(), t) != used.end()) continue;
             used.push_back(t);
-            entities.push_back({{"type", "torch"}, {"tile", tile(t)}});
+            entities.push_back({{"type", "torch"}, {"pos", tilePos(t, ts)}});
         }
     }
     // Monsters in every room but the first (and the boss's).
@@ -114,17 +116,18 @@ json buildGeneratedDungeon(const json& level) {
     if (rooms.empty()) rooms.push_back(d.endRoom);
     for (int m = 0; m < monsters; ++m) {
         const dangine::DungeonRoom& r = d.rooms[static_cast<std::size_t>(rooms[static_cast<std::size_t>(m) % rooms.size()])];
-        entities.push_back({{"type", kinds[static_cast<std::size_t>(m) % kinds.size()]}, {"tile", tile(freeTile(r))}});
+        entities.push_back({{"type", kinds[static_cast<std::size_t>(m) % kinds.size()]}, {"pos", tilePos(freeTile(r), ts)}});
     }
     for (int i = 0; i < p.value("gems", 4); ++i) {
-        entities.push_back({{"type", "gem"}, {"tile", tile(freeTile(d.rooms[static_cast<std::size_t>(pick.below(static_cast<int>(d.rooms.size())))]))}});
+        entities.push_back({{"type", "gem"}, {"pos", tilePos(freeTile(d.rooms[static_cast<std::size_t>(pick.below(static_cast<int>(d.rooms.size())))]), ts)}});
     }
     if (p.value("potion", true)) {
-        entities.push_back({{"type", "potion"}, {"tile", tile(freeTile(d.rooms[static_cast<std::size_t>(rooms[rooms.size() / 2])]))}});
+        entities.push_back({{"type", "potion"}, {"pos", tilePos(freeTile(d.rooms[static_cast<std::size_t>(rooms[rooms.size() / 2])]), ts)}});
     }
-    if (p.contains("boss")) entities.push_back({{"type", p["boss"].value("type", "slime")}, {"tile", tile(end.centre())}});
+    if (p.contains("boss")) {
+        entities.push_back({{"type", p["boss"].value("type", "slime")}, {"pos", tilePos(end.centre(), ts)}, {"boss", {{"title", p["boss"].value("title", "The Master")}}}});
+    }
     out["entities"] = entities;
-    out["bossTile"] = tile(end.centre());
     return out;
 }
 
@@ -168,19 +171,18 @@ void finishDungeon(GameContext& ctx, const json& level) {
             ctx.registry.remove<DoorLeaf>(e);
         }
     }
-    const json& boss = level.value("populate", json::object()).value("boss", json());
-    if (!boss.is_object() || !level.contains("bossTile")) return;
-    const glm::vec3 at = dangine::gridTileCenter(*ctx.map, {level["bossTile"][0].get<int>(), level["bossTile"][1].get<int>()});
-    Entity found = dangine::kNoEntity;
-    ctx.registry.each<Brain, Transform>([&](Entity e, Brain&, Transform& t) {
-        if (std::hypot(t.position.x - at.x, t.position.z - at.z) < 0.5f) found = e;
+    // The boss: the entity whose entry carries "boss": {"title": ...}.
+    const json& entries = level.value("entities", json::array());
+    std::vector<std::pair<Entity, std::string>> bosses;
+    ctx.registry.each<LevelRef>([&](Entity e, LevelRef& ref) {
+        if (ref.index < 0 || ref.index >= static_cast<int>(entries.size())) return;
+        const json& b = entries[static_cast<std::size_t>(ref.index)].value("boss", json());
+        if (b.is_object()) bosses.emplace_back(e, b.value("title", "The Master"));
     });
-    if (found == dangine::kNoEntity) return;
-    if (ctx.flags.contains(level.value("clears", ""))) { // already slain: the hall stands empty
-        ctx.registry.destroy(found);
-        return;
+    for (const auto& [e, title] : bosses) {
+        if (ctx.flags.contains(level.value("clears", ""))) ctx.registry.destroy(e); // already slain: the hall stands empty
+        else makeBoss(ctx, e, level.value("clears", ""), title);
     }
-    makeBoss(ctx, found, level.value("clears", ""), boss.value("title", "The Master"));
 }
 
 void applyEntityParams(GameContext& ctx, Entity e, const json& params) {

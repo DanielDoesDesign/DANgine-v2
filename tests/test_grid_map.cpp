@@ -106,9 +106,9 @@ TEST_CASE("grid map: path finding around walls, no corner cutting") {
     CHECK(gridTileAt(m, {3.9f, 0.0f, 2.1f}) == glm::ivec2(1, 1));
 }
 
-TEST_CASE("grid map: entities by tile and by position") {
+TEST_CASE("grid map: entities by position (world space)") {
     GridMap m = parse(R"({"tileSize":2,"grid":["####","#S.#","####"],
-        "entities":[{"type":"torch","tile":[2,1]},{"type":"gem","pos":[3.5,2.25],"yaw":90}]})");
+        "entities":[{"type":"torch","pos":[5,3]},{"type":"gem","pos":[3.5,2.25],"yaw":90}]})");
     REQUIRE(m.entities.size() == 2);
     CHECK(m.entities[0].type == "torch");
     CHECK(m.entities[0].position == glm::vec3(5.0f, 0.0f, 3.0f));
@@ -118,7 +118,7 @@ TEST_CASE("grid map: entities by tile and by position") {
     GridMap bad;
     std::string error;
     CHECK_FALSE(parseGridMap(R"({"grid":["S"],"entities":[{"type":"x"}]})", bad, error));
-    CHECK(error.find("tile") != std::string::npos);
+    CHECK(error.find("pos") != std::string::npos);
 }
 
 TEST_CASE("grid lighting: falloff, walls block light, sprites ignore the normal") {
@@ -177,9 +177,9 @@ TEST_CASE("generated dungeons: walled, connected, deterministic, start and end r
 TEST_CASE("grid map: gridOrigin keeps world tiles when a grid grows north-west") {
     // The same room as "#S.#" at origin 0, grown by one wall tile west and north.
     GridMap a = parse(R"({"tileSize":2,"grid":["####","#S.#","####"],
-        "entities":[{"type":"torch","tile":[2,1]}]})");
+        "entities":[{"type":"torch","pos":[5,3]}]})");
     GridMap b = parse(R"({"tileSize":2,"gridOrigin":[-1,-1],"grid":["#####","#####","##S.#","#####"],
-        "entities":[{"type":"torch","tile":[2,1]}]})");
+        "entities":[{"type":"torch","pos":[5,3]}]})");
     CHECK(b.origin == glm::ivec2(-1, -1));
     CHECK(b.spawn == a.spawn); // the spawn tile kept its world place
     CHECK(b.entities[0].position == a.entities[0].position);
@@ -317,7 +317,7 @@ TEST_CASE("grid3d: storeys, shafts, floor queries") {
         "tiles":[{"at":[2,1],"to":[3,1],"slope":"e","floor":[0,4],"ceiling":[3,7]}],
         "storeys":[{"base":4,"grid":["######","####.#","#..###","######"],
                     "tiles":[{"at":[4,1],"floor":0}]}],
-        "entities":[{"type":"gem","tile":[4,1],"storey":1},{"type":"gem","tile":[3,1]}]})");
+        "entities":[{"type":"gem","pos":[9,3],"storey":1},{"type":"gem","pos":[7,3]}]})");
     CHECK(m.spawn.y == 0.0f);
     REQUIRE(m.entities.size() == 2);
     CHECK(m.entities[0].position.y == doctest::Approx(4.0f));

@@ -452,15 +452,11 @@ bool parseGridMap(const std::string& text, GridMap& out, std::string& error) {
                 error = "entity '" + ent.type + "': no storey " + std::to_string(ent.storey);
                 return false;
             }
-            if (ej.contains("tile")) {
-                const int c = ej["tile"].at(0).get<int>(), r = ej["tile"].at(1).get<int>();
-                ent.position = {(c + 0.5f) * map.tileSize, 0.0f, (r + 0.5f) * map.tileSize};
-            } else if (ej.contains("pos")) {
-                ent.position = {ej["pos"].at(0).get<float>(), 0.0f, ej["pos"].at(1).get<float>()};
-            } else {
-                error = "entity '" + ent.type + "' needs \"tile\" or \"pos\"";
+            if (!ej.contains("pos")) { // entities are placed in world space, never by tile
+                error = "entity '" + ent.type + "' needs \"pos\"";
                 return false;
             }
+            ent.position = {ej["pos"].at(0).get<float>(), 0.0f, ej["pos"].at(1).get<float>()};
             ent.position.y = gridFloorHeightIn(map, ent.position.x, ent.position.z, ent.storey);
             ent.yawDeg = ej.value("yaw", 0.0f);
             ent.scale = ej.value("scale", 1.0f);

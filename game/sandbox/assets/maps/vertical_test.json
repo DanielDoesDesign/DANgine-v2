@@ -65,7 +65,7 @@
     }
   ],
   "entities": [
-    { "type": "player_start", "tile": [6, 8], "yaw": -180 },
+    { "type": "player_start", "pos": [13, 17], "yaw": -180 },
     { "type": "torch", "pos": [2.4, 9.6] },
     { "type": "torch", "pos": [11.6, 9.6] },
     { "type": "torch", "pos": [29.6, 2.4] },
@@ -73,8 +73,8 @@
     { "type": "torch", "pos": [2.4, 16.4] },
     { "type": "torch", "pos": [15.6, 20.4] },
     { "type": "torch", "pos": [24.4, 3.4], "storey": 1 },
-    { "type": "gem", "tile": [7, 9] },
-    { "type": "gem", "tile": [11, 2], "storey": 1 },
+    { "type": "gem", "pos": [15, 19] },
+    { "type": "gem", "pos": [23, 5], "storey": 1 },
     { "type": "barrel", "pos": [37.0, 9.0] },
     { "type": "barrel", "pos": [31.0, 3.4] }
   ]

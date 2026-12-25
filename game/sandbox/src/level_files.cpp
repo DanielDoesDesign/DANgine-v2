@@ -138,8 +138,9 @@ ojson newLevelTemplate(const NewLevelOptions& opts) {
         j["fog"] = {{"color", {0.02, 0.015, 0.03}}, {"start", 3.0}, {"end", 26.0}};
         j["ambient"] = {0.4, 0.4, 0.5};
         j["grid"] = grid;
-        j["entities"] = ojson::array({{{"type", "player_start"}, {"tile", {2, midRow}}, {"yaw", 90.0}}, // facing east (+x), into the room
-                                      {{"type", "exit"}, {"tile", {w - 2, midRow}}}});
+        const double z = (midRow + 0.5) * 2.0; // the middle row's centre (tileSize 2)
+        j["entities"] = ojson::array({{{"type", "player_start"}, {"pos", {5.0, z}}, {"yaw", 90.0}}, // facing east (+x), into the room
+                                      {{"type", "exit"}, {"pos", {(w - 1.5) * 2.0, z}}}});
         return j;
     }
     const int size = std::max(opts.terrainSize, 16);

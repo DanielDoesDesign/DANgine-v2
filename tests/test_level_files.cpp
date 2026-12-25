@@ -24,10 +24,10 @@ TEST_CASE("level files: dungeon template parses as a grid map with a spawn") {
     CHECK(map.isOpen(2, 4));
     REQUIRE(j["entities"].size() == 2);
     CHECK(j["entities"][0]["type"] == "player_start"); // the spawn point object, column 2 row 4
-    CHECK(j["entities"][0]["tile"][0] == 2);
-    CHECK(j["entities"][0]["tile"][1] == 4);
+    CHECK(j["entities"][0]["pos"][0] == 5.0); // column 2's centre (tileSize 2)
+    CHECK(j["entities"][0]["pos"][1] == 9.0); // row 4's
     CHECK(j["entities"][1]["type"] == "exit");
-    for (const auto& e : j["entities"]) CHECK(map.isOpen(e["tile"][0].get<int>(), e["tile"][1].get<int>()));
+    for (const auto& e : j["entities"]) CHECK(map.isOpen(static_cast<int>(e["pos"][0].get<double>() / 2.0), static_cast<int>(e["pos"][1].get<double>() / 2.0)));
 }
 
 TEST_CASE("level files: outdoor template has terrain and a player_start inside it") {

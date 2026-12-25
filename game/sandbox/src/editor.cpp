@@ -183,10 +183,6 @@ json* Editor::entry(int index) {
 glm::vec2 Editor::entryPos(const json& e) const {
     if (e.contains("pos") && e["pos"].size() == 3) return {e["pos"][0].get<float>(), e["pos"][2].get<float>()}; // a block
     if (e.contains("pos")) return {e["pos"][0].get<float>(), e["pos"][1].get<float>()};
-    if (e.contains("tile") && ctx_.map) {
-        const float s = ctx_.map->tileSize;
-        return {(e["tile"][0].get<float>() + 0.5f) * s, (e["tile"][1].get<float>() + 0.5f) * s};
-    }
     return glm::vec2(0.0f);
 }
 
@@ -295,7 +291,6 @@ bool Editor::setPlayerStart(const glm::vec3& at, float yawDeg) {
         if (e.value("type", "") == "player_start") start = &e;
     }
     if (!start) start = &doc_["entities"].emplace_back(json{{"type", "player_start"}});
-    start->erase("tile");
     (*start)["pos"] = {std::round(at.x * 100.0f) / 100.0f, std::round(at.z * 100.0f) / 100.0f};
     (*start)["yaw"] = std::fmod(std::round(yawDeg) + 540.0f, 360.0f) - 180.0f;
     changed();
@@ -386,7 +381,6 @@ void Editor::duplicate() {
         return;
     }
     copy["pos"] = {p.x, p.y};
-    copy.erase("tile");
     doc_["entities"].push_back(copy);
     selected_ = entityCount() - 1;
     rebuildIn_ = 0.0f;
@@ -646,7 +640,6 @@ void Editor::setPos(glm::vec2 p) {
         return;
     }
     (*e)["pos"] = {std::round(p.x * 1000.0f) / 1000.0f, std::round(p.y * 1000.0f) / 1000.0f};
-    e->erase("tile");
     if (Transform* t = ctx_.registry.get<Transform>(entityFor(selected_))) { // on screen now, rebuilt soon
         t->position.x = p.x;
         t->position.z = p.y;

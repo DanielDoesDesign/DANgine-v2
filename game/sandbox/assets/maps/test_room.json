@@ -24,7 +24,7 @@
     "################"
   ],
   "entities": [
-    { "type": "player_start", "tile": [2, 6], "yaw": -180 },
+    { "type": "player_start", "pos": [5, 13], "yaw": -180 },
     { "type": "torch", "pos": [2.4, 2.4] },
     { "type": "torch", "pos": [13.6, 2.4] },
     { "type": "torch", "pos": [16.4, 2.4] },
@@ -37,20 +37,20 @@
     { "type": "barrel", "pos": [29.4, 9.4] },
     { "type": "barrel", "pos": [29.4, 16.6] },
     { "type": "barrel", "pos": [17.0, 21.4] },
-    { "type": "gem", "tile": [5, 4] },
-    { "type": "gem", "tile": [11, 2] },
-    { "type": "gem", "tile": [13, 7] },
-    { "type": "gem", "tile": [6, 10] },
-    { "type": "gem", "tile": [10, 9] },
+    { "type": "gem", "pos": [11, 9] },
+    { "type": "gem", "pos": [23, 5] },
+    { "type": "gem", "pos": [27, 15] },
+    { "type": "gem", "pos": [13, 21] },
+    { "type": "gem", "pos": [21, 19] },
     { "type": "chest", "pos": [3.0, 6.8], "yaw": 90 },
     { "type": "chest", "pos": [24.5, 2.7], "yaw": 0 },
     { "type": "axe", "pos": [24.5, 4.3] },
     { "type": "potion", "pos": [27.4, 19.0] },
     { "type": "chest", "pos": [28.9, 19.0], "yaw": -90 },
-    { "type": "exit", "tile": [1, 6] },
-    { "type": "slime", "tile": [11, 7] },
-    { "type": "slime", "tile": [12, 10] },
-    { "type": "slime", "tile": [13, 3] }
+    { "type": "exit", "pos": [3, 13] },
+    { "type": "slime", "pos": [23, 15] },
+    { "type": "slime", "pos": [25, 21] },
+    { "type": "slime", "pos": [27, 7] }
   ],
   "blocks": [
     { "shape": "box", "pos": [11.5, 0, 3.5], "size": [3, 0.8, 3] },

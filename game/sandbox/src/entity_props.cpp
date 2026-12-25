@@ -43,7 +43,7 @@ struct TypeSpecs {
 };
 constexpr TypeSpecs kTypes[] = {{"crypt", kCrypt}, {"exit", kExit}, {"exit_door", kExit}, {"rig", kRig}};
 
-constexpr std::string_view kCallerKeys[] = {"type", "pos", "tile", "yaw", "scale", "loot"}; // loot: the chest editor (editLootTable)
+constexpr std::string_view kCallerKeys[] = {"type", "pos", "yaw", "scale", "loot"}; // loot: the chest editor (editLootTable)
 
 ImGuiID g_gesture = 0; // the continuous widget whose edit already reported onBeforeChange
 ImGuiID g_rawId = 0;   // the raw JSON field being typed into
