@@ -5,7 +5,7 @@
 
 
 #include "hud.h"
-#include "player.h"
+#include <dangine/player.h>
 #include "prefabs.h"
 #include "progression.h"
 #include "rigs.h"
@@ -87,8 +87,8 @@ void lightingSystem(GameContext& ctx) {
 
 void playerSyncSystem(GameContext& ctx) {
     if (dangine::Transform* t = ctx.scene.registry.get<dangine::Transform>(ctx.scene.playerEntity)) {
-        t->position = ctx.player->body().position;
-        t->yawDeg = glm::degrees(ctx.player->camera().yaw);
+        t->position = ctx.scene.player->body().position;
+        t->yawDeg = glm::degrees(ctx.scene.player->camera().yaw);
     }
 }
 
@@ -135,7 +135,7 @@ void brainSystem(GameContext& ctx, float dt) {
         const float dist = target ? horizontal(pos, target->position) : 1e9f;
         const bool leashed = horizontal(pos, brain.home) > brain.leash * 1.6f; // too far from home: go back
         const glm::vec3 eye = pos + glm::vec3(0, 0.4f, 0), seen = target ? target->position + glm::vec3(0, 1.0f, 0) : eye;
-        const bool sees = target && !ctx.player->noclip() && !leashed && dist < brain.sightRange &&
+        const bool sees = target && !ctx.scene.player->noclip() && !leashed && dist < brain.sightRange &&
                           dangine::gridLineOfSight(ctx.scene.world.map, eye, seen) && !blocksSight(ctx.scene.world.collision, eye, seen);
         const Attacker* attacker = reg.get<Attacker>(e);
         const float reach = attacker ? attacker->range * 0.85f : brain.attackRange;
@@ -196,10 +196,10 @@ void bodySystem(GameContext& ctx, float dt) {
         if (ctx.scene.registry.has<dangine::Asleep>(e)) return; // far away: it holds still (sleep.h)
         body.controller.update(ctx.scene.world.collision, body.input, dt, body.settings);
         // Bodies are not in the static world, so keep them out of the player's space by hand.
-        if (player && !ctx.player->noclip()) {
+        if (player && !ctx.scene.player->noclip()) {
             const glm::vec3 d = body.controller.position - player->position;
             const float dist = glm::length(glm::vec2(d.x, d.z));
-            const float minDist = body.settings.halfWidth + ctx.player->settings().halfWidth + 0.15f;
+            const float minDist = body.settings.halfWidth + ctx.scene.player->settings().halfWidth + 0.15f;
             if (dist < minDist && std::abs(d.y) < 1.5f) {
                 const glm::vec2 dir = dist > 1e-4f ? glm::vec2(d.x, d.z) / dist : glm::vec2(1.0f, 0.0f);
                 const glm::vec3 push(dir.x * (minDist - dist), 0.0f, dir.y * (minDist - dist));
@@ -237,7 +237,7 @@ void combatSystem(GameContext& ctx, float dt) {
         if (h.hp > 0.0f) return;
         if (e == ctx.scene.playerEntity) {
             ctx.hud->message("You collapse... and wake at the entrance.");
-            ctx.player->spawn(ctx.scene.world.map, ctx.scene.world.collision);
+            ctx.scene.player->spawn(ctx.scene.world.map, ctx.scene.world.collision);
             h.hp = h.max;
             return;
         }
@@ -264,7 +264,7 @@ void combatSystem(GameContext& ctx, float dt) {
 
 void portalSystem(GameContext& ctx, float dt) {
     const dangine::Transform* pt = ctx.scene.registry.get<dangine::Transform>(ctx.scene.playerEntity);
-    if (!pt || ctx.scene.travel || ctx.player->noclip()) return;
+    if (!pt || ctx.scene.travel || ctx.scene.player->noclip()) return;
     const glm::vec3 feet = pt->position + glm::vec3(0.0f, 0.1f, 0.0f);
     ctx.scene.registry.each<Sealed>([&](Entity, Sealed& s) { s.cooldown = std::max(0.0f, s.cooldown - dt); });
     ctx.scene.registry.each<dangine::Portal>([&](Entity e, dangine::Portal& p) {
@@ -290,7 +290,7 @@ glm::vec3 markTint(glm::vec3 c, bool selected, bool hovered, double time) {
 
 void renderSystem(GameContext& ctx, dangine::Renderer& r, double time, const dangine::AreaCull* cull) {
     { // The lights the haze glows around: the nearest few to the eye.
-        const glm::vec3 eye = ctx.player->camera().position;
+        const glm::vec3 eye = ctx.scene.player->camera().position;
         std::vector<std::pair<float, dangine::ScatterLight>> near;
         ctx.scene.registry.each<dangine::LightSource, dangine::Transform>([&](dangine::Entity, dangine::LightSource& l, dangine::Transform& t) {
             const glm::vec3 p = t.position + glm::vec3(0.0f, l.height, 0.0f);

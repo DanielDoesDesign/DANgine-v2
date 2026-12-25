@@ -18,7 +18,6 @@
 
 namespace dangine { class ChunkStreamer; }
 class Hud;
-class Player;
 
 // The sandbox's own fixed assets, loaded at start (the shared caches are the Scene's AssetCache).
 struct SandboxAssets {
@@ -54,7 +53,6 @@ struct GameContext {
     dangine::Scene scene;
     SandboxAssets assets;
     Hud* hud = nullptr;
-    Player* player = nullptr;
     int galleryLeftOut = 0; // prefabs the gallery leaves out on purpose (its skip lists), for sb_exhibits_missing
     dangine::Entity openShop = dangine::kNoEntity; // the merchant being talked to
     std::vector<int> biomeDanger; // outdoors: each of scene.world.biomes' danger (biomes.h)

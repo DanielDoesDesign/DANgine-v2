@@ -4,6 +4,8 @@
 #include <string>
 #include <vector>
 
+namespace dangine {
+
 // One row of the Settings menu: how it is shown and which cvars it sets.
 struct Setting {
     enum class Kind { Toggle, Range, Choice, Key }; // Key: cvar holds a key name (bindings.h)
@@ -18,9 +20,12 @@ struct Setting {
     std::vector<std::pair<std::string, std::string>> choices;
 };
 
+// The rows, once at start-up, after registerBindings: the game's own first (their groups come first in
+// the menu), then the engine's Graphics and Controls rows and the key bindings.
+void registerSettings(const std::vector<Setting>& game = {});
 // Every setting, in menu order.
 const std::vector<Setting>& settingsList();
-// The group names, in order (Game, Graphics, Controls).
+// The group names, in menu order (the sandbox: Game, Graphics, Controls).
 const std::vector<std::string>& settingGroups();
 std::string settingText(const Setting& s); // current value as shown, e.g. "ON", "90", "640 x 400"
 void stepSetting(const Setting& s, int direction); // -1 / +1 (wraps for toggles and choices)
@@ -28,3 +33,5 @@ void stepSetting(const Setting& s, int direction); // -1 / +1 (wraps for toggles
 void loadSettings(const std::string& path);
 // Writes the current values.
 void saveSettings(const std::string& path);
+
+} // namespace dangine

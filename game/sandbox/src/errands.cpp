@@ -1,7 +1,7 @@
 #include "errands.h"
 
 #include "hud.h"
-#include "player.h"
+#include <dangine/player.h>
 #include "quests.h"
 #include "weapons.h"
 
@@ -18,7 +18,7 @@ constexpr float kTimeout = 240.0f;  // give up after this long (game seconds)
 float flat(const glm::vec3& a, const glm::vec3& b) { return std::hypot(a.x - b.x, a.z - b.z); }
 
 Entity pickTarget(GameContext& ctx, const std::string& what) {
-    const glm::vec3 me = ctx.player->body().position;
+    const glm::vec3 me = ctx.scene.player->body().position;
     Entity best = dangine::kNoEntity;
     float bestDist = 1e30f;
     ctx.scene.registry.each<Brain, dangine::Transform>([&](Entity e, Brain&, dangine::Transform& t) {
@@ -53,7 +53,7 @@ void readyBestMelee(GameContext& ctx) {
 
 void walkTo(GameContext& ctx, const glm::vec3& goal) {
     std::string error;
-    if (!ctx.player->goTo(goal, true, error)) ctx.errand.result = "no path: " + error;
+    if (!ctx.scene.player->goTo(goal, true, error)) ctx.errand.result = "no path: " + error;
 }
 
 } // namespace
@@ -99,8 +99,8 @@ void stopErrand(GameContext& ctx, const std::string& why) {
     if (!ctx.errand.active) return;
     ctx.errand.active = false;
     ctx.errand.result = why;
-    ctx.player->stop();
-    ctx.player->stopTracking();
+    ctx.scene.player->stop();
+    ctx.scene.player->stopTracking();
     dangine::log::info("sandbox: errand {} {}: {}", ctx.errand.kind, ctx.errand.what, why);
 }
 
@@ -113,7 +113,7 @@ void errandSystem(GameContext& ctx, float dt) {
     if (ctx.scene.world.name != e.level) { // went through a door (enter) or the level changed under us
         return stopErrand(ctx, e.kind == "enter" ? "done" : "level changed");
     }
-    const glm::vec3 me = ctx.player->body().position;
+    const glm::vec3 me = ctx.scene.player->body().position;
 
     if (e.kind == "hunt") {
         const dangine::Transform* t = ctx.scene.registry.get<dangine::Transform>(e.target);
@@ -127,14 +127,14 @@ void errandSystem(GameContext& ctx, float dt) {
         const float reach = equippedWeapon(ctx).reach;
         const float d = flat(me, t->position);
         if (d > reach * 0.75f) {
-            if (e.repath <= 0.0f || !ctx.player->goalActive()) {
+            if (e.repath <= 0.0f || !ctx.scene.player->goalActive()) {
                 e.repath = kRepath;
                 walkTo(ctx, t->position);
             }
             return;
         }
-        if (ctx.player->goalActive()) ctx.player->stop();
-        ctx.player->lookAt(t->position + glm::vec3(0.0f, 0.4f, 0.0f), 0.1f);
+        if (ctx.scene.player->goalActive()) ctx.scene.player->stop();
+        ctx.scene.player->lookAt(t->position + glm::vec3(0.0f, 0.4f, 0.0f), 0.1f);
         playerAttack(ctx); // the weapon's cooldown sets the rhythm
         return;
     }
@@ -144,7 +144,7 @@ void errandSystem(GameContext& ctx, float dt) {
         if (!t) return stopErrand(ctx, "gone");
         const float d = flat(me, t->position);
         if (d > 2.0f) {
-            if (e.repath <= 0.0f || !ctx.player->goalActive()) {
+            if (e.repath <= 0.0f || !ctx.scene.player->goalActive()) {
                 e.repath = 2.0f;
                 // Stop short of the person (they are solid), on the side we come from.
                 glm::vec3 to = me - t->position;
@@ -154,8 +154,8 @@ void errandSystem(GameContext& ctx, float dt) {
             }
             return;
         }
-        ctx.player->stop();
-        ctx.player->lookAt(t->position + glm::vec3(0.0f, 1.5f, 0.0f), 0.2f);
+        ctx.scene.player->stop();
+        ctx.scene.player->lookAt(t->position + glm::vec3(0.0f, 1.5f, 0.0f), 0.2f);
         const std::string said = ctx.questBook ? talkTo(ctx, *ctx.questBook, e.target) : "idle";
         return stopErrand(ctx, said);
     }
@@ -167,7 +167,7 @@ void errandSystem(GameContext& ctx, float dt) {
         if (const Sealed* s = ctx.scene.registry.get<Sealed>(e.target); s && !ctx.scene.flags.contains(s->flag) && flat(me, door) < 2.5f) {
             return stopErrand(ctx, "sealed");
         }
-        if (e.repath <= 0.0f || !ctx.player->goalActive()) {
+        if (e.repath <= 0.0f || !ctx.scene.player->goalActive()) {
             e.repath = 3.0f;
             walkTo(ctx, door);
         }

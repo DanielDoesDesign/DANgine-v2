@@ -5,7 +5,7 @@
 
 #include "components.h"
 #include "editor_math.h"
-#include "player.h"
+#include <dangine/player.h>
 #include "rigs.h"
 
 #include <algorithm>
@@ -292,7 +292,7 @@ void Editor::drawOrthoGizmo(BLContext& c, const OrthoView& v, double mx, double 
 // The ortho views' camera mark moves only once the camera has fully stopped: no move and no turn
 // for a moment (turning on the spot counts as moving, so mouse-look never redraws the views).
 void Editor::trackCamera(float dt) {
-    const dangine::Camera& cam = ctx_.player->camera();
+    const dangine::Camera& cam = ctx_.scene.player->camera();
     const glm::vec3 p = cam.position, f = cam.forward();
     if (glm::length(p - camLast_) > 0.002f || glm::length(f - camLastFwd_) > 0.001f) {
         camStill_ = 0.0f;

@@ -1,4 +1,5 @@
 #include <dangine/levels.h>
+#include <dangine/player.h>
 
 #include <dangine/area_entities.h>
 #include <dangine/area_stream.h>
@@ -284,8 +285,7 @@ bool loadOutdoors(Scene& scene, const json& j) {
     chunks.hooks.vertexColor = [shade = std::make_shared<const TerrainShade>(TerrainShade{map, scene.world.lighting, scene.world.biomes, look})](
                                    const glm::vec3& p, const glm::vec3& n) { return terrainColor(*shade, p, n); };
     chunks.hooks.meshOptions = [&scene, cell = ts.cellSize](ChunkKey key, float) { // detail by distance (chunk_render.h)
-        const auto& eye = scene.levelHooks.eye;
-        return chunkMeshOptions(key, eye ? eye() : glm::vec3(0.0f), cell);
+        return chunkMeshOptions(key, scene.player ? scene.player->camera().position : glm::vec3(0.0f), cell);
     };
     ChunkWorld world;
     world.level = std::make_shared<const json>(j);
@@ -425,7 +425,16 @@ bool loadLevel(Scene& scene, const std::string& name, const std::string& spawn) 
 
     const auto it = scene.world.spawns.find(spawn);
     const SpawnPoint sp = it != scene.world.spawns.end() ? it->second : scene.world.spawns["start"];
-    if (scene.levelHooks.placePlayer) scene.levelHooks.placePlayer(scene, sp);
+    if (Player* player = scene.player) {
+        player->spawn(scene.world.map, scene.world.collision);
+        player->teleport(sp.position + glm::vec3(0.0f, 0.05f, 0.0f));
+        player->lookAngles(sp.yawDeg, 0.0f);
+        player->setViewDistance(scene.world.view.viewDistance);
+        scene.playerEntity = scene.registry.create();
+        scene.registry.add<Name>(scene.playerEntity, {"player"});
+        scene.registry.add<Transform>(scene.playerEntity, {player->body().position});
+        if (scene.levelHooks.playerArrived) scene.levelHooks.playerArrived(scene);
+    }
     scene.loadStats.mark("player");
     LoadStats& ls = scene.loadStats;
     ls.totalMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - ls.start).count();

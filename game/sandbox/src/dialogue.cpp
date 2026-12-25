@@ -1,7 +1,7 @@
 #include "dialogue.h"
 
 #include "hud.h"
-#include "player.h"
+#include <dangine/player.h>
 
 #include <dangine/speech_bubble.h>
 
@@ -132,7 +132,7 @@ bool advanceSpeech(GameContext& ctx, Entity entity) {
 
 void dialogueSystem(GameContext& ctx, float dt) {
     std::vector<Entity> done;
-    const glm::vec3 eye = ctx.player ? ctx.player->camera().position : glm::vec3(0.0f);
+    const glm::vec3 eye = ctx.scene.player ? ctx.scene.player->camera().position : glm::vec3(0.0f);
     ctx.scene.registry.each<Speech>([&](Entity e, Speech& s) {
         const dangine::Transform* t = ctx.scene.registry.get<dangine::Transform>(e);
         const bool isPlayer = e == ctx.scene.playerEntity;
@@ -223,7 +223,7 @@ Entity findSpeaker(GameContext& ctx, const std::string& who) {
         const Entity e = static_cast<Entity>(std::stoul(who));
         return ctx.scene.registry.alive(e) ? e : dangine::kNoEntity;
     }
-    const glm::vec3 eye = ctx.player ? ctx.player->camera().position : glm::vec3(0.0f);
+    const glm::vec3 eye = ctx.scene.player ? ctx.scene.player->camera().position : glm::vec3(0.0f);
     Entity best = dangine::kNoEntity;
     float bestDist = 1e30f;
     for (Entity e : ctx.scene.registry.entities()) {

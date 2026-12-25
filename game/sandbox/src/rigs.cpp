@@ -1,6 +1,6 @@
 #include "rigs.h"
 
-#include "player.h"
+#include <dangine/player.h>
 #include "prefabs.h"
 
 #include <glm/gtc/matrix_transform.hpp>
@@ -14,7 +14,7 @@ using dangine::Entity;
 namespace {
 
 Entity nearestRig(GameContext& ctx) {
-    const glm::vec3 at = ctx.player->body().position;
+    const glm::vec3 at = ctx.scene.player->body().position;
     Entity best = dangine::kNoEntity;
     float bestD = 1e30f;
     ctx.scene.registry.each<dangine::RigVisual, dangine::Transform>([&](Entity e, dangine::RigVisual&, dangine::Transform& t) {
@@ -36,10 +36,10 @@ void registerRigCommands(GameContext& ctx) {
                            out += "usage: rig_spawn <model.bbmodel> [clip]\n";
                            return;
                        }
-                       const glm::vec3 f = c->player->camera().forward();
-                       glm::vec3 at = c->player->body().position + glm::normalize(glm::vec3(f.x, 0.0f, f.z)) * 3.0f;
+                       const glm::vec3 f = c->scene.player->camera().forward();
+                       glm::vec3 at = c->scene.player->body().position + glm::normalize(glm::vec3(f.x, 0.0f, f.z)) * 3.0f;
                        if (c->scene.world.terrain) at.y = c->scene.world.terrain->heightAt(at.x, at.z);
-                       const float yaw = glm::degrees(c->player->camera().yaw) + 180.0f; // facing the player
+                       const float yaw = glm::degrees(c->scene.player->camera().yaw) + 180.0f; // facing the player
                        const Entity e = spawnPrefab(*c, "rig", at, yaw);
                        if (!setRig(c->scene, e, a[1])) {
                            c->scene.registry.destroy(e);

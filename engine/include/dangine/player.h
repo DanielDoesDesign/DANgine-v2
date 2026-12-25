@@ -1,5 +1,5 @@
 #pragma once
-// The sandbox player: physics body + camera, driven by the keyboard/mouse or by an
+// The player: physics body + camera, driven by the keyboard/mouse or by an
 // autopilot (used over MCP). The autopilot produces the same PlayerInput a human does,
 // so driving it exercises the real movement and collision code.
 #include <dangine/dangine.h>
@@ -8,12 +8,14 @@
 #include <string>
 #include <vector>
 
+namespace dangine {
+
 class Player {
 public:
     enum class GoalStatus { Idle, Moving, Arrived, Stuck, Unreachable, Cancelled };
 
-    void spawn(const dangine::GridMap& map, const dangine::CollisionWorld& world);
-    void update(float dt, dangine::Input& input, float mouseSensitivity);
+    void spawn(const GridMap& map, const CollisionWorld& world);
+    void update(float dt, Input& input, float mouseSensitivity);
     void setMoveKeys(bool on) { moveKeys_ = on; } // off: WASD / jump / down are ignored (look still works)
     void setMouseLook(bool on) { mouseLook_ = on; } // off: the mouse does not turn the camera
 
@@ -42,9 +44,9 @@ public:
     void idleTurn(float radians) { camera_.yaw += radians; } // title-screen drift (no physics)
 
     // State
-    const dangine::Camera& camera() const { return camera_; }
-    const dangine::PlayerController& body() const { return body_; }
-    const dangine::PlayerMoveSettings& settings() const { return settings_; }
+    const Camera& camera() const { return camera_; }
+    const PlayerController& body() const { return body_; }
+    const PlayerMoveSettings& settings() const { return settings_; }
     bool noclip() const { return noclip_; }
     GoalStatus goalStatus() const { return goalStatus_; }
     bool goalActive() const { return goalStatus_ == GoalStatus::Moving; }
@@ -57,17 +59,17 @@ public:
     void registerWatches();
 
 private:
-    dangine::PlayerInput autopilot(float dt);
+    PlayerInput autopilot(float dt);
     void easeAutopilotView(float dt);
     bool clearLine(const glm::vec3& a, const glm::vec3& b) const; // player-sized line of sight on the grid
     bool updateTweens(float dt); // true while a glide owns the position
     void syncCamera();
 
-    const dangine::GridMap* map_ = nullptr;
-    const dangine::CollisionWorld* world_ = nullptr;
-    dangine::PlayerController body_;
-    dangine::PlayerMoveSettings settings_;
-    dangine::Camera camera_;
+    const GridMap* map_ = nullptr;
+    const CollisionWorld* world_ = nullptr;
+    PlayerController body_;
+    PlayerMoveSettings settings_;
+    Camera camera_;
     bool invertY_ = false;
     bool noclip_ = false;
     bool jumpRequested_ = false;
@@ -90,3 +92,5 @@ private:
     glm::vec3 stuckCheckPos_{0.0f};
     bool moveKeys_ = true, mouseLook_ = true;
 };
+
+} // namespace dangine

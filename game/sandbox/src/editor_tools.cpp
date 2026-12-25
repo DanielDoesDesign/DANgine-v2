@@ -3,7 +3,7 @@
 #include "editor.h"
 #include "editor_tools.h"
 
-#include "player.h"
+#include <dangine/player.h>
 #include "prefabs.h"
 #include "thumbnails.h"
 
@@ -223,7 +223,7 @@ std::string Editor::toolsText() const {
 }
 
 unsigned Editor::underCursor(std::string* label) const {
-    const dangine::Camera& cam = ctx_.player->camera();
+    const dangine::Camera& cam = ctx_.scene.player->camera();
     const bool crosshair = dangine::input().mouseCaptured() && !looking_;
     if (!crosshair && !cursorRay_) return edtool::Nothing;
     const glm::vec3 o = crosshair ? cam.position : cursorO_, d = crosshair ? cam.forward() : cursorD_;

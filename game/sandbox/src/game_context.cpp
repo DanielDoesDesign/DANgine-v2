@@ -5,7 +5,7 @@
 #include "gallery.h"
 #include <dangine/levels.h>
 #include "loot.h"
-#include "player.h"
+#include <dangine/player.h>
 #include "prefabs.h"
 
 #include <nlohmann/json.hpp>
@@ -83,16 +83,8 @@ void GameContext::registerLevelRules() {
         finishDungeon(*this, j);
         if (j.contains("gallery")) finishGallery(*this, j);
     };
-    hooks.placePlayer = [this, carried](dangine::Scene&, const dangine::SpawnPoint& sp) {
-        Player& p = *player;
-        p.spawn(scene.world.map, scene.world.collision);
-        p.teleport(sp.position + glm::vec3(0.0f, 0.05f, 0.0f));
-        p.lookAngles(sp.yawDeg, 0.0f);
-        p.setViewDistance(scene.world.view.viewDistance);
+    hooks.playerArrived = [carried](dangine::Scene& scene) {
         auto& reg = scene.registry;
-        scene.playerEntity = reg.create();
-        reg.add<dangine::Name>(scene.playerEntity, {"player"});
-        reg.add<dangine::Transform>(scene.playerEntity, {p.body().position});
         reg.add<Health>(scene.playerEntity, carried->health);
         reg.add<Inventory>(scene.playerEntity, carried->inventory);
         reg.add<Armory>(scene.playerEntity, carried->armory);
@@ -100,5 +92,4 @@ void GameContext::registerLevelRules() {
         reg.add<PlayerTag>(scene.playerEntity);
     };
     hooks.roamer = [](const dangine::Registry& reg, dangine::Entity e) { return reg.has<Brain>(e); }; // monsters
-    hooks.eye = [this] { return player->camera().position; };
 }

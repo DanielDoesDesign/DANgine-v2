@@ -3,7 +3,7 @@
 #include "editor_math.h"
 #include "editor_tables.h"
 #include "gizmo3d.h"
-#include "bindings.h"
+#include <dangine/bindings.h>
 
 #include "thumbnails.h"
 
@@ -11,7 +11,7 @@
 #include "components.h"
 #include "hud.h"
 #include <dangine/levels.h>
-#include "player.h"
+#include <dangine/player.h>
 #include "prefabs.h"
 
 #include <imgui.h>
@@ -152,10 +152,10 @@ bool Editor::begin(std::string& why) {
     if (!toolUsable(static_cast<int>(tool_))) tool_ = Tool::Select; // e.g. Raise, and now a dungeon
     active_ = true;
     rightMode_ = -1; // hold mode frees the cursor on the first update
-    wasNoclip_ = ctx_.player->noclip();
+    wasNoclip_ = ctx_.scene.player->noclip();
     flying_ = false;
     applyEditCheats(true);
-    ctx_.player->setNoclip(studio_); // the studio flies its camera; in game you walk (the fly key flies)
+    ctx_.scene.player->setNoclip(studio_); // the studio flies its camera; in game you walk (the fly key flies)
     status_ = savedAs_.empty() ? "Generated level: Save as a new name to keep it" : "Editing " + ctx_.scene.world.name;
     return true;
 }
@@ -168,7 +168,7 @@ void Editor::end() {
     setFlying(false); // back in the body
     aim3D_ = false;
     applyEditCheats(false);
-    ctx_.player->setNoclip(wasNoclip_);
+    ctx_.scene.player->setNoclip(wasNoclip_);
     if (dirty_) ctx_.hud->message("The level has unsaved edits (edit mode, Ctrl+S).");
 }
 
@@ -212,7 +212,7 @@ void Editor::edit(bool rebuild) {
 void Editor::reload() {
     ++revision_;
     ++reloads_;
-    Player& p = *ctx_.player;
+    dangine::Player& p = *ctx_.scene.player;
     const glm::vec3 feet = p.body().position;
     const float yaw = glm::degrees(p.camera().yaw), pitch = glm::degrees(p.camera().pitch);
     json doc = doc_;
@@ -229,7 +229,7 @@ void Editor::reload() {
 // back where you stood, looking the way you looked.
 void Editor::setFlying(bool on) {
     if (on == flying_ || studio_) return;
-    Player& p = *ctx_.player;
+    dangine::Player& p = *ctx_.scene.player;
     flying_ = on;
     if (on) {
         bodyFeet_ = p.body().position;
@@ -626,7 +626,7 @@ glm::vec3 Editor::focus() const {
     }
     const Entity e = entityFor(selected_);
     if (const dangine::Transform* t = e == dangine::kNoEntity ? nullptr : ctx_.scene.registry.get<dangine::Transform>(e)) return t->position;
-    return ctx_.player->body().position;
+    return ctx_.scene.player->body().position;
 }
 
 void Editor::setPos(glm::vec2 p) {
@@ -685,7 +685,7 @@ void Editor::update(const dangine::Input& in, float dt) {
     // The full gizmo while its key is held; a handle only it shows stays until the drag ends.
     const bool fullHandle = gizmoDrag_ == gizmo3d::kRingPitch || gizmoDrag_ == gizmo3d::kRingRoll ||
                             (!blockSel_ && gizmo_ == Gizmo::Move && (gizmoDrag_ == 1 || gizmoDrag_ == gizmo3d::kPlane + 0 || gizmoDrag_ == gizmo3d::kPlane + 2));
-    gizmoFull_ = held(in, Act::GizmoFull) || fullHandle;
+    gizmoFull_ = dangine::held(in, dangine::Act::GizmoFull) || fullHandle;
     // Ctrl+key is never also a tool or a move; Ctrl held alone still aims and drags (the full gizmo's key).
     const bool keys = !ctrl;
     if (ctrl) {
@@ -704,7 +704,7 @@ void Editor::update(const dangine::Input& in, float dt) {
         if (toolUsable(keyed[static_cast<std::size_t>(i)])) tool_ = static_cast<Tool>(keyed[static_cast<std::size_t>(i)]);
         else status_ = std::format("{}: select something it works on first", toolTable()[static_cast<std::size_t>(keyed[static_cast<std::size_t>(i)])].label);
     }
-    const dangine::Camera& cam = ctx_.player->camera();
+    const dangine::Camera& cam = ctx_.scene.player->camera();
     // Arrows move along the world axis nearest the view, so Up is always "away from me".
     const glm::vec2 f(-std::sin(cam.yaw), -std::cos(cam.yaw));
     const glm::vec2 fwd = std::abs(f.x) > std::abs(f.y) ? glm::vec2(f.x > 0 ? 1 : -1, 0) : glm::vec2(0, f.y > 0 ? 1 : -1);
@@ -713,20 +713,20 @@ void Editor::update(const dangine::Input& in, float dt) {
     // Hold the nudge key (Left Alt): WASD push the selection along the compass direction the
     // camera faces (N / E / S / W), Space / C lift and lower blocks; held keys repeat. One undo
     // step per hold. The camera keeps still meanwhile (main.cpp: nudging()).
-    nudging_ = held(in, Act::Nudge) && item();
+    nudging_ = dangine::held(in, dangine::Act::Nudge) && item();
     if (!nudging_) nudgeRecorded_ = false;
     if (nudging_) {
         glm::vec3 d(0.0f);
         bool fresh = false;
-        const auto dir = [&](Act a, glm::vec3 v) {
+        const auto dir = [&](dangine::Act a, glm::vec3 v) {
             if (held(in, a)) d += v;
             fresh = fresh || hit(in, a);
         };
-        dir(Act::Forward, {fwd.x, 0.0f, fwd.y});
-        dir(Act::Back, {-fwd.x, 0.0f, -fwd.y});
-        dir(Act::Right, {right.x, 0.0f, right.y});
-        dir(Act::Left, {-right.x, 0.0f, -right.y});
-        if (blockSel_) dir(Act::Jump, {0.0f, 1.0f, 0.0f}), dir(Act::Down, {0.0f, -1.0f, 0.0f});
+        dir(dangine::Act::Forward, {fwd.x, 0.0f, fwd.y});
+        dir(dangine::Act::Back, {-fwd.x, 0.0f, -fwd.y});
+        dir(dangine::Act::Right, {right.x, 0.0f, right.y});
+        dir(dangine::Act::Left, {-right.x, 0.0f, -right.y});
+        if (blockSel_) dir(dangine::Act::Jump, {0.0f, 1.0f, 0.0f}), dir(dangine::Act::Down, {0.0f, -1.0f, 0.0f});
         const bool go = d != glm::vec3(0.0f) && (fresh || (nudgeRepeat_ -= dt) <= 0.0f);
         if (go) {
             nudgeRepeat_ = fresh ? 0.35f : 0.07f; // a pause, then a steady run
@@ -736,12 +736,12 @@ void Editor::update(const dangine::Input& in, float dt) {
             if (blockSel_ && d.y != 0.0f) (*e)["pos"][1] = std::round(((*e)["pos"][1].get<float>() + d.y * step) * 1000.0f) / 1000.0f, changed();
         }
     }
-    if (!studio_ && hit(in, Act::Fly)) setFlying(!flying_);
+    if (!studio_ && dangine::hit(in, dangine::Act::Fly)) setFlying(!flying_);
     // The gizmo's three modes, one key each (side by side on the keyboard; Editor controls rebinds them).
     if (keys && (!studio_ || focus3D_)) {
-        if (hit(in, Act::GizmoMove)) gizmo_ = Gizmo::Move;
-        if (hit(in, Act::GizmoRotate)) gizmo_ = Gizmo::Rotate;
-        if (hit(in, Act::GizmoScale)) gizmo_ = Gizmo::Scale;
+        if (dangine::hit(in, dangine::Act::GizmoMove)) gizmo_ = Gizmo::Move;
+        if (dangine::hit(in, dangine::Act::GizmoRotate)) gizmo_ = Gizmo::Rotate;
+        if (dangine::hit(in, dangine::Act::GizmoScale)) gizmo_ = Gizmo::Scale;
     }
     if (keys) {
         if (in.pressed(Key::Up)) nudge(fwd * step);
@@ -784,14 +784,14 @@ void Editor::update(const dangine::Input& in, float dt) {
 }
 
 void Editor::act(const glm::vec3& origin, const glm::vec3& dir) {
-    const float yaw = snapTo(glm::degrees(ctx_.player->camera().yaw), 15.0f); // placed things face the camera
+    const float yaw = snapTo(glm::degrees(ctx_.scene.player->camera().yaw), 15.0f); // placed things face the camera
     const std::optional<Hit> hit = castRay(origin, dir);
     switch (tool_) {
     case Tool::Select:
         if (!select(pickEntity(origin, dir))) selectBlock(pickBlock(origin, dir));
         break;
     case Tool::Block: // on the floor or on top of another block; a ramp faces the way you look
-        if (hit && !hit->wall) placeBlock(hit->point, shape_ == 1 ? snapTo(glm::degrees(ctx_.player->camera().yaw), 90.0f) : 0.0f);
+        if (hit && !hit->wall) placeBlock(hit->point, shape_ == 1 ? snapTo(glm::degrees(ctx_.scene.player->camera().yaw), 90.0f) : 0.0f);
         break;
     case Tool::Place:
         if (hit && !hit->wall) place(prefabName(), {hit->point.x, hit->point.z}, yaw);
@@ -843,7 +843,7 @@ void Editor::draw(dangine::Renderer& r) {
     target_ = {r.targetWidth(), r.targetHeight()};
     frameTexture_ = r.frameTexture();
     renderer_ = &r;
-    r.setCamera(ctx_.player->camera()); // the thumbnails may have used their own since the world
+    r.setCamera(ctx_.scene.player->camera()); // the thumbnails may have used their own since the world
     static const dangine::CVar* wire = dangine::cvars().find("ed_wire");
     static const dangine::CVar* wireAlpha = dangine::cvars().find("ed_wire_alpha");
     static const dangine::CVar* wireMode = dangine::cvars().find("ed_wire_mode");
@@ -879,7 +879,7 @@ dangine::ScreenRect Editor::sceneArea() const {
 // axis, the right button held looks around.
 void Editor::view3D(ImVec2 min, ImVec2 size, bool hovered, ImDrawList* dl) {
     if (target_.x <= 0 || size.x < 2.0f || size.y < 2.0f) return;
-    const Panel p{"3D", 0, 0, target_.x, target_.y, ctx_.player->camera()};
+    const Panel p{"3D", 0, 0, target_.x, target_.y, ctx_.scene.player->camera()};
     const glm::vec2 t(target_), s(size.x, size.y);
     const auto toScreen = [&](glm::vec2 px) { return ImVec2(min.x + px.x / t.x * s.x, min.y + px.y / t.y * s.y); };
     const ImGuiIO& io = ImGui::GetIO();
@@ -1003,7 +1003,7 @@ void Editor::orthoView(OrthoView& v) {
             lo = glm::min(lo, q), hi = glm::max(hi, q);
         };
         for (const CadSegment& seg : geometry_) grow(seg.a), grow(seg.b);
-        grow(ctx_.player->camera().position);
+        grow(ctx_.scene.player->camera().position);
         const glm::vec2 extent = glm::max(hi - lo, glm::vec2(4.0f));
         v.centre = (lo + hi) * 0.5f;
         v.scale = std::clamp(std::min(size.x / extent.x, size.y / extent.y) * 0.9f, 0.5f, 64.0f);
@@ -1204,7 +1204,7 @@ void Editor::imgui() {
             ImGui::SameLine();
             if (ImGui::Button("Controls...")) showControls_ = true;
             if (!status_.empty()) ImGui::TextWrapped("%s", status_.c_str());
-            const std::string fly = dangine::keyName(boundKey(Act::Fly)) + (flying_ ? ": back to body" : ": fly");
+            const std::string fly = dangine::keyName(dangine::boundKey(dangine::Act::Fly)) + (flying_ ? ": back to body" : ": fly");
             const char* mouse = rightClickHolds() ? "hold right click: look" : "right click: cursor / aim";
             ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
             ImGui::TextWrapped("%s   %s   %s", fly.c_str(), mouse, fromStudio_ ? "Enter: studio   F4: play" : "F4: game");
@@ -1335,7 +1335,7 @@ void Editor::studioUi() {
             if (ImGui::MenuItem("Play from the player start", "F4")) playRequested_ = true;
             if (ImGui::MenuItem("Edit in the full window, on foot", "Enter")) fullWindowRequested_ = true;
             if (ImGui::MenuItem("Set player start at the camera")) {
-                const dangine::Camera& cam = ctx_.player->camera();
+                const dangine::Camera& cam = ctx_.scene.player->camera();
                 const std::optional<Hit> down = castRay(cam.position, {0.0f, -1.0f, 0.0f}, 200.0f); // the ground below
                 setPlayerStart(down ? down->point : cam.position, glm::degrees(cam.yaw));
             }
@@ -1474,7 +1474,7 @@ void Editor::studioUi() {
 }
 std::string Editor::hoverText() const {
     // What the mouse points at in the 3D view, else the crosshair.
-    const dangine::Camera& cam = ctx_.player->camera();
+    const dangine::Camera& cam = ctx_.scene.player->camera();
     const glm::vec3 o = cursorRay_ ? cursorO_ : cam.position, d = cursorRay_ ? cursorD_ : cam.forward();
     std::string text;
     if (const std::optional<Hit> hit = castRay(o, d)) {
@@ -1545,7 +1545,7 @@ void Editor::selectionUi() {
         float lift = e->value("lift", 0.0f);
         const bool lifted = ImGui::DragFloat("Height", &lift, 0.02f, -50.0f, 200.0f, "%.2f m");
         if (ImGui::IsItemActivated()) dragRecorded_ = false; // one undo step per drag
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Above the ground (the full gizmo's up / down arrow: hold %s)", dangine::keyName(boundKey(Act::GizmoFull)).c_str());
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Above the ground (the full gizmo's up / down arrow: hold %s)", dangine::keyName(dangine::boundKey(dangine::Act::GizmoFull)).c_str());
         if (lifted) setLift(lift);
         tiltFields(*e);
         float scale = e->value("scale", 1.0f);

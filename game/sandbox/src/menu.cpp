@@ -1,6 +1,6 @@
 #include "menu.h"
 
-#include "settings.h"
+#include <dangine/settings.h>
 
 #include <algorithm>
 #include <cctype>
@@ -93,12 +93,12 @@ void Menu::selectMain(const std::string& item) {
 std::vector<std::pair<std::string, std::string>> Menu::rows() const {
     std::vector<std::pair<std::string, std::string>> out;
     if (screen_ == Screen::Settings && group_.empty()) {
-        for (const std::string& g : settingGroups()) out.emplace_back(g, "");
+        for (const std::string& g : dangine::settingGroups()) out.emplace_back(g, "");
     } else if (screen_ == Screen::Settings) {
         const auto list = groupSettings();
         for (std::size_t i = 0; i < list.size(); ++i) {
             const bool waiting = capturing_ && static_cast<int>(i) == selected_;
-            out.emplace_back(list[i]->label, waiting ? "press a key" : settingText(*list[i]));
+            out.emplace_back(list[i]->label, waiting ? "press a key" : dangine::settingText(*list[i]));
         }
     } else if (screen_ == Screen::Debug) {
         for (const DebugItem& d : debug_) out.emplace_back(d.label, d.value ? d.value() : "");
@@ -106,9 +106,9 @@ std::vector<std::pair<std::string, std::string>> Menu::rows() const {
     return out;
 }
 
-std::vector<const Setting*> Menu::groupSettings() const {
-    std::vector<const Setting*> out;
-    for (const Setting& s : settingsList()) {
+std::vector<const dangine::Setting*> Menu::groupSettings() const {
+    std::vector<const dangine::Setting*> out;
+    for (const dangine::Setting& s : dangine::settingsList()) {
         if (s.group == group_) out.push_back(&s);
     }
     return out;
@@ -124,7 +124,7 @@ Menu::Action Menu::back() {
         return Action::None;
     }
     if (screen_ == Screen::Settings && !group_.empty()) { // group -> list of groups
-        const auto& groups = settingGroups();
+        const auto& groups = dangine::settingGroups();
         const auto it = std::find(groups.begin(), groups.end(), group_);
         selected_ = it == groups.end() ? 0 : static_cast<int>(it - groups.begin());
         group_.clear();
@@ -152,7 +152,7 @@ Menu::Action Menu::choose(const std::string& label) {
 
 Menu::Action Menu::activate(int index, int direction) {
     if (screen_ == Screen::Settings && group_.empty()) {
-        const auto& groups = settingGroups();
+        const auto& groups = dangine::settingGroups();
         if (index >= static_cast<int>(groups.size())) return back(); // "Back"
         group_ = groups[static_cast<std::size_t>(index)];
         selected_ = 0;
@@ -161,9 +161,9 @@ Menu::Action Menu::activate(int index, int direction) {
     if (screen_ == Screen::Settings) {
         const auto list = groupSettings();
         if (index >= static_cast<int>(list.size())) return back(); // "Back"
-        const Setting& s = *list[static_cast<std::size_t>(index)];
-        if (s.kind == Setting::Kind::Key) capturing_ = direction > 0;
-        else stepSetting(s, direction);
+        const dangine::Setting& s = *list[static_cast<std::size_t>(index)];
+        if (s.kind == dangine::Setting::Kind::Key) capturing_ = direction > 0;
+        else dangine::stepSetting(s, direction);
         return Action::None;
     }
     if (screen_ == Screen::Debug) {

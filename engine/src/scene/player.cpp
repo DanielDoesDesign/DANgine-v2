@@ -1,11 +1,13 @@
-#include "player.h"
+#include <dangine/player.h>
 
-#include "bindings.h"
+#include <dangine/bindings.h>
 
 #include <glm/geometric.hpp>
 #include <glm/gtc/constants.hpp>
 #include <algorithm>
 #include <cmath>
+
+namespace dangine {
 
 namespace {
 constexpr float kViewEase = 5.0f;          // 1/s: how quickly the autopilot view settles on its look point
@@ -47,7 +49,7 @@ const char* Player::statusName(GoalStatus s) {
     return "?";
 }
 
-void Player::spawn(const dangine::GridMap& map, const dangine::CollisionWorld& world) {
+void Player::spawn(const GridMap& map, const CollisionWorld& world) {
     map_ = &map;
     world_ = &world;
     body_ = {};
@@ -59,8 +61,7 @@ void Player::spawn(const dangine::GridMap& map, const dangine::CollisionWorld& w
     syncCamera();
 }
 
-void Player::update(float dt, dangine::Input& in, float mouseSensitivity) {
-    using dangine::Key;
+void Player::update(float dt, Input& in, float mouseSensitivity) {
     // Mouse delta is only non-zero while captured (or injected by devtools).
     const glm::vec2 look = (mouseLook_ ? in.mouseDelta() : glm::vec2(0.0f)) * mouseSensitivity * glm::vec2(1.0f, invertY_ ? -1.0f : 1.0f);
     if (look != glm::vec2(0.0f)) {
@@ -93,7 +94,7 @@ void Player::update(float dt, dangine::Input& in, float mouseSensitivity) {
         return;
     }
 
-    dangine::PlayerInput pin;
+    PlayerInput pin;
     if (goalActive()) {
         pin = autopilot(dt); // sets its own movement heading; the view eases separately
         if (goalActive() && !tracking_ && !look_.active) easeAutopilotView(dt);
@@ -188,7 +189,7 @@ bool Player::clearLine(const glm::vec3& a, const glm::vec3& b) const {
     for (int i = 0; i <= samples; ++i) {
         const glm::vec3 p = glm::mix(a, b, static_cast<float>(i) / samples);
         for (const glm::vec2 c : {glm::vec2(-1, -1), glm::vec2(1, -1), glm::vec2(-1, 1), glm::vec2(1, 1)}) {
-            const glm::ivec2 t = dangine::gridTileAt(*map_, p + glm::vec3(c.x * margin, 0.0f, c.y * margin));
+            const glm::ivec2 t = gridTileAt(*map_, p + glm::vec3(c.x * margin, 0.0f, c.y * margin));
             if (t.y < 0 || t.y >= static_cast<int>(map_->rows.size()) || t.x < 0 ||
                 t.x >= static_cast<int>(map_->rows[t.y].size()) || map_->rows[t.y][t.x] == '#') {
                 return false;
@@ -198,8 +199,8 @@ bool Player::clearLine(const glm::vec3& a, const glm::vec3& b) const {
     return true;
 }
 
-dangine::PlayerInput Player::autopilot(float dt) {
-    dangine::PlayerInput pin;
+PlayerInput Player::autopilot(float dt) {
+    PlayerInput pin;
     const glm::vec3 pos = body_.position;
     const bool last = waypointIndex_ + 1 >= waypoints_.size();
     const glm::vec3 target = waypoints_[waypointIndex_];
@@ -248,9 +249,9 @@ bool Player::goTo(const glm::vec3& target, bool run, std::string& error) {
         error = "noclip is on; the autopilot walks with physics (player_noclip false)";
         return false;
     }
-    const auto from = dangine::gridTileAt(*map_, body_.position);
-    const auto to = dangine::gridTileAt(*map_, target);
-    const auto tiles = dangine::findGridPath(*map_, from, to);
+    const auto from = gridTileAt(*map_, body_.position);
+    const auto to = gridTileAt(*map_, target);
+    const auto tiles = findGridPath(*map_, from, to);
     if (tiles.empty()) {
         goalStatus_ = GoalStatus::Unreachable;
         error = "no path to that position (target tile must be open floor and connected)";
@@ -258,7 +259,7 @@ bool Player::goTo(const glm::vec3& target, bool run, std::string& error) {
     }
     waypoints_.clear();
     for (std::size_t i = 1; i + 1 < tiles.size(); ++i) {
-        waypoints_.push_back(dangine::gridTileCenter(*map_, tiles[i]));
+        waypoints_.push_back(gridTileCenter(*map_, tiles[i]));
     }
     waypoints_.push_back({target.x, 0.0f, target.z});
     waypointIndex_ = 0;
@@ -351,7 +352,7 @@ void Player::teleport(const glm::vec3& feet) {
     body_.position = feet;
     // Feet given at floor height may be inside a ramp or block there: stand on its surface instead
     // (a box starting inside a brush is not stopped by it).
-    dangine::RayHit hit;
+    RayHit hit;
     constexpr float kLook = 1.5f; // from this far above the feet, under a grid ceiling
     if (world_ && world_->raycast(feet + glm::vec3(0.0f, kLook, 0.0f), {0.0f, -1.0f, 0.0f}, kLook, hit)) {
         body_.position.y = std::max(feet.y, hit.point.y);
@@ -368,13 +369,12 @@ void Player::setNoclip(bool on) {
     noclip_ = on;
     stop(GoalStatus::Cancelled);
     if (!on) teleport(camera_.position - glm::vec3(0.0f, settings_.eyeHeight, 0.0f));
-    dangine::log::info("noclip {}", on ? "on" : "off");
+    log::info("noclip {}", on ? "on" : "off");
 }
 
 void Player::syncCamera() { camera_.position = body_.eye(settings_); }
 
 void Player::registerWatches() {
-    using dangine::watch;
     watch("pl_x", [this] { return body_.position.x; }, "player feet x");
     watch("pl_y", [this] { return body_.position.y; }, "player feet y (0 = floor)");
     watch("pl_z", [this] { return body_.position.z; }, "player feet z");
@@ -394,3 +394,5 @@ void Player::registerWatches() {
           "1 when the last goto arrived");
     watch("pl_goal_dist", [this] { return goalDistance(); }, "horizontal distance to the goto target");
 }
+
+} // namespace dangine

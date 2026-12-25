@@ -52,11 +52,11 @@ char headingGlyph(float yaw) {
     return kGlyphs[octant];
 }
 
-json stateJson(const Player& p, const dangine::GridMap& map) {
+json stateJson(const dangine::Player& p, const dangine::GridMap& map) {
     const auto& b = p.body();
     const glm::ivec2 tile = dangine::gridTileAt(map, b.position);
-    json goal = {{"status", Player::statusName(p.goalStatus())}};
-    if (p.goalStatus() != Player::GoalStatus::Idle) {
+    json goal = {{"status", dangine::Player::statusName(p.goalStatus())}};
+    if (p.goalStatus() != dangine::Player::GoalStatus::Idle) {
         goal["target"] = vec(p.goalTarget());
         goal["distance"] = std::round(p.goalDistance() * 1000.0f) / 1000.0f;
         goal["waypoint"] = std::format("{}/{}", p.waypointIndex() + 1, p.waypoints().size());
@@ -77,9 +77,9 @@ json stateJson(const Player& p, const dangine::GridMap& map) {
 
 } // namespace
 
-void registerSandboxTools(Player& player, GameContext& ctx) {
+void registerSandboxTools(dangine::Player& player, GameContext& ctx) {
     using dangine::ToolSpec;
-    Player* p = &player;
+    dangine::Player* p = &player;
     const dangine::GridMap* m = &ctx.scene.world.map; // a member of the scene: its address never changes
     GameContext* c = &ctx;
 
@@ -199,7 +199,7 @@ void registerSandboxTools(Player& player, GameContext& ctx) {
     dangine::addTool(ToolSpec{"player_stop", "Cancel the current player_goto.", R"json({"type":"object","properties":{}})json",
                               true, [p](std::string_view) {
                                   p->stop();
-                                  return ok({{"goal", Player::statusName(p->goalStatus())}});
+                                  return ok({{"goal", dangine::Player::statusName(p->goalStatus())}});
                               }});
 
     dangine::addTool(ToolSpec{

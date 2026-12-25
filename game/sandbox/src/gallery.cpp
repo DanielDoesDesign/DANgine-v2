@@ -5,7 +5,7 @@
 #include "dungeon_gates.h"
 
 #include "hud.h"
-#include "player.h"
+#include <dangine/player.h>
 #include "prefabs.h"
 #include "systems.h"
 #include "town.h"
@@ -181,7 +181,7 @@ void finishGallery(GameContext& ctx, const json& level) {
 }
 
 Entity exhibitInView(GameContext& ctx) {
-    const dangine::Camera& cam = ctx.player->camera();
+    const dangine::Camera& cam = ctx.scene.player->camera();
     const glm::vec2 eye(cam.position.x, cam.position.z);
     const glm::vec2 fwd = glm::normalize(glm::vec2(cam.forward().x, cam.forward().z));
     Entity best = dangine::kNoEntity;

@@ -2,7 +2,7 @@
 
 #include "game_data.h"
 #include "hud.h"
-#include "player.h"
+#include <dangine/player.h>
 #include "prefabs.h"
 #include "progression.h"
 #include "rigs.h"
@@ -105,7 +105,7 @@ void explode(GameContext& ctx, const glm::vec3& at, float radius, float damage, 
 // A projectile from the eye along the view: arrows arc and stick, spikes fly straight and stick,
 // grenades fall and bounce until their fuse burns down, rockets fly straight and burst on anything.
 void fireProjectile(GameContext& ctx, const WeaponDef& w, float damage) {
-    const dangine::Camera& cam = ctx.player->camera();
+    const dangine::Camera& cam = ctx.scene.player->camera();
     const glm::vec3 start = cam.position + cam.forward() * 0.4f - glm::vec3(0.0f, 0.15f, 0.0f);
     const std::string& kind = w.projectile;
     const Entity e = ctx.scene.registry.create();
@@ -128,7 +128,7 @@ void fireProjectile(GameContext& ctx, const WeaponDef& w, float damage) {
 Entity firePellets(GameContext& ctx, const WeaponDef& w, float damage) {
     static std::uint32_t seed = 0x9e3779b9u;
     const auto rnd = [] { seed ^= seed << 13, seed ^= seed >> 17, seed ^= seed << 5; return static_cast<float>(seed & 0xffffff) / 16777215.0f; };
-    const dangine::Camera& cam = ctx.player->camera();
+    const dangine::Camera& cam = ctx.scene.player->camera();
     const glm::vec3 eye = cam.position, fwd = cam.forward(), right = cam.right(), up = cam.up();
     const float cone = std::tan(glm::radians(w.spread * 0.5f));
     std::vector<std::pair<Entity, int>> hits;
@@ -221,8 +221,8 @@ Entity resolveAttack(GameContext& ctx, const WeaponDef& w, int which, float powe
         return dangine::kNoEntity; // it hits (or not) later
     }
     // Melee: everything damageable inside the cone, nearest first, up to the weapon's cleave.
-    const glm::vec3 eye = ctx.player->camera().position;
-    const glm::vec3 fwd = ctx.player->camera().forward();
+    const glm::vec3 eye = ctx.scene.player->camera().position;
+    const glm::vec3 fwd = ctx.scene.player->camera().forward();
     const glm::vec2 fwd2 = glm::normalize(glm::vec2(fwd.x, fwd.z));
     std::vector<std::pair<float, Entity>> inReach;
     ctx.scene.registry.each<Health, dangine::Transform>([&](Entity e, Health&, dangine::Transform& t) {
@@ -353,9 +353,9 @@ bool giveWeapon(GameContext& ctx, std::string_view id, bool ignoreSlots) {
     const int slot = a->equipped > 0 ? a->equipped : 1;
     const std::string old = a->owned[static_cast<std::size_t>(slot)];
     a->owned[static_cast<std::size_t>(slot)] = std::string(id);
-    const dangine::Camera& cam = ctx.player->camera();
+    const dangine::Camera& cam = ctx.scene.player->camera();
     const glm::vec3 ahead = glm::normalize(glm::vec3(cam.forward().x, 0.0f, cam.forward().z) + glm::vec3(1e-4f));
-    spawnPrefab(ctx, old, ctx.player->body().position + ahead * 0.9f);
+    spawnPrefab(ctx, old, ctx.scene.player->body().position + ahead * 0.9f);
     a->equipped = -1; // force the "ready" message
     selectWeapon(ctx, slot);
     ctx.hud->message(std::format("You drop the {}.", findWeapon(old) ? findWeapon(old)->name : old));
@@ -446,7 +446,7 @@ void projectileSystem(GameContext& ctx, float dt) {
 void drawViewModel(GameContext& ctx, dangine::Renderer& r, double time) {
     const WeaponDef& w = equippedWeapon(ctx);
     const Armory* a = ctx.scene.registry.get<Armory>(ctx.scene.playerEntity);
-    if (w.model.empty() || !a || ctx.player->noclip()) return;
+    if (w.model.empty() || !a || ctx.scene.player->noclip()) return;
     const dangine::ModelAsset* model = ctx.scene.assets.model(r, blockbenchModelPath(w.model));
     if (!model) return;
     const bool gun = w.gun();
@@ -460,7 +460,7 @@ void drawViewModel(GameContext& ctx, dangine::Renderer& r, double time) {
     float lean = gun ? 0.0f : bow ? -5.0f : -28.0f, tilt = gun ? 0.0f : 18.0f, turn = gun ? -3.0f : bow ? -70.0f : -25.0f; // bow: its curve shows
 
     // Walk bob: a figure-of-eight scaled by ground speed.
-    const auto& body = ctx.player->body();
+    const auto& body = ctx.scene.player->body();
     const float speed = body.onGround ? std::min(1.0f, std::hypot(body.velocity.x, body.velocity.z) / 6.0f) : 0.0f;
     const float phase = static_cast<float>(time) * 9.0f;
     grip.x += std::sin(phase * 0.5f) * 0.006f * speed;
@@ -525,9 +525,9 @@ void drawViewModel(GameContext& ctx, dangine::Renderer& r, double time) {
                                 glm::radians(lean), {1, 0, 0}),
                     glm::radians(turn), {0, 1, 0}),
         glm::vec3(shrink));
-    const glm::mat4 world = glm::inverse(ctx.player->camera().view()) * held;
+    const glm::mat4 world = glm::inverse(ctx.scene.player->camera().view()) * held;
     // Lit like the world where the player stands, never pitch black.
     const glm::vec3 light = glm::clamp(
-        dangine::sampleGridLight(ctx.scene.world.map, ctx.scene.world.lighting, ctx.player->camera().position), glm::vec3(0.35f), glm::vec3(1.0f));
+        dangine::sampleGridLight(ctx.scene.world.map, ctx.scene.world.lighting, ctx.scene.player->camera().position), glm::vec3(0.35f), glm::vec3(1.0f));
     for (std::size_t i = 0; i < model->meshes.size(); ++i) r.drawMesh(model->meshes[i], model->textures[i], world, glm::vec4(light, 1.0f));
 }

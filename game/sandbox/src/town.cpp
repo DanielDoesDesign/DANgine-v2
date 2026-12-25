@@ -7,7 +7,7 @@
 
 #include "hud.h"
 #include "loot.h"
-#include "player.h"
+#include <dangine/player.h>
 #include "quests.h"
 #include "weapons.h"
 
@@ -66,8 +66,8 @@ std::string itemLabel(std::string_view item, int count) {
 }
 
 Entity interactFocus(GameContext& ctx) {
-    const glm::vec3 eye = ctx.player->camera().position;
-    const glm::vec3 fwd = ctx.player->camera().forward();
+    const glm::vec3 eye = ctx.scene.player->camera().position;
+    const glm::vec3 fwd = ctx.scene.player->camera().forward();
     const glm::vec2 fwd2 = glm::normalize(glm::vec2(fwd.x, fwd.z));
     Entity best = dangine::kNoEntity;
     // Small targets first: the one the view ray passes closest to (relative to distance).
@@ -182,7 +182,7 @@ void townSystem(GameContext& ctx) {
     if (ctx.openShop) {
         const dangine::Transform* st = ctx.scene.registry.get<dangine::Transform>(ctx.openShop);
         const dangine::Interactable* it = ctx.scene.registry.get<dangine::Interactable>(ctx.openShop);
-        if (!st || !it || horizontalDistance(ctx.player->camera().position, st->position) > it->radius + 1.0f) {
+        if (!st || !it || horizontalDistance(ctx.scene.player->camera().position, st->position) > it->radius + 1.0f) {
             ctx.openShop = dangine::kNoEntity;
         }
     }

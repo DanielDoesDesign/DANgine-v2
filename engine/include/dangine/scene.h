@@ -149,6 +149,7 @@ struct SleepRules {
 
 struct Scene;
 class ChunkStreamer;
+class Player;
 
 // What level loading (levels.h) and streaming (chunk_entities.h outdoors, area_entities.h underground)
 // ask the game. Each may be empty.
@@ -167,12 +168,11 @@ struct LevelHooks {
     std::function<void(Scene&, Entity, const nlohmann::json& entry, int index)> entityParams;
     // After the geometry and the entities, before the blocks.
     std::function<void(Scene&, const nlohmann::json& level)> finish;
-    // Put the player at the arrival point and make scene.playerEntity.
-    std::function<void(Scene&, const SpawnPoint&)> placePlayer;
+    // The player has arrived: scene.playerEntity (Name "player", Transform) is new; add the game's
+    // components to it (what it carried across, say).
+    std::function<void(Scene&)> playerArrived;
     // Scattered prefabs that keep their own spacing (chunk_scatter.h: roaming creatures).
     std::function<bool(const Registry&, Entity)> roamer;
-    // Where the camera is: terrain chunks pick their detail by distance from it.
-    std::function<glm::vec3()> eye;
 };
 
 // The session around the active World.
@@ -183,6 +183,7 @@ struct Scene {
     PrefabRegistry prefabs; // the game's recipes, by name
     SleepRules sleepRules;  // the game's additions to the sleep system
     LevelHooks levelHooks;  // the game's part in loading levels and streaming their entities
+    Player* player = nullptr;        // placed by loadLevel (player.h); the view follows its camera
     ChunkStreamer* chunks = nullptr; // the overworld's terrain chunks (chunk_stream.h); outdoor levels need one
     Renderer* renderer = nullptr;
     Entity playerEntity = kNoEntity;

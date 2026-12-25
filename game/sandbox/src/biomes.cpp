@@ -2,7 +2,7 @@
 
 #include "game_context.h"
 #include "hud.h"
-#include "player.h"
+#include <dangine/player.h>
 
 #include <nlohmann/json.hpp>
 
@@ -62,8 +62,8 @@ void levelMonsters(GameContext& ctx) {
 }
 
 void regionSystem(GameContext& ctx, float dt) {
-    if (ctx.scene.world.biomes.empty() || !ctx.player) return;
-    const glm::vec3 pos = ctx.player->body().position;
+    if (ctx.scene.world.biomes.empty() || !ctx.scene.player) return;
+    const glm::vec3 pos = ctx.scene.player->body().position;
     const int region = ctx.scene.world.biomes.at({pos.x, pos.z});
     // Hysteresis: a new region counts once you are ~2.5 m past the border, so walking along it
     // doesn't flicker the banner.

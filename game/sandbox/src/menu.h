@@ -4,6 +4,7 @@
 // click; click the value to change it). The game pauses while it is open. The Debug screen
 // (also F3) lists toggles and actions the game supplies.
 #include <dangine/dangine.h>
+#include <dangine/settings.h>
 
 #include <functional>
 #include <string>
@@ -48,7 +49,7 @@ private:
     std::vector<std::pair<std::string, std::string>> rows() const;
     void selectMain(const std::string& item);
     int itemCount() const;
-    std::vector<const struct Setting*> groupSettings() const; // the open Settings group's rows
+    std::vector<const dangine::Setting*> groupSettings() const; // the open Settings group's rows
     Action activate(int index, int direction);
 
     Screen screen_ = Screen::Closed;

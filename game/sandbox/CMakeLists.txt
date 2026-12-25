@@ -20,7 +20,7 @@ add_library(sandbox_game STATIC
     src/game_data.cpp
     src/errands.cpp
     src/gallery.cpp
-    src/bindings.cpp
+    src/game_bindings.cpp
     src/editor.cpp
     src/editor_gizmo.cpp
     src/editor_settings.cpp
@@ -31,9 +31,7 @@ add_library(sandbox_game STATIC
     src/editor_ortho.cpp
     src/editor_areas.cpp
     src/dungeon_gates.cpp
-    src/command_doc.cpp
     src/menu.cpp
-    src/settings.cpp
     src/probe.cpp
     src/hud.cpp
     src/level_files.cpp
@@ -41,7 +39,6 @@ add_library(sandbox_game STATIC
     src/prefabs.cpp
     src/quests.cpp
     src/progression.cpp
-    src/player.cpp
     src/sandbox_tools.cpp
     src/doors.cpp
     src/systems.cpp

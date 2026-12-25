@@ -1,6 +1,6 @@
 #include "hud.h"
 
-#include "player.h"
+#include <dangine/player.h>
 
 #include <algorithm>
 #include <cmath>
@@ -38,7 +38,7 @@ void Hud::lootPopup(std::string item, int count, std::string label) {
     while (loot_.size() > kMaxLoot) loot_.pop_front();
 }
 
-void Hud::observe(const Player& p, double time) {
+void Hud::observe(const dangine::Player& p, double time) {
     now_ = time;
     for (Line& l : lines_) {
         if (l.time < 0.0) l.time = time;
@@ -57,9 +57,9 @@ void Hud::observe(const Player& p, double time) {
     const int goal = static_cast<int>(p.goalStatus());
     if (goal != lastGoal_) {
         switch (p.goalStatus()) {
-        case Player::GoalStatus::Arrived: message("Arrived."); break;
-        case Player::GoalStatus::Stuck: message("Something blocks the way."); break;
-        case Player::GoalStatus::Unreachable: message("No way there."); break;
+        case dangine::Player::GoalStatus::Arrived: message("Arrived."); break;
+        case dangine::Player::GoalStatus::Stuck: message("Something blocks the way."); break;
+        case dangine::Player::GoalStatus::Unreachable: message("No way there."); break;
         default: break;
         }
     }
@@ -68,7 +68,7 @@ void Hud::observe(const Player& p, double time) {
     lastGoal_ = goal;
 }
 
-void Hud::draw(dangine::Renderer& r, const Player& p, double time, float hp, bool hurt) {
+void Hud::draw(dangine::Renderer& r, const dangine::Player& p, double time, float hp, bool hurt) {
     const float w = std::floor(r.uiSize().x);
     const float h = std::floor(r.uiSize().y);
     if (hurt) r.drawRect(0, 0, w, h, {0.8f, 0.0f, 0.0f, 0.25f}); // pain flash

@@ -2,7 +2,7 @@
 #include <dangine/area_stream.h>
 
 #include "game_context.h"
-#include "player.h"
+#include <dangine/player.h>
 
 #include <dangine/console.h>
 #include <dangine/cvar.h>
@@ -48,7 +48,7 @@ bool cvarOn(const char* name) {
     return v && v->asBool();
 }
 
-glm::vec3 playerFeet(GameContext& ctx) { return ctx.player->body().position + glm::vec3(0.0f, 0.1f, 0.0f); }
+glm::vec3 playerFeet(GameContext& ctx) { return ctx.scene.player->body().position + glm::vec3(0.0f, 0.1f, 0.0f); }
 
 } // namespace
 

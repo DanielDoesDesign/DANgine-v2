@@ -4,7 +4,7 @@
 // so the editor's look speed or frame height never change the game's.
 #include "editor.h"
 
-#include "bindings.h"
+#include <dangine/bindings.h>
 
 #include <dangine/cvar.h>
 #include <dangine/log.h>
@@ -104,7 +104,7 @@ bool editorOnly(const char* cvar) { return std::string_view(cvar).starts_with("e
 // (the right click mode and the editor's own key bindings). The game loads these too.
 std::vector<const char*> controlKeys() {
     std::vector<const char*> keys = {"ed_right_click", "dev_overlay"};
-    for (const BindingDef& d : bindingDefs())
+    for (const dangine::BindingDef& d : dangine::bindingDefs())
         if (d.editor) keys.push_back(d.cvar);
     return keys;
 }
@@ -248,9 +248,9 @@ void Editor::controlsUi() {
         ImGui::TableSetupColumn("action", ImGuiTableColumnFlags_WidthStretch, 4.0f);
         ImGui::TableSetupColumn("key", ImGuiTableColumnFlags_WidthStretch, 1.2f);
         ImGui::TableSetupColumn("reset", ImGuiTableColumnFlags_WidthFixed);
-        const std::vector<BindingDef>& defs = bindingDefs();
+        const std::vector<dangine::BindingDef>& defs = dangine::bindingDefs();
         for (int i = 0; i < static_cast<int>(defs.size()); ++i) {
-            const BindingDef& d = defs[static_cast<std::size_t>(i)];
+            const dangine::BindingDef& d = defs[static_cast<std::size_t>(i)];
             if (!d.editor) continue;
             dangine::CVar* v = dangine::cvars().find(d.cvar);
             if (!v) continue;
@@ -272,7 +272,7 @@ void Editor::controlsUi() {
     }
     if (bindCapture_ >= 0) { // the next key becomes the binding (Esc: main.cpp cancels)
         if (const std::optional<dangine::Key> k = dangine::input().anyPressed(); k && *k != dangine::Key::Escape) {
-            dangine::cvars().set(bindingDefs()[static_cast<std::size_t>(bindCapture_)].cvar, dangine::keyName(*k));
+            dangine::cvars().set(dangine::bindingDefs()[static_cast<std::size_t>(bindCapture_)].cvar, dangine::keyName(*k));
             bindCapture_ = -1;
             changed = true;
         }

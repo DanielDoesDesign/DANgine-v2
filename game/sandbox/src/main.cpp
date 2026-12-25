@@ -13,16 +13,17 @@
 #include "hud.h"
 #include "dialogue.h"
 #include "errands.h"
-#include "bindings.h"
+#include "game_bindings.h"
 #include <dangine/chunk_render.h>
 #include "doors.h"
 #include "dungeon_gates.h"
 #include "editor.h"
 #include "gallery.h"
 #include "game_data.h"
-#include "command_doc.h"
+#include <dangine/command_doc.h>
+#include "commands_intro.h"
 #include "menu.h"
-#include "settings.h"
+#include <dangine/settings.h>
 #include <dangine/sleep.h>
 #include "loot.h"
 #include "prefabs.h"
@@ -30,7 +31,7 @@
 #include <functional>
 #include <set>
 #include <dangine/levels.h>
-#include "player.h"
+#include <dangine/player.h>
 #include "prefabs.h"
 #include "progression.h"
 #include "quests.h"
@@ -70,7 +71,11 @@ public:
         lightBands_ = cvars().add("r_light_bands", "8", "sandbox: light and fog bands (0 = smooth)");
         cullStatics_ = cvars().add("r_cull", "1", "sandbox: skip level meshes (terrain chunks, dungeon parts, blocks) outside the view; 0 draws them all");
         brightness_ = cvars().add("r_brightness", "1.0", "sandbox: brightness of the 3D scene (gamma; 1 = as made, higher lifts the shadows)");
-        registerBindings();
+        registerGameBindings();
+        dangine::registerSettings({ // the game's own rows: the Game group, first in the menu
+            {.group = "Game", .label = "Show HUD", .kind = dangine::Setting::Kind::Toggle, .cvar = "sb_hud"},
+            {.group = "Game", .label = "Show FPS", .kind = dangine::Setting::Kind::Toggle, .cvar = "sb_fps"}, // (the debug overlay: the editor's Editor controls)
+        });
         god_ = cvars().add("sb_god", "0", "debug: nothing hurts the player");
         infiniteAmmo_ = cvars().add("sb_infinite_ammo", "0", "debug: arrows are not used up");
         freezeAI_ = cvars().add("sb_freeze_ai", "0", "debug: monsters stand still and do not attack");
@@ -82,7 +87,7 @@ public:
         if (const CVar* script = cvars().find("script_active"); launcher_ || (script && script->asBool())) cvars().set("ch_stream", "0");
         ctx_.scene.renderer = &renderer;
         ctx_.hud = &hud_;
-        ctx_.player = &player_;
+        ctx_.scene.player = &player_;
         if (!loadQuests(quests_, "assets/quests.json")) dangine::log::warn("sandbox: no quests loaded");
         ctx_.questBook = &quests_;
         if (!loadConversations(conversations_, "assets/dialogue")) dangine::log::warn("sandbox: no assets/dialogue folder");
@@ -221,7 +226,7 @@ public:
         watch("ed_dirty",[this] { return editor_.dirty() ? 1.0 : 0.0; }, "editor: unsaved edits");
         watch("sb_outdoors", [this] { return ctx_.scene.world.terrain ? 1.0 : 0.0; }, "1 in the overworld, 0 underground");
         watch("ed_ground", [this] {
-            const glm::vec3 p = ctx_.player->body().position;
+            const glm::vec3 p = ctx_.scene.player->body().position;
             return ctx_.scene.world.terrain ? static_cast<double>(ctx_.scene.world.terrain->heightAt(p.x, p.z)) : 0.0;
         }, "terrain height under the player (m; 0 underground)");
         registerCommands();
@@ -261,7 +266,7 @@ public:
         scripted_ = cvars().find("script_active") && cvars().find("script_active")->asBool();
         registerEditorSettings();
         cvars().set("dev_overlay", "0"); // off at start: F1 in play, or the editor's Editor controls (kept in editor_settings.json)
-        if (!scripted_) loadSettings(kSettingsFile);
+        if (!scripted_) dangine::loadSettings(kSettingsFile);
         if (!launcher_ && !scripted_) loadEditorSettings(true); // edit mode's own settings (god mode, frozen world...)
         if (launcher_) { // the editor: a maximized window (not the game's fullscreen), its own settings, bigger text
             gameFullscreen_ = dangine::cvars().find("r_fullscreen")->value;
@@ -389,7 +394,7 @@ public:
                 backToEditor();
             }
         }
-        if (hit(in, Act::Edit) || editor_.takePlay()) {
+        if (dangine::hit(in, dangine::Act::Edit) || editor_.takePlay()) {
             if (launcher_ && editor_.active() && !playing_) startPlay(); // the studio's Play
             else toggleEdit(); // in game, and in the studio's Play: the in-game edit mode
         }
@@ -398,7 +403,7 @@ public:
             if (!editor_.begin(why)) hud_.message("Cannot edit: " + why + ".");
         }
         if (editor_.active()) { // the game holds still; the camera flies
-            player_.setMoveKeys(editor_.cameraKeys() && !held(in, Act::Nudge)); // nudging moves the selection, not the camera
+            player_.setMoveKeys(editor_.cameraKeys() && !dangine::held(in, dangine::Act::Nudge)); // nudging moves the selection, not the camera
             // A gizmo handle held at the crosshair (or grabbed this frame): the mouse drags it instead.
             player_.setMouseLook(!editor_.holdsCamera() && !(editor_.aimsAtHandle() && in.pressed(dangine::Key::MouseLeft)));
             player_.update(dt, in, mouseSensitivity_->asFloat());
@@ -426,7 +431,7 @@ public:
             dialogueSystem(ctx_, dt);
             return;
         }
-        if (hit(in, Act::Noclip)) player_.setNoclip(!player_.noclip());
+        if (dangine::hit(in, dangine::Act::Noclip)) player_.setNoclip(!player_.noclip());
         player_.update(dt, in, mouseSensitivity_->asFloat());
         handleActions(in);
         time_ += dt;
@@ -573,7 +578,7 @@ private:
         if (settingsTouched_ && !scripted_) { // the editor never changes the game's fullscreen choice
             std::string fullscreen;
             if (launcher_) fullscreen = dangine::cvars().find("r_fullscreen")->value, dangine::cvars().set("r_fullscreen", gameFullscreen_);
-            saveSettings(kSettingsFile);
+            dangine::saveSettings(kSettingsFile);
             if (launcher_) dangine::cvars().set("r_fullscreen", fullscreen);
         }
         settingsTouched_ = false;
@@ -613,9 +618,9 @@ private:
     void handleActions(dangine::Input& in) {
         using dangine::Key;
         // Held: attacks at the weapon's rhythm. The second attack is the weapon's other move.
-        playerAttackInput(ctx_, held(in, Act::Attack), held(in, Act::AttackAlt)); // guns fire while held; charging weapons strike on release
-        if (hit(in, Act::Use)) interact(ctx_);
-        if (hit(in, Act::Potion)) drinkPotion(ctx_);
+        playerAttackInput(ctx_, held(in, Play::Attack), held(in, Play::AttackAlt)); // guns fire while held; charging weapons strike on release
+        if (hit(in, Play::Use)) interact(ctx_);
+        if (hit(in, Play::Potion)) drinkPotion(ctx_);
         const Key digits[] = {Key::Num1, Key::Num2, Key::Num3, Key::Num4, Key::Num5, Key::Num6, Key::Num7, Key::Num8, Key::Num9};
         const bool choosing = conversationChoices(ctx_) > 0; // number keys and the wheel answer
         for (int i = 0; i < 9; ++i) {
@@ -983,7 +988,7 @@ private:
         c.addCommand("doc_commands", "doc_commands [file]: write every command and setting to a Markdown file",
                      [](const Console::Args& a, std::string& out) {
                          const std::string path = a.size() > 1 ? a[1] : "COMMANDS.md";
-                         out += writeCommandDoc(path) ? std::format("wrote {}\n", path) : std::format("cannot write {}\n", path);
+                         out += dangine::writeCommandDoc(path, kCommandsIntro) ? std::format("wrote {}\n", path) : std::format("cannot write {}\n", path);
                      });
         c.addCommand("quests", "show the quest journal", [this](const Console::Args&, std::string& out) {
             out += questJournal(ctx_, quests_);
@@ -1022,7 +1027,7 @@ private:
     }
 
     dangine::ChunkStreamer chunks_; // the overworld terrain chunks (ctx_.chunks)
-    Player player_;
+    dangine::Player player_;
     Hud hud_;
     GameContext ctx_;
     QuestBook quests_;

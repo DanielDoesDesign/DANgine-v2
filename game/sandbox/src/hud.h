@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-class Player;
+namespace dangine { class Player; }
 
 // The heads-up display: owns the message log and banner state; the game feeds it every update.
 class Hud {
@@ -43,9 +43,9 @@ public:
     // Fades the screen in from black (level changes).
     void fadeIn(double seconds) { fadeUntil_ = now_ + seconds; fadeLength_ = seconds; } // from black
     // Watches the player for events worth a log line (jumps, landings, arrivals, mode changes).
-    void observe(const Player& player, double time);
+    void observe(const dangine::Player& player, double time);
     // Draws everything over the frame; hp and hurt drive the health bar and the damage flash.
-    void draw(dangine::Renderer& r, const Player& player, double time, float hp, bool hurt);
+    void draw(dangine::Renderer& r, const dangine::Player& player, double time, float hp, bool hurt);
 
 private:
     struct Line {
