@@ -69,6 +69,7 @@ void clearLevel(GameContext& ctx) {
     ctx.biomes = {};
     ctx.region = -1;
     ctx.danger = 1;
+    ctx.areas = {};
 }
 
 // A placed entity's "scale": its model, collision box and light height grow about its base.
@@ -94,16 +95,7 @@ float entryLift(const json& entry) { return entry.is_object() ? entry.value("lif
 
 void spawnMapEntities(GameContext& ctx, const json& doc) {
     const json entries = doc.is_object() ? doc.value("entities", json::array()) : json::array(); // their params
-    for (std::size_t i = 0; i < ctx.map->entities.size(); ++i) {
-        const MapEntity& me = ctx.map->entities[i];
-        glm::vec3 p = me.position;
-        if (ctx.terrain) p.y = ctx.terrain->heightAt(p.x, p.z);
-        if (i < entries.size()) p.y += entryLift(entries[i]);
-        const Entity e = spawnPrefab(ctx, me.type, p, me.yawDeg);
-        if (e == kNoEntity) log::warn("sandbox: unknown entity type '{}'", me.type);
-        else scaleEntity(ctx, e, me.scale), ctx.registry.add<LevelRef>(e, {static_cast<int>(i)});
-        if (e != kNoEntity && i < entries.size()) applyRigParams(ctx, e, entries[i]), setupChest(ctx, e, entries[i], static_cast<int>(i)), applyPose(ctx, e, entries[i]);
-    }
+    for (std::size_t i = 0; i < ctx.map->entities.size(); ++i) spawnMapEntity(ctx, i, entries);
 }
 
 // One "sculpt" stroke: a smooth bump (or hollow) of `height` metres over `radius`. Strokes add, so
@@ -149,6 +141,7 @@ bool loadDungeon(GameContext& ctx, const std::string& text) {
         return false;
     }
     addGridMapColliders(*ctx.collision, *ctx.map);
+    ctx.areas = buildAreas(*ctx.map);
     ctx.loadStats.mark("geometry");
     const json doc = json::parse(text, nullptr, false);
     ctx.loadStats.mark("parse");
@@ -424,6 +417,21 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
 }
 
 } // namespace
+
+Entity spawnMapEntity(GameContext& ctx, std::size_t i, const json& entries) {
+    const MapEntity& me = ctx.map->entities[i];
+    glm::vec3 p = me.position;
+    if (ctx.terrain) p.y = ctx.terrain->heightAt(p.x, p.z);
+    if (i < entries.size()) p.y += entryLift(entries[i]);
+    const Entity e = spawnPrefab(ctx, me.type, p, me.yawDeg);
+    if (e == kNoEntity) {
+        log::warn("sandbox: unknown entity type '{}'", me.type);
+        return e;
+    }
+    scaleEntity(ctx, e, me.scale), ctx.registry.add<LevelRef>(e, {static_cast<int>(i)});
+    if (i < entries.size()) applyRigParams(ctx, e, entries[i]), setupChest(ctx, e, entries[i], static_cast<int>(i)), applyPose(ctx, e, entries[i]);
+    return e;
+}
 
 bool loadLevel(GameContext& ctx, const std::string& name, const std::string& spawn) {
     ctx.loadStats.begin(name);

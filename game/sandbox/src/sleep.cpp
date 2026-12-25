@@ -1,4 +1,5 @@
 #include "sleep.h"
+#include "area_entities.h"
 #include "rigs.h"
 
 #include <glm/geometric.hpp>
@@ -18,11 +19,39 @@ bool fighting(const dangine::Registry& reg, Entity e) {
 }
 } // namespace
 
-void sleepSystem(GameContext& ctx, float wakeRadius, float margin) {
+bool sleepsAfter(bool asleep, float dist, int hops, float wakeRadius, float margin, int wakeHops) {
+    const bool areas = hops != kNoHops;
+    if (!asleep) return dist > wakeRadius + margin || (areas && (hops < 0 || hops > wakeHops + 1));
+    const bool near = dist <= wakeRadius && (!areas || (hops >= 0 && hops <= wakeHops));
+    return !near;
+}
+
+void sleepSystem(GameContext& ctx, float wakeRadius, float margin, int wakeHops) {
     auto& reg = ctx.registry;
     const Transform* pt = reg.get<Transform>(ctx.playerEntity);
     const glm::vec3 player = pt ? pt->position : glm::vec3(0.0f);
-    const float sleepRadius = wakeRadius + margin;
+    const auto areaOf = [&](Entity e) { // -1: none, or not in this graph
+        const InArea* in = reg.get<InArea>(e);
+        return in && in->area < static_cast<int>(ctx.areas.areas.size()) ? in->area : -1;
+    };
+    // Hops from the player's area; the areas of fighters and their neighbours count as near.
+    std::vector<int> hops = areaHops(ctx.areas, areaOf(ctx.playerEntity));
+    const auto nearer = [&](int area) {
+        int& h = hops[static_cast<std::size_t>(area)];
+        if (h < 0 || h > wakeHops) h = wakeHops;
+    };
+    if (!hops.empty()) {
+        for (Entity e : reg.entities()) {
+            const int a = areaOf(e);
+            if (a < 0 || e == ctx.playerEntity || !isSleeper(reg, e) || !fighting(reg, e)) continue;
+            nearer(a);
+            for (const int p : ctx.areas.areas[static_cast<std::size_t>(a)].portals) {
+                for (const int side : ctx.areas.portals[static_cast<std::size_t>(p)].areas) {
+                    if (side >= 0) nearer(side);
+                }
+            }
+        }
+    }
     const std::vector<Entity> entities = reg.entities(); // a copy: tags are added and removed below
     for (Entity e : entities) {
         if (!isSleeper(reg, e)) continue;
@@ -32,9 +61,11 @@ void sleepSystem(GameContext& ctx, float wakeRadius, float margin) {
             if (asleep) reg.remove<Asleep>(e);
             continue;
         }
-        const float dist = glm::length(t->position - player);
-        if (!asleep && dist > sleepRadius) reg.add<Asleep>(e);
-        else if (asleep && dist <= wakeRadius) reg.remove<Asleep>(e);
+        const int a = areaOf(e);
+        const int h = hops.empty() || a < 0 ? kNoHops : hops[static_cast<std::size_t>(a)];
+        const bool sleeps = sleepsAfter(asleep, glm::length(t->position - player), h, wakeRadius, margin, wakeHops);
+        if (sleeps && !asleep) reg.add<Asleep>(e);
+        else if (!sleeps && asleep) reg.remove<Asleep>(e);
     }
 }
 
