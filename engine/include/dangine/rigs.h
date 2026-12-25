@@ -34,6 +34,8 @@ const ClipLibrary* loadAnimLibrary(Scene& scene, const std::string& path);
 
 // Gives `e` a RigVisual of `path` and an Animator (kept if it has one). False if the rig fails to load.
 bool setRig(Scene& scene, Entity e, const std::string& path);
+// A level entity's rig params: "model" (a .bbmodel path) and "clip" (played looping). Only on a RigVisual.
+void applyRigParams(Scene& scene, Entity e, const nlohmann::json& params);
 // Finds `name` among the entity's clips (rig, then its Animator's library). nullptr if none.
 const Clip* findClip(Scene& scene, Entity e, std::string_view name);
 // Starts clip `name` on `e` (adds an Animator if missing). False if no such clip (nothing changes).

@@ -13,8 +13,6 @@
 #include <string_view>
 #include <vector>
 
-// The "rig" prefab's level-file params: "model" (a .bbmodel path) and "clip" (played looping).
-void applyRigParams(GameContext& ctx, dangine::Entity e, const nlohmann::json& params);
 // The default model of the "rig" prefab.
 inline constexpr const char* kDefaultRig = "assets/models/rigs/totem.bbmodel";
 

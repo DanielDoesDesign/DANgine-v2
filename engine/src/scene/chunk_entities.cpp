@@ -1,4 +1,5 @@
 #include <dangine/chunk_entities.h>
+#include <dangine/levels.h>
 #include <dangine/dangine.h>
 #include <dangine/components.h>
 
@@ -213,8 +214,7 @@ Spawned spawnEntry(Scene& scene, const json& entry, int index) {
     const std::size_t n0 = reg.entities().size();
     const std::size_t b0 = scene.world.collision.boxes().size();
     Spawned sp;
-    const auto& spawn = scene.levelHooks.spawnOutdoor;
-    const Entity e = spawn ? spawn(scene, entry, index) : kNoEntity;
+    const Entity e = spawnOutdoorEntity(scene, entry, index);
     if (e == kNoEntity) return sp;
     sp.entities.assign(reg.entities().begin() + static_cast<std::ptrdiff_t>(n0), reg.entities().end());
     sp.tags = claimColliders(scene, b0, ownTag(e));

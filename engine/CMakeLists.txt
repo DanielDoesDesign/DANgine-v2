@@ -48,6 +48,7 @@ add_library(dangine STATIC
     src/ui/control_indicator.cpp
     src/ui/speech_bubble.cpp
     src/scene/assets.cpp
+    src/scene/levels.cpp
     src/scene/area_entities.cpp
     src/scene/area_stream.cpp
     src/scene/chunk_entities.cpp
@@ -61,6 +62,7 @@ add_library(dangine STATIC
     src/scene/terrain_shape.cpp
     src/scene/biomes.cpp
     src/scene/rigs.cpp
+    src/scene/core_systems.cpp
 )
 add_library(DANgine::engine ALIAS dangine)
 

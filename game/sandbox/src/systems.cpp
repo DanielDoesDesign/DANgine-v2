@@ -1,5 +1,6 @@
 #include "systems.h"
 #include <dangine/area_cull.h>
+#include <dangine/core_systems.h>
 #include "weapons.h"
 
 
@@ -32,13 +33,6 @@ std::uint32_t nextRandom(std::uint32_t& s) { // xorshift32: deterministic per en
     s ^= s >> 17;
     s ^= s << 5;
     return s;
-}
-
-glm::mat4 modelMatrix(const dangine::Transform& t) {
-    glm::mat4 m = glm::rotate(glm::translate(glm::mat4(1.0f), t.position), glm::radians(t.yawDeg), {0, 1, 0});
-    if (t.pitchDeg != 0.0f) m = glm::rotate(m, glm::radians(t.pitchDeg), {1, 0, 0});
-    if (t.rollDeg != 0.0f) m = glm::rotate(m, glm::radians(t.rollDeg), {0, 0, 1});
-    return glm::scale(m, t.scale);
 }
 
 float horizontal(const glm::vec3& a, const glm::vec3& b) { return std::hypot(a.x - b.x, a.z - b.z); }

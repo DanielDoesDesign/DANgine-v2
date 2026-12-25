@@ -26,17 +26,6 @@ Entity nearestRig(GameContext& ctx) {
 
 } // namespace
 
-void applyRigParams(GameContext& ctx, Entity e, const nlohmann::json& params) {
-    if (!ctx.scene.registry.has<dangine::RigVisual>(e) || !params.is_object()) return;
-    if (params.contains("model") && params["model"].is_string()) setRig(ctx.scene, e, params["model"].get<std::string>());
-    if (params.contains("clip") && params["clip"].is_string()) {
-        const std::string clip = params["clip"].get<std::string>();
-        if (!clip.empty() && !playClip(ctx.scene, e, clip, {.loop = dangine::Loop::Loop, .fade = 0.0f})) {
-            dangine::log::warn("sandbox: rig: no clip '{}'", clip);
-        }
-    }
-}
-
 void registerRigCommands(GameContext& ctx) {
     using dangine::Console;
     GameContext* c = &ctx;

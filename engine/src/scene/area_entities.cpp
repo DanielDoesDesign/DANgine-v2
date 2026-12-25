@@ -1,4 +1,5 @@
 #include <dangine/area_entities.h>
+#include <dangine/levels.h>
 #include <dangine/components.h>
 
 
@@ -57,9 +58,7 @@ void onAreaLoaded(Scene& scene, int area, const nlohmann::json& entries) {
     std::vector<Entity> spawned;
     for (int i = 0; i < static_cast<int>(scene.world.map.entities.size()); ++i) {
         if (placedArea(scene, i) != area || live.contains(i) || scene.flags.contains(goneFlag(scene, i))) continue;
-        const auto& spawn = scene.levelHooks.spawnPlaced;
-        if (const Entity e = spawn ? spawn(scene, static_cast<std::size_t>(i), entries) : kNoEntity; e != kNoEntity)
-            spawned.push_back(e);
+        if (const Entity e = spawnMapEntity(scene, static_cast<std::size_t>(i), entries); e != kNoEntity) spawned.push_back(e);
     }
     for (Entity e : spawned) { // sprites standing still take one light sample (lightingSystem does it on load)
         const SpriteVisual* s = scene.registry.get<SpriteVisual>(e);

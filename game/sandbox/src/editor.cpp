@@ -10,7 +10,7 @@
 #include <dangine/blocks.h>
 #include "components.h"
 #include "hud.h"
-#include "levels.h"
+#include <dangine/levels.h>
 #include "player.h"
 #include "prefabs.h"
 
@@ -218,7 +218,7 @@ void Editor::reload() {
     json doc = doc_;
     doc.erase("_level");
     ctx_.scene.levelOverride = doc.dump();
-    if (!loadLevel(ctx_, ctx_.scene.world.name, "start")) status_ = "Rebuild failed: see the log";
+    if (!dangine::loadLevel(ctx_.scene, ctx_.scene.world.name, "start")) status_ = "Rebuild failed: see the log";
     p.teleport(feet);
     p.lookAngles(yaw, pitch);
     p.setNoclip(studio_ || flying_);
@@ -514,7 +514,7 @@ void Editor::sculpt(glm::vec2 xz, float height) {
     lastStroke_ = at;
     if (!doc_.contains("sculpt")) doc_["sculpt"] = json::array();
     doc_["sculpt"].push_back({{"pos", {at.x, at.y}}, {"radius", brush_}, {"height", height}});
-    sculptTerrain(ctx_, at, brush_, height); // just the terrain, live: the same as a rebuild would give
+    dangine::sculptTerrain(ctx_.scene, at, brush_, height); // just the terrain, live: the same as a rebuild would give
     ++reloads_;                              // (and the ortho views' contours follow)
 }
 

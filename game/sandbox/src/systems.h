@@ -5,10 +5,6 @@
 
 namespace dangine { struct AreaCull; }
 
-// Collects LightSource entities into ctx.lighting (ambient from the map) and bakes it onto
-// static sprites (LitTint) and static models (per-instance meshes).
-void lightingSystem(GameContext& ctx);
-
 // Mirrors the Player object into its entity (transform) each update.
 void playerSyncSystem(GameContext& ctx);
 

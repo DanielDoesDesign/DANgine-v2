@@ -1,5 +1,7 @@
 #include <dangine/rigs.h>
 
+#include <nlohmann/json.hpp>
+
 #include <dangine/log.h>
 
 #include <glm/gtc/matrix_transform.hpp>
@@ -168,5 +170,16 @@ bool setRig(Scene& scene, Entity e, const std::string& path) {
 int rigEventsFired() { return g_eventsFired; }
 Entity lastRig() { return g_lastRig; }
 void setLastRig(Entity e) { g_lastRig = e; }
+
+void applyRigParams(Scene& scene, Entity e, const nlohmann::json& params) {
+    if (!scene.registry.has<RigVisual>(e) || !params.is_object()) return;
+    if (params.contains("model") && params["model"].is_string()) setRig(scene, e, params["model"].get<std::string>());
+    if (params.contains("clip") && params["clip"].is_string()) {
+        const std::string clip = params["clip"].get<std::string>();
+        if (!clip.empty() && !playClip(scene, e, clip, {.loop = Loop::Loop, .fade = 0.0f})) {
+            log::warn("rig: no clip '{}'", clip);
+        }
+    }
+}
 
 } // namespace dangine

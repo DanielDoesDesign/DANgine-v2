@@ -55,7 +55,6 @@ struct GameContext {
     SandboxAssets assets;
     Hud* hud = nullptr;
     Player* player = nullptr;
-    dangine::ChunkStreamer* chunks = nullptr; // the overworld's terrain chunks (chunk_stream.h), owned by the game
     int galleryLeftOut = 0; // prefabs the gallery leaves out on purpose (its skip lists), for sb_exhibits_missing
     dangine::Entity openShop = dangine::kNoEntity; // the merchant being talked to
     std::vector<int> biomeDanger; // outdoors: each of scene.world.biomes' danger (biomes.h)
@@ -73,4 +72,7 @@ struct GameContext {
         bool infiniteAmmo() const { return ammoVar && ammoVar->asBool(); }    // arrows are not used up
         bool freezeAI() const { return freezeVar && freezeVar->asBool(); }    // monsters stand still, never attack
     } cheats;
+
+private:
+    void registerLevelRules(); // scene.levelHooks for loading (game_context.cpp)
 };

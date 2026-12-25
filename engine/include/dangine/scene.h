@@ -148,19 +148,31 @@ struct SleepRules {
 };
 
 struct Scene;
+class ChunkStreamer;
 
-// What streaming (chunk_entities.h outdoors, area_entities.h underground) asks the game when level
-// entities come and go. Each may be empty.
+// What level loading (levels.h) and streaming (chunk_entities.h outdoors, area_entities.h underground)
+// ask the game. Each may be empty.
 struct LevelHooks {
-    // Spawn level-file entity `index` (its JSON `entry`) standing on the terrain / GridMap entity `index`
-    // (its JSON in `entries`, when there is one). The game's level loading, until it moves into the engine.
-    std::function<Entity(Scene&, const nlohmann::json& entry, int index)> spawnOutdoor;
-    std::function<Entity(Scene&, std::size_t index, const nlohmann::json& entries)> spawnPlaced;
     // After a batch of entities spawned (a chunk or an area loading, scatter): the game's fix-ups.
     std::function<void(Scene&)> afterSpawn;
     // May an unloading area take this placed entity with it (it respawns when the area loads again)?
     // Empty: anything with a Body that is not Solid.
     std::function<bool(const Registry&, Entity)> unloadable;
+
+    // Loading. clearing: the level is about to be cleared (the registry still holds it).
+    std::function<void(Scene&)> clearing;
+    // Rewrite the parsed level before it is built (a generator, say); true when it did.
+    std::function<bool(Scene&, nlohmann::json& level)> build;
+    // The game's params on a spawned level entity (`entry`, its `index` in the level's "entities").
+    std::function<void(Scene&, Entity, const nlohmann::json& entry, int index)> entityParams;
+    // After the geometry and the entities, before the blocks.
+    std::function<void(Scene&, const nlohmann::json& level)> finish;
+    // Put the player at the arrival point and make scene.playerEntity.
+    std::function<void(Scene&, const SpawnPoint&)> placePlayer;
+    // Scattered prefabs that keep their own spacing (chunk_scatter.h: roaming creatures).
+    std::function<bool(const Registry&, Entity)> roamer;
+    // Where the camera is: terrain chunks pick their detail by distance from it.
+    std::function<glm::vec3()> eye;
 };
 
 // The session around the active World.
@@ -170,7 +182,8 @@ struct Scene {
     AssetCache assets;      // textures, models, rigs and animation libraries, loaded once
     PrefabRegistry prefabs; // the game's recipes, by name
     SleepRules sleepRules;  // the game's additions to the sleep system
-    LevelHooks levelHooks;  // the game's part in streaming level entities
+    LevelHooks levelHooks;  // the game's part in loading levels and streaming their entities
+    ChunkStreamer* chunks = nullptr; // the overworld's terrain chunks (chunk_stream.h); outdoor levels need one
     Renderer* renderer = nullptr;
     Entity playerEntity = kNoEntity;
     LoadStats loadStats;       // the last level load

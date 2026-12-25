@@ -1,0 +1,36 @@
+#pragma once
+// Levels: data files in assets/maps/<name>.json. A file with "grid" is a dungeon (tile map);
+// one with "terrain" is an outdoor area (heightfield, sky, scattered props). Loading clears the
+// registry and rebuilds everything for the level. The game takes part through Scene::levelHooks
+// (what carries across, generators, its entity params, the player); an outdoor level needs
+// Scene::chunks.
+#include <dangine/scene.h>
+
+#include <functional>
+#include <nlohmann/json_fwd.hpp>
+
+#include <cstddef>
+#include <string>
+
+namespace dangine {
+
+// Loads `name` and places the player (levelHooks.placePlayer) at spawn point `spawn` ("start" if unknown).
+// False (logged) on failure: a missing or unparsable file leaves the old level; one that fails while
+// building leaves it cleared.
+bool loadLevel(Scene& scene, const std::string& name, const std::string& spawn = "start");
+
+// One entry of an outdoor level's "entities" (its `index` in the list) spawned on the terrain, with its
+// pose, scale, LevelRef, rig params and the game's (levelHooks.entityParams); kNoEntity (logged) for an unknown type.
+// Entities a prefab brings along (a crypt's torches) are created right after it.
+Entity spawnOutdoorEntity(Scene& scene, const nlohmann::json& entry, int index);
+// Spawns the loaded map's placed entity `index` (scene.world.map.entities) with its params from `entries`
+// (the level file's "entities"): scale, LevelRef, rig params, the game's params, tilt. Loading does this for
+// every entry; area streaming (area_entities.h) for one area's. kNoEntity for an unknown type.
+Entity spawnMapEntity(Scene& scene, std::size_t index, const nlohmann::json& entries);
+
+// Adds one editor "sculpt" stroke ({pos, radius, height}) to the live outdoor terrain: its heights,
+// its mesh (same colours as on load), and whatever stands on the ground moves up or down with it.
+// The same as reloading the level with the stroke appended to "sculpt", in a few milliseconds.
+void sculptTerrain(Scene& scene, glm::vec2 centre, float radius, float height);
+
+} // namespace dangine

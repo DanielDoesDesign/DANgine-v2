@@ -29,7 +29,7 @@
 
 #include <functional>
 #include <set>
-#include "levels.h"
+#include <dangine/levels.h>
 #include "player.h"
 #include "prefabs.h"
 #include "progression.h"
@@ -76,7 +76,7 @@ public:
         freezeAI_ = cvars().add("sb_freeze_ai", "0", "debug: monsters stand still and do not attack");
         cvars().add("sb_charge", "1", "sandbox: hold the attack button to build power with weapons that charge (weapons.csv charge); 0 strikes at once");
         ctx_.cheats = {god_, infiniteAmmo_, freezeAI_};
-        ctx_.chunks = &chunks_;
+        ctx_.scene.chunks = &chunks_;
         dangine::registerChunkStreamer(chunks_);
         // The instant path (every chunk at once) in the editor, and in test runs unless a scenario turns streaming on.
         if (const CVar* script = cvars().find("script_active"); launcher_ || (script && script->asBool())) cvars().set("ch_stream", "0");
@@ -703,7 +703,7 @@ private:
     }
 
     bool enter(const std::string& level, const std::string& spawn) {
-        if (!loadLevel(ctx_, level, spawn)) return false;
+        if (!dangine::loadLevel(ctx_.scene, level, spawn)) return false;
         hud_.setTitle(ctx_.scene.world.title);
         hud_.fadeIn(0.8);
         hud_.message(std::format("{}.", ctx_.scene.world.title));

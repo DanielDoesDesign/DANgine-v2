@@ -1,5 +1,7 @@
 #include "gallery.h"
 
+#include <dangine/core_systems.h>
+
 #include "dungeon_gates.h"
 
 #include "hud.h"
@@ -175,7 +177,7 @@ void finishGallery(GameContext& ctx, const json& level) {
     for (const auto& [name, sp] : spawns.items()) {
         ctx.scene.world.spawns[name] = {{sp["pos"][0].get<float>(), 0.0f, sp["pos"][1].get<float>()}, sp.value("yaw", 0.0f)};
     }
-    lightingSystem(ctx); // light the exhibits that arrived after the level's lighting pass
+    dangine::lightingSystem(ctx.scene); // light the exhibits that arrived after the level's lighting pass
 }
 
 Entity exhibitInView(GameContext& ctx) {

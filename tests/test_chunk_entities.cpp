@@ -3,7 +3,7 @@
 // changed. No window: a bare GameContext with a flat heightfield and a collision world (chests and
 // torches spawn without a renderer).
 #include <dangine/chunk_entities.h>
-#include "levels.h"
+#include <dangine/levels.h>
 #include "loot.h"
 #include <dangine/sleep.h>
 
@@ -137,7 +137,7 @@ TEST_CASE("chunk entities: the instant load is taken over: its colliders and wha
     const json lv = level({{{"type", "chest"}, {"pos", {36.0f, 44.0f}}},
                            {{"type", "torch"}, {"pos", {40.0f, 40.0f}}},
                            {{"type", "chest"}, {"pos", {100.0f, 100.0f}}}});
-    for (int i = 0; i < 3; ++i) spawnOutdoorEntity(w.ctx, lv["entities"][static_cast<std::size_t>(i)], i); // as loadLevel does
+    for (int i = 0; i < 3; ++i) dangine::spawnOutdoorEntity(w.ctx.scene, lv["entities"][static_cast<std::size_t>(i)], i); // as loadLevel does
     w.ctx.scene.world.collision.addBox({{0.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f}}); // the world edge, say: nobody's
     w.ctx.scene.registry.destroy(w.chestAt(2));                              // gone before chunks were tracked
     dangine::adoptChunkEntities(w.ctx.scene, lv);
