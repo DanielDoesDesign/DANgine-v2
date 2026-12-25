@@ -3,6 +3,7 @@
 // (components.h) by prefabs (prefabs.cpp), driven by systems (systems.cpp); levels are data
 // files loaded by levels.cpp.
 #include "game_context.h"
+#include "chunk_stream.h"
 #include "hud.h"
 #include "dialogue.h"
 #include "errands.h"
@@ -68,6 +69,10 @@ public:
         ctx_.cheats = {god_, infiniteAmmo_, freezeAI_};
         ctx_.map = &map_;
         ctx_.collision = &world_;
+        ctx_.chunks = &chunks_;
+        registerChunkStreamer(chunks_);
+        // The instant path (every chunk at once) in the editor, and in test runs unless a scenario turns streaming on.
+        if (const CVar* script = cvars().find("script_active"); launcher_ || (script && script->asBool())) cvars().set("ch_stream", "0");
         ctx_.renderer = &renderer;
         ctx_.hud = &hud_;
         ctx_.player = &player_;
@@ -287,6 +292,7 @@ public:
     // The developer overlay only while editing, from the editor's Editor controls (F1 is the editor's help).
     // The debug overlay (F1 in the studio): how the last level load spent its time.
     void onDebugOverlay() override {
+        chunkOverlay(chunks_);
         const LoadStats& ls = ctx_.loadStats;
         if (ls.level.empty() || !ImGui::CollapsingHeader("Level load", ImGuiTreeNodeFlags_DefaultOpen)) return;
         ImGui::Text("%s: %.1f ms   (disk %.1f ms, %d files)", ls.level.c_str(), ls.totalMs, ls.assetMs, ls.assetLoads);
@@ -323,6 +329,8 @@ public:
     void onUpdate(float dt) override {
         pollGameData(); // hot reload of assets/data/*.csv
         if (!levelOk_) return;
+        // Overworld chunks around the camera being drawn (before anything moves on their ground).
+        chunks_.update((cutsceneActive() && !editor_.active() ? cutsceneCamera() : player_.camera()).position, dt, chunkLoadDistance());
         dangine::Input& in = dangine::input();
         if (launcher_ && !launched_) { // +ed_level arrives after onInit: open that level now
             launched_ = true;
@@ -958,6 +966,7 @@ private:
 
     dangine::GridMap map_;
     dangine::CollisionWorld world_;
+    ChunkStreamer chunks_; // the overworld terrain chunks (ctx_.chunks)
     Player player_;
     Hud hud_;
     GameContext ctx_;

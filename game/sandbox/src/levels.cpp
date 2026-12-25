@@ -2,6 +2,7 @@
 
 #include "biomes.h"
 #include "blocks.h"
+#include "chunk_stream.h"
 #include "dungeons.h"
 #include "gallery.h"
 #include "loot.h"
@@ -49,6 +50,7 @@ float hash01(float x, float z) {
 }
 
 void clearLevel(GameContext& ctx) {
+    if (ctx.chunks) ctx.chunks->clear(); // its jobs stop; its statics and tiles go with the rest below
     Renderer& r = *ctx.renderer;
     for (const LevelView::Static& s : ctx.view.statics) {
         r.destroyMesh(s.mesh);
@@ -131,23 +133,35 @@ void applySculpt(Heightfield& hf, glm::vec2 c, float radius, float height) {
     }
 }
 
-// The terrain mesh, lit and tinted: biome turf, paths, rock on steep slopes, snow up high.
-MeshData buildTerrainMesh(const GameContext& ctx) {
-    const TerrainLook& look = ctx.terrainLook;
-    return buildHeightfieldMesh(*ctx.terrain, look.uvScale, [&](const glm::vec3& p, const glm::vec3& n) {
-        glm::vec3 turf = look.grassTint;
-        if (!ctx.biomes.empty()) { // each region's turf, blended across borders
-            const std::vector<float> wt = ctx.biomes.weights({p.x, p.z});
-            turf = glm::vec3(0.0f);
-            for (std::size_t i = 0; i < wt.size(); ++i) turf += wt[i] * ctx.biomes.biomes[i].groundTint;
-        }
-        glm::vec3 tint = turf * (0.9f + 0.2f * hash01(std::floor(p.x / 6.0f), std::floor(p.z / 6.0f))); // patchy
-        const float onPath = 1.0f - std::clamp((distanceToPaths(look.paths, {p.x, p.z}) - 1.2f) / 1.5f, 0.0f, 1.0f);
-        tint = glm::mix(tint, look.pathColor * 1.4f, onPath);
-        if (n.y < 0.8f) tint = glm::mix(tint, glm::vec3(0.75f, 0.72f, 0.7f), 0.6f); // steep: rocky
-        if (p.y > look.snowLine) tint = glm::mix(tint, glm::vec3(1.6f), std::clamp((p.y - look.snowLine) / 4.0f, 0.0f, 0.85f));
-        return glm::vec4(sampleGridLight(*ctx.map, ctx.lighting, p, n) * tint, 1.0f);
-    });
+// What colours the terrain, copied once the level is built so chunk workers can read it while the
+// game runs: the walk grid (light's line of sight), the light, the biomes and the look.
+struct TerrainShade {
+    GridMap map;
+    GridLighting lighting;
+    BiomeMap biomes;
+    TerrainLook look;
+};
+
+// A terrain vertex, lit and tinted: biome turf, paths, rock on steep slopes, snow up high.
+glm::vec4 terrainColor(const TerrainShade& s, const glm::vec3& p, const glm::vec3& n) {
+    const TerrainLook& look = s.look;
+    glm::vec3 turf = look.grassTint;
+    if (!s.biomes.empty()) { // each region's turf, blended across borders
+        const std::vector<float> wt = s.biomes.weights({p.x, p.z});
+        turf = glm::vec3(0.0f);
+        for (std::size_t i = 0; i < wt.size(); ++i) turf += wt[i] * s.biomes.biomes[i].groundTint;
+    }
+    glm::vec3 tint = turf * (0.9f + 0.2f * hash01(std::floor(p.x / 6.0f), std::floor(p.z / 6.0f))); // patchy
+    const float onPath = 1.0f - std::clamp((distanceToPaths(look.paths, {p.x, p.z}) - 1.2f) / 1.5f, 0.0f, 1.0f);
+    tint = glm::mix(tint, look.pathColor * 1.4f, onPath);
+    if (n.y < 0.8f) tint = glm::mix(tint, glm::vec3(0.75f, 0.72f, 0.7f), 0.6f); // steep: rocky
+    if (p.y > look.snowLine) tint = glm::mix(tint, glm::vec3(1.6f), std::clamp((p.y - look.snowLine) / 4.0f, 0.0f, 0.85f));
+    return glm::vec4(sampleGridLight(s.map, s.lighting, p, n) * tint, 1.0f);
+}
+
+// Chunk heights cut from the level's whole shaped field (a snapshot: sculpting makes a new one).
+ChunkHooks::Heights fieldHeights(std::shared_ptr<const Heightfield> field) {
+    return [field = std::move(field)](const json&, const HeightfieldCellRect& cells) { return heightfieldWindow(*field, cells); };
 }
 
 bool loadDungeon(GameContext& ctx, const std::string& text) {
@@ -216,14 +230,12 @@ bool loadDungeon(GameContext& ctx, const std::string& text) {
 }
 
 bool loadOutdoors(GameContext& ctx, const json& j) {
+    if (!ctx.chunks) {
+        log::error("sandbox: outdoors needs the chunk streamer");
+        return false;
+    }
     const json& t = j.at("terrain");
-    NoiseTerrainSettings ts;
-    ts.cols = ts.rows = t.value("size", 128) + 1;
-    ts.cellSize = t.value("cellSize", 2.0f);
-    ts.seed = t.value("seed", 1u);
-    ts.amplitude = t.value("amplitude", 6.0f);
-    ts.wavelength = t.value("wavelength", 60.0f);
-    ts.octaves = t.value("octaves", 4);
+    const NoiseTerrainSettings ts = noiseSettings(j);
     Heightfield hf = makeNoiseHeightfield(ts);
     ctx.biomes = parseBiomes(j.value("biomes", json::array()));
     const json& border = j.value("border", json::object());
@@ -259,8 +271,7 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
     }
     ctx.terrain = std::move(hf);
     const Heightfield& ground = *ctx.terrain;
-    const float snowLine = t.value("snowLine", 1e9f);
-    ctx.collision->setTerrain(&ground);
+    const float snowLine = t.value("snowLine", 1e9f); // the ground's collision arrives with its chunks
     ctx.loadStats.mark("terrain");
 
     // Walk grid for path-finding: open everywhere except the border (solids marked after spawning).
@@ -399,14 +410,7 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
     look.snowLine = snowLine;
     look.uvScale = t.value("uvScale", 4.0f);
     Renderer& r = *ctx.renderer;
-    // The terrain is the first static (blocks follow it); sculptTerrain swaps its mesh.
-    const MeshData terrainMesh = buildTerrainMesh(ctx);
-    ctx.loadStats.mark("meshes");
-    ctx.view.statics = {{r.createMesh(terrainMesh), ctx.assets.texture(r, t.value("texture", "assets/textures/grass.png"))}};
-    ctx.loadStats.mark("upload");
-    const MeshData edges = featureEdges(terrainMesh);
-    ctx.loadStats.mark("edges");
-    ctx.view.statics.front().edges = r.createMesh(edges);
+    const TextureHandle groundTexture = ctx.assets.texture(r, t.value("texture", "assets/textures/grass.png"));
     ctx.loadStats.mark("upload");
 
     SkySettings sky;
@@ -431,6 +435,22 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
         ctx.view.clearColor = ctx.view.fog.color;
         ctx.view.sky->horizon = ctx.view.fog.color * 1.1f;
     }
+
+    // The terrain itself: chunks, streamed around the player, or all of them now (the instant path).
+    ChunkStreamer& chunks = *ctx.chunks;
+    chunks.hooks.heights = fieldHeights(std::make_shared<const Heightfield>(ground));
+    chunks.hooks.vertexColor = [shade = std::make_shared<const TerrainShade>(TerrainShade{map, ctx.lighting, ctx.biomes, look})](
+                                   const glm::vec3& p, const glm::vec3& n) { return terrainColor(*shade, p, n); };
+    ChunkWorld world;
+    world.level = std::make_shared<const json>(j);
+    world.cells = {0, 0, ts.cols - 1, ts.rows - 1};
+    world.cellSize = ts.cellSize;
+    world.uvScale = look.uvScale;
+    world.texture = groundTexture;
+    world.viewDistance = ctx.view.viewDistance;
+    world.streaming = chunkStreamingWanted();
+    chunks.begin(ctx, std::move(world));
+    ctx.loadStats.mark("meshes");
     ctx.levelTitle = map.name;
     return true;
 }
@@ -542,7 +562,7 @@ bool loadLevel(GameContext& ctx, const std::string& name, const std::string& spa
 }
 
 void sculptTerrain(GameContext& ctx, glm::vec2 centre, float radius, float height) {
-    if (!ctx.terrain || ctx.view.statics.empty() || ctx.view.statics.front().block) return;
+    if (!ctx.terrain || !ctx.chunks || !ctx.chunks->active()) return;
     const auto t0 = std::chrono::steady_clock::now();
     Heightfield& ground = *ctx.terrain;
     const Heightfield before = ground;
@@ -581,13 +601,15 @@ void sculptTerrain(GameContext& ctx, glm::vec2 centre, float radius, float heigh
         }
     }
 
-    Renderer& r = *ctx.renderer;
-    LevelView::Static& terrain = ctx.view.statics.front();
-    r.destroyMesh(terrain.mesh);
-    if (terrain.edges) r.destroyMesh(terrain.edges);
-    const MeshData shape = buildTerrainMesh(ctx);
-    terrain.mesh = r.createMesh(shape);
-    terrain.edges = r.createMesh(featureEdges(shape));
+    // The chunks the stroke touches (normals reach a cell further) are built again from the new heights;
+    // the others load from them later.
+    ChunkStreamer& chunks = *ctx.chunks;
+    chunks.hooks.heights = fieldHeights(std::make_shared<const Heightfield>(ground));
+    const float reach2 = radius + 2.0f * ground.cellSize;
+    const ChunkKey lo = chunkOf(centre.x - reach2, centre.y - reach2, ground.cellSize);
+    const ChunkKey hi = chunkOf(centre.x + reach2, centre.y + reach2, ground.cellSize);
+    for (int cz = lo.cz; cz <= hi.cz; ++cz)
+        for (int cx = lo.cx; cx <= hi.cx; ++cx) chunks.rebuild({cx, cz});
     static bool logged = false;
     if (!logged) {
         logged = true;
