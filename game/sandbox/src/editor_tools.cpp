@@ -5,7 +5,7 @@
 
 #include <dangine/player.h>
 #include "prefabs.h"
-#include "thumbnails.h"
+#include <dangine/editor/thumbnails.h>
 
 #include <imgui.h>
 
@@ -288,7 +288,7 @@ void Editor::terrainBrushUi() {
 void Editor::placeUi() {
     ImGui::InputTextWithHint("##filter", "filter prefabs", prefabFilter_, sizeof(prefabFilter_));
     if (thumbs_) {
-        if (ImGui::BeginChild("##palette", ImVec2(-1, 320))) prefabPalette(*thumbs_, prefab_, prefabFilter_, 56.0f);
+        if (ImGui::BeginChild("##palette", ImVec2(-1, 320))) dangine::prefabPalette(*thumbs_, prefab_, prefabFilter_, 56.0f);
         ImGui::EndChild();
     } else if (ImGui::BeginListBox("##prefabs", ImVec2(-1, 220))) {
         const auto& names = ctx_.scene.prefabs.list();

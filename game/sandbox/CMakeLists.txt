@@ -4,13 +4,11 @@
 find_package(nlohmann_json CONFIG REQUIRED)
 
 add_library(sandbox_game STATIC
-    src/area_view.cpp
-    src/chunk_view.cpp
     src/assets.cpp
     src/rigs.cpp
     src/biomes.cpp
     src/dungeons.cpp
-    src/entity_props.cpp
+    src/entity_params.cpp
     src/game_context.cpp
     src/game_data.cpp
     src/game_errands.cpp
@@ -21,7 +19,6 @@ add_library(sandbox_game STATIC
     src/editor_settings.cpp
     src/editor_tools.cpp
     src/editor_vertical.cpp
-    src/editor_tables.cpp
     src/editor_ortho.cpp
     src/editor_areas.cpp
     src/dungeon_gates.cpp
@@ -32,7 +29,6 @@ add_library(sandbox_game STATIC
     src/sandbox_tools.cpp
     src/doors.cpp
     src/systems.cpp
-    src/thumbnails.cpp
     src/town.cpp
     src/loot.cpp
     src/weapons.cpp

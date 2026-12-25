@@ -1,7 +1,9 @@
 #include "game_data.h"
 
+#include <dangine/bbmodel.h>
 #include <dangine/dangine.h>
 
+#include <algorithm>
 #include <chrono>
 #include <format>
 #include <memory>
@@ -206,4 +208,30 @@ void registerGameDataCommands() {
                      saveGameTable(a.size() > 1 ? a[1] : "", message);
                      out += message + "\n";
                  });
+}
+
+dangine::DataTableSource gameDataSource() {
+    dangine::DataTableSource src;
+    src.names = gameTableNames;
+    src.table = gameTable;
+    src.path = gameTablePath;
+    src.save = saveGameTable;
+    src.reload = reloadGameTable;
+    src.helpFile = [] { return gameDataDir() / "README.md"; };
+    // Weapons: "attack" / "attack2" choose a clip of the attack library (the held weapon plays it).
+    src.choices = [](std::string_view table, std::string_view column) -> const std::vector<std::string>& {
+        static const std::vector<std::string> none;
+        static const std::vector<std::string> clips = [] {
+            std::vector<std::string> out;
+            dangine::ClipLibrary lib;
+            std::string error;
+            if (dangine::loadBbmodelClips("assets/anims/weapon_attacks.bbmodel", lib, error)) {
+                for (const dangine::Clip& c : lib.clips) out.push_back(c.name);
+                std::sort(out.begin(), out.end());
+            }
+            return out;
+        }();
+        return table == "weapons" && (column == "attack" || column == "attack2") ? clips : none;
+    };
+    return src;
 }

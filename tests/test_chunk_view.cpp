@@ -1,4 +1,4 @@
-#include "chunk_view.h"
+#include <dangine/editor/chunk_view.h>
 
 #include <doctest/doctest.h>
 
@@ -23,20 +23,20 @@ dangine::Heightfield field(int cols, int rows, bool slope = false) {
 } // namespace
 
 TEST_CASE("chunk view: colours by state and detail") {
-    CHECK(chunkColour({{0, 0}, Info::State::Loaded, 1}) == 0);
-    CHECK(chunkColour({{0, 0}, Info::State::Loaded, 2}) == 1);
-    CHECK(chunkColour({{0, 0}, Info::State::Loaded, 4}) == 2);
-    CHECK(chunkColour({{0, 0}, Info::State::Loaded, 8}) == 3);
-    CHECK(chunkColour({{0, 0}, Info::State::Loading, 1}) == 4);
-    CHECK(chunkColour({{0, 0}, Info::State::Queued, 8}) == 5);
-    CHECK(chunkPalette().size() == 6);
+    CHECK(dangine::chunkColour({{0, 0}, Info::State::Loaded, 1}) == 0);
+    CHECK(dangine::chunkColour({{0, 0}, Info::State::Loaded, 2}) == 1);
+    CHECK(dangine::chunkColour({{0, 0}, Info::State::Loaded, 4}) == 2);
+    CHECK(dangine::chunkColour({{0, 0}, Info::State::Loaded, 8}) == 3);
+    CHECK(dangine::chunkColour({{0, 0}, Info::State::Loading, 1}) == 4);
+    CHECK(dangine::chunkColour({{0, 0}, Info::State::Queued, 8}) == 5);
+    CHECK(dangine::chunkPalette().size() == 6);
 }
 
 TEST_CASE("chunk view: a whole chunk is outlined one segment per cell, inset, over the ground") {
     const dangine::Heightfield hf = field(32, 32);
-    const std::vector<ChunkLine> lines = chunkLines(hf, {{{1, 0}, Info::State::Loaded, 2}}, {0, 0, 32, 32}, 0.5f, 0.2f);
+    const std::vector<dangine::ChunkLine> lines = dangine::chunkLines(hf, {{{1, 0}, Info::State::Loaded, 2}}, {0, 0, 32, 32}, 0.5f, 0.2f);
     REQUIRE(lines.size() == 4 * 16);
-    for (const ChunkLine& l : lines) {
+    for (const dangine::ChunkLine& l : lines) {
         CHECK(l.colour == 1);
         for (const glm::vec3& p : {l.a, l.b}) {
             CHECK(p.y == doctest::Approx(1.2f));
@@ -56,11 +56,11 @@ TEST_CASE("chunk view: a whole chunk is outlined one segment per cell, inset, ov
 TEST_CASE("chunk view: chunks are clipped to the world, and outlines follow the slope") {
     const dangine::Heightfield hf = field(20, 20, true);
     // Chunk (1, 1) holds only cells 16..19 of a 20-cell world: 4 segments a side.
-    const std::vector<ChunkLine> lines = chunkLines(hf, {{{1, 1}, Info::State::Queued, 1}}, {0, 0, 20, 20}, 0.0f, 0.0f);
+    const std::vector<dangine::ChunkLine> lines = dangine::chunkLines(hf, {{{1, 1}, Info::State::Queued, 1}}, {0, 0, 20, 20}, 0.0f, 0.0f);
     REQUIRE(lines.size() == 4 * 4);
-    for (const ChunkLine& l : lines) {
+    for (const dangine::ChunkLine& l : lines) {
         CHECK(l.colour == 5);
         CHECK(l.a.y == doctest::Approx(l.a.x * 0.5f)); // on the slope
     }
-    CHECK(chunkLines(hf, {{{3, 3}, Info::State::Loaded, 1}}, {0, 0, 20, 20}).empty()); // outside the world
+    CHECK(dangine::chunkLines(hf, {{{3, 3}, Info::State::Loaded, 1}}, {0, 0, 20, 20}).empty()); // outside the world
 }

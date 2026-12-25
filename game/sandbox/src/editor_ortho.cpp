@@ -1,7 +1,7 @@
 // The editor's ortho views, drawn with Blend2D: the level as thin lines from its data (walls,
 // terrain contours and sections, blocks, entities, the camera), never a render of the game.
 #include "editor.h"
-#include "area_view.h"
+#include <dangine/editor/area_view.h>
 
 #include "components.h"
 #include "editor_math.h"
@@ -366,7 +366,7 @@ void Editor::paintOrtho(OrthoView& v, int w, int h, float k) {
             if (!paths[i].empty()) c.strokePath(paths[i], in.kinds[i]);
         }
     }
-    if (areasShown(true)) paintAreas(c, v, px, k); // View > Areas
+    if (dangine::areasShown(true)) paintAreas(c, v, px, k); // View > Areas
     { // blocks, from the document (they change as you drag them); the selected one gold
         BLPath normal, chosen;
         int i = 0;

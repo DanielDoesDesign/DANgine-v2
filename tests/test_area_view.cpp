@@ -1,4 +1,4 @@
-#include "area_view.h"
+#include <dangine/editor/area_view.h>
 
 #include <dangine/areas.h>
 #include <dangine/grid_map.h>
@@ -37,18 +37,18 @@ TEST_CASE("area view: neighbours get different colours") {
     const GridMap map = rooms();
     const AreaGraph g = buildAreas(map);
     REQUIRE(g.areas.size() == 2);
-    const std::vector<int> colour = areaColours(g);
+    const std::vector<int> colour = dangine::areaColours(g);
     REQUIRE(colour.size() == 2);
     CHECK(colour[0] != colour[1]);
-    for (int c : colour) CHECK((c >= 0 && c < static_cast<int>(areaPalette().size())));
+    for (int c : colour) CHECK((c >= 0 && c < static_cast<int>(dangine::areaPalette().size())));
 }
 
 TEST_CASE("area view: outlines follow each area's border, portals are framed") {
     const GridMap map = rooms();
     const AreaGraph g = buildAreas(map);
-    const std::vector<AreaLine> lines = areaLines(g, map, 0.05f);
+    const std::vector<dangine::AreaLine> lines = dangine::areaLines(g, map, 0.05f);
     int portalEdges = 0, outline = 0;
-    for (const AreaLine& l : lines) {
+    for (const dangine::AreaLine& l : lines) {
         if (l.colour < 0) {
             ++portalEdges;
             continue;
@@ -67,12 +67,12 @@ TEST_CASE("area view: outlines follow each area's border, portals are framed") {
 TEST_CASE("area view: the areas command's text") {
     const GridMap map = rooms();
     const AreaGraph g = buildAreas(map);
-    const std::string all = areasText(g);
+    const std::string all = dangine::areasText(g);
     CHECK(all.starts_with("areas: 2, portals: 1\n"));
     CHECK(count(all, " tiles, ") == 2);
     CHECK(count(all, "1 portals") == 2);
-    const std::string one = areasText(g, 0);
+    const std::string one = dangine::areasText(g, 0);
     CHECK(one.starts_with("area 0: "));
     CHECK(count(one, "portal 0 -> area 1") == 1);
-    CHECK(areasText(g, 5).starts_with("areas: no area 5"));
+    CHECK(dangine::areasText(g, 5).starts_with("areas: no area 5"));
 }

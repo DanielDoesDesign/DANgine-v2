@@ -3,8 +3,8 @@
 // (components.h) by prefabs (prefabs.cpp), driven by systems (systems.cpp); levels are data
 // files loaded by levels.cpp.
 #include <dangine/chunk_entities.h>
-#include "area_view.h"
-#include "chunk_view.h"
+#include <dangine/editor/area_view.h>
+#include <dangine/editor/chunk_view.h>
 #include "game_context.h"
 #include <dangine/area_cull.h>
 #include <dangine/chunk_stream.h>
@@ -43,9 +43,9 @@
 #include <dangine/conversation.h>
 #include <dangine/cutscene.h>
 #include "sandbox_tools.h"
-#include "editor_tables.h"
+#include <dangine/editor/data_tables_window.h>
 #include "systems.h"
-#include "thumbnails.h"
+#include <dangine/editor/thumbnails.h>
 #include "town.h"
 #include "weapons.h"
 
@@ -109,9 +109,9 @@ public:
         if (!levelOk_ && launcher_) levelOk_ = enter("test_room", "start");
         player_.registerWatches();
         registerSandboxTools(player_, ctx_);
-        registerAreaView(ctx_); // r_show_areas, the areas command
-        registerChunkView();    // r_show_chunks
-        registerDataTablesCommands();
+        dangine::registerAreaView(ctx_.scene); // r_show_areas, the areas command
+        dangine::registerChunkView();    // r_show_chunks
+        dangine::registerDataTablesCommands(gameDataSource());
         watch("sb_gems", [this] {
             const Inventory* inv = ctx_.scene.registry.get<Inventory>(ctx_.scene.playerEntity);
             return inv ? static_cast<double>(inv->gems) : 0.0;
@@ -259,7 +259,7 @@ public:
         dangine::registerChunkEntityCommands(ctx_.scene); // chunk_load / chunk_unload / chunk_reload, ce_* watches
         editor_.setThumbnails(&thumbs_);
         // The loot popup's icons: the item's prefab thumbnail, built the first time it is shown.
-        hud_.setIconSource([this](const std::string& item) { return thumbs_.ensure(ctx_, *ctx_.scene.renderer, itemPrefab(item)); });
+        hud_.setIconSource([this](const std::string& item) { return thumbs_.ensure(ctx_.scene, *ctx_.scene.renderer, itemPrefab(item)); });
         watch("hud_loot", [this] { return static_cast<double>(hud_.lootShown()); }, "entries on the loot popup (a chest's haul, right side)");
         watch("sb_chests_open", [this] {
             int n = 0;
@@ -313,7 +313,7 @@ public:
     void onImGui() override {
         if (menu_.isOpen()) return;
         editor_.imgui();
-        dataTablesWindow(); // editor_tables.h: open from the editor or `ed_tables open`
+        dangine::dataTablesWindow(); // data_tables_window.h: open from the editor or `ed_tables open`
     }
     dangine::ScreenRect sceneArea() const override { return menu_.isOpen() ? dangine::ScreenRect{} : editor_.sceneArea(); }
     bool showsFrame() const override { return !menu_.isOpen() && editor_.showsFrame(); } // the studio's 3D window
@@ -486,9 +486,9 @@ public:
         const bool scene = dangine::cutsceneActive() && !editor_.active();
         const dangine::Camera& cam = scene ? dangine::cutsceneCamera() : player_.camera();
         drawWorld(r, cam); // in the editor too: its 3D view is this frame
-        drawAreaView(ctx_, r, editor_.active()); // View > Areas (editor) or r_show_areas
-        drawChunkView(ctx_, r, chunks_);          // r_show_chunks: the overworld's chunks
-        if (editor_.active()) thumbs_.update(ctx_, r); // the Place palette (a few per frame, then nothing)
+        dangine::drawAreaView(ctx_.scene, r, editor_.active()); // View > Areas (editor) or r_show_areas
+        dangine::drawChunkView(ctx_.scene, r, chunks_);          // r_show_chunks: the overworld's chunks
+        if (editor_.active()) thumbs_.update(ctx_.scene, r); // the Place palette (a few per frame, then nothing)
         if (!menu_.isOpen() && !editor_.active() && !scene) drawViewModel(ctx_, r, time_);
         if (!menu_.isOpen() && !editor_.active()) bubbles_ = dangine::drawDialogue(ctx_.scene, r, cam);
         if (menu_.isOpen()) {
@@ -506,7 +506,7 @@ public:
         if (!thumbsSheet_.empty()) { // thumbs_test: after the scene, so the frame's state must survive it
             const auto t0 = std::chrono::steady_clock::now();
             thumbs_.reset(r); // from scratch every time: the timing covers them all
-            thumbs_.update(ctx_, r, 1e9f);
+            thumbs_.update(ctx_.scene, r, 1e9f);
             const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
             const bool ok = thumbs_.saveContactSheet(r, thumbsSheet_);
             dangine::log::info("thumbs_test: {} prefabs in {:.1f} ms; contact sheet {} {}", prefabNames().size(), ms,
@@ -1051,7 +1051,7 @@ private:
     dangine::CVar* showFps_ = nullptr;
     dangine::CVar* fov_ = nullptr;
     Editor editor_{ctx_};
-    Thumbnails thumbs_;
+    dangine::Thumbnails thumbs_;
     std::string thumbsSheet_; // thumbs_test: contact sheet to write next frame
     std::string gameFullscreen_ = "0"; // the game's r_fullscreen, kept for its settings file (editor exe)
     bool launcher_ = false;            // dangine-editor: opens in the editor

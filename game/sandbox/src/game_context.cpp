@@ -2,6 +2,7 @@
 
 #include "biomes.h"
 #include "dungeons.h"
+#include "entity_params.h"
 #include "gallery.h"
 #include "game_errands.h"
 #include <dangine/conversation.h>
@@ -24,6 +25,14 @@ GameContext::GameContext() {
     scene.prefabs.names = []() -> const std::vector<std::string_view>& { return prefabNames(); };
     scene.prefabs.spawn = [this](std::string_view kind, const glm::vec3& position, float yawDeg) {
         return spawnPrefab(*this, kind, position, yawDeg);
+    };
+    scene.prefabs.params = entityParamSpecs;
+    // The editor's thumbnails spawn prefabs into a context of their own, sharing this one's assets.
+    scene.prefabs.scratch = [this] {
+        auto scratch = std::make_shared<GameContext>();
+        scratch->assets = assets;             // handles only: the fixed models
+        scratch->scene.assets = scene.assets; // and the shared caches (copies of handles, rigs shared)
+        return std::shared_ptr<dangine::Scene>(scratch, &scratch->scene);
     };
     // Monsters sleep too, and stay awake while they chase, attack or have just been hurt.
     scene.sleepRules.sleeper = [](const dangine::Registry& reg, dangine::Entity e) { return reg.has<Brain>(e); };

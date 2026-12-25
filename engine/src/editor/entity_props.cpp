@@ -1,6 +1,4 @@
-#include "entity_props.h"
-
-#include "loot.h"
+#include <dangine/editor/entity_props.h>
 
 #include <imgui.h>
 
@@ -11,39 +9,13 @@
 #include <optional>
 #include <set>
 
+namespace dangine {
+
 namespace {
 
 using ojson = nlohmann::ordered_json;
 
-// Per-entity params, from what the game reads. applyEntityParams (dungeons.cpp) runs for every
-// entity of an outdoor level (levels.cpp loadOutdoors) and acts on those with a Portal: the
-// entrance "crypt" and the ways out "exit" and "exit_door" (prefabs.cpp). Grid (dungeon) levels do
-// not apply params; their ways out point back up through the level's "exit" block instead.
-constexpr ParamSpec kCrypt[] = {
-    {"to", ParamKind::Level, "test_room", "Level the doorway leads down to."},
-    {"door", ParamKind::Spawn, "crypt_door", "Name of the arrival point outside the door (the target level's exit spawn)."},
-    {"requires", ParamKind::Flag, "", "Flag that unseals the door; without it the door is always open."},
-    {"sealed", ParamKind::Text, "The way is barred.", "Message shown while the door is sealed (needs \"requires\")."},
-};
-constexpr ParamSpec kExit[] = {
-    {"to", ParamKind::Level, "overworld", "Level the stairs lead to (outdoor levels only)."},
-    {"requires", ParamKind::Flag, "", "Flag that unseals the stairs (outdoor levels only)."},
-    {"sealed", ParamKind::Text, "The way is barred.", "Message shown while sealed (needs \"requires\")."},
-};
-constexpr ParamSpec kRig[] = {
-    {"model", ParamKind::Text, "assets/models/rigs/totem.bbmodel", "Blockbench model (.bbmodel) to show, animated."},
-    {"clip", ParamKind::Text, "idle", "Clip (animation) it plays, looping."},
-};
-// No param is read for every type yet (pos / tile / yaw are the caller's).
-constexpr std::array<ParamSpec, 0> kCommon{};
-
-struct TypeSpecs {
-    std::string_view type;
-    std::span<const ParamSpec> params;
-};
-constexpr TypeSpecs kTypes[] = {{"crypt", kCrypt}, {"exit", kExit}, {"exit_door", kExit}, {"rig", kRig}};
-
-constexpr std::string_view kCallerKeys[] = {"type", "pos", "yaw", "scale", "loot"}; // loot: the chest editor (editLootTable)
+constexpr std::string_view kCallerKeys[] = {"type", "pos", "yaw", "scale"};
 
 ImGuiID g_gesture = 0; // the continuous widget whose edit already reported onBeforeChange
 ImGuiID g_rawId = 0;   // the raw JSON field being typed into
@@ -153,19 +125,16 @@ bool knownField(const EditContext& ctx, const ParamSpec& spec, ojson& value, con
 
 } // namespace
 
-std::span<const ParamSpec> entityParamSpecs(std::string_view type) {
-    for (const TypeSpecs& t : kTypes) {
-        if (t.type == type) return t.params;
-    }
-    return kCommon;
-}
-
-const ParamSpec* findEntityParam(std::string_view type, std::string_view key) {
-    for (const ParamSpec& p : entityParamSpecs(type)) {
+const ParamSpec* findParam(const EditContext& ctx, std::string_view type, std::string_view key) {
+    if (!ctx.specs) return nullptr;
+    for (const ParamSpec& p : ctx.specs(type)) {
         if (p.key == key) return &p;
     }
     return nullptr;
 }
+
+void propsOneShot(const EditContext& ctx) { oneShot(ctx); }
+bool propsContinuous(const EditContext& ctx, bool changed) { return continuous(ctx, changed); }
 
 std::vector<std::string> levelNames(const std::filesystem::path& mapsDir) {
     std::vector<std::string> out;
@@ -200,7 +169,8 @@ bool editEntityProperties(ojson& entry, const EditContext& ctx) {
     std::string remove;
     for (auto& [key, value] : entry.items()) {
         if (std::find(std::begin(kCallerKeys), std::end(kCallerKeys), key) != std::end(kCallerKeys)) continue;
-        const ParamSpec* spec = findEntityParam(type, key);
+        if (std::find(ctx.ownKeys.begin(), ctx.ownKeys.end(), key) != ctx.ownKeys.end()) continue;
+        const ParamSpec* spec = findParam(ctx, type, key);
         ImGui::PushID(key.c_str());
         ImGui::AlignTextToFramePadding();
         ImGui::TextUnformatted(key.c_str());
@@ -223,8 +193,10 @@ bool editEntityProperties(ojson& entry, const EditContext& ctx) {
     }
 
     std::vector<const ParamSpec*> missing;
-    for (const ParamSpec& p : entityParamSpecs(type)) {
-        if (!entry.contains(p.key)) missing.push_back(&p);
+    if (ctx.specs) {
+        for (const ParamSpec& p : ctx.specs(type)) {
+            if (!entry.contains(p.key)) missing.push_back(&p);
+        }
     }
     if (!missing.empty()) {
         ImGui::SetNextItemWidth(-1.0f);
@@ -243,58 +215,4 @@ bool editEntityProperties(ojson& entry, const EditContext& ctx) {
     return changed;
 }
 
-bool editLootTable(ojson& entry, const EditContext& ctx) {
-    ImGui::SeparatorText("Loot table");
-    const bool own = entry.contains("loot") && entry["loot"].is_array();
-    ojson rows = own ? entry["loot"] : ojson::parse(lootToJson(defaultChestLoot()).dump());
-    if (!own) ImGui::TextDisabled("The default table (any change makes it this chest's own)");
-    static const std::vector<std::string> items = lootItems();
-    bool changed = false;
-    int removeRow = -1;
-    if (ImGui::BeginTable("##loot", 4, ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_RowBg)) {
-        ImGui::TableSetupColumn("Item", ImGuiTableColumnFlags_WidthStretch, 3.0f);
-        ImGui::TableSetupColumn("Count", ImGuiTableColumnFlags_WidthStretch, 1.4f);
-        ImGui::TableSetupColumn("Chance", ImGuiTableColumnFlags_WidthStretch, 2.0f);
-        ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, ImGui::GetFrameHeight());
-        ImGui::TableHeadersRow();
-        for (std::size_t i = 0; i < rows.size(); ++i) {
-            ojson& row = rows[i];
-            ImGui::PushID(static_cast<int>(i));
-            ImGui::TableNextRow();
-            ImGui::TableNextColumn();
-            ImGui::SetNextItemWidth(-FLT_MIN);
-            const std::string item = row.value("item", std::string("gem"));
-            if (ImGui::BeginCombo("##item", item.c_str())) {
-                for (const std::string& it : items) {
-                    if (ImGui::Selectable(it.c_str(), it == item) && it != item) oneShot(ctx), row["item"] = it, changed = true;
-                }
-                ImGui::EndCombo();
-            }
-            ImGui::TableNextColumn();
-            ImGui::SetNextItemWidth(-FLT_MIN);
-            int count = row.value("count", 1);
-            if (continuous(ctx, ImGui::DragInt("##count", &count, 0.2f, 1, 999))) row["count"] = std::max(1, count), changed = true;
-            ImGui::TableNextColumn();
-            ImGui::SetNextItemWidth(-FLT_MIN);
-            float pct = row.value("chance", 1.0f) * 100.0f;
-            if (continuous(ctx, ImGui::SliderFloat("##chance", &pct, 0.0f, 100.0f, "%.0f%%"))) {
-                row["chance"] = std::round(std::clamp(pct, 0.0f, 100.0f)) / 100.0f;
-                changed = true;
-            }
-            ImGui::TableNextColumn();
-            if (ImGui::SmallButton("x")) removeRow = static_cast<int>(i);
-            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Remove this row");
-            ImGui::PopID();
-        }
-        ImGui::EndTable();
-    }
-    if (removeRow >= 0) oneShot(ctx), rows.erase(static_cast<std::size_t>(removeRow)), changed = true;
-    if (ImGui::Button("Add item")) oneShot(ctx), rows.push_back({{"item", "gem"}, {"count", 1}, {"chance", 1.0}}), changed = true;
-    if (own) {
-        ImGui::SameLine();
-        if (ImGui::Button("Use the default")) oneShot(ctx), entry.erase("loot");
-        if (!entry.contains("loot")) return true;
-    }
-    if (changed) entry["loot"] = rows;
-    return changed;
-}
+} // namespace dangine

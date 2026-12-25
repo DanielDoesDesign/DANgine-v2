@@ -1,22 +1,24 @@
-#include "chunk_view.h"
+#include <dangine/editor/chunk_view.h>
 
-#include "game_context.h"
+#include <dangine/scene.h>
 
 #include <dangine/cvar.h>
 #include <dangine/renderer.h>
 
 #include <algorithm>
 
+namespace dangine {
+
 namespace {
 
 // The outlines as uploaded: rebuilt when the chunks change, the level changes, or now and then (the
 // editor's sculpting moves the ground under them).
 struct ChunkMeshes {
-    std::vector<dangine::ChunkStreamer::ChunkInfo> chunks;
-    const dangine::Heightfield* ground = nullptr;
-    dangine::Renderer* renderer = nullptr;
+    std::vector<ChunkStreamer::ChunkInfo> chunks;
+    const Heightfield* ground = nullptr;
+    Renderer* renderer = nullptr;
     int age = 0; // frames since the last build
-    std::vector<std::pair<int, dangine::MeshHandle>> meshes; // colour, line mesh
+    std::vector<std::pair<int, MeshHandle>> meshes; // colour, line mesh
 };
 ChunkMeshes& meshes() {
     static ChunkMeshes m;
@@ -38,19 +40,19 @@ const std::vector<glm::vec4>& chunkPalette() {
     return palette;
 }
 
-int chunkColour(const dangine::ChunkStreamer::ChunkInfo& chunk) {
-    using State = dangine::ChunkStreamer::ChunkInfo::State;
+int chunkColour(const ChunkStreamer::ChunkInfo& chunk) {
+    using State = ChunkStreamer::ChunkInfo::State;
     if (chunk.state == State::Loading) return 4;
     if (chunk.state == State::Queued) return 5;
     return chunk.lodStep >= 8 ? 3 : chunk.lodStep >= 4 ? 2 : chunk.lodStep >= 2 ? 1 : 0;
 }
 
-std::vector<ChunkLine> chunkLines(const dangine::Heightfield& hf, const std::vector<dangine::ChunkStreamer::ChunkInfo>& chunks,
-                                  const dangine::HeightfieldCellRect& world, float inset, float lift) {
+std::vector<ChunkLine> chunkLines(const Heightfield& hf, const std::vector<ChunkStreamer::ChunkInfo>& chunks,
+                                  const HeightfieldCellRect& world, float inset, float lift) {
     std::vector<ChunkLine> out;
     const float cs = hf.cellSize;
-    for (const dangine::ChunkStreamer::ChunkInfo& chunk : chunks) {
-        const dangine::HeightfieldCellRect cells = dangine::intersect(dangine::chunkCells(chunk.key), world);
+    for (const ChunkStreamer::ChunkInfo& chunk : chunks) {
+        const HeightfieldCellRect cells = intersect(chunkCells(chunk.key), world);
         if (cells.cols <= 0 || cells.rows <= 0) continue;
         const float x0 = hf.origin.x + static_cast<float>(cells.firstCol) * cs + inset;
         const float z0 = hf.origin.z + static_cast<float>(cells.firstRow) * cs + inset;
@@ -73,20 +75,20 @@ std::vector<ChunkLine> chunkLines(const dangine::Heightfield& hf, const std::vec
     return out;
 }
 
-void drawChunkView(const GameContext& ctx, dangine::Renderer& r, const dangine::ChunkStreamer& streamer) {
-    const dangine::CVar* on = dangine::cvars().find("r_show_chunks");
-    if (!on || !on->asBool() || !streamer.active() || !ctx.scene.world.terrain) return;
+void drawChunkView(const Scene& scene, Renderer& r, const ChunkStreamer& streamer) {
+    const CVar* on = cvars().find("r_show_chunks");
+    if (!on || !on->asBool() || !streamer.active() || !scene.world.terrain) return;
     ChunkMeshes& m = meshes();
-    std::vector<dangine::ChunkStreamer::ChunkInfo> chunks = streamer.chunkInfo();
-    const dangine::Heightfield* ground = &*ctx.scene.world.terrain;
+    std::vector<ChunkStreamer::ChunkInfo> chunks = streamer.chunkInfo();
+    const Heightfield* ground = &*scene.world.terrain;
     if (chunks != m.chunks || ground != m.ground || &r != m.renderer || ++m.age >= kRefreshFrames) {
         if (m.renderer == &r) {
             for (const auto& [colour, mesh] : m.meshes) r.destroyMesh(mesh);
         }
         m.meshes.clear();
-        std::vector<dangine::MeshData> data(chunkPalette().size());
+        std::vector<MeshData> data(chunkPalette().size());
         for (const ChunkLine& line : chunkLines(*ground, chunks, streamer.worldCells())) {
-            dangine::MeshData& d = data[static_cast<std::size_t>(line.colour)];
+            MeshData& d = data[static_cast<std::size_t>(line.colour)];
             for (const glm::vec3& p : {line.a, line.b}) {
                 d.indices.push_back(static_cast<std::uint32_t>(d.vertices.size()));
                 d.vertices.push_back({p, glm::vec3(0.0f, 1.0f, 0.0f), glm::vec2(0.0f)});
@@ -108,6 +110,8 @@ void drawChunkView(const GameContext& ctx, dangine::Renderer& r, const dangine::
 }
 
 void registerChunkView() {
-    dangine::cvars().add("r_show_chunks", "0",
+    cvars().add("r_show_chunks", "0",
                          "debug: outline the overworld's chunks on the ground (green / yellow / orange / red: detail 1 / 2 / 4 / 8; blue loading; grey queued)");
 }
+
+} // namespace dangine

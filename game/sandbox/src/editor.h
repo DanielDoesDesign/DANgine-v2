@@ -21,12 +21,14 @@
 // rotate / scale) drags it. In game the crosshair aims: hold left on a handle to drag it.
 #include <dangine/editor/cad_geometry.h>
 #include "editor_tools.h"
-#include "entity_props.h"
+#include "entity_params.h"
 #include "game_context.h"
 #include <dangine/editor/level_files.h>
 #include <dangine/editor/vector_canvas.h>
 
 #include <dangine/dangine.h>
+
+namespace dangine { class Thumbnails; }
 #include <imgui.h>
 #include <nlohmann/json.hpp>
 
@@ -112,7 +114,7 @@ public:
     bool paused() const;
     const nlohmann::ordered_json* selectedEntry() { return item(); } // the selection's level entry, or null
     float selectionScale() { const auto* it = item(); return it && !blockSel_ ? it->value("scale", 1.0f) : 0.0f; } // x, y, z and yaw of the selected entry (zeros: none)
-    void setThumbnails(const class Thumbnails* thumbs) { thumbs_ = thumbs; } // the Place palette's pictures
+    void setThumbnails(const dangine::Thumbnails* thumbs) { thumbs_ = thumbs; } // the Place palette's pictures
     dangine::ScreenRect sceneArea() const; // where the 3D view goes (empty: the whole window)
     float paintMs() const { return lastPaintMs_; } // Blend2D drawing last frame
     int paints() const { return lastPaints_; }
@@ -338,8 +340,8 @@ private:
     bool openDialog_ = false, newDialog_ = false;
     dangine::NewLevelOptions newOptions_;
     dangine::RecentLevels recent_;
-    EditContext props_; // the Properties panel's suggestions (filled on first use)
-    const Thumbnails* thumbs_ = nullptr;
+    dangine::EditContext props_; // the Properties panel's suggestions (filled on first use)
+    const dangine::Thumbnails* thumbs_ = nullptr;
     bool playRequested_ = false;
     bool fullWindowRequested_ = false;
     std::string openLevel_;

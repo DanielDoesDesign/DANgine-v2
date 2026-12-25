@@ -1,0 +1,42 @@
+#pragma once
+// The "Data tables" window: a spreadsheet view of the game's data tables (the sandbox:
+// assets/data/weapons.csv, enemies.csv, npcs.csv), one tab per table. Cells edit the game's
+// tables in place, so the running game picks a change up at once; edited cells stay highlighted
+// until saved. Save (Ctrl+S while the window has focus) writes through the game; Revert reads the
+// file again. A file changed outside the editor (a spreadsheet program) reloads by itself, unless
+// the table has unsaved edits: then a notice offers Reload or Keep mine.
+//
+// Opened from the studio's View menu, the in-game edit mode window, or the console
+// (`ed_tables open`). Console commands go through the same edits as the window:
+// `ed_tables`, `table_set`, `table_row`, `table_save`, `table_revert`, `table_undo`.
+#include <dangine/data_table.h>
+
+#include <filesystem>
+#include <functional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace dangine {
+
+// The game's tables, as the window sees them.
+struct DataTableSource {
+    std::function<const std::vector<std::string>&()> names;            // in display order
+    std::function<DataTable*(std::string_view name)> table;            // null for an unknown name
+    std::function<std::filesystem::path(std::string_view name)> path;  // the file a table is read from
+    std::function<bool(std::string_view name, std::string& message)> save, reload; // write it out; read it again
+    std::function<std::filesystem::path()> helpFile; // optional: markdown column descriptions ("## <table>", "| `col` | text |")
+    // Optional: the values a column's cells pick from (a combo instead of a text field); empty: none.
+    std::function<const std::vector<std::string>&(std::string_view table, std::string_view column)> choices;
+};
+
+// The game's tables, console commands and watches (ed_tables_open, ed_tables_dirty). Once, at start-up.
+void registerDataTablesCommands(DataTableSource tables);
+// A menu item (studio: View menu) that opens and closes the window.
+void dataTablesMenuItem();
+// A button (the in-game edit mode window) that opens and closes the window.
+void dataTablesButton();
+// Draws the window while it is open (every frame, inside the ImGui pass).
+void dataTablesWindow();
+
+} // namespace dangine

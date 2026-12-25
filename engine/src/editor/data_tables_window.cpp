@@ -1,18 +1,15 @@
-// The "Data tables" window (editor_tables.h): the game's CSV tables as spreadsheets.
+// The "Data tables" window (data_tables_window.h): the game's CSV tables as spreadsheets.
 //
-// The window edits the game's own DataTables (game_data.h) in place: every reader rebuilds from
-// gameDataVersion(), so a change shows in the running game the next frame. Each table keeps a
+// The window edits the game's own DataTables (DataTableSource) in place: the game's readers
+// rebuild when a table's version moves, so a change shows in the running game the next frame. Each table keeps a
 // copy of itself as last loaded or saved; a cell that differs from it is highlighted and the table
 // is dirty until saved or reverted. Undo keeps whole-table snapshots (the tables are small).
 //
-// pollGameData() reloads a table whose file changes on disk. When that happens under unsaved
+// The game reloads a table whose file changes on disk. When that happens under unsaved
 // edits, sync() puts the edits back and raises the "changed on disk" notice (Reload / Keep mine).
-#include "editor_tables.h"
-
-#include "game_data.h"
+#include <dangine/editor/data_tables_window.h>
 
 #include <dangine/console.h>
-#include <dangine/bbmodel.h>
 #include <dangine/data_table.h>
 #include <dangine/devtools.h>
 
@@ -31,6 +28,8 @@
 #include <unordered_map>
 #include <vector>
 
+namespace dangine {
+
 namespace {
 
 enum class Kind { Text, Int, Float, Bool };
@@ -46,7 +45,7 @@ struct Column {
 
 struct Sheet {
     std::string name;            // the game's table name ("weapons")
-    dangine::DataTable saved;    // as last loaded or saved: the highlights and the dirty state
+    DataTable saved;    // as last loaded or saved: the highlights and the dirty state
     std::string savedText;       // saved.serialize()
     std::unordered_map<std::string, int> savedRows; // id -> row of `saved`
     std::uint64_t known = ~0ull; // the table version everything here was built for
@@ -80,6 +79,11 @@ State& state() {
     return s;
 }
 
+DataTableSource& source() {
+    static DataTableSource s;
+    return s;
+}
+
 std::string lower(std::string_view s) {
     std::string out(s);
     for (char& c : out) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
@@ -109,7 +113,7 @@ std::string readFile(const std::filesystem::path& path, bool& ok) {
 void loadHelp(State& st) {
     st.helpLoaded = true;
     bool ok = false;
-    const std::string text = readFile(gameDataDir() / "README.md", ok);
+    const std::string text = readFile(source().helpFile ? source().helpFile() : std::filesystem::path(), ok);
     if (!ok) return;
     std::string table;
     std::istringstream in(text);
@@ -118,7 +122,7 @@ void loadHelp(State& st) {
         if (line.starts_with("#")) {
             table.clear();
             const std::string l = lower(line);
-            for (const std::string& name : gameTableNames()) {
+            for (const std::string& name : source().names()) {
                 if (l.find(name) != std::string::npos) table = name;
             }
             continue;
@@ -149,11 +153,11 @@ const std::string& columnHelp(const std::string& table, const std::string& colum
     return c == t->second.end() ? none : c->second;
 }
 
-dangine::DataTable* tableOf(const Sheet& s) { return gameTable(s.name); }
+DataTable* tableOf(const Sheet& s) { return source().table ? source().table(s.name) : nullptr; }
 
 // Kinds, formats and drag speeds from the cells (column 0, the id, is text).
 void buildColumns(Sheet& s) {
-    const dangine::DataTable& t = *tableOf(s);
+    const DataTable& t = *tableOf(s);
     s.columns.assign(static_cast<std::size_t>(t.columnCount()), Column{});
     for (int c = 1; c < t.columnCount(); ++c) {
         Column& col = s.columns[static_cast<std::size_t>(c)];
@@ -217,7 +221,7 @@ void setSaved(Sheet& s, const std::string& text) {
 
 // The table matches its file again (loaded, reloaded or saved by the window).
 void resetSaved(Sheet& s) {
-    dangine::DataTable* t = tableOf(s);
+    DataTable* t = tableOf(s);
     if (!t) return;
     setSaved(s, t->serialize());
     s.dirty = false;
@@ -228,17 +232,17 @@ void resetSaved(Sheet& s) {
     buildColumns(s);
 }
 
-// Catches changes made elsewhere: a reload from disk (pollGameData, data_reload) or a console
+// Catches changes made elsewhere: a reload from disk (by the game) or a console
 // `data_set`. Called before the window or a command looks at the table.
 void sync(Sheet& s) {
-    dangine::DataTable* t = tableOf(s);
+    DataTable* t = tableOf(s);
     if (!t || t->version() == s.known) return;
     std::string text = t->serialize();
     bool fromDisk = false;
     if (text != s.savedText && text != s.mine) {
         bool ok = false;
-        const std::string disk = readFile(gameTablePath(s.name), ok);
-        dangine::DataTable file;
+        const std::string disk = readFile(source().path(s.name), ok);
+        DataTable file;
         std::string error;
         fromDisk = ok && file.parse(disk, error) && file.serialize() == text;
     }
@@ -265,8 +269,8 @@ void sync(Sheet& s) {
 std::vector<Sheet>& sheets() {
     State& st = state();
     if (st.sheets.empty()) {
-        for (const std::string& name : gameTableNames()) {
-            if (!gameTable(name)) continue;
+        for (const std::string& name : source().names()) {
+            if (!source().table || !source().table(name)) continue;
             Sheet& s = st.sheets.emplace_back();
             s.name = name;
             resetSaved(s);
@@ -292,7 +296,7 @@ void record(Sheet& s) {
 
 // After an edit by the window: the dirty state, and the text to keep over a reload.
 void edited(Sheet& s, bool structure = false) {
-    dangine::DataTable* t = tableOf(s);
+    DataTable* t = tableOf(s);
     const std::string text = t->serialize();
     s.dirty = text != s.savedText;
     s.mine = s.dirty ? text : std::string();
@@ -305,14 +309,14 @@ void edited(Sheet& s, bool structure = false) {
 }
 
 void setCell(Sheet& s, int row, int column, const std::string& value, bool recordUndo = true) {
-    dangine::DataTable* t = tableOf(s);
+    DataTable* t = tableOf(s);
     if (t->cell(row, column) == value) return;
     if (recordUndo) record(s);
     t->setCell(row, column, value);
     edited(s, column == 0);
 }
 
-std::string uniqueId(const dangine::DataTable& t, const std::string& base) {
+std::string uniqueId(const DataTable& t, const std::string& base) {
     if (t.findRow(base) < 0) return base;
     for (int n = 2;; ++n) {
         const std::string id = base + "_" + std::to_string(n);
@@ -321,7 +325,7 @@ std::string uniqueId(const dangine::DataTable& t, const std::string& base) {
 }
 
 int addRow(Sheet& s, const std::string& id) {
-    dangine::DataTable* t = tableOf(s);
+    DataTable* t = tableOf(s);
     record(s);
     const int row = t->addRow(uniqueId(*t, id.empty() ? "new" : id));
     edited(s, true);
@@ -330,7 +334,7 @@ int addRow(Sheet& s, const std::string& id) {
 }
 
 int duplicateRow(Sheet& s, int row, const std::string& newId = {}) {
-    dangine::DataTable* t = tableOf(s);
+    DataTable* t = tableOf(s);
     if (row < 0 || row >= t->rowCount()) return -1;
     record(s);
     const int copy = t->duplicateRow(row, uniqueId(*t, newId.empty() ? t->id(row) + "_copy" : newId));
@@ -340,7 +344,7 @@ int duplicateRow(Sheet& s, int row, const std::string& newId = {}) {
 }
 
 bool deleteRow(Sheet& s, int row) {
-    dangine::DataTable* t = tableOf(s);
+    DataTable* t = tableOf(s);
     if (row < 0 || row >= t->rowCount()) return false;
     record(s);
     t->removeRow(row);
@@ -361,7 +365,7 @@ bool undo(Sheet& s) {
 
 bool save(Sheet& s) {
     std::string message;
-    const bool ok = saveGameTable(s.name, message);
+    const bool ok = source().save(s.name, message);
     if (ok) resetSaved(s);
     s.status = message;
     return ok;
@@ -369,7 +373,7 @@ bool save(Sheet& s) {
 
 bool revert(Sheet& s) {
     std::string message;
-    const bool ok = reloadGameTable(s.name, message);
+    const bool ok = source().reload(s.name, message);
     resetSaved(s);
     s.undo.clear();
     s.status = message;
@@ -377,7 +381,7 @@ bool revert(Sheet& s) {
 }
 
 // The cell differs from the file (or its row or column is new).
-bool cellChanged(const Sheet& s, const dangine::DataTable& t, int row, int column) {
+bool cellChanged(const Sheet& s, const DataTable& t, int row, int column) {
     const auto it = s.savedRows.find(t.id(row));
     if (it == s.savedRows.end()) return true;
     const int c = column == 0 ? 0 : s.saved.findColumn(t.columnName(column));
@@ -385,7 +389,7 @@ bool cellChanged(const Sheet& s, const dangine::DataTable& t, int row, int colum
 }
 
 int changedCells(const Sheet& s) {
-    const dangine::DataTable& t = *gameTable(s.name);
+    const DataTable& t = *tableOf(s);
     int n = 0;
     for (int r = 0; r < t.rowCount(); ++r) {
         for (int c = 0; c < t.columnCount(); ++c) n += cellChanged(s, t, r, c) ? 1 : 0;
@@ -396,7 +400,7 @@ int changedCells(const Sheet& s) {
 // ---- The window ----
 
 void sortRows(Sheet& s, const ImGuiTableSortSpecs* specs) {
-    const dangine::DataTable& t = *tableOf(s);
+    const DataTable& t = *tableOf(s);
     s.order.resize(static_cast<std::size_t>(t.rowCount()));
     for (int r = 0; r < t.rowCount(); ++r) s.order[static_cast<std::size_t>(r)] = r;
     s.orderRows = t.rowCount();
@@ -415,7 +419,7 @@ void sortRows(Sheet& s, const ImGuiTableSortSpecs* specs) {
     });
 }
 
-bool matches(const dangine::DataTable& t, int row, const std::string& filter) {
+bool matches(const DataTable& t, int row, const std::string& filter) {
     if (filter.empty()) return true;
     for (int c = 0; c < t.columnCount(); ++c) {
         if (lower(t.cell(row, c)).find(filter) != std::string::npos) return true;
@@ -432,33 +436,19 @@ const char* kindName(Kind k) {
     }
 }
 
-// Clip names of the weapon attack library (loaded once; the weapons table's attack columns pick
-// from it). Empty if the file does not load.
-const std::vector<std::string>& attackClipNames() {
-    static std::vector<std::string> names = [] {
-        std::vector<std::string> out;
-        dangine::ClipLibrary lib;
-        std::string error;
-        if (dangine::loadBbmodelClips("assets/anims/weapon_attacks.bbmodel", lib, error)) {
-            for (const dangine::Clip& c : lib.clips) out.push_back(c.name);
-            std::sort(out.begin(), out.end());
-        }
-        return out;
-    }();
-    return names;
-}
 
 // One cell's editor. Returns nothing: edits go straight to the table.
-void cellUi(Sheet& s, dangine::DataTable& t, int row, int c) {
+void cellUi(Sheet& s, DataTable& t, int row, int c) {
     const Column& col = s.columns[static_cast<std::size_t>(c)];
     const std::string& text = t.cell(row, c);
     ImGui::SetNextItemWidth(-FLT_MIN);
-    // Weapons: "attack" / "attack2" choose a clip of the attack library (the held weapon plays it).
-    if (s.name == "weapons" && (t.columnName(c) == "attack" || t.columnName(c) == "attack2") &&
-        !attackClipNames().empty()) {
+    // A column the game offers choices for (the sandbox: a weapon's attack clips).
+    static const std::vector<std::string> kNoChoices;
+    const std::vector<std::string>& choices = source().choices ? source().choices(s.name, t.columnName(c)) : kNoChoices;
+    if (!choices.empty()) {
         if (ImGui::BeginCombo("##v", text.empty() ? "(none)" : text.c_str())) {
             if (ImGui::Selectable("(none)", text.empty())) setCell(s, row, c, "");
-            for (const std::string& n : attackClipNames()) {
+            for (const std::string& n : choices) {
                 if (ImGui::Selectable(n.c_str(), n == text)) setCell(s, row, c, n);
             }
             ImGui::EndCombo();
@@ -487,7 +477,7 @@ void cellUi(Sheet& s, dangine::DataTable& t, int row, int c) {
         float v = static_cast<float>(d);
         const bool changed = ImGui::DragFloat("##v", &v, col.speed, 0.0f, 0.0f, number || !text.empty() ? col.format.c_str() : "");
         if (ImGui::IsItemActivated()) record(s);
-        if (changed) setCell(s, row, c, dangine::DataTable::formatFloat(v), false);
+        if (changed) setCell(s, row, c, DataTable::formatFloat(v), false);
         break;
     }
     case Kind::Text: {
@@ -503,7 +493,7 @@ void cellUi(Sheet& s, dangine::DataTable& t, int row, int c) {
 }
 
 // The id cell: selects the row; right-click for rename, duplicate, delete.
-void idCellUi(Sheet& s, dangine::DataTable& t, int row) {
+void idCellUi(Sheet& s, DataTable& t, int row) {
     if (ImGui::Selectable(t.id(row).c_str(), s.selected == row,
                           ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowOverlap))
         s.selected = row;
@@ -527,7 +517,7 @@ void idCellUi(Sheet& s, dangine::DataTable& t, int row) {
 }
 
 void sheetUi(Sheet& s) {
-    dangine::DataTable& t = *tableOf(s);
+    DataTable& t = *tableOf(s);
     const float em = ImGui::GetFontSize();
     const ImGuiIO& io = ImGui::GetIO();
     const bool focused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
@@ -661,7 +651,7 @@ void sheetUi(Sheet& s) {
     }
 
     // Footer.
-    const std::string where = gameTablePath(s.name).filename().string();
+    const std::string where = source().path(s.name).filename().string();
     ImGui::TextDisabled("%s   %d rows   %d columns", where.c_str(), t.rowCount(), columns);
     ImGui::SameLine();
     if (s.dirty) ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.3f, 1.0f), "  unsaved (%d cells)", changedCells(s));
@@ -675,7 +665,7 @@ void sheetUi(Sheet& s) {
 std::string listing() {
     std::string out;
     for (Sheet& s : sheets()) {
-        const dangine::DataTable& t = *tableOf(s);
+        const DataTable& t = *tableOf(s);
         out += std::format("{:<10} {:>3} rows {:>3} columns  {}{}{}\n", s.name, t.rowCount(), t.columnCount(),
                            s.dirty ? std::format("unsaved ({} cells)", changedCells(s)) : "saved",
                            s.diskChanged ? "  changed on disk" : "", s.undo.empty() ? "" : std::format("  undo {}", s.undo.size()));
@@ -685,32 +675,33 @@ std::string listing() {
 
 } // namespace
 
-void registerDataTablesCommands() {
-    auto& c = dangine::console();
+void registerDataTablesCommands(DataTableSource tables) {
+    source() = std::move(tables);
+    auto& c = console();
     c.addCommand("ed_tables", "ed_tables [open|close]: the Data tables window; lists the tables (rows, unsaved edits)",
-                 [](const dangine::Console::Args& a, std::string& out) {
+                 [](const Console::Args& a, std::string& out) {
                      if (a.size() > 1 && a[1] == "open") state().open = true;
                      if (a.size() > 1 && a[1] == "close") state().open = false;
                      out += listing();
                  });
-    const auto sheetArg = [](const dangine::Console::Args& a, std::size_t i, std::string& out) -> Sheet* {
+    const auto sheetArg = [](const Console::Args& a, std::size_t i, std::string& out) -> Sheet* {
         Sheet* s = a.size() > i ? findSheet(a[i]) : nullptr;
         if (!s) {
             out += "unknown table; one of:";
-            for (const std::string& n : gameTableNames()) out += " " + n;
+            for (const std::string& n : source().names()) out += " " + n;
             out += "\n";
         }
         return s;
     };
     c.addCommand("table_set", "table_set <table> <id> <column> <value>: edit a cell as the Data tables window does (live, unsaved)",
-                 [sheetArg](const dangine::Console::Args& a, std::string& out) {
+                 [sheetArg](const Console::Args& a, std::string& out) {
                      Sheet* s = sheetArg(a, 1, out);
                      if (!s) return;
                      if (a.size() < 5) {
                          out += "table_set <table> <id> <column> <value>\n";
                          return;
                      }
-                     dangine::DataTable& t = *tableOf(*s);
+                     DataTable& t = *tableOf(*s);
                      const int row = t.findRow(a[2]), column = t.findColumn(a[3]);
                      if (row < 0 || column < 0) {
                          out += row < 0 ? "no row " + a[2] + "\n" : "no column " + a[3] + "\n";
@@ -722,10 +713,10 @@ void registerDataTablesCommands() {
                      out += std::format("{} {} {} = {}\n", s->name, t.id(row), a[3], t.cell(row, column));
                  });
     c.addCommand("table_row", "table_row add|dup|del <table> <id> [new id]: add, duplicate or delete a row (unsaved)",
-                 [sheetArg](const dangine::Console::Args& a, std::string& out) {
+                 [sheetArg](const Console::Args& a, std::string& out) {
                      Sheet* s = sheetArg(a, 2, out);
                      if (!s || a.size() < 4) return;
-                     dangine::DataTable& t = *tableOf(*s);
+                     DataTable& t = *tableOf(*s);
                      int row = -1;
                      if (a[1] == "add") row = addRow(*s, a[3]);
                      else if (a[1] == "dup") row = duplicateRow(*s, t.findRow(a[3]), a.size() > 4 ? a[4] : std::string());
@@ -733,7 +724,7 @@ void registerDataTablesCommands() {
                      if (row >= 0) out += "row " + t.id(row) + "\n";
                  });
     c.addCommand("table_save", "table_save <table|all>: write the table(s) (source tree and next to the game)",
-                 [sheetArg](const dangine::Console::Args& a, std::string& out) {
+                 [sheetArg](const Console::Args& a, std::string& out) {
                      for (Sheet& s : sheets()) {
                          if (a.size() > 1 && a[1] != "all" && a[1] != s.name) continue;
                          save(s);
@@ -741,7 +732,7 @@ void registerDataTablesCommands() {
                      }
                  });
     c.addCommand("table_revert", "table_revert <table|all>: read the table(s) from disk again, dropping edits",
-                 [](const dangine::Console::Args& a, std::string& out) {
+                 [](const Console::Args& a, std::string& out) {
                      for (Sheet& s : sheets()) {
                          if (a.size() > 1 && a[1] != "all" && a[1] != s.name) continue;
                          revert(s);
@@ -749,11 +740,11 @@ void registerDataTablesCommands() {
                      }
                  });
     c.addCommand("table_undo", "table_undo <table>: undo the table's last edit in the Data tables window",
-                 [sheetArg](const dangine::Console::Args& a, std::string& out) {
+                 [sheetArg](const Console::Args& a, std::string& out) {
                      if (Sheet* s = sheetArg(a, 1, out)) out += undo(*s) ? "undone\n" : "nothing to undo\n";
                  });
-    dangine::watch("ed_tables_open", [] { return state().open ? 1.0 : 0.0; }, "1 while the Data tables window is open");
-    dangine::watch("ed_tables_dirty", [] {
+    watch("ed_tables_open", [] { return state().open ? 1.0 : 0.0; }, "1 while the Data tables window is open");
+    watch("ed_tables_dirty", [] {
         double n = 0.0;
         for (const Sheet& s : sheets()) n += s.dirty ? 1.0 : 0.0;
         return n;
@@ -804,3 +795,5 @@ void dataTablesWindow() {
     }
     ImGui::End();
 }
+
+} // namespace dangine

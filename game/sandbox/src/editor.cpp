@@ -1,11 +1,11 @@
 #include "editor.h"
-#include "area_view.h"
+#include <dangine/editor/area_view.h>
 #include "editor_math.h"
-#include "editor_tables.h"
+#include <dangine/editor/data_tables_window.h>
 #include <dangine/editor/gizmo3d.h>
 #include <dangine/bindings.h>
 
-#include "thumbnails.h"
+#include <dangine/editor/thumbnails.h>
 
 #include <dangine/blocks.h>
 #include "components.h"
@@ -1025,7 +1025,7 @@ void Editor::orthoView(OrthoView& v) {
         const float k = io.DisplayFramebufferScale.x > 0.0f ? io.DisplayFramebufferScale.x : 1.0f;
         const OrthoView::Stamp now{std::max(1, static_cast<int>(size.x * k)), std::max(1, static_cast<int>(size.y * k)), v.centre, v.scale,
                                    revision_ + reloads_ * 1000003u, selected_, blockSel_, camRest_, camRestFwd_,
-                                   orthoGizmoMode(v), v.hover, orthoGizmoView_ == &v ? orthoHandle_ : -1, editorTheme(), areasShown(true)};
+                                   orthoGizmoMode(v), v.hover, orthoGizmoView_ == &v ? orthoHandle_ : -1, editorTheme(), dangine::areasShown(true)};
         if (!(now == v.last)) {
             const auto t0 = std::chrono::steady_clock::now();
             paintOrtho(v, now.w, now.h, k);
@@ -1201,7 +1201,7 @@ void Editor::imgui() {
                 }
                 if (changed) applyEditCheats(false), applyEditCheats(true), saveEditorSettings(fromStudio_ ? false : true);
             }
-            dataTablesButton();
+            dangine::dataTablesButton();
             ImGui::SameLine();
             if (ImGui::Button("Controls...")) showControls_ = true;
             if (!status_.empty()) ImGui::TextWrapped("%s", status_.c_str());
@@ -1309,14 +1309,14 @@ void Editor::studioUi() {
             if (ImGui::MenuItem("3D only", nullptr, maximized_ == "3D")) setMaximized("3D"); // (each view: Maximise / Restore)
             if (ImGui::MenuItem("Frame selection", "F")) frameViews_ = true;
             if (ImGui::MenuItem("Reset layout")) layoutBuilt_ = false, maximized_.clear(), splitSizes_.clear(), restoreSplits_ = false;
-            dataTablesMenuItem();
+            dangine::dataTablesMenuItem();
             dangine::CVar* wire = dangine::cvars().find("r_wireframe");
             if (wire && ImGui::MenuItem("Wireframe 3D", nullptr, wire->asBool())) dangine::cvars().set("r_wireframe", wire->asBool() ? "0" : "1");
             if (ImGui::MenuItem("Animations", nullptr, animate())) dangine::cvars().set("ed_animate", animate() ? "0" : "1");
             if (dangine::CVar* w = dangine::cvars().find("ed_wire"); w && ImGui::MenuItem("Wireframe overlay", nullptr, w->asBool()))
                 dangine::cvars().set("ed_wire", w->asBool() ? "0" : "1");
-            if (ImGui::MenuItem("Areas", nullptr, areasShown(true))) { // dungeon areas and portals (area_view.h); kept in the settings
-                dangine::cvars().set("ed_areas", areasShown(true) ? "0" : "1");
+            if (ImGui::MenuItem("Areas", nullptr, dangine::areasShown(true))) { // dungeon areas and portals (area_view.h); kept in the settings
+                dangine::cvars().set("ed_areas", dangine::areasShown(true) ? "0" : "1");
                 saveEditorSettings(false);
             }
             if (dangine::CVar* c = dangine::cvars().find("r_show_chunks"); c && ImGui::MenuItem("Chunks", nullptr, c->asBool())) // overworld chunks (chunk_view.h)
@@ -1559,11 +1559,13 @@ void Editor::selectionUi() {
         ImGui::Separator();
         if (props_.levels.empty()) { // suggestions for the parameter widgets, read once
             props_.mapsDir = dangine::levelsDir();
-            props_.levels = levelNames(props_.mapsDir);
-            props_.flags = listFlags(props_.mapsDir);
+            props_.levels = dangine::levelNames(props_.mapsDir);
+            props_.flags = dangine::listFlags(props_.mapsDir);
             props_.onBeforeChange = [this] { edit(); };
+            props_.specs = [this](std::string_view type) { return ctx_.scene.prefabs.paramsOf(type); };
+            props_.ownKeys = {"loot"}; // the chest's loot table, below
         }
-        if (editEntityProperties(*e, props_)) changed();
+        if (dangine::editEntityProperties(*e, props_)) changed();
         if (e->value("type", "") == "chest") { // its loot table
             if (editLootTable(*e, props_)) changed();
         }

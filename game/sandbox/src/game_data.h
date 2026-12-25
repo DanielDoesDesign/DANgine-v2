@@ -12,6 +12,7 @@
 // then saveGameTable() writes the source tree copy and the copy next to the executable;
 // reloadGameTable() reverts to the file.
 #include <dangine/data_table.h>
+#include <dangine/editor/data_tables_window.h>
 
 #include <cstdint>
 #include <filesystem>
@@ -42,3 +43,5 @@ void pollGameData();
 
 // Console: data_tables, data_reload, data_get, data_set, data_save.
 void registerGameDataCommands();
+// The tables for the editor's Data tables window (the weapons' attack columns pick a clip of the attack library).
+dangine::DataTableSource gameDataSource();
