@@ -23,15 +23,14 @@ order (steps 0b and 0c), is listed where it happened; nothing else is done out o
 | 5 | Dialogue and conversations, cutscene verbs, quests and errands (registered verbs) | planned |
 | 6 | The editor as its own library, `dangine_editor` (thumbnails switch to `scene.prefabs` here) | planned |
 | 7 | Isolation proof: `tests/engine_only/` app + a build check that `engine/` includes no game header | planned |
-| 8 | `CollisionWorld` on Jolt Physics (boxes, convex hulls, heightfields, triangle meshes); feel numbers recorded first | planned |
-| 9 | Player and monsters as Jolt `CharacterVirtual` capsules; the movement feel matched to M14 | planned |
-| 10 | Blender Lab's official MCP server registered in `.mcp.json` as `blender` | planned |
-| 11 | Engine glTF loader on `cgltf` (`dangine/gltf_model.h`) | planned |
-| 12 | Cave collision through Jolt triangle meshes | planned |
-| 13 | Scene levels: a World built from a `.glb` (areas, portals, lighting, hot reload) | planned |
-| 14 | The editor opens, reimports and places entities in scene levels | planned |
-| 15 | Cave navigation (Recast/Detour navmesh) for brains and `player_goto` | planned |
-| 16 | The first real cave, built over the Blender MCP | planned |
+| 8 | Docs review: every markdown file made simpler to read; outdated notes removed | planned |
+| 9 | Branches and worktrees: only unfinished work is kept | planned |
+| 10 | ARCHITECTURE.md says plainly: systems go into the engine, not the game; the editor is part of the engine; the game runs on top of the engine | planned |
+| 11 | An engine executable that runs without a game. F12 opens the engine menu (ImGui): a top bar (File, Edit, ..., About) with drop-down menus | planned |
+
+**The plan stops after step 11** (user, 2026-12-26). Jolt physics, the Blender MCP, glTF and the cave levels
+(the old steps 8–16, still described in the Decisions below and in BLENDER.md) are planned again after that,
+once the docs and the direction are clear.
 
 Steps 1–7 change no behaviour: each keeps the full ctest run green.
 
