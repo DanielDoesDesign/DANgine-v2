@@ -28,7 +28,7 @@ void Editor::paintAreas(BLContext& c, const OrthoView& v, const std::function<BL
     c.strokePath(paths.back(), editorTheme() == 1 ? BLRgba32(40, 40, 40, 255) : BLRgba32(255, 255, 255, 255));
     c.setStrokeWidth(1.0);
     BLFont font;
-    if (std::abs(v.v.y) >= 0.5f || graph.tileSize * v.scale < 12.0f || !uiFont(11.0f * static_cast<float>(k), font)) return;
+    if (std::abs(v.v.y) >= 0.5f || graph.tileSize * v.scale < 12.0f || !dangine::uiFont(11.0f * static_cast<float>(k), font)) return;
     const std::vector<int> colour = areaColours(graph);
     for (const dangine::Area& a : graph.areas) { // Top, zoomed in: each area's id at its centre
         const BLPoint at = px((a.bounds.min + a.bounds.max) * 0.5f);

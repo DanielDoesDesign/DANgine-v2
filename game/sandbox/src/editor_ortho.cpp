@@ -240,7 +240,7 @@ void Editor::drawOrthoGizmo(BLContext& c, const OrthoView& v, double mx, double 
     const double s = v.scale * k;
     const BLPoint a(mx + (glm::dot(p, v.u) - v.centre.x) * s, my + (glm::dot(p, v.v) - v.centre.y) * s);
     BLFont font;
-    const bool text = uiFont(11.0f * static_cast<float>(k), font);
+    const bool text = dangine::uiFont(11.0f * static_cast<float>(k), font);
     if (mode == -2) { // Rotate: yaw only, turned in the Top view
         if (text) c.fillUtf8Text(BLPoint(a.x + 10 * k, a.y - 10 * k), font, "rotate in Top", SIZE_MAX, ink().hint);
         return;
@@ -309,7 +309,7 @@ void Editor::ensureGeometry() {
     if (geometryFor_ == reloads_) return;
     geometryFor_ = reloads_;
     geometry_.clear();
-    geometry_ = gridOutlines(ctx_.scene.world.map);
+    geometry_ = dangine::gridOutlines(ctx_.scene.world.map);
     if (ctx_.scene.world.terrain) {
         const dangine::Heightfield& hf = *ctx_.scene.world.terrain;
         float lo = 1e9f, hi = -1e9f;
@@ -317,7 +317,7 @@ void Editor::ensureGeometry() {
         // About 12 contour levels over the terrain's range, at a round interval.
         float interval = 0.25f;
         while ((hi - lo) / interval > 12.0f) interval *= 2.0f;
-        for (auto&& part : {terrainContours(hf, interval), terrainProfiles(hf, 4), terrainOutline(hf)}) {
+        for (auto&& part : {dangine::terrainContours(hf, interval), dangine::terrainProfiles(hf, 4), dangine::terrainOutline(hf)}) {
             geometry_.insert(geometry_.end(), part.begin(), part.end());
         }
     }
@@ -354,11 +354,11 @@ void Editor::paintOrtho(OrthoView& v, int w, int h, float k) {
     }
     { // walls and terrain, one path per kind of line
         ensureGeometry();
-        const CadView view = std::abs(v.v.y) < 0.5f ? CadView::Top : std::abs(v.u.x) > 0.5f ? CadView::Front : CadView::Side;
+        const dangine::CadView view = std::abs(v.v.y) < 0.5f ? dangine::CadView::Top : std::abs(v.u.x) > 0.5f ? dangine::CadView::Front : dangine::CadView::Side;
         constexpr int kKinds = 9;
         BLPath paths[kKinds];
-        for (const CadSegment& seg : geometry_) {
-            if (seg.kind >= kKinds || !cadShowIn(static_cast<CadKind>(seg.kind), view)) continue;
+        for (const dangine::CadSegment& seg : geometry_) {
+            if (seg.kind >= kKinds || !dangine::cadShowIn(static_cast<dangine::CadKind>(seg.kind), view)) continue;
             paths[seg.kind].moveTo(px(seg.a));
             paths[seg.kind].lineTo(px(seg.b));
         }
@@ -380,7 +380,7 @@ void Editor::paintOrtho(OrthoView& v, int w, int h, float k) {
         c.setStrokeWidth(1.0);
     }
     BLFont font;
-    const bool text = uiFont(11.0f * k, font);
+    const bool text = dangine::uiFont(11.0f * k, font);
     // Entities, at their size: the box's footprint (Top) or side (Front / Side) filled in the colour
     // of what they are, or a dot as wide as the box when that is too small to read (3 px at least).
     // Biggest first, so small things stay on top; named when zoomed in; the selected one in gold.

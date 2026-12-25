@@ -9,6 +9,8 @@
 
 #include <nlohmann/json.hpp>
 
+namespace dangine {
+
 enum class LevelKind { Dungeon, Generated, Outdoor, Gallery, Unknown }; // Unknown: unreadable JSON
 const char* levelKindName(LevelKind kind); // "dungeon", "generated", "outdoor", "gallery", "?"
 
@@ -19,7 +21,7 @@ struct LevelInfo {
     std::string dims;      // "16 x 12" grid tiles, "80 x 80" terrain cells, or "" (generated / gallery)
     std::uintmax_t bytes = 0;
     std::filesystem::file_time_type modified{};
-    bool inSource = false; // also in the source tree (SANDBOX_SOURCE_ASSETS/maps)
+    bool inSource = false; // also in the source tree (dangine::sourceAssets()/maps)
 };
 
 std::filesystem::path levelsDir(); // <exe dir>/assets/maps
@@ -61,3 +63,5 @@ bool openLevelDialog(bool& open, std::string& chosen);
 // New: name ([a-z0-9_], an existing file needs confirming), title, kind and size; returns true
 // on Create, with `opts` and `name` filled in (the caller builds newLevelTemplate(opts)).
 bool newLevelDialog(bool& open, NewLevelOptions& opts, std::string& name);
+
+} // namespace dangine

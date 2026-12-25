@@ -12,18 +12,20 @@
 
 #include <optional>
 
+namespace dangine {
+
 namespace gizmo3d {
 
 enum class Mode { Move, Rotate, Scale };
 
 // An arrow along +Y from 0 to 1: shaft radius 0.025 up to 0.8, cone 0.8..1 radius 0.07.
-dangine::MeshData arrowMesh();
+MeshData arrowMesh();
 // A scale handle along +Y: shaft radius 0.025 up to 0.86, a cube of side 0.12 centred at 0.92.
-dangine::MeshData scaleHandleMesh();
+MeshData scaleHandleMesh();
 // A ring in the XZ plane around the origin: torus of radius 1, tube radius 0.02, 48 segments.
-dangine::MeshData ringMesh();
+MeshData ringMesh();
 // A unit box, -0.5..0.5 on every axis (centre handle: scale by 0.1; highlight/ghost boxes).
-dangine::MeshData cubeMesh();
+MeshData cubeMesh();
 
 // The model matrix that turns +Y into `axis` (need not be unit), scaled uniformly by `length`,
 // translated to `origin`. Proper rotation (no mirroring), so winding is preserved.
@@ -95,3 +97,5 @@ std::optional<float> ringAngleAbout(const glm::vec3& origin, const glm::vec3& ax
 std::optional<float> ringAngle(const glm::vec3& origin, const glm::vec3& rayOrigin, const glm::vec3& rayDir);
 
 } // namespace gizmo3d
+
+} // namespace dangine

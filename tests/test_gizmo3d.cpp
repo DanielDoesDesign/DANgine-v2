@@ -1,11 +1,11 @@
-#include "gizmo3d.h"
+#include <dangine/editor/gizmo3d.h>
 
 #include <doctest/doctest.h>
 #include <glm/gtc/matrix_transform.hpp>
 
 #include <cmath>
 
-using namespace gizmo3d;
+using namespace dangine::gizmo3d;
 
 namespace {
 

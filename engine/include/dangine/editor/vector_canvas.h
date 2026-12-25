@@ -7,6 +7,8 @@
 
 #include <cstdint>
 
+namespace dangine {
+
 // One drawable image plus its renderer texture. Call begin, draw with the returned context, end.
 class VectorCanvas {
 public:
@@ -18,20 +20,22 @@ public:
     BLContext& begin(int w, int h);
     // Finishes the drawing and uploads it. straightAlpha: for a transparent layer (ImGui blends
     // straight alpha; Blend2D draws premultiplied).
-    void end(dangine::Renderer& r, bool straightAlpha = false);
+    void end(Renderer& r, bool straightAlpha = false);
     // The ImGui texture id to show it with (0 before the first end()).
-    std::uintptr_t texture(const dangine::Renderer& r) const { return tex_ ? r.imguiTexture(tex_) : 0; }
+    std::uintptr_t texture(const Renderer& r) const { return tex_ ? r.imguiTexture(tex_) : 0; }
     // Frees the texture (before the renderer goes away or the canvas is dropped).
-    void release(dangine::Renderer& r);
+    void release(Renderer& r);
     int width() const { return w_; }
     int height() const { return h_; }
 
 private:
     BLImage image_;
     BLContext ctx_;
-    dangine::TextureHandle tex_ = 0;
+    TextureHandle tex_ = 0;
     int w_ = 0, h_ = 0, texW_ = 0, texH_ = 0;
 };
 
 // The labels' font at a pixel size (Consolas, else Segoe UI, from Windows' fonts). False if neither loads.
 bool uiFont(float size, BLFont& out);
+
+} // namespace dangine

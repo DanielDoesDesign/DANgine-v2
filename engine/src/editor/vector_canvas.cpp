@@ -1,8 +1,10 @@
-#include "vector_canvas.h"
+#include <dangine/editor/vector_canvas.h>
 
 #include <algorithm>
 #include <cstring>
 #include <vector>
+
+namespace dangine {
 
 BLContext& VectorCanvas::begin(int w, int h) {
     if (w != w_ || h != h_) {
@@ -14,7 +16,7 @@ BLContext& VectorCanvas::begin(int w, int h) {
     return ctx_;
 }
 
-void VectorCanvas::end(dangine::Renderer& r, bool straightAlpha) {
+void VectorCanvas::end(Renderer& r, bool straightAlpha) {
     ctx_.end();
     if (tex_ && (texW_ != w_ || texH_ != h_)) release(r);
     if (!tex_) {
@@ -45,7 +47,7 @@ void VectorCanvas::end(dangine::Renderer& r, bool straightAlpha) {
     r.updateTexture(tex_, w_, h_, packed.data(), true);
 }
 
-void VectorCanvas::release(dangine::Renderer& r) {
+void VectorCanvas::release(Renderer& r) {
     if (tex_) r.destroyTexture(tex_);
     tex_ = 0;
 }
@@ -61,3 +63,5 @@ bool uiFont(float size, BLFont& out) {
     }
     return face.isValid() && out.createFromFace(face, size) == BL_SUCCESS;
 }
+
+} // namespace dangine

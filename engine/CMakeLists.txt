@@ -95,6 +95,27 @@ if(WIN32)
     target_compile_definitions(dangine PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS)
 endif()
 
+# ---- Editor ---------------------------------------------------------------
+# The level editor and its tools: a second library. Tools that edit levels link it; a shipping
+# game links only dangine.
+find_package(blend2d CONFIG REQUIRED) # the ortho views: vector drawing
+add_library(dangine_editor STATIC
+    # sources
+    src/editor/level_files.cpp
+    src/editor/vector_canvas.cpp
+    src/editor/cad_geometry.cpp
+    src/editor/gizmo3d.cpp
+)
+add_library(DANgine::editor ALIAS dangine_editor)
+target_include_directories(dangine_editor PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_link_libraries(dangine_editor PUBLIC dangine blend2d::blend2d)
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+    target_compile_options(dangine_editor PRIVATE -Wall -Wextra -Wno-unused-parameter)
+endif()
+if(WIN32)
+    target_compile_definitions(dangine_editor PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS)
+endif()
+
 # ---- Shaders --------------------------------------------------------------
 # GLSL 4.60 sources, compiled by the driver at startup. Copied next to the executable.
 set(DANGINE_SHADERS

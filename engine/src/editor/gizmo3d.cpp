@@ -1,12 +1,12 @@
-#include "gizmo3d.h"
+#include <dangine/editor/gizmo3d.h>
 
 #include <algorithm>
 #include <cmath>
 
+namespace dangine {
+
 namespace gizmo3d {
 
-using dangine::MeshData;
-using dangine::Vertex;
 
 namespace {
 
@@ -270,3 +270,5 @@ std::optional<float> ringAngle(const glm::vec3& origin, const glm::vec3& rayOrig
 }
 
 } // namespace gizmo3d
+
+} // namespace dangine

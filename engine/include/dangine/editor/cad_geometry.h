@@ -12,6 +12,8 @@
 #include <cstdint>
 #include <vector>
 
+namespace dangine {
+
 // What a segment is, so views can style and filter them.
 enum class CadKind : std::uint8_t {
     Wall,          // horizontal wall edge (floor line at y = 0 or top line at wallHeight)
@@ -43,20 +45,22 @@ bool cadShowIn(CadKind kind, CadView view);
 // solid) as a vertical rectangle from y = 0 to wallHeight. Collinear neighbouring edges with the
 // open side on the same side merge into one run; each run gives a floor line and a top line, and
 // each distinct run end point one WallVertical (shared by the two runs meeting at a corner).
-std::vector<CadSegment> gridOutlines(const dangine::GridMap& map);
+std::vector<CadSegment> gridOutlines(const GridMap& map);
 
 // Contours at every multiple of `interval` metres (world y) over the terrain mesh's own
 // triangles (each cell split along its (0,0)-(1,1) diagonal like the mesh, so no saddle
 // ambiguity). A vertex exactly at a level counts as above it: a flat area lying exactly on a
 // level draws nothing, only where the surface crosses below it. Multiples of 5 * interval are
 // ContourMajor.
-std::vector<CadSegment> terrainContours(const dangine::Heightfield& hf, float interval);
+std::vector<CadSegment> terrainContours(const Heightfield& hf, float interval);
 // Sections along X (rows r = every, 2 * every, ...) and along Z (columns likewise), one segment
 // per cell, following the surface. The border rows / columns are left to terrainOutline.
-std::vector<CadSegment> terrainProfiles(const dangine::Heightfield& hf, int every);
+std::vector<CadSegment> terrainProfiles(const Heightfield& hf, int every);
 // The four border polylines of the surface (one segment per cell edge).
-std::vector<CadSegment> terrainOutline(const dangine::Heightfield& hf);
+std::vector<CadSegment> terrainOutline(const Heightfield& hf);
 
 // One entry of the level's "blocks" (see blocks.h): 12 edges for a box, 9 for a ramp, world
 // space with the yaw applied. Empty for an invalid entry.
 std::vector<CadSegment> blockOutline(const nlohmann::json& block);
+
+} // namespace dangine

@@ -1,4 +1,4 @@
-#include "level_files.h"
+#include <dangine/editor/level_files.h>
 
 #include <algorithm>
 #include <cctype>
@@ -11,6 +11,8 @@
 
 #include <dangine/files.h>
 #include <imgui.h>
+
+namespace dangine {
 
 namespace fs = std::filesystem;
 using json = nlohmann::json;
@@ -26,7 +28,7 @@ const char* levelKindName(LevelKind kind) {
     }
 }
 
-fs::path levelsDir() { return fs::path(dangine::executableDir()) / "assets" / "maps"; }
+fs::path levelsDir() { return fs::path(executableDir()) / "assets" / "maps"; }
 
 bool validLevelName(const std::string& name) {
     return !name.empty() && std::all_of(name.begin(), name.end(), [](char c) {
@@ -103,7 +105,7 @@ std::vector<LevelInfo> listLevels() {
     std::vector<LevelInfo> out;
     std::error_code ec;
     const fs::path dir = levelsDir();
-    const fs::path source = fs::path(SANDBOX_SOURCE_ASSETS) / "maps";
+    const fs::path source = sourceAssets() / "maps";
     for (const fs::directory_entry& e : fs::directory_iterator(dir, ec)) {
         if (!e.is_regular_file(ec) || e.path().extension() != ".json") continue;
         LevelInfo info;
@@ -169,7 +171,7 @@ ojson newLevelTemplate(const NewLevelOptions& opts) {
 
 RecentLevels::RecentLevels(fs::path file) : file_(std::move(file)) {}
 
-fs::path RecentLevels::defaultFile() { return fs::path(dangine::executableDir()) / "editor_recent.json"; }
+fs::path RecentLevels::defaultFile() { return fs::path(executableDir()) / "editor_recent.json"; }
 
 void RecentLevels::load() {
     names_.clear();
@@ -345,3 +347,5 @@ bool newLevelDialog(bool& open, NewLevelOptions& opts, std::string& name) {
     ImGui::EndPopup();
     return result;
 }
+
+} // namespace dangine

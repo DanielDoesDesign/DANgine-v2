@@ -63,4 +63,12 @@ std::string executableDir() {
     const char* base = SDL_GetBasePath();
     return base ? base : "";
 }
+namespace {
+std::filesystem::path& sourceAssetsPath() {
+    static std::filesystem::path dir;
+    return dir;
+}
+} // namespace
+void setSourceAssets(const std::filesystem::path& dir) { sourceAssetsPath() = dir; }
+const std::filesystem::path& sourceAssets() { return sourceAssetsPath(); }
 } // namespace dangine

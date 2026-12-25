@@ -19,12 +19,12 @@
 // tool window. In the 3D view the right button held looks around (WASD flies), left uses the
 // tool where the cursor points, and the gizmo on the selection (overlay geometry; Q cycles move /
 // rotate / scale) drags it. In game the crosshair aims: hold left on a handle to drag it.
-#include "cad_geometry.h"
+#include <dangine/editor/cad_geometry.h>
 #include "editor_tools.h"
 #include "entity_props.h"
 #include "game_context.h"
-#include "level_files.h"
-#include "vector_canvas.h"
+#include <dangine/editor/level_files.h>
+#include <dangine/editor/vector_canvas.h>
 
 #include <dangine/dangine.h>
 #include <imgui.h>
@@ -186,7 +186,7 @@ private:
         float scale = 16.0f; // pixels per metre
         bool touched = false;     // zoomed, panned or framed: stop fitting the level
         glm::vec2 fitSize{0.0f};  // the size the level was last fitted to
-        VectorCanvas canvas;
+        dangine::VectorCanvas canvas;
         int hover = -1; // the gizmo handle under the cursor (editor_ortho.cpp)
         // What the canvas last showed: redrawn only when this changes.
         struct Stamp {
@@ -336,8 +336,8 @@ private:
     std::pair<int, bool> outlinerShown_{-1, false}; // the selection the outliner last drew (opens its folder when it changes)
     bool openSaveAs_ = false;
     bool openDialog_ = false, newDialog_ = false;
-    NewLevelOptions newOptions_;
-    RecentLevels recent_;
+    dangine::NewLevelOptions newOptions_;
+    dangine::RecentLevels recent_;
     EditContext props_; // the Properties panel's suggestions (filled on first use)
     const Thumbnails* thumbs_ = nullptr;
     bool playRequested_ = false;
@@ -349,7 +349,7 @@ private:
     mutable glm::ivec2 target_{0};
     mutable std::uintptr_t frameTexture_ = 0;
     mutable dangine::Renderer* renderer_ = nullptr; // from the last draw, for the canvases
-    VectorCanvas overlay_; // the 3D view's selection, handles and crosshair (transparent)
+    dangine::VectorCanvas overlay_; // the 3D view's selection, handles and crosshair (transparent)
     struct OverlayStamp {
         int w = 0, h = 0;
         glm::vec3 cam{0.0f};
@@ -364,7 +364,7 @@ private:
     } overlayLast_;
     std::uint64_t revision_ = 1;  // counts changes to the document (the ortho views redraw)
     std::uint64_t reloads_ = 1, geometryFor_ = 0;
-    std::vector<CadSegment> geometry_; // walls and terrain as lines, for the level as last built
+    std::vector<dangine::CadSegment> geometry_; // walls and terrain as lines, for the level as last built
     glm::vec3 camLast_{0.0f}, camLastFwd_{0.0f}, camRest_{0.0f}, camRestFwd_{0.0f, 0.0f, -1.0f};
     float camStill_ = 0.0f;
     bool camRestValid_ = false;
@@ -389,7 +389,7 @@ private:
     bool nudging_ = false, nudgeRecorded_ = false; // the nudge key held (WASD move the selection)
     float nudgeRepeat_ = 0.0f;
     Gizmo gizmo_ = Gizmo::Move;
-    int gizmoHover_ = -1, gizmoDrag_ = -1; // handle: 0-2 axes, 3 the rotate ring, 4-6 the move planes (gizmo3d::kPlane + normal axis)
+    int gizmoHover_ = -1, gizmoDrag_ = -1; // handle: 0-2 axes, 3 the rotate ring, 4-6 the move planes (dangine::gizmo3d::kPlane + normal axis)
     glm::vec3 gizmoStartHit_{0.0f}, gizmoLastHit_{0.0f}; // a plane drag: where the ray met the plane at the grab, and last
     glm::vec3 gizmoAnchor_{0.0f}, gizmoDir_{0.0f}, gizmoStartPos_{0.0f}, gizmoStartSize_{1.0f};
     float gizmoLen_ = 1.0f, gizmoStartYaw_ = 0.0f, gizmoStartParam_ = 0.0f, gizmoLastParam_ = 0.0f;

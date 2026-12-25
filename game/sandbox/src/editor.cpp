@@ -2,7 +2,7 @@
 #include "area_view.h"
 #include "editor_math.h"
 #include "editor_tables.h"
-#include "gizmo3d.h"
+#include <dangine/editor/gizmo3d.h>
 #include <dangine/bindings.h>
 
 #include "thumbnails.h"
@@ -10,6 +10,7 @@
 #include <dangine/blocks.h>
 #include "components.h"
 #include "hud.h"
+#include <dangine/files.h>
 #include <dangine/levels.h>
 #include <dangine/player.h>
 #include "prefabs.h"
@@ -547,7 +548,7 @@ bool Editor::writeLevel(const std::string& name, const json& doc) {
     pretty(doc, text, 0);
     text += "\n";
     bool ok = true;
-    for (const std::string dir : {std::string("assets/maps/"), std::string(SANDBOX_SOURCE_ASSETS) + "/maps/"}) {
+    for (const std::string dir : {std::string("assets/maps/"), (dangine::sourceAssets() / "maps").string() + "/"}) {
         std::ofstream f(dir + name + ".json", std::ios::binary);
         f << text;
         ok = ok && f.good();
@@ -683,8 +684,8 @@ void Editor::update(const dangine::Input& in, float dt) {
     const bool ctrl = in.down(Key::LCtrl) || in.down(Key::RCtrl);
     const bool shift = in.down(Key::LShift) || in.down(Key::RShift);
     // The full gizmo while its key is held; a handle only it shows stays until the drag ends.
-    const bool fullHandle = gizmoDrag_ == gizmo3d::kRingPitch || gizmoDrag_ == gizmo3d::kRingRoll ||
-                            (!blockSel_ && gizmo_ == Gizmo::Move && (gizmoDrag_ == 1 || gizmoDrag_ == gizmo3d::kPlane + 0 || gizmoDrag_ == gizmo3d::kPlane + 2));
+    const bool fullHandle = gizmoDrag_ == dangine::gizmo3d::kRingPitch || gizmoDrag_ == dangine::gizmo3d::kRingRoll ||
+                            (!blockSel_ && gizmo_ == Gizmo::Move && (gizmoDrag_ == 1 || gizmoDrag_ == dangine::gizmo3d::kPlane + 0 || gizmoDrag_ == dangine::gizmo3d::kPlane + 2));
     gizmoFull_ = dangine::held(in, dangine::Act::GizmoFull) || fullHandle;
     // Ctrl+key is never also a tool or a move; Ctrl held alone still aims and drags (the full gizmo's key).
     const bool keys = !ctrl;
@@ -1002,7 +1003,7 @@ void Editor::orthoView(OrthoView& v) {
             const glm::vec2 q(glm::dot(p, v.u), glm::dot(p, v.v));
             lo = glm::min(lo, q), hi = glm::max(hi, q);
         };
-        for (const CadSegment& seg : geometry_) grow(seg.a), grow(seg.b);
+        for (const dangine::CadSegment& seg : geometry_) grow(seg.a), grow(seg.b);
         grow(ctx_.scene.player->camera().position);
         const glm::vec2 extent = glm::max(hi - lo, glm::vec2(4.0f));
         v.centre = (lo + hi) * 0.5f;
@@ -1466,9 +1467,9 @@ void Editor::studioUi() {
     helpUi();
     contextMenuUi();
     std::string name;
-    if (openDialog_ && openLevelDialog(openDialog_, name)) openLevel_ = name;
-    if (newDialog_ && newLevelDialog(newDialog_, newOptions_, name)) {
-        if (writeLevel(name, newLevelTemplate(newOptions_))) openLevel_ = name;
+    if (openDialog_ && dangine::openLevelDialog(openDialog_, name)) openLevel_ = name;
+    if (newDialog_ && dangine::newLevelDialog(newDialog_, newOptions_, name)) {
+        if (writeLevel(name, dangine::newLevelTemplate(newOptions_))) openLevel_ = name;
         else status_ = "Could not write " + name + ".json";
     }
 }
@@ -1557,7 +1558,7 @@ void Editor::selectionUi() {
         }
         ImGui::Separator();
         if (props_.levels.empty()) { // suggestions for the parameter widgets, read once
-            props_.mapsDir = levelsDir();
+            props_.mapsDir = dangine::levelsDir();
             props_.levels = levelNames(props_.mapsDir);
             props_.flags = listFlags(props_.mapsDir);
             props_.onBeforeChange = [this] { edit(); };

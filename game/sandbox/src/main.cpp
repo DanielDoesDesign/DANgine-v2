@@ -33,6 +33,7 @@
 
 #include <functional>
 #include <set>
+#include <dangine/files.h>
 #include <dangine/levels.h>
 #include <dangine/player.h>
 #include "prefabs.h"
@@ -1077,6 +1078,7 @@ private:
 } // namespace
 
 int runSandbox(int argc, char** argv, bool editor) {
+    dangine::setSourceAssets(SANDBOX_SOURCE_ASSETS); // the editor saves levels there too
     Sandbox app(editor);
     dangine::AppConfig config;
     config.title = editor ? "DANgine Editor" : "DANgine Sandbox";

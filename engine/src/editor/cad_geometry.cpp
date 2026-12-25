@@ -1,4 +1,4 @@
-#include "cad_geometry.h"
+#include <dangine/editor/cad_geometry.h>
 
 #include <dangine/mesh_edges.h>
 
@@ -10,6 +10,8 @@
 #include <array>
 #include <cmath>
 #include <string>
+
+namespace dangine {
 
 using namespace dangine;
 
@@ -46,14 +48,14 @@ namespace {
 // folds, slope breaks), so the views show the shapes, not the tile plan.
 std::vector<CadSegment> meshOutlines(const GridMap& map) {
     std::vector<CadSegment> out;
-    const dangine::GridMapMeshes m = dangine::buildGridMapMeshes(map);
-    dangine::MeshData all;
-    for (const dangine::MeshData* part : {&m.walls, &m.floor, &m.ceiling}) {
+    const GridMapMeshes m = buildGridMapMeshes(map);
+    MeshData all;
+    for (const MeshData* part : {&m.walls, &m.floor, &m.ceiling}) {
         const auto base = static_cast<std::uint32_t>(all.vertices.size());
         all.vertices.insert(all.vertices.end(), part->vertices.begin(), part->vertices.end());
         for (std::uint32_t i : part->indices) all.indices.push_back(base + i);
     }
-    const dangine::MeshData edges = dangine::featureEdges(all);
+    const MeshData edges = featureEdges(all);
     for (std::size_t i = 0; i + 1 < edges.indices.size(); i += 2) {
         const glm::vec3 a = edges.vertices[edges.indices[i]].position, b = edges.vertices[edges.indices[i + 1]].position;
         const bool vertical = std::abs(a.x - b.x) < 1e-3f && std::abs(a.z - b.z) < 1e-3f;
@@ -203,3 +205,5 @@ std::vector<CadSegment> blockOutline(const nlohmann::json& j) {
     }
     return out;
 }
+
+} // namespace dangine
