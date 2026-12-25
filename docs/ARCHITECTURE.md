@@ -102,7 +102,7 @@ Generated API and architecture docs (this file is the main page):
 Output: `build/debug/docs/html/index.html`; warnings go to `build/debug/docs/doxygen-warnings.log`.
 The `docs` target is not part of the default build. Source comments stay plain `//`: a filter
 (`docs/tools/doxy_filter.py`) turns them into doxygen comments on the fly, so no source is edited.
-The Engine and Sandbox game groups are declared in `docs/groups.dox`; subsystem pages live in `docs/modules/`; plans still being built live in `docs/design/` (`STREAMING.md`: chunks, areas and portals).
+The Engine and Sandbox game groups are declared in `docs/groups.dox`; subsystem pages live in `docs/modules/`; plans still being built live in `docs/design/` (`STREAMING.md`: chunks, areas and portals; `ENGINE_SPLIT.md`: the editor and generic systems moving into the engine; `BLENDER.md`: Blender cave levels).
 With Graphviz (`dot`, found on PATH or in `C:/Program Files/Graphviz/bin`) you also get class,
 collaboration, include / included-by, directory, call and caller graphs; without it doxygen's
 built-in diagrams are used.

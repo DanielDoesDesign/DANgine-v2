@@ -25,6 +25,10 @@ const char* glyph(char c) {
     case 'G': return "01111" "10000" "10000" "10111" "10001" "10001" "01111";
     case 'I': return "11111" "00100" "00100" "00100" "00100" "00100" "11111";
     case 'E': return "11111" "10000" "10000" "11110" "10000" "10000" "11111";
+    case 'S': return "01111" "10000" "10000" "01110" "00001" "00001" "11110";
+    case 'B': return "11110" "10001" "10001" "11110" "10001" "10001" "11110";
+    case 'O': return "01110" "10001" "10001" "10001" "10001" "10001" "01110";
+    case 'X': return "10001" "10001" "01010" "00100" "01010" "10001" "10001";
     default: return "00000" "00000" "00000" "00000" "00000" "00000" "00000";
     }
 }
@@ -226,7 +230,7 @@ void Menu::draw(dangine::Renderer& r, double time) {
     const float titlePx = std::max(2.0f, std::floor(h / 70.0f));
     float y = std::floor(h * 0.12f);
     if (screen_ == Screen::Main) {
-        blockTitle(r, "DANGINE", w / 2, y, titlePx, time);
+        blockTitle(r, "SANDBOX", w / 2, y, titlePx, time); // the game's name, not the engine's
         y += 7 * titlePx + 8;
         const std::string tag = "- a dungeon crawler in Greyhollow Vale -";
         shadowText(r, std::floor((w - dangine::textWidth(tag)) / 2), y, tag, kDim);

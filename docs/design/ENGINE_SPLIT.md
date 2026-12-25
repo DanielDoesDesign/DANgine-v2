@@ -1,0 +1,96 @@
+# Engine split {#engine_split}
+
+**Work in progress (M15).** This doc moves the reusable machinery out of `game/sandbox/` into the engine, so
+another project can use the editor, level loading, streaming and the runtime services without copying the
+game. Each step's status is updated when it is merged. The Blender cave pipeline built on top of this is in
+BLENDER.md.
+
+## Status
+
+| Step | What | Status |
+|---|---|---|
+| 0 | This document; branch `m15`; the main menu says SANDBOX | done |
+| A1 | `dangine::World` (per level) and `dangine::Scene` (per session) in the engine (WORLD_SPLIT.md steps 1–3) | planned |
+| A2 | Core components, `AssetCache`, `PrefabRegistry`, rigs | planned |
+| A3 | Level loading + `LevelHooks`; lighting / render / body / portal systems; blocks; chunk and area streaming; sleep | planned |
+| A4 | Player, bindings, settings, menu framework, message log, probe, command docs, generic MCP tools | planned |
+| A5 | Dialogue and conversations, cutscene verbs, quests and errands (registered verbs) | planned |
+| A6 | The editor as its own library, `dangine_editor` | planned |
+| A7 | Isolation proof: `tests/engine_only/` app + a build check that `engine/` includes no game header | planned |
+| P1 | `CollisionWorld` on Jolt Physics (boxes, convex hulls, heightfields, triangle meshes) | planned |
+| P2 | Player and monsters as Jolt `CharacterVirtual` capsules; the movement feel matched to M14 | planned |
+
+Phase A changes no behaviour: every step keeps the full ctest run green (303/303 at the M14 merge).
+
+## Decisions
+
+- 2026-12-26: everything that is not game content or game rules moves into the engine. All of these move:
+  the editor, world and level loading, streaming, asset caches, thumbnails, the data-table window, the core
+  components, the player, dialogue and conversations, cutscene verbs, the menu/settings/bindings framework,
+  and quests and errands. These stay in the game: prefab recipes, combat, weapons, AI brains, progression,
+  loot, shops and town, doors, dungeon gates, biomes, the gallery, the game's data-table contents and its HUD
+  widgets.
+- 2026-12-26: the editor is a separate static library, `dangine_editor` (blend2d moves with it). A shipping
+  game links only `dangine`.
+- 2026-12-26: collision moves to Jolt Physics. The convex-brush world is Quake-era technology, so it goes. The
+  Quake *feel* stays: the acceleration, friction, air control and jump numbers in `PlayerMoveSettings` are our
+  own code on top of the capsule. Jolt is used only for queries and characters, with no rigid-body
+  simulation.
+- 2026-12-26: approved libraries: `cgltf` (glTF loading, BLENDER.md), `joltphysics`, `recastnavigation`
+  (navigation in caves).
+
+## Targets
+
+| Target | Folder | Holds |
+|---|---|---|
+| `dangine` | `engine/src/{core,render,world,physics,anim,data,devtools,scene}` | the runtime: the existing engine plus the scene layer below |
+| `dangine_editor` | `engine/src/editor/`, `engine/include/dangine/editor/` | the level editor and studio shell (`dangine::runStudio`) |
+| `sandbox_game` | `game/sandbox/src/` | the game's rules and recipes; `main.cpp` wires its hooks into the engine |
+
+## Seams
+
+The engine holds the mechanism, and the game registers what it means (ARCHITECTURE.md, "The two halves"):
+
+1. **`dangine::World`**, per level: GridMap, CollisionWorld, lighting, LevelView statics, terrain and chunks,
+   AreaGraph, spawns, surface textures, name, title and source JSON.
+2. **`dangine::Scene`**, per session: the registry, the active World, AssetCache, renderer, flags, travel,
+   level override and patch, editor marks, the Player, the PrefabRegistry and the hooks. The game's
+   `GameContext` keeps only game state (quest progress, errand, shop, biomes, danger, cheats) and refers to the
+   Scene.
+3. **`PrefabRegistry`**: name, group (a string), spawn function, the param specs the editor's Properties panel
+   shows, and the model path for thumbnails. Level loading, the editor (Place palette, outliner, thumbnails)
+   and cutscene `spawn` all go through it.
+4. **`LevelHooks`**: before load (the gallery build, a dungeon gate's patch), per entity (game params such as
+   loot, bosses and `requires`), and after load (bosses, chests restored from flags).
+5. **Registered verbs**: errand kinds, quest conditions and rewards, conversation actions, extra cutscene
+   verbs, extra editor tools and actions (the existing tool tables), and the data tables the data-table window
+   lists.
+
+## Where each game module goes
+
+| Module (game/sandbox/src) | Goes to | Notes |
+|---|---|---|
+| game_context.h | engine + game | World and Scene to the engine; game state stays in `GameContext` |
+| components.h | engine + game | engine: Name, LevelRef, Transform, SpriteVisual, ModelVisual, LitTint, LightSource, Solid, Tint, Asleep, InArea, PlayerStart, Portal, Interactable, Body, rig components |
+| assets.cpp | engine | `SandboxAssets` becomes `AssetCache`; the game's fixed handles (chest, slime...) stay in the game |
+| rigs | engine | the `rig` prefab recipe is registered by the game |
+| levels, blocks | engine | gallery, dungeon and loot parts through `LevelHooks` |
+| systems.cpp | engine + game | engine: lighting, render, body, portal. Game: pickup, brain, combat |
+| area_stream, area_cull, area_entities, sleep | engine | biome and loot lookups through hooks |
+| chunk_stream, chunk_entities, chunk_scatter, chunk_render, chunk_lighting, chunk.h, terrain_shape | engine | scatter and terrain-shape rules registered by the game (biomes) |
+| player | engine | body, camera, autopilot |
+| bindings, settings, menu | engine | the game supplies its menu items and title |
+| hud | engine + game | engine: the message log. Game: HUD widgets |
+| dialogue, conversation, cutscene, quests, errands | engine | town, progression and weapons lookups through registered verbs |
+| probe, command_doc | engine | |
+| sandbox_tools.cpp | engine + game | engine: player_*, entity_list, map_view, level and editor tools. Game: weapon and inventory tools |
+| editor*.cpp/h, editor_math.h, gizmo3d, cad_geometry, vector_canvas, level_files, entity_props, area_view, chunk_view, thumbnails | editor | entity_props' specs come from the PrefabRegistry |
+| editor_tables | editor | the window is generic; the game registers its tables |
+| prefabs, weapons, loot, progression, town, doors, dungeons, dungeon_gates, gallery, biomes, game_data | game | |
+| main.cpp, entry_game.cpp, entry_editor.cpp | game | `entry_editor` calls `dangine::runStudio` with the game's module |
+
+## Rules
+
+- `engine/` never includes a game header and never names a game concept. A7 adds a build check for headers.
+- Code moves; it is not copied. Each step leaves no duplicate behind and no forwarding shims in the game.
+- A step merges only when its scenarios pass. The full run follows A1, A3 and A6.

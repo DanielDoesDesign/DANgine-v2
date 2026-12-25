@@ -13,6 +13,8 @@ simple graphics, but craftly made. Old school vibes.
 - `docs/milestones/` — what each milestone built and how it was verified.
 - `docs/design/STREAMING.md` — work-in-progress plan: overworld chunks, dungeon areas/portals, linked portals (status per stage).
 - `docs/design/AI.md` — backlog: GOAP decision making for allies, NPCs and enemies; recruiting companions.
+- `docs/design/ENGINE_SPLIT.md` — work in progress (M15): moving the editor and every generic system from the game into the engine; physics on Jolt (status per step).
+- `docs/design/BLENDER.md` — work in progress (M15): the Blender cave-level pipeline: who owns what, the export contract and QC gate, commands (status per step).
 
 ## Stack at a glance
 

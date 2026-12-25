@@ -2,3 +2,6 @@
 *.bat text eol=crlf
 *.png binary
 *.spv binary
+*.cmd text eol=crlf
+*.blend binary
+*.glb binary
