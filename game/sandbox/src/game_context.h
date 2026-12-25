@@ -2,8 +2,10 @@
 // Everything the sandbox's systems share: the registry, the level, shared assets and the
 // player. Systems take this instead of reaching for globals.
 #include "biomes.h"
+#include "chunk.h"
 #include "components.h"
 
+#include <dangine/areas.h>
 #include <dangine/bbmodel.h>
 #include <dangine/dangine.h>
 
@@ -100,6 +102,11 @@ struct LevelView {
         // Its shape's edges as lines (dangine::featureEdges), for the editor's edges-only wireframe;
         // 0 on statics whose edges another one carries (a dungeon's walls, floors and ceilings share one).
         dangine::MeshHandle edges = 0;
+        // Streaming (docs/design/STREAMING.md): the dungeon area it belongs to (AreaGraph id; -1: drawn
+        // whatever is visible), or the overworld chunk it belongs to (chunked: removed with the chunk).
+        int area = -1;
+        bool chunked = false;
+        ChunkKey chunk{};
     };
     std::vector<Static> statics;
     dangine::FogSettings fog;
@@ -173,6 +180,7 @@ struct GameContext {
     std::string levelTitle;                     // shown on the HUD
     LevelView view;
     std::optional<dangine::Heightfield> terrain; // outdoors only
+    dangine::AreaGraph areas; // dungeons: the level's areas and portals (stage 3); empty outdoors
     TerrainLook terrainLook;                     // outdoors only
     std::map<std::string, SpawnPoint> spawns;   // named arrival points ("start", "crypt_door", ...)
     std::string levelOverride; // level JSON to load instead of the file, once (the editor's reload)

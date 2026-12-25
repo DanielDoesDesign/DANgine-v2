@@ -50,7 +50,7 @@ TEST_CASE("areas: two rooms joined by a door") {
     CHECK(areaAtTile(g, {0, 0}) == -1);
     CHECK(areaAtTile(g, {4, 2}) >= 0); // the doorway joins a room
     CHECK(g.areas[0].tiles.size() + g.areas[1].tiles.size() == 19);
-    const Portal& p = g.portals[0];
+    const AreaPortal& p = g.portals[0];
     CHECK(p.areas[0] == left);
     CHECK(p.areas[1] == right);
     CHECK(p.transform == glm::mat4(1.0f));
@@ -120,7 +120,7 @@ TEST_CASE("areas: a cavern is cut into sub-areas joined along whole edges") {
         CHECK(size.x <= 8.0f);
         CHECK(size.z <= 8.0f);
     }
-    for (const Portal& p : g.portals) {
+    for (const AreaPortal& p : g.portals) {
         glm::vec3 lo(1e9f), hi(-1e9f);
         for (const glm::vec3& v : p.polygon) {
             lo = glm::min(lo, v);
@@ -183,7 +183,7 @@ TEST_CASE("areas visibility: a room seen through a doorway") {
     const glm::vec3 eye = at(1, 2);
     AreaVisibility v = visibleAreas(g, eye, viewProj(eye, eye + glm::vec3(1, 0, 0)));
     REQUIRE(sees(v, right));
-    const ScreenRect& r = v.rects[1];
+    const NdcRect& r = v.rects[1];
     CHECK(r.min.x > -1.0f); // seen through the door: a narrowed rect
     CHECK(r.max.x < 1.0f);
     v = visibleAreas(g, eye, viewProj(eye, eye + glm::vec3(-1, 0, 0))); // facing away
@@ -240,7 +240,7 @@ TEST_CASE("areas visibility: eye outside every area falls back to all") {
     CHECK(v.fallback);
     CHECK(v.areas.size() == g.areas.size());
     CHECK(v.portalsTested == 0);
-    for (const ScreenRect& r : v.rects) CHECK((r.min == glm::vec2(-1.0f) && r.max == glm::vec2(1.0f)));
+    for (const NdcRect& r : v.rects) CHECK((r.min == glm::vec2(-1.0f) && r.max == glm::vec2(1.0f)));
 }
 
 TEST_CASE("areas visibility: loops terminate and honour the depth cap") {
@@ -292,7 +292,7 @@ TEST_CASE("areas: generated dungeons cover every open tile once and stay connect
         reached[0] = 1;
         for (std::size_t k = 0; k < queue.size(); ++k) {
             for (int pi : g.areas[static_cast<std::size_t>(queue[k])].portals) {
-                const Portal& p = g.portals[static_cast<std::size_t>(pi)];
+                const AreaPortal& p = g.portals[static_cast<std::size_t>(pi)];
                 for (int other : p.areas) {
                     if (!reached[static_cast<std::size_t>(other)]) {
                         reached[static_cast<std::size_t>(other)] = 1;

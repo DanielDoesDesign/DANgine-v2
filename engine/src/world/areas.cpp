@@ -76,18 +76,18 @@ struct EdgePiece {
     float bottom = 0.0f, top = 0.0f;
 };
 
-bool contains(const ScreenRect& outer, const ScreenRect& inner) {
+bool contains(const NdcRect& outer, const NdcRect& inner) {
     return outer.min.x <= inner.min.x && outer.min.y <= inner.min.y && outer.max.x >= inner.max.x &&
            outer.max.y >= inner.max.y;
 }
 
-ScreenRect intersect(const ScreenRect& a, const ScreenRect& b) {
+NdcRect intersect(const NdcRect& a, const NdcRect& b) {
     return {glm::max(a.min, b.min), glm::min(a.max, b.max)};
 }
 
 // Screen bounds of a portal polygon, clipped against the near plane (z >= -w). False if nothing
 // of it is in front of the camera.
-bool projectPolygon(const std::vector<glm::vec3>& polygon, const glm::mat4& viewProj, ScreenRect& out) {
+bool projectPolygon(const std::vector<glm::vec3>& polygon, const glm::mat4& viewProj, NdcRect& out) {
     std::vector<glm::vec4> clip;
     clip.reserve(polygon.size());
     for (const glm::vec3& v : polygon) clip.push_back(viewProj * glm::vec4(v, 1.0f));
@@ -336,7 +336,7 @@ AreaGraph buildAreas(const GridMap& map, const AreaSettings& settings) {
         }
         const EdgePiece& first = edges[k];
         const float line = first.line * ts, s0 = first.pos * ts, s1 = (edges[end - 1].pos + 1) * ts;
-        Portal p;
+        AreaPortal p;
         p.areas[0] = first.a;
         p.areas[1] = first.b;
         if (first.vertical) {
@@ -376,14 +376,14 @@ AreaVisibility visibleAreas(const AreaGraph& graph, const glm::vec3& eye, const 
         out.fallback = true;
         for (const Area& a : graph.areas) {
             out.areas.push_back(a.id);
-            out.rects.push_back(ScreenRect{});
+            out.rects.push_back(NdcRect{});
         }
         return out;
     }
 
     std::vector<int> slot(graph.areas.size(), -1);            // index into out.areas
-    std::vector<std::vector<ScreenRect>> entered(graph.areas.size()); // rects each area was entered through
-    const auto enter = [&](int area, const ScreenRect& rect) {
+    std::vector<std::vector<NdcRect>> entered(graph.areas.size()); // rects each area was entered through
+    const auto enter = [&](int area, const NdcRect& rect) {
         entered[static_cast<std::size_t>(area)].push_back(rect);
         int& s = slot[static_cast<std::size_t>(area)];
         if (s < 0) {
@@ -391,28 +391,28 @@ AreaVisibility visibleAreas(const AreaGraph& graph, const glm::vec3& eye, const 
             out.areas.push_back(area);
             out.rects.push_back(rect);
         } else {
-            ScreenRect& u = out.rects[static_cast<std::size_t>(s)];
+            NdcRect& u = out.rects[static_cast<std::size_t>(s)];
             u = {glm::min(u.min, rect.min), glm::max(u.max, rect.max)};
         }
     };
 
     struct Step {
         int area;
-        ScreenRect rect;
+        NdcRect rect;
         int depth;
     };
-    std::vector<Step> stack{{start, ScreenRect{}, 0}};
-    enter(start, ScreenRect{});
+    std::vector<Step> stack{{start, NdcRect{}, 0}};
+    enter(start, NdcRect{});
     while (!stack.empty()) { // depth first, like the recursive formulation
         const Step step = stack.back();
         stack.pop_back();
         if (step.depth >= settings.maxDepth) continue;
         const Area& area = graph.areas[static_cast<std::size_t>(step.area)];
         for (int pi : area.portals) {
-            const Portal& portal = graph.portals[static_cast<std::size_t>(pi)];
+            const AreaPortal& portal = graph.portals[static_cast<std::size_t>(pi)];
             const int other = portal.areas[0] == step.area ? portal.areas[1] : portal.areas[0];
             ++out.portalsTested;
-            ScreenRect r;
+            NdcRect r;
             if (distanceToBox(portal.polygon, eye) < settings.nearDistance) {
                 r = step.rect; // standing in it: the opening fills the view
             } else {
@@ -421,7 +421,7 @@ AreaVisibility visibleAreas(const AreaGraph& graph, const glm::vec3& eye, const 
             }
             if (r.empty()) continue;
             const auto& seenRects = entered[static_cast<std::size_t>(other)];
-            if (std::any_of(seenRects.begin(), seenRects.end(), [&](const ScreenRect& s) { return contains(s, r); })) {
+            if (std::any_of(seenRects.begin(), seenRects.end(), [&](const NdcRect& s) { return contains(s, r); })) {
                 continue;
             }
             ++out.portalsPassed;

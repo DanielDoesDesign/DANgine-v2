@@ -42,7 +42,7 @@ struct Area {
 };
 
 // An opening joining two areas.
-struct Portal {
+struct AreaPortal {
     int areas[2] = {-1, -1};        // areas[0] is on the -x (or -z) side of a grid portal
     std::vector<glm::vec3> polygon; // convex, world space: the opening from floor to ceiling
     // Into the other area's space: identity for openings in one map. Linked portals between
@@ -53,7 +53,7 @@ struct Portal {
 // The areas of a map, their portals and which area each tile belongs to.
 struct AreaGraph {
     std::vector<Area> areas;
-    std::vector<Portal> portals;
+    std::vector<AreaPortal> portals;
     float tileSize = 2.0f;
     glm::ivec2 origin{0};       // world tile of tileArea[0]
     glm::ivec2 size{0};         // columns, rows of the lookup
@@ -76,7 +76,7 @@ int areaAtTile(const AreaGraph& graph, glm::ivec2 tile);
 int areaAt(const AreaGraph& graph, const glm::vec3& position);
 
 // A rectangle on screen in normalized device coordinates ([-1, 1] on both axes).
-struct ScreenRect {
+struct NdcRect {
     glm::vec2 min{-1.0f}, max{1.0f};
     bool empty() const { return min.x >= max.x || min.y >= max.y; }
 };
@@ -90,7 +90,7 @@ struct VisibilitySettings {
 // What the camera can see.
 struct AreaVisibility {
     std::vector<int> areas;        // visible area ids, the eye's area first
-    std::vector<ScreenRect> rects; // per entry of `areas`: the bounds of the rects it was seen through
+    std::vector<NdcRect> rects; // per entry of `areas`: the bounds of the rects it was seen through
     int portalsTested = 0;         // portals projected
     int portalsPassed = 0;         // portals the traversal went through
     bool fallback = false;         // the eye is in no area: every area is listed with the full screen
