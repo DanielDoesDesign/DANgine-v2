@@ -109,6 +109,18 @@ struct Portal {
     std::optional<glm::vec3> approach; // a point outside the doorway; the walk grid is kept open to it
 };
 
+// A Portal that stays shut until the world flag is set (Scene::flags; the sandbox opens its dungeons in order).
+struct Sealed {
+    std::string flag;
+    std::string message; // said when the player tries the door
+    float cooldown = 0.0f;
+};
+
+// Squash and stretch from vertical speed (a Body's: the sandbox's slimes).
+struct Squash {
+    float amount = 0.06f;
+};
+
 // Far from the player: its costly per-frame systems (brain, body, animator, attacks) skip it.
 // Set and cleared by the sleep system.
 struct Asleep {};

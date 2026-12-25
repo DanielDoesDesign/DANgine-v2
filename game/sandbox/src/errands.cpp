@@ -164,7 +164,7 @@ void errandSystem(GameContext& ctx, float dt) {
         const dangine::Portal* p = ctx.scene.registry.get<dangine::Portal>(e.target);
         if (!p) return stopErrand(ctx, "gone");
         const glm::vec3 door = (p->trigger.min + p->trigger.max) * 0.5f;
-        if (const Sealed* s = ctx.scene.registry.get<Sealed>(e.target); s && !ctx.scene.flags.contains(s->flag) && flat(me, door) < 2.5f) {
+        if (const dangine::Sealed* s = ctx.scene.registry.get<dangine::Sealed>(e.target); s && !ctx.scene.flags.contains(s->flag) && flat(me, door) < 2.5f) {
             return stopErrand(ctx, "sealed");
         }
         if (e.repath <= 0.0f || !ctx.scene.player->goalActive()) {

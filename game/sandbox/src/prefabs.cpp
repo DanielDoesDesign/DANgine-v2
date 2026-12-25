@@ -150,7 +150,7 @@ void addMonster(GameContext& ctx, Entity e, std::string_view kind) {
     else ctx.scene.registry.add<dangine::ModelVisual>(e, {ctx.scene.assets.model(*ctx.scene.renderer, model.empty() ? "assets/models/slime.obj" : model)});
     if (t.has(row, "tint")) ctx.scene.registry.add<dangine::Tint>(e, {parseVec3(t.getString(row, "tint"), glm::vec3(1.0f))});
     if (const float scale = t.getFloat(row, "scale", 1.0f); scale != 1.0f) ctx.scene.registry.get<dangine::Transform>(e)->scale = glm::vec3(scale);
-    if (t.getBool(row, "squash", false)) ctx.scene.registry.add<Squash>(e);
+    if (t.getBool(row, "squash", false)) ctx.scene.registry.add<dangine::Squash>(e);
 
     const float hp = t.getFloat(row, "hp", 30.0f);
     dangine::Body body;

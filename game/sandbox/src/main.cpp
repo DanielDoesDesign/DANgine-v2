@@ -14,6 +14,8 @@
 #include "dialogue.h"
 #include "errands.h"
 #include "game_bindings.h"
+
+#include <dangine/core_systems.h>
 #include <dangine/chunk_render.h>
 #include "doors.h"
 #include "dungeon_gates.h"
@@ -415,11 +417,11 @@ public:
             if (editor_.paused()) return; // the studio's 3D view is not focused: nothing runs
             if (editor_.animate()) time_ += dt, animatorSystem(ctx_.scene, dt);
             if (!editor_.freezesWorld()) { // Settings > Edit mode: the level runs around you
-                playerSyncSystem(ctx_);
+                dangine::playerSyncSystem(ctx_.scene);
                 dangine::areaTrackSystem(ctx_.scene);
                 dangine::sleepSystem(ctx_.scene, 60.0f);
                 brainSystem(ctx_, dt);
-                bodySystem(ctx_, dt);
+                dangine::bodySystem(ctx_.scene, dt);
                 projectileSystem(ctx_, dt);
                 combatSystem(ctx_, dt);
             }
@@ -437,12 +439,12 @@ public:
         player_.update(dt, in, mouseSensitivity_->asFloat());
         handleActions(in);
         time_ += dt;
-        playerSyncSystem(ctx_);
+        dangine::playerSyncSystem(ctx_.scene);
         dangine::chunkEdgeSystem(ctx_.scene);
         dangine::areaTrackSystem(ctx_.scene);
         dangine::sleepSystem(ctx_.scene, 60.0f);
         brainSystem(ctx_, dt);
-        bodySystem(ctx_, dt);
+        dangine::bodySystem(ctx_.scene, dt);
         errandSystem(ctx_, dt);
         armorySystem(ctx_, dt);
         projectileSystem(ctx_, dt);
@@ -456,7 +458,7 @@ public:
         gallerySystem(ctx_);
         gateSystem(ctx_, dt);
         updateLoadout();
-        portalSystem(ctx_, dt);
+        dangine::portalSystem(ctx_.scene, dt);
         regionSystem(ctx_, dt);
         hud_.observe(player_, time_);
         if (ctx_.scene.travel) {
@@ -542,10 +544,10 @@ private:
             }
             ++staticsDrawn_;
             const bool sel = s.blockIndex >= 0 && s.blockIndex == ctx_.scene.selectedBlock, hov = s.blockIndex >= 0 && s.blockIndex == ctx_.scene.highlightBlock;
-            if (sel || hov) r.drawMesh(s.mesh, s.texture, glm::mat4(1.0f), glm::vec4(markTint(glm::vec3(1.0f), sel, hov, time_), 1.0f));
+            if (sel || hov) r.drawMesh(s.mesh, s.texture, glm::mat4(1.0f), glm::vec4(dangine::markTint(glm::vec3(1.0f), sel, hov, time_), 1.0f));
             else r.drawMesh(s.mesh, s.texture, glm::mat4(1.0f));
         }
-        renderSystem(ctx_, r, time_, &cull_);
+        dangine::renderSystem(ctx_.scene, r, time_, &cull_);
     }
 
     static std::string onOff(bool on) { return on ? "ON" : "OFF"; }

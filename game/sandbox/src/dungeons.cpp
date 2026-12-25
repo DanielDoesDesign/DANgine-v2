@@ -194,7 +194,7 @@ void applyEntityParams(GameContext& ctx, Entity e, const json& params) {
             ctx.scene.world.spawns.erase(it);
         }
         if (params.contains("requires")) {
-            ctx.scene.registry.add<Sealed>(e, {params["requires"].get<std::string>(),
+            ctx.scene.registry.add<dangine::Sealed>(e, {params["requires"].get<std::string>(),
                                          params.value("sealed", std::string("The way is barred."))});
         }
     }

@@ -5,6 +5,7 @@
 #include <dangine/sleep.h>
 #include "systems.h"
 
+#include <dangine/core_systems.h>
 #include <doctest/doctest.h>
 
 namespace {
@@ -44,7 +45,7 @@ TEST_CASE("sleep: a far slime sleeps, holds still and stops thinking; it wakes w
 
     for (int i = 0; i < 10; ++i) {
         brainSystem(w.ctx, 0.1f);
-        bodySystem(w.ctx, 0.1f);
+        dangine::bodySystem(w.ctx.scene, 0.1f);
         combatSystem(w.ctx, 0.1f);
         dangine::animatorSystem(w.ctx.scene, 0.1f);
     }

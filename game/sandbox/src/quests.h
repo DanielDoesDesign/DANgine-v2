@@ -2,7 +2,7 @@
 // People and quests. The world remembers facts as flags ("cleared:crypt", "quest:crypt:done");
 // quests (assets/quests.json) are offered by an NPC once their "requires" flag is set, and
 // complete when their `goal` flag is set (usually by a dungeon's boss dying). Talking to the
-// giver again hands out the reward. Dungeon doors can be Sealed until a flag is set.
+// giver again hands out the reward. Dungeon doors can be dangine::Sealed until a flag is set.
 #include "game_context.h"
 
 #include <string>

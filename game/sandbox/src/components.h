@@ -121,11 +121,6 @@ struct Attacker {
     float timer = 0.0f;
 };
 
-// Squash and stretch from vertical speed (slimes).
-struct Squash {
-    float amount = 0.06f;
-};
-
 // Dropped when the entity dies.
 struct Loot {
     std::string prefab;
@@ -157,13 +152,6 @@ struct DoorLeaf {
 struct Npc {
     std::string id;
     std::string name; // shown before their lines
-};
-
-// A Portal that stays shut until the world flag is set (dungeons open in order).
-struct Sealed {
-    std::string flag;
-    std::string message; // said when the player tries the door
-    float cooldown = 0.0f;
 };
 
 // A dungeon's master: when it dies the world flag is set (completing quests, opening doors).

@@ -1,9 +1,17 @@
 #include <dangine/core_systems.h>
 
 #include <dangine/components.h>
+#include <dangine/area_cull.h>
 #include <dangine/grid_map.h>
+#include <dangine/player.h>
+#include <dangine/rigs.h>
 
 #include <glm/gtc/matrix_transform.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <utility>
+#include <vector>
 
 namespace dangine {
 
@@ -41,6 +49,130 @@ void lightingSystem(Scene& scene) {
             bakeGridLighting(mesh, scene.world.map, scene.world.lighting, modelMatrix(t));
             m.baked.push_back(scene.renderer->createMesh(mesh));
         }
+    });
+}
+
+void playerSyncSystem(Scene& scene) {
+    if (Transform* t = scene.player ? scene.registry.get<Transform>(scene.playerEntity) : nullptr) {
+        t->position = scene.player->body().position;
+        t->yawDeg = glm::degrees(scene.player->camera().yaw);
+    }
+}
+
+void bodySystem(Scene& scene, float dt) {
+    const Transform* player = scene.registry.get<Transform>(scene.playerEntity);
+    scene.registry.each<Body, Transform>([&](Entity e, Body& body, Transform& t) {
+        if (scene.registry.has<Asleep>(e)) return; // far away: it holds still (sleep.h)
+        body.controller.update(scene.world.collision, body.input, dt, body.settings);
+        // Bodies are not in the static world, so keep them out of the player's space by hand.
+        if (player && scene.player && !scene.player->noclip()) {
+            const glm::vec3 d = body.controller.position - player->position;
+            const float dist = glm::length(glm::vec2(d.x, d.z));
+            const float minDist = body.settings.halfWidth + scene.player->settings().halfWidth + 0.15f;
+            if (dist < minDist && std::abs(d.y) < 1.5f) {
+                const glm::vec2 dir = dist > 1e-4f ? glm::vec2(d.x, d.z) / dist : glm::vec2(1.0f, 0.0f);
+                const glm::vec3 push(dir.x * (minDist - dist), 0.0f, dir.y * (minDist - dist));
+                body.controller.position += scene.world.collision.move(body.controller.bounds(body.settings), push).moved;
+            }
+        }
+        t.position = body.controller.position;
+        if (const Squash* sq = scene.registry.get<Squash>(e)) {
+            const float stretch = std::clamp(1.0f + body.controller.velocity.y * sq->amount, 0.75f, 1.3f);
+            t.scale = {1.0f / std::sqrt(stretch), stretch, 1.0f / std::sqrt(stretch)};
+        }
+    });
+}
+
+void portalSystem(Scene& scene, float dt) {
+    const Transform* pt = scene.registry.get<Transform>(scene.playerEntity);
+    if (!pt || scene.travel || (scene.player && scene.player->noclip())) return;
+    const glm::vec3 feet = pt->position + glm::vec3(0.0f, 0.1f, 0.0f);
+    scene.registry.each<Sealed>([&](Entity, Sealed& s) { s.cooldown = std::max(0.0f, s.cooldown - dt); });
+    scene.registry.each<Portal>([&](Entity e, Portal& p) {
+        if (scene.travel) return;
+        const auto& b = p.trigger;
+        if (feet.x > b.min.x && feet.x < b.max.x && feet.y > b.min.y && feet.y < b.max.y && feet.z > b.min.z &&
+            feet.z < b.max.z) {
+            if (Sealed* seal = scene.registry.get<Sealed>(e); seal && !scene.flags.contains(seal->flag)) {
+                if (seal->cooldown <= 0.0f && scene.say) scene.say(seal->message);
+                seal->cooldown = 4.0f;
+                return;
+            }
+            scene.travel = Travel{p.level, p.spawn, p.message};
+        }
+    });
+}
+
+glm::vec3 markTint(glm::vec3 c, bool selected, bool hovered, double time) {
+    if (selected) c = glm::mix(c, glm::vec3(1.0f, 0.8f, 0.3f), 0.5f) * 1.8f;
+    if (hovered) c = c * 1.6f + glm::vec3(0.12f + 0.06f * static_cast<float>(std::sin(time * 5.0)));
+    return (selected || hovered) ? glm::min(c, glm::vec3(2.0f)) : c;
+}
+
+void renderSystem(Scene& scene, Renderer& r, double time, const AreaCull* cull) {
+    { // The lights the haze glows around: the nearest few to the eye.
+        const glm::vec3 eye = scene.player ? scene.player->camera().position : glm::vec3(0.0f);
+        std::vector<std::pair<float, ScatterLight>> near;
+        scene.registry.each<LightSource, Transform>([&](Entity, LightSource& l, Transform& t) {
+            const glm::vec3 p = t.position + glm::vec3(0.0f, l.height, 0.0f);
+            const float d = glm::length(p - eye);
+            if (d < 40.0f) near.push_back({d, {p, l.radius * 0.45f, l.color}});
+        });
+        std::sort(near.begin(), near.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+        std::vector<ScatterLight> lights;
+        for (const auto& [d, l] : near) {
+            if (static_cast<int>(lights.size()) == kMaxScatterLights) break;
+            lights.push_back(l);
+        }
+        r.setScatterLights(lights);
+    }
+    auto& reg = scene.registry;
+    const auto hurt = [&](Entity e, glm::vec3 c) {
+        if (const Tint* tint = reg.get<Tint>(e)) c *= tint->color;
+        return (scene.flashRed && scene.flashRed(reg, e)) ? glm::vec3(1.6f, 0.4f, 0.4f) : c;
+    };
+    const auto mark = [&](Entity e, glm::vec3 c) { return markTint(c, e == scene.selectedEntity, e == scene.highlight, time); };
+    const auto culled = [&](Entity e) { // in an area the camera cannot see (area_cull.h)
+        const InArea* in = cull ? reg.get<InArea>(e) : nullptr;
+        return in && !cull->shows(in->area);
+    };
+    reg.each<SpriteVisual, Transform>([&](Entity e, SpriteVisual& s, Transform& t) {
+        if (culled(e)) return;
+        const LitTint* lit = reg.get<LitTint>(e);
+        glm::vec3 light = lit ? lit->light : glm::vec3(1.0f);
+        light = glm::max(light, glm::vec3(s.minLight));
+        const double at = time + s.phase + static_cast<double>(e) * 0.37;
+        const int frame = s.frames > 1 ? static_cast<int>(at * s.fps) % s.frames : 0;
+        const float lift = s.lift + s.bob * static_cast<float>(std::sin(at * 3.0));
+        r.drawSprite(s.texture, t.position + glm::vec3(0, lift, 0), s.size, spriteFrame(frame, s.frames),
+                     glm::vec4(mark(e, hurt(e, light)), 1.0f));
+    });
+    reg.each<ModelVisual, Transform>([&](Entity e, ModelVisual& m, Transform& t) {
+        if (!m.model || culled(e)) return;
+        Transform shown = t;
+        if (m.lift != 0.0f || m.bob != 0.0f || m.spin != 0.0f) {
+            const double at = time + static_cast<double>(e) * 0.37;
+            shown.position.y += m.lift + m.bob * static_cast<float>(std::sin(at * 3.0));
+            shown.yawDeg += static_cast<float>(std::fmod(at * m.spin, 360.0));
+        }
+        const glm::mat4 mm = modelMatrix(shown);
+        if (!m.baked.empty()) {
+            const glm::vec4 tint(mark(e, m.tint), 1.0f);
+            for (std::size_t i = 0; i < m.baked.size(); ++i) r.drawMesh(m.baked[i], m.model->textures[i], mm, tint);
+            return;
+        }
+        // Moving model: light sampled where it stands now.
+        const glm::vec3 light =
+            sampleGridLight(scene.world.map, scene.world.lighting, t.position + glm::vec3(0, 0.5f, 0));
+        const glm::vec4 tint(mark(e, hurt(e, light) * m.tint), 1.0f);
+        for (std::size_t i = 0; i < m.model->meshes.size(); ++i) {
+            r.drawMesh(m.model->meshes[i], m.model->textures[i], mm, tint);
+        }
+    });    // Rigs (rigs.h): posed by their Animator, lit like moving models.
+    reg.each<RigVisual, Transform>([&](Entity e, RigVisual& v, Transform& t) {
+        if (!v.rig || culled(e)) return;
+        const glm::vec3 light = sampleGridLight(scene.world.map, scene.world.lighting, t.position + glm::vec3(0, 0.5f, 0));
+        drawRig(r, *v.rig, reg.get<Animator>(e), modelMatrix(t), glm::vec4(mark(e, hurt(e, light) * v.tint), 1.0f));
     });
 }
 

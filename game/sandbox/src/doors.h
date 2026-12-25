@@ -3,7 +3,7 @@
 // Shut, it blocks movement with its own collider; while it opens the collider is taken away and
 // it comes back once the door is fully shut again (and nobody stands in the doorway).
 //
-// A door can be locked behind a world flag (like Sealed: "requires" in a level) and held shut by
+// A door can be locked behind a world flag (like dangine::Sealed: "requires" in a level) and held shut by
 // code (`hold`: e.g. until the level behind it has streamed in).
 #include "game_context.h"
 

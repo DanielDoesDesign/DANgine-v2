@@ -85,13 +85,6 @@ void lightingSystem(GameContext& ctx) {
     });
 }
 
-void playerSyncSystem(GameContext& ctx) {
-    if (dangine::Transform* t = ctx.scene.registry.get<dangine::Transform>(ctx.scene.playerEntity)) {
-        t->position = ctx.scene.player->body().position;
-        t->yawDeg = glm::degrees(ctx.scene.player->camera().yaw);
-    }
-}
-
 void pickupSystem(GameContext& ctx) {
     auto& reg = ctx.scene.registry;
     Inventory* inv = reg.get<Inventory>(ctx.scene.playerEntity);
@@ -190,30 +183,6 @@ void brainSystem(GameContext& ctx, float dt) {
     });
 }
 
-void bodySystem(GameContext& ctx, float dt) {
-    const dangine::Transform* player = ctx.scene.registry.get<dangine::Transform>(ctx.scene.playerEntity);
-    ctx.scene.registry.each<dangine::Body, dangine::Transform>([&](Entity e, dangine::Body& body, dangine::Transform& t) {
-        if (ctx.scene.registry.has<dangine::Asleep>(e)) return; // far away: it holds still (sleep.h)
-        body.controller.update(ctx.scene.world.collision, body.input, dt, body.settings);
-        // Bodies are not in the static world, so keep them out of the player's space by hand.
-        if (player && !ctx.scene.player->noclip()) {
-            const glm::vec3 d = body.controller.position - player->position;
-            const float dist = glm::length(glm::vec2(d.x, d.z));
-            const float minDist = body.settings.halfWidth + ctx.scene.player->settings().halfWidth + 0.15f;
-            if (dist < minDist && std::abs(d.y) < 1.5f) {
-                const glm::vec2 dir = dist > 1e-4f ? glm::vec2(d.x, d.z) / dist : glm::vec2(1.0f, 0.0f);
-                const glm::vec3 push(dir.x * (minDist - dist), 0.0f, dir.y * (minDist - dist));
-                body.controller.position += ctx.scene.world.collision.move(body.controller.bounds(body.settings), push).moved;
-            }
-        }
-        t.position = body.controller.position;
-        if (const Squash* sq = ctx.scene.registry.get<Squash>(e)) {
-            const float stretch = std::clamp(1.0f + body.controller.velocity.y * sq->amount, 0.75f, 1.3f);
-            t.scale = {1.0f / std::sqrt(stretch), stretch, 1.0f / std::sqrt(stretch)};
-        }
-    });
-}
-
 void combatSystem(GameContext& ctx, float dt) {
     auto& reg = ctx.scene.registry;
     Health* playerHp = reg.get<Health>(ctx.scene.playerEntity);
@@ -259,99 +228,5 @@ void combatSystem(GameContext& ctx, float dt) {
             return;
         }
         reg.destroy(e);
-    });
-}
-
-void portalSystem(GameContext& ctx, float dt) {
-    const dangine::Transform* pt = ctx.scene.registry.get<dangine::Transform>(ctx.scene.playerEntity);
-    if (!pt || ctx.scene.travel || ctx.scene.player->noclip()) return;
-    const glm::vec3 feet = pt->position + glm::vec3(0.0f, 0.1f, 0.0f);
-    ctx.scene.registry.each<Sealed>([&](Entity, Sealed& s) { s.cooldown = std::max(0.0f, s.cooldown - dt); });
-    ctx.scene.registry.each<dangine::Portal>([&](Entity e, dangine::Portal& p) {
-        if (ctx.scene.travel) return;
-        const auto& b = p.trigger;
-        if (feet.x > b.min.x && feet.x < b.max.x && feet.y > b.min.y && feet.y < b.max.y && feet.z > b.min.z &&
-            feet.z < b.max.z) {
-            if (Sealed* seal = ctx.scene.registry.get<Sealed>(e); seal && !ctx.scene.flags.contains(seal->flag)) {
-                if (seal->cooldown <= 0.0f) ctx.hud->message(seal->message);
-                seal->cooldown = 4.0f;
-                return;
-            }
-            ctx.scene.travel = dangine::Travel{p.level, p.spawn, p.message};
-        }
-    });
-}
-
-glm::vec3 markTint(glm::vec3 c, bool selected, bool hovered, double time) {
-    if (selected) c = glm::mix(c, glm::vec3(1.0f, 0.8f, 0.3f), 0.5f) * 1.8f;
-    if (hovered) c = c * 1.6f + glm::vec3(0.12f + 0.06f * static_cast<float>(std::sin(time * 5.0)));
-    return (selected || hovered) ? glm::min(c, glm::vec3(2.0f)) : c;
-}
-
-void renderSystem(GameContext& ctx, dangine::Renderer& r, double time, const dangine::AreaCull* cull) {
-    { // The lights the haze glows around: the nearest few to the eye.
-        const glm::vec3 eye = ctx.scene.player->camera().position;
-        std::vector<std::pair<float, dangine::ScatterLight>> near;
-        ctx.scene.registry.each<dangine::LightSource, dangine::Transform>([&](dangine::Entity, dangine::LightSource& l, dangine::Transform& t) {
-            const glm::vec3 p = t.position + glm::vec3(0.0f, l.height, 0.0f);
-            const float d = glm::length(p - eye);
-            if (d < 40.0f) near.push_back({d, {p, l.radius * 0.45f, l.color}});
-        });
-        std::sort(near.begin(), near.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
-        std::vector<dangine::ScatterLight> lights;
-        for (const auto& [d, l] : near) {
-            if (static_cast<int>(lights.size()) == dangine::kMaxScatterLights) break;
-            lights.push_back(l);
-        }
-        r.setScatterLights(lights);
-    }
-    auto& reg = ctx.scene.registry;
-    const auto hurt = [&](Entity e, glm::vec3 c) {
-        if (const dangine::Tint* tint = reg.get<dangine::Tint>(e)) c *= tint->color;
-        const Health* h = reg.get<Health>(e);
-        return (h && h->hurtFlash > 0.0f) ? glm::vec3(1.6f, 0.4f, 0.4f) : c;
-    };
-    const auto mark = [&](Entity e, glm::vec3 c) { return markTint(c, e == ctx.scene.selectedEntity, e == ctx.scene.highlight, time); };
-    const auto culled = [&](Entity e) { // in an area the camera cannot see (area_cull.h)
-        const dangine::InArea* in = cull ? reg.get<dangine::InArea>(e) : nullptr;
-        return in && !cull->shows(in->area);
-    };
-    reg.each<dangine::SpriteVisual, dangine::Transform>([&](Entity e, dangine::SpriteVisual& s, dangine::Transform& t) {
-        if (culled(e)) return;
-        const dangine::LitTint* lit = reg.get<dangine::LitTint>(e);
-        glm::vec3 light = lit ? lit->light : glm::vec3(1.0f);
-        light = glm::max(light, glm::vec3(s.minLight));
-        const double at = time + s.phase + static_cast<double>(e) * 0.37;
-        const int frame = s.frames > 1 ? static_cast<int>(at * s.fps) % s.frames : 0;
-        const float lift = s.lift + s.bob * static_cast<float>(std::sin(at * 3.0));
-        r.drawSprite(s.texture, t.position + glm::vec3(0, lift, 0), s.size, dangine::spriteFrame(frame, s.frames),
-                     glm::vec4(mark(e, hurt(e, light)), 1.0f));
-    });
-    reg.each<dangine::ModelVisual, dangine::Transform>([&](Entity e, dangine::ModelVisual& m, dangine::Transform& t) {
-        if (!m.model || culled(e)) return;
-        dangine::Transform shown = t;
-        if (m.lift != 0.0f || m.bob != 0.0f || m.spin != 0.0f) {
-            const double at = time + static_cast<double>(e) * 0.37;
-            shown.position.y += m.lift + m.bob * static_cast<float>(std::sin(at * 3.0));
-            shown.yawDeg += static_cast<float>(std::fmod(at * m.spin, 360.0));
-        }
-        const glm::mat4 mm = modelMatrix(shown);
-        if (!m.baked.empty()) {
-            const glm::vec4 tint(mark(e, m.tint), 1.0f);
-            for (std::size_t i = 0; i < m.baked.size(); ++i) r.drawMesh(m.baked[i], m.model->textures[i], mm, tint);
-            return;
-        }
-        // Moving model: light sampled where it stands now.
-        const glm::vec3 light =
-            dangine::sampleGridLight(ctx.scene.world.map, ctx.scene.world.lighting, t.position + glm::vec3(0, 0.5f, 0));
-        const glm::vec4 tint(mark(e, hurt(e, light) * m.tint), 1.0f);
-        for (std::size_t i = 0; i < m.model->meshes.size(); ++i) {
-            r.drawMesh(m.model->meshes[i], m.model->textures[i], mm, tint);
-        }
-    });    // Rigs (rigs.h): posed by their Animator, lit like moving models.
-    reg.each<dangine::RigVisual, dangine::Transform>([&](Entity e, dangine::RigVisual& v, dangine::Transform& t) {
-        if (!v.rig || culled(e)) return;
-        const glm::vec3 light = dangine::sampleGridLight(ctx.scene.world.map, ctx.scene.world.lighting, t.position + glm::vec3(0, 0.5f, 0));
-        drawRig(r, *v.rig, reg.get<dangine::Animator>(e), modelMatrix(t), glm::vec4(mark(e, hurt(e, light) * v.tint), 1.0f));
     });
 }

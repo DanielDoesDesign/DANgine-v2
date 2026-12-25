@@ -184,6 +184,8 @@ struct Scene {
     SleepRules sleepRules;  // the game's additions to the sleep system
     LevelHooks levelHooks;  // the game's part in loading levels and streaming their entities
     Player* player = nullptr;        // placed by loadLevel (player.h); the view follows its camera
+    std::function<void(const std::string&)> say;                  // a line for the player (the game's HUD)
+    std::function<bool(const Registry&, Entity)> flashRed;        // drawn red this frame (the sandbox: just hurt)
     ChunkStreamer* chunks = nullptr; // the overworld's terrain chunks (chunk_stream.h); outdoor levels need one
     Renderer* renderer = nullptr;
     Entity playerEntity = kNoEntity;

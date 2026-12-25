@@ -3,6 +3,7 @@
 #include "biomes.h"
 #include "dungeons.h"
 #include "gallery.h"
+#include "hud.h"
 #include <dangine/levels.h>
 #include "loot.h"
 #include <dangine/player.h>
@@ -36,6 +37,14 @@ GameContext::GameContext() {
         if (!(reg.has<Brain>(e) || reg.has<dangine::Body>(e) || reg.has<Pickup>(e)) || reg.has<Boss>(e) || reg.has<dangine::Solid>(e)) return false;
         const Brain* b = reg.get<Brain>(e);
         return !b || b->state == Brain::State::Wander;
+    };
+    // The engine's systems: a line for the player goes to the HUD; anything just hurt flashes red.
+    scene.say = [this](const std::string& text) {
+        if (hud) hud->message(text);
+    };
+    scene.flashRed = [](const dangine::Registry& reg, dangine::Entity e) {
+        const Health* h = reg.get<Health>(e);
+        return h && h->hurtFlash > 0.0f;
     };
     registerLevelRules();
 }
