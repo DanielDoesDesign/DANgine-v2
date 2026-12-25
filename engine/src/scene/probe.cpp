@@ -1,4 +1,5 @@
-#include "probe.h"
+#include <dangine/probe.h>
+#include <dangine/components.h>
 
 #include <glm/gtc/matrix_transform.hpp>
 
@@ -6,8 +7,8 @@
 #include <cmath>
 #include <limits>
 
-using dangine::AABB;
-using dangine::Entity;
+namespace dangine {
+
 using nlohmann::json;
 
 namespace {
@@ -42,12 +43,12 @@ float rayBox(const glm::vec3& o, const glm::vec3& d, const AABB& b) {
 
 } // namespace
 
-bool entityBounds(GameContext& ctx, Entity e, AABB& out) {
-    const dangine::Transform* t = ctx.scene.registry.get<dangine::Transform>(e);
+bool entityBounds(Scene& scene, Entity e, AABB& out) {
+    const Transform* t = scene.registry.get<Transform>(e);
     if (!t) return false;
     bool any = false;
-    if (const dangine::Solid* s = ctx.scene.registry.get<dangine::Solid>(e)) grow(out, any, s->box.min, s->box.max);
-    if (const dangine::ModelVisual* m = ctx.scene.registry.get<dangine::ModelVisual>(e); m && m->model) {
+    if (const Solid* s = scene.registry.get<Solid>(e)) grow(out, any, s->box.min, s->box.max);
+    if (const ModelVisual* m = scene.registry.get<ModelVisual>(e); m && m->model) {
         const glm::mat4 xf = glm::scale(glm::rotate(glm::translate(glm::mat4(1.0f), t->position), glm::radians(t->yawDeg),
                                                     glm::vec3(0, 1, 0)),
                                         t->scale);
@@ -58,7 +59,7 @@ bool entityBounds(GameContext& ctx, Entity e, AABB& out) {
             grow(out, any, w, w);
         }
     }
-    if (const dangine::SpriteVisual* sp = ctx.scene.registry.get<dangine::SpriteVisual>(e)) {
+    if (const SpriteVisual* sp = scene.registry.get<SpriteVisual>(e)) {
         const glm::vec2 size = sp->size * glm::vec2(t->scale.x, t->scale.y);
         const glm::vec3 base = t->position + glm::vec3(0.0f, sp->lift, 0.0f);
         const float r = size.x * 0.5f; // a billboard turns to face you: treat it as a column
@@ -67,41 +68,41 @@ bool entityBounds(GameContext& ctx, Entity e, AABB& out) {
     return any;
 }
 
-json probeRay(GameContext& ctx, const glm::vec3& origin, const glm::vec3& dir, float maxDistance, Entity ignore) {
+json probeRay(Scene& scene, const glm::vec3& origin, const glm::vec3& dir, float maxDistance, Entity ignore) {
     // Nearest entity.
     float bestT = maxDistance;
-    Entity best = dangine::kNoEntity;
+    Entity best = kNoEntity;
     AABB bestBox;
-    ctx.scene.registry.each<dangine::Transform>([&](Entity e, dangine::Transform&) {
-        if (e == ignore || e == ctx.scene.playerEntity) return;
+    scene.registry.each<Transform>([&](Entity e, Transform&) {
+        if (e == ignore || e == scene.playerEntity) return;
         AABB box;
-        if (!entityBounds(ctx, e, box)) return;
+        if (!entityBounds(scene, e, box)) return;
         const float t = rayBox(origin, dir, box);
         if (t >= 0.0f && t < bestT) bestT = t, best = e, bestBox = box;
     });
 
     // World geometry: march in small steps (walls, floor, ceiling, terrain) up to the entity hit.
-    const dangine::GridMap& map = ctx.scene.world.map;
+    const GridMap& map = scene.world.map;
     const float step = 0.02f;
-    glm::ivec2 prevTile = dangine::gridTileAt(map, origin);
+    glm::ivec2 prevTile = gridTileAt(map, origin);
     for (float t = 0.0f; t < bestT; t += step) {
         const glm::vec3 p = origin + dir * t;
         json hit;
-        if (ctx.scene.world.terrain) {
-            if (p.y <= ctx.scene.world.terrain->heightAt(p.x, p.z)) {
+        if (scene.world.terrain) {
+            if (p.y <= scene.world.terrain->heightAt(p.x, p.z)) {
                 hit = {{"hit", "terrain"}};
-                const int b = ctx.scene.world.biomes.at({p.x, p.z});
-                if (b >= 0) hit["biome"] = ctx.scene.world.biomes.biomes[static_cast<std::size_t>(b)].name;
+                const int b = scene.world.biomes.at({p.x, p.z});
+                if (b >= 0) hit["biome"] = scene.world.biomes.biomes[static_cast<std::size_t>(b)].name;
             }
         } else {
-            const glm::ivec2 tile = dangine::gridTileAt(map, p);
+            const glm::ivec2 tile = gridTileAt(map, p);
             if (!map.isOpen(tile.x, tile.y)) {
                 const char* side = tile.x > prevTile.x ? "west" : tile.x < prevTile.x ? "east" : tile.y > prevTile.y ? "north" : "south";
-                hit = {{"hit", "wall"}, {"tile", {tile.x, tile.y}}, {"side", side}, {"texture", ctx.scene.world.surfaces.wall(prevTile)}};
+                hit = {{"hit", "wall"}, {"tile", {tile.x, tile.y}}, {"side", side}, {"texture", scene.world.surfaces.wall(prevTile)}};
             } else if (p.y <= 0.0f) {
-                hit = {{"hit", "floor"}, {"tile", {tile.x, tile.y}}, {"texture", ctx.scene.world.surfaces.floor(tile)}};
+                hit = {{"hit", "floor"}, {"tile", {tile.x, tile.y}}, {"texture", scene.world.surfaces.floor(tile)}};
             } else if (p.y >= map.wallHeight) {
-                hit = {{"hit", "ceiling"}, {"tile", {tile.x, tile.y}}, {"texture", ctx.scene.world.surfaces.ceiling(tile)}};
+                hit = {{"hit", "ceiling"}, {"tile", {tile.x, tile.y}}, {"texture", scene.world.surfaces.ceiling(tile)}};
             }
             prevTile = tile;
         }
@@ -112,10 +113,11 @@ json probeRay(GameContext& ctx, const glm::vec3& origin, const glm::vec3& dir, f
         }
     }
     if (!best) return {{"hit", "nothing"}};
-    const dangine::Name* n = ctx.scene.registry.get<dangine::Name>(best);
+    const Name* n = scene.registry.get<Name>(best);
     json hit = {{"hit", "entity"}, {"kind", n ? n->kind : "?"}, {"id", best},
                 {"distance", std::round(bestT * 100.0f) / 100.0f}, {"point", vec(origin + dir * bestT)},
                 {"bounds", {vec(bestBox.min), vec(bestBox.max)}}};
-    if (const Exhibit* x = ctx.scene.registry.get<Exhibit>(best)) hit["exhibit"] = x->label;
     return hit;
 }
+
+} // namespace dangine

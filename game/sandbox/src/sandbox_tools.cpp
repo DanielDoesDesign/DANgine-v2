@@ -2,7 +2,7 @@
 // and an ASCII top-down map that is far cheaper to read than a screenshot.
 #include "sandbox_tools.h"
 
-#include "probe.h"
+#include <dangine/probe.h>
 #include "systems.h"
 #include "rigs.h"
 #include "weapons.h"
@@ -300,7 +300,10 @@ void registerSandboxTools(dangine::Player& player, GameContext& ctx) {
             const float maxDistance = a.value("max", 60.0f);
             const auto cast = [&](float y) {
                 const glm::vec3 dir(-std::sin(y) * std::cos(pitch), std::sin(pitch), -std::cos(y) * std::cos(pitch));
-                json hit = probeRay(*c, from, dir, maxDistance);
+                json hit = dangine::probeRay(c->scene, from, dir, maxDistance);
+                if (hit.contains("id")) { // a gallery exhibit: its label too
+                    if (const Exhibit* x = c->scene.registry.get<Exhibit>(hit["id"].get<dangine::Entity>())) hit["exhibit"] = x->label;
+                }
                 hit["yaw"] = std::round(glm::degrees(y) * 10.0f) / 10.0f;
                 return hit;
             };

@@ -1,7 +1,7 @@
 #pragma once
-// Sandbox HUD: crosshair, movement status and a centre-printed message log (lines type out,
-// then fade). Drawn with the engine's 2D overlay, so it pixelates with the game.
+// Sandbox HUD: crosshair, movement status and the message log (dangine/message_log.h). Drawn with the engine's 2D overlay, so it pixelates with the game.
 #include <dangine/dangine.h>
+#include <dangine/message_log.h>
 
 #include <chrono>
 #include <deque>
@@ -48,11 +48,7 @@ public:
     void draw(dangine::Renderer& r, const dangine::Player& player, double time, float hp, bool hurt);
 
 private:
-    struct Line {
-        std::string text;
-        double time = -1.0; // when it was added; set on the next observe/draw
-    };
-    std::deque<Line> lines_;
+    dangine::MessageLog log_;
     struct Loot {
         std::string item, label;
         int count = 1;

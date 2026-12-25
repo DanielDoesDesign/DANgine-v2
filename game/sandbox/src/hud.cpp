@@ -7,10 +7,6 @@
 #include <format>
 
 namespace {
-constexpr std::size_t kMaxLines = 5;
-constexpr double kTypeRate = 60.0;  // characters per second
-constexpr double kLineLife = 7.0;   // seconds before a line fades out
-constexpr double kFadeTime = 1.5;
 constexpr float kLineHeight = 10.0f;
 constexpr double kLootLife = 4.5; // seconds a loot entry stays (then fades)
 constexpr double kLootFade = 0.8;
@@ -29,8 +25,7 @@ void shadowText(dangine::Renderer& r, float x, float y, std::string_view text, g
 } // namespace
 
 void Hud::message(std::string text) {
-    lines_.push_back({std::move(text), -1.0});
-    while (lines_.size() > kMaxLines) lines_.pop_front();
+    log_.add(std::move(text));
 }
 
 void Hud::lootPopup(std::string item, int count, std::string label) {
@@ -40,9 +35,7 @@ void Hud::lootPopup(std::string item, int count, std::string label) {
 
 void Hud::observe(const dangine::Player& p, double time) {
     now_ = time;
-    for (Line& l : lines_) {
-        if (l.time < 0.0) l.time = time;
-    }
+    log_.tick(time);
     const auto& body = p.body();
     if (!body.onGround) peakFallSpeed_ = std::max(peakFallSpeed_, -body.velocity.y);
     if (!p.noclip() && !p.flying()) {
@@ -208,18 +201,5 @@ void Hud::draw(dangine::Renderer& r, const dangine::Player& p, double time, floa
         ly += kSlot + 6;
     }
 
-    // Messages, centred above the crosshair (a centre print, as Quake): newest at the bottom, the
-    // faded ones closing up; each types out from its own left edge, then fades.
-    std::vector<const Line*> live;
-    for (const Line& l : lines_)
-        if (kLineLife - (l.time < 0.0 ? 0.0 : time - l.time) > 0.0) live.push_back(&l);
-    float y = std::floor(h * 0.40f) - kLineHeight * static_cast<float>(live.size());
-    for (const Line* l : live) {
-        const double age = l->time < 0.0 ? 0.0 : time - l->time;
-        const auto shown = std::min(l->text.size(), static_cast<std::size_t>(age * kTypeRate) + 1);
-        const float alpha = static_cast<float>(std::clamp((kLineLife - age) / kFadeTime, 0.0, 1.0));
-        const float x = std::floor((w - dangine::textWidth(l->text)) / 2);
-        shadowText(r, x, y, std::string_view(l->text).substr(0, shown), {kLogColor.r, kLogColor.g, kLogColor.b, alpha});
-        y += kLineHeight;
-    }
+    log_.draw(r, time); // centred above the crosshair
 }

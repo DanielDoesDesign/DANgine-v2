@@ -1,4 +1,4 @@
-#include "menu.h"
+#include <dangine/menu.h>
 
 #include <dangine/settings.h>
 
@@ -7,7 +7,8 @@
 #include <cmath>
 #include <optional>
 
-using dangine::Key;
+namespace dangine {
+
 
 namespace {
 
@@ -33,7 +34,7 @@ const char* glyph(char c) {
     }
 }
 
-void blockTitle(dangine::Renderer& r, const std::string& text, float cx, float y, float px, double time) {
+void blockTitle(Renderer& r, const std::string& text, float cx, float y, float px, double time) {
     const float w = static_cast<float>(text.size()) * 6.0f * px - px;
     float x = std::floor(cx - w / 2);
     for (std::size_t i = 0; i < text.size(); ++i) {
@@ -52,7 +53,7 @@ void blockTitle(dangine::Renderer& r, const std::string& text, float cx, float y
     }
 }
 
-void shadowText(dangine::Renderer& r, float x, float y, const std::string& t, const glm::vec4& c) {
+void shadowText(Renderer& r, float x, float y, const std::string& t, const glm::vec4& c) {
     r.drawText(x + 1, y + 1, t, {0, 0, 0, 0.8f});
     r.drawText(x, y, t, c);
 }
@@ -80,7 +81,8 @@ void Menu::open(Screen screen, bool inGame) {
 std::vector<std::string> Menu::mainItems() const {
     std::vector<std::string> items;
     if (inGame_) items.push_back("Continue");
-    for (const char* s : {"New game", "The gallery", "Settings", "Debug", "Quit"}) items.emplace_back(s);
+    items.insert(items.end(), items_.begin(), items_.end());
+    for (const char* s : {"Settings", "Debug", "Quit"}) items.emplace_back(s);
     return items;
 }
 
@@ -93,12 +95,12 @@ void Menu::selectMain(const std::string& item) {
 std::vector<std::pair<std::string, std::string>> Menu::rows() const {
     std::vector<std::pair<std::string, std::string>> out;
     if (screen_ == Screen::Settings && group_.empty()) {
-        for (const std::string& g : dangine::settingGroups()) out.emplace_back(g, "");
+        for (const std::string& g : settingGroups()) out.emplace_back(g, "");
     } else if (screen_ == Screen::Settings) {
         const auto list = groupSettings();
         for (std::size_t i = 0; i < list.size(); ++i) {
             const bool waiting = capturing_ && static_cast<int>(i) == selected_;
-            out.emplace_back(list[i]->label, waiting ? "press a key" : dangine::settingText(*list[i]));
+            out.emplace_back(list[i]->label, waiting ? "press a key" : settingText(*list[i]));
         }
     } else if (screen_ == Screen::Debug) {
         for (const DebugItem& d : debug_) out.emplace_back(d.label, d.value ? d.value() : "");
@@ -106,9 +108,9 @@ std::vector<std::pair<std::string, std::string>> Menu::rows() const {
     return out;
 }
 
-std::vector<const dangine::Setting*> Menu::groupSettings() const {
-    std::vector<const dangine::Setting*> out;
-    for (const dangine::Setting& s : dangine::settingsList()) {
+std::vector<const Setting*> Menu::groupSettings() const {
+    std::vector<const Setting*> out;
+    for (const Setting& s : settingsList()) {
         if (s.group == group_) out.push_back(&s);
     }
     return out;
@@ -124,7 +126,7 @@ Menu::Action Menu::back() {
         return Action::None;
     }
     if (screen_ == Screen::Settings && !group_.empty()) { // group -> list of groups
-        const auto& groups = dangine::settingGroups();
+        const auto& groups = settingGroups();
         const auto it = std::find(groups.begin(), groups.end(), group_);
         selected_ = it == groups.end() ? 0 : static_cast<int>(it - groups.begin());
         group_.clear();
@@ -152,7 +154,7 @@ Menu::Action Menu::choose(const std::string& label) {
 
 Menu::Action Menu::activate(int index, int direction) {
     if (screen_ == Screen::Settings && group_.empty()) {
-        const auto& groups = dangine::settingGroups();
+        const auto& groups = settingGroups();
         if (index >= static_cast<int>(groups.size())) return back(); // "Back"
         group_ = groups[static_cast<std::size_t>(index)];
         selected_ = 0;
@@ -161,9 +163,9 @@ Menu::Action Menu::activate(int index, int direction) {
     if (screen_ == Screen::Settings) {
         const auto list = groupSettings();
         if (index >= static_cast<int>(list.size())) return back(); // "Back"
-        const dangine::Setting& s = *list[static_cast<std::size_t>(index)];
-        if (s.kind == dangine::Setting::Kind::Key) capturing_ = direction > 0;
-        else dangine::stepSetting(s, direction);
+        const Setting& s = *list[static_cast<std::size_t>(index)];
+        if (s.kind == Setting::Kind::Key) capturing_ = direction > 0;
+        else stepSetting(s, direction);
         return Action::None;
     }
     if (screen_ == Screen::Debug) {
@@ -174,8 +176,10 @@ Menu::Action Menu::activate(int index, int direction) {
     }
     const std::string item = mainItems()[static_cast<std::size_t>(index)];
     if (item == "Continue") return Action::Resume;
-    if (item == "New game") return Action::NewGame;
-    if (item == "The gallery") return Action::Gallery;
+    if (std::find(items_.begin(), items_.end(), item) != items_.end()) {
+        chosen_ = item;
+        return Action::Choose;
+    }
     if (item == "Quit") return Action::Quit;
     if (item == "Settings" || item == "Debug") {
         screen_ = item == "Settings" ? Screen::Settings : Screen::Debug;
@@ -184,14 +188,14 @@ Menu::Action Menu::activate(int index, int direction) {
     return Action::None;
 }
 
-Menu::Action Menu::update(const dangine::Input& in) {
+Menu::Action Menu::update(const Input& in) {
     if (!isOpen()) return Action::None;
     if (capturing_) { // the next key (or a click: Mouse 1) becomes the binding; Esc (back()) cancels
         std::optional<Key> k = in.anyPressed();
         if (!k && in.pointerClicked()) k = Key::MouseLeft;
         if (k && *k != Key::Escape) {
             const auto list = groupSettings();
-            if (selected_ < static_cast<int>(list.size())) dangine::cvars().set(list[static_cast<std::size_t>(selected_)]->cvar, dangine::keyName(*k));
+            if (selected_ < static_cast<int>(list.size())) cvars().set(list[static_cast<std::size_t>(selected_)]->cvar, keyName(*k));
             capturing_ = false;
         }
         return Action::None;
@@ -220,7 +224,7 @@ Menu::Action Menu::update(const dangine::Input& in) {
     return Action::None;
 }
 
-void Menu::draw(dangine::Renderer& r, double time) {
+void Menu::draw(Renderer& r, double time) {
     if (!isOpen()) return;
     const glm::vec2 ui = r.uiSize();
     const float w = ui.x, h = ui.y;
@@ -230,16 +234,15 @@ void Menu::draw(dangine::Renderer& r, double time) {
     const float titlePx = std::max(2.0f, std::floor(h / 70.0f));
     float y = std::floor(h * 0.12f);
     if (screen_ == Screen::Main) {
-        blockTitle(r, "SANDBOX", w / 2, y, titlePx, time); // the game's name, not the engine's
+        blockTitle(r, title_, w / 2, y, titlePx, time);
         y += 7 * titlePx + 8;
-        const std::string tag = "- a dungeon crawler in Greyhollow Vale -";
-        shadowText(r, std::floor((w - dangine::textWidth(tag)) / 2), y, tag, kDim);
+        shadowText(r, std::floor((w - textWidth(tagline_)) / 2), y, tagline_, kDim);
         y += 24;
         const std::vector<std::string> items = mainItems();
         for (std::size_t i = 0; i < items.size(); ++i) {
             const bool sel = static_cast<int>(i) == selected_;
             const std::string label = sel ? "> " + items[i] + " <" : items[i];
-            const float tw = dangine::textWidth(label), x = std::floor((w - tw) / 2);
+            const float tw = textWidth(label), x = std::floor((w - tw) / 2);
             if (sel) r.drawRect(x - 8, y - 3, tw + 16, kRow - 1, {0.95f, 0.75f, 0.35f, 0.14f});
             shadowText(r, x, y, label, sel ? kGold : kText);
             boxes_.push_back({std::floor(w * 0.3f), y - 3, std::floor(w * 0.4f), kRow});
@@ -249,7 +252,7 @@ void Menu::draw(dangine::Renderer& r, double time) {
         const std::string title = screen_ == Screen::Debug ? "- DEBUG -"
                                   : group_.empty()         ? "- SETTINGS -"
                                                            : "- " + upper(group_) + " -";
-        shadowText(r, std::floor((w - dangine::textWidth(title)) / 2), y, title, kGold);
+        shadowText(r, std::floor((w - textWidth(title)) / 2), y, title, kGold);
         y += 22;
         const auto list = rows();
         const float left = std::floor(w * 0.2f), right = std::floor(w * 0.8f);
@@ -260,7 +263,7 @@ void Menu::draw(dangine::Renderer& r, double time) {
             if (sel) r.drawRect(left - 8, y - 3, right - left + 16, row - 1, {0.95f, 0.75f, 0.35f, 0.14f});
             if (i == list.size()) {
                 const std::string back = sel ? "> Back <" : "Back";
-                shadowText(r, std::floor((w - dangine::textWidth(back)) / 2), y + 4, back, sel ? kGold : kText);
+                shadowText(r, std::floor((w - textWidth(back)) / 2), y + 4, back, sel ? kGold : kText);
                 boxes_.push_back({left - 8, y + 1, right - left + 16, row});
                 break;
             }
@@ -269,7 +272,7 @@ void Menu::draw(dangine::Renderer& r, double time) {
             const std::string open = screen_ == Screen::Settings ? "< open >" : "< run >";
             const std::string v = value.empty() ? (sel ? open : "") : sel ? "< " + value + " >" : value;
             const glm::vec4 on{0.55f, 0.9f, 0.55f, 1.0f};
-            shadowText(r, right - dangine::textWidth(v), y, v, sel ? kGold : value == "ON" ? on : kText);
+            shadowText(r, right - textWidth(v), y, v, sel ? kGold : value == "ON" ? on : kText);
             boxes_.push_back({left - 8, y - 3, right - left + 16, row});
             y += row;
         }
@@ -277,5 +280,7 @@ void Menu::draw(dangine::Renderer& r, double time) {
     const std::string help = capturing_ ? "Press a key or click to bind   Esc cancel"
                              : screen_ != Screen::Main ? "Up/Down choose   Left/Right change   Esc back"
                                                          : "Up/Down choose   Enter select" ;
-    shadowText(r, std::floor((w - dangine::textWidth(help)) / 2), h - 14, help, kDim);
+    shadowText(r, std::floor((w - textWidth(help)) / 2), h - 14, help, kDim);
 }
+
+} // namespace dangine

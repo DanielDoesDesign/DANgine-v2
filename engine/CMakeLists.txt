@@ -48,6 +48,8 @@ add_library(dangine STATIC
     src/ui/control_indicator.cpp
     src/ui/speech_bubble.cpp
     src/scene/assets.cpp
+    src/scene/probe.cpp
+    src/scene/menu.cpp
     src/scene/command_doc.cpp
     src/scene/settings.cpp
     src/scene/bindings.cpp
@@ -67,6 +69,7 @@ add_library(dangine STATIC
     src/scene/biomes.cpp
     src/scene/rigs.cpp
     src/scene/core_systems.cpp
+    src/scene/message_log.cpp
 )
 add_library(DANgine::engine ALIAS dangine)
 

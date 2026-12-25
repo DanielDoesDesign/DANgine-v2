@@ -22,7 +22,7 @@
 #include "game_data.h"
 #include <dangine/command_doc.h>
 #include "commands_intro.h"
-#include "menu.h"
+#include <dangine/menu.h>
 #include <dangine/settings.h>
 #include <dangine/sleep.h>
 #include "loot.h"
@@ -281,10 +281,12 @@ public:
             std::string why;
             if (!editor_.begin(why)) log::warn("editor: {}", why);
         } else if (!scripted_) {
-            menu_.open(Menu::Screen::Main, false);
+            menu_.open(dangine::Menu::Screen::Main, false);
         }
         watch("sb_menu", [this] { return static_cast<double>(menu_.screen()); }, "0 closed, 1 main menu, 2 settings, 3 debug");
         menu_.setDebugItems(debugItems());
+        menu_.setTitle("SANDBOX", "- a dungeon crawler in Greyhollow Vale -"); // the game's name, not the engine's
+        menu_.setItems({"New game", "The gallery"});
         return true;
     }
 
@@ -298,7 +300,7 @@ public:
         } else if (editor_.active() && dangine::input().mouseCaptured()) {
             dangine::input().setMouseCaptured(false); // the cursor, for the editor panel
         } else { // the game's main menu, also in the editor exe's game (back to the studio: F4, then Enter)
-            menu_.open(Menu::Screen::Main, started_);
+            menu_.open(dangine::Menu::Screen::Main, started_);
             dangine::input().setMouseCaptured(false);
         }
         return true;
@@ -366,16 +368,16 @@ public:
             }
         }
         if (in.pressed(dangine::Key::F3)) { // straight to the debug screen (and back)
-            if (menu_.screen() == Menu::Screen::Debug) apply(menu_.back()), apply(menu_.back());
-            else menu_.open(Menu::Screen::Debug, started_), dangine::input().setMouseCaptured(false);
+            if (menu_.screen() == dangine::Menu::Screen::Debug) apply(menu_.back()), apply(menu_.back());
+            else menu_.open(dangine::Menu::Screen::Debug, started_), dangine::input().setMouseCaptured(false);
         }
         player_.setFov(fov_->asFloat());
         player_.setInvertY(invertY_->asBool());
         if (menu_.isOpen()) { // paused: only the menu runs (and the title backdrop drifts)
-            const Menu::Screen before = menu_.screen();
+            const dangine::Menu::Screen before = menu_.screen();
             apply(menu_.update(in));
-            if (before == Menu::Screen::Settings) settingsTouched_ = true;
-            if (menu_.screen() != Menu::Screen::Settings) leaveSettings();
+            if (before == dangine::Menu::Screen::Settings) settingsTouched_ = true;
+            if (menu_.screen() != dangine::Menu::Screen::Settings) leaveSettings();
             if (!started_) player_.idleTurn(dt * 0.05f);
             time_ += dt;
             return;
@@ -557,7 +559,7 @@ private:
     static std::function<void()> run(const char* command) {
         return [command] { dangine::log::info("debug: {}", dangine::console().exec(command)); };
     }
-    std::vector<Menu::DebugItem> debugItems() {
+    std::vector<dangine::Menu::DebugItem> debugItems() {
         return {
             {"Wireframe", cvarState("r_wireframe"), [] { toggle("r_wireframe"); }},
             {"God mode", cvarState("sb_god"), [] { toggle("sb_god"); }},
@@ -590,12 +592,17 @@ private:
         dangine::input().setMouseCaptured(true);
     }
 
-    void apply(Menu::Action action) {
+    void apply(dangine::Menu::Action action) {
         switch (action) {
-        case Menu::Action::None: break;
-        case Menu::Action::Resume: closeMenu(); break;
-        case Menu::Action::NewGame:
-            dangine::console().exec("level overworld");
+        case dangine::Menu::Action::None: break;
+        case dangine::Menu::Action::Resume: closeMenu(); break;
+        case dangine::Menu::Action::Choose:
+            if (menu_.chosen() == "The gallery") {
+                dangine::console().exec("level gallery");
+                closeMenu();
+                break;
+            }
+            dangine::console().exec("level overworld"); // New game
             dangine::console().exec("respawn");
             closeMenu();
             if (intro_->asBool() && !scripted_) {
@@ -603,11 +610,7 @@ private:
                 if (!playCutscene(ctx_, "intro", player_.camera(), why)) dangine::log::warn("intro: {}", why);
             }
             break;
-        case Menu::Action::Gallery:
-            dangine::console().exec("level gallery");
-            closeMenu();
-            break;
-        case Menu::Action::Quit:
+        case dangine::Menu::Action::Quit:
             leaveSettings();
             dangine::console().exec("quit");
             break;
@@ -928,9 +931,9 @@ private:
         c.addCommand("menu", "menu [open|close|settings|debug|choose <item>]: the title/pause menu",
                      [this](const Console::Args& a, std::string& out) {
                          const std::string what = a.size() > 1 ? a[1] : "open";
-                         if (what == "open") menu_.open(Menu::Screen::Main, started_);
-                         else if (what == "debug") menu_.open(Menu::Screen::Debug, started_);
-                         else if (what == "settings") menu_.open(Menu::Screen::Settings, started_);
+                         if (what == "open") menu_.open(dangine::Menu::Screen::Main, started_);
+                         else if (what == "debug") menu_.open(dangine::Menu::Screen::Debug, started_);
+                         else if (what == "settings") menu_.open(dangine::Menu::Screen::Settings, started_);
                          else if (what == "close") closeMenu();
                          else if (what == "choose" && a.size() > 2) {
                              std::string item;
@@ -1058,7 +1061,7 @@ private:
     dangine::CVar* infiniteAmmo_ = nullptr;
     dangine::CVar* freezeAI_ = nullptr;
     dangine::CVar* invertY_ = nullptr;
-    Menu menu_;
+    dangine::Menu menu_;
     dangine::CVar* intro_ = nullptr;
     bool started_ = false;         // a game is under way (the menu offers Continue)
     bool scripted_ = false;        // a test script runs the show: no title menu, no settings file

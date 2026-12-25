@@ -31,8 +31,6 @@ add_library(sandbox_game STATIC
     src/editor_ortho.cpp
     src/editor_areas.cpp
     src/dungeon_gates.cpp
-    src/menu.cpp
-    src/probe.cpp
     src/hud.cpp
     src/level_files.cpp
     src/main.cpp
