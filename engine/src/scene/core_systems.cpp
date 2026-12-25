@@ -2,6 +2,7 @@
 
 #include <dangine/components.h>
 #include <dangine/area_cull.h>
+#include <dangine/frustum.h>
 #include <dangine/grid_map.h>
 #include <dangine/player.h>
 #include <dangine/rigs.h>
@@ -174,6 +175,40 @@ void renderSystem(Scene& scene, Renderer& r, double time, const AreaCull* cull) 
         const glm::vec3 light = sampleGridLight(scene.world.map, scene.world.lighting, t.position + glm::vec3(0, 0.5f, 0));
         drawRig(r, *v.rig, reg.get<Animator>(e), modelMatrix(t), glm::vec4(mark(e, hurt(e, light) * v.tint), 1.0f));
     });
+}
+
+LevelDrawStats drawLevel(Scene& scene, Renderer& r, const Camera& camera, double time, AreaCull& cull, bool frustumCull, bool haze, bool editing) {
+    const LevelView& view = scene.world.view;
+    r.setCamera(camera);
+    if (view.sky) {
+        SkySettings sky = *view.sky;
+        sky.time = static_cast<float>(time);
+        r.drawSky(sky);
+    }
+    FogSettings fog = view.fog;
+    if (!haze) fog.density = fog.scatter = 0.0f;
+    r.setFog(fog);
+    // Level meshes outside the view are skipped (the renderer draws whatever it is given).
+    const float aspect = static_cast<float>(r.targetWidth()) / static_cast<float>(std::max(r.targetHeight(), 1));
+    const Frustum frustum = cameraFrustum(camera, aspect);
+    LevelDrawStats stats;
+    cull = cullForCamera(scene, camera, aspect, !editing); // dungeon areas out of sight (area_cull.h)
+    for (const LevelView::Static& s : view.statics) {
+        if (!cull.shows(s.area)) {
+            ++cull.staticsHidden;
+            continue;
+        }
+        if (frustumCull && s.bounds && !frustum.intersects(*s.bounds)) {
+            ++stats.culled;
+            continue;
+        }
+        ++stats.drawn;
+        const bool sel = s.blockIndex >= 0 && s.blockIndex == scene.selectedBlock, hov = s.blockIndex >= 0 && s.blockIndex == scene.highlightBlock;
+        if (sel || hov) r.drawMesh(s.mesh, s.texture, glm::mat4(1.0f), glm::vec4(markTint(glm::vec3(1.0f), sel, hov, time), 1.0f));
+        else r.drawMesh(s.mesh, s.texture, glm::mat4(1.0f));
+    }
+    renderSystem(scene, r, time, &cull);
+    return stats;
 }
 
 } // namespace dangine

@@ -10,6 +10,7 @@
 #include <dangine/chunk_render.h>
 #include <dangine/chunk_stream.h>
 #include <dangine/core_systems.h>
+#include <dangine/devtools.h>
 #include <dangine/rigs.h>
 #include <dangine/terrain_shape.h>
 
@@ -503,6 +504,23 @@ void sculptTerrain(Scene& scene, glm::vec2 centre, float radius, float height) {
         const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
         log::info("sculpt: terrain updated in {:.1f} ms ({}x{} vertices)", ms, ground.cols, ground.rows);
     }
+}
+
+void registerLevelWatches(const Scene& scene) {
+    const Scene* s = &scene;
+    watch("ld_ms_total", [s] { return s->loadStats.totalMs; }, "last level load: milliseconds in all");
+    for (const char* phase : kLoadPhases) {
+        watch(std::string("ld_ms_") + phase, [s, phase] { return s->loadStats.ms(phase); }, std::string("last level load: milliseconds in phase ") + phase);
+    }
+    watch("ld_ms_assets", [s] { return s->loadStats.assetMs; }, "last level load: milliseconds reading models/textures from disk (inside the phases)");
+    watch("ld_asset_loads", [s] { return static_cast<double>(s->loadStats.assetLoads); }, "last level load: models/textures read from disk");
+    watch("ld_entities", [s] { return static_cast<double>(s->loadStats.entities); }, "last level load: entities");
+    watch("ld_colliders", [s] { return static_cast<double>(s->loadStats.colliders); }, "last level load: collision boxes");
+    watch("ld_statics", [s] { return static_cast<double>(s->loadStats.statics); }, "last level load: level meshes (statics)");
+    watch("map_w", [s] { return static_cast<double>(s->world.map.width()); }, "loaded grid: width in tiles");
+    watch("map_h", [s] { return static_cast<double>(s->world.map.height()); }, "loaded grid: height in tiles");
+    watch("map_origin_c", [s] { return static_cast<double>(s->world.map.origin.x); }, "loaded grid: world column of its first tile");
+    watch("map_origin_r", [s] { return static_cast<double>(s->world.map.origin.y); }, "loaded grid: world row of its first tile");
 }
 
 } // namespace dangine

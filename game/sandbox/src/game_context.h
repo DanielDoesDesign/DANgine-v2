@@ -26,10 +26,6 @@ struct SandboxAssets {
     bool load(dangine::Renderer& r, dangine::AssetCache& cache);
 };
 
-// Phase names loadLevel marks (watches ld_ms_<phase>); a phase a level does not reach stays 0.
-inline constexpr const char* kLoadPhases[] = {"read", "parse", "clear", "generate", "geometry", "terrain", "entities", "scatter",
-                                              "walkgrid", "lighting", "meshes", "upload", "edges", "blocks", "player"};
-
 namespace dangine { struct QuestBook; }
 namespace dangine { struct ConversationBook; }
 

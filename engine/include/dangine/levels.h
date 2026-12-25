@@ -33,4 +33,12 @@ Entity spawnMapEntity(Scene& scene, std::size_t index, const nlohmann::json& ent
 // The same as reloading the level with the stroke appended to "sculpt", in a few milliseconds.
 void sculptTerrain(Scene& scene, glm::vec2 centre, float radius, float height);
 
+// Phase names loadLevel marks (watches ld_ms_<phase>); a phase a level does not reach stays 0.
+inline constexpr const char* kLoadPhases[] = {"read", "parse", "clear", "generate", "geometry", "terrain", "entities", "scatter",
+                                              "walkgrid", "lighting", "meshes", "upload", "edges", "blocks", "player"};
+
+// Watches on the last level load (ld_ms_total, ld_ms_<phase>, ld_ms_assets, ld_asset_loads, ld_entities,
+// ld_colliders, ld_statics) and the loaded grid (map_w, map_h, map_origin_c, map_origin_r).
+void registerLevelWatches(const Scene& scene);
+
 } // namespace dangine

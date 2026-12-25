@@ -88,6 +88,7 @@ public:
     explicit Editor(Scene& scene, EditorHooks hooks = {}) : scene_(scene), hooks_(std::move(hooks)) {}
 
     bool active() const { return active_; }
+    Scene& scene() { return scene_; } // the scene it edits
     // Starts editing the current level (false, with a reason in `why`, if it cannot be edited).
     bool begin(std::string& why);
     void end();

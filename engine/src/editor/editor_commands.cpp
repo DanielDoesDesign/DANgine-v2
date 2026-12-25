@@ -1,0 +1,115 @@
+#include <dangine/editor/editor_commands.h>
+
+#include <dangine/dangine.h>
+#include <dangine/player.h>
+
+#include <format>
+
+namespace dangine {
+
+void registerEditorCommands(Editor& editor) {
+    Editor* ed = &editor;
+    watch("ed_paint_ms", [ed] { return static_cast<double>(ed->paintMs()); }, "ms the editor spent drawing its Blend2D views last frame");
+    watch("ed_paints", [ed] { return static_cast<double>(ed->paints()); }, "Blend2D views redrawn last frame");
+    watch("ed_active", [ed] { return ed->active() ? 1.0 : 0.0; }, "1 while the level editor is on");
+    watch("ed_selected", [ed] { return static_cast<double>(ed->selected()); }, "editor: selected entity index (-1 none)");
+    watch("ed_entities", [ed] { return static_cast<double>(ed->entityCount()); }, "editor: entities in the level document");
+    watch("ed_blocks", [ed] { return static_cast<double>(ed->blockCount()); }, "editor: blockout shapes in the document");
+    watch("ed_gizmo_hover", [ed] { return static_cast<double>(ed->gizmoHover()); }, "editor: gizmo handle aimed at (-1 none, 0-2 axes, 3 ring, 4-6 move planes: 5 the floor)");
+    watch("ed_gizmo_drag", [ed] { return static_cast<double>(ed->gizmoDragged()); }, "editor: gizmo handle being dragged (-1 none)");
+    watch("ed_sel_x", [ed] { return static_cast<double>(ed->selectionPos().x); }, "editor: selected entry's position x");
+    watch("ed_sel_y", [ed] { return static_cast<double>(ed->selectionPos().y); }, "editor: selected block's base y");
+    watch("ed_sel_z", [ed] { return static_cast<double>(ed->selectionPos().z); }, "editor: selected entry's position z");
+    watch("ed_sel_yaw", [ed] { return static_cast<double>(ed->selectionPos().w); }, "editor: selected entry's yaw (degrees)");
+    watch("ed_sel_pitch", [ed] { const auto* it = ed->selectedEntry(); return it ? static_cast<double>(it->value("pitch", 0.0f)) : 0.0; }, "editor: selected entity / block pitch (degrees; the full gizmo)");
+    watch("ed_sel_roll", [ed] { const auto* it = ed->selectedEntry(); return it ? static_cast<double>(it->value("roll", 0.0f)) : 0.0; }, "editor: selected entity / block roll (degrees; the full gizmo)");
+    watch("ed_gizmo_full", [ed] { return ed->gizmoFull() ? 1.0 : 0.0; }, "editor: the full gizmo (its key held: up / down, pitch and roll)");
+    watch("ed_paused", [ed] { return ed->active() && ed->paused() ? 1.0 : 0.0; }, "editor: the studio's 3D view is not focused, so the world is paused (and the engine idles)");
+    watch("ed_aim3d", [ed] { return ed->aiming3D() ? 1.0 : 0.0; }, "editor studio: the 3D view holds the mouse");
+    watch("ed_looking", [ed] { return ed->looking() ? 1.0 : 0.0; }, "editor: right click held, the mouse looks and WASD fly");
+    watch("ed_focus3d", [ed] { return ed->viewFocused() ? 1.0 : 0.0; }, "editor studio: the 3D view has the keys (clicked; Enter: full window)");
+    watch("ed_studio", [ed] { return ed->active() && ed->studio() ? 1.0 : 0.0; }, "editor: the studio (menu bar, four views) is up");
+    watch("ed_controls", [ed] { return ed->controlsOpen() ? 1.0 : 0.0; }, "editor: the Editor controls window is open");
+    watch("ed_key_capture", [ed] { return static_cast<double>(ed->keyCapture()); }, "editor controls: binding waiting for a key (-1 none)");
+    watch("ed_right_hold", [] { return Editor::rightClickHolds() ? 1.0 : 0.0; }, "editor in game: right click is held to look (else it toggles the cursor)");
+    watch("ed_flying", [ed] { return ed->flying() ? 1.0 : 0.0; }, "editor in game: out of body (flying)");
+    watch("ed_sel_scale", [ed] { return static_cast<double>(ed->selectionScale()); }, "editor: selected entity's scale");
+    watch("ed_storey", [ed] { return static_cast<double>(ed->storey()); }, "editor: the storey Wall, Floor and the shape tools work on");
+    watch("ed_storeys", [ed] { return static_cast<double>(ed->storeyCount()); }, "editor: storeys in the level");
+    watch("ed_help", [ed] { return ed->helpOpen() ? 1.0 : 0.0; }, "editor: the F1 help window is open");
+    watch("ed_dirty",[ed] { return ed->dirty() ? 1.0 : 0.0; }, "editor: unsaved edits");
+    watch("ed_ground", [ed] {
+        const glm::vec3 p = ed->scene().player->body().position;
+        return ed->scene().world.terrain ? static_cast<double>(ed->scene().world.terrain->heightAt(p.x, p.z)) : 0.0;
+    }, "terrain height under the player (m; 0 underground)");
+    console().addCommand("edit",
+                 "edit [on|off|tool <name>|select <i>|nudge <dx> <dz>|rotate <deg>|delete|dup|place <prefab> <x> <z> [yaw]|"
+                 "paint wall|floor <col> <row>|sculpt <x> <z> <h>|block <x> <y> <z> [yaw]|selblock <i>|raise <dy>|grow <n> [n|s|e|w]|storey [n|add [height]]|bounds|undo|redo|save [name]|aim]: "
+                 "the level editor",
+                 [ed](const Console::Args& a, std::string& out) {
+                     const std::string what = a.size() > 1 ? a[1] : "on";
+                     const auto f = [&](std::size_t i) { return a.size() > i ? std::stof(a[i]) : 0.0f; };
+                     std::string why;
+                     if (what == "on") {
+                         if (!ed->active() && !ed->begin(why)) out += "cannot edit: " + why + "\n";
+                     } else if (what == "off") {
+                         if (ed->active()) ed->end();
+                     } else if (!ed->active()) {
+                         out += "not editing (edit on)\n";
+                         return;
+                     } else if (what == "tool" && a.size() > 2) {
+                         if (!ed->setTool(a[2], &why)) out += why + "\n";
+                     } else if (what == "select") ed->select(static_cast<int>(f(2)));
+                     else if (what == "selblock") ed->selectBlock(static_cast<int>(f(2)));
+                     else if (what == "block" && a.size() > 4) ed->placeBlock({f(2), f(3), f(4)}, f(5));
+                     else if (what == "raise") ed->raise(f(2));
+                     else if (what == "nudge") ed->nudge({f(2), f(3)});
+                     else if (what == "rotate") ed->rotate(f(2));
+                     else if (what == "delete") ed->remove();
+                     else if (what == "dup") ed->duplicate();
+                     else if (what == "place" && a.size() > 4) ed->place(a[2], {f(3), f(4)}, f(5));
+                     else if (what == "paint" && a.size() > 4) ed->paint({static_cast<int>(f(3)), static_cast<int>(f(4))}, a[2] == "wall");
+                     else if (what == "sculpt") ed->sculpt({f(2), f(3)}, f(4));
+                     else if (what == "height" && a.size() > 4) ed->shapeCommand("height", {static_cast<int>(f(2)), static_cast<int>(f(3))}, f(4), a.size() > 5 && a[5] == "ceiling");
+                     else if (what == "slope" && a.size() > 5) {
+                         ed->shapeCommand("slope", {static_cast<int>(f(2)), static_cast<int>(f(3))}, a.size() > 6 ? f(6) : -0.5f);
+                         ed->shapeCommand("slope", {static_cast<int>(f(4)), static_cast<int>(f(5))}, a.size() > 6 ? f(6) : -0.5f);
+                     } else if (what == "chamfer" && a.size() > 4) ed->shapeCommand("chamfer:" + a[4], {static_cast<int>(f(2)), static_cast<int>(f(3))}, 0.0f);
+                     else if (what == "storey") { // edit storey [n | add [height]]
+                         if (a.size() > 2 && a[2] == "add") ed->addStorey(f(3));
+                         else if (a.size() > 2) ed->setStorey(static_cast<int>(f(2)));
+                         out += ed->status() + "\n";
+                     }
+                     else if (what == "grow") ed->grow(static_cast<int>(f(2)), a.size() > 3 ? a[3][0] : 0);
+                     else if (what == "start") { // edit start [x z [yaw]]: the player start (no args: below the camera)
+                         const Camera& cam = ed->scene().player->camera();
+                         glm::vec3 at = cam.position;
+                         if (a.size() > 3) at = {f(2), 0.0f, f(3)};
+                         else if (const auto down = ed->castRay(cam.position, {0.0f, -1.0f, 0.0f}, 200.0f)) at = down->point;
+                         const float yaw = a.size() > 4 ? f(4) : glm::degrees(cam.yaw);
+                         if (!ed->setPlayerStart(at, yaw)) out += ed->status() + "\n";
+                         if (const auto s = ed->playerStart())
+                             out += std::format("start {:.2f} {:.2f} {:.2f} yaw {:.0f}\n", s->position.x, s->position.y, s->position.z, s->yawDeg);
+                     }
+                     else if (what == "undo") ed->undo();
+                     else if (what == "redo") ed->redo();
+                     else if (what == "save") {
+                         std::string msg;
+                         ed->save(a.size() > 2 ? a[2] : "", msg);
+                         out += msg + "\n";
+                     } else if (what == "aim") {
+                         const Camera& cam = ed->scene().player->camera();
+                         const auto hit = ed->castRay(cam.position, cam.forward());
+                         out += std::format("entity {} block {}\n", ed->pickEntity(cam.position, cam.forward()),
+                                           ed->pickBlock(cam.position, cam.forward()));
+                         if (hit) out += std::format("hit {:.2f} {:.2f} {:.2f} tile {} {} wall {}\n", hit->point.x, hit->point.y,
+                                                     hit->point.z, hit->tile.x, hit->tile.y, hit->wall ? 1 : 0);
+                     }
+                     ed->flush(); // tests see the rebuilt level at once
+                     if (what == "bounds" || what == "grow" || what == "paint") out += ed->bounds() + "\n";
+                     out += std::format("editing {} selected {} entities {} dirty {}\n", ed->active() ? 1 : 0,
+                                        ed->selected(), ed->entityCount(), ed->dirty() ? 1 : 0);
+                 });
+}
+
+} // namespace dangine

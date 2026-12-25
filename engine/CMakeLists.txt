@@ -101,6 +101,7 @@ endif()
 find_package(blend2d CONFIG REQUIRED) # the ortho views: vector drawing
 add_library(dangine_editor STATIC
     # sources
+    src/editor/editor_commands.cpp
     src/editor/editor_areas.cpp
     src/editor/editor_ortho.cpp
     src/editor/editor_vertical.cpp

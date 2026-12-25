@@ -21,6 +21,7 @@
 #include "doors.h"
 #include "dungeon_gates.h"
 #include <dangine/editor/editor.h>
+#include <dangine/editor/editor_commands.h>
 #include "game_editor.h"
 #include "gallery.h"
 #include "game_data.h"
@@ -192,70 +193,24 @@ public:
             for (const auto& st : ctx_.scene.world.view.statics) seen.insert(st.texture);
             return static_cast<double>(seen.size());
         }, "distinct textures on the level's floor, walls and ceiling");
-        watch("ed_paint_ms", [this] { return static_cast<double>(editor_.paintMs()); }, "ms the editor spent drawing its Blend2D views last frame");
-        watch("ed_paints", [this] { return static_cast<double>(editor_.paints()); }, "Blend2D views redrawn last frame");
-        watch("ed_active", [this] { return editor_.active() ? 1.0 : 0.0; }, "1 while the level editor is on");
-        watch("ed_selected", [this] { return static_cast<double>(editor_.selected()); }, "editor: selected entity index (-1 none)");
-        watch("ed_entities", [this] { return static_cast<double>(editor_.entityCount()); }, "editor: entities in the level document");
-        watch("ed_blocks", [this] { return static_cast<double>(editor_.blockCount()); }, "editor: blockout shapes in the document");
-        watch("map_w", [this] { return static_cast<double>(ctx_.scene.world.map.width()); }, "loaded grid: width in tiles");
-        watch("map_h", [this] { return static_cast<double>(ctx_.scene.world.map.height()); }, "loaded grid: height in tiles");
-        watch("map_origin_c", [this] { return static_cast<double>(ctx_.scene.world.map.origin.x); }, "loaded grid: world column of its first tile");
-        watch("map_origin_r", [this] { return static_cast<double>(ctx_.scene.world.map.origin.y); }, "loaded grid: world row of its first tile");
-        watch("ed_gizmo_hover", [this] { return static_cast<double>(editor_.gizmoHover()); }, "editor: gizmo handle aimed at (-1 none, 0-2 axes, 3 ring, 4-6 move planes: 5 the floor)");
-        watch("ed_gizmo_drag", [this] { return static_cast<double>(editor_.gizmoDragged()); }, "editor: gizmo handle being dragged (-1 none)");
-        watch("ed_sel_x", [this] { return static_cast<double>(editor_.selectionPos().x); }, "editor: selected entry's position x");
-        watch("ed_sel_y", [this] { return static_cast<double>(editor_.selectionPos().y); }, "editor: selected block's base y");
-        watch("ed_sel_z", [this] { return static_cast<double>(editor_.selectionPos().z); }, "editor: selected entry's position z");
-        watch("ed_sel_yaw", [this] { return static_cast<double>(editor_.selectionPos().w); }, "editor: selected entry's yaw (degrees)");
-        watch("ed_sel_pitch", [this] { const auto* it = editor_.selectedEntry(); return it ? static_cast<double>(it->value("pitch", 0.0f)) : 0.0; }, "editor: selected entity / block pitch (degrees; the full gizmo)");
-        watch("ed_sel_roll", [this] { const auto* it = editor_.selectedEntry(); return it ? static_cast<double>(it->value("roll", 0.0f)) : 0.0; }, "editor: selected entity / block roll (degrees; the full gizmo)");
-        watch("ed_gizmo_full", [this] { return editor_.gizmoFull() ? 1.0 : 0.0; }, "editor: the full gizmo (its key held: up / down, pitch and roll)");
-        watch("ed_paused", [this] { return editor_.active() && editor_.paused() ? 1.0 : 0.0; }, "editor: the studio's 3D view is not focused, so the world is paused (and the engine idles)");
-        watch("ed_aim3d", [this] { return editor_.aiming3D() ? 1.0 : 0.0; }, "editor studio: the 3D view holds the mouse");
-        watch("ed_looking", [this] { return editor_.looking() ? 1.0 : 0.0; }, "editor: right click held, the mouse looks and WASD fly");
-        watch("ed_focus3d", [this] { return editor_.viewFocused() ? 1.0 : 0.0; }, "editor studio: the 3D view has the keys (clicked; Enter: full window)");
-        watch("ed_studio", [this] { return editor_.active() && editor_.studio() ? 1.0 : 0.0; }, "editor: the studio (menu bar, four views) is up");
         watch("ed_full_window", [this] { return launcher_ && playing_ && editor_.active() ? 1.0 : 0.0; }, "editor exe: the full-window edit mode (Enter from the studio)");
         watch("ed_playing", [this] { return launcher_ && playing_ && !editor_.active() ? 1.0 : 0.0; }, "editor exe: the game itself is running (F4 / Play)");
-        watch("ed_controls", [this] { return editor_.controlsOpen() ? 1.0 : 0.0; }, "editor: the Editor controls window is open");
-        watch("ed_key_capture", [this] { return static_cast<double>(editor_.keyCapture()); }, "editor controls: binding waiting for a key (-1 none)");
-        watch("ed_right_hold", [] { return dangine::Editor::rightClickHolds() ? 1.0 : 0.0; }, "editor in game: right click is held to look (else it toggles the cursor)");
-        watch("ed_flying", [this] { return editor_.flying() ? 1.0 : 0.0; }, "editor in game: out of body (flying)");
-        watch("ed_sel_scale", [this] { return static_cast<double>(editor_.selectionScale()); }, "editor: selected entity's scale");
         watch("sb_playing", [this] { return playing_ ? 1.0 : 0.0; }, "editor exe: Play is running");
         watch("in_captured", [] { return dangine::input().mouseCaptured() ? 1.0 : 0.0; }, "the mouse is captured (look)");
-        watch("ed_storey", [this] { return static_cast<double>(editor_.storey()); }, "editor: the storey Wall, Floor and the shape tools work on");
-        watch("ed_storeys", [this] { return static_cast<double>(editor_.storeyCount()); }, "editor: storeys in the level");
-        watch("ed_help", [this] { return editor_.helpOpen() ? 1.0 : 0.0; }, "editor: the F1 help window is open");
-        watch("ed_dirty",[this] { return editor_.dirty() ? 1.0 : 0.0; }, "editor: unsaved edits");
         watch("sb_outdoors", [this] { return ctx_.scene.world.terrain ? 1.0 : 0.0; }, "1 in the overworld, 0 underground");
-        watch("ed_ground", [this] {
-            const glm::vec3 p = ctx_.scene.player->body().position;
-            return ctx_.scene.world.terrain ? static_cast<double>(ctx_.scene.world.terrain->heightAt(p.x, p.z)) : 0.0;
-        }, "terrain height under the player (m; 0 underground)");
         registerCommands();
         registerGameDataCommands();
         dangine::registerAreaCull(cull_);
         watch("sb_weapons", [this] { const Armory* a = ctx_.scene.registry.get<Armory>(ctx_.scene.playerEntity); return a ? static_cast<double>(a->owned.size()) : 0.0; }, "weapons carried, fists included (at most 1 + Armory::kSlots)");
         watch("sb_blow_pending", [this] { const Armory* a = ctx_.scene.registry.get<Armory>(ctx_.scene.playerEntity); return a && a->hitAt >= 0.0f ? 1.0 : 0.0; }, "1 while an attack clip is before its hit / release moment");
         watch("sb_charge", [this] { return static_cast<double>(playerCharge(ctx_)); }, "the attack being charged, 0..1 (-1 not charging)");
-        // The last level load (dangine::LoadStats): total, phases, what it built.
-        watch("ld_ms_total", [this] { return ctx_.scene.loadStats.totalMs; }, "last level load: milliseconds in all");
-        for (const char* phase : kLoadPhases) {
-            watch(std::string("ld_ms_") + phase, [this, phase] { return ctx_.scene.loadStats.ms(phase); },
-                  std::string("last level load: milliseconds in phase ") + phase);
-        }
-        watch("ld_ms_assets", [this] { return ctx_.scene.loadStats.assetMs; }, "last level load: milliseconds reading models/textures from disk (inside the phases)");
-        watch("ld_asset_loads", [this] { return static_cast<double>(ctx_.scene.loadStats.assetLoads); }, "last level load: models/textures read from disk");
-        watch("ld_entities", [this] { return static_cast<double>(ctx_.scene.loadStats.entities); }, "last level load: entities");
-        watch("ld_colliders", [this] { return static_cast<double>(ctx_.scene.loadStats.colliders); }, "last level load: collision boxes");
-        watch("ld_statics", [this] { return static_cast<double>(ctx_.scene.loadStats.statics); }, "last level load: level meshes (statics)");
+        dangine::registerLevelWatches(ctx_.scene); // ld_* (the last load), map_* (the grid)
         watch("sb_shells", [this] { const int* n = ammoCount(ctx_, "shells"); return n ? static_cast<double>(*n) : 0.0; }, "shotgun shells carried");
         watch("sb_spikes", [this] { const int* n = ammoCount(ctx_, "spikes"); return n ? static_cast<double>(*n) : 0.0; }, "spikes carried (the spike gun)");
         watch("sb_rockets", [this] { const int* n = ammoCount(ctx_, "rockets"); return n ? static_cast<double>(*n) : 0.0; }, "rockets / grenades carried");
         watch("sb_weapon_damage", [this] { return static_cast<double>(equippedWeapon(ctx_).damage); }, "equipped weapon: damage per hit (weapons.csv)");
         dangine::registerEditorTools(editor_); // ed_tools, ed_tool_<id>, ed_action_<id>
+        dangine::registerEditorCommands(editor_); // edit, the ed_* watches
         registerRigCommands(ctx_);
         dangine::registerChunkEntityCommands(ctx_.scene); // chunk_load / chunk_unload / chunk_reload, ce_* watches
         editor_.setThumbnails(&thumbs_);
@@ -521,37 +476,10 @@ private:
     static constexpr const char* kSettingsFile = "settings.json";
 
     void drawWorld(dangine::Renderer& r, const dangine::Camera& camera) {
-        const dangine::LevelView& view = ctx_.scene.world.view;
-        r.setCamera(camera);
-        if (view.sky) {
-            dangine::SkySettings sky = *view.sky;
-            sky.time = static_cast<float>(time_);
-            r.drawSky(sky);
-        }
-        dangine::FogSettings fog = view.fog;
-        if (!haze_->asBool()) fog.density = fog.scatter = 0.0f;
-        r.setFog(fog);
-        // Level meshes outside the view are skipped (the renderer draws whatever it is given).
-        const float aspect = static_cast<float>(r.targetWidth()) / static_cast<float>(std::max(r.targetHeight(), 1));
-        const dangine::Frustum frustum = dangine::cameraFrustum(camera, aspect);
-        const bool cull = cullStatics_->asBool();
-        staticsDrawn_ = staticsCulled_ = 0;
-        cull_ = dangine::cullForCamera(ctx_.scene, camera, aspect, !editor_.active()); // dungeon areas out of sight (area_cull.h)
-        for (const dangine::LevelView::Static& s : view.statics) {
-            if (!cull_.shows(s.area)) {
-                ++cull_.staticsHidden;
-                continue;
-            }
-            if (cull && s.bounds && !frustum.intersects(*s.bounds)) {
-                ++staticsCulled_;
-                continue;
-            }
-            ++staticsDrawn_;
-            const bool sel = s.blockIndex >= 0 && s.blockIndex == ctx_.scene.selectedBlock, hov = s.blockIndex >= 0 && s.blockIndex == ctx_.scene.highlightBlock;
-            if (sel || hov) r.drawMesh(s.mesh, s.texture, glm::mat4(1.0f), glm::vec4(dangine::markTint(glm::vec3(1.0f), sel, hov, time_), 1.0f));
-            else r.drawMesh(s.mesh, s.texture, glm::mat4(1.0f));
-        }
-        dangine::renderSystem(ctx_.scene, r, time_, &cull_);
+        const dangine::LevelDrawStats stats =
+            dangine::drawLevel(ctx_.scene, r, camera, time_, cull_, cullStatics_->asBool(), haze_->asBool(), editor_.active());
+        staticsDrawn_ = stats.drawn;
+        staticsCulled_ = stats.culled;
     }
 
     static std::string onOff(bool on) { return on ? "ON" : "OFF"; }
@@ -860,74 +788,6 @@ private:
                      [this](const Console::Args& a, std::string& out) {
                          if (a.size() > 1) ctx_.scene.flags.insert(a[1]);
                          for (const std::string& f : ctx_.scene.flags) out += f + "\n";
-                     });
-        c.addCommand("edit",
-                     "edit [on|off|tool <name>|select <i>|nudge <dx> <dz>|rotate <deg>|delete|dup|place <prefab> <x> <z> [yaw]|"
-                     "paint wall|floor <col> <row>|sculpt <x> <z> <h>|block <x> <y> <z> [yaw]|selblock <i>|raise <dy>|grow <n> [n|s|e|w]|storey [n|add [height]]|bounds|undo|redo|save [name]|aim]: "
-                     "the level editor",
-                     [this](const Console::Args& a, std::string& out) {
-                         const std::string what = a.size() > 1 ? a[1] : "on";
-                         const auto f = [&](std::size_t i) { return a.size() > i ? std::stof(a[i]) : 0.0f; };
-                         std::string why;
-                         if (what == "on") {
-                             if (!editor_.active() && !editor_.begin(why)) out += "cannot edit: " + why + "\n";
-                         } else if (what == "off") {
-                             if (editor_.active()) editor_.end();
-                         } else if (!editor_.active()) {
-                             out += "not editing (edit on)\n";
-                             return;
-                         } else if (what == "tool" && a.size() > 2) {
-                             if (!editor_.setTool(a[2], &why)) out += why + "\n";
-                         } else if (what == "select") editor_.select(static_cast<int>(f(2)));
-                         else if (what == "selblock") editor_.selectBlock(static_cast<int>(f(2)));
-                         else if (what == "block" && a.size() > 4) editor_.placeBlock({f(2), f(3), f(4)}, f(5));
-                         else if (what == "raise") editor_.raise(f(2));
-                         else if (what == "nudge") editor_.nudge({f(2), f(3)});
-                         else if (what == "rotate") editor_.rotate(f(2));
-                         else if (what == "delete") editor_.remove();
-                         else if (what == "dup") editor_.duplicate();
-                         else if (what == "place" && a.size() > 4) editor_.place(a[2], {f(3), f(4)}, f(5));
-                         else if (what == "paint" && a.size() > 4) editor_.paint({static_cast<int>(f(3)), static_cast<int>(f(4))}, a[2] == "wall");
-                         else if (what == "sculpt") editor_.sculpt({f(2), f(3)}, f(4));
-                         else if (what == "height" && a.size() > 4) editor_.shapeCommand("height", {static_cast<int>(f(2)), static_cast<int>(f(3))}, f(4), a.size() > 5 && a[5] == "ceiling");
-                         else if (what == "slope" && a.size() > 5) {
-                             editor_.shapeCommand("slope", {static_cast<int>(f(2)), static_cast<int>(f(3))}, a.size() > 6 ? f(6) : -0.5f);
-                             editor_.shapeCommand("slope", {static_cast<int>(f(4)), static_cast<int>(f(5))}, a.size() > 6 ? f(6) : -0.5f);
-                         } else if (what == "chamfer" && a.size() > 4) editor_.shapeCommand("chamfer:" + a[4], {static_cast<int>(f(2)), static_cast<int>(f(3))}, 0.0f);
-                         else if (what == "storey") { // edit storey [n | add [height]]
-                             if (a.size() > 2 && a[2] == "add") editor_.addStorey(f(3));
-                             else if (a.size() > 2) editor_.setStorey(static_cast<int>(f(2)));
-                             out += editor_.status() + "\n";
-                         }
-                         else if (what == "grow") editor_.grow(static_cast<int>(f(2)), a.size() > 3 ? a[3][0] : 0);
-                         else if (what == "start") { // edit start [x z [yaw]]: the player start (no args: below the camera)
-                             const dangine::Camera& cam = player_.camera();
-                             glm::vec3 at = cam.position;
-                             if (a.size() > 3) at = {f(2), 0.0f, f(3)};
-                             else if (const auto down = editor_.castRay(cam.position, {0.0f, -1.0f, 0.0f}, 200.0f)) at = down->point;
-                             const float yaw = a.size() > 4 ? f(4) : glm::degrees(cam.yaw);
-                             if (!editor_.setPlayerStart(at, yaw)) out += editor_.status() + "\n";
-                             if (const auto s = editor_.playerStart())
-                                 out += std::format("start {:.2f} {:.2f} {:.2f} yaw {:.0f}\n", s->position.x, s->position.y, s->position.z, s->yawDeg);
-                         }
-                         else if (what == "undo") editor_.undo();
-                         else if (what == "redo") editor_.redo();
-                         else if (what == "save") {
-                             std::string msg;
-                             editor_.save(a.size() > 2 ? a[2] : "", msg);
-                             out += msg + "\n";
-                         } else if (what == "aim") {
-                             const dangine::Camera& cam = player_.camera();
-                             const auto hit = editor_.castRay(cam.position, cam.forward());
-                             out += std::format("entity {} block {}\n", editor_.pickEntity(cam.position, cam.forward()),
-                                               editor_.pickBlock(cam.position, cam.forward()));
-                             if (hit) out += std::format("hit {:.2f} {:.2f} {:.2f} tile {} {} wall {}\n", hit->point.x, hit->point.y,
-                                                         hit->point.z, hit->tile.x, hit->tile.y, hit->wall ? 1 : 0);
-                         }
-                         editor_.flush(); // tests see the rebuilt level at once
-                         if (what == "bounds" || what == "grow" || what == "paint") out += editor_.bounds() + "\n";
-                         out += std::format("editing {} selected {} entities {} dirty {}\n", editor_.active() ? 1 : 0,
-                                            editor_.selected(), editor_.entityCount(), editor_.dirty() ? 1 : 0);
                      });
         c.addCommand("look", "what the crosshair is on (exhibit label and use prompt)",
                      [this](const Console::Args&, std::string& out) {
