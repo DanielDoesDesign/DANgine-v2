@@ -70,6 +70,7 @@ add_library(dangine STATIC
     src/scene/rigs.cpp
     src/scene/core_systems.cpp
     src/scene/message_log.cpp
+    src/scene/scene_tools.cpp
 )
 add_library(DANgine::engine ALIAS dangine)
 
