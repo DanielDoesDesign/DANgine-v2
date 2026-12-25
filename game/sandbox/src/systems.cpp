@@ -1,4 +1,5 @@
 #include "systems.h"
+#include "area_cull.h"
 #include "weapons.h"
 
 
@@ -293,7 +294,7 @@ glm::vec3 markTint(glm::vec3 c, bool selected, bool hovered, double time) {
     return (selected || hovered) ? glm::min(c, glm::vec3(2.0f)) : c;
 }
 
-void renderSystem(GameContext& ctx, dangine::Renderer& r, double time) {
+void renderSystem(GameContext& ctx, dangine::Renderer& r, double time, const AreaCull* cull) {
     { // The lights the haze glows around: the nearest few to the eye.
         const glm::vec3 eye = ctx.player->camera().position;
         std::vector<std::pair<float, dangine::ScatterLight>> near;
@@ -317,7 +318,12 @@ void renderSystem(GameContext& ctx, dangine::Renderer& r, double time) {
         return (h && h->hurtFlash > 0.0f) ? glm::vec3(1.6f, 0.4f, 0.4f) : c;
     };
     const auto mark = [&](Entity e, glm::vec3 c) { return markTint(c, e == ctx.selectedEntity, e == ctx.highlight, time); };
+    const auto culled = [&](Entity e) { // in an area the camera cannot see (area_cull.h)
+        const InArea* in = cull ? reg.get<InArea>(e) : nullptr;
+        return in && !cull->shows(in->area);
+    };
     reg.each<SpriteVisual, Transform>([&](Entity e, SpriteVisual& s, Transform& t) {
+        if (culled(e)) return;
         const LitTint* lit = reg.get<LitTint>(e);
         glm::vec3 light = lit ? lit->light : glm::vec3(1.0f);
         light = glm::max(light, glm::vec3(s.minLight));
@@ -328,7 +334,7 @@ void renderSystem(GameContext& ctx, dangine::Renderer& r, double time) {
                      glm::vec4(mark(e, hurt(e, light)), 1.0f));
     });
     reg.each<ModelVisual, Transform>([&](Entity e, ModelVisual& m, Transform& t) {
-        if (!m.model) return;
+        if (!m.model || culled(e)) return;
         Transform shown = t;
         if (m.lift != 0.0f || m.bob != 0.0f || m.spin != 0.0f) {
             const double at = time + static_cast<double>(e) * 0.37;
@@ -350,7 +356,7 @@ void renderSystem(GameContext& ctx, dangine::Renderer& r, double time) {
         }
     });    // Rigs (rigs.h): posed by their Animator, lit like moving models.
     reg.each<RigVisual, Transform>([&](Entity e, RigVisual& v, Transform& t) {
-        if (!v.rig) return;
+        if (!v.rig || culled(e)) return;
         const glm::vec3 light = dangine::sampleGridLight(*ctx.map, ctx.lighting, t.position + glm::vec3(0, 0.5f, 0));
         drawRig(r, *v.rig, reg.get<Animator>(e), modelMatrix(t), glm::vec4(mark(e, hurt(e, light) * v.tint), 1.0f));
     });

@@ -4,6 +4,7 @@
 // files loaded by levels.cpp.
 #include "chunk_entities.h"
 #include "game_context.h"
+#include "area_cull.h"
 #include "chunk_stream.h"
 #include "area_stream.h"
 #include "area_entities.h"
@@ -224,6 +225,7 @@ public:
         }, "terrain height under the player (m; 0 underground)");
         registerCommands();
         registerGameDataCommands();
+        registerAreaCull(cull_);
         watch("sb_weapons", [this] { const Armory* a = ctx_.registry.get<Armory>(ctx_.playerEntity); return a ? static_cast<double>(a->owned.size()) : 0.0; }, "weapons carried, fists included (at most 1 + Armory::kSlots)");
         watch("sb_blow_pending", [this] { const Armory* a = ctx_.registry.get<Armory>(ctx_.playerEntity); return a && a->hitAt >= 0.0f ? 1.0 : 0.0; }, "1 while an attack clip is before its hit / release moment");
         watch("sb_charge", [this] { return static_cast<double>(playerCharge(ctx_)); }, "the attack being charged, 0..1 (-1 not charging)");
@@ -346,7 +348,7 @@ public:
         if (!levelOk_) return;
         // Overworld chunks around the camera being drawn (before anything moves on their ground).
         chunks_.update((cutsceneActive() && !editor_.active() ? cutsceneCamera() : player_.camera()).position, dt, chunkLoadDistance());
-        areaStreamUpdate(ctx_); // dungeon areas load and unload around the player
+        areaStreamUpdate(ctx_, cull_.seen()); // dungeon areas load and unload around the player; what is in sight stays
         dangine::Input& in = dangine::input();
         if (launcher_ && !launched_) { // +ed_level arrives after onInit: open that level now
             launched_ = true;
@@ -513,10 +515,16 @@ private:
         if (!haze_->asBool()) fog.density = fog.scatter = 0.0f;
         r.setFog(fog);
         // Level meshes outside the view are skipped (the renderer draws whatever it is given).
-        const dangine::Frustum frustum = dangine::cameraFrustum(camera, static_cast<float>(r.targetWidth()) / static_cast<float>(std::max(r.targetHeight(), 1)));
+        const float aspect = static_cast<float>(r.targetWidth()) / static_cast<float>(std::max(r.targetHeight(), 1));
+        const dangine::Frustum frustum = dangine::cameraFrustum(camera, aspect);
         const bool cull = cullStatics_->asBool();
         staticsDrawn_ = staticsCulled_ = 0;
+        cull_ = cullForCamera(ctx_, camera, aspect, !editor_.active()); // dungeon areas out of sight (area_cull.h)
         for (const LevelView::Static& s : view.statics) {
+            if (!cull_.shows(s.area)) {
+                ++cull_.staticsHidden;
+                continue;
+            }
             if (cull && s.bounds && !frustum.intersects(*s.bounds)) {
                 ++staticsCulled_;
                 continue;
@@ -526,7 +534,7 @@ private:
             if (sel || hov) r.drawMesh(s.mesh, s.texture, glm::mat4(1.0f), glm::vec4(markTint(glm::vec3(1.0f), sel, hov, time_), 1.0f));
             else r.drawMesh(s.mesh, s.texture, glm::mat4(1.0f));
         }
-        renderSystem(ctx_, r, time_);
+        renderSystem(ctx_, r, time_, &cull_);
     }
 
     static std::string onOff(bool on) { return on ? "ON" : "OFF"; }
@@ -1018,6 +1026,7 @@ private:
     double time_ = 0.0;
     int bubbles_ = 0; // speech bubbles drawn last frame
     int staticsDrawn_ = 0, staticsCulled_ = 0; // level meshes, last frame (drawWorld)
+    AreaCull cull_;                            // portal culling, last frame (area_cull.h)
     bool playing_ = false;     // the editor exe's Play is running
     std::string playLevel_;    // the level being edited when Play started
     glm::vec3 playFeet_{0.0f};

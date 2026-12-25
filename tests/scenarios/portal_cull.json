@@ -1,0 +1,26 @@
+{
+  "name": "portal culling: in crypt_depths' start room, facing a wall draws only that room; turning to the corridor draws the areas seen through it",
+  "steps": [
+    {"exec": "level crypt_depths"},
+    {"expect": "ar_total", "ge": 10},
+    {"tool": "player_teleport", "args": {"tile": [6, 11]}},
+    {"note": "facing the start room's west wall"},
+    {"tool": "player_look", "args": {"yaw": 90, "pitch": 0}},
+    {"step": 2},
+    {"expect": "ar_visible", "le": 2},
+    {"expect": "ar_portals_tested", "ge": 1},
+    {"expect": "ar_statics_hidden", "ge": 1},
+    {"note": "facing east, down the corridor out of the room"},
+    {"tool": "player_look", "args": {"yaw": 270, "pitch": 0}},
+    {"step": 2},
+    {"expect": "ar_visible", "ge": 4},
+    {"expect": "ar_portals_passed", "ge": 3},
+    {"note": "r_portals 0 draws every area"},
+    {"exec": "r_portals 0"},
+    {"step": 2},
+    {"expect": "ar_visible", "ge": 10},
+    {"expect": "ar_portals_tested", "eq": 0},
+    {"expect": "ar_statics_hidden", "eq": 0},
+    {"exec": "r_portals 1"}
+  ]
+}
