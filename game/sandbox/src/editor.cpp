@@ -1,4 +1,5 @@
 #include "editor.h"
+#include "area_view.h"
 #include "editor_math.h"
 #include "editor_tables.h"
 #include "gizmo3d.h"
@@ -1046,7 +1047,7 @@ void Editor::orthoView(OrthoView& v) {
         const float k = io.DisplayFramebufferScale.x > 0.0f ? io.DisplayFramebufferScale.x : 1.0f;
         const OrthoView::Stamp now{std::max(1, static_cast<int>(size.x * k)), std::max(1, static_cast<int>(size.y * k)), v.centre, v.scale,
                                    revision_ + reloads_ * 1000003u, selected_, blockSel_, camRest_, camRestFwd_,
-                                   orthoGizmoMode(v), v.hover, orthoGizmoView_ == &v ? orthoHandle_ : -1, editorTheme()};
+                                   orthoGizmoMode(v), v.hover, orthoGizmoView_ == &v ? orthoHandle_ : -1, editorTheme(), areasShown(true)};
         if (!(now == v.last)) {
             const auto t0 = std::chrono::steady_clock::now();
             paintOrtho(v, now.w, now.h, k);
@@ -1059,6 +1060,7 @@ void Editor::orthoView(OrthoView& v) {
     if (hovered) {
         const glm::vec3 w = toWorld(io.MousePos);
         hover_ = std::format("{}  {:.2f}, {:.2f}", v.name, glm::dot(w, v.u), glm::dot(w, v.v));
+        if (std::abs(v.v.y) < 0.5f) hover_ += areaHover(w, true); // Top: the area of the tile under the cursor
         if (io.MouseWheel != 0.0f) { // zoom about the cursor
             const glm::vec2 before = {glm::dot(w, v.u), glm::dot(w, v.v)};
             v.scale = std::clamp(v.scale * std::pow(1.2f, io.MouseWheel), 0.5f, 400.0f);
@@ -1335,6 +1337,10 @@ void Editor::studioUi() {
             if (ImGui::MenuItem("Animations", nullptr, animate())) dangine::cvars().set("ed_animate", animate() ? "0" : "1");
             if (dangine::CVar* w = dangine::cvars().find("ed_wire"); w && ImGui::MenuItem("Wireframe overlay", nullptr, w->asBool()))
                 dangine::cvars().set("ed_wire", w->asBool() ? "0" : "1");
+            if (ImGui::MenuItem("Areas", nullptr, areasShown(true))) { // dungeon areas and portals (area_view.h); kept in the settings
+                dangine::cvars().set("ed_areas", areasShown(true) ? "0" : "1");
+                saveEditorSettings(false);
+            }
             ImGui::EndMenu();
         }
         if (ImGui::BeginMenu("Settings")) {
@@ -1368,7 +1374,7 @@ void Editor::studioUi() {
             ImGui::Text("%s", currentTool().label);
             ImGui::SameLine(em * 7.0f);
             ImGui::TextDisabled("%s", hoverShown_.empty() ? hoverText().c_str() : hoverShown_.c_str());
-            ImGui::SameLine(em * 20.0f);
+            ImGui::SameLine(std::max(em * 20.0f, ImGui::GetItemRectMax().x - ImGui::GetWindowPos().x + em)); // after a long hover (the area)
             ImGui::TextUnformatted(status_.c_str());
             const char* hint = looking_ ? "3D: mouse looks, WASD fly; let go for the cursor"
                                         : "3D: click selects, hold right click to fly; Enter: full window, F4: play";
@@ -1488,11 +1494,14 @@ void Editor::studioUi() {
     }
 }
 std::string Editor::hoverText() const {
+    // What the mouse points at in the 3D view, else the crosshair.
     const dangine::Camera& cam = ctx_.player->camera();
+    const glm::vec3 o = cursorRay_ ? cursorO_ : cam.position, d = cursorRay_ ? cursorD_ : cam.forward();
     std::string text;
-    if (const std::optional<Hit> hit = castRay(cam.position, cam.forward())) {
+    if (const std::optional<Hit> hit = castRay(o, d)) {
         text = hit->tile.x >= 0 ? std::format("tile {}, {}", hit->tile.x, hit->tile.y)
                                 : std::format("{:.1f}, {:.1f}, {:.1f}", hit->point.x, hit->point.y, hit->point.z);
+        text += areaHover(hit->point - d * 0.05f, false); // just short of the hit: a wall's face counts for the tile in front
     }
     return text;
 }

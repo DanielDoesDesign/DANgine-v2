@@ -11,7 +11,7 @@ was built, the measured numbers and what changed.
 | 0 | This document | done |
 | 1 | Measure: load timings and resource stats in the debug overlay | done (first numbers below; re-measure on a quiet machine) |
 | 2 | Overworld chunk streaming | started: collision terrain tiles done (`CollisionWorld::addTerrainTile`, tested); heightfield chunks + LOD meshes with skirts done (`makeNoiseHeightfieldChunk`, `buildHeightfieldChunkMesh`, tested); not yet used by the game |
-| 3 | Dungeon areas and portals | engine half built (`dangine/areas.h`, tested); game side not started |
+| 3 | Dungeon areas and portals | engine half built (`dangine/areas.h`, tested); game side not started. Checking areas built: the editor's View > Areas (`ed_areas`, kept in the editor settings) outlines each area's floor in its own colour (neighbours differ) and frames each portal in white, in the 3D view and the Top / Front / Side views (Top also shows the ids); the status bar names the area under the cursor. In game, `r_show_areas 1` draws the same lines (through walls, for checking culling while walking). Text checks: console `areas [id]` (count; tiles, bounds and portals per area, the player's area; or one area's tiles and portals), watches `ar_count` and `ar_here`; `tests/scenarios/areas_crypt.json` |
 | 4 | Worlds and linked portals (seamless crossings), bridges, wall exits | portal maths built (`dangine/portal_math.h`); doors built; bridges (`bridge_cave`, `bridge_stairs`, anchors in bridges.h, walked in `maps/bridge_test.json`) and wall exits (`exit_door` in generated dungeons, teleporting) built, not yet placed in the overworld or linked; World split inventory in WORLD_SPLIT.md |
 | 5 | Authoring (editor) | planned |
 
