@@ -8,6 +8,7 @@
 #include <dangine/areas.h>
 #include <dangine/bbmodel.h>
 #include <dangine/dangine.h>
+#include <dangine/frustum.h>
 
 #include <chrono>
 #include <map>
@@ -107,6 +108,9 @@ struct LevelView {
         int area = -1;
         bool chunked = false;
         ChunkKey chunk{};
+        // Its world box (dangine::meshBounds of its mesh): drawn only when it meets the view frustum.
+        // None: always drawn.
+        std::optional<dangine::AABB> bounds;
     };
     std::vector<Static> statics;
     dangine::FogSettings fog;

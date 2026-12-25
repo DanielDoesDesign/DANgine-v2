@@ -123,10 +123,11 @@ void applySculpt(Heightfield& hf, glm::vec2 c, float radius, float height) {
     }
 }
 
-// The terrain mesh, lit and tinted: biome turf, paths, rock on steep slopes, snow up high.
-MeshData buildTerrainMesh(const GameContext& ctx) {
-    const TerrainLook& look = ctx.terrainLook;
-    return buildHeightfieldMesh(*ctx.terrain, look.uvScale, [&](const glm::vec3& p, const glm::vec3& n) {
+} // namespace
+
+std::function<glm::vec4(const glm::vec3&, const glm::vec3&)> terrainVertexColor(const GameContext& ctx) {
+    return [&ctx](const glm::vec3& p, const glm::vec3& n) {
+        const TerrainLook& look = ctx.terrainLook;
         glm::vec3 turf = look.grassTint;
         if (!ctx.biomes.empty()) { // each region's turf, blended across borders
             const std::vector<float> wt = ctx.biomes.weights({p.x, p.z});
@@ -139,7 +140,14 @@ MeshData buildTerrainMesh(const GameContext& ctx) {
         if (n.y < 0.8f) tint = glm::mix(tint, glm::vec3(0.75f, 0.72f, 0.7f), 0.6f); // steep: rocky
         if (p.y > look.snowLine) tint = glm::mix(tint, glm::vec3(1.6f), std::clamp((p.y - look.snowLine) / 4.0f, 0.0f, 0.85f));
         return glm::vec4(sampleGridLight(*ctx.map, ctx.lighting, p, n) * tint, 1.0f);
-    });
+    };
+}
+
+namespace {
+
+// The terrain mesh, lit and tinted: biome turf, paths, rock on steep slopes, snow up high.
+MeshData buildTerrainMesh(const GameContext& ctx) {
+    return buildHeightfieldMesh(*ctx.terrain, ctx.terrainLook.uvScale, terrainVertexColor(ctx));
 }
 
 bool loadDungeon(GameContext& ctx, const std::string& text) {
@@ -189,6 +197,7 @@ bool loadDungeon(GameContext& ctx, const std::string& text) {
             for (const auto& [mesh, texture] : parts) {
                 if (mesh->indices.empty()) continue;
                 ctx.view.statics.push_back({r.createMesh(*mesh), ctx.assets.texture(r, *texture)});
+                ctx.view.statics.back().bounds = meshBounds(*mesh);
                 ctx.loadStats.mark("upload");
                 const auto base = static_cast<std::uint32_t>(shape.vertices.size()); // all of it, for the edges
                 shape.vertices.insert(shape.vertices.end(), mesh->vertices.begin(), mesh->vertices.end());
@@ -395,6 +404,7 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
     const MeshData edges = featureEdges(terrainMesh);
     ctx.loadStats.mark("edges");
     ctx.view.statics.front().edges = r.createMesh(edges);
+    ctx.view.statics.front().bounds = meshBounds(terrainMesh);
     ctx.loadStats.mark("upload");
 
     SkySettings sky;
@@ -530,7 +540,7 @@ bool loadLevel(GameContext& ctx, const std::string& name, const std::string& spa
 }
 
 void sculptTerrain(GameContext& ctx, glm::vec2 centre, float radius, float height) {
-    if (!ctx.terrain || ctx.view.statics.empty() || ctx.view.statics.front().block) return;
+    if (!ctx.terrain || ctx.view.statics.empty() || ctx.view.statics.front().block || ctx.view.statics.front().chunked) return;
     const auto t0 = std::chrono::steady_clock::now();
     Heightfield& ground = *ctx.terrain;
     const Heightfield before = ground;
@@ -576,6 +586,7 @@ void sculptTerrain(GameContext& ctx, glm::vec2 centre, float radius, float heigh
     const MeshData shape = buildTerrainMesh(ctx);
     terrain.mesh = r.createMesh(shape);
     terrain.edges = r.createMesh(featureEdges(shape));
+    terrain.bounds = meshBounds(shape);
     static bool logged = false;
     if (!logged) {
         logged = true;

@@ -9,6 +9,7 @@ add_library(sandbox_game STATIC
     src/rigs.cpp
     src/biomes.cpp
     src/blocks.cpp
+    src/chunk_render.cpp
     src/cad_geometry.cpp
     src/conversation.cpp
     src/cutscene.cpp
