@@ -25,6 +25,7 @@ add_executable(dangine_tests
     test_sequence.cpp
     test_bbmodel.cpp
     test_areas.cpp
+    test_area_lighting.cpp
     test_jobs.cpp
     test_heightfield_chunks.cpp
     test_collision_tiles.cpp
