@@ -6,6 +6,7 @@
 #include "game_context.h"
 #include "chunk_stream.h"
 #include "area_stream.h"
+#include "area_entities.h"
 #include "hud.h"
 #include "dialogue.h"
 #include "errands.h"
@@ -41,6 +42,7 @@
 #include "weapons.h"
 
 #include <dangine/dangine.h>
+#include <nlohmann/json.hpp>
 
 #include <cctype>
 #include <chrono>
@@ -135,6 +137,8 @@ public:
         watch("cs_step", [] { return static_cast<double>(cutsceneStep()); }, "the playing cutscene's step (-1: none)");
         watch("sb_awake", [this] { return static_cast<double>(sleepCounts(ctx_).awake); }, "brains, bodies and animators awake (near the player)");
         watch("sb_asleep", [this] { return static_cast<double>(sleepCounts(ctx_).asleep); }, "brains, bodies and animators asleep (far away)");
+        watch("ar_entities_tracked", [this] { return static_cast<double>(areaTrackedCount(ctx_)); }, "entities carrying their dungeon area (InArea)");
+        watch("ar_player_area", [this] { const InArea* a = ctx_.registry.get<InArea>(ctx_.playerEntity); return a ? a->area : -1.0; }, "the dungeon area the player is in (-1: none)");
         watch("sb_doors_open", [this] { return static_cast<double>(doorsOpen(ctx_)); }, "doors open");
         watch("sb_speaking", [this] { return static_cast<double>(ctx_.registry.count<Speech>()); }, "entities speaking (bubbles)");
         watch("sb_bubbles", [this] { return static_cast<double>(bubbles_); }, "speech bubbles drawn last frame");
@@ -401,6 +405,7 @@ public:
             if (editor_.animate()) time_ += dt, animatorSystem(ctx_, dt);
             if (!editor_.freezesWorld()) { // Settings > Edit mode: the level runs around you
                 playerSyncSystem(ctx_);
+                areaTrackSystem(ctx_);
                 sleepSystem(ctx_, 60.0f);
                 brainSystem(ctx_, dt);
                 bodySystem(ctx_, dt);
@@ -423,6 +428,7 @@ public:
         time_ += dt;
         playerSyncSystem(ctx_);
         chunkEdgeSystem(ctx_);
+        areaTrackSystem(ctx_);
         sleepSystem(ctx_, 60.0f);
         brainSystem(ctx_, dt);
         bodySystem(ctx_, dt);
@@ -806,6 +812,21 @@ private:
                          }
                          std::string error;
                          out += startErrand(ctx_, a[1], a[2], error) ? "started\n" : error + "\n";
+                     });
+        c.addCommand("area_stream", "area_stream load|unload [area]: run the area streaming hooks (area_entities.h) on an area, the player's by default",
+                     [this](const Console::Args& a, std::string& out) {
+                         const InArea* here = ctx_.registry.get<InArea>(ctx_.playerEntity);
+                         const int area = a.size() > 2 ? std::stoi(a[2]) : here ? here->area : -1;
+                         if (a.size() < 2 || area < 0 || area >= static_cast<int>(ctx_.areas.areas.size())) {
+                             out += std::format("{} areas; player in area {}\n", ctx_.areas.areas.size(), here ? here->area : -1);
+                             return;
+                         }
+                         if (a[1] == "unload") onAreaUnloaded(ctx_, area);
+                         else {
+                             const nlohmann::json doc = nlohmann::json::parse(ctx_.levelSource, nullptr, false);
+                             onAreaLoaded(ctx_, area, doc.is_object() ? doc.value("entities", nlohmann::json::array()) : nlohmann::json::array());
+                         }
+                         out += std::format("area {}: {}\n", area, a[1]);
                      });
         c.addCommand("flag", "flag [name]: list world flags, or set one (e.g. cleared:crypt)",
                      [this](const Console::Args& a, std::string& out) {
