@@ -57,6 +57,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -251,11 +252,17 @@ struct GridMapMeshes {
 };
 
 // Tiles [c0, c1) x [r0, r1): lets a game build one mesh per region (e.g. a texture per square).
+// `keep`, when set, narrows the rectangle storey by storey (world tile, storey), for regions a
+// rectangle cannot express (e.g. one dungeon area's tiles). A shaft (one span over several
+// storeys, see gridColumn) is asked per storey: its floor goes with the lowest storey, its ceiling
+// with the highest, and its walls are cut where each storey's floor starts above the hole.
 struct GridTileRect {
     int c0 = -(1 << 30), r0 = -(1 << 30), c1 = 1 << 30, r1 = 1 << 30; // world tiles
+    std::function<bool(glm::ivec2 tile, int storey)> keep;
     bool contains(int c, int r) const { return c >= c0 && c < c1 && r >= r0 && r < r1; }
 };
-// Only open tiles inside `region` emit faces (their floor, ceiling and the walls they face).
+// Only open spans inside `region` emit faces (their floor, ceiling and the walls they face). The
+// work grows with the rectangle (clipped to the map), not with the whole map.
 GridMapMeshes buildGridMapMeshes(const GridMap& map, const GridLighting& lighting = {}, const GridTileRect& region = {});
 // True when no solid lies between the two points (sampled every 0.2 m over the grid).
 bool gridLineOfSight(const GridMap& map, const glm::vec3& from, const glm::vec3& to);
