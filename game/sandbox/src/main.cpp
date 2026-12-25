@@ -260,7 +260,7 @@ public:
         // Player settings, and the title menu (not for test runs: they drive the game directly).
         scripted_ = cvars().find("script_active") && cvars().find("script_active")->asBool();
         registerEditorSettings();
-        cvars().set("dev_overlay", "0"); // off until the editor's Editor controls turns it on (kept in editor_settings.json)
+        cvars().set("dev_overlay", "0"); // off at start: F1 in play, or the editor's Editor controls (kept in editor_settings.json)
         if (!scripted_) loadSettings(kSettingsFile);
         if (!launcher_ && !scripted_) loadEditorSettings(true); // edit mode's own settings (god mode, frozen world...)
         if (launcher_) { // the editor: a maximized window (not the game's fullscreen), its own settings, bigger text
@@ -306,7 +306,8 @@ public:
     }
     dangine::ScreenRect sceneArea() const override { return menu_.isOpen() ? dangine::ScreenRect{} : editor_.sceneArea(); }
     bool showsFrame() const override { return !menu_.isOpen() && editor_.showsFrame(); } // the studio's 3D window
-    // The developer overlay only while editing, from the editor's Editor controls (F1 is the editor's help).
+    // The developer overlay: F1 in play (or Debug overlay on the F3 screen); while editing, the editor's
+    // Editor controls (F1 is the editor's help there).
     // The debug overlay (F1 in the studio): how the last level load spent its time.
     void onDebugOverlay() override {
         chunkOverlay(chunks_);
@@ -330,12 +331,12 @@ public:
         ImGui::Text("now: %zu entities", ctx_.registry.entities().size());
     }
 
-    bool devOverlayAllowed() const override { return editor_.active() && !menu_.isOpen(); }
+    bool devOverlayAllowed() const override { return !menu_.isOpen(); }
     // The paused studio redraws only on input (or ten times a second): its panels stay live, the GPU rests.
     float idleWaitSeconds() const override {
         return editor_.active() && editor_.paused() && thumbs_.ready() && !scripted_ ? 0.1f : 0.0f;
     }
-    bool devOverlayKey() const override { return false; }
+    bool devOverlayKey() const override { return !editor_.active(); } // in play F1 toggles it; while editing F1 is the help
     bool perfCounts() const override { return levelOk_ && !menu_.isOpen(); } // play, not menus
     std::string perfContext() const override {
         const glm::vec3 p = player_.body().position;
