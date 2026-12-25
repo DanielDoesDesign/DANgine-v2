@@ -1,0 +1,19 @@
+{
+  "name": "Engine-only Room",
+  "tileSize": 2.0,
+  "wallHeight": 3.0,
+  "ambient": [0.5, 0.5, 0.5],
+  "grid": [
+    "########",
+    "#......#",
+    "#......#",
+    "#......#",
+    "#......#",
+    "########"
+  ],
+  "entities": [
+    { "type": "player_start", "pos": [3, 3], "yaw": 90 },
+    { "type": "lamp", "pos": [5, 5] },
+    { "type": "marker", "pos": [9, 7] }
+  ]
+}

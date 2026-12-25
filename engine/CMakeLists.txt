@@ -95,6 +95,14 @@ if(WIN32)
     target_compile_definitions(dangine PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS)
 endif()
 
+# ---- The engine includes no game header (checked on every build) -----------
+add_custom_target(dangine_include_check ALL
+    COMMAND ${CMAKE_COMMAND} -DENGINE_DIR=${CMAKE_CURRENT_SOURCE_DIR} -DGAMES_DIR=${PROJECT_SOURCE_DIR}/game
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/check_includes.cmake
+    COMMENT "Checking that the engine includes no game header"
+    VERBATIM)
+add_dependencies(dangine dangine_include_check)
+
 # ---- Editor ---------------------------------------------------------------
 # The level editor and its tools: a second library. Tools that edit levels link it; a shipping
 # game links only dangine.

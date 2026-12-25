@@ -550,7 +550,9 @@ bool Editor::writeLevel(const std::string& name, const json& doc) {
     pretty(doc, text, 0);
     text += "\n";
     bool ok = true;
-    for (const std::string& dir : {std::string("assets/maps/"), (sourceAssets() / "maps").string() + "/"}) {
+    std::vector<std::string> dirs = {"assets/maps/"};
+    if (!sourceAssets().empty()) dirs.push_back((sourceAssets() / "maps").string() + "/"); // the source tree too, when the game has one
+    for (const std::string& dir : dirs) {
         std::ofstream f(dir + name + ".json", std::ios::binary);
         f << text;
         ok = ok && f.good();

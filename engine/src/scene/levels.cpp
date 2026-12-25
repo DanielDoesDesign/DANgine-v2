@@ -27,6 +27,17 @@ using namespace dangine;
 
 namespace {
 
+// A level entry's entity: the game's prefab, else the engine's own "player_start" (the editor's
+// spawn point object). kNoEntity for a type neither knows.
+Entity createLevelEntity(Scene& scene, std::string_view type, const glm::vec3& position, float yawDeg) {
+    if (const Entity e = scene.prefabs.create(type, position, yawDeg); e != kNoEntity || type != "player_start") return e;
+    const Entity e = scene.registry.create();
+    scene.registry.add<Name>(e, {std::string(type)});
+    scene.registry.add<Transform>(e, {position, yawDeg});
+    scene.registry.add<PlayerStart>(e);
+    return e;
+}
+
 glm::vec3 vec3Of(const json& j, glm::vec3 fallback) {
     return j.is_array() && j.size() == 3 ? glm::vec3(j[0].get<float>(), j[1].get<float>(), j[2].get<float>()) : fallback;
 }
@@ -307,7 +318,7 @@ bool loadOutdoors(Scene& scene, const json& j) {
 Entity spawnOutdoorEntity(Scene& scene, const json& e, int index) {
     const glm::vec2 p(e["pos"][0].get<float>(), e["pos"][1].get<float>());
     const float ground = scene.world.terrain ? scene.world.terrain->heightAt(p.x, p.y) : 0.0f;
-    const Entity spawned = scene.prefabs.create(e["type"].get<std::string>(), {p.x, ground + entryLift(e), p.y}, e.value("yaw", 0.0f));
+    const Entity spawned = createLevelEntity(scene, e["type"].get<std::string>(), {p.x, ground + entryLift(e), p.y}, e.value("yaw", 0.0f));
     if (spawned == kNoEntity) {
         log::warn("level: unknown entity type '{}'", e["type"].get<std::string>());
         return spawned;
@@ -323,7 +334,7 @@ Entity spawnMapEntity(Scene& scene, std::size_t i, const json& entries) {
     glm::vec3 p = me.position;
     if (scene.world.terrain) p.y = scene.world.terrain->heightAt(p.x, p.z);
     if (i < entries.size()) p.y += entryLift(entries[i]);
-    const Entity e = scene.prefabs.create(me.type, p, me.yawDeg);
+    const Entity e = createLevelEntity(scene, me.type, p, me.yawDeg);
     if (e == kNoEntity) {
         log::warn("level: unknown entity type '{}'", me.type);
         return e;

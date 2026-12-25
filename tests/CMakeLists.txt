@@ -66,6 +66,9 @@ if(TARGET sandbox)
     set_tests_properties(scenario.playthrough PROPERTIES TIMEOUT 400)
 endif()
 
+# The isolation proof: an app with the engine and its editor only (engine_only/CMakeLists.txt).
+add_subdirectory(engine_only)
+
 # Blender level pipeline (docs/design/BLENDER.md): only when tools/Blender/blender.cmd points at an
 # installed Blender. Headless runs of the extension's QC and export code; outputs go to the build folder.
 set(blender_tools ${PROJECT_SOURCE_DIR}/tools/Blender)

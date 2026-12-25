@@ -112,7 +112,7 @@ std::vector<LevelInfo> listLevels() {
         info.name = e.path().stem().string();
         info.bytes = e.file_size(ec);
         info.modified = e.last_write_time(ec);
-        info.inSource = fs::is_regular_file(source / e.path().filename(), ec);
+        info.inSource = !sourceAssets().empty() && fs::is_regular_file(source / e.path().filename(), ec);
         try {
             describe(json::parse(readFile(e.path())), info);
         } catch (const json::exception&) {
