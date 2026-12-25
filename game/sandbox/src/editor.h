@@ -199,6 +199,7 @@ private:
             glm::vec3 camRest{0.0f}, camFwd{0.0f};
             int gizmo = -1, hover = -1, drag = -1; // gizmo mode (-1: hidden), handles hovered and dragged
             int theme = 0;                         // ed_theme: the colours
+            bool areas = false;                    // ed_areas: the areas drawn
             bool operator==(const Stamp&) const = default;
         } last;
     };
@@ -236,6 +237,12 @@ private:
     int orthoScaleAxis(const OrthoView& v, int handle);      // the block size index a scale handle changes
     bool orthoGizmo(OrthoView& v, ImVec2 mid, bool hovered); // hover / drag; true: it has the mouse
     void drawOrthoGizmo(BLContext& c, const OrthoView& v, double mx, double my, double k);
+    // View > Areas (editor_areas.cpp, area_view.h): the area outlines and portals in an ortho view
+    // (`px`: world to canvas pixels; ids at the areas' centres in Top), and the area at a point for
+    // the status bar ("" while the view is off or the level has none; `column`: the tile's area,
+    // whatever the height).
+    void paintAreas(BLContext& c, const OrthoView& v, const std::function<BLPoint(const glm::vec3&)>& px, double k);
+    std::string areaHover(const glm::vec3& point, bool column) const;
     void ensureGeometry();      // wall and terrain lines for the level as built
     void trackCamera(float dt); // where the camera came to rest
     static std::vector<std::pair<glm::vec3, glm::vec3>> blockEdges(const nlohmann::ordered_json& b);

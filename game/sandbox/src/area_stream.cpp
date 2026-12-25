@@ -159,27 +159,17 @@ void registerAreaStream(std::function<bool()> instant) {
     watch("ar_start_loaded", [] { return stream().loaded(stream().start) ? 1.0 : 0.0; }, "1 when the area of the level's start is loaded");
 }
 
-void registerAreaCommands(const GameContext& ctx) {
-    console().addCommand("areas", "areas: the dungeon's areas (tiles, portal hops from the player's, loaded or not)",
-                         [&ctx](const Console::Args&, std::string& out) {
-                             const Stream& s = stream();
-                             if (s.slots.empty()) {
-                                 out += "no areas (not a dungeon)\n";
-                                 return;
-                             }
-                             const std::vector<int> hops = areaHops(ctx.areas, s.area);
-                             out += std::format("{} areas, {} portals, player in {}, {}\n", s.slots.size(), ctx.areas.portals.size(), s.area,
-                                                s.streaming ? "streaming" : "all loaded");
-                             for (std::size_t a = 0; a < s.slots.size(); ++a) {
-                                 const Area& area = ctx.areas.areas[a];
-                                 glm::ivec2 lo = area.tiles.empty() ? glm::ivec2(0) : area.tiles.front(), hi = lo;
-                                 for (const glm::ivec2 t : area.tiles) lo = glm::min(lo, t), hi = glm::max(hi, t);
-                                 const char* state[] = {"unloaded", "loading", "loaded"};
-                                 out += std::format("  {:2}: {:3} tiles [{},{}]-[{},{}]  hops {:2}  {}\n", a, area.tiles.size(), lo.x, lo.y, hi.x,
-                                                    hi.y, hops[a], state[static_cast<int>(s.slots[a].state)]);
-                             }
-                         });
+std::string areaStreamNote(const GameContext& ctx, int area) {
+    const Stream& s = stream();
+    if (s.slots.empty()) return {};
+    if (area < 0) return s.streaming ? std::format("streaming within {} hops", s.hopLimit()) : "all loaded";
+    if (area >= static_cast<int>(s.slots.size())) return {};
+    const int h = areaHops(ctx.areas, s.area)[static_cast<std::size_t>(area)];
+    const char* state[] = {"unloaded", "loading", "loaded"};
+    return std::format("{}, {}", h < 0 ? std::string("no path") : std::format("{} hops", h), state[static_cast<int>(s.slots[static_cast<std::size_t>(area)].state)]);
 }
+
+bool areaStreamLoaded(int area) { return stream().loaded(area); }
 
 void setAreaHooks(AreaHook loaded, AreaHook unloaded) {
     Stream& s = stream();
@@ -233,6 +223,7 @@ void endAreaStream(GameContext& ctx) {
     }
     s.slots.clear();
     s.source.reset();
+    s.onLoaded = s.onUnloaded = nullptr;
     ++s.generation;
     s.streaming = false;
     s.area = s.start = -1;

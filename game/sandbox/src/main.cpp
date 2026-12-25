@@ -3,6 +3,7 @@
 // (components.h) by prefabs (prefabs.cpp), driven by systems (systems.cpp); levels are data
 // files loaded by levels.cpp.
 #include "chunk_entities.h"
+#include "area_view.h"
 #include "game_context.h"
 #include "area_cull.h"
 #include "chunk_stream.h"
@@ -96,11 +97,11 @@ public:
         }
         edLevel_ = cvars().add("ed_level", "test_room", "dangine-editor: the level it opens");
         registerAreaStream([this] { return launcher_ || editor_.active(); }); // the editor sees every area
-        registerAreaCommands(ctx_);
         levelOk_ = enter(launcher_ ? edLevel_->value : "overworld", "start");
         if (!levelOk_ && launcher_) levelOk_ = enter("test_room", "start");
         player_.registerWatches();
         registerSandboxTools(player_, map_, ctx_);
+        registerAreaView(ctx_); // r_show_areas, the areas command
         registerDataTablesCommands();
         watch("sb_gems", [this] {
             const Inventory* inv = ctx_.registry.get<Inventory>(ctx_.playerEntity);
@@ -473,6 +474,7 @@ public:
         const bool scene = cutsceneActive() && !editor_.active();
         const dangine::Camera& cam = scene ? cutsceneCamera() : player_.camera();
         drawWorld(r, cam); // in the editor too: its 3D view is this frame
+        drawAreaView(ctx_, r, editor_.active()); // View > Areas (editor) or r_show_areas
         if (editor_.active()) thumbs_.update(ctx_, r); // the Place palette (a few per frame, then nothing)
         if (!menu_.isOpen() && !editor_.active() && !scene) drawViewModel(ctx_, r, time_);
         if (!menu_.isOpen() && !editor_.active()) bubbles_ = drawDialogue(ctx_, r, cam);

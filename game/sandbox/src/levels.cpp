@@ -1,5 +1,6 @@
 #include "levels.h"
 
+#include "area_entities.h"
 #include "area_stream.h"
 #include "biomes.h"
 #include "blocks.h"
@@ -406,6 +407,17 @@ bool loadLevel(GameContext& ctx, const std::string& name, const std::string& spa
             const Heightfield& hf = *ctx.terrain;
             for (int cz = 0; cz * kChunkCells < hf.rows - 1; ++cz)
                 for (int cx = 0; cx * kChunkCells < hf.cols - 1; ++cx) despawnChunkEntities(ctx, {cx, cz});
+        }
+    }
+    if (!ctx.terrain && !ctx.areas.areas.empty()) { // placed entities follow the dungeon's areas (area_entities.h)
+        // A new visit: the dungeon is whole again, so what went last time comes back in every area.
+        const std::string gone = std::format("gone:{}:", ctx.level);
+        std::erase_if(ctx.flags, [&gone](const std::string& f) { return f.starts_with(gone); });
+        const json doc = json::parse(ctx.levelSource);
+        const auto entries = std::make_shared<const json>(doc.value("entities", json::array()));
+        setAreaHooks([entries](GameContext& c, int a) { onAreaLoaded(c, a, *entries); }, [](GameContext& c, int a) { onAreaUnloaded(c, a); });
+        for (int a = 0; a < static_cast<int>(ctx.areas.areas.size()); ++a) { // the areas not streamed in yet hold no one
+            if (!areaStreamLoaded(a)) onAreaUnloaded(ctx, a);
         }
     }
 

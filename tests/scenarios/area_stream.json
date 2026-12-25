@@ -1,5 +1,5 @@
 {
-  "name": "dungeon areas stream: crypt_depths starts with the areas near the start; walking to the far end loads the far areas and unloads the start ones, walking back loads them again",
+  "name": "dungeon areas stream: crypt_depths starts with the areas near the start; walking to the far end loads the far areas and unloads the start ones, walking back loads them again; the placed monsters come and go with their areas",
   "steps": [
     {"note": "scripts load every area at once unless they turn streaming on"},
     {"exec": "ar_stream 1"},
@@ -13,12 +13,16 @@
     {"expect": "ar_loaded", "le": 8},
     {"expect": "ar_start_loaded", "eq": 1},
     {"expect": "ar_area_loaded", "eq": 1},
+    {"note": "entities follow the areas: of crypt_depths' 7 monsters, the 2 in areas not streamed in yet are not there"},
+    {"expect": "sb_enemies", "eq": 5},
     {"note": "the south-east room, six portal hops from the start"},
     {"tool": "player_goto", "args": {"tile": [29, 18], "run": true}},
     {"until": {"watch": "pl_goal_active", "eq": 0}, "max": 2400},
     {"until": {"watch": "ar_pending", "eq": 0}, "max": 600},
     {"expect": "pl_goal_arrived", "eq": 1},
     {"expect": "ar_area_loaded", "eq": 1},
+    {"note": "all 7: the far ones came in with their areas; the start side's are in areas kept by the hysteresis (ar_hops + 2)"},
+    {"expect": "sb_enemies", "eq": 7},
     {"expect": "ar_start_loaded", "eq": 0},
     {"expect": "ar_loaded", "le": 12},
     {"note": "and back: the start areas load again"},
@@ -27,6 +31,8 @@
     {"until": {"watch": "ar_pending", "eq": 0}, "max": 600},
     {"expect": "pl_goal_arrived", "eq": 1},
     {"expect": "ar_start_loaded", "eq": 1},
-    {"expect": "ar_area_loaded", "eq": 1}
+    {"expect": "ar_area_loaded", "eq": 1},
+    {"note": "the north-east room's slime left with its area (4 hops, unloaded); the rest are back"},
+    {"expect": "sb_enemies", "eq": 6}
   ]
 }

@@ -57,6 +57,7 @@ const std::vector<Category>& categories() {
              {"ed_wire_mode", "Wireframe lines", K::Choice, 0, 1, "", "Every triangle, or only the edges of the shapes (no diagonals across flat walls and floors).",
               "Every triangle\0Edges only\0\0"},
              {"ed_wire_alpha", "Wireframe opacity", K::Float, 0.05f, 1.0f, "%.2f", "How strong the overlay lines are."},
+             {"ed_areas", "Areas", K::Toggle, 0, 1, "", "Dungeon areas and portals: each area's floor outlined in its own colour, portals as white frames (3D and ortho views; the status bar names the area under the cursor)."},
              {"r_wireframe", "Pixel wireframe", K::Toggle, 0, 1, "", "Draw the low-res world itself as lines."},
              {"ed_animate", "Animations", K::Toggle, 0, 1, "", "Item spin, flames, flicker and the sky move."},
              {"r_height", "Frame height", K::Int, 120, 720, "%d px", "The 3D view's resolution (rows); lower is chunkier."},
@@ -79,6 +80,7 @@ void registerEditorSettings() {
     c.add("ed_wire", "0", "editor: white full-resolution wireframe over the level geometry");
     c.add("ed_wire_alpha", "0.2", "editor: wireframe overlay opacity");
     c.add("ed_wire_mode", "0", "editor: wireframe overlay lines: 0 every triangle, 1 edges only");
+    c.add("ed_areas", "0", "editor: outline the dungeon's areas (a colour each) and portals in the 3D and ortho views");
     c.add("ed_animate", "1", "editor: animations (item spin, flames, flicker, sky)");
     c.add("ed_freeze_world", "1", "editor: the world holds still while editing");
     c.add("ed_god", "1", "editor: god mode while editing");

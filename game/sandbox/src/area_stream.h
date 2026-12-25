@@ -26,12 +26,16 @@
 // Registers the ar_* cvars and watches. `instant`: whether a level loaded now must load all its
 // areas at once (the editor is up). Call once, before the first level loads.
 void registerAreaStream(std::function<bool()> instant);
-// The `areas` console command (lists the areas, their hops and state).
-void registerAreaCommands(const GameContext& ctx);
+// For the `areas` command (area_view.h): area `area`'s streaming state ("2 hops, loaded"), or with
+// -1 the stream's ("streaming within 2 hops"). Empty while no dungeon is streamed.
+std::string areaStreamNote(const GameContext& ctx, int area);
 
 // Called with the area id after its statics are in ctx.view.statics, and before they leave it.
+// endAreaStream clears them (a level's hooks end with it).
 using AreaHook = std::function<void(GameContext& ctx, int area)>;
 void setAreaHooks(AreaHook loaded, AreaHook unloaded);
+// Whether area `area`'s statics are in the level now (not unloaded, not still being built).
+bool areaStreamLoaded(int area);
 
 // The level load (levels.cpp): fills ctx.areas from ctx.map and builds the areas' statics,
 // instantly or streamed (see above). ctx.surfaces and ctx.lighting must be ready.
