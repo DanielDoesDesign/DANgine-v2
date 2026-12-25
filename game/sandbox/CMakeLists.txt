@@ -45,6 +45,7 @@ add_library(sandbox_game STATIC
     src/sleep.cpp
     src/doors.cpp
     src/systems.cpp
+    src/terrain_shape.cpp
     src/thumbnails.cpp
     src/town.cpp
     src/loot.cpp

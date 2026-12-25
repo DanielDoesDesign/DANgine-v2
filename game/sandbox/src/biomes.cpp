@@ -79,30 +79,6 @@ BiomeMap parseBiomes(const json& list) {
     return map;
 }
 
-void shapeTerrain(dangine::Heightfield& hf, const BiomeMap& biomes, float borderWidth, float borderHeight) {
-    const float w = hf.width(), d = hf.depth();
-    for (int r = 0; r < hf.rows; ++r) {
-        for (int c = 0; c < hf.cols; ++c) {
-            const glm::vec2 p(static_cast<float>(c) * hf.cellSize, static_cast<float>(r) * hf.cellSize);
-            float& h = hf.at(c, r);
-            if (!biomes.empty()) {
-                const std::vector<float> wt = biomes.weights(p);
-                float scale = 0.0f, offset = 0.0f;
-                for (std::size_t i = 0; i < wt.size(); ++i) {
-                    scale += wt[i] * biomes.biomes[i].heightScale;
-                    offset += wt[i] * biomes.biomes[i].heightOffset;
-                }
-                h = h * scale + offset;
-            }
-            if (borderWidth > 0.0f) { // mountains close the world in
-                const float edge = std::min({p.x, p.y, w - p.x, d - p.y});
-                const float t = std::clamp(1.0f - edge / borderWidth, 0.0f, 1.0f);
-                h += t * t * borderHeight;
-            }
-        }
-    }
-}
-
 int dangerAt(const GameContext& ctx, const glm::vec3& position) {
     if (ctx.biomes.empty()) return ctx.danger;
     const int i = ctx.biomes.at({position.x, position.z});

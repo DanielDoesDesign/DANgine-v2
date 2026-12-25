@@ -11,6 +11,7 @@
 #include "prefabs.h"
 #include "rigs.h"
 #include "systems.h"
+#include "terrain_shape.h"
 
 #include <nlohmann/json.hpp>
 
@@ -116,23 +117,6 @@ void spawnMapEntities(GameContext& ctx, const json& doc) {
     }
 }
 
-// One "sculpt" stroke: a smooth bump (or hollow) of `height` metres over `radius`. Strokes add, so
-// their order does not matter (and the editor can apply one to the live terrain).
-void applySculpt(Heightfield& hf, glm::vec2 c, float radius, float height) {
-    radius = std::max(radius, 0.1f);
-    const int c0 = std::max(0, static_cast<int>(std::floor((c.x - radius - hf.origin.x) / hf.cellSize)));
-    const int c1 = std::min(hf.cols - 1, static_cast<int>(std::ceil((c.x + radius - hf.origin.x) / hf.cellSize)));
-    const int r0 = std::max(0, static_cast<int>(std::floor((c.y - radius - hf.origin.z) / hf.cellSize)));
-    const int r1 = std::min(hf.rows - 1, static_cast<int>(std::ceil((c.y + radius - hf.origin.z) / hf.cellSize)));
-    for (int r = r0; r <= r1; ++r) {
-        for (int col = c0; col <= c1; ++col) {
-            const glm::vec2 p(hf.origin.x + static_cast<float>(col) * hf.cellSize, hf.origin.z + static_cast<float>(r) * hf.cellSize);
-            const float k = 1.0f - glm::length(p - c) / radius;
-            if (k > 0.0f) hf.at(col, r) += height * k * k * (3.0f - 2.0f * k);
-        }
-    }
-}
-
 // What colours the terrain, copied once the level is built so chunk workers can read it while the
 // game runs: the walk grid (light's line of sight), the light, the biomes and the look.
 struct TerrainShade {
@@ -235,41 +219,12 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
         return false;
     }
     const json& t = j.at("terrain");
-    const NoiseTerrainSettings ts = noiseSettings(j);
-    Heightfield hf = makeNoiseHeightfield(ts);
+    const NoiseTerrainSettings ts = terrainNoiseSettings(j);
     ctx.biomes = parseBiomes(j.value("biomes", json::array()));
-    const json& border = j.value("border", json::object());
-    const float borderWidth = border.value("width", 0.0f);
-    const float wallInset = border.value("wall", 0.0f); // walkable distance from the edge stops here
-    shapeTerrain(hf, ctx.biomes, borderWidth, border.value("height", 0.0f));
-
-    // Shape: flat plots (buildings, the start) and a gentle path between them.
-    for (const json& f : j.value("flatten", json::array())) {
-        const glm::vec2 c(f["pos"][0].get<float>(), f["pos"][1].get<float>());
-        flattenHeightfield(hf, c, f.value("radius", 10.0f), hf.heightAt(c.x, c.y));
-    }
-    std::vector<std::vector<glm::vec2>> paths; // "path": one polyline; "paths": several
-    const auto readPath = [&](const json& list) {
-        auto& path = paths.emplace_back();
-        for (const json& p : list) path.emplace_back(p[0].get<float>(), p[1].get<float>());
-    };
-    if (j.contains("path")) readPath(j["path"]);
-    for (const json& p : j.value("paths", json::array())) readPath(p);
-    for (const auto& path : paths) {
-        for (std::size_t i = 0; i + 1 < path.size(); ++i) {
-            const float len = glm::length(path[i + 1] - path[i]);
-            for (float s = 0.0f; s < len; s += 3.0f) {
-                const glm::vec2 c = glm::mix(path[i], path[i + 1], s / len);
-                flattenHeightfield(hf, c, 4.0f, hf.heightAt(c.x, c.y), 0.3f);
-            }
-        }
-    }
-    // "sculpt": hills and hollows painted in the editor: {pos [x, z], radius, height (+/- metres)}.
-    // Last, over the finished shape, so the editor's live strokes (sculptTerrain) match a reload.
-    for (const json& s : j.value("sculpt", json::array())) {
-        applySculpt(hf, {s["pos"][0].get<float>(), s["pos"][1].get<float>()}, s.value("radius", 4.0f), s.value("height", 1.0f));
-    }
-    ctx.terrain = std::move(hf);
+    const float wallInset = j.value("border", json::object()).value("wall", 0.0f); // walkable distance from the edge stops here
+    // Shape: biome relief, border mountains, flat plots, gentle paths, sculpt strokes (terrain_shape.h).
+    ctx.terrain = buildTerrainHeights(j, ctx.biomes);
+    const std::vector<std::vector<glm::vec2>> paths = terrainPaths(j);
     const Heightfield& ground = *ctx.terrain;
     const float snowLine = t.value("snowLine", 1e9f); // the ground's collision arrives with its chunks
     ctx.loadStats.mark("terrain");
