@@ -7,20 +7,33 @@ BLENDER.md.
 
 ## Status
 
+M15 is one numbered list, done strictly in order: each step is finished, tested (full ctest run) and
+committed before the next starts. No step runs alongside another. Blender work that was done early, out of
+order (steps 0b and 0c), is listed where it happened; nothing else is done out of order.
+
 | Step | What | Status |
 |---|---|---|
-| 0 | This document; branch `m15`; the main menu says SANDBOX | done |
-| A1 | `dangine::World` (per level) and `dangine::Scene` (per session) in the engine (`dangine/scene.h`; WORLD_SPLIT.md steps 1–2); chunk maths in `dangine/chunk.h` | done: `GameContext` holds a `Scene`; 306/306 tests |
-| A2 | Core components, `AssetCache`, `PrefabRegistry`, rigs | planned |
-| A3 | Level loading + `LevelHooks`; lighting / render / body / portal systems; blocks; chunk and area streaming; sleep | planned |
-| A4 | Player, bindings, settings, menu framework, message log, probe, command docs, generic MCP tools | planned |
-| A5 | Dialogue and conversations, cutscene verbs, quests and errands (registered verbs) | planned |
-| A6 | The editor as its own library, `dangine_editor` | planned |
-| A7 | Isolation proof: `tests/engine_only/` app + a build check that `engine/` includes no game header | planned |
-| P1 | `CollisionWorld` on Jolt Physics (boxes, convex hulls, heightfields, triangle meshes) | planned |
-| P2 | Player and monsters as Jolt `CharacterVirtual` capsules; the movement feel matched to M14 | planned |
+| 0 | This document; branch `m15`; the main menu says SANDBOX; `blender.cmd` | done |
+| 0b | (done early) the DANgine Blender extension: New cave, Validate, Export, headless export, test fixture (BLENDER.md) | done: 10 `blender.*` tests |
+| 0c | (done early) Blender 5.3.1 ARM64 and `uv` installed; `blender.cmd` points at 5.3 | done |
+| 1 | `dangine::World` (per level) and `dangine::Scene` (per session) in the engine (`dangine/scene.h`; WORLD_SPLIT.md steps 1–2); chunk maths in `dangine/chunk.h` | done: `GameContext` holds a `Scene`; 306/306 tests |
+| 2 | Core components (`dangine/components.h`), `AssetCache` (`dangine/assets.h`), rigs (`dangine/rigs.h`), `PrefabRegistry` (`dangine/prefabs.h`) | done: 316/316 tests |
+| 3 | Level loading + `LevelHooks`; lighting / render / body / portal systems; blocks; chunk and area streaming; sleep | next |
+| 4 | Player, bindings, settings, menu framework, message log, probe, command docs, generic MCP tools | planned |
+| 5 | Dialogue and conversations, cutscene verbs, quests and errands (registered verbs) | planned |
+| 6 | The editor as its own library, `dangine_editor` (thumbnails switch to `scene.prefabs` here) | planned |
+| 7 | Isolation proof: `tests/engine_only/` app + a build check that `engine/` includes no game header | planned |
+| 8 | `CollisionWorld` on Jolt Physics (boxes, convex hulls, heightfields, triangle meshes); feel numbers recorded first | planned |
+| 9 | Player and monsters as Jolt `CharacterVirtual` capsules; the movement feel matched to M14 | planned |
+| 10 | Blender Lab's official MCP server registered in `.mcp.json` as `blender` | planned |
+| 11 | Engine glTF loader on `cgltf` (`dangine/gltf_model.h`) | planned |
+| 12 | Cave collision through Jolt triangle meshes | planned |
+| 13 | Scene levels: a World built from a `.glb` (areas, portals, lighting, hot reload) | planned |
+| 14 | The editor opens, reimports and places entities in scene levels | planned |
+| 15 | Cave navigation (Recast/Detour navmesh) for brains and `player_goto` | planned |
+| 16 | The first real cave, built over the Blender MCP | planned |
 
-Phase A changes no behaviour: every step keeps the full ctest run green (303/303 at the M14 merge).
+Steps 1–7 change no behaviour: each keeps the full ctest run green.
 
 ## Decisions
 
@@ -91,6 +104,6 @@ The engine holds the mechanism, and the game registers what it means (ARCHITECTU
 
 ## Rules
 
-- `engine/` never includes a game header and never names a game concept. A7 adds a build check for headers.
+- `engine/` never includes a game header and never names a game concept. Step 7 adds a build check for headers.
 - Code moves; it is not copied. Each step leaves no duplicate behind and no forwarding shims in the game.
-- A step merges only when its scenarios pass. The full run follows A1, A3 and A6.
+- A step is committed only when the full ctest run passes.

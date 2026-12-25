@@ -6,18 +6,10 @@ the tool for entities and props.
 
 ## Status
 
-| Step | What | Status |
-|---|---|---|
-| B0 | `tools/Blender/blender.cmd` (opens Blender, or passes arguments for headless runs) | done |
-| B1 | Blender 5.x ARM64, at least 5.1 (needed by the official MCP) | done: Blender 5.3.1 ARM64 (winget), `blender.cmd` points at it; the `blender.*` tests pass on it |
-| B2 | Blender Lab's official MCP server, registered in `.mcp.json` as `blender` | planned |
-| B3 | The DANgine Blender extension: New cave, Validate, Export to DANgine, headless export, test fixture | done: `dangine_blender` extension, shared `qc.py`/`export.py`, `export_level.py`, `make_fixture.py`, `blender.*` tests |
-| C1 | Engine glTF loader on `cgltf` (`dangine/gltf_model.h`) | planned |
-| C2 | Cave collision through Jolt triangle meshes (ENGINE_SPLIT.md P1) | planned |
-| C3 | Scene levels: a World built from a `.glb` (areas, portals, lighting, hot reload) | planned |
-| C4 | The editor opens, reimports and places entities in scene levels | planned |
-| C5 | Cave navigation (Recast/Detour navmesh) for brains and `player_goto` | planned |
-| C6 | The first real cave, built over the Blender MCP | planned |
+The steps are numbered in the milestone's one list in ENGINE_SPLIT.md ("Status"), done strictly in order.
+Done so far: `blender.cmd` (step 0), the DANgine Blender extension (0b) and Blender 5.3.1 ARM64 (0c). Still
+to come: the Blender MCP (10), the glTF loader (11), cave collision (12), scene levels (13), the editor for
+them (14), cave navigation (15) and the first real cave (16).
 
 ## Who owns what
 
