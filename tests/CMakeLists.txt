@@ -31,7 +31,7 @@ add_executable(dangine_tests
 )
 # Game-side pure logic (the sandbox library) is tested too when the sandbox is built.
 if(TARGET sandbox_game) # game-side pure logic: the editor's modules
-    target_sources(dangine_tests PRIVATE test_entity_props.cpp test_cad_geometry.cpp test_level_files.cpp test_gizmo3d.cpp test_conversation.cpp test_sleep.cpp test_doors.cpp)
+    target_sources(dangine_tests PRIVATE test_entity_props.cpp test_cad_geometry.cpp test_level_files.cpp test_gizmo3d.cpp test_conversation.cpp test_sleep.cpp test_doors.cpp test_chunk_scatter.cpp test_chunk_lighting.cpp)
     target_include_directories(dangine_tests PRIVATE ${PROJECT_SOURCE_DIR}/game/sandbox/src)
     target_link_libraries(dangine_tests PRIVATE sandbox_game)
     add_dependencies(dangine_tests sandbox_assets)
