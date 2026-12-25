@@ -22,7 +22,7 @@
     "cell": 3,
     "bigCell": 6,
     "big": ["crypt", "house", "stall", "well"],
-    "modelHall": { "margin": 1 },
-    "dungeons": ["crypt_depths", "barrow_kings", "blackpine_hollow", "drowned_temple", "vaelmoor_spire"]
+    "modelHall": { "margin": 1, "skip": ["exit_door", "bridge_cave", "bridge_stairs"] },
+    "dungeons": ["crypt_depths", "barrow_kings", "blackpine_hollow", "drowned_temple", "vaelmoor_spire", "random_dungeon"]
   }
 }

@@ -3,6 +3,8 @@
 // with pixel-art textures. Faces are triangulated, one mesh per material. UV v is flipped to
 // the engine's convention (v = 0 is the image's top row). Units are whatever the file uses
 // (Blockbench: 1 unit = 1 block = 16 model pixels).
+// Thread-safe: parsing and loading touch no GL and no shared state, so they can run in a job's
+// prepare on a worker (see jobs.h); upload the parts on the main thread.
 #include <dangine/renderer.h>
 
 #include <string>

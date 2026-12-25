@@ -17,8 +17,8 @@ using ojson = nlohmann::ordered_json;
 
 // Per-entity params, from what the game reads. applyEntityParams (dungeons.cpp) runs for every
 // entity of an outdoor level (levels.cpp loadOutdoors) and acts on those with a Portal: the
-// entrance "crypt" and the stairs "exit" (prefabs.cpp). Grid (dungeon) levels do not apply params;
-// their stairs point back up through the level's "exit" block instead.
+// entrance "crypt" and the ways out "exit" and "exit_door" (prefabs.cpp). Grid (dungeon) levels do
+// not apply params; their ways out point back up through the level's "exit" block instead.
 constexpr ParamSpec kCrypt[] = {
     {"to", ParamKind::Level, "test_room", "Level the doorway leads down to."},
     {"door", ParamKind::Spawn, "crypt_door", "Name of the arrival point outside the door (the target level's exit spawn)."},
@@ -41,7 +41,7 @@ struct TypeSpecs {
     std::string_view type;
     std::span<const ParamSpec> params;
 };
-constexpr TypeSpecs kTypes[] = {{"crypt", kCrypt}, {"exit", kExit}, {"rig", kRig}};
+constexpr TypeSpecs kTypes[] = {{"crypt", kCrypt}, {"exit", kExit}, {"exit_door", kExit}, {"rig", kRig}};
 
 constexpr std::string_view kCallerKeys[] = {"type", "pos", "tile", "yaw", "scale", "loot"}; // loot: the chest editor (editLootTable)
 

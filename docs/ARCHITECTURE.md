@@ -78,7 +78,10 @@ Prefer text tools (`entity_list`, `map_view`, `player_state`, `watch_get`, `ui_t
   billboard sprites, a 2D UI canvas (`drawRect`/`drawText`/`drawImage`, chunky pixels), and
   full-resolution overlay meshes for editor gizmos.
 - **Levels**: grid maps (tile painting, `grid_map.h`), outdoor heightfields, blockout blocks, and
-  entities placed from the level JSON. The level JSON is also the editor's document.
+  entities placed from the level JSON. The level JSON is also the editor's document. Dungeons
+  are hand-made in the editor (over MCP when an LLM helps). A `"generate"` block (seeded layout,
+  `dungeon_gen.h`) is a tool, not the norm: rough out a big layout, open it in the editor and save
+  it as a hand-made map; `random_dungeon` keeps it in play.
 - **Physics**: a static `CollisionWorld` (boxes and convex brushes), swept collide-and-slide with
   a Quake-style controller.
 - **Animation**: keyframe tracks with easing (`anim.h`), clips sampled onto named bones, rigs loaded

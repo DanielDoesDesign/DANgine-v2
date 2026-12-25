@@ -135,6 +135,7 @@ struct DungeonGate {
     std::string level, title;
     int danger = 1, size = 1, monsters = 1; // size/monsters: 0 small/few, 1 normal, 2 large/many
     bool fresh = false;                     // a new layout every time (random seed)
+    bool generated = false;                 // the level has "generate": size, monsters and layout apply
     int baseDanger = 1, width = 36, height = 28, rooms = 8, count = 6; // from the level file
 };
 
@@ -236,6 +237,11 @@ struct Portal {
     dangine::AABB trigger;
     std::string message; // logged on the way through
     std::optional<glm::vec3> approach; // a point outside the doorway; the walk grid is kept open to it
+};
+
+// An exit door's shut leaf, its own model entity ("door": false removes it, dungeons.h).
+struct DoorLeaf {
+    dangine::Entity leaf = dangine::kNoEntity;
 };
 
 // A person to talk to (E): quests in assets/quests.json name their giver by `id`.

@@ -1,4 +1,5 @@
 #include <cmath>
+#include "render/handle_pool.h"
 #include "render/render_util.h"
 
 #include <doctest/doctest.h>
@@ -58,4 +59,34 @@ TEST_CASE("frame timing: jittery vsync frames snap to the refresh period without
     CHECK(dangine::snapFrameTime(0.5, period, residual) == 0.5);  // a stall stays a stall
     CHECK(residual == 0.0);
     CHECK(dangine::snapFrameTime(0.016, 0.0, residual) == 0.016); // unknown refresh: unchanged
+}
+
+TEST_CASE("handle pool: 1-based handles, 0 invalid, freed handles reused in O(1)") {
+    dangine::HandlePool<int> pool;
+    CHECK(pool.get(0) == nullptr);
+    const std::uint32_t a = pool.add(10), b = pool.add(20), c = pool.add(30);
+    CHECK(a == 1);
+    CHECK(b == 2);
+    CHECK(c == 3);
+    CHECK(*pool.get(b) == 20);
+    CHECK(pool.remove(b) == 20);
+    CHECK(pool.get(b) == nullptr);
+    CHECK_FALSE(pool.remove(b).has_value()); // already freed
+    CHECK_FALSE(pool.remove(0).has_value());
+    CHECK_FALSE(pool.remove(99).has_value());
+    CHECK(pool.remove(a) == 10);
+    const std::uint32_t d = pool.add(40), e = pool.add(50), f = pool.add(60);
+    CHECK(d == a); // latest freed first
+    CHECK(e == b);
+    CHECK(f == 4); // free list empty: grows
+    CHECK(*pool.get(d) == 40);
+    CHECK(*pool.get(e) == 50);
+    CHECK(*pool.get(c) == 30);
+    int sum = 0;
+    pool.forEach([&](int v) { sum += v; });
+    CHECK(sum == 40 + 50 + 30 + 60);
+    pool.clear();
+    CHECK(pool.get(c) == nullptr);
+    CHECK(pool.add(1) == 1); // clear forgets the free list too
+    CHECK(pool.add(2) == 2);
 }

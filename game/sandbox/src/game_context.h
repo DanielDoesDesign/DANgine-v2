@@ -177,6 +177,7 @@ struct GameContext {
     std::map<std::string, SpawnPoint> spawns;   // named arrival points ("start", "crypt_door", ...)
     std::string levelOverride; // level JSON to load instead of the file, once (the editor's reload)
     std::string levelSource;   // the JSON the current level was built from (after generation)
+    int galleryLeftOut = 0; // prefabs the gallery leaves out on purpose (its skip lists), for sb_exhibits_missing
     std::string levelPatch; // JSON merge patch for the next level load (dungeon gates), with "_for": level
     std::optional<Travel> travel;               // set by portalSystem
     dangine::Entity openShop = dangine::kNoEntity; // the merchant being talked to

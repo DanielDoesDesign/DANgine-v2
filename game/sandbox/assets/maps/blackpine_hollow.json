@@ -1,48 +1,79 @@
 {
-  "name": "Blackpine Hollow",
-  "danger": 2,
-  "tileSize": 2.0,
-  "wallHeight": 3.0,
-  "textures": {
-    "wall": "assets/textures/brick.png",
-    "floor": "assets/textures/planks.png",
-    "ceiling": "assets/textures/planks.png"
-  },
-  "fog": {
-    "color": [
-      0.02,
-      0.03,
-      0.02
-    ],
-    "start": 3.0,
-    "end": 24.0
-  },
-  "ambient": [
-    0.3,
-    0.36,
-    0.3
-  ],
-  "generate": {
-    "seed": 23,
-    "width": 34,
-    "height": 26,
-    "rooms": 8
-  },
-  "populate": {
-    "monsters": [
-      "wolf"
-    ],
-    "count": 6,
-    "gems": 5,
-    "potion": true,
-    "boss": {
-      "type": "wolf",
-      "title": "Old Greyjaw"
-    }
-  },
+  "ambient": [0.3, 0.36, 0.3],
+  "bossTile": [27, 10],
   "clears": "cleared:hollow",
-  "exit": {
-    "level": "overworld",
-    "spawn": "hollow_door"
-  }
+  "danger": 2,
+  "entities": [
+    { "tile": [5, 2], "type": "exit_door", "yaw": 90.0 },
+    { "tile": [13, 8], "type": "torch" },
+    { "tile": [8, 12], "type": "torch" },
+    { "tile": [22, 3], "type": "torch" },
+    { "tile": [19, 8], "type": "torch" },
+    { "tile": [25, 22], "type": "torch" },
+    { "tile": [20, 24], "type": "torch" },
+    { "tile": [12, 14], "type": "torch" },
+    { "tile": [8, 17], "type": "torch" },
+    { "tile": [32, 18], "type": "torch" },
+    { "tile": [27, 23], "type": "torch" },
+    { "tile": [8, 1], "type": "torch" },
+    { "tile": [6, 3], "type": "torch" },
+    { "tile": [22, 15], "type": "torch" },
+    { "tile": [18, 17], "type": "torch" },
+    { "tile": [28, 8], "type": "torch" },
+    { "tile": [26, 11], "type": "torch" },
+    { "tile": [10, 12], "type": "wolf" },
+    { "tile": [22, 6], "type": "wolf" },
+    { "tile": [24, 23], "type": "wolf" },
+    { "tile": [11, 14], "type": "wolf" },
+    { "tile": [31, 21], "type": "wolf" },
+    { "tile": [20, 16], "type": "wolf" },
+    { "tile": [28, 19], "type": "gem" },
+    { "tile": [9, 17], "type": "gem" },
+    { "tile": [11, 10], "type": "gem" },
+    { "tile": [9, 9], "type": "gem" },
+    { "tile": [22, 5], "type": "gem" },
+    { "tile": [9, 15], "type": "potion" },
+    { "tile": [27, 10], "type": "wolf" }
+  ],
+  "exit": { "level": "overworld", "spawn": "hollow_door" },
+  "fog": { "color": [0.02, 0.03, 0.02], "end": 24.0, "start": 3.0 },
+  "grid": [
+    "##################################",
+    "######...#########################",
+    "#####..S.#########################",
+    "######...##########....###########",
+    "#######.###########....###########",
+    "#######.###########....###########",
+    "#######.###########.....##########",
+    "#######.###########.....##########",
+    "#######.......#####.....##...#####",
+    "#######.......#######.#.##...#####",
+    "#######.................##...#####",
+    "#######.......######..#.##...#####",
+    "#######.......######..#.###.######",
+    "#######.##..########..#.###.######",
+    "#######......#######..#.###.######",
+    "#######......#####......###.######",
+    "#######......#####......###.######",
+    "########.....#####......###.######",
+    "#######################.###......#",
+    "#######################.###......#",
+    "#######################.###......#",
+    "#######################.###......#",
+    "####################......#......#",
+    "####################.............#",
+    "####################......########",
+    "##################################"
+  ],
+  "name": "Blackpine Hollow",
+  "populate": {
+    "boss": { "title": "Old Greyjaw", "type": "wolf" }
+  },
+  "textures": {
+    "ceiling": "assets/textures/planks.png",
+    "floor": "assets/textures/planks.png",
+    "wall": "assets/textures/brick.png"
+  },
+  "tileSize": 2.0,
+  "wallHeight": 3.0
 }

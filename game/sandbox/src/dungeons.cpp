@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 using dangine::Entity;
 using nlohmann::json;
@@ -60,8 +61,40 @@ json buildGeneratedDungeon(const json& level) {
         return r.centre();
     };
 
-    used.push_back(start.min);
-    entities.push_back({{"type", "exit"}, {"tile", tile(start.min)}}); // stairs back up, beside the arrival
+    // The way out: a door set into the start room's wall, nearest the arrival: a recess carved out
+    // of a wall tile whose back and sides stay solid, off the room's corners. Else stairs in a corner.
+    const auto solid = [&](glm::ivec2 t) {
+        return t.y >= 0 && t.y < static_cast<int>(rows.size()) && t.x >= 0 && t.x < static_cast<int>(rows[0].size()) &&
+               rows[static_cast<std::size_t>(t.y)][static_cast<std::size_t>(t.x)] == '#';
+    };
+    struct Wall { glm::ivec2 out; float yaw; }; // outward from the room; the door's yaw (room toward +z at 0)
+    constexpr Wall kWalls[] = {{{0, -1}, 0.0f}, {{0, 1}, 180.0f}, {{-1, 0}, 90.0f}, {{1, 0}, 270.0f}};
+    struct Door { glm::ivec2 recess, front; float yaw; };
+    std::optional<Door> door;
+    int best = 1 << 30;
+    const glm::ivec2 lo = start.min, hi = start.min + start.size - 1;
+    for (const Wall& w : kWalls) {
+        const glm::ivec2 side(w.out.y, w.out.x);
+        for (int y = lo.y; y <= hi.y; ++y) {
+            for (int x = lo.x; x <= hi.x; ++x) {
+                const glm::ivec2 front(x, y), t = front + w.out, d = front - start.centre();
+                if ((x == lo.x || x == hi.x) && (y == lo.y || y == hi.y)) continue; // a corner
+                if (front == start.centre() || d.x * d.x + d.y * d.y >= best) continue;
+                if (!solid(t) || !solid(t + w.out) || !solid(t + side) || !solid(t - side)) continue;
+                best = d.x * d.x + d.y * d.y;
+                door = Door{t, front, w.yaw};
+            }
+        }
+    }
+    if (door) {
+        rows[static_cast<std::size_t>(door->recess.y)][static_cast<std::size_t>(door->recess.x)] = '.';
+        out["grid"] = rows;
+        used.push_back(door->front);
+        entities.push_back({{"type", "exit_door"}, {"tile", tile(door->recess)}, {"yaw", door->yaw}});
+    } else {
+        used.push_back(start.min);
+        entities.push_back({{"type", "exit"}, {"tile", tile(start.min)}}); // stairs back up, beside the arrival
+    }
     for (const dangine::DungeonRoom& r : d.rooms) { // two torches per room, opposite corners
         for (glm::ivec2 t : {glm::ivec2(r.min.x + r.size.x - 1, r.min.y), glm::ivec2(r.min.x, r.min.y + r.size.y - 1)}) {
             if (std::find(used.begin(), used.end(), t) != used.end()) continue;
@@ -121,6 +154,18 @@ void finishDungeon(GameContext& ctx, const json& level) {
             p.spawn = exit.value("spawn", p.spawn);
         });
     }
+    if (level.value("door", json()) != json(true)) { // exit doors stand open unless the level asks for doors
+        std::vector<Entity> doors;
+        ctx.registry.each<DoorLeaf>([&](Entity e, DoorLeaf&) { doors.push_back(e); });
+        for (const Entity e : doors) {
+            const Entity leaf = ctx.registry.get<DoorLeaf>(e)->leaf;
+            if (const ModelVisual* m = ctx.registry.get<ModelVisual>(leaf)) {
+                for (const dangine::MeshHandle h : m->baked) ctx.renderer->destroyMesh(h);
+            }
+            ctx.registry.destroy(leaf);
+            ctx.registry.remove<DoorLeaf>(e);
+        }
+    }
     const json& boss = level.value("populate", json::object()).value("boss", json());
     if (!boss.is_object() || !level.contains("bossTile")) return;
     const glm::vec3 at = dangine::gridTileCenter(*ctx.map, {level["bossTile"][0].get<int>(), level["bossTile"][1].get<int>()});
@@ -140,7 +185,8 @@ void applyEntityParams(GameContext& ctx, Entity e, const json& params) {
     if (Portal* p = ctx.registry.get<Portal>(e)) {
         p->level = params.value("to", p->level);
         if (auto it = ctx.spawns.find("_door"); it != ctx.spawns.end()) { // the entrance's arrival point
-            ctx.spawns[params.value("door", std::string("crypt_door"))] = it->second;
+            const json& name = params.value("door", json());
+            ctx.spawns[name.is_string() ? name.get<std::string>() : "crypt_door"] = it->second;
             ctx.spawns.erase(it);
         }
         if (params.contains("requires")) {

@@ -163,6 +163,10 @@ void finishGallery(GameContext& ctx, const json& level) {
         ctx.registry.remove<Pickup>(e);
         ctx.registry.add<Exhibit>(e, {type});
     }
+    const json& g = level.at("gallery");
+    std::set<std::string> leftOut = g.value("skip", std::set<std::string>{});
+    if (g.contains("modelHall")) leftOut.merge(g["modelHall"].value("skip", std::set<std::string>{}));
+    ctx.galleryLeftOut = static_cast<int>(leftOut.size());
     ctx.spawns.erase("_door");
     for (const json& gate : level.value("_gates", json::array())) {
         spawnDungeonGate(ctx, gate["level"], gate["x"].get<float>(), gate["wallZ"].get<float>());

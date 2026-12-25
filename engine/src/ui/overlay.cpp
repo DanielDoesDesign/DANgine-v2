@@ -2,6 +2,7 @@
 
 #include <dangine/app.h>
 #include <dangine/cvar.h>
+#include <dangine/jobs.h>
 
 #include <imgui.h>
 
@@ -64,6 +65,11 @@ void drawDebugOverlay(EngineState& e) {
     ImGui::Text("GPU %u meshes %.1f MiB   %u textures %.1f MiB", res.meshes, mib(res.meshBytes), res.textures,
                 mib(res.textureBytes));
     if (const std::uint64_t ram = processMemoryBytes()) ImGui::Text("RAM %.0f MiB (working set)", mib(ram));
+    const JobStats js = jobs().stats();
+    ImGui::Text("Jobs %d workers  %d queued  %d running  %d to commit  %llu done", js.workers, js.queued, js.running,
+                js.commitsPending, static_cast<unsigned long long>(js.done));
+    ImGui::Text("     commits %.2f ms last frame (max %.2f)   busy %.0f%%", js.lastPumpMs, js.longestCommitMs,
+                js.workerBusy * 100.0f);
     ImGui::Text("Game time %.2fs %s", e.gameTime, e.paused ? "[PAUSED]" : "");
     if (e.mcpRunning) {
         ImGui::Text("MCP http://127.0.0.1:%d/mcp", e.mcpPort);

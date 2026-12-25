@@ -1,21 +1,21 @@
 {
-  "name": "a gate's wall panel sets the run (aimed buttons), and the gate enters the dungeon with it",
+  "name": "a generated level's gate panel sets the run (aimed buttons), and the gate enters the dungeon with it",
   "steps": [
-    {"note": "positions follow the gallery layout (it grows with the prefab list: move these when prefabs are added): the third gate (Blackpine Hollow, danger II) and its panel"},
+    {"note": "positions follow the gallery's dungeon hall (a gate per dungeon, centred: move these when dungeons are added). The last gate is The Shifting Depths (random_dungeon, generated, danger I): only generated levels get the size, monsters and layout buttons"},
     {"exec": "level gallery dungeons"},
-    {"tool": "player_teleport", "args": {"x": 18.6, "z": 90.2}},
-    {"tool": "player_look", "args": {"at": [18.581, 1.25, 91.81]}},
+    {"tool": "player_teleport", "args": {"x": 33.6, "z": 90.2}},
+    {"tool": "player_look", "args": {"at": [33.581, 1.25, 91.81]}},
     {"step": 2},
     {"exec": "use"},
     {"exec": "use"},
     {"note": "the next button along is a different setting: size"},
-    {"tool": "player_look", "args": {"at": [18.394, 1.25, 91.81]}},
+    {"tool": "player_look", "args": {"at": [33.394, 1.25, 91.81]}},
     {"step": 2},
     {"exec": "use"},
-    {"tool": "player_look", "args": {"at": [20.65, 1.5, 91.8]}},
+    {"tool": "player_look", "args": {"at": [35.65, 1.5, 91.8]}},
     {"step": 2},
     {"exec": "use"},
-    {"until": {"watch": "sb_danger", "eq": 4}, "max": 600},
+    {"until": {"watch": "sb_danger", "eq": 3}, "max": 600},
     {"expect": "sb_outdoors", "eq": 0},
     {"expect": "sb_enemies", "ge": 1}
   ]

@@ -2,6 +2,7 @@
 #include "core/engine_state.h"
 #include "core/frame_timing.h"
 #include "core/input_impl.h"
+#include "core/jobs_internal.h"
 #include "devtools/control.h"
 #include "devtools/mcp_server.h"
 #include "devtools/perf_watch.h"
@@ -248,6 +249,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         return 1;
     }
 
+    startEngineJobs(); // before onInit: games may submit jobs there
     if (!app.onInit(*e.renderer)) {
         log::error("App::onInit failed");
         e.quit = true;
@@ -409,6 +411,8 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
             e.renderer->setVsync(cv.vsync->asBool());
         }
 
+        pumpEngineJobs(); // background-load commits (uploads, spawns) within ld_budget_ms, paused or not
+
         float dt = 0.0f;
         if (!e.paused) {
             double step = realDt;
@@ -512,6 +516,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
     in.setMouseCaptured(false);
     scripts.abort("engine shutting down");
     mcpServer.stop();
+    stopEngineJobs(); // pending jobs may reference game state: drop them before the game shuts down
     app.onShutdown();
     log::debug("shutdown: imgui");
     e.renderer->imguiShutdown();

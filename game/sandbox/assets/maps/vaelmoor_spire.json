@@ -1,49 +1,91 @@
 {
-  "name": "Spire of Vaelmoor",
-  "danger": 5,
-  "tileSize": 2.0,
-  "wallHeight": 3.0,
-  "textures": {
-    "wall": "assets/textures/brick.png",
-    "floor": "assets/textures/flagstone.png",
-    "ceiling": "assets/textures/flagstone.png"
-  },
-  "fog": {
-    "color": [
-      0.03,
-      0.03,
-      0.05
-    ],
-    "start": 3.0,
-    "end": 24.0
-  },
-  "ambient": [
-    0.32,
-    0.32,
-    0.4
-  ],
-  "generate": {
-    "seed": 53,
-    "width": 40,
-    "height": 29,
-    "rooms": 11
-  },
-  "populate": {
-    "monsters": [
-      "wraith",
-      "skeleton"
-    ],
-    "count": 6,
-    "gems": 8,
-    "potion": true,
-    "boss": {
-      "type": "wraith",
-      "title": "The Pale Regent"
-    }
-  },
+  "ambient": [0.32, 0.32, 0.4],
+  "bossTile": [35, 21],
   "clears": "cleared:spire",
-  "exit": {
-    "level": "overworld",
-    "spawn": "spire_door"
-  }
+  "danger": 5,
+  "entities": [
+    { "tile": [3, 8], "type": "exit_door", "yaw": 180.0 },
+    { "tile": [15, 17], "type": "torch" },
+    { "tile": [11, 21], "type": "torch" },
+    { "tile": [32, 21], "type": "torch" },
+    { "tile": [27, 26], "type": "torch" },
+    { "tile": [36, 18], "type": "torch" },
+    { "tile": [34, 23], "type": "torch" },
+    { "tile": [19, 10], "type": "torch" },
+    { "tile": [17, 13], "type": "torch" },
+    { "tile": [22, 22], "type": "torch" },
+    { "tile": [20, 27], "type": "torch" },
+    { "tile": [10, 4], "type": "torch" },
+    { "tile": [8, 8], "type": "torch" },
+    { "tile": [34, 9], "type": "torch" },
+    { "tile": [29, 11], "type": "torch" },
+    { "tile": [12, 12], "type": "torch" },
+    { "tile": [7, 14], "type": "torch" },
+    { "tile": [20, 3], "type": "torch" },
+    { "tile": [15, 6], "type": "torch" },
+    { "tile": [5, 2], "type": "torch" },
+    { "tile": [1, 7], "type": "torch" },
+    { "tile": [26, 15], "type": "torch" },
+    { "tile": [21, 19], "type": "torch" },
+    { "tile": [13, 19], "type": "wraith" },
+    { "tile": [28, 22], "type": "skeleton" },
+    { "tile": [18, 10], "type": "wraith" },
+    { "tile": [21, 27], "type": "skeleton" },
+    { "tile": [10, 7], "type": "wraith" },
+    { "tile": [33, 9], "type": "skeleton" },
+    { "tile": [19, 13], "type": "gem" },
+    { "tile": [30, 24], "type": "gem" },
+    { "tile": [17, 11], "type": "gem" },
+    { "tile": [8, 4], "type": "gem" },
+    { "tile": [31, 24], "type": "gem" },
+    { "tile": [4, 3], "type": "gem" },
+    { "tile": [34, 20], "type": "gem" },
+    { "tile": [18, 11], "type": "gem" },
+    { "tile": [10, 8], "type": "potion" },
+    { "tile": [35, 21], "type": "wraith" }
+  ],
+  "exit": { "level": "overworld", "spawn": "spire_door" },
+  "fog": { "color": [0.03, 0.03, 0.05], "end": 24.0, "start": 3.0 },
+  "grid": [
+    "########################################",
+    "########################################",
+    "#.....##################################",
+    "#.....#########......###################",
+    "#.....##...####......###################",
+    "#..S.......####......###################",
+    "#.....##.................###############",
+    "#.....##...#######.#####.###############",
+    "###.####...#######.#####.###############",
+    "##########.#######.#####.####......#####",
+    "##########.######...####.####.......####",
+    "##########.######...####.####.......####",
+    "#######.............####.#######.##.####",
+    "#######.......###...####.#######.##.####",
+    "#######.......####.#####.#######.##.####",
+    "#############.####.##......#####.##.####",
+    "#############.####.##......#####.##.####",
+    "###########.....##.##......#####.##.####",
+    "###########.....##.##......#####.#...###",
+    "###########........##......#####.#...###",
+    "###########.....##.#####.#######.#...###",
+    "###########.....##.#####.##......#...###",
+    "##################.#...#.##......#...###",
+    "##################.#...#.##......#...###",
+    "##################.#...#.........#######",
+    "##################.......##......#######",
+    "####################...####......#######",
+    "####################...#################",
+    "########################################"
+  ],
+  "name": "Spire of Vaelmoor",
+  "populate": {
+    "boss": { "title": "The Pale Regent", "type": "wraith" }
+  },
+  "textures": {
+    "ceiling": "assets/textures/flagstone.png",
+    "floor": "assets/textures/flagstone.png",
+    "wall": "assets/textures/brick.png"
+  },
+  "tileSize": 2.0,
+  "wallHeight": 3.0
 }

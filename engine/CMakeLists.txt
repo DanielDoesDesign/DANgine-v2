@@ -14,6 +14,7 @@ add_library(dangine STATIC
     src/core/console.cpp
     src/core/engine.cpp
     src/core/input.cpp
+    src/core/jobs.cpp
     src/render/camera.cpp
     src/render/portal_math.cpp
     src/render/texture_loader.cpp

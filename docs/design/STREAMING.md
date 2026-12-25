@@ -10,14 +10,15 @@ was built, the measured numbers and what changed.
 |---|---|---|
 | 0 | This document | done |
 | 1 | Measure: load timings and resource stats in the debug overlay | done (first numbers below; re-measure on a quiet machine) |
-| 2 | Overworld chunk streaming | started: heightfield chunks + LOD and collision terrain tiles written in worktrees, not yet compiled |
+| 2 | Overworld chunk streaming | started: collision terrain tiles done (`CollisionWorld::addTerrainTile`, tested); heightfield chunks + LOD meshes with skirts done (`makeNoiseHeightfieldChunk`, `buildHeightfieldChunkMesh`, tested); not yet used by the game |
 | 3 | Dungeon areas and portals | engine half built (`dangine/areas.h`, tested); game side not started |
-| 4 | Worlds and linked portals (seamless crossings), bridges, wall exits | portal maths built (`dangine/portal_math.h`); doors built; bridge models and prefabs part-built in a worktree; World split inventory in WORLD_SPLIT.md |
+| 4 | Worlds and linked portals (seamless crossings), bridges, wall exits | portal maths built (`dangine/portal_math.h`); doors built; bridges (`bridge_cave`, `bridge_stairs`, anchors in bridges.h, walked in `maps/bridge_test.json`) and wall exits (`exit_door` in generated dungeons, teleporting) built, not yet placed in the overworld or linked; World split inventory in WORLD_SPLIT.md |
 | 5 | Authoring (editor) | planned |
 
-Also built for later stages: entity sleeping (`sleep.h`, not yet called from the game loop) and hitch watches
+Also built for later stages: entity sleeping (`sleep.h`, running: wake radius 60 m, watches `sb_awake` / `sb_asleep`) and hitch watches
 (`frame_ms_max`, `hitches`, `frame_ms_p99`, `hitch_reset`) for proving "no frame over budget". A job system
-(background prepare + budgeted main-thread commit) is in a worktree, not yet merged.
+(`dangine/jobs.h`: background prepare + main-thread commit within `ld_budget_ms`) runs in the engine, with
+`jobs_*` watches and a Jobs line in the overlay; no loader uses it yet.
 
 ## Decisions
 
@@ -135,7 +136,7 @@ The model:
 - Do the chunked heightfield first.
   - Today's `Heightfield` / `makeNoiseHeightfield` plus the shaping, flatten, path and sculpt steps in `loadOutdoors`
     run per chunk. Every step is position-based, so a chunk evaluates the same function over its own cells.
-  - Collision: `CollisionWorld::setTerrain` takes per-chunk tiles.
+  - Collision: `CollisionWorld::addTerrainTile` / `removeTerrainTile` per chunk (done).
 - Then: per-chunk walk grid, entities by chunk, deterministic scatter per chunk, sleeping, and the worker/budget loader.
 - **Overlay:** chunks loaded / loading / queued, the ring radius, entities awake/asleep, upload ms this frame.
 - **Instant path:** load every chunk at once. This stays for the editor and the tests, so the scenarios are unchanged.
@@ -171,6 +172,8 @@ The model:
 - **Wall exits:** the stairs sprite is replaced by `exit_door`, an opening set into a wall, with an optional door.
   In the main game it is the linked portal back. In the gallery/playtest it teleports to a spawn point, and dungeon
   gates still teleport.
+  Built: generated dungeons put it in the start room's wall (stairs only when no wall fits); a level's
+  `"door": false` takes the shut leaf away. The bridges and exit_door stay out of the gallery (modelHall `skip`).
 
 ### Stage 5: Authoring
 - **Editor:** edit near-camera chunks and areas and save per chunk/area; place linked portals; show chunk borders,

@@ -1,5 +1,6 @@
 #include "render/render_util.h"
 
+#include <dangine/image.h>
 #include <dangine/log.h>
 #include <dangine/renderer.h>
 
@@ -23,24 +24,39 @@
 
 namespace dangine {
 
-TextureHandle loadTexture(Renderer& renderer, const std::string& relativePath) {
+ImageData decodeImage(const std::uint8_t* bytes, std::size_t size) {
+    ImageData out;
+    int w = 0, h = 0, channels = 0;
+    stbi_uc* pixels = stbi_load_from_memory(bytes, static_cast<int>(size), &w, &h, &channels, 4);
+    if (!pixels) return out;
+    out.width = w;
+    out.height = h;
+    out.rgba.assign(pixels, pixels + static_cast<std::size_t>(w) * h * 4);
+    stbi_image_free(pixels);
+    return out;
+}
+
+ImageData decodeImage(const std::string& relativePath) {
     bool ok = false;
     const std::string bytes = readAssetFile(relativePath, &ok);
     if (!ok) {
         log::error("texture not found: {}", relativePath);
-        return 0;
+        return {};
     }
-    int w = 0, h = 0, channels = 0;
-    stbi_uc* pixels = stbi_load_from_memory(reinterpret_cast<const stbi_uc*>(bytes.data()),
-                                            static_cast<int>(bytes.size()), &w, &h, &channels, 4);
-    if (!pixels) {
-        log::error("texture decode failed: {} ({})", relativePath, stbi_failure_reason());
-        return 0;
-    }
-    TextureHandle handle = renderer.createTexture(w, h, pixels);
-    stbi_image_free(pixels);
-    log::info("texture {} ({}x{}) -> #{}", relativePath, w, h, handle);
+    ImageData img = decodeImage(reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size());
+    if (!img.valid()) log::error("texture decode failed: {} ({})", relativePath, stbi_failure_reason());
+    return img;
+}
+
+TextureHandle uploadImage(Renderer& renderer, const ImageData& image, const std::string& name) {
+    if (!image.valid()) return 0;
+    const TextureHandle handle = renderer.createTexture(image.width, image.height, image.rgba.data());
+    log::info("texture {} ({}x{}) -> #{}", name, image.width, image.height, handle);
     return handle;
+}
+
+TextureHandle loadTexture(Renderer& renderer, const std::string& relativePath) {
+    return uploadImage(renderer, decodeImage(relativePath), relativePath);
 }
 
 bool savePng(const std::string& path, int width, int height, const std::uint8_t* rgba) {

@@ -79,11 +79,22 @@ public:
         tags_.clear();
         brushes_.clear();
         brushTags_.clear();
-        terrain_ = nullptr;
+        terrainTiles_.clear();
     }
     // Optional ground: boxes never sink below it (checked at the box's centre). Not owned.
-    void setTerrain(const Heightfield* terrain) { terrain_ = terrain; }
-    const Heightfield* terrain() const { return terrain_; }
+    // Clears every terrain tile and adds this one (null: none). Unlike addTerrainTile it has no
+    // extent: past its edges the edge heights carry on (the heightfield's clamping).
+    void setTerrain(const Heightfield* terrain);
+    // The setTerrain heightfield (else the first tile), or null.
+    const Heightfield* terrain() const { return terrainTiles_.empty() ? nullptr : terrainTiles_.front().field; }
+    // Streamed ground: a tile covers its heightfield's extent (origin to origin + width/depth in X/Z).
+    // Ground queries and raycasts use the tile containing the point (on a shared edge, the first
+    // added); outside every tile there is no terrain. Not owned. Returns an id for removeTerrainTile.
+    int addTerrainTile(const Heightfield* tile);
+    void removeTerrainTile(int id);
+    std::size_t terrainTileCount() const { return terrainTiles_.size(); }
+    // Terrain height under (x, z); false when no tile covers it.
+    bool groundHeight(float x, float z, float& height) const;
     // `tag` groups boxes that are rebuilt together (e.g. editable level pieces); 0 = untagged.
     void addBox(const AABB& box, int tag = 0) {
         boxes_.push_back(box);
@@ -118,7 +129,14 @@ private:
     std::vector<int> tags_; // parallel to boxes_
     std::vector<Brush> brushes_;
     std::vector<int> brushTags_; // parallel to brushes_
-    const Heightfield* terrain_ = nullptr;
+    struct TerrainTile {
+        int id = 0;
+        const Heightfield* field = nullptr;
+        bool unbounded = false; // setTerrain's: covers every point
+    };
+    const TerrainTile* tileAt(float x, float z) const;
+    std::vector<TerrainTile> terrainTiles_;
+    int nextTerrainTileId_ = 1;
 };
 
 // Adds the grid map's rock: a box per solid tile that borders an open tile (from the lowest

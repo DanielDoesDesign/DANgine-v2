@@ -1,0 +1,36 @@
+{
+  "name": "Bridge Test",
+  "tileSize": 2.0,
+  "wallHeight": 3.0,
+  "textures": {
+    "wall": "assets/textures/brick.png",
+    "floor": "assets/textures/flagstone.png",
+    "ceiling": "assets/textures/planks.png"
+  },
+  "fog": { "color": [0.02, 0.015, 0.03], "start": 6.0, "end": 40.0 },
+  "ambient": [0.4, 0.4, 0.5],
+  "startYaw": 0,
+  "grid": [
+    "################",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "#.......S......#",
+    "################"
+  ],
+  "tiles": [
+    { "at": [1, 1], "to": [14, 12], "ceiling": 8 }
+  ],
+  "entities": [
+    { "type": "bridge_stairs", "pos": [10, 14] },
+    { "type": "bridge_cave", "pos": [24, 14] }
+  ]
+}

@@ -1,48 +1,75 @@
 {
-  "name": "The Old Crypt",
-  "danger": 1,
-  "tileSize": 2.0,
-  "wallHeight": 3.0,
-  "textures": {
-    "wall": "assets/textures/brick.png",
-    "floor": "assets/textures/flagstone.png",
-    "ceiling": "assets/textures/planks.png"
-  },
-  "fog": {
-    "color": [
-      0.03,
-      0.02,
-      0.03
-    ],
-    "start": 3.0,
-    "end": 24.0
-  },
-  "ambient": [
-    0.38,
-    0.36,
-    0.42
-  ],
-  "generate": {
-    "seed": 11,
-    "width": 32,
-    "height": 25,
-    "rooms": 7
-  },
-  "populate": {
-    "monsters": [
-      "slime"
-    ],
-    "count": 6,
-    "gems": 4,
-    "potion": true,
-    "boss": {
-      "type": "slime",
-      "title": "Grubmaw, the Crypt Slime"
-    }
-  },
+  "ambient": [0.38, 0.36, 0.42],
+  "bossTile": [29, 19],
   "clears": "cleared:crypt",
-  "exit": {
-    "level": "overworld",
-    "spawn": "crypt_door"
-  }
+  "danger": 1,
+  "entities": [
+    { "tile": [6, 8], "type": "exit_door", "yaw": 0.0 },
+    { "tile": [17, 8], "type": "torch" },
+    { "tile": [14, 12], "type": "torch" },
+    { "tile": [30, 6], "type": "torch" },
+    { "tile": [26, 10], "type": "torch" },
+    { "tile": [20, 17], "type": "torch" },
+    { "tile": [15, 19], "type": "torch" },
+    { "tile": [11, 17], "type": "torch" },
+    { "tile": [7, 21], "type": "torch" },
+    { "tile": [30, 17], "type": "torch" },
+    { "tile": [28, 20], "type": "torch" },
+    { "tile": [24, 9], "type": "torch" },
+    { "tile": [19, 11], "type": "torch" },
+    { "tile": [8, 9], "type": "torch" },
+    { "tile": [4, 12], "type": "torch" },
+    { "tile": [16, 10], "type": "slime" },
+    { "tile": [30, 8], "type": "slime" },
+    { "tile": [17, 17], "type": "slime" },
+    { "tile": [11, 21], "type": "slime" },
+    { "tile": [19, 10], "type": "slime" },
+    { "tile": [15, 11], "type": "slime" },
+    { "tile": [11, 19], "type": "gem" },
+    { "tile": [5, 12], "type": "gem" },
+    { "tile": [29, 6], "type": "gem" },
+    { "tile": [9, 21], "type": "gem" },
+    { "tile": [19, 18], "type": "potion" },
+    { "tile": [29, 19], "type": "slime" }
+  ],
+  "exit": { "level": "overworld", "spawn": "crypt_door" },
+  "fog": { "color": [0.03, 0.02, 0.03], "end": 24.0, "start": 3.0 },
+  "grid": [
+    "################################",
+    "################################",
+    "################################",
+    "################################",
+    "################################",
+    "################################",
+    "##########################.....#",
+    "##########################.....#",
+    "######.#######....####.........#",
+    "####.....#####....#......#.....#",
+    "####.....................#.....#",
+    "####..S...####...........###.###",
+    "####......####.....###.#####.###",
+    "######.##.########.###.#####.###",
+    "######.##.########.###.#####.###",
+    "######.##.########.###.#####.###",
+    "######.##.########.###.#####.###",
+    "######......###......#.#####...#",
+    "######......###........#####...#",
+    "######.........................#",
+    "#######.....################...#",
+    "#######.....####################",
+    "################################",
+    "################################",
+    "################################"
+  ],
+  "name": "The Old Crypt",
+  "populate": {
+    "boss": { "title": "Grubmaw, the Crypt Slime", "type": "slime" }
+  },
+  "textures": {
+    "ceiling": "assets/textures/planks.png",
+    "floor": "assets/textures/flagstone.png",
+    "wall": "assets/textures/brick.png"
+  },
+  "tileSize": 2.0,
+  "wallHeight": 3.0
 }

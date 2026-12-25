@@ -7,6 +7,7 @@
 #include "dialogue.h"
 #include "errands.h"
 #include "bindings.h"
+#include "doors.h"
 #include "dungeon_gates.h"
 #include "editor.h"
 #include "gallery.h"
@@ -14,6 +15,7 @@
 #include "command_doc.h"
 #include "menu.h"
 #include "settings.h"
+#include "sleep.h"
 #include "loot.h"
 #include "prefabs.h"
 
@@ -119,6 +121,9 @@ public:
         }, "weapons carried (fists count)");
         watch("cs_active", [] { return cutsceneActive() ? 1.0 : 0.0; }, "a cutscene is playing");
         watch("cs_step", [] { return static_cast<double>(cutsceneStep()); }, "the playing cutscene's step (-1: none)");
+        watch("sb_awake", [this] { return static_cast<double>(sleepCounts(ctx_).awake); }, "brains, bodies and animators awake (near the player)");
+        watch("sb_asleep", [this] { return static_cast<double>(sleepCounts(ctx_).asleep); }, "brains, bodies and animators asleep (far away)");
+        watch("sb_doors_open", [this] { return static_cast<double>(doorsOpen(ctx_)); }, "doors open");
         watch("sb_speaking", [this] { return static_cast<double>(ctx_.registry.count<Speech>()); }, "entities speaking (bubbles)");
         watch("sb_bubbles", [this] { return static_cast<double>(bubbles_); }, "speech bubbles drawn last frame");
         watch("sb_shop", [this] { return ctx_.openShop ? 1.0 : 0.0; }, "1 while talking to a merchant");
@@ -150,8 +155,8 @@ public:
             return static_cast<double>(m);
         }, "highest monster level in the level");
         watch("sb_exhibits_missing", [this] {
-            return static_cast<double>(prefabNames().size()) - static_cast<double>(ctx_.registry.count<Exhibit>());
-        }, "gallery: prefabs not on show");
+            return static_cast<double>(prefabNames().size()) - static_cast<double>(ctx_.registry.count<Exhibit>()) - ctx_.galleryLeftOut;
+        }, "gallery: prefabs not on show (besides those its skip lists leave out)");
         watch("sb_texture_squares", [this] {
             std::set<dangine::TextureHandle> seen;
             for (const auto& st : ctx_.view.statics) seen.insert(st.texture);
@@ -376,6 +381,7 @@ public:
             if (editor_.animate()) time_ += dt, animatorSystem(ctx_, dt);
             if (!editor_.freezesWorld()) { // Settings > Edit mode: the level runs around you
                 playerSyncSystem(ctx_);
+                sleepSystem(ctx_, 60.0f);
                 brainSystem(ctx_, dt);
                 bodySystem(ctx_, dt);
                 projectileSystem(ctx_, dt);
@@ -396,6 +402,7 @@ public:
         handleActions(in);
         time_ += dt;
         playerSyncSystem(ctx_);
+        sleepSystem(ctx_, 60.0f);
         brainSystem(ctx_, dt);
         bodySystem(ctx_, dt);
         errandSystem(ctx_, dt);
@@ -405,6 +412,7 @@ public:
         animatorSystem(ctx_, dt);
         pickupSystem(ctx_);
         townSystem(ctx_);
+        doorSystem(ctx_, dt);
         conversationSystem(ctx_, dt);
         dialogueSystem(ctx_, dt);
         gallerySystem(ctx_);

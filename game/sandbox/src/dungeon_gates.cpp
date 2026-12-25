@@ -52,9 +52,11 @@ void refresh(GameContext& ctx, Entity gate) {
     const DungeonGate* g = ctx.registry.get<DungeonGate>(gate);
     if (!g) return;
     if (Interactable* it = ctx.registry.get<Interactable>(gate)) {
-        it->prompt = std::format("Enter {} (danger {}, {}, {} monsters{})", g->title,
-                                 kRoman[static_cast<std::size_t>(g->danger - 1)], kSizes[static_cast<std::size_t>(g->size)],
-                                 kMonsters[static_cast<std::size_t>(g->monsters)], g->fresh ? ", new layout" : "");
+        it->prompt = g->generated
+                         ? std::format("Enter {} (danger {}, {}, {} monsters{})", g->title,
+                                       kRoman[static_cast<std::size_t>(g->danger - 1)], kSizes[static_cast<std::size_t>(g->size)],
+                                       kMonsters[static_cast<std::size_t>(g->monsters)], g->fresh ? ", new layout" : "")
+                         : std::format("Enter {} (danger {})", g->title, kRoman[static_cast<std::size_t>(g->danger - 1)]);
     }
     ctx.registry.each<GateControl, Interactable>([&](Entity, GateControl& c, Interactable& it) {
         if (c.gate == gate) it.prompt = settingText(*g, c.setting) + " - change";
@@ -72,19 +74,20 @@ Entity spawnModel(GameContext& ctx, const char* model, const glm::vec3& at) {
     return e;
 }
 
-// The settings as a merge patch over the level file.
+// The settings as a merge patch over the level file. The exit door keeps its door shut: the way back
+// to the gallery (elsewhere exit doors stand open, ready to be linked portals).
 json runPatch(const DungeonGate& g) {
+    json patch = {{"_for", g.level}, {"danger", g.danger}, {"door", true}, {"exit", {{"level", "gallery"}, {"spawn", "gate_" + g.level}}}};
+    if (!g.generated) return patch; // hand-made: only the danger changes
     constexpr float kScale[] = {0.75f, 1.0f, 1.3f}, kCount[] = {0.5f, 1.0f, 1.7f};
     const float s = kScale[g.size];
     json gen = {{"width", std::max(20, static_cast<int>(std::lround(g.width * s)))},
                 {"height", std::max(16, static_cast<int>(std::lround(g.height * s)))},
                 {"rooms", std::max(3, g.rooms + (g.size == 0 ? -2 : g.size == 2 ? 3 : 0))}};
     if (g.fresh) gen["seed"] = std::random_device{}() % 100000u + 1u;
-    return {{"_for", g.level},
-            {"danger", g.danger},
-            {"generate", gen},
-            {"populate", {{"count", std::max(1, static_cast<int>(std::lround(g.count * kCount[g.monsters])))}}},
-            {"exit", {{"level", "gallery"}, {"spawn", "gate_" + g.level}}}};
+    patch["generate"] = gen;
+    patch["populate"] = {{"count", std::max(1, static_cast<int>(std::lround(g.count * kCount[g.monsters])))}};
+    return patch;
 }
 
 } // namespace
@@ -94,6 +97,7 @@ void spawnDungeonGate(GameContext& ctx, const std::string& level, float x, float
     const json gen = j.value("generate", json::object()), pop = j.value("populate", json::object());
     DungeonGate g{.level = level, .title = j.value("name", level), .danger = std::clamp(j.value("danger", 1), 1, 5)};
     g.baseDanger = g.danger;
+    g.generated = j.contains("generate");
     g.width = gen.value("width", 36);
     g.height = gen.value("height", 28);
     g.rooms = gen.value("rooms", 8);
@@ -108,11 +112,12 @@ void spawnDungeonGate(GameContext& ctx, const std::string& level, float x, float
         ctx.registry.add<Transform>(light, {{x + side, 0.0f, wallZ - 0.69f}});
         ctx.registry.add<LightSource>(light, {.color = {1.15f, 0.7f, 0.35f}, .radius = 5.0f, .height = 2.05f});
     }
-    // The panel to the gate's right (as you face it), its four buttons and the danger lamp.
+    // The panel to the gate's right (as you face it), its buttons and the danger lamp. A hand-made
+    // level has only the danger button; a generated one also size, monsters and layout.
     const float px = x - 2.35f;
     spawnModel(ctx, "gate_panel", {px, 0.0f, wallZ});
     constexpr float kButtonX[] = {-4.5f, -1.5f, 1.5f, 4.5f};
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < (g.generated ? 4 : 1); ++i) {
         const glm::vec3 at(px - kButtonX[i] / 16.0f, 20.0f / 16.0f, wallZ - 3.0f / 16.0f);
         const Entity b = spawnModel(ctx, "gate_button", at);
         ctx.registry.add<GateControl>(b, {gate, i, 0.0f, at});

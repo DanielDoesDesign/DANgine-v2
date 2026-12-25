@@ -262,6 +262,36 @@ const std::map<std::string_view, Recipe>& recipes() {
              ctx.registry.add<Portal>(e, {"overworld", "crypt_door", boxAround(p, 0.55f, 2.0f),
                                           "You climb the stairs back into daylight."});
          }},
+        {"exit_door",
+         [](GameContext& ctx, Entity e) {
+             // The way out set into a dungeon wall: the entity stands on the recess tile (carved out
+             // of the wall), the room toward +z. Walking into the recess teleports like "exit";
+             // a shut door leaf stands at its back unless the level says "door": false.
+             const Transform t = *ctx.registry.get<Transform>(e);
+             addBbPiece(ctx, e, "exit_door");
+             const glm::vec3 a = local(t, {-0.8f, 0.0f, -0.95f}), b = local(t, {0.8f, 2.5f, 0.4f});
+             ctx.registry.add<Portal>(e, {"overworld", "crypt_door", {glm::min(a, b), glm::max(a, b)},
+                                          "You climb the stairs back into daylight.", local(t, {0.0f, 0.0f, 1.8f})});
+             const Entity leaf = ctx.registry.create();
+             ctx.registry.add<Name>(leaf, {"exit_door_leaf"});
+             ctx.registry.add<Transform>(leaf, t);
+             addBbModel(ctx, leaf, "exit_door_leaf");
+             ctx.registry.add<DoorLeaf>(e, {leaf});
+         }},
+        {"bridge_cave",
+         [](GameContext& ctx, Entity e) {
+             // A cave mouth in an outcrop, a tunnel stepping down 3 m round two bends (bridges.h).
+             const Transform t = *ctx.registry.get<Transform>(e);
+             addBbPiece(ctx, e, "bridge_cave");
+             for (const glm::vec3& p : {glm::vec3(-4.55f, 3.0f, 1.45f), glm::vec3(2.55f, 1.5f, 2.55f)}) spawnPrefab(ctx, "torch", local(t, p));
+         }},
+        {"bridge_stairs",
+         [](GameContext& ctx, Entity e) {
+             // A stone doorway, stairs down 3 m turning at a landing (bridges.h).
+             const Transform t = *ctx.registry.get<Transform>(e);
+             addBbPiece(ctx, e, "bridge_stairs");
+             for (const glm::vec3& p : {glm::vec3(2.55f, 3.0f, 1.45f), glm::vec3(-4.55f, 1.5f, 2.55f)}) spawnPrefab(ctx, "torch", local(t, p));
+         }},
         {"house",
          [](GameContext& ctx, Entity e) {
              ctx.registry.add<ModelVisual>(e, {&ctx.assets.house});
@@ -343,7 +373,7 @@ const std::vector<std::string_view>& blockbenchPrefabs() {
     static const std::vector<std::string_view> names = [] {
         std::vector<std::string_view> n = {"barrel", "gem",   "tree",  "rock",     "quiver",  "potion",
                                            "chest",  "dead_tree", "reeds", "grave", "pillar", "lamppost", "campfire",
-                                           "shells", "spikes", "rockets"};
+                                           "shells", "spikes", "rockets", "exit_door", "bridge_cave", "bridge_stairs"};
         n.insert(n.end(), std::begin(kBbPieces), std::end(kBbPieces));
         for (const WeaponDef& w : weaponDefs()) {
             if (!w.model.empty()) n.push_back(stableName(w.id));

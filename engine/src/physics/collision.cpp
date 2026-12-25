@@ -264,8 +264,8 @@ MoveResult CollisionWorld::move(const AABB& box, const glm::vec3& delta, bool wa
             if (glm::dot(rest, delta) <= 0.0f) break; // never turn back against the move
         }
     }
-    if (terrain_) { // stand on the terrain: lift out if the move ends below it
-        const float ground = terrain_->heightAt((current.min.x + current.max.x) * 0.5f, (current.min.z + current.max.z) * 0.5f);
+    float ground = 0.0f; // stand on the terrain: lift out if the move ends below it
+    if (groundHeight((current.min.x + current.max.x) * 0.5f, (current.min.z + current.max.z) * 0.5f, ground)) {
         if (current.min.y < ground) {
             const float lift = ground - current.min.y;
             result.moved.y += lift;
@@ -273,6 +273,37 @@ MoveResult CollisionWorld::move(const AABB& box, const glm::vec3& delta, bool wa
         }
     }
     return result;
+}
+
+void CollisionWorld::setTerrain(const Heightfield* terrain) {
+    terrainTiles_.clear();
+    if (terrain) terrainTiles_.push_back({nextTerrainTileId_++, terrain, true});
+}
+
+int CollisionWorld::addTerrainTile(const Heightfield* tile) {
+    const int id = nextTerrainTileId_++;
+    terrainTiles_.push_back({id, tile, false});
+    return id;
+}
+
+void CollisionWorld::removeTerrainTile(int id) {
+    std::erase_if(terrainTiles_, [id](const TerrainTile& t) { return t.id == id; });
+}
+
+const CollisionWorld::TerrainTile* CollisionWorld::tileAt(float x, float z) const {
+    for (const TerrainTile& t : terrainTiles_) {
+        if (t.unbounded) return &t;
+        const Heightfield& f = *t.field;
+        if (x >= f.origin.x && x <= f.origin.x + f.width() && z >= f.origin.z && z <= f.origin.z + f.depth()) return &t;
+    }
+    return nullptr;
+}
+
+bool CollisionWorld::groundHeight(float x, float z, float& height) const {
+    const TerrainTile* t = tileAt(x, z);
+    if (!t) return false;
+    height = t->field->heightAt(x, z);
+    return true;
 }
 
 bool CollisionWorld::raycast(const glm::vec3& origin, const glm::vec3& dir, float maxDist, RayHit& hit) const {
@@ -288,10 +319,15 @@ bool CollisionWorld::raycast(const glm::vec3& origin, const glm::vec3& dir, floa
     float best = tr.hit ? tr.fraction * maxDist : maxDist;
     glm::vec3 normal = tr.normal;
     bool any = tr.hit;
-    if (terrain_ && origin.y > terrain_->heightAt(origin.x, origin.z)) { // march, then bisect
+    float startGround = 0.0f;
+    const bool startCovered = groundHeight(origin.x, origin.z, startGround);
+    // March, then bisect; the tile under each sample point, so the ray crosses tiles. An origin
+    // below the ground skips the terrain; one off every tile can still come down onto one.
+    if (!terrainTiles_.empty() && (!startCovered || origin.y > startGround)) {
         const auto below = [&](float t) {
             const glm::vec3 p = origin + dir * t;
-            return p.y <= terrain_->heightAt(p.x, p.z);
+            float g = 0.0f;
+            return groundHeight(p.x, p.z, g) && p.y <= g;
         };
         constexpr float kMarch = 0.25f;
         for (float t = kMarch; t < best + kMarch; t += kMarch) {
@@ -301,7 +337,8 @@ bool CollisionWorld::raycast(const glm::vec3& origin, const glm::vec3& dir, floa
             for (int i = 0; i < 20; ++i) (below((lo + hi) * 0.5f) ? hi : lo) = (lo + hi) * 0.5f;
             const glm::vec3 p = origin + dir * hi;
             best = hi;
-            normal = terrain_->normalAt(p.x, p.z);
+            const TerrainTile* tile = tileAt(p.x, p.z);
+            normal = tile ? tile->field->normalAt(p.x, p.z) : glm::vec3(0.0f, 1.0f, 0.0f);
             any = true;
             break;
         }
