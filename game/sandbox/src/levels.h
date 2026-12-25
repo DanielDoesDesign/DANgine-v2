@@ -4,10 +4,17 @@
 // registry and rebuilds everything for the level; the player's Health and Inventory carry over.
 #include "game_context.h"
 
+#include <nlohmann/json_fwd.hpp>
+
 #include <string>
 
 // Loads `name` and places the player at spawn point `spawn` ("start" if unknown).
 bool loadLevel(GameContext& ctx, const std::string& name, const std::string& spawn = "start");
+
+// One entry of an outdoor level's "entities" (its `index` in the list) spawned on the terrain, with its
+// params (portal, rig, chest loot, pose, scale) and LevelRef; kNoEntity (logged) for an unknown type.
+// Entities a prefab brings along (a crypt's torches) are created right after it.
+dangine::Entity spawnOutdoorEntity(GameContext& ctx, const nlohmann::json& entry, int index);
 
 // Adds one editor "sculpt" stroke ({pos, radius, height}) to the live outdoor terrain: its heights,
 // its mesh (same colours as on load), and whatever stands on the ground moves up or down with it.

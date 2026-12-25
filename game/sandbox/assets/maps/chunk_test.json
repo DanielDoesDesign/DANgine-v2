@@ -1,0 +1,15 @@
+{
+  "name": "Chunk Test",
+  "terrain": {"size": 64, "cellSize": 2.0, "seed": 3, "amplitude": 0.0, "texture": "assets/textures/ground.png"},
+  "sun": {"direction": [0.6, 0.7, 0.35], "color": [0.6, 0.55, 0.5]},
+  "ambient": [0.5, 0.5, 0.55],
+  "start": [40.0, 50.0],
+  "startYaw": 180,
+  "entities": [
+    {"type": "slime", "pos": [44.0, 42.0]},
+    {"type": "chest", "pos": [36.0, 44.0], "yaw": 0},
+    {"type": "gem", "pos": [40.0, 38.0]},
+    {"type": "house", "pos": [62.0, 52.0], "yaw": 0},
+    {"type": "player_start", "pos": [40.0, 50.0], "yaw": 0}
+  ]
+}

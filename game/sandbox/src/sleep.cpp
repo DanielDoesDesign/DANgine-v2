@@ -27,6 +27,10 @@ void sleepSystem(GameContext& ctx, float wakeRadius, float margin) {
     for (Entity e : entities) {
         if (!isSleeper(reg, e)) continue;
         const bool asleep = reg.has<Asleep>(e);
+        if (reg.has<EdgeHold>(e)) {
+            if (!asleep) reg.add<Asleep>(e);
+            continue;
+        }
         const Transform* t = reg.get<Transform>(e);
         if (!pt || !t || e == ctx.playerEntity || fighting(reg, e)) {
             if (asleep) reg.remove<Asleep>(e);
