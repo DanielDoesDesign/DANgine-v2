@@ -38,20 +38,20 @@ struct World {
         right = dangine::areaAtTile(ctx.scene.world.areas, {10, 2});
         closet = dangine::areaAtTile(ctx.scene.world.areas, {1, 5});
         ctx.scene.playerEntity = ctx.scene.registry.create();
-        ctx.scene.registry.add<Transform>(ctx.scene.playerEntity, {.position = tile(2, 2)});
+        ctx.scene.registry.add<dangine::Transform>(ctx.scene.playerEntity, {.position = tile(2, 2)});
     }
     dangine::Entity slime(glm::vec3 at) {
         const dangine::Entity e = ctx.scene.registry.create();
-        ctx.scene.registry.add<Transform>(e, {.position = at});
+        ctx.scene.registry.add<dangine::Transform>(e, {.position = at});
         ctx.scene.registry.add<Brain>(e);
         return e;
     }
-    void movePlayer(glm::vec3 at) { ctx.scene.registry.get<Transform>(ctx.scene.playerEntity)->position = at; }
+    void movePlayer(glm::vec3 at) { ctx.scene.registry.get<dangine::Transform>(ctx.scene.playerEntity)->position = at; }
     void update(int wakeHops) {
         areaTrackSystem(ctx);
         sleepSystem(ctx, 60.0f, 8.0f, wakeHops);
     }
-    bool asleep(dangine::Entity e) const { return ctx.scene.registry.has<Asleep>(e); }
+    bool asleep(dangine::Entity e) const { return ctx.scene.registry.has<dangine::Asleep>(e); }
 };
 
 } // namespace
@@ -75,23 +75,23 @@ TEST_CASE("area entities: InArea follows entities that move; nothing is tracked 
     World w;
     const dangine::Entity s = w.slime(tile(6, 1));
     areaTrackSystem(w.ctx);
-    REQUIRE(w.ctx.scene.registry.has<InArea>(s));
-    CHECK(w.ctx.scene.registry.get<InArea>(s)->area == w.middle);
-    CHECK(w.ctx.scene.registry.get<InArea>(w.ctx.scene.playerEntity)->area == w.left);
+    REQUIRE(w.ctx.scene.registry.has<dangine::InArea>(s));
+    CHECK(w.ctx.scene.registry.get<dangine::InArea>(s)->area == w.middle);
+    CHECK(w.ctx.scene.registry.get<dangine::InArea>(w.ctx.scene.playerEntity)->area == w.left);
     CHECK(areaTrackedCount(w.ctx) == 2);
 
-    w.ctx.scene.registry.get<Transform>(s)->position = tile(10, 3);
+    w.ctx.scene.registry.get<dangine::Transform>(s)->position = tile(10, 3);
     areaTrackSystem(w.ctx);
-    CHECK(w.ctx.scene.registry.get<InArea>(s)->area == w.right);
-    w.ctx.scene.registry.get<Transform>(s)->position = {6.0f, 0.0f, 50.0f}; // off the map
+    CHECK(w.ctx.scene.registry.get<dangine::InArea>(s)->area == w.right);
+    w.ctx.scene.registry.get<dangine::Transform>(s)->position = {6.0f, 0.0f, 50.0f}; // off the map
     areaTrackSystem(w.ctx);
-    CHECK(w.ctx.scene.registry.get<InArea>(s)->area == -1);
+    CHECK(w.ctx.scene.registry.get<dangine::InArea>(s)->area == -1);
 
     GameContext outdoors;
     const dangine::Entity e = outdoors.scene.registry.create();
-    outdoors.scene.registry.add<Transform>(e);
+    outdoors.scene.registry.add<dangine::Transform>(e);
     areaTrackSystem(outdoors);
-    CHECK_FALSE(outdoors.scene.registry.has<InArea>(e));
+    CHECK_FALSE(outdoors.scene.registry.has<dangine::InArea>(e));
 }
 
 TEST_CASE("sleep: the rule by distance and portal hops") {
@@ -150,7 +150,7 @@ TEST_CASE("sleep: a chase across a portal finds the next area awake") {
     CHECK_FALSE(w.asleep(chaser));
     CHECK_FALSE(w.asleep(pack)); // next to the chaser's area
     w.ctx.scene.registry.get<Brain>(chaser)->state = Brain::State::Wander;
-    w.ctx.scene.registry.get<Transform>(chaser)->position = tile(2, 2); // gave up, back beside the player
+    w.ctx.scene.registry.get<dangine::Transform>(chaser)->position = tile(2, 2); // gave up, back beside the player
     w.update(0);
     CHECK(w.asleep(pack));
 }

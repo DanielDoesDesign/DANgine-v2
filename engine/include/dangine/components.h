@@ -1,0 +1,145 @@
+#pragma once
+// Core components: plain data, no behaviour, used by the engine's systems (drawing, lighting,
+// movement, streaming, rigs) and by any game. An entity is whatever set of these it has; games add
+// their own components next to these. Add a feature by adding a component and a system, not by
+// subclassing.
+#include <dangine/anim.h>
+#include <dangine/assets.h>
+#include <dangine/collision.h>
+#include <dangine/player_controller.h>
+#include <dangine/renderer.h>
+
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace dangine {
+
+// What it is (prefab name), for tools, logs and messages.
+struct Name {
+    std::string kind;
+};
+
+// Spawned from the level file's "entities" list, at this index (the level editor edits it).
+struct LevelRef {
+    int index = -1;
+};
+
+// Where an entity stands: position, yaw, scale and tilt.
+struct Transform {
+    glm::vec3 position{0.0f}; // feet / base
+    float yawDeg = 0.0f;
+    glm::vec3 scale{1.0f};
+    // Tilt after the yaw (the editor's full gizmo; level params "pitch" / "roll"): about the local
+    // x axis, then the local z. Drawn models and rigs follow; colliders stay upright.
+    float pitchDeg = 0.0f, rollDeg = 0.0f;
+};
+
+// Billboard sprite, optionally an animated strip of `frames`.
+struct SpriteVisual {
+    TextureHandle texture = 0;
+    glm::vec2 size{1.0f};
+    int frames = 1;
+    float fps = 0.0f;
+    float lift = 0.0f;  // height above the transform
+    float bob = 0.0f;   // up/down amplitude
+    float phase = 0.0f; // desync identical props
+    float minLight = 0.0f; // never darker than this (glinting pickups)
+    bool fullbright = false; // ignores lighting (flames)
+};
+
+// A model drawn at the transform. Static models get per-instance baked lighting; moving ones
+// are tinted with the light at their position every frame.
+struct ModelVisual {
+    const ModelAsset* model = nullptr;
+    std::vector<MeshHandle> baked; // static only: one lit mesh per part
+    float lift = 0.0f, bob = 0.0f; // metres off the ground, and up-down sway (pickups)
+    float spin = 0.0f;             // degrees per second about the vertical (pickups)
+    glm::vec3 tint{1.0f};          // multiplies the lit colour (> 1 glows: lamps)
+};
+
+// Light at the entity (static, sampled once after the lighting bake).
+struct LitTint {
+    glm::vec3 light{1.0f};
+};
+
+// Casts baked light into the level.
+struct LightSource {
+    glm::vec3 color{1.4f, 0.85f, 0.4f};
+    float radius = 8.5f;
+    float height = 1.4f;
+};
+
+// Blocks movement (added to the static collision world at spawn).
+struct Solid {
+    AABB box;
+};
+
+// Colour multiplier on top of lighting (variants of one model or sprite).
+struct Tint {
+    glm::vec3 color{1.0f};
+};
+
+// Something the player can use (the use key) when near and facing it.
+struct Interactable {
+    std::string prompt; // shown on the HUD, e.g. "Drink from the well"
+    std::string action; // "heal" or "shop"
+    float radius = 2.4f;
+    // > 0: a small target (a button) used only when the view ray passes within this many
+    // metres of its position; the closest to the ray wins over the usual nearest-in-front.
+    float aim = 0.0f;
+};
+
+// Moves with the engine's character physics (gravity, collide-and-slide), driven by
+// a PlayerInput that an AI, a script or anything else fills in.
+struct Body {
+    PlayerController controller;
+    PlayerMoveSettings settings;
+    PlayerInput input;
+};
+
+// Walking into `trigger` takes the player to `level`, at that level's spawn point `spawn`.
+struct Portal {
+    std::string level;
+    std::string spawn = "start";
+    AABB trigger;
+    std::string message; // logged on the way through
+    std::optional<glm::vec3> approach; // a point outside the doorway; the walk grid is kept open to it
+};
+
+// Far from the player: its costly per-frame systems (brain, body, animator, attacks) skip it.
+// Set and cleared by the sleep system.
+struct Asleep {};
+
+// The level's spawn point object ("player_start" entity): the player arrives on it, facing its front
+// (+z at yaw 0, like every model). Selected, moved and turned in the editor like any entity.
+struct PlayerStart {};
+
+// The dungeon area (World::areas id) an entity stands in, kept up to date as it moves; -1: none
+// (outdoors, or above every area). Drawing and sleeping follow area visibility (STREAMING.md stage 3).
+struct InArea {
+    int area = -1;
+};
+
+// Draws a rig at the entity's transform, posed by the entity's Animator (rest pose without one).
+struct RigVisual {
+    const RigAsset* rig = nullptr;
+    glm::vec3 tint{1.0f}; // multiplies the lit colour
+};
+
+// Plays clips on an entity: the rig's own clips, then those of `library` (a shared animation
+// library such as assets/anims/weapon_attacks.bbmodel).
+struct Animator {
+    ClipPlayer player;
+    std::string clip;                              // name of the clip playing ("" = none)
+    const ClipLibrary* library = nullptr; // searched after the rig's clips; may be null
+    std::shared_ptr<const Clip> owned;    // a copy when the loop mode was overridden
+    std::vector<ClipEvent> events;        // fired during the last animatorSystem step
+    // Crossfade: the pose when the clip changed (per bone the old clip moved), faded out over `fadeTime`.
+    std::vector<std::pair<std::string, BoneTRS>> fadeFrom;
+    float fade = 0.0f, fadeTime = 0.0f; // fade runs 0 -> fadeTime
+};
+
+} // namespace dangine

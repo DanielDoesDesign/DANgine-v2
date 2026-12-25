@@ -23,7 +23,7 @@ namespace {
 
 // How many tiles a prop needs, square, centred on its origin (with a little air round it).
 int tileSpan(GameContext& ctx, std::string_view prefab, float tileSize) {
-    const ModelAsset* m = ctx.assets.model(*ctx.scene.renderer, blockbenchModelPath(prefab));
+    const dangine::ModelAsset* m = ctx.scene.assets.model(*ctx.scene.renderer, blockbenchModelPath(prefab));
     if (!m) return 1;
     const glm::vec3 lo = m->obj.boundsMin, hi = m->obj.boundsMax;
     const float half = std::max({-lo.x, hi.x, -lo.z, hi.z});
@@ -159,7 +159,7 @@ void finishGallery(GameContext& ctx, const json& level) {
         // Still life: no chasing, no biting, no doors to fall through, nothing to pocket.
         ctx.scene.registry.remove<Brain>(e);
         ctx.scene.registry.remove<Attacker>(e);
-        ctx.scene.registry.remove<Portal>(e);
+        ctx.scene.registry.remove<dangine::Portal>(e);
         ctx.scene.registry.remove<Pickup>(e);
         ctx.scene.registry.add<Exhibit>(e, {type});
     }
@@ -184,7 +184,7 @@ Entity exhibitInView(GameContext& ctx) {
     const glm::vec2 fwd = glm::normalize(glm::vec2(cam.forward().x, cam.forward().z));
     Entity best = dangine::kNoEntity;
     float bestAlong = 14.0f; // the nearest exhibit under the crosshair
-    ctx.scene.registry.each<Exhibit, Transform>([&](Entity e, Exhibit&, Transform& t) {
+    ctx.scene.registry.each<Exhibit, dangine::Transform>([&](Entity e, Exhibit&, dangine::Transform& t) {
         const glm::vec2 to = glm::vec2(t.position.x, t.position.z) - eye;
         const float along = glm::dot(to, fwd);
         const float lateral = std::abs(to.x * fwd.y - to.y * fwd.x);
@@ -198,7 +198,7 @@ Entity exhibitInView(GameContext& ctx) {
 std::string lookText(GameContext& ctx) {
     const Entity e = ctx.scene.registry.count<Exhibit>() ? exhibitInView(ctx) : dangine::kNoEntity;
     const Entity focus = interactFocus(ctx);
-    const Interactable* it = focus ? ctx.scene.registry.get<Interactable>(focus) : nullptr;
+    const dangine::Interactable* it = focus ? ctx.scene.registry.get<dangine::Interactable>(focus) : nullptr;
     if (!e) return it ? "E: " + it->prompt : "";
     const std::string label = std::format("[{}]", ctx.scene.registry.get<Exhibit>(e)->label);
     return focus == e && it ? std::format("{}  E: {}", label, it->prompt) : label; // the use prompt only if it is this one's

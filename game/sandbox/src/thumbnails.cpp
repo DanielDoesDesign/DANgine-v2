@@ -15,7 +15,7 @@ namespace {
 
 constexpr glm::vec4 kBackground{0.10f, 0.10f, 0.12f, 1.0f};
 
-glm::mat4 placed(const Transform& t, float lift) {
+glm::mat4 placed(const dangine::Transform& t, float lift) {
     return glm::scale(glm::rotate(glm::translate(glm::mat4(1.0f), t.position + glm::vec3(0.0f, lift, 0.0f)),
                                   glm::radians(t.yawDeg), {0, 1, 0}),
                       t.scale);
@@ -66,29 +66,30 @@ bool Thumbnails::update(GameContext& ctx, dangine::Renderer& r, float budgetMs) 
 void Thumbnails::build(GameContext& ctx, dangine::Renderer& r, std::size_t index) {
     if (!scratch_) {
         scratch_ = std::make_unique<Scratch>();
-        scratch_->ctx.assets = ctx.assets; // handles only: the fixed models and loaded textures
+        scratch_->ctx.assets = ctx.assets;             // handles only: the fixed models
+        scratch_->ctx.scene.assets = ctx.scene.assets; // and the shared caches (copies of handles, rigs shared)
     }
     GameContext& sc = scratch_->ctx;
     sc.scene.renderer = &r;
     // Share caches both ways (map inserts keep pointers valid; ModelAsset is plain handles).
-    sc.assets.cache.insert(ctx.assets.cache.begin(), ctx.assets.cache.end());
-    sc.assets.models.insert(ctx.assets.models.begin(), ctx.assets.models.end());
-    sc.assets.rigs.insert(ctx.assets.rigs.begin(), ctx.assets.rigs.end());
-    spawnPrefab(sc, prefabNames_[index], glm::vec3(0.0f), 0.0f);
-    ctx.assets.cache.insert(sc.assets.cache.begin(), sc.assets.cache.end());
-    ctx.assets.models.insert(sc.assets.models.begin(), sc.assets.models.end());
-    ctx.assets.rigs.insert(sc.assets.rigs.begin(), sc.assets.rigs.end());
+    sc.scene.assets.textures.insert(ctx.scene.assets.textures.begin(), ctx.scene.assets.textures.end());
+    sc.scene.assets.models.insert(ctx.scene.assets.models.begin(), ctx.scene.assets.models.end());
+    sc.scene.assets.rigs.insert(ctx.scene.assets.rigs.begin(), ctx.scene.assets.rigs.end());
+    sc.scene.prefabs.create(prefabNames_[index], glm::vec3(0.0f), 0.0f);
+    ctx.scene.assets.textures.insert(sc.scene.assets.textures.begin(), sc.scene.assets.textures.end());
+    ctx.scene.assets.models.insert(sc.scene.assets.models.begin(), sc.scene.assets.models.end());
+    ctx.scene.assets.rigs.insert(sc.scene.assets.rigs.begin(), sc.scene.assets.rigs.end());
 
     // Bounds of everything it made.
     glm::vec3 lo(1e30f), hi(-1e30f);
-    sc.scene.registry.each<ModelVisual, Transform>([&](dangine::Entity, ModelVisual& m, Transform& t) {
+    sc.scene.registry.each<dangine::ModelVisual, dangine::Transform>([&](dangine::Entity, dangine::ModelVisual& m, dangine::Transform& t) {
         if (m.model) grow(lo, hi, placed(t, m.lift), m.model->obj.boundsMin, m.model->obj.boundsMax);
     });
-    sc.scene.registry.each<SpriteVisual, Transform>([&](dangine::Entity, SpriteVisual& s, Transform& t) {
+    sc.scene.registry.each<dangine::SpriteVisual, dangine::Transform>([&](dangine::Entity, dangine::SpriteVisual& s, dangine::Transform& t) {
         const float hw = s.size.x * 0.5f;
         grow(lo, hi, placed(t, s.lift), {-hw, 0.0f, -hw}, {hw, s.size.y, hw});
     });
-    sc.scene.registry.each<RigVisual, Transform>([&](dangine::Entity, RigVisual& v, Transform& t) {
+    sc.scene.registry.each<dangine::RigVisual, dangine::Transform>([&](dangine::Entity, dangine::RigVisual& v, dangine::Transform& t) {
         glm::vec3 a, b;
         if (v.rig) rigBounds(*v.rig, a, b), grow(lo, hi, placed(t, 0.0f), a, b);
     });
@@ -121,20 +122,20 @@ void Thumbnails::build(GameContext& ctx, dangine::Renderer& r, std::size_t index
     if (tex && r.beginOffscreen(tex, kBackground)) {
         r.setCamera(cam);
         r.setFog({});
-        sc.scene.registry.each<ModelVisual, Transform>([&](dangine::Entity e, ModelVisual& m, Transform& t) {
+        sc.scene.registry.each<dangine::ModelVisual, dangine::Transform>([&](dangine::Entity e, dangine::ModelVisual& m, dangine::Transform& t) {
             if (!m.model) return;
             glm::vec3 tint = m.tint;
-            if (const Tint* t2 = sc.scene.registry.get<Tint>(e)) tint *= t2->color;
+            if (const dangine::Tint* t2 = sc.scene.registry.get<dangine::Tint>(e)) tint *= t2->color;
             const glm::mat4 mm = placed(t, m.lift);
             for (std::size_t i = 0; i < m.model->meshes.size(); ++i) {
                 r.drawMesh(m.model->meshes[i], m.model->textures[i], mm, glm::vec4(tint, 1.0f));
             }
         });
-        sc.scene.registry.each<RigVisual, Transform>([&](dangine::Entity, RigVisual& v, Transform& t) {
+        sc.scene.registry.each<dangine::RigVisual, dangine::Transform>([&](dangine::Entity, dangine::RigVisual& v, dangine::Transform& t) {
             if (v.rig) drawRig(r, *v.rig, nullptr, placed(t, 0.0f), glm::vec4(v.tint, 1.0f)); // rest pose
         });
-        sc.scene.registry.each<SpriteVisual, Transform>([&](dangine::Entity e, SpriteVisual& s, Transform& t) {
-            const Tint* t2 = sc.scene.registry.get<Tint>(e);
+        sc.scene.registry.each<dangine::SpriteVisual, dangine::Transform>([&](dangine::Entity e, dangine::SpriteVisual& s, dangine::Transform& t) {
+            const dangine::Tint* t2 = sc.scene.registry.get<dangine::Tint>(e);
             r.drawSprite(s.texture, t.position + glm::vec3(0.0f, s.lift, 0.0f), s.size, dangine::spriteFrame(0, s.frames),
                          glm::vec4(t2 ? t2->color : glm::vec3(1.0f), 1.0f));
         });

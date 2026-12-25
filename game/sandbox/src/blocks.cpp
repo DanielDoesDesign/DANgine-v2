@@ -185,7 +185,7 @@ void rebuildBlocks(GameContext& ctx, const json& blocks) {
         MeshData mesh;
         addBlockMesh(ctx, mesh, b);
         addBlockColliders(ctx.scene.world.collision, b);
-        statics.push_back({r.createMesh(mesh), ctx.assets.texture(r, texturePath(ctx, b)), true, index, r.createMesh(featureEdges(mesh))});
+        statics.push_back({r.createMesh(mesh), ctx.scene.assets.texture(r, texturePath(ctx, b)), true, index, r.createMesh(featureEdges(mesh))});
         statics.back().bounds = meshBounds(mesh);
     }
 }

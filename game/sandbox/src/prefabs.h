@@ -18,4 +18,4 @@ PrefabGroup prefabGroup(std::string_view kind);
 const std::vector<std::string_view>& blockbenchPrefabs();
 std::string blockbenchModelPath(std::string_view prefab);
 // Colliders from a model's cubes (taller than a step), placed at the entity's transform.
-void addModelCollidersTo(GameContext& ctx, dangine::Entity e, const ModelAsset& model);
+void addModelCollidersTo(GameContext& ctx, dangine::Entity e, const dangine::ModelAsset& model);

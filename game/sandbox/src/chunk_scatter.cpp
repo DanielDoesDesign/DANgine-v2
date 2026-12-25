@@ -218,7 +218,7 @@ std::vector<ScatterItem> scatterLevel(const ScatterRules& rules, const BiomeMap&
 }
 
 bool isMonsterPrefab(GameContext& ctx, const std::string& type) {
-    const Entity probe = spawnPrefab(ctx, type, glm::vec3(0.0f));
+    const Entity probe = ctx.scene.prefabs.create(type, glm::vec3(0.0f));
     if (probe == kNoEntity) return false;
     const bool monster = ctx.scene.registry.has<Brain>(probe);
     ctx.scene.registry.destroy(probe);
@@ -229,7 +229,7 @@ std::vector<Entity> spawnScatter(GameContext& ctx, const std::vector<ScatterItem
     std::vector<Entity> spawned;
     spawned.reserve(items.size());
     for (const ScatterItem& it : items) {
-        if (const Entity e = spawnPrefab(ctx, it.type, it.position, it.yawDeg); e != kNoEntity) spawned.push_back(e);
+        if (const Entity e = ctx.scene.prefabs.create(it.type, it.position, it.yawDeg); e != kNoEntity) spawned.push_back(e);
     }
     levelMonsters(ctx); // their level is the danger where they stand
     return spawned;
@@ -238,7 +238,7 @@ std::vector<Entity> spawnScatter(GameContext& ctx, const std::vector<ScatterItem
 void despawnScatter(GameContext& ctx, const std::vector<Entity>& spawned) {
     for (const Entity e : spawned) {
         if (!ctx.scene.registry.alive(e)) continue;
-        if (const ModelVisual* m = ctx.scene.registry.get<ModelVisual>(e)) {
+        if (const dangine::ModelVisual* m = ctx.scene.registry.get<dangine::ModelVisual>(e)) {
             for (const MeshHandle h : m->baked) ctx.scene.renderer->destroyMesh(h);
         }
         ctx.scene.registry.destroy(e);

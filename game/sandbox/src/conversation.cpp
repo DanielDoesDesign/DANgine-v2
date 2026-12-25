@@ -77,7 +77,7 @@ Entity resolveSpeaker(GameContext& ctx, Entity self, const std::string& speaker)
         if (!found && n.id == speaker) found = e;
     });
     if (found) return found;
-    ctx.scene.registry.each<Name>([&](Entity e, Name& n) {
+    ctx.scene.registry.each<dangine::Name>([&](Entity e, dangine::Name& n) {
         if (!found && n.kind == speaker) found = e;
     });
     return found;
@@ -397,7 +397,7 @@ std::string talkConversation(GameContext& ctx, Entity npc, const QuestBook& book
             def.nodes.push_back(node);
         }
     }
-    const Interactable* it = ctx.scene.registry.get<Interactable>(npc);
+    const dangine::Interactable* it = ctx.scene.registry.get<dangine::Interactable>(npc);
     std::string result = "idle";
     begin(ctx, npc, std::move(def), &book, (it ? it->radius : 2.4f) + 2.5f, &result);
     return result;
@@ -449,8 +449,8 @@ void conversationSystem(GameContext& ctx, float dt) {
     if (!c) return;
     c->wait -= dt;
     if (c->leash > 0.0f) {
-        const Transform* me = ctx.scene.registry.get<Transform>(ctx.scene.playerEntity);
-        const Transform* them = ctx.scene.registry.get<Transform>(self);
+        const dangine::Transform* me = ctx.scene.registry.get<dangine::Transform>(ctx.scene.playerEntity);
+        const dangine::Transform* them = ctx.scene.registry.get<dangine::Transform>(self);
         if (me && them && std::hypot(me->position.x - them->position.x, me->position.z - them->position.z) > c->leash) {
             return finish(ctx, self);
         }

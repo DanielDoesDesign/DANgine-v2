@@ -43,11 +43,11 @@ float rayBox(const glm::vec3& o, const glm::vec3& d, const AABB& b) {
 } // namespace
 
 bool entityBounds(GameContext& ctx, Entity e, AABB& out) {
-    const Transform* t = ctx.scene.registry.get<Transform>(e);
+    const dangine::Transform* t = ctx.scene.registry.get<dangine::Transform>(e);
     if (!t) return false;
     bool any = false;
-    if (const Solid* s = ctx.scene.registry.get<Solid>(e)) grow(out, any, s->box.min, s->box.max);
-    if (const ModelVisual* m = ctx.scene.registry.get<ModelVisual>(e); m && m->model) {
+    if (const dangine::Solid* s = ctx.scene.registry.get<dangine::Solid>(e)) grow(out, any, s->box.min, s->box.max);
+    if (const dangine::ModelVisual* m = ctx.scene.registry.get<dangine::ModelVisual>(e); m && m->model) {
         const glm::mat4 xf = glm::scale(glm::rotate(glm::translate(glm::mat4(1.0f), t->position), glm::radians(t->yawDeg),
                                                     glm::vec3(0, 1, 0)),
                                         t->scale);
@@ -58,7 +58,7 @@ bool entityBounds(GameContext& ctx, Entity e, AABB& out) {
             grow(out, any, w, w);
         }
     }
-    if (const SpriteVisual* sp = ctx.scene.registry.get<SpriteVisual>(e)) {
+    if (const dangine::SpriteVisual* sp = ctx.scene.registry.get<dangine::SpriteVisual>(e)) {
         const glm::vec2 size = sp->size * glm::vec2(t->scale.x, t->scale.y);
         const glm::vec3 base = t->position + glm::vec3(0.0f, sp->lift, 0.0f);
         const float r = size.x * 0.5f; // a billboard turns to face you: treat it as a column
@@ -72,7 +72,7 @@ json probeRay(GameContext& ctx, const glm::vec3& origin, const glm::vec3& dir, f
     float bestT = maxDistance;
     Entity best = dangine::kNoEntity;
     AABB bestBox;
-    ctx.scene.registry.each<Transform>([&](Entity e, Transform&) {
+    ctx.scene.registry.each<dangine::Transform>([&](Entity e, dangine::Transform&) {
         if (e == ignore || e == ctx.scene.playerEntity) return;
         AABB box;
         if (!entityBounds(ctx, e, box)) return;
@@ -112,7 +112,7 @@ json probeRay(GameContext& ctx, const glm::vec3& origin, const glm::vec3& dir, f
         }
     }
     if (!best) return {{"hit", "nothing"}};
-    const Name* n = ctx.scene.registry.get<Name>(best);
+    const dangine::Name* n = ctx.scene.registry.get<dangine::Name>(best);
     json hit = {{"hit", "entity"}, {"kind", n ? n->kind : "?"}, {"id", best},
                 {"distance", std::round(bestT * 100.0f) / 100.0f}, {"point", vec(origin + dir * bestT)},
                 {"bounds", {vec(bestBox.min), vec(bestBox.max)}}};

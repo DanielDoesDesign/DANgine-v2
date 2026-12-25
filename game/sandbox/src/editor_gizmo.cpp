@@ -79,7 +79,7 @@ void Editor::setLift(float lift) {
     if (!dragRecorded_) edit(false), dragRecorded_ = true;
     if (std::abs(lift) < 1e-4f) it->erase("lift");
     else (*it)["lift"] = lift;
-    if (Transform* t = ctx_.scene.registry.get<Transform>(entityFor(selected_))) t->position.y += lift - was; // on screen now
+    if (dangine::Transform* t = ctx_.scene.registry.get<dangine::Transform>(entityFor(selected_))) t->position.y += lift - was; // on screen now
     changed();
 }
 
@@ -93,7 +93,7 @@ void Editor::scaleEntityBy(float metres, bool fine) {
     if (!dragRecorded_) edit(false), dragRecorded_ = true;
     if (std::abs(s - 1.0f) < 1e-4f) it->erase("scale");
     else (*it)["scale"] = round2(s);
-    if (Transform* t = ctx_.scene.registry.get<Transform>(entityFor(selected_))) t->scale *= s / was; // on screen now
+    if (dangine::Transform* t = ctx_.scene.registry.get<dangine::Transform>(entityFor(selected_))) t->scale *= s / was; // on screen now
     changed();
 }
 
@@ -164,7 +164,7 @@ void Editor::gizmoUpdate(const glm::vec3& origin, const glm::vec3& dir) {
         record();
         if (ring != 1 && std::abs(angle) < 1e-3f) it->erase(key); // level files keep only real tilts
         else (*it)[key] = angle;
-        if (Transform* t = blockSel_ ? nullptr : ctx_.scene.registry.get<Transform>(entityFor(selected_))) // on screen now
+        if (dangine::Transform* t = blockSel_ ? nullptr : ctx_.scene.registry.get<dangine::Transform>(entityFor(selected_))) // on screen now
             (ring == 1 ? t->yawDeg : ring == 0 ? t->pitchDeg : t->rollDeg) = angle;
         changed();
         return;

@@ -1,14 +1,16 @@
 #pragma once
 // The scene: what a running game holds besides its own rules. A World is one loaded level (its grid
 // or terrain, collision, lighting, the meshes drawn for it, its areas and spawn points); the Scene is
-// the session around it (the entity registry, the active World, the renderer, world flags, a pending
+// the session around it (the entity registry, the active World, the asset caches, the renderer, world flags, a pending
 // level change, editor marks). Games keep their own state next to a Scene and pass it to systems.
 // docs/design/ENGINE_SPLIT.md describes the move of these types out of the sandbox game.
 #include <dangine/areas.h>
+#include <dangine/assets.h>
 #include <dangine/chunk.h>
 #include <dangine/collision.h>
 #include <dangine/grid_map.h>
 #include <dangine/heightfield.h>
+#include <dangine/prefabs.h>
 #include <dangine/registry.h>
 #include <dangine/renderer.h>
 
@@ -138,6 +140,8 @@ struct World {
 struct Scene {
     Registry registry;
     World world;
+    AssetCache assets;      // textures, models, rigs and animation libraries, loaded once
+    PrefabRegistry prefabs; // the game's recipes, by name
     Renderer* renderer = nullptr;
     Entity playerEntity = kNoEntity;
     LoadStats loadStats;       // the last level load

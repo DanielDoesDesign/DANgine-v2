@@ -42,7 +42,7 @@ void clearLevel(GameContext& ctx) {
         r.destroyMesh(s.mesh);
         if (s.edges) r.destroyMesh(s.edges);
     }
-    ctx.scene.registry.each<ModelVisual>([&](Entity, ModelVisual& m) {
+    ctx.scene.registry.each<dangine::ModelVisual>([&](Entity, dangine::ModelVisual& m) {
         for (MeshHandle h : m.baked) r.destroyMesh(h);
     });
     ctx.scene.registry.clear();
@@ -63,18 +63,18 @@ void clearLevel(GameContext& ctx) {
 // A placed entity's "scale": its model, collision box and light height grow about its base.
 void scaleEntity(GameContext& ctx, Entity e, float s) {
     if (std::abs(s - 1.0f) < 1e-4f || s <= 0.0f) return;
-    Transform* t = ctx.scene.registry.get<Transform>(e);
+    dangine::Transform* t = ctx.scene.registry.get<dangine::Transform>(e);
     if (!t) return;
     t->scale *= s;
-    if (Solid* solid = ctx.scene.registry.get<Solid>(e)) solid->box = {t->position + (solid->box.min - t->position) * s, t->position + (solid->box.max - t->position) * s};
-    if (LightSource* l = ctx.scene.registry.get<LightSource>(e)) l->height *= s;
+    if (dangine::Solid* solid = ctx.scene.registry.get<dangine::Solid>(e)) solid->box = {t->position + (solid->box.min - t->position) * s, t->position + (solid->box.max - t->position) * s};
+    if (dangine::LightSource* l = ctx.scene.registry.get<dangine::LightSource>(e)) l->height *= s;
 }
 
 // A placed entity's tilt (params "pitch" / "roll", degrees; the editor's full gizmo). Its "lift"
 // (metres above the ground) goes into the spawn position, so its colliders and lights rise too.
 void applyPose(GameContext& ctx, Entity e, const json& entry) {
     if (!entry.is_object()) return;
-    if (Transform* t = ctx.scene.registry.get<Transform>(e)) {
+    if (dangine::Transform* t = ctx.scene.registry.get<dangine::Transform>(e)) {
         t->pitchDeg = entry.value("pitch", 0.0f);
         t->rollDeg = entry.value("roll", 0.0f);
     }
@@ -85,7 +85,7 @@ float entryLift(const json& entry) { return entry.is_object() ? entry.value("lif
 // its front (+z at yaw 0) as the facing; the player's yaw 0 looks along -z, hence + 180.
 void applyPlayerStart(GameContext& ctx, glm::vec3 fallback) {
     dangine::SpawnPoint start{fallback, 0.0f};
-    ctx.scene.registry.each<PlayerStart, Transform>([&](Entity, PlayerStart&, Transform& t) { start = {t.position, t.yawDeg + 180.0f}; });
+    ctx.scene.registry.each<dangine::PlayerStart, dangine::Transform>([&](Entity, dangine::PlayerStart&, dangine::Transform& t) { start = {t.position, t.yawDeg + 180.0f}; });
     ctx.scene.world.spawns["start"] = start;
 }
 
@@ -205,7 +205,7 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
     ctx.scene.loadStats.mark("scatter");
 
     // Large solids (buildings) block the walk grid.
-    ctx.scene.registry.each<Solid>([&](Entity, Solid& s) {
+    ctx.scene.registry.each<dangine::Solid>([&](Entity, dangine::Solid& s) {
         if (s.box.max.x - s.box.min.x < 1.5f && s.box.max.z - s.box.min.z < 1.5f) return; // trees, rocks: steer around
         for (int r = 0; r < tiles; ++r) {
             for (int c = 0; c < tiles; ++c) {
@@ -217,7 +217,7 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
         }
     });
     // ...but a doorway stays reachable: open the tiles from each portal trigger out to its approach.
-    ctx.scene.registry.each<Portal>([&](Entity, Portal& p) {
+    ctx.scene.registry.each<dangine::Portal>([&](Entity, dangine::Portal& p) {
         const glm::vec3 from = (p.trigger.min + p.trigger.max) * 0.5f, to = p.approach.value_or(from);
         const int steps = 1 + static_cast<int>(glm::length(to - from) / 0.5f);
         for (int i = 0; i <= steps; ++i) {
@@ -250,7 +250,7 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
     look.snowLine = snowLine;
     look.uvScale = t.value("uvScale", 4.0f);
     Renderer& r = *ctx.scene.renderer;
-    const TextureHandle groundTexture = ctx.assets.texture(r, t.value("texture", "assets/textures/grass.png"));
+    const TextureHandle groundTexture = ctx.scene.assets.texture(r, t.value("texture", "assets/textures/grass.png"));
     ctx.scene.loadStats.mark("upload");
 
     SkySettings sky;
@@ -303,9 +303,9 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
 Entity spawnOutdoorEntity(GameContext& ctx, const json& e, int index) {
     const glm::vec2 p(e["pos"][0].get<float>(), e["pos"][1].get<float>());
     const float ground = ctx.scene.world.terrain ? ctx.scene.world.terrain->heightAt(p.x, p.y) : 0.0f;
-    const Entity spawned = spawnPrefab(ctx, e["type"].get<std::string>(), {p.x, ground + entryLift(e), p.y}, e.value("yaw", 0.0f));
+    const Entity spawned = ctx.scene.prefabs.create(e["type"].get<std::string>(), {p.x, ground + entryLift(e), p.y}, e.value("yaw", 0.0f));
     if (spawned == kNoEntity) log::warn("sandbox: unknown entity type '{}'", e["type"].get<std::string>());
-    else applyEntityParams(ctx, spawned, e), applyRigParams(ctx, spawned, e), setupChest(ctx, spawned, e, index), applyPose(ctx, spawned, e), scaleEntity(ctx, spawned, e.value("scale", 1.0f)), ctx.scene.registry.add<LevelRef>(spawned, {index});
+    else applyEntityParams(ctx, spawned, e), applyRigParams(ctx, spawned, e), setupChest(ctx, spawned, e, index), applyPose(ctx, spawned, e), scaleEntity(ctx, spawned, e.value("scale", 1.0f)), ctx.scene.registry.add<dangine::LevelRef>(spawned, {index});
     return spawned;
 }
 
@@ -314,20 +314,20 @@ Entity spawnMapEntity(GameContext& ctx, std::size_t i, const json& entries) {
     glm::vec3 p = me.position;
     if (ctx.scene.world.terrain) p.y = ctx.scene.world.terrain->heightAt(p.x, p.z);
     if (i < entries.size()) p.y += entryLift(entries[i]);
-    const Entity e = spawnPrefab(ctx, me.type, p, me.yawDeg);
+    const Entity e = ctx.scene.prefabs.create(me.type, p, me.yawDeg);
     if (e == kNoEntity) {
         log::warn("sandbox: unknown entity type '{}'", me.type);
         return e;
     }
-    scaleEntity(ctx, e, me.scale), ctx.scene.registry.add<LevelRef>(e, {static_cast<int>(i)});
+    scaleEntity(ctx, e, me.scale), ctx.scene.registry.add<dangine::LevelRef>(e, {static_cast<int>(i)});
     if (i < entries.size()) applyRigParams(ctx, e, entries[i]), setupChest(ctx, e, entries[i], static_cast<int>(i)), applyPose(ctx, e, entries[i]);
     return e;
 }
 
 bool loadLevel(GameContext& ctx, const std::string& name, const std::string& spawn) {
     ctx.scene.loadStats.begin(name);
-    const double diskMs0 = ctx.assets.diskMs;
-    const int diskLoads0 = ctx.assets.diskLoads;
+    const double diskMs0 = ctx.scene.assets.diskMs;
+    const int diskLoads0 = ctx.scene.assets.diskLoads;
     bool ok = false;
     const std::string path = "assets/maps/" + name + ".json";
     std::string file = ctx.scene.levelOverride.empty() ? readTextAsset(path, &ok) : ctx.scene.levelOverride;
@@ -430,8 +430,8 @@ bool loadLevel(GameContext& ctx, const std::string& name, const std::string& spa
     player.setViewDistance(ctx.scene.world.view.viewDistance);
 
     ctx.scene.playerEntity = ctx.scene.registry.create();
-    ctx.scene.registry.add<Name>(ctx.scene.playerEntity, {"player"});
-    ctx.scene.registry.add<Transform>(ctx.scene.playerEntity, {player.body().position});
+    ctx.scene.registry.add<dangine::Name>(ctx.scene.playerEntity, {"player"});
+    ctx.scene.registry.add<dangine::Transform>(ctx.scene.playerEntity, {player.body().position});
     ctx.scene.registry.add<Health>(ctx.scene.playerEntity, health);
     ctx.scene.registry.add<Inventory>(ctx.scene.playerEntity, inventory);
     ctx.scene.registry.add<Armory>(ctx.scene.playerEntity, armory);
@@ -440,8 +440,8 @@ bool loadLevel(GameContext& ctx, const std::string& name, const std::string& spa
     ctx.scene.loadStats.mark("player");
     dangine::LoadStats& ls = ctx.scene.loadStats;
     ls.totalMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - ls.start).count();
-    ls.assetMs = ctx.assets.diskMs - diskMs0;
-    ls.assetLoads = ctx.assets.diskLoads - diskLoads0;
+    ls.assetMs = ctx.scene.assets.diskMs - diskMs0;
+    ls.assetLoads = ctx.scene.assets.diskLoads - diskLoads0;
     ls.entities = static_cast<int>(ctx.scene.registry.entities().size());
     ls.colliders = static_cast<int>(ctx.scene.world.collision.boxes().size());
     ls.statics = static_cast<int>(ctx.scene.world.view.statics.size());
@@ -464,14 +464,14 @@ void sculptTerrain(GameContext& ctx, glm::vec2 centre, float radius, float heigh
     };
     std::vector<Moved> solids;
     const float reach = radius + 2.0f;
-    ctx.scene.registry.each<Transform>([&](Entity e, Transform& t) {
+    ctx.scene.registry.each<dangine::Transform>([&](Entity e, dangine::Transform& t) {
         if (e == ctx.scene.playerEntity || glm::length(glm::vec2(t.position.x, t.position.z) - centre) > reach) return;
         const float was = before.heightAt(t.position.x, t.position.z), now = ground.heightAt(t.position.x, t.position.z);
         if (std::abs(t.position.y - was) > 0.05f || std::abs(now - was) < 1e-5f) return; // not standing on it
         const float dy = now - was;
         t.position.y += dy;
-        if (Body* b = ctx.scene.registry.get<Body>(e)) b->controller.position.y += dy;
-        if (Solid* s = ctx.scene.registry.get<Solid>(e)) {
+        if (dangine::Body* b = ctx.scene.registry.get<dangine::Body>(e)) b->controller.position.y += dy;
+        if (dangine::Solid* s = ctx.scene.registry.get<dangine::Solid>(e)) {
             solids.push_back({s->box, dy});
             s->box = s->box.translated({0.0f, dy, 0.0f});
         }

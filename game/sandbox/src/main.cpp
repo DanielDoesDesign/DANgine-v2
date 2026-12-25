@@ -90,7 +90,7 @@ public:
         registerConversationCommands(ctx_);
         registerChunkRender(ctx_);
         dangine::log::info("sandbox: {} quests", quests_.quests.size());
-        if (!ctx_.assets.load(renderer)) {
+        if (!ctx_.assets.load(renderer, ctx_.scene.assets)) {
             log::error("sandbox: asset load failed");
             return true; // test pattern makes the problem visible
         }
@@ -118,7 +118,7 @@ public:
         }, "arrows carried");
         const auto stuckArrow = [this](int axis) { // the newest arrow stuck in the world (most life left)
             float life = -1.0f, at = 0.0f;
-            ctx_.scene.registry.each<Projectile, Transform>([&](Entity, Projectile& p, Transform& t) {
+            ctx_.scene.registry.each<Projectile, dangine::Transform>([&](Entity, Projectile& p, dangine::Transform& t) {
                 if (p.stuck && p.life > life) life = p.life, at = t.position[axis];
             });
             return static_cast<double>(at);
@@ -140,7 +140,7 @@ public:
         watch("sb_awake", [this] { return static_cast<double>(sleepCounts(ctx_).awake); }, "brains, bodies and animators awake (near the player)");
         watch("sb_asleep", [this] { return static_cast<double>(sleepCounts(ctx_).asleep); }, "brains, bodies and animators asleep (far away)");
         watch("ar_entities_tracked", [this] { return static_cast<double>(areaTrackedCount(ctx_)); }, "entities carrying their dungeon area (InArea)");
-        watch("ar_player_area", [this] { const InArea* a = ctx_.scene.registry.get<InArea>(ctx_.scene.playerEntity); return a ? a->area : -1.0; }, "the dungeon area the player is in (-1: none)");
+        watch("ar_player_area", [this] { const dangine::InArea* a = ctx_.scene.registry.get<dangine::InArea>(ctx_.scene.playerEntity); return a ? a->area : -1.0; }, "the dungeon area the player is in (-1: none)");
         watch("sb_doors_open", [this] { return static_cast<double>(doorsOpen(ctx_)); }, "doors open");
         watch("sb_speaking", [this] { return static_cast<double>(ctx_.scene.registry.count<Speech>()); }, "entities speaking (bubbles)");
         watch("sb_bubbles", [this] { return static_cast<double>(bubbles_); }, "speech bubbles drawn last frame");
@@ -165,7 +165,7 @@ public:
             return x ? static_cast<double>(x->xp) : 0.0;
         }, "player experience");
         watch("sb_danger", [this] {
-            const Transform* t = ctx_.scene.registry.get<Transform>(ctx_.scene.playerEntity);
+            const dangine::Transform* t = ctx_.scene.registry.get<dangine::Transform>(ctx_.scene.playerEntity);
             return t ? static_cast<double>(dangerAt(ctx_, t->position)) : 0.0;
         }, "danger level where the player stands");
         watch("sb_region", [this] { return static_cast<double>(ctx_.region); }, "biome index (-1 underground)");
@@ -326,8 +326,8 @@ public:
             ImGui::EndTable();
         }
         ImGui::Text("%d entities  %d colliders  %d statics", ls.entities, ls.colliders, ls.statics);
-        const SandboxAssets& a = ctx_.assets;
-        ImGui::Text("cached: %zu models  %zu textures  %zu rigs", a.models.size(), a.cache.size(), a.rigs.size());
+        const dangine::AssetCache& a = ctx_.scene.assets;
+        ImGui::Text("cached: %zu models  %zu textures  %zu rigs", a.models.size(), a.textures.size(), a.rigs.size());
         ImGui::Text("now: %zu entities", ctx_.scene.registry.entities().size());
     }
 
@@ -406,7 +406,7 @@ public:
             player_.setMouseLook(true);
             editor_.update(in, dt);
             if (editor_.paused()) return; // the studio's 3D view is not focused: nothing runs
-            if (editor_.animate()) time_ += dt, animatorSystem(ctx_, dt);
+            if (editor_.animate()) time_ += dt, animatorSystem(ctx_.scene, dt);
             if (!editor_.freezesWorld()) { // Settings > Edit mode: the level runs around you
                 playerSyncSystem(ctx_);
                 areaTrackSystem(ctx_);
@@ -422,7 +422,7 @@ public:
             const bool skip = in.pressed(dangine::Key::Space) || in.pressed(dangine::Key::E) || in.pressed(dangine::Key::Return);
             time_ += dt;
             cutsceneSystem(ctx_, dt, skip);
-            animatorSystem(ctx_, dt);
+            animatorSystem(ctx_.scene, dt);
             dialogueSystem(ctx_, dt);
             return;
         }
@@ -440,7 +440,7 @@ public:
         armorySystem(ctx_, dt);
         projectileSystem(ctx_, dt);
         combatSystem(ctx_, dt);
-        animatorSystem(ctx_, dt);
+        animatorSystem(ctx_.scene, dt);
         pickupSystem(ctx_);
         townSystem(ctx_);
         doorSystem(ctx_, dt);
@@ -770,8 +770,8 @@ private:
                              return;
                          }
                          levelMonsters(ctx_);
-                         if (ctx_.scene.registry.has<SpriteVisual>(e)) {
-                             ctx_.scene.registry.add<LitTint>(e, {sampleGridLight(ctx_.scene.world.map, ctx_.scene.world.lighting, at + glm::vec3(0, 0.5f, 0))});
+                         if (ctx_.scene.registry.has<dangine::SpriteVisual>(e)) {
+                             ctx_.scene.registry.add<dangine::LitTint>(e, {sampleGridLight(ctx_.scene.world.map, ctx_.scene.world.lighting, at + glm::vec3(0, 0.5f, 0))});
                          }
                          out += std::format("spawned {} #{} at ({:.1f}, {:.1f})\n", a[1], e, at.x, at.z);
                      });
@@ -829,7 +829,7 @@ private:
                      });
         c.addCommand("area_stream", "area_stream load|unload [area]: run the area streaming hooks (area_entities.h) on an area, the player's by default",
                      [this](const Console::Args& a, std::string& out) {
-                         const InArea* here = ctx_.scene.registry.get<InArea>(ctx_.scene.playerEntity);
+                         const dangine::InArea* here = ctx_.scene.registry.get<dangine::InArea>(ctx_.scene.playerEntity);
                          const int area = a.size() > 2 ? std::stoi(a[2]) : here ? here->area : -1;
                          if (a.size() < 2 || area < 0 || area >= static_cast<int>(ctx_.scene.world.areas.areas.size())) {
                              out += std::format("{} areas; player in area {}\n", ctx_.scene.world.areas.areas.size(), here ? here->area : -1);

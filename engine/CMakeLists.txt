@@ -47,6 +47,8 @@ add_library(dangine STATIC
     src/data/data_table.cpp
     src/ui/control_indicator.cpp
     src/ui/speech_bubble.cpp
+    src/scene/assets.cpp
+    src/scene/rigs.cpp
 )
 add_library(DANgine::engine ALIAS dangine)
 

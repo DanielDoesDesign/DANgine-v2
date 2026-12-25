@@ -21,8 +21,8 @@ Entity pickTarget(GameContext& ctx, const std::string& what) {
     const glm::vec3 me = ctx.player->body().position;
     Entity best = dangine::kNoEntity;
     float bestDist = 1e30f;
-    ctx.scene.registry.each<Brain, Transform>([&](Entity e, Brain&, Transform& t) {
-        const Name* n = ctx.scene.registry.get<Name>(e);
+    ctx.scene.registry.each<Brain, dangine::Transform>([&](Entity e, Brain&, dangine::Transform& t) {
+        const dangine::Name* n = ctx.scene.registry.get<dangine::Name>(e);
         const bool match = what == "nearest" || what == "all" || (what == "boss" && ctx.scene.registry.has<Boss>(e)) || (n && n->kind == what);
         const float d = flat(me, t.position);
         if (match && d < bestDist) {
@@ -79,7 +79,7 @@ bool startErrand(GameContext& ctx, const std::string& kind, const std::string& w
             return false;
         }
     } else if (kind == "enter") {
-        ctx.scene.registry.each<Portal>([&](Entity p, Portal& portal) {
+        ctx.scene.registry.each<dangine::Portal>([&](Entity p, dangine::Portal& portal) {
             if (portal.level == what) e.target = p;
         });
         if (!e.target) {
@@ -116,7 +116,7 @@ void errandSystem(GameContext& ctx, float dt) {
     const glm::vec3 me = ctx.player->body().position;
 
     if (e.kind == "hunt") {
-        const Transform* t = ctx.scene.registry.get<Transform>(e.target);
+        const dangine::Transform* t = ctx.scene.registry.get<dangine::Transform>(e.target);
         if (!t || !ctx.scene.registry.has<Health>(e.target)) {
             if (e.what != "all") return stopErrand(ctx, "done");
             e.target = pickTarget(ctx, "all"); // clearing the level: on to the next one
@@ -140,7 +140,7 @@ void errandSystem(GameContext& ctx, float dt) {
     }
 
     if (e.kind == "visit") {
-        const Transform* t = ctx.scene.registry.get<Transform>(e.target);
+        const dangine::Transform* t = ctx.scene.registry.get<dangine::Transform>(e.target);
         if (!t) return stopErrand(ctx, "gone");
         const float d = flat(me, t->position);
         if (d > 2.0f) {
@@ -161,7 +161,7 @@ void errandSystem(GameContext& ctx, float dt) {
     }
 
     if (e.kind == "enter") {
-        const Portal* p = ctx.scene.registry.get<Portal>(e.target);
+        const dangine::Portal* p = ctx.scene.registry.get<dangine::Portal>(e.target);
         if (!p) return stopErrand(ctx, "gone");
         const glm::vec3 door = (p->trigger.min + p->trigger.max) * 0.5f;
         if (const Sealed* s = ctx.scene.registry.get<Sealed>(e.target); s && !ctx.scene.flags.contains(s->flag) && flat(me, door) < 2.5f) {

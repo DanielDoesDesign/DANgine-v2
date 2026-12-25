@@ -291,7 +291,7 @@ void Editor::placeUi() {
         if (ImGui::BeginChild("##palette", ImVec2(-1, 320))) prefabPalette(*thumbs_, prefab_, prefabFilter_, 56.0f);
         ImGui::EndChild();
     } else if (ImGui::BeginListBox("##prefabs", ImVec2(-1, 220))) {
-        const auto& names = prefabNames();
+        const auto& names = ctx_.scene.prefabs.list();
         for (int i = 0; i < static_cast<int>(names.size()); ++i) {
             const std::string n(names[static_cast<std::size_t>(i)]);
             if (prefabFilter_[0] && n.find(prefabFilter_) == std::string::npos) continue;

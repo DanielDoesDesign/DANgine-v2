@@ -21,7 +21,7 @@ glm::vec3 rotY(float yawDeg, const glm::vec3& v) {
 }
 
 // The model's bounds, scaled, placed at (pos, yaw): the shut door's collider.
-dangine::AABB leafBox(const ModelAsset& m, const Transform& t, const glm::vec3& pos, float yaw) {
+dangine::AABB leafBox(const dangine::ModelAsset& m, const dangine::Transform& t, const glm::vec3& pos, float yaw) {
     glm::vec3 lo(1e30f), hi(-1e30f);
     for (int i = 0; i < 8; ++i) {
         const glm::vec3 c((i & 1) ? m.obj.boundsMax.x : m.obj.boundsMin.x, (i & 2) ? m.obj.boundsMax.y : m.obj.boundsMin.y,
@@ -84,9 +84,9 @@ float doorAngle(const Door& d) {
 }
 
 void setupDoor(GameContext& ctx, Entity e) {
-    if (Transform* t = ctx.scene.registry.get<Transform>(e)) t->scale = {1.37f, 2.4f, 0.17f}; // a crate, made a 1.2 x 2.1 m leaf
+    if (dangine::Transform* t = ctx.scene.registry.get<dangine::Transform>(e)) t->scale = {1.37f, 2.4f, 0.17f}; // a crate, made a 1.2 x 2.1 m leaf
     ctx.scene.registry.add<Door>(e, {});
-    ctx.scene.registry.add<Interactable>(e, {"Open the door", "door", 2.4f});
+    ctx.scene.registry.add<dangine::Interactable>(e, {"Open the door", "door", 2.4f});
     // The collider (and Solid) comes on the first doorSystem tick, after any level scale.
 }
 
@@ -105,9 +105,9 @@ std::string useDoor(GameContext& ctx, Entity e) {
 }
 
 void doorSystem(GameContext& ctx, float dt) {
-    const Transform* pt = ctx.scene.registry.get<Transform>(ctx.scene.playerEntity);
-    ctx.scene.registry.each<Door, Transform>([&](Entity e, Door& d, Transform& t) {
-        const ModelVisual* mv = ctx.scene.registry.get<ModelVisual>(e);
+    const dangine::Transform* pt = ctx.scene.registry.get<dangine::Transform>(ctx.scene.playerEntity);
+    ctx.scene.registry.each<Door, dangine::Transform>([&](Entity e, Door& d, dangine::Transform& t) {
+        const dangine::ModelVisual* mv = ctx.scene.registry.get<dangine::ModelVisual>(e);
         if (!mv || !mv->model) return;
         // Shut and still: the Transform is the truth (the editor may have moved it).
         if (d.state == Door::State::Closed || !d.posed) {
@@ -116,7 +116,7 @@ void doorSystem(GameContext& ctx, float dt) {
             d.posed = true;
         }
         doorStep(d, dt);
-        if (Interactable* it = ctx.scene.registry.get<Interactable>(e)) {
+        if (dangine::Interactable* it = ctx.scene.registry.get<dangine::Interactable>(e)) {
             const bool opening = d.state == Door::State::Open || d.state == Door::State::Opening;
             it->prompt = opening ? "Close the door" : "Open the door";
         }
@@ -141,8 +141,8 @@ void doorSystem(GameContext& ctx, float dt) {
         ctx.scene.world.collision.addBox(box, colliderTag(e));
         d.box = box;
         d.collider = true;
-        if (Solid* s = ctx.scene.registry.get<Solid>(e)) s->box = box;
-        else ctx.scene.registry.add<Solid>(e, {box});
+        if (dangine::Solid* s = ctx.scene.registry.get<dangine::Solid>(e)) s->box = box;
+        else ctx.scene.registry.add<dangine::Solid>(e, {box});
     });
 }
 

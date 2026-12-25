@@ -31,7 +31,7 @@ struct World {
     std::size_t chests() { return ctx.scene.registry.count<Chest>(); }
     std::size_t torches() {
         std::size_t n = 0;
-        ctx.scene.registry.each<Name>([&](dangine::Entity, Name& name) { n += name.kind == "torch"; });
+        ctx.scene.registry.each<dangine::Name>([&](dangine::Entity, dangine::Name& name) { n += name.kind == "torch"; });
         return n;
     }
     dangine::Entity chestAt(int index) {
@@ -94,7 +94,7 @@ TEST_CASE("chunk entities: a chunk comes back as it was left: opened chest open,
 
     w.ctx.scene.flags.insert("opened:t:0"); // as openChest leaves it
     dangine::Entity torch = dangine::kNoEntity;
-    w.ctx.scene.registry.each<Name>([&](dangine::Entity e, Name& n) { torch = n.kind == "torch" ? e : torch; });
+    w.ctx.scene.registry.each<dangine::Name>([&](dangine::Entity e, dangine::Name& n) { torch = n.kind == "torch" ? e : torch; });
     w.ctx.scene.registry.destroy(torch); // taken, or killed
 
     despawnChunkEntities(w.ctx, {1, 1});
@@ -175,16 +175,16 @@ TEST_CASE("chunk entities: a monster heading into an unloaded chunk stops and sl
     const json lv = level(json::array());
     spawnChunkEntities(w.ctx, lv, {1, 1});
     const dangine::Entity player = w.ctx.scene.registry.create();
-    w.ctx.scene.registry.add<Transform>(player, {.position = {60.0f, 0.0f, 40.0f}});
+    w.ctx.scene.registry.add<dangine::Transform>(player, {.position = {60.0f, 0.0f, 40.0f}});
     w.ctx.scene.playerEntity = player;
     const auto body = [&](glm::vec3 at, glm::vec3 velocity) {
         const dangine::Entity e = w.ctx.scene.registry.create();
-        w.ctx.scene.registry.add<Transform>(e, {.position = at});
-        Body b;
+        w.ctx.scene.registry.add<dangine::Transform>(e, {.position = at});
+        dangine::Body b;
         b.controller.position = at;
         b.controller.velocity = velocity;
         b.input.move.y = 1.0f;
-        w.ctx.scene.registry.add<Body>(e, b);
+        w.ctx.scene.registry.add<dangine::Body>(e, b);
         return e;
     };
     const dangine::Entity edge = body({63.8f, 0.0f, 40.0f}, {3.0f, 0.0f, 0.0f});  // about to cross into (2, 1)
@@ -194,17 +194,17 @@ TEST_CASE("chunk entities: a monster heading into an unloaded chunk stops and sl
     sleepSystem(w.ctx, 40.0f);
     REQUIRE(w.ctx.scene.registry.has<EdgeHold>(edge));
     CHECK(w.ctx.scene.registry.get<EdgeHold>(edge)->into == dangine::ChunkKey{2, 1});
-    CHECK(w.ctx.scene.registry.has<Asleep>(edge)); // asleep though the player stands 4 m away
-    const Body& held = *w.ctx.scene.registry.get<Body>(edge);
+    CHECK(w.ctx.scene.registry.has<dangine::Asleep>(edge)); // asleep though the player stands 4 m away
+    const dangine::Body& held = *w.ctx.scene.registry.get<dangine::Body>(edge);
     CHECK(held.controller.velocity.x == doctest::Approx(0.0f));
     CHECK(held.input.move.y == doctest::Approx(0.0f));
     CHECK_FALSE(w.ctx.scene.registry.has<EdgeHold>(inside));
-    CHECK_FALSE(w.ctx.scene.registry.has<Asleep>(inside));
+    CHECK_FALSE(w.ctx.scene.registry.has<dangine::Asleep>(inside));
     CHECK(chunkEntityCounts(w.ctx).held == 1);
 
     spawnChunkEntities(w.ctx, lv, {2, 1});
     chunkEdgeSystem(w.ctx);
     sleepSystem(w.ctx, 40.0f);
     CHECK_FALSE(w.ctx.scene.registry.has<EdgeHold>(edge));
-    CHECK_FALSE(w.ctx.scene.registry.has<Asleep>(edge));
+    CHECK_FALSE(w.ctx.scene.registry.has<dangine::Asleep>(edge));
 }

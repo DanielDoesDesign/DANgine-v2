@@ -4,7 +4,6 @@
 #include "biomes.h"
 #include "components.h"
 
-#include <dangine/bbmodel.h>
 #include <dangine/dangine.h>
 #include <dangine/frustum.h>
 #include <dangine/scene.h>
@@ -21,38 +20,11 @@ class ChunkStreamer;
 class Hud;
 class Player;
 
-// A loaded model: shared GPU meshes (unlit, for moving instances) plus textures.
-struct ModelAsset {
-    dangine::ObjModel obj;
-    std::vector<dangine::MeshHandle> meshes;
-    std::vector<dangine::TextureHandle> textures;
-};
-
-// A loaded Blockbench rig (rigs.h): the parsed Rig (bones, CPU meshes, its clips) plus one GPU mesh
-// per part (unlit, tinted per draw like moving models) and one texture per rig texture.
-struct RigAsset {
-    dangine::Rig rig;
-    std::vector<dangine::MeshHandle> meshes;      // per rig.parts
-    std::vector<dangine::TextureHandle> textures; // per rig.textures (0 if it failed)
-};
-
+// The sandbox's own fixed assets, loaded at start (the shared caches are the Scene's AssetCache).
 struct SandboxAssets {
     dangine::TextureHandle torch = 0, stairsUp = 0, grass = 0;
-    ModelAsset chest, chestOpen, slime, crypt, house, well, stall;
-    bool load(dangine::Renderer& r);
-    // Textures by path, loaded once (levels reload; textures stay).
-    dangine::TextureHandle texture(dangine::Renderer& r, const std::string& path);
-    std::map<std::string, dangine::TextureHandle> cache;
-    // Models by path, loaded once and kept (ModelVisual points into the map). nullptr if it fails.
-    const ModelAsset* model(dangine::Renderer& r, const std::string& path);
-    std::map<std::string, ModelAsset> models;
-    // Rigs and animation libraries by path (rigs.cpp loadRig / loadAnimLibrary), loaded once; an
-    // empty entry remembers a path that failed. Shared pointers: copies of the assets share them.
-    std::map<std::string, std::shared_ptr<RigAsset>> rigs;
-    std::map<std::string, std::shared_ptr<dangine::ClipLibrary>> animLibraries;
-    // Time spent reading models and textures from disk (and uploading them), all loads so far.
-    double diskMs = 0.0;
-    int diskLoads = 0;
+    dangine::ModelAsset chest, chestOpen, slime, crypt, house, well, stall;
+    bool load(dangine::Renderer& r, dangine::AssetCache& cache);
 };
 
 // Phase names loadLevel marks (watches ld_ms_<phase>); a phase a level does not reach stays 0.
@@ -75,6 +47,10 @@ struct Errand {
 // The sandbox's state: the engine's Scene (registry, active World, flags, travel, editor marks) plus
 // what only this game has.
 struct GameContext {
+    GameContext(); // registers the game's prefab recipes in scene.prefabs (prefabs.cpp)
+    GameContext(const GameContext&) = delete; // scene.prefabs refers back to this context
+    GameContext& operator=(const GameContext&) = delete;
+
     dangine::Scene scene;
     SandboxAssets assets;
     Hud* hud = nullptr;

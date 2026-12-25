@@ -54,8 +54,8 @@ namespace {
 
 void showOpen(GameContext& ctx, Entity e, Chest& c) {
     c.opened = true;
-    if (ModelVisual* m = ctx.scene.registry.get<ModelVisual>(e)) m->model = &ctx.assets.chestOpen;
-    ctx.scene.registry.remove<Interactable>(e);
+    if (dangine::ModelVisual* m = ctx.scene.registry.get<dangine::ModelVisual>(e)) m->model = &ctx.assets.chestOpen;
+    ctx.scene.registry.remove<dangine::Interactable>(e);
 }
 
 } // namespace
@@ -87,7 +87,7 @@ std::string openChest(GameContext& ctx, Entity e) {
         if (r.chance < 1.0f && roll(rng) >= r.chance) continue;
         ++found;
         if (!giveItem(ctx, r.item, r.count)) { // a weapon already carried: it lies in front of the chest
-            if (const Transform* t = ctx.scene.registry.get<Transform>(e); t && r.item.starts_with("weapon:")) {
+            if (const dangine::Transform* t = ctx.scene.registry.get<dangine::Transform>(e); t && r.item.starts_with("weapon:")) {
                 const float yaw = glm::radians(t->yawDeg);
                 spawnPrefab(ctx, r.item.substr(7), t->position + glm::vec3(std::sin(yaw), 0.0f, std::cos(yaw)) * 1.0f, t->yawDeg);
             }

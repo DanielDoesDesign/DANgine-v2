@@ -97,10 +97,10 @@ dangine::SeqAction verb(GameContext& ctx, const std::string& name, const json& v
             const json at = v.value("at", json::array({0, 0}));
             const float x = at[0].get<float>(), z = at[1].get<float>();
             const float y = v.contains("y") ? v["y"].get<float>() : groundAt(ctx, x, z);
-            const Entity e = spawnPrefab(ctx, "rig", {x, y, z}, v.value("yaw", 0.0f));
+            const Entity e = ctx.scene.prefabs.create("rig", {x, y, z}, v.value("yaw", 0.0f));
             if (!e) return;
-            setRig(ctx, e, v.value("model", std::string("assets/models/bb/actor.bbmodel")));
-            if (v.contains("clip")) playClip(ctx, e, v["clip"].get<std::string>(), {.loop = dangine::Loop::Loop});
+            setRig(ctx.scene, e, v.value("model", std::string("assets/models/bb/actor.bbmodel")));
+            if (v.contains("clip")) playClip(ctx.scene, e, v["clip"].get<std::string>(), {.loop = dangine::Loop::Loop});
             g.actors[v.value("id", std::string("actor"))] = e;
         }, "spawn");
     }
@@ -115,22 +115,22 @@ dangine::SeqAction verb(GameContext& ctx, const std::string& name, const json& v
         auto t = std::make_shared<float>(0.0f);
         const auto place = [&ctx, id, dest, start, then](float k, bool end) {
             const Entity e = who(ctx, id);
-            Transform* tr = e ? ctx.scene.registry.get<Transform>(e) : nullptr;
+            dangine::Transform* tr = e ? ctx.scene.registry.get<dangine::Transform>(e) : nullptr;
             if (!tr) return;
             const glm::vec2 p = *start + (dest - *start) * k;
             tr->position = {p.x, groundAt(ctx, p.x, p.y), p.y};
-            if (end && !then.empty()) playClip(ctx, e, then, {.loop = dangine::Loop::Loop});
+            if (end && !then.empty()) playClip(ctx.scene, e, then, {.loop = dangine::Loop::Loop});
         };
         return {[&ctx, id, dest, time, clip, start, begun, t, place](float dt) {
                     const Entity e = who(ctx, id);
-                    Transform* tr = e ? ctx.scene.registry.get<Transform>(e) : nullptr;
+                    dangine::Transform* tr = e ? ctx.scene.registry.get<dangine::Transform>(e) : nullptr;
                     if (!tr) return true;
                     if (!*begun) {
                         *begun = true;
                         *start = {tr->position.x, tr->position.z};
                         const glm::vec2 d = dest - *start;
                         if (glm::length(d) > 1e-3f) tr->yawDeg = glm::degrees(std::atan2(d.x, d.y));
-                        playClip(ctx, e, clip, {.loop = dangine::Loop::Loop});
+                        playClip(ctx.scene, e, clip, {.loop = dangine::Loop::Loop});
                     }
                     *t += dt;
                     const float k = std::min(1.0f, *t / time);
@@ -140,7 +140,7 @@ dangine::SeqAction verb(GameContext& ctx, const std::string& name, const json& v
                 [&ctx, id, dest, start, begun, place] {
                     if (!*begun) {
                         const Entity e = who(ctx, id);
-                        if (const Transform* tr = e ? ctx.scene.registry.get<Transform>(e) : nullptr) *start = {tr->position.x, tr->position.z};
+                        if (const dangine::Transform* tr = e ? ctx.scene.registry.get<dangine::Transform>(e) : nullptr) *start = {tr->position.x, tr->position.z};
                     }
                     place(1.0f, true);
                 },
@@ -152,7 +152,7 @@ dangine::SeqAction verb(GameContext& ctx, const std::string& name, const json& v
         auto from = std::make_shared<float>(0.0f);
         auto begun = std::make_shared<bool>(false);
         return dangine::tweenAction(v.value("time", 0.4f), dangine::Ease::InOutQuad, [&ctx, id, yaw, from, begun](float k) {
-            Transform* tr = ctx.scene.registry.get<Transform>(who(ctx, id));
+            dangine::Transform* tr = ctx.scene.registry.get<dangine::Transform>(who(ctx, id));
             if (!tr) return;
             if (!*begun) *from = tr->yawDeg, *begun = true;
             tr->yawDeg = *from + glm::degrees(wrapAngle(glm::radians(yaw - *from))) * k;
@@ -166,9 +166,9 @@ dangine::SeqAction verb(GameContext& ctx, const std::string& name, const json& v
                     const Entity e = who(ctx, id);
                     if (!*begun) {
                         *begun = true;
-                        playClip(ctx, e, clip, {.loop = loop ? dangine::Loop::Loop : dangine::Loop::Once});
+                        playClip(ctx.scene, e, clip, {.loop = loop ? dangine::Loop::Loop : dangine::Loop::Once});
                     }
-                    return !wait || loop || clipFinished(ctx, e);
+                    return !wait || loop || clipFinished(ctx.scene, e);
                 },
                 [] {}, "anim " + id};
     }
@@ -186,11 +186,11 @@ dangine::SeqAction verb(GameContext& ctx, const std::string& name, const json& v
                     if (!*begun) {
                         *begun = true;
                         say(ctx, e, lines, opt);
-                        if (g.actors.count(id)) playClip(ctx, e, "talk", {.loop = dangine::Loop::Loop});
+                        if (g.actors.count(id)) playClip(ctx.scene, e, "talk", {.loop = dangine::Loop::Loop});
                         return false;
                     }
                     if (isSpeaking(ctx, e)) return false;
-                    if (g.actors.count(id)) playClip(ctx, e, "idle", {.loop = dangine::Loop::Loop});
+                    if (g.actors.count(id)) playClip(ctx.scene, e, "idle", {.loop = dangine::Loop::Loop});
                     return true;
                 },
                 [&ctx, id] {

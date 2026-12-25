@@ -47,7 +47,7 @@ bool clearView(const GameContext& ctx, const glm::vec3& eye, const glm::vec3& he
 
 // Bubble anchor height from what the entity looks like.
 float defaultHeight(const GameContext& ctx, Entity e) {
-    if (const SpriteVisual* s = ctx.scene.registry.get<SpriteVisual>(e)) return s->lift + s->size.y + 0.1f;
+    if (const dangine::SpriteVisual* s = ctx.scene.registry.get<dangine::SpriteVisual>(e)) return s->lift + s->size.y + 0.1f;
     return 2.1f;
 }
 
@@ -134,7 +134,7 @@ void dialogueSystem(GameContext& ctx, float dt) {
     std::vector<Entity> done;
     const glm::vec3 eye = ctx.player ? ctx.player->camera().position : glm::vec3(0.0f);
     ctx.scene.registry.each<Speech>([&](Entity e, Speech& s) {
-        const Transform* t = ctx.scene.registry.get<Transform>(e);
+        const dangine::Transform* t = ctx.scene.registry.get<dangine::Transform>(e);
         const bool isPlayer = e == ctx.scene.playerEntity;
         if (!t && !isPlayer) { // nothing to stand over
             done.push_back(e);
@@ -178,7 +178,7 @@ int drawDialogue(GameContext& ctx, dangine::Renderer& r, const dangine::Camera& 
             mine = &s;
             return;
         }
-        const Transform* t = ctx.scene.registry.get<Transform>(e);
+        const dangine::Transform* t = ctx.scene.registry.get<dangine::Transform>(e);
         if (!t || s.visibility <= 0.0f) return;
         Item it{&s, {}, 0.0f, {}};
         dangine::projectToCanvas(camera, rect, t->position + glm::vec3(0.0f, s.height, 0.0f), it.anchor, &it.depth);
@@ -228,8 +228,8 @@ Entity findSpeaker(GameContext& ctx, const std::string& who) {
     float bestDist = 1e30f;
     for (Entity e : ctx.scene.registry.entities()) {
         const Npc* npc = ctx.scene.registry.get<Npc>(e);
-        const Name* name = ctx.scene.registry.get<Name>(e);
-        const Transform* t = ctx.scene.registry.get<Transform>(e);
+        const dangine::Name* name = ctx.scene.registry.get<dangine::Name>(e);
+        const dangine::Transform* t = ctx.scene.registry.get<dangine::Transform>(e);
         if (!t || !((npc && npc->id == who) || (name && name->kind == who))) continue;
         const float d = glm::length(t->position - eye);
         if (d < bestDist) best = e, bestDist = d;

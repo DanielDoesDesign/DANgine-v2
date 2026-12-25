@@ -87,11 +87,11 @@ int dangerAt(const GameContext& ctx, const glm::vec3& position) {
 
 void levelMonsters(GameContext& ctx) {
     std::vector<Entity> fresh;
-    ctx.scene.registry.each<Brain, Transform>([&](Entity e, Brain&, Transform&) {
+    ctx.scene.registry.each<Brain, dangine::Transform>([&](Entity e, Brain&, dangine::Transform&) {
         if (!ctx.scene.registry.has<Level>(e)) fresh.push_back(e);
     });
     for (Entity e : fresh) {
-        const int level = std::max(1, dangerAt(ctx, ctx.scene.registry.get<Transform>(e)->position));
+        const int level = std::max(1, dangerAt(ctx, ctx.scene.registry.get<dangine::Transform>(e)->position));
         ctx.scene.registry.add<Level>(e, {level});
         const float up = static_cast<float>(level - 1);
         if (Health* h = ctx.scene.registry.get<Health>(e)) {
@@ -99,7 +99,7 @@ void levelMonsters(GameContext& ctx) {
             h->hp = h->max;
         }
         if (Attacker* a = ctx.scene.registry.get<Attacker>(e)) a->damage *= 1.0f + kDamagePerLevel * up;
-        if (Body* b = ctx.scene.registry.get<Body>(e)) b->settings.walkSpeed *= 1.0f + kSpeedPerLevel * up;
+        if (dangine::Body* b = ctx.scene.registry.get<dangine::Body>(e)) b->settings.walkSpeed *= 1.0f + kSpeedPerLevel * up;
         if (Brain* br = ctx.scene.registry.get<Brain>(e)) br->sightRange += up;
         if (Loot* l = ctx.scene.registry.get<Loot>(e)) l->count = std::max(l->count, 1 + level / 2); // richer pickings, but not a fortune
         if (Bounty* b = ctx.scene.registry.get<Bounty>(e)) b->xp = b->xp * (level + 1) / 2; // x1, x1.5, x2, ...

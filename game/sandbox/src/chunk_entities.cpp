@@ -106,7 +106,7 @@ float cellSize(const GameContext& ctx) { return ctx.scene.world.terrain ? ctx.sc
 // The CollisionWorld tag of a placed entity's colliders (doors use 0x40000000 | entity).
 int ownTag(Entity e) { return static_cast<int>(0x20000000u | e); }
 
-bool alive(const GameContext& ctx, Entity e) { return ctx.scene.registry.has<Transform>(e); } // every prefab has one; ids are never reused
+bool alive(const GameContext& ctx, Entity e) { return ctx.scene.registry.has<dangine::Transform>(e); } // every prefab has one; ids are never reused
 
 glm::vec2 turned(glm::vec2 v, float yawDeg) { // (x, z) turned about +y, as glm::rotate does
     const float c = std::cos(glm::radians(yawDeg)), s = std::sin(glm::radians(yawDeg));
@@ -136,16 +136,16 @@ Footprint probeFootprint(GameContext& ctx, const std::string& type) {
     const std::size_t b0 = ctx.scene.world.collision.boxes().size();
     const bool hadDoor = ctx.scene.world.spawns.contains("_door"); // a crypt names its arrival point
     Footprint f;
-    const Entity probe = spawnPrefab(ctx, type, glm::vec3(0.0f));
+    const Entity probe = ctx.scene.prefabs.create(type, glm::vec3(0.0f));
     if (probe == kNoEntity) return f;
     const std::vector<Entity> made(reg.entities().begin() + static_cast<std::ptrdiff_t>(n0), reg.entities().end());
     f.entities = made.size();
     for (const Entity e : made) {
-        const Transform* t = reg.get<Transform>(e);
+        const dangine::Transform* t = reg.get<dangine::Transform>(e);
         if (!t) continue;
         grow(f.lo, f.hi, {t->position.x, t->position.z});
-        if (const Solid* s = reg.get<Solid>(e)) grow(f.lo, f.hi, {s->box.min.x, s->box.min.z}), grow(f.lo, f.hi, {s->box.max.x, s->box.max.z});
-        if (const ModelVisual* m = reg.get<ModelVisual>(e); m && m->model) {
+        if (const dangine::Solid* s = reg.get<dangine::Solid>(e)) grow(f.lo, f.hi, {s->box.min.x, s->box.min.z}), grow(f.lo, f.hi, {s->box.max.x, s->box.max.z});
+        if (const dangine::ModelVisual* m = reg.get<dangine::ModelVisual>(e); m && m->model) {
             const dangine::ObjModel& o = m->model->obj;
             for (int i = 0; i < 4; ++i) {
                 const glm::vec2 corner((i & 1) ? o.boundsMax.x : o.boundsMin.x, (i & 2) ? o.boundsMax.z : o.boundsMin.z);
@@ -183,7 +183,7 @@ ChunkEntityState& ensureState(GameContext& ctx, const json& level) {
     return ctx.scene.registry.add<ChunkEntityState>(ctx.scene.registry.create(), std::move(s));
 }
 
-glm::mat4 modelMatrix(const Transform& t) { // as renderSystem places it
+glm::mat4 modelMatrix(const dangine::Transform& t) { // as renderSystem places it
     glm::mat4 m = glm::rotate(glm::translate(glm::mat4(1.0f), t.position), glm::radians(t.yawDeg), {0, 1, 0});
     if (t.pitchDeg != 0.0f) m = glm::rotate(m, glm::radians(t.pitchDeg), {1, 0, 0});
     if (t.rollDeg != 0.0f) m = glm::rotate(m, glm::radians(t.rollDeg), {0, 0, 1});
@@ -194,13 +194,13 @@ glm::mat4 modelMatrix(const Transform& t) { // as renderSystem places it
 void lightSpawned(GameContext& ctx, const std::vector<Entity>& made) {
     auto& reg = ctx.scene.registry;
     for (const Entity e : made) {
-        const Transform* t = reg.get<Transform>(e);
-        if (!t || reg.has<Body>(e)) continue;
-        if (const SpriteVisual* s = reg.get<SpriteVisual>(e)) {
+        const dangine::Transform* t = reg.get<dangine::Transform>(e);
+        if (!t || reg.has<dangine::Body>(e)) continue;
+        if (const dangine::SpriteVisual* s = reg.get<dangine::SpriteVisual>(e)) {
             const bool full = s->fullbright;
-            reg.add<LitTint>(e, {full ? glm::vec3(1.0f) : dangine::sampleGridLight(ctx.scene.world.map, ctx.scene.world.lighting, t->position + glm::vec3(0, 0.5f, 0))});
+            reg.add<dangine::LitTint>(e, {full ? glm::vec3(1.0f) : dangine::sampleGridLight(ctx.scene.world.map, ctx.scene.world.lighting, t->position + glm::vec3(0, 0.5f, 0))});
         }
-        ModelVisual* m = reg.get<ModelVisual>(e);
+        dangine::ModelVisual* m = reg.get<dangine::ModelVisual>(e);
         if (!m || !m->model || !ctx.scene.renderer) continue;
         for (const dangine::ModelPart& part : m->model->obj.parts) {
             dangine::MeshData mesh = part.mesh;
@@ -229,7 +229,7 @@ void despawn(GameContext& ctx, const Spawned& sp, int index) {
     if (!alive(ctx, sp.entities.front())) ctx.scene.flags.insert(goneFlag(ctx.scene.world.name, index)); // killed, picked up
     for (const Entity e : sp.entities) {
         if (!alive(ctx, e)) continue;
-        if (const ModelVisual* m = reg.get<ModelVisual>(e); m && ctx.scene.renderer) {
+        if (const dangine::ModelVisual* m = reg.get<dangine::ModelVisual>(e); m && ctx.scene.renderer) {
             for (const dangine::MeshHandle h : m->baked) ctx.scene.renderer->destroyMesh(h);
         }
         reg.destroy(e);
@@ -281,7 +281,7 @@ void adoptChunkEntities(GameContext& ctx, const json& level) {
     const std::vector<Entity> order = reg.entities();
     std::map<int, std::size_t> at; // entry index -> position in creation order
     for (std::size_t p = 0; p < order.size(); ++p) {
-        if (const LevelRef* r = reg.get<LevelRef>(order[p]); r && r->index >= 0) at.emplace(r->index, p);
+        if (const dangine::LevelRef* r = reg.get<dangine::LevelRef>(order[p]); r && r->index >= 0) at.emplace(r->index, p);
     }
     std::vector<std::pair<float, int>> bySize; // smallest solids claim their colliders first
     for (int i = 0; i < static_cast<int>(s.entries.size()); ++i) {
@@ -294,12 +294,12 @@ void adoptChunkEntities(GameContext& ctx, const json& level) {
         Spawned& sp = s.spawned[i];
         const std::size_t brought = s.footprints[s.entries[static_cast<std::size_t>(i)].value("type", std::string())].entities;
         for (std::size_t p = found->second; p < order.size() && sp.entities.size() < brought; ++p) {
-            if (p != found->second && reg.has<LevelRef>(order[p])) break;
+            if (p != found->second && reg.has<dangine::LevelRef>(order[p])) break;
             sp.entities.push_back(order[p]);
         }
         float volume = 1e30f;
         for (const Entity e : sp.entities) {
-            if (const Solid* solid = reg.get<Solid>(e)) {
+            if (const dangine::Solid* solid = reg.get<dangine::Solid>(e)) {
                 const glm::vec3 d = solid->box.max - solid->box.min;
                 volume = std::min(volume, d.x * d.y * d.z);
             }
@@ -312,7 +312,7 @@ void adoptChunkEntities(GameContext& ctx, const json& level) {
         Spawned& sp = s.spawned[i];
         const int tag = ownTag(sp.entities.front());
         for (const Entity e : sp.entities) {
-            const Solid* solid = reg.get<Solid>(e);
+            const dangine::Solid* solid = reg.get<dangine::Solid>(e);
             if (!solid) continue;
             const glm::vec3 lo = solid->box.min - 0.01f, hi = solid->box.max + 0.01f;
             for (std::size_t b = 0; b < ctx.scene.world.collision.boxes().size(); ++b) {
@@ -336,7 +336,7 @@ void chunkEdgeSystem(GameContext& ctx) {
     for (const Entity e : released) reg.remove<EdgeHold>(e); // sleepSystem wakes it by distance as usual
     const float cell = cellSize(ctx);
     std::vector<std::pair<Entity, dangine::ChunkKey>> held;
-    reg.each<Body>([&](Entity e, Body& b) {
+    reg.each<dangine::Body>([&](Entity e, dangine::Body& b) {
         if (e == ctx.scene.playerEntity || reg.has<EdgeHold>(e)) return;
         const glm::vec2 at(b.controller.position.x, b.controller.position.z), v(b.controller.velocity.x, b.controller.velocity.z);
         const float speed = glm::length(v);
@@ -349,7 +349,7 @@ void chunkEdgeSystem(GameContext& ctx) {
     });
     for (const auto& [e, into] : held) {
         reg.add<EdgeHold>(e, {into});
-        reg.add<Asleep>(e);
+        reg.add<dangine::Asleep>(e);
     }
 }
 

@@ -189,14 +189,14 @@ glm::vec2 Editor::entryPos(const json& e) const {
 
 Entity Editor::entityFor(int index) const {
     Entity found = dangine::kNoEntity;
-    ctx_.scene.registry.each<LevelRef>([&](Entity e, LevelRef& ref) {
+    ctx_.scene.registry.each<dangine::LevelRef>([&](Entity e, dangine::LevelRef& ref) {
         if (ref.index == index) found = e;
     });
     return found;
 }
 
 std::string Editor::prefabName() const {
-    const auto& names = prefabNames();
+    const auto& names = ctx_.scene.prefabs.list();
     return names.empty() ? std::string() : std::string(names[static_cast<std::size_t>(prefab_) % names.size()]);
 }
 
@@ -355,7 +355,7 @@ void Editor::rotate(float degrees) {
     float yaw = std::fmod(e->value("yaw", 0.0f) + degrees, 360.0f);
     if (yaw < 0.0f) yaw += 360.0f;
     (*e)["yaw"] = yaw;
-    if (Transform* t = blockSel_ ? nullptr : ctx_.scene.registry.get<Transform>(entityFor(selected_))) t->yawDeg = yaw;
+    if (dangine::Transform* t = blockSel_ ? nullptr : ctx_.scene.registry.get<dangine::Transform>(entityFor(selected_))) t->yawDeg = yaw;
     changed();
 }
 
@@ -412,7 +412,7 @@ int Editor::pickBlock(const glm::vec3& origin, const glm::vec3& dir, float* dist
 }
 
 bool Editor::place(const std::string& prefab, glm::vec2 xz, float yawDeg) {
-    const auto& names = prefabNames();
+    const auto& names = ctx_.scene.prefabs.list();
     if (std::find(names.begin(), names.end(), prefab) == names.end()) {
         status_ = "No prefab '" + prefab + "'";
         return false;
@@ -611,7 +611,7 @@ int Editor::pickEntity(const glm::vec3& origin, const glm::vec3& dir) const {
     const float limit = wall ? glm::length(wall->point - origin) + 0.6f : 80.0f;
     int best = -1;
     float bestT = limit;
-    ctx_.scene.registry.each<LevelRef, Transform>([&](Entity, LevelRef& ref, Transform& t) {
+    ctx_.scene.registry.each<dangine::LevelRef, dangine::Transform>([&](Entity, dangine::LevelRef& ref, dangine::Transform& t) {
         const glm::vec3 centre = t.position + glm::vec3(0.0f, 0.5f, 0.0f);
         const float along = glm::dot(centre - origin, dir);
         if (along < 0.3f || along > bestT) return;
@@ -625,7 +625,7 @@ glm::vec3 Editor::focus() const {
         return {(*b)["pos"][0].get<float>(), (*b)["pos"][1].get<float>(), (*b)["pos"][2].get<float>()};
     }
     const Entity e = entityFor(selected_);
-    if (const Transform* t = e == dangine::kNoEntity ? nullptr : ctx_.scene.registry.get<Transform>(e)) return t->position;
+    if (const dangine::Transform* t = e == dangine::kNoEntity ? nullptr : ctx_.scene.registry.get<dangine::Transform>(e)) return t->position;
     return ctx_.player->body().position;
 }
 
@@ -640,7 +640,7 @@ void Editor::setPos(glm::vec2 p) {
         return;
     }
     (*e)["pos"] = {std::round(p.x * 1000.0f) / 1000.0f, std::round(p.y * 1000.0f) / 1000.0f};
-    if (Transform* t = ctx_.scene.registry.get<Transform>(entityFor(selected_))) { // on screen now, rebuilt soon
+    if (dangine::Transform* t = ctx_.scene.registry.get<dangine::Transform>(entityFor(selected_))) { // on screen now, rebuilt soon
         t->position.x = p.x;
         t->position.z = p.y;
         if (ctx_.scene.world.terrain) t->position.y = ctx_.scene.world.terrain->heightAt(p.x, p.y) + e->value("lift", 0.0f);
@@ -1090,7 +1090,7 @@ void Editor::orthoView(OrthoView& v) {
     // cursor, else a block under the cursor; then drag it.
     int best = -1;
     float bestArea = 1e30f;
-    ctx_.scene.registry.each<LevelRef, Transform>([&](Entity e, LevelRef& ref, Transform& tr) {
+    ctx_.scene.registry.each<dangine::LevelRef, dangine::Transform>([&](Entity e, dangine::LevelRef& ref, dangine::Transform& tr) {
         ImVec2 lo(1e30f, 1e30f), hi(-1e30f, -1e30f);
         if (std::array<glm::vec3, 8> box; entityBox(e, box)) {
             for (const glm::vec3& corner : box) {
@@ -1495,7 +1495,7 @@ void Editor::tiltFields(json& it) {
         v = std::round(std::clamp(v, -180.0f, 180.0f));
         if (v == 0.0f) it.erase(key);
         else it[key] = v;
-        if (Transform* t = blockSel_ ? nullptr : ctx_.scene.registry.get<Transform>(entityFor(selected_))) (key[0] == 'p' ? t->pitchDeg : t->rollDeg) = v;
+        if (dangine::Transform* t = blockSel_ ? nullptr : ctx_.scene.registry.get<dangine::Transform>(entityFor(selected_))) (key[0] == 'p' ? t->pitchDeg : t->rollDeg) = v;
         changed();
     }
 }

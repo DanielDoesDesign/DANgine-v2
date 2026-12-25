@@ -92,7 +92,7 @@ void registerSandboxTools(Player& player, GameContext& ctx) {
             const std::string kind = parseArgs(text).value("kind", "");
             const glm::vec3 feet = p->body().position;
             json list = json::array();
-            c->scene.registry.each<Name, Transform>([&](dangine::Entity e, Name& n, Transform& t) {
+            c->scene.registry.each<dangine::Name, dangine::Transform>([&](dangine::Entity e, dangine::Name& n, dangine::Transform& t) {
                 if (e == c->scene.playerEntity || (!kind.empty() && n.kind != kind)) return;
                 const glm::ivec2 tile = dangine::gridTileAt(*m, t.position);
                 const float d = std::hypot(t.position.x - feet.x, t.position.z - feet.z);
@@ -101,9 +101,9 @@ void registerSandboxTools(Player& player, GameContext& ctx) {
                 if (const Health* h = c->scene.registry.get<Health>(e)) j["hp"] = h->hp;
                 if (const Brain* b = c->scene.registry.get<Brain>(e)) j["state"] = brainStateName(b->state);
                 if (const Pickup* pk = c->scene.registry.get<Pickup>(e)) j["pickup"] = pk->item;
-                if (c->scene.registry.has<Solid>(e)) j["solid"] = true;
-                if (c->scene.registry.has<LightSource>(e)) j["light"] = true;
-                if (const Animator* an = c->scene.registry.get<Animator>(e); an && an->player.clip()) {
+                if (c->scene.registry.has<dangine::Solid>(e)) j["solid"] = true;
+                if (c->scene.registry.has<dangine::LightSource>(e)) j["light"] = true;
+                if (const dangine::Animator* an = c->scene.registry.get<dangine::Animator>(e); an && an->player.clip()) {
                     j["clip"] = an->clip;
                     j["clip_time"] = std::round(an->player.time() * 1000.0f) / 1000.0f;
                 }
@@ -123,7 +123,7 @@ void registerSandboxTools(Player& player, GameContext& ctx) {
             const dangine::Entity hit = playerAttack(*c, 0, true);
             if (hit == dangine::kNoEntity) return ok({{"hit", nullptr}});
             const Health* h = c->scene.registry.get<Health>(hit);
-            return ok({{"hit", c->scene.registry.get<Name>(hit)->kind}, {"id", hit}, {"hp_left", h ? h->hp : 0.0f}});
+            return ok({{"hit", c->scene.registry.get<dangine::Name>(hit)->kind}, {"id", hit}, {"hp_left", h ? h->hp : 0.0f}});
         }});
 
     dangine::addTool(ToolSpec{
@@ -341,11 +341,11 @@ void registerSandboxTools(Player& player, GameContext& ctx) {
             if (parseArgs(text).value("entities", true)) {
                 static constexpr std::string_view kGlyphs = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWYZ";
                 std::set<std::string> kinds;
-                ctx->scene.registry.each<Name, Transform>([&](dangine::Entity e, Name& n, Transform&) {
+                ctx->scene.registry.each<dangine::Name, dangine::Transform>([&](dangine::Entity e, dangine::Name& n, dangine::Transform&) {
                     if (e != ctx->scene.playerEntity) kinds.insert(n.kind);
                 });
                 for (const std::string& k : kinds) letters[k] = letters.size() < kGlyphs.size() ? kGlyphs[letters.size()] : '?';
-                ctx->scene.registry.each<Name, Transform>([&](dangine::Entity e, Name& n, Transform& t) {
+                ctx->scene.registry.each<dangine::Name, dangine::Transform>([&](dangine::Entity e, dangine::Name& n, dangine::Transform& t) {
                     if (e != ctx->scene.playerEntity) plot(dangine::gridTileAt(*m, t.position), letters[n.kind]);
                 });
             }

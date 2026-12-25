@@ -83,7 +83,7 @@ void addStatics(GameContext& ctx, int area, const std::vector<AreaPart>& parts, 
         dangine::LevelView::Static s;
         s.mesh = r.createMesh(p.mesh);
         s.bounds = dangine::meshBounds(p.mesh); // frustum culling (main.cpp)
-        s.texture = ctx.assets.texture(r, p.texture);
+        s.texture = ctx.scene.assets.texture(r, p.texture);
         s.area = area;
         ctx.scene.world.view.statics.push_back(s);
     }
