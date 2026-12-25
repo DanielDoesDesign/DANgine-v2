@@ -1,5 +1,6 @@
 {
   "ambient": [0.38, 0.36, 0.42],
+  "startYaw": 180,
   "bossTile": [29, 19],
   "clears": "cleared:crypt",
   "danger": 1,

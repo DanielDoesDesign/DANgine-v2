@@ -476,6 +476,7 @@ bool loadLevel(GameContext& ctx, const std::string& name, const std::string& spa
         ctx.levelSource = built ? j.dump() : file;
         ctx.loadStats.mark("generate");
         ok = j.contains("terrain") ? loadOutdoors(ctx, j) : loadDungeon(ctx, built ? j.dump() : file);
+        if (ok && j.contains("generate")) ctx.levelTitle += " [generated]"; // a seeded layout, not a hand-made map
         if (ok) {
             // Volumetric haze over the distance fog ("fog": density, heightBase, heightFalloff,
             // scatter); every level gets a light one unless it says otherwise.

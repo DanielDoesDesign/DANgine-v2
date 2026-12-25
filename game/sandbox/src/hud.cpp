@@ -46,7 +46,6 @@ void Hud::observe(const Player& p, double time) {
     const auto& body = p.body();
     if (!body.onGround) peakFallSpeed_ = std::max(peakFallSpeed_, -body.velocity.y);
     if (!p.noclip() && !p.flying()) {
-        if (wasOnGround_ && !body.onGround && body.velocity.y > 0.1f) message("You jump.");
         if (!wasOnGround_ && body.onGround) {
             // A plain jump lands at ~6.5 m/s; only real drops count as hard.
             if (peakFallSpeed_ > 9.0f) message(std::format("You land hard ({:.1f} m/s).", peakFallSpeed_));

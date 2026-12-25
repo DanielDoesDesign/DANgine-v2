@@ -1,5 +1,6 @@
 {
   "ambient": [0.36, 0.32, 0.3],
+  "startYaw": 0,
   "bossTile": [35, 10],
   "clears": "cleared:barrow",
   "danger": 4,

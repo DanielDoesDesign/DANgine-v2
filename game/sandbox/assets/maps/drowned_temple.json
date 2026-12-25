@@ -1,5 +1,6 @@
 {
   "ambient": [0.3, 0.38, 0.32],
+  "startYaw": -90,
   "bossTile": [25, 23],
   "clears": "cleared:temple",
   "danger": 3,

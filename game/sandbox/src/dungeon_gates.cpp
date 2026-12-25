@@ -98,6 +98,7 @@ void spawnDungeonGate(GameContext& ctx, const std::string& level, float x, float
     DungeonGate g{.level = level, .title = j.value("name", level), .danger = std::clamp(j.value("danger", 1), 1, 5)};
     g.baseDanger = g.danger;
     g.generated = j.contains("generate");
+    if (g.generated) g.title += " [generated]"; // a seeded layout, unlike the hand-made dungeons
     g.width = gen.value("width", 36);
     g.height = gen.value("height", 28);
     g.rooms = gen.value("rooms", 8);

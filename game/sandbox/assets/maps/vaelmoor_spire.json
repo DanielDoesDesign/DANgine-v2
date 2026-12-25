@@ -1,5 +1,6 @@
 {
   "ambient": [0.32, 0.32, 0.4],
+  "startYaw": 0,
   "bossTile": [35, 21],
   "clears": "cleared:spire",
   "danger": 5,
