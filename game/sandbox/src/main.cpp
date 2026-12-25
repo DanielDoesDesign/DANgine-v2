@@ -2,6 +2,7 @@
 // keyboard/mouse or over MCP. Level objects are entities built from components
 // (components.h) by prefabs (prefabs.cpp), driven by systems (systems.cpp); levels are data
 // files loaded by levels.cpp.
+#include "chunk_entities.h"
 #include "game_context.h"
 #include "chunk_stream.h"
 #include "hud.h"
@@ -236,6 +237,7 @@ public:
         watch("sb_weapon_damage", [this] { return static_cast<double>(equippedWeapon(ctx_).damage); }, "equipped weapon: damage per hit (weapons.csv)");
         registerEditorTools(editor_); // ed_tools, ed_tool_<id>, ed_action_<id>
         registerRigCommands(ctx_);
+        registerChunkEntityCommands(ctx_); // chunk_load / chunk_unload / chunk_reload, ce_* watches
         editor_.setThumbnails(&thumbs_);
         // The loot popup's icons: the item's prefab thumbnail, built the first time it is shown.
         hud_.setIconSource([this](const std::string& item) { return thumbs_.ensure(ctx_, *ctx_.renderer, itemPrefab(item)); });
@@ -415,6 +417,7 @@ public:
         handleActions(in);
         time_ += dt;
         playerSyncSystem(ctx_);
+        chunkEdgeSystem(ctx_);
         sleepSystem(ctx_, 60.0f);
         brainSystem(ctx_, dt);
         bodySystem(ctx_, dt);

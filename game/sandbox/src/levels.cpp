@@ -224,14 +224,7 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
     // Props: placed entities (with their options), then scattered ones (deterministic), avoiding
     // plots, the path and each other.
     int index = 0;
-    for (const json& e : j.value("entities", json::array())) {
-        const glm::vec2 p(e["pos"][0].get<float>(), e["pos"][1].get<float>());
-        const Entity spawned = spawnPrefab(ctx, e["type"].get<std::string>(), {p.x, ground.heightAt(p.x, p.y) + entryLift(e), p.y},
-                                           e.value("yaw", 0.0f));
-        if (spawned == kNoEntity) log::warn("sandbox: unknown entity type '{}'", e["type"].get<std::string>());
-        else applyEntityParams(ctx, spawned, e), applyRigParams(ctx, spawned, e), setupChest(ctx, spawned, e, index), applyPose(ctx, spawned, e), scaleEntity(ctx, spawned, e.value("scale", 1.0f)), ctx.registry.add<LevelRef>(spawned, {index});
-        ++index;
-    }
+    for (const json& e : j.value("entities", json::array())) spawnOutdoorEntity(ctx, e, index++);
     applyPlayerStart(ctx, map.spawn);
     ctx.loadStats.mark("entities");
     // Scattered ones: every chunk's share, the same as when chunks stream in one by one.
@@ -334,6 +327,15 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
 }
 
 } // namespace
+
+Entity spawnOutdoorEntity(GameContext& ctx, const json& e, int index) {
+    const glm::vec2 p(e["pos"][0].get<float>(), e["pos"][1].get<float>());
+    const float ground = ctx.terrain ? ctx.terrain->heightAt(p.x, p.y) : 0.0f;
+    const Entity spawned = spawnPrefab(ctx, e["type"].get<std::string>(), {p.x, ground + entryLift(e), p.y}, e.value("yaw", 0.0f));
+    if (spawned == kNoEntity) log::warn("sandbox: unknown entity type '{}'", e["type"].get<std::string>());
+    else applyEntityParams(ctx, spawned, e), applyRigParams(ctx, spawned, e), setupChest(ctx, spawned, e, index), applyPose(ctx, spawned, e), scaleEntity(ctx, spawned, e.value("scale", 1.0f)), ctx.registry.add<LevelRef>(spawned, {index});
+    return spawned;
+}
 
 bool loadLevel(GameContext& ctx, const std::string& name, const std::string& spawn) {
     ctx.loadStats.begin(name);

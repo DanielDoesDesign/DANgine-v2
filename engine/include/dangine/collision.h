@@ -110,6 +110,8 @@ public:
     const std::vector<AABB>& boxes() const { return boxes_; }
     const std::vector<int>& tags() const { return tags_; } // parallel to boxes()
     void moveBox(std::size_t index, const glm::vec3& delta) { boxes_[index] = boxes_[index].translated(delta); }
+    // Regroups one box (e.g. a streamed entity's, so removeBoxes takes it away with its entity).
+    void setBoxTag(std::size_t index, int tag) { tags_[index] = tag; }
 
     // Does `box` overlap a box or a brush? Resting on or touching a face is not an overlap.
     bool overlaps(const AABB& box) const;
