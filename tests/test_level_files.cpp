@@ -22,24 +22,27 @@ TEST_CASE("level files: dungeon template parses as a grid map with a spawn") {
     CHECK(map.width() == 20);
     CHECK(map.height() == 9);
     CHECK(map.isOpen(2, 4));
-    CHECK(map.spawn.x == doctest::Approx(5.0f)); // column 2, tileSize 2
-    CHECK(map.spawn.z == doctest::Approx(9.0f)); // row 4
-    REQUIRE(j["entities"].size() == 1);
-    CHECK(j["entities"][0]["type"] == "exit");
-    CHECK(map.isOpen(j["entities"][0]["tile"][0].get<int>(), j["entities"][0]["tile"][1].get<int>()));
+    REQUIRE(j["entities"].size() == 2);
+    CHECK(j["entities"][0]["type"] == "player_start"); // the spawn point object, column 2 row 4
+    CHECK(j["entities"][0]["tile"][0] == 2);
+    CHECK(j["entities"][0]["tile"][1] == 4);
+    CHECK(j["entities"][1]["type"] == "exit");
+    for (const auto& e : j["entities"]) CHECK(map.isOpen(e["tile"][0].get<int>(), e["tile"][1].get<int>()));
 }
 
-TEST_CASE("level files: outdoor template has terrain and a start inside it") {
+TEST_CASE("level files: outdoor template has terrain and a player_start inside it") {
     NewLevelOptions opts;
     opts.kind = NewLevelOptions::Kind::Outdoor;
     opts.terrainSize = 40;
     const nlohmann::ordered_json j = newLevelTemplate(opts);
     REQUIRE(j.contains("terrain"));
     CHECK(j["terrain"]["size"] == 40);
-    REQUIRE(j.contains("start"));
+    REQUIRE(j["entities"].size() == 1);
+    const auto& start = j["entities"][0]; // the spawn point object
+    CHECK(start["type"] == "player_start");
     const double extent = 40 * j["terrain"]["cellSize"].get<double>();
-    CHECK(j["start"][0].get<double>() > 0.0);
-    CHECK(j["start"][0].get<double>() < extent);
+    CHECK(start["pos"][0].get<double>() > 0.0);
+    CHECK(start["pos"][0].get<double>() < extent);
     CHECK_FALSE(j.contains("biomes"));
     CHECK_FALSE(j.contains("grid"));
 

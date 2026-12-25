@@ -18,7 +18,7 @@
     {"note": "walls outside the grid do nothing; the entities and the spawn keep their world places"},
     {"exec": "edit paint wall -9 -9"},
     {"expect": "map_w", "eq": 19},
-    {"expect": "ed_entities", "eq": 26},
+    {"expect": "ed_entities", "eq": 27},
     {"exec": "edit off"},
     {"tool": "player_teleport", "args": {"tile": [2, 6]}},
     {"step": 10},

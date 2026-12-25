@@ -229,6 +229,7 @@ const std::map<std::string_view, Recipe>& recipes() {
              ctx.registry.add<LightSource>(e);
          }},
         {"barrel", [](GameContext& ctx, Entity e) { addBbProp(ctx, e, "barrel", 0.45f, 1.1f); }},
+        {"player_start", [](GameContext& ctx, Entity e) { ctx.registry.add<PlayerStart>(e); }}, // the spawn point object
         {"door", [](GameContext& ctx, Entity e) { addBbModel(ctx, e, "crate"); setupDoor(ctx, e); }}, // doors.h
         {"gem", [](GameContext& ctx, Entity e) { addBbPickup(ctx, e, "gem", "gem"); }},
         {"chest",

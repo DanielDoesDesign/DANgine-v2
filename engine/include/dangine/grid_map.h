@@ -17,7 +17,8 @@
 // Entities are placed by tile (centre) or by "pos": [x, z] in world units; "yaw" in degrees and
 // "storey" (default 0) are optional. They stand on the floor of their storey at that point. The
 // engine only places them; their meaning (type) belongs to the game.
-// Tiles: '#' wall, '.' floor, 'S' floor + player spawn (one, in any storey), anything else = solid.
+// Tiles: '#' wall, '.' floor, 'S' floor + player spawn (optional: at most one, in any storey; games may
+// place their spawn as an entity instead), anything else = solid.
 // Row 0 is the far (-Z) edge; column 0 is the -X edge. Tiles are counted in world tiles: tile
 // (c, r) covers x in [c, c+1) * tileSize and z in [r, r+1) * tileSize and is
 // grid[r - origin.r][c - origin.c]. The origin lets a grid grow north/west (editor) without
@@ -123,7 +124,7 @@ struct GridMap {
     glm::ivec2 origin{0}; // world tile of rows[0][0]
     std::unordered_map<std::int64_t, GridTile> tiles; // storey 0's shape overrides (gridTileKey)
     std::vector<GridStorey> upper; // storeys 1, 2, ... (upper[i] is storey i + 1)
-    glm::vec3 spawn{0.0f}; // centre of the 'S' tile, on its floor
+    glm::vec3 spawn{0.0f}; // centre of the 'S' tile, on its floor (origin without one)
     int spawnStorey = 0;   // the storey of the 'S' tile
     glm::vec3 ambient{1.0f};
     std::vector<MapEntity> entities;

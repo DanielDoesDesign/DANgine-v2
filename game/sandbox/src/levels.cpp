@@ -92,6 +92,14 @@ void applyPose(GameContext& ctx, Entity e, const json& entry) {
 }
 float entryLift(const json& entry) { return entry.is_object() ? entry.value("lift", 0.0f) : 0.0f; }
 
+// The start comes from the level's spawn point object (a "player_start" entity): its position, and
+// its front (+z at yaw 0) as the facing; the player's yaw 0 looks along -z, hence + 180.
+void applyPlayerStart(GameContext& ctx, glm::vec3 fallback) {
+    SpawnPoint start{fallback, 0.0f};
+    ctx.registry.each<PlayerStart, Transform>([&](Entity, PlayerStart&, Transform& t) { start = {t.position, t.yawDeg + 180.0f}; });
+    ctx.spawns["start"] = start;
+}
+
 void spawnMapEntities(GameContext& ctx, const json& doc) {
     const json entries = doc.is_object() ? doc.value("entities", json::array()) : json::array(); // their params
     for (std::size_t i = 0; i < ctx.map->entities.size(); ++i) {
@@ -152,8 +160,9 @@ bool loadDungeon(GameContext& ctx, const std::string& text) {
     ctx.loadStats.mark("geometry");
     const json doc = json::parse(text, nullptr, false);
     ctx.loadStats.mark("parse");
-    ctx.spawns["start"] = {ctx.map->spawn, doc.is_object() ? doc.value("startYaw", 0.0f) : 0.0f};
     spawnMapEntities(ctx, doc);
+    applyPlayerStart(ctx, ctx.map->spawn);
+    ctx.map->spawn = ctx.spawns["start"].position;
     levelMonsters(ctx);
     ctx.loadStats.mark("entities");
     lightingSystem(ctx);
@@ -269,10 +278,12 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
     }
     map.ambient = vec3Of(j.value("ambient", json()), glm::vec3(0.5f));
 
-    // Start point.
-    const glm::vec2 start(j["start"][0].get<float>(), j["start"][1].get<float>());
+    // Start point: the player_start entity (the world's middle without one).
+    glm::vec2 start(ground.width() * 0.5f);
+    for (const json& e : j.value("entities", json::array())) {
+        if (e.value("type", "") == "player_start") start = {e["pos"][0].get<float>(), e["pos"][1].get<float>()};
+    }
     map.spawn = {start.x, ground.heightAt(start.x, start.y), start.y};
-    ctx.spawns["start"] = {map.spawn, j.value("startYaw", 0.0f)};
 
     // Props: placed entities (with their options), then scattered ones (deterministic), avoiding
     // plots, the path and each other.
@@ -285,6 +296,7 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
         else applyEntityParams(ctx, spawned, e), applyRigParams(ctx, spawned, e), setupChest(ctx, spawned, e, index), applyPose(ctx, spawned, e), scaleEntity(ctx, spawned, e.value("scale", 1.0f)), ctx.registry.add<LevelRef>(spawned, {index});
         ++index;
     }
+    applyPlayerStart(ctx, map.spawn);
     ctx.loadStats.mark("entities");
     std::vector<glm::vec2> taken;
     for (const json& f : j.value("flatten", json::array())) taken.emplace_back(f["pos"][0].get<float>(), f["pos"][1].get<float>());

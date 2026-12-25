@@ -6,7 +6,7 @@
     {"tool": "input_inject", "args": {"keys": ["F4"], "frames": 1}},
     {"step": 2},
     {"expect": "ed_active", "eq": 1},
-    {"exec": "edit place barrel 5 9; edit tool select; edit select 26"},
+    {"exec": "edit place barrel 5 9; edit tool select; edit select 27"},
     {"expect": "ed_sel_x", "eq": 5},
     {"tool": "player_teleport", "args": {"x": 5, "z": 12}},
     {"note": "without the key: no up / down arrow where it would be"},

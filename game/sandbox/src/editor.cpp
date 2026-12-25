@@ -274,41 +274,30 @@ std::optional<SpawnPoint> Editor::playerStart() const {
     return it->second;
 }
 
-// Moves the level's start: outdoors "start" [x, z] (+ "startYaw"); in a dungeon the grid's 'S'
-// goes to the open tile under `at`. Refused anywhere the player could not stand.
+// Moves the level's spawn point object (its "player_start" entity; added if missing) to `at`, facing
+// `yawDeg` (the camera's: its front is +z at yaw 0, so 180 more). Refused where the player could not stand.
 bool Editor::setPlayerStart(const glm::vec3& at, float yawDeg) {
     if (!doc_.is_object()) return false;
-    const float yaw = std::round(yawDeg);
     if (doc_.contains("grid") && ctx_.map) {
         const glm::ivec2 t = dangine::gridTileAt(*ctx_.map, at);
         if (!ctx_.map->isOpen(t.x, t.y)) {
             status_ = std::format("Player start: tile {}, {} is not open floor", t.x, t.y);
             return false;
         }
-        const glm::ivec2 local = t - ctx_.map->origin;
-        edit();
-        json& grid = doc_["grid"];
-        for (json& row : grid) { // the old start becomes floor
-            std::string s = row.get<std::string>();
-            std::replace(s.begin(), s.end(), 'S', '.');
-            row = s;
-        }
-        std::string row = grid[static_cast<std::size_t>(local.y)].get<std::string>();
-        row[static_cast<std::size_t>(local.x)] = 'S';
-        grid[static_cast<std::size_t>(local.y)] = row;
-        doc_["startYaw"] = yaw;
-    } else if (doc_.contains("start") && doc_["start"].is_array()) {
-        if (ctx_.terrain && (at.x < 0.0f || at.z < 0.0f || at.x > ctx_.terrain->width() || at.z > ctx_.terrain->width())) {
-            status_ = "Player start: outside the terrain";
-            return false;
-        }
-        edit();
-        doc_["start"] = {std::round(at.x * 100.0f) / 100.0f, std::round(at.z * 100.0f) / 100.0f};
-        doc_["startYaw"] = yaw;
-    } else {
-        status_ = "Player start: this level has no start to move";
+    } else if (ctx_.terrain && (at.x < 0.0f || at.z < 0.0f || at.x > ctx_.terrain->width() || at.z > ctx_.terrain->width())) {
+        status_ = "Player start: outside the terrain";
         return false;
     }
+    edit();
+    if (!doc_.contains("entities")) doc_["entities"] = json::array();
+    json* start = nullptr;
+    for (json& e : doc_["entities"]) {
+        if (e.value("type", "") == "player_start") start = &e;
+    }
+    if (!start) start = &doc_["entities"].emplace_back(json{{"type", "player_start"}});
+    start->erase("tile");
+    (*start)["pos"] = {std::round(at.x * 100.0f) / 100.0f, std::round(at.z * 100.0f) / 100.0f};
+    (*start)["yaw"] = std::fmod(std::round(yawDeg) + 540.0f, 360.0f) - 180.0f;
     changed();
     flush(); // the spawn moves with the rebuilt level
     status_ = std::format("Player start at {:.1f}, {:.1f}", at.x, at.z);
@@ -461,10 +450,6 @@ bool Editor::paint(glm::ivec2 tile, bool wall) {
     if (inside) {
         const std::string& row = p["grid"][static_cast<std::size_t>(local.y)].get_ref<const std::string&>();
         const char c = local.x < static_cast<int>(row.size()) ? row[static_cast<std::size_t>(local.x)] : ' ';
-        if (c == 'S') {
-            status_ = "That is the spawn tile";
-            return false;
-        }
         if (c == (wall ? '#' : '.') && !grows) return false;
     }
     edit();

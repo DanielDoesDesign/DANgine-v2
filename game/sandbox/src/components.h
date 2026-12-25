@@ -274,6 +274,10 @@ struct Asleep {};
 
 // The dungeon area (GameContext::areas id) an entity stands in, kept up to date as it moves; -1: none
 // (outdoors, or above every area). Drawing and sleeping follow area visibility (STREAMING.md stage 3).
+// The level's spawn point object ("player_start" entity): the player arrives on it, facing its front
+// (+z at yaw 0, like every model). Selected, moved and turned in the editor like any entity.
+struct PlayerStart {};
+
 struct InArea {
     int area = -1;
 };

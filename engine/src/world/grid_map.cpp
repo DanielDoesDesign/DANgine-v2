@@ -444,10 +444,6 @@ bool parseGridMap(const std::string& text, GridMap& out, std::string& error) {
                 break;
             }
         }
-        if (!spawnFound) {
-            error = "no spawn tile 'S' in grid";
-            return false;
-        }
         for (const json& ej : j.value("entities", json::array())) {
             MapEntity ent;
             ent.type = ej.at("type").get<std::string>();

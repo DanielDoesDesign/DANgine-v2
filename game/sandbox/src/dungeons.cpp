@@ -43,7 +43,6 @@ json buildGeneratedDungeon(const json& level) {
     std::vector<std::string> rows = d.rows;
     const dangine::DungeonRoom& start = d.rooms[static_cast<std::size_t>(d.startRoom)];
     const dangine::DungeonRoom& end = d.rooms[static_cast<std::size_t>(d.endRoom)];
-    rows[static_cast<std::size_t>(start.centre().y)][static_cast<std::size_t>(start.centre().x)] = 'S';
     out["grid"] = rows;
 
     const json& p = level.value("populate", json::object());
@@ -91,9 +90,12 @@ json buildGeneratedDungeon(const json& level) {
         out["grid"] = rows;
         used.push_back(door->front);
         entities.push_back({{"type", "exit_door"}, {"tile", tile(door->recess)}, {"yaw", door->yaw}});
+        const glm::vec2 away = glm::vec2(start.centre() - door->recess); // arrive facing away from the door
+        entities.push_back({{"type", "player_start"}, {"tile", tile(start.centre())}, {"yaw", std::round(glm::degrees(std::atan2(away.x, away.y)))}});
     } else {
         used.push_back(start.min);
         entities.push_back({{"type", "exit"}, {"tile", tile(start.min)}}); // stairs back up, beside the arrival
+        entities.push_back({{"type", "player_start"}, {"tile", tile(start.centre())}, {"yaw", 0.0}});
     }
     for (const dangine::DungeonRoom& r : d.rooms) { // two torches per room, opposite corners
         for (glm::ivec2 t : {glm::ivec2(r.min.x + r.size.x - 1, r.min.y), glm::ivec2(r.min.x, r.min.y + r.size.y - 1)}) {

@@ -104,7 +104,6 @@ json buildGallery(const json& level, GameContext& ctx) {
     for (int r = top + 1 + cell; r < top + 1 + smallRows * cell; r += cell) {
         for (int c = 1 + cell; c < width - 1; c += cell) grid[r][c] = '#';
     }
-    grid[mainBottom - 1][width / 2] = 'S';
     out["grid"] = grid;
 
     json exhibits = json::array(), entities = json::array();
@@ -144,6 +143,7 @@ json buildGallery(const json& level, GameContext& ctx) {
     }
     out["_gates"] = gates;
     if (gateRows > 0) out["_spawns"]["dungeons"] = {{"pos", {(width / 2) * s, (mainBottom + 2.5f) * s}}, {"yaw", 180.0f}};
+    entities.push_back({{"type", "player_start"}, {"pos", {(width / 2 + 0.5f) * s, (mainBottom - 0.5f) * s}}, {"yaw", 180.0}}); // facing north, into the hall
     out["entities"] = entities;
     out["_exhibits"] = exhibits;
     if (top > 0) out["_spawns"]["models"] = {{"pos", {(width / 2) * s, (top - 0.5f) * s}}, {"yaw", 0.0f}}; // inside the door, looking in

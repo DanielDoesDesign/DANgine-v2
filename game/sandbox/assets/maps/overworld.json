@@ -31,8 +31,6 @@
   "fog": { "start": 20.0, "end": 120.0 },
   "sun": { "direction": [0.6, 0.3, 0.35], "color": [0.34, 0.3, 0.26] },
   "ambient": [0.3, 0.32, 0.37],
-  "start": [40.0, 104.0],
-  "startYaw": -60.0,
   "flatten": [
     { "pos": [37.0, 89.0], "radius": 12.0 },
     { "pos": [51.0, 81.0], "radius": 12.0 },
@@ -46,6 +44,7 @@
     [[44.0, 102.0], [51.0, 89.0], [70.0, 86.0], [87.0, 83.0], [100.0, 74.0], [109.0, 67.0], [118.0, 56.0], [123.0, 47.0]]
   ],
   "entities": [
+    { "type": "player_start", "pos": [40, 104], "yaw": 120 },
     { "type": "crypt", "pos": [37.0, 87.0], "yaw": 0, "to": "crypt_depths", "door": "crypt_door",
       "requires": "quest:crypt:accepted", "sealed": "The crypt door is barred from within. Elder Maren keeps the key." },
     { "type": "crypt", "pos": [51.0, 79.0], "yaw": 0, "to": "blackpine_hollow", "door": "hollow_door",

@@ -130,7 +130,6 @@ ojson newLevelTemplate(const NewLevelOptions& opts) {
         std::vector<std::string> grid(h, '#' + std::string(w - 2, '.') + '#');
         grid.front() = grid.back() = std::string(w, '#');
         const int midRow = h / 2;
-        grid[midRow][2] = 'S';
         j["tileSize"] = 2.0;
         j["wallHeight"] = 3.0;
         j["textures"] = {{"wall", "assets/textures/brick.png"},
@@ -139,7 +138,8 @@ ojson newLevelTemplate(const NewLevelOptions& opts) {
         j["fog"] = {{"color", {0.02, 0.015, 0.03}}, {"start", 3.0}, {"end", 26.0}};
         j["ambient"] = {0.4, 0.4, 0.5};
         j["grid"] = grid;
-        j["entities"] = ojson::array({{{"type", "exit"}, {"tile", {w - 2, midRow}}}});
+        j["entities"] = ojson::array({{{"type", "player_start"}, {"tile", {2, midRow}}, {"yaw", 90.0}}, // facing east (+x), into the room
+                                      {{"type", "exit"}, {"tile", {w - 2, midRow}}}});
         return j;
     }
     const int size = std::max(opts.terrainSize, 16);
@@ -159,10 +159,8 @@ ojson newLevelTemplate(const NewLevelOptions& opts) {
     j["fog"] = {{"start", 20.0}, {"end", 120.0}};
     j["sun"] = {{"direction", {0.6, 0.3, 0.35}}, {"color", {0.34, 0.3, 0.26}}};
     j["ambient"] = {0.3, 0.32, 0.37};
-    j["start"] = {centre, centre};
-    j["startYaw"] = 0.0;
     j["flatten"] = ojson::array({{{"pos", {centre, centre}}, {"radius", 8.0}}});
-    j["entities"] = ojson::array();
+    j["entities"] = ojson::array({{{"type", "player_start"}, {"pos", {centre, centre}}, {"yaw", 180.0}}});
     return j;
 }
 

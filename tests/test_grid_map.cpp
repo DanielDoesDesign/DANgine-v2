@@ -37,8 +37,7 @@ TEST_CASE("grid map: errors") {
     GridMap m;
     std::string error;
     CHECK_FALSE(parseGridMap("not json", m, error));
-    CHECK_FALSE(parseGridMap(R"({"grid":["###"]})", m, error)); // no spawn
-    CHECK(error.find("spawn") != std::string::npos);
+    CHECK(parseGridMap(R"({"grid":["###"]})", m, error)); // no spawn tile: allowed (games may place a spawn entity)
     CHECK_FALSE(parseGridMap(R"({"tileSize":0,"grid":["S"]})", m, error));
 }
 
