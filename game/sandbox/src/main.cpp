@@ -2,19 +2,19 @@
 // keyboard/mouse or over MCP. Level objects are entities built from components
 // (components.h) by prefabs (prefabs.cpp), driven by systems (systems.cpp); levels are data
 // files loaded by levels.cpp.
-#include "chunk_entities.h"
+#include <dangine/chunk_entities.h>
 #include "area_view.h"
 #include "chunk_view.h"
 #include "game_context.h"
 #include <dangine/area_cull.h>
-#include "chunk_stream.h"
-#include "area_stream.h"
-#include "area_entities.h"
+#include <dangine/chunk_stream.h>
+#include <dangine/area_stream.h>
+#include <dangine/area_entities.h>
 #include "hud.h"
 #include "dialogue.h"
 #include "errands.h"
 #include "bindings.h"
-#include "chunk_render.h"
+#include <dangine/chunk_render.h>
 #include "doors.h"
 #include "dungeon_gates.h"
 #include "editor.h"
@@ -77,7 +77,7 @@ public:
         cvars().add("sb_charge", "1", "sandbox: hold the attack button to build power with weapons that charge (weapons.csv charge); 0 strikes at once");
         ctx_.cheats = {god_, infiniteAmmo_, freezeAI_};
         ctx_.chunks = &chunks_;
-        registerChunkStreamer(chunks_);
+        dangine::registerChunkStreamer(chunks_);
         // The instant path (every chunk at once) in the editor, and in test runs unless a scenario turns streaming on.
         if (const CVar* script = cvars().find("script_active"); launcher_ || (script && script->asBool())) cvars().set("ch_stream", "0");
         ctx_.scene.renderer = &renderer;
@@ -88,14 +88,14 @@ public:
         if (!loadConversations(conversations_, "assets/dialogue")) dangine::log::warn("sandbox: no assets/dialogue folder");
         ctx_.conversations = &conversations_;
         registerConversationCommands(ctx_);
-        registerChunkRender(ctx_);
+        dangine::registerChunkRender(ctx_.scene);
         dangine::log::info("sandbox: {} quests", quests_.quests.size());
         if (!ctx_.assets.load(renderer, ctx_.scene.assets)) {
             log::error("sandbox: asset load failed");
             return true; // test pattern makes the problem visible
         }
         edLevel_ = cvars().add("ed_level", "test_room", "dangine-editor: the level it opens");
-        registerAreaStream([this] { return launcher_ || editor_.active(); }); // the editor sees every area
+        dangine::registerAreaStream([this] { return launcher_ || editor_.active(); }); // the editor sees every area
         levelOk_ = enter(launcher_ ? edLevel_->value : "overworld", "start");
         if (!levelOk_ && launcher_) levelOk_ = enter("test_room", "start");
         player_.registerWatches();
@@ -139,7 +139,7 @@ public:
         watch("cs_step", [] { return static_cast<double>(cutsceneStep()); }, "the playing cutscene's step (-1: none)");
         watch("sb_awake", [this] { return static_cast<double>(dangine::sleepCounts(ctx_.scene).awake); }, "brains, bodies and animators awake (near the player)");
         watch("sb_asleep", [this] { return static_cast<double>(dangine::sleepCounts(ctx_.scene).asleep); }, "brains, bodies and animators asleep (far away)");
-        watch("ar_entities_tracked", [this] { return static_cast<double>(areaTrackedCount(ctx_)); }, "entities carrying their dungeon area (InArea)");
+        watch("ar_entities_tracked", [this] { return static_cast<double>(dangine::areaTrackedCount(ctx_.scene)); }, "entities carrying their dungeon area (InArea)");
         watch("ar_player_area", [this] { const dangine::InArea* a = ctx_.scene.registry.get<dangine::InArea>(ctx_.scene.playerEntity); return a ? a->area : -1.0; }, "the dungeon area the player is in (-1: none)");
         watch("sb_doors_open", [this] { return static_cast<double>(doorsOpen(ctx_)); }, "doors open");
         watch("sb_speaking", [this] { return static_cast<double>(ctx_.scene.registry.count<Speech>()); }, "entities speaking (bubbles)");
@@ -247,7 +247,7 @@ public:
         watch("sb_weapon_damage", [this] { return static_cast<double>(equippedWeapon(ctx_).damage); }, "equipped weapon: damage per hit (weapons.csv)");
         registerEditorTools(editor_); // ed_tools, ed_tool_<id>, ed_action_<id>
         registerRigCommands(ctx_);
-        registerChunkEntityCommands(ctx_); // chunk_load / chunk_unload / chunk_reload, ce_* watches
+        dangine::registerChunkEntityCommands(ctx_.scene); // chunk_load / chunk_unload / chunk_reload, ce_* watches
         editor_.setThumbnails(&thumbs_);
         // The loot popup's icons: the item's prefab thumbnail, built the first time it is shown.
         hud_.setIconSource([this](const std::string& item) { return thumbs_.ensure(ctx_, *ctx_.scene.renderer, itemPrefab(item)); });
@@ -310,8 +310,8 @@ public:
     // Editor controls (F1 is the editor's help there).
     // The debug overlay (F1 in the studio): how the last level load spent its time.
     void onDebugOverlay() override {
-        chunkOverlay(chunks_);
-        areaStreamOverlay(ctx_); // dungeon areas: total, loaded, loading, visible
+        dangine::chunkOverlay(chunks_);
+        dangine::areaStreamOverlay(ctx_.scene); // dungeon areas: total, loaded, loading, visible
         const dangine::LoadStats& ls = ctx_.scene.loadStats;
         if (ls.level.empty() || !ImGui::CollapsingHeader("Level load", ImGuiTreeNodeFlags_DefaultOpen)) return;
         ImGui::Text("%s: %.1f ms   (disk %.1f ms, %d files)", ls.level.c_str(), ls.totalMs, ls.assetMs, ls.assetLoads);
@@ -349,8 +349,8 @@ public:
         pollGameData(); // hot reload of assets/data/*.csv
         if (!levelOk_) return;
         // Overworld chunks around the camera being drawn (before anything moves on their ground).
-        chunks_.update((cutsceneActive() && !editor_.active() ? cutsceneCamera() : player_.camera()).position, dt, chunkLoadDistance());
-        areaStreamUpdate(ctx_, cull_.seen()); // dungeon areas load and unload around the player; what is in sight stays
+        chunks_.update((cutsceneActive() && !editor_.active() ? cutsceneCamera() : player_.camera()).position, dt, dangine::chunkLoadDistance());
+        dangine::areaStreamUpdate(ctx_.scene, player_.body().position, cull_.seen()); // dungeon areas load and unload around the player; what is in sight stays
         dangine::Input& in = dangine::input();
         if (launcher_ && !launched_) { // +ed_level arrives after onInit: open that level now
             launched_ = true;
@@ -409,7 +409,7 @@ public:
             if (editor_.animate()) time_ += dt, animatorSystem(ctx_.scene, dt);
             if (!editor_.freezesWorld()) { // Settings > Edit mode: the level runs around you
                 playerSyncSystem(ctx_);
-                areaTrackSystem(ctx_);
+                dangine::areaTrackSystem(ctx_.scene);
                 dangine::sleepSystem(ctx_.scene, 60.0f);
                 brainSystem(ctx_, dt);
                 bodySystem(ctx_, dt);
@@ -431,8 +431,8 @@ public:
         handleActions(in);
         time_ += dt;
         playerSyncSystem(ctx_);
-        chunkEdgeSystem(ctx_);
-        areaTrackSystem(ctx_);
+        dangine::chunkEdgeSystem(ctx_.scene);
+        dangine::areaTrackSystem(ctx_.scene);
         dangine::sleepSystem(ctx_.scene, 60.0f);
         brainSystem(ctx_, dt);
         bodySystem(ctx_, dt);
@@ -835,10 +835,10 @@ private:
                              out += std::format("{} areas; player in area {}\n", ctx_.scene.world.areas.areas.size(), here ? here->area : -1);
                              return;
                          }
-                         if (a[1] == "unload") onAreaUnloaded(ctx_, area);
+                         if (a[1] == "unload") dangine::onAreaUnloaded(ctx_.scene, area);
                          else {
                              const nlohmann::json doc = nlohmann::json::parse(ctx_.scene.world.source, nullptr, false);
-                             onAreaLoaded(ctx_, area, doc.is_object() ? doc.value("entities", nlohmann::json::array()) : nlohmann::json::array());
+                             dangine::onAreaLoaded(ctx_.scene, area, doc.is_object() ? doc.value("entities", nlohmann::json::array()) : nlohmann::json::array());
                          }
                          out += std::format("area {}: {}\n", area, a[1]);
                      });
@@ -1021,7 +1021,7 @@ private:
                      });
     }
 
-    ChunkStreamer chunks_; // the overworld terrain chunks (ctx_.chunks)
+    dangine::ChunkStreamer chunks_; // the overworld terrain chunks (ctx_.chunks)
     Player player_;
     Hud hud_;
     GameContext ctx_;

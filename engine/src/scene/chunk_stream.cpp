@@ -1,6 +1,8 @@
-#include "chunk_stream.h"
+#include <dangine/chunk_stream.h>
+#include <dangine/frustum.h>
+#include <dangine/components.h>
 
-#include "game_context.h"
+#include <dangine/scene.h>
 
 #include <dangine/dangine.h>
 #include <dangine/mesh_edges.h>
@@ -11,6 +13,8 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+
+namespace dangine {
 
 using namespace dangine;
 
@@ -57,32 +61,32 @@ Heightfield heightfieldWindow(const Heightfield& hf, const HeightfieldCellRect& 
     return w;
 }
 
-float chunkDistance(dangine::ChunkKey key, glm::vec2 xz, float cellSize) {
-    const float s = dangine::chunkSize(cellSize);
+float chunkDistance(ChunkKey key, glm::vec2 xz, float cellSize) {
+    const float s = chunkSize(cellSize);
     const glm::vec2 lo(static_cast<float>(key.cx) * s, static_cast<float>(key.cz) * s);
     return glm::length(xz - glm::clamp(xz, lo, lo + s));
 }
 
-std::vector<dangine::ChunkKey> chunksInRange(glm::vec2 xz, float radius, const HeightfieldCellRect& world, float cellSize) {
-    std::vector<std::pair<float, dangine::ChunkKey>> found;
+std::vector<ChunkKey> chunksInRange(glm::vec2 xz, float radius, const HeightfieldCellRect& world, float cellSize) {
+    std::vector<std::pair<float, ChunkKey>> found;
     if (world.cols <= 0 || world.rows <= 0) return {};
-    const int cx0 = floorDiv(world.firstCol, dangine::kChunkCells), cx1 = floorDiv(world.firstCol + world.cols - 1, dangine::kChunkCells);
-    const int cz0 = floorDiv(world.firstRow, dangine::kChunkCells), cz1 = floorDiv(world.firstRow + world.rows - 1, dangine::kChunkCells);
+    const int cx0 = floorDiv(world.firstCol, kChunkCells), cx1 = floorDiv(world.firstCol + world.cols - 1, kChunkCells);
+    const int cz0 = floorDiv(world.firstRow, kChunkCells), cz1 = floorDiv(world.firstRow + world.rows - 1, kChunkCells);
     for (int cz = cz0; cz <= cz1; ++cz) {
         for (int cx = cx0; cx <= cx1; ++cx) {
             const float d = chunkDistance({cx, cz}, xz, cellSize);
-            if (d <= radius) found.emplace_back(d, dangine::ChunkKey{cx, cz});
+            if (d <= radius) found.emplace_back(d, ChunkKey{cx, cz});
         }
     }
     std::sort(found.begin(), found.end());
-    std::vector<dangine::ChunkKey> keys;
+    std::vector<ChunkKey> keys;
     keys.reserve(found.size());
     for (const auto& [d, k] : found) keys.push_back(k);
     return keys;
 }
 
-ChunkCpu buildChunk(dangine::ChunkKey key, const ChunkBuild& b) {
-    const HeightfieldCellRect own = intersect(dangine::chunkCells(key), b.world);
+ChunkCpu buildChunk(ChunkKey key, const ChunkBuild& b) {
+    const HeightfieldCellRect own = intersect(chunkCells(key), b.world);
     const HeightfieldCellRect apron =
         intersect({own.firstCol - 1, own.firstRow - 1, own.cols + 2, own.rows + 2}, b.world); // normals see past the seam
     const Heightfield hf = b.heights ? b.heights(*b.level, apron) : makeNoiseHeightfieldChunk(noiseSettings(*b.level), apron);
@@ -94,12 +98,12 @@ ChunkCpu buildChunk(dangine::ChunkKey key, const ChunkBuild& b) {
     return cpu;
 }
 
-void ChunkStreamer::begin(GameContext& ctx, ChunkWorld world) {
+void ChunkStreamer::begin(Scene& scene, ChunkWorld world) {
     clear();
-    ctx_ = &ctx;
+    scene_ = &scene;
     world_ = std::move(world);
     if (world_.streaming) return; // update() loads the rings
-    for (const dangine::ChunkKey k : chunksInRange({0.0f, 0.0f}, 1e30f, world_.cells, world_.cellSize)) loadNow(k, 0.0f);
+    for (const ChunkKey k : chunksInRange({0.0f, 0.0f}, 1e30f, world_.cells, world_.cellSize)) loadNow(k, 0.0f);
 }
 
 void ChunkStreamer::clear() {
@@ -108,21 +112,21 @@ void ChunkStreamer::clear() {
     }
     chunks_.clear();
     hooks.onChunkLoaded = hooks.onChunkUnloaded = nullptr; // they belong to the level (loadLevel sets them)
-    ctx_ = nullptr;
+    scene_ = nullptr;
     world_ = {};
     hasFocus_ = false;
     radius_ = uploadMs_ = shownUploadMs_ = 0.0f;
     loads_ = unloads_ = 0;
 }
 
-ChunkBuild ChunkStreamer::buildFor(dangine::ChunkKey key, float distance) const {
+ChunkBuild ChunkStreamer::buildFor(ChunkKey key, float distance) const {
     ChunkBuild b{world_.level, world_.cells, hooks.heights, hooks.vertexColor, {}};
     if (hooks.meshOptions) b.mesh = hooks.meshOptions(key, distance);
     b.mesh.uvScale = world_.uvScale;
     return b;
 }
 
-void ChunkStreamer::submit(dangine::ChunkKey key, float priority, float distance) {
+void ChunkStreamer::submit(ChunkKey key, float priority, float distance) {
     Chunk& c = chunks_[key];
     c.started = std::make_shared<std::atomic<bool>>(false);
     ChunkBuild build = buildFor(key, distance);
@@ -136,7 +140,7 @@ void ChunkStreamer::submit(dangine::ChunkKey key, float priority, float distance
         [this, key](ChunkCpu& cpu) { commit(key, cpu); });
 }
 
-void ChunkStreamer::loadNow(dangine::ChunkKey key, float distance) {
+void ChunkStreamer::loadNow(ChunkKey key, float distance) {
     Chunk& c = chunks_[key];
     if (c.job) c.job.cancel(), c.job = {};
     const ChunkBuild build = buildFor(key, distance);
@@ -145,24 +149,24 @@ void ChunkStreamer::loadNow(dangine::ChunkKey key, float distance) {
     commit(key, cpu);
 }
 
-void ChunkStreamer::commit(dangine::ChunkKey key, ChunkCpu& cpu) {
+void ChunkStreamer::commit(ChunkKey key, ChunkCpu& cpu) {
     const auto it = chunks_.find(key);
-    if (it == chunks_.end() || !ctx_) return;
+    if (it == chunks_.end() || !scene_) return;
     const auto t0 = std::chrono::steady_clock::now();
     Chunk& c = it->second;
     const bool rebuilt = c.loaded;
     dropGpu(key, c);
-    Renderer& r = *ctx_->scene.renderer;
-    dangine::LevelView::Static s;
+    Renderer& r = *scene_->renderer;
+    LevelView::Static s;
     s.mesh = r.createMesh(cpu.mesh);
     s.texture = world_.texture;
     s.edges = r.createMesh(cpu.edges);
-    s.bounds = dangine::meshBounds(cpu.mesh); // frustum culling (main.cpp)
+    s.bounds = meshBounds(cpu.mesh); // frustum culling (main.cpp)
     s.chunked = true;
     s.chunk = key;
-    ctx_->scene.world.view.statics.push_back(s);
+    scene_->world.view.statics.push_back(s);
     c.tile = std::move(cpu.tile);
-    c.tileId = ctx_->scene.world.collision.addTerrainTile(c.tile.get());
+    c.tileId = scene_->world.collision.addTerrainTile(c.tile.get());
     c.loaded = true;
     c.job = {};
     c.started.reset();
@@ -172,23 +176,23 @@ void ChunkStreamer::commit(dangine::ChunkKey key, ChunkCpu& cpu) {
     if (hooks.onChunkLoaded) hooks.onChunkLoaded(key);
 }
 
-void ChunkStreamer::dropGpu(dangine::ChunkKey key, Chunk& c) {
+void ChunkStreamer::dropGpu(ChunkKey key, Chunk& c) {
     if (!c.loaded) return;
-    Renderer& r = *ctx_->scene.renderer;
-    auto& statics = ctx_->scene.world.view.statics;
-    std::erase_if(statics, [&](const dangine::LevelView::Static& s) {
+    Renderer& r = *scene_->renderer;
+    auto& statics = scene_->world.view.statics;
+    std::erase_if(statics, [&](const LevelView::Static& s) {
         if (!s.chunked || s.chunk != key) return false;
         r.destroyMesh(s.mesh);
         if (s.edges) r.destroyMesh(s.edges);
         return true;
     });
-    ctx_->scene.world.collision.removeTerrainTile(c.tileId);
+    scene_->world.collision.removeTerrainTile(c.tileId);
     c.tileId = 0;
     c.tile.reset();
     c.loaded = false;
 }
 
-void ChunkStreamer::unload(dangine::ChunkKey key) {
+void ChunkStreamer::unload(ChunkKey key) {
     const auto it = chunks_.find(key);
     if (it == chunks_.end()) return;
     Chunk& c = it->second;
@@ -205,7 +209,7 @@ void ChunkStreamer::update(glm::vec3 focus, float dt, float loadDistance) {
     if (!streaming()) return;
     shownUploadMs_ = uploadMs_; // the commits pumped before this update, this frame
     uploadMs_ = 0.0f;
-    const float size = dangine::chunkSize(world_.cellSize);
+    const float size = chunkSize(world_.cellSize);
     glm::vec2 velocity(0.0f);
     if (hasFocus_ && dt > 0.0f) {
         velocity = glm::vec2(focus.x - lastFocus_.x, focus.z - lastFocus_.z) / dt;
@@ -217,13 +221,13 @@ void ChunkStreamer::update(glm::vec3 focus, float dt, float loadDistance) {
     radius_ = (loadDistance > 0.0f ? loadDistance : world_.viewDistance) + kMarginCells * world_.cellSize;
     const glm::vec2 at(focus.x, focus.z), ahead = at + velocity * kLookahead;
 
-    std::vector<dangine::ChunkKey> far;
+    std::vector<ChunkKey> far;
     for (const auto& [k, c] : chunks_) {
         if (chunkDistance(k, at, world_.cellSize) > radius_ + size) far.push_back(k); // hysteresis: one chunk past the ring
     }
-    for (const dangine::ChunkKey k : far) unload(k);
+    for (const ChunkKey k : far) unload(k);
 
-    for (const dangine::ChunkKey k : chunksInRange(at, radius_, world_.cells, world_.cellSize)) {
+    for (const ChunkKey k : chunksInRange(at, radius_, world_.cells, world_.cellSize)) {
         const float distance = chunkDistance(k, at, world_.cellSize);
         const auto it = chunks_.find(k);
         if (it != chunks_.end() && it->second.loaded) continue;
@@ -237,8 +241,8 @@ void ChunkStreamer::update(glm::vec3 focus, float dt, float loadDistance) {
     }
 }
 
-void ChunkStreamer::rebuild(dangine::ChunkKey key) {
-    if (!ctx_ || !chunks_.contains(key)) return;
+void ChunkStreamer::rebuild(ChunkKey key) {
+    if (!scene_ || !chunks_.contains(key)) return;
     const glm::vec2 at(lastFocus_.x, lastFocus_.z);
     loadNow(key, hasFocus_ ? chunkDistance(key, at, world_.cellSize) : 0.0f);
 }
@@ -296,3 +300,5 @@ void chunkOverlay(const ChunkStreamer& streamer) {
     ImGui::Text("ring %.0f m   upload %.2f ms", s.radius, s.uploadMs);
     ImGui::Text("%d loads  %d unloads", s.loads, s.unloads);
 }
+
+} // namespace dangine

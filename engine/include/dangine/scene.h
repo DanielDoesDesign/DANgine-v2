@@ -15,6 +15,8 @@
 #include <dangine/registry.h>
 #include <dangine/renderer.h>
 
+#include <nlohmann/json_fwd.hpp>
+
 #include <chrono>
 #include <functional>
 #include <map>
@@ -145,6 +147,22 @@ struct SleepRules {
     std::function<bool(const Registry&, Entity)> fighting; // stays awake whatever the distance; may be empty
 };
 
+struct Scene;
+
+// What streaming (chunk_entities.h outdoors, area_entities.h underground) asks the game when level
+// entities come and go. Each may be empty.
+struct LevelHooks {
+    // Spawn level-file entity `index` (its JSON `entry`) standing on the terrain / GridMap entity `index`
+    // (its JSON in `entries`, when there is one). The game's level loading, until it moves into the engine.
+    std::function<Entity(Scene&, const nlohmann::json& entry, int index)> spawnOutdoor;
+    std::function<Entity(Scene&, std::size_t index, const nlohmann::json& entries)> spawnPlaced;
+    // After a batch of entities spawned (a chunk or an area loading, scatter): the game's fix-ups.
+    std::function<void(Scene&)> afterSpawn;
+    // May an unloading area take this placed entity with it (it respawns when the area loads again)?
+    // Empty: anything with a Body that is not Solid.
+    std::function<bool(const Registry&, Entity)> unloadable;
+};
+
 // The session around the active World.
 struct Scene {
     Registry registry;
@@ -152,6 +170,7 @@ struct Scene {
     AssetCache assets;      // textures, models, rigs and animation libraries, loaded once
     PrefabRegistry prefabs; // the game's recipes, by name
     SleepRules sleepRules;  // the game's additions to the sleep system
+    LevelHooks levelHooks;  // the game's part in streaming level entities
     Renderer* renderer = nullptr;
     Entity playerEntity = kNoEntity;
     LoadStats loadStats;       // the last level load

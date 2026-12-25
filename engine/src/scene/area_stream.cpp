@@ -1,6 +1,9 @@
-#include "area_stream.h"
+#include <dangine/area_stream.h>
+#include <dangine/dangine.h>
+#include <dangine/mesh_edges.h>
+#include <dangine/frustum.h>
+#include <dangine/components.h>
 
-#include "player.h"
 
 #include <dangine/jobs.h>
 
@@ -12,6 +15,8 @@
 #include <format>
 #include <memory>
 
+namespace dangine {
+
 using namespace dangine;
 
 namespace {
@@ -22,7 +27,7 @@ struct AreaSource {
     GridMap map;
     GridLighting lighting;
     AreaGraph graph;
-    dangine::SurfaceTextures textures;
+    SurfaceTextures textures;
 };
 
 // A streamed area's CPU side, built on a worker.
@@ -76,49 +81,49 @@ MeshData edgesOf(const std::vector<AreaPart>& parts) {
 
 // Uploads an area's parts as statics; `edges` (if any) goes on the first. `stats`: the level load's
 // phases, while loading.
-void addStatics(GameContext& ctx, int area, const std::vector<AreaPart>& parts, const MeshData* edges, dangine::LoadStats* stats) {
-    Renderer& r = *ctx.scene.renderer;
-    const std::size_t first = ctx.scene.world.view.statics.size();
+void addStatics(Scene& scene, int area, const std::vector<AreaPart>& parts, const MeshData* edges, LoadStats* stats) {
+    Renderer& r = *scene.renderer;
+    const std::size_t first = scene.world.view.statics.size();
     for (const AreaPart& p : parts) {
-        dangine::LevelView::Static s;
+        LevelView::Static s;
         s.mesh = r.createMesh(p.mesh);
-        s.bounds = dangine::meshBounds(p.mesh); // frustum culling (main.cpp)
-        s.texture = ctx.scene.assets.texture(r, p.texture);
+        s.bounds = meshBounds(p.mesh); // frustum culling (main.cpp)
+        s.texture = scene.assets.texture(r, p.texture);
         s.area = area;
-        ctx.scene.world.view.statics.push_back(s);
+        scene.world.view.statics.push_back(s);
     }
-    if (edges && !edges->indices.empty() && ctx.scene.world.view.statics.size() > first) ctx.scene.world.view.statics[first].edges = r.createMesh(*edges);
+    if (edges && !edges->indices.empty() && scene.world.view.statics.size() > first) scene.world.view.statics[first].edges = r.createMesh(*edges);
     if (stats) stats->mark("upload");
 }
 
 // Builds and uploads area `a` now (with its own edges), and tells the entities.
-void loadNow(GameContext& ctx, int a, dangine::LoadStats* stats) {
+void loadNow(Scene& scene, int a, LoadStats* stats) {
     Stream& s = stream();
-    const std::vector<AreaPart> parts = buildAreaParts(ctx.scene.world.map, ctx.scene.world.lighting, ctx.scene.world.areas, ctx.scene.world.surfaces, a);
+    const std::vector<AreaPart> parts = buildAreaParts(scene.world.map, scene.world.lighting, scene.world.areas, scene.world.surfaces, a);
     if (stats) stats->mark("meshes");
     const MeshData edges = edgesOf(parts);
     if (stats) stats->mark("edges");
-    addStatics(ctx, a, parts, &edges, stats);
+    addStatics(scene, a, parts, &edges, stats);
     s.slots[static_cast<std::size_t>(a)].state = Slot::State::Loaded;
-    if (s.onLoaded) s.onLoaded(ctx, a);
+    if (s.onLoaded) s.onLoaded(scene, a);
 }
 
-void unload(GameContext& ctx, int a) {
+void unload(Scene& scene, int a) {
     Stream& s = stream();
-    if (s.onUnloaded) s.onUnloaded(ctx, a);
-    Renderer& r = *ctx.scene.renderer;
-    auto& statics = ctx.scene.world.view.statics;
-    for (const dangine::LevelView::Static& st : statics) {
+    if (s.onUnloaded) s.onUnloaded(scene, a);
+    Renderer& r = *scene.renderer;
+    auto& statics = scene.world.view.statics;
+    for (const LevelView::Static& st : statics) {
         if (st.area != a || st.block) continue;
         r.destroyMesh(st.mesh);
         if (st.edges) r.destroyMesh(st.edges);
     }
-    statics.erase(std::remove_if(statics.begin(), statics.end(), [a](const dangine::LevelView::Static& st) { return st.area == a && !st.block; }),
+    statics.erase(std::remove_if(statics.begin(), statics.end(), [a](const LevelView::Static& st) { return st.area == a && !st.block; }),
                   statics.end());
     s.slots[static_cast<std::size_t>(a)].state = Slot::State::Unloaded;
 }
 
-void submit(GameContext& ctx, int a, float priority) {
+void submit(Scene& scene, int a, float priority) {
     Stream& s = stream();
     Slot& slot = s.slots[static_cast<std::size_t>(a)];
     slot.state = Slot::State::Pending;
@@ -130,15 +135,15 @@ void submit(GameContext& ctx, int a, float priority) {
             cpu.edges = edgesOf(cpu.parts);
             return cpu;
         },
-        [&ctx, a, gen = s.generation](AreaCpu& cpu) {
+        [&scene, a, gen = s.generation](AreaCpu& cpu) {
             Stream& s = stream();
             if (s.generation != gen || !(a < static_cast<int>(s.slots.size()))) return;
             Slot& slot = s.slots[static_cast<std::size_t>(a)];
             if (slot.state != Slot::State::Pending) return;
-            addStatics(ctx, a, cpu.parts, &cpu.edges, nullptr);
+            addStatics(scene, a, cpu.parts, &cpu.edges, nullptr);
             slot.state = Slot::State::Loaded;
             slot.job = {};
-            if (s.onLoaded) s.onLoaded(ctx, a);
+            if (s.onLoaded) s.onLoaded(scene, a);
         });
 }
 
@@ -159,12 +164,12 @@ void registerAreaStream(std::function<bool()> instant) {
     watch("ar_start_loaded", [] { return stream().loaded(stream().start) ? 1.0 : 0.0; }, "1 when the area of the level's start is loaded");
 }
 
-std::string areaStreamNote(const GameContext& ctx, int area) {
+std::string areaStreamNote(const Scene& scene, int area) {
     const Stream& s = stream();
     if (s.slots.empty()) return {};
     if (area < 0) return s.streaming ? std::format("streaming within {} hops", s.hopLimit()) : "all loaded";
     if (area >= static_cast<int>(s.slots.size())) return {};
-    const int h = areaHops(ctx.scene.world.areas, s.area)[static_cast<std::size_t>(area)];
+    const int h = areaHops(scene.world.areas, s.area)[static_cast<std::size_t>(area)];
     const char* state[] = {"unloaded", "loading", "loaded"};
     return std::format("{}, {}", h < 0 ? std::string("no path") : std::format("{} hops", h), state[static_cast<int>(s.slots[static_cast<std::size_t>(area)].state)]);
 }
@@ -177,46 +182,46 @@ void setAreaHooks(AreaHook loaded, AreaHook unloaded) {
     s.onUnloaded = std::move(unloaded);
 }
 
-void beginAreaStream(GameContext& ctx) {
-    endAreaStream(ctx);
+void beginAreaStream(Scene& scene) {
+    endAreaStream(scene);
     Stream& s = stream();
-    ctx.scene.world.areas = buildAreas(ctx.scene.world.map);
-    const int total = static_cast<int>(ctx.scene.world.areas.areas.size());
+    scene.world.areas = buildAreas(scene.world.map);
+    const int total = static_cast<int>(scene.world.areas.areas.size());
     s.slots.assign(static_cast<std::size_t>(total), {});
-    const auto start = ctx.scene.world.spawns.find("start");
-    s.start = s.area = areaAt(ctx.scene.world.areas, start != ctx.scene.world.spawns.end() ? start->second.position : ctx.scene.world.map.spawn);
+    const auto start = scene.world.spawns.find("start");
+    s.start = s.area = areaAt(scene.world.areas, start != scene.world.spawns.end() ? start->second.position : scene.world.map.spawn);
     s.streaming = s.enabled && s.enabled->asBool() && !(s.instant && s.instant());
-    dangine::LoadStats* stats = &ctx.scene.loadStats;
+    LoadStats* stats = &scene.loadStats;
 
-    const std::vector<AreaPart> strays = buildAreaParts(ctx.scene.world.map, ctx.scene.world.lighting, ctx.scene.world.areas, ctx.scene.world.surfaces, -1);
+    const std::vector<AreaPart> strays = buildAreaParts(scene.world.map, scene.world.lighting, scene.world.areas, scene.world.surfaces, -1);
     stats->mark("meshes");
     if (!s.streaming) { // every area, with one edges mesh over the whole level
-        const std::size_t first = ctx.scene.world.view.statics.size();
+        const std::size_t first = scene.world.view.statics.size();
         MeshData shape;
         for (int a = -1; a < total; ++a) {
-            const std::vector<AreaPart> parts = a < 0 ? strays : buildAreaParts(ctx.scene.world.map, ctx.scene.world.lighting, ctx.scene.world.areas, ctx.scene.world.surfaces, a);
+            const std::vector<AreaPart> parts = a < 0 ? strays : buildAreaParts(scene.world.map, scene.world.lighting, scene.world.areas, scene.world.surfaces, a);
             stats->mark("meshes");
-            addStatics(ctx, a, parts, nullptr, stats);
+            addStatics(scene, a, parts, nullptr, stats);
             for (const AreaPart& p : parts) append(shape, p.mesh);
             if (a >= 0) s.slots[static_cast<std::size_t>(a)].state = Slot::State::Loaded;
         }
-        if (ctx.scene.world.view.statics.size() > first) ctx.scene.world.view.statics[first].edges = ctx.scene.renderer->createMesh(featureEdges(shape));
+        if (scene.world.view.statics.size() > first) scene.world.view.statics[first].edges = scene.renderer->createMesh(featureEdges(shape));
         stats->mark("edges");
-        for (int a = 0; a < total && s.onLoaded; ++a) s.onLoaded(ctx, a);
+        for (int a = 0; a < total && s.onLoaded; ++a) s.onLoaded(scene, a);
         return;
     }
-    s.source = std::make_shared<const AreaSource>(AreaSource{ctx.scene.world.map, ctx.scene.world.lighting, ctx.scene.world.areas, ctx.scene.world.surfaces});
+    s.source = std::make_shared<const AreaSource>(AreaSource{scene.world.map, scene.world.lighting, scene.world.areas, scene.world.surfaces});
     const MeshData strayEdges = edgesOf(strays);
     stats->mark("edges");
-    addStatics(ctx, -1, strays, &strayEdges, stats);
+    addStatics(scene, -1, strays, &strayEdges, stats);
     // What stands around the start is there on the first frame; the rest streams in.
-    const std::vector<int> hops = areaHops(ctx.scene.world.areas, s.start);
+    const std::vector<int> hops = areaHops(scene.world.areas, s.start);
     for (int a = 0; a < total; ++a) {
-        if (s.start < 0 || (hops[static_cast<std::size_t>(a)] >= 0 && hops[static_cast<std::size_t>(a)] <= s.hopLimit())) loadNow(ctx, a, stats);
+        if (s.start < 0 || (hops[static_cast<std::size_t>(a)] >= 0 && hops[static_cast<std::size_t>(a)] <= s.hopLimit())) loadNow(scene, a, stats);
     }
 }
 
-void endAreaStream(GameContext& ctx) {
+void endAreaStream(Scene& scene) {
     Stream& s = stream();
     for (Slot& slot : s.slots) {
         if (slot.job) slot.job.cancel();
@@ -228,15 +233,15 @@ void endAreaStream(GameContext& ctx) {
     s.streaming = false;
     s.area = s.start = -1;
     s.visible = 0;
-    ctx.scene.world.areas = {};
+    scene.world.areas = {};
 }
 
-void areaStreamUpdate(GameContext& ctx, const std::vector<int>& visible) {
+void areaStreamUpdate(Scene& scene, glm::vec3 focus, const std::vector<int>& visible) {
     Stream& s = stream();
     const int total = static_cast<int>(s.slots.size());
-    if (total == 0 || total != static_cast<int>(ctx.scene.world.areas.areas.size())) return; // outdoors, or no areas
+    if (total == 0 || total != static_cast<int>(scene.world.areas.areas.size())) return; // outdoors, or no areas
     s.visible = visible.size();
-    if (const int here = areaAt(ctx.scene.world.areas, ctx.player->body().position); here >= 0) s.area = here;
+    if (const int here = areaAt(scene.world.areas, focus); here >= 0) s.area = here;
     if (!s.streaming) return;
     if (s.instant && s.instant()) { // the editor opened: everything, now
         s.streaming = false;
@@ -244,12 +249,12 @@ void areaStreamUpdate(GameContext& ctx, const std::vector<int>& visible) {
             Slot& slot = s.slots[static_cast<std::size_t>(a)];
             if (slot.state == Slot::State::Loaded) continue;
             if (slot.job) slot.job.cancel(), slot.job = {};
-            loadNow(ctx, a, nullptr);
+            loadNow(scene, a, nullptr);
         }
         return;
     }
     const int n = s.hopLimit();
-    const std::vector<int> hops = areaHops(ctx.scene.world.areas, s.area);
+    const std::vector<int> hops = areaHops(scene.world.areas, s.area);
     for (int a = 0; a < total; ++a) {
         const int h = hops[static_cast<std::size_t>(a)];
         const bool seen = std::find(visible.begin(), visible.end(), a) != visible.end();
@@ -259,31 +264,31 @@ void areaStreamUpdate(GameContext& ctx, const std::vector<int>& visible) {
         Slot& slot = s.slots[static_cast<std::size_t>(a)];
         switch (slot.state) {
         case Slot::State::Unloaded:
-            if (want) submit(ctx, a, priority);
+            if (want) submit(scene, a, priority);
             break;
         case Slot::State::Pending:
             if (!keep) slot.job.cancel(), slot.job = {}, slot.state = Slot::State::Unloaded;
             else jobs().setPriority(slot.job, priority);
             break;
         case Slot::State::Loaded:
-            if (!keep) unload(ctx, a);
+            if (!keep) unload(scene, a);
             break;
         }
     }
 }
 
-void areaStreamOverlay(const GameContext& ctx) {
+void areaStreamOverlay(const Scene& scene) {
     const Stream& s = stream();
     if (s.slots.empty() || !ImGui::CollapsingHeader("Areas", ImGuiTreeNodeFlags_DefaultOpen)) return;
     ImGui::Text("%zu areas: %d loaded  %d loading  %zu visible", s.slots.size(), s.count(Slot::State::Loaded),
                 s.count(Slot::State::Pending), s.visible);
     ImGui::Text("%s (%d hops)  player in area %d  %zu portals", s.streaming ? "streaming" : "all loaded", s.hopLimit(), s.area,
-                ctx.scene.world.areas.portals.size());
+                scene.world.areas.portals.size());
 }
 
 
 std::vector<AreaPart> buildAreaParts(const GridMap& map, const GridLighting& lighting, const AreaGraph& graph,
-                                     const dangine::SurfaceTextures& textures, int area) {
+                                     const SurfaceTextures& textures, int area) {
     // The tiles to cover: the area's bounds, or (-1) every storey's plan.
     glm::ivec2 lo, hi; // [lo, hi)
     GridTileRect region;
@@ -328,3 +333,5 @@ std::vector<AreaPart> buildAreaParts(const GridMap& map, const GridLighting& lig
     }
     return parts;
 }
+
+} // namespace dangine

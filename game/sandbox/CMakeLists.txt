@@ -5,19 +5,12 @@ find_package(nlohmann_json CONFIG REQUIRED)
 find_package(blend2d CONFIG REQUIRED) # the editor's ortho views: vector drawing
 
 add_library(sandbox_game STATIC
-    src/area_stream.cpp
-    src/area_entities.cpp
     src/area_view.cpp
     src/chunk_view.cpp
     src/assets.cpp
     src/rigs.cpp
     src/biomes.cpp
-    src/chunk_entities.cpp
-    src/chunk_stream.cpp
-    src/chunk_render.cpp
     src/cad_geometry.cpp
-    src/chunk_lighting.cpp
-    src/chunk_scatter.cpp
     src/conversation.cpp
     src/cutscene.cpp
     src/dialogue.cpp

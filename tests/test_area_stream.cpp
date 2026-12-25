@@ -1,6 +1,6 @@
 // Dungeon area streaming's pure parts (game/sandbox/src/area_stream.h) and the grid mesh region
 // they build on (GridTileRect::keep).
-#include "area_stream.h"
+#include <dangine/area_stream.h>
 
 #include <dangine/areas.h>
 #include <dangine/grid_map.h>
@@ -83,9 +83,9 @@ struct Sums {
 Sums sumAreas(const GridMap& map, const AreaGraph& graph, const dangine::SurfaceTextures& textures) {
     Sums out;
     for (int a = -1; a < static_cast<int>(graph.areas.size()); ++a) {
-        const std::vector<AreaPart> parts = buildAreaParts(map, {}, graph, textures, a);
+        const std::vector<dangine::AreaPart> parts = dangine::buildAreaParts(map, {}, graph, textures, a);
         if (a >= 0) CHECK(!parts.empty()); // every area has faces
-        for (const AreaPart& p : parts) {
+        for (const dangine::AreaPart& p : parts) {
             CHECK(!p.mesh.indices.empty());
             Sum& sum = p.surface == AreaPart::Surface::Floor ? out.floors : p.surface == AreaPart::Surface::Ceiling ? out.ceilings : out.walls;
             sum.add(p.mesh);
@@ -153,7 +153,7 @@ TEST_CASE("area parts: every area plus the strays hold exactly the whole map's f
 TEST_CASE("area parts: no strays when every open tile is in an area") {
     const GridMap map = parse(kMap);
     const AreaGraph graph = buildAreas(map);
-    CHECK(buildAreaParts(map, {}, graph, oneTexture(), -1).empty());
+    CHECK(dangine::buildAreaParts(map, {}, graph, oneTexture(), -1).empty());
 }
 
 TEST_CASE("area parts: a shaft's walls are cut between the storeys' areas") {
@@ -176,7 +176,7 @@ TEST_CASE("area parts: a shaft's walls are cut between the storeys' areas") {
     // The shaft's west wall (x = 2): up to the upper floor (y = 4) below, from there up above.
     const auto wallHeights = [&](int area) {
         glm::vec2 y(1e9f, -1e9f);
-        for (const AreaPart& p : buildAreaParts(map, {}, graph, oneTexture(), area)) {
+        for (const dangine::AreaPart& p : dangine::buildAreaParts(map, {}, graph, oneTexture(), area)) {
             if (p.surface != AreaPart::Surface::Walls) continue;
             for (const Vertex& v : p.mesh.vertices) {
                 if (v.position.x == 2.0f && v.position.z >= 2.0f && v.position.z <= 4.0f) y = {std::min(y.x, v.position.y), std::max(y.y, v.position.y)};

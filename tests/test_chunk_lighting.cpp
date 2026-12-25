@@ -1,6 +1,6 @@
 // Terrain colours per overworld chunk (game/sandbox/src/chunk_lighting.h): a chunk coloured from its own
 // copy of the nearby lights and walk grid matches the whole terrain everywhere, so shared edges have no seams.
-#include "chunk_lighting.h"
+#include <dangine/chunk_lighting.h>
 
 #include <doctest/doctest.h>
 
@@ -49,7 +49,7 @@ struct Scene {
 TEST_CASE("chunk lighting: every chunk's vertex colours equal the whole terrain's, so shared edges match") {
     const Scene sc;
     const dangine::MeshData whole = dangine::buildHeightfieldMesh(sc.hf, 4.0f, [&](const glm::vec3& p, const glm::vec3& n) {
-        return terrainVertexColor(sc.look, sc.biomes, sc.lighting, sc.walk, p, n);
+        return dangine::terrainVertexColor(sc.look, sc.biomes, sc.lighting, sc.walk, p, n);
     });
     std::map<std::pair<int, int>, glm::vec4> wholeColor; // by grid vertex
     const auto cell = [&](const glm::vec3& p) { return std::pair{static_cast<int>(std::lround(p.x / 2.0f)), static_cast<int>(std::lround(p.z / 2.0f))}; };
@@ -59,7 +59,7 @@ TEST_CASE("chunk lighting: every chunk's vertex colours equal the whole terrain'
     int lit = 0, mismatches = 0, edgeMismatches = 0;
     for (int cz = 0; cz < 4; ++cz) {
         for (int cx = 0; cx < 4; ++cx) {
-            const ChunkColorInputs in = chunkColorInputs(sc.look, sc.biomes, sc.lighting, sc.walk, {cx, cz}, sc.hf.cellSize);
+            const dangine::ChunkColorInputs in = dangine::chunkColorInputs(sc.look, sc.biomes, sc.lighting, sc.walk, {cx, cz}, sc.hf.cellSize);
             CHECK(in.lighting.lights.size() < sc.lighting.lights.size()); // only the nearby lights
             const dangine::MeshData mesh = dangine::buildHeightfieldChunkMesh(sc.hf, dangine::chunkCells({cx, cz}), {}, chunkVertexColor(in));
             for (const dangine::Vertex& v : mesh.vertices) {
@@ -67,7 +67,7 @@ TEST_CASE("chunk lighting: every chunk's vertex colours equal the whole terrain'
                 if (v.color != wholeColor.at(at)) ++mismatches;
                 if (const auto it = seen.find(at); it != seen.end()) edgeMismatches += it->second != v.color;
                 else seen[at] = v.color;
-                const glm::vec3 unlit = glm::vec3(terrainVertexColor(sc.look, sc.biomes, {sc.lighting.ambient, {}, 4, sc.lighting.sunDirection, sc.lighting.sunColor}, sc.walk, v.position, v.normal));
+                const glm::vec3 unlit = glm::vec3(dangine::terrainVertexColor(sc.look, sc.biomes, {sc.lighting.ambient, {}, 4, sc.lighting.sunDirection, sc.lighting.sunColor}, sc.walk, v.position, v.normal));
                 lit += glm::vec3(v.color) != unlit;
             }
         }
@@ -80,10 +80,10 @@ TEST_CASE("chunk lighting: every chunk's vertex colours equal the whole terrain'
 
 TEST_CASE("chunk lighting: a chunk keeps the lights reaching it and the walk-grid window their rays cross") {
     const Scene sc;
-    const ChunkColorInputs far = chunkColorInputs(sc.look, sc.biomes, sc.lighting, sc.walk, {3, 0}, sc.hf.cellSize);
+    const dangine::ChunkColorInputs far = dangine::chunkColorInputs(sc.look, sc.biomes, sc.lighting, sc.walk, {3, 0}, sc.hf.cellSize);
     CHECK(far.lighting.lights.empty()); // nothing near (96..128, 0..32)
     CHECK(far.walk.rows.empty());
-    const ChunkColorInputs corner = chunkColorInputs(sc.look, sc.biomes, sc.lighting, sc.walk, {0, 0}, sc.hf.cellSize);
+    const dangine::ChunkColorInputs corner = dangine::chunkColorInputs(sc.look, sc.biomes, sc.lighting, sc.walk, {0, 0}, sc.hf.cellSize);
     REQUIRE(corner.lighting.lights.size() == 1);
     CHECK(corner.lighting.lights[0].position.x == 32.0f);
     CHECK(corner.walk.origin == glm::ivec2(0, 0)); // clipped to the map

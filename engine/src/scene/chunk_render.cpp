@@ -1,8 +1,8 @@
-#include "chunk_render.h"
+#include <dangine/chunk_render.h>
+#include <dangine/dangine.h>
+#include <dangine/components.h>
 
-#include "game_context.h"
-#include "levels.h"
-#include "player.h"
+#include <dangine/scene.h>
 
 #include <dangine/console.h>
 #include <dangine/devtools.h>
@@ -15,8 +15,10 @@
 #include <cmath>
 #include <format>
 
-float chunkRingDistance(dangine::ChunkKey key, glm::vec3 eye, float cellSize) {
-    const float s = dangine::chunkSize(cellSize);
+namespace dangine {
+
+float chunkRingDistance(ChunkKey key, glm::vec3 eye, float cellSize) {
+    const float s = chunkSize(cellSize);
     const float dx = std::abs((static_cast<float>(key.cx) + 0.5f) * s - eye.x);
     const float dz = std::abs((static_cast<float>(key.cz) + 0.5f) * s - eye.z);
     return std::max(dx, dz) / s;
@@ -34,8 +36,8 @@ int chunkLodStep(float ringDistance, int current, const ChunkLodRings& rings) {
     return current >= finest && current <= coarsest ? current : stepAt(ringDistance, rings);
 }
 
-dangine::HeightfieldChunkMeshOptions chunkMeshOptions(dangine::ChunkKey key, glm::vec3 eye, float cellSize, int current) {
-    dangine::HeightfieldChunkMeshOptions o;
+HeightfieldChunkMeshOptions chunkMeshOptions(ChunkKey key, glm::vec3 eye, float cellSize, int current) {
+    HeightfieldChunkMeshOptions o;
     o.lodStep = chunkLodStep(chunkRingDistance(key, eye, cellSize), current);
     // A neighbour one step coarser skips every other vertex of this chunk's border, and its straight
     // edge misses the skipped heights by the terrain's bend over two of this chunk's spans: on the
@@ -45,8 +47,8 @@ dangine::HeightfieldChunkMeshOptions chunkMeshOptions(dangine::ChunkKey key, glm
     return o;
 }
 
-std::vector<dangine::ChunkKey> farRingChunks(dangine::ChunkKey centre, int loadRadius, int farRadius) {
-    std::vector<dangine::ChunkKey> keys;
+std::vector<ChunkKey> farRingChunks(ChunkKey centre, int loadRadius, int farRadius) {
+    std::vector<ChunkKey> keys;
     for (int ring = std::max(loadRadius + 1, 0); ring <= farRadius; ++ring) {
         if (ring == 0) {
             keys.push_back(centre);
@@ -62,9 +64,11 @@ std::vector<dangine::ChunkKey> farRingChunks(dangine::ChunkKey centre, int loadR
     return keys;
 }
 
-void registerChunkRender(GameContext& ctx) {
-    dangine::watch("sb_terrain_chunks", [&ctx] {
-        return static_cast<double>(std::count_if(ctx.scene.world.view.statics.begin(), ctx.scene.world.view.statics.end(),
-                                                 [](const dangine::LevelView::Static& s) { return s.chunked; }));
+void registerChunkRender(Scene& scene) {
+    watch("sb_terrain_chunks", [&scene] {
+        return static_cast<double>(std::count_if(scene.world.view.statics.begin(), scene.world.view.statics.end(),
+                                                 [](const LevelView::Static& s) { return s.chunked; }));
     }, "level statics that belong to an overworld chunk");
 }
+
+} // namespace dangine

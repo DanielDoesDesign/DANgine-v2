@@ -1,6 +1,6 @@
 #pragma once
 // Dungeon area streaming (docs/design/STREAMING.md, stage 3): a grid level's geometry is built per
-// area (GameContext::areas), one dangine::LevelView static per area, texture square and surface, with
+// area (World::areas), one dangine::LevelView static per area, texture square and surface, with
 // Static::area set. Open tiles in no area go into area -1 statics, which are always loaded. Blocks
 // keep their own statics.
 //
@@ -17,40 +17,42 @@
 // the instant path too, during the load).
 //
 // Watches: ar_total, ar_loaded, ar_pending, ar_area, ar_area_loaded, ar_start_loaded.
-#include "game_context.h"
+#include <dangine/scene.h>
 
 #include <functional>
 #include <string>
 #include <vector>
+
+namespace dangine {
 
 // Registers the ar_* cvars and watches. `instant`: whether a level loaded now must load all its
 // areas at once (the editor is up). Call once, before the first level loads.
 void registerAreaStream(std::function<bool()> instant);
 // For the `areas` command (area_view.h): area `area`'s streaming state ("2 hops, loaded"), or with
 // -1 the stream's ("streaming within 2 hops"). Empty while no dungeon is streamed.
-std::string areaStreamNote(const GameContext& ctx, int area);
+std::string areaStreamNote(const Scene& scene, int area);
 
-// Called with the area id after its statics are in ctx.scene.world.view.statics, and before they leave it.
+// Called with the area id after its statics are in scene.world.view.statics, and before they leave it.
 // endAreaStream clears them (a level's hooks end with it).
-using AreaHook = std::function<void(GameContext& ctx, int area)>;
+using AreaHook = std::function<void(Scene& scene, int area)>;
 void setAreaHooks(AreaHook loaded, AreaHook unloaded);
 // Whether area `area`'s statics are in the level now (not unloaded, not still being built).
 bool areaStreamLoaded(int area);
 
-// The level load (levels.cpp): fills ctx.scene.world.areas from ctx.scene.world.map and builds the areas' statics,
-// instantly or streamed (see above). ctx.scene.world.surfaces and ctx.scene.world.lighting must be ready.
-void beginAreaStream(GameContext& ctx);
+// The level load (levels.cpp): fills scene.world.areas from scene.world.map and builds the areas' statics,
+// instantly or streamed (see above). scene.world.surfaces and scene.world.lighting must be ready.
+void beginAreaStream(Scene& scene);
 // Before a level is cleared: drops queued area jobs and forgets the areas (the statics themselves
 // are destroyed with the rest of the level's).
-void endAreaStream(GameContext& ctx);
+void endAreaStream(Scene& scene);
 
 // Once a frame (main.cpp): loads and unloads areas around the player. `visible` (the areas the
 // camera sees, from the drawing side; may be empty) also load and stay loaded. When `instant()`
 // turns true mid-level (the editor opened), every area left loads at once.
-void areaStreamUpdate(GameContext& ctx, const std::vector<int>& visible = {});
+void areaStreamUpdate(Scene& scene, glm::vec3 focus, const std::vector<int>& visible = {});
 
 // The "Areas" section of the debug overlay (ImGui calls).
-void areaStreamOverlay(const GameContext& ctx);
+void areaStreamOverlay(const Scene& scene);
 
 // ---- Pure parts (tested) -------------------------------------------------------------------
 
@@ -59,11 +61,13 @@ void areaStreamOverlay(const GameContext& ctx);
 struct AreaPart {
     enum class Surface { Floor, Ceiling, Walls } surface = Surface::Floor;
     std::string texture; // asset path
-    dangine::MeshData mesh;
+    MeshData mesh;
 };
 // The meshes of area `area` (the open tiles areaAtCell puts in it, a shaft cut per storey), or
 // with -1 of the open tiles in no area. Empty meshes are left out. Over all areas and -1 together
 // they cover exactly the surfaces of the whole map (the same faces, but a shaft's walls are split
 // where an upper storey starts).
-std::vector<AreaPart> buildAreaParts(const dangine::GridMap& map, const dangine::GridLighting& lighting,
-                                     const dangine::AreaGraph& graph, const dangine::SurfaceTextures& textures, int area);
+std::vector<AreaPart> buildAreaParts(const GridMap& map, const GridLighting& lighting,
+                                     const AreaGraph& graph, const SurfaceTextures& textures, int area);
+
+} // namespace dangine

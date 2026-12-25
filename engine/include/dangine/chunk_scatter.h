@@ -4,7 +4,7 @@
 // comes back identical every time it loads, whatever loaded before it; the whole level's scatter is the
 // union over its chunks. Scatter keeps off building plots, tracks and placed entities, and off cliffs
 // and peaks.
-#include "biomes.h"
+#include <dangine/biomes.h>
 #include <dangine/chunk.h>
 
 #include <dangine/dangine.h>
@@ -16,7 +16,7 @@
 #include <string>
 #include <vector>
 
-struct GameContext;
+namespace dangine {
 
 // A level's tracks: "path" (one polyline of [x, z]) and "paths" (several).
 std::vector<std::vector<glm::vec2>> levelPaths(const nlohmann::json& level);
@@ -34,7 +34,7 @@ struct ScatterEntry {
     glm::vec2 lo{0.0f}, hi{0.0f}; // the area sampled: a biome's or "near"'s square, inside the map's margin
     int biome = -1;               // only inside this region (-1: anywhere)
     int validSpots = 0;           // lattice spots in the area the layout allows: what `count` is spread over
-    std::map<dangine::ChunkKey, int> chunkSpots; // ...and how many of them each chunk holds (chunks with none left out)
+    std::map<ChunkKey, int> chunkSpots; // ...and how many of them each chunk holds (chunks with none left out)
 };
 
 // What every chunk's scatter reads, built once per level.
@@ -59,21 +59,21 @@ struct ScatterItem {
 
 // Parses the level's "scatter" (with its "terrain", "border", "flatten", paths and "entities").
 // `isMonster(type)` says which prefabs roam (they keep their own spacing).
-ScatterRules scatterRules(const nlohmann::json& level, const dangine::BiomeMap& biomes, const std::function<bool(const std::string&)>& isMonster);
+ScatterRules scatterRules(const nlohmann::json& level, const BiomeMap& biomes, const std::function<bool(const std::string&)>& isMonster);
 
 // Chunk `key`'s scatter. Chunks near it scatter first (it keeps its spacing from their items), so `ground`
 // holds the shaped terrain over the chunks within three of it, plus a metre past the far (+x, +z) edges for
 // the slope test; the whole level's heightfield will do. Pure: safe on a worker thread.
-std::vector<ScatterItem> scatterChunk(const ScatterRules& rules, const dangine::BiomeMap& biomes, dangine::ChunkKey key, const dangine::Heightfield& ground);
+std::vector<ScatterItem> scatterChunk(const ScatterRules& rules, const BiomeMap& biomes, ChunkKey key, const Heightfield& ground);
 // Every chunk's scatter over the map (the instant path): the same items as scatterChunk per chunk, in
 // chunk order (z, then x).
-std::vector<ScatterItem> scatterLevel(const ScatterRules& rules, const dangine::BiomeMap& biomes, const dangine::Heightfield& ground);
+std::vector<ScatterItem> scatterLevel(const ScatterRules& rules, const BiomeMap& biomes, const Heightfield& ground);
 
-// True when prefab `type` has a Brain (a monster); spawns and removes a probe.
-bool isMonsterPrefab(GameContext& ctx, const std::string& type);
-// Spawns the items (a chunk loading) and gives monsters the danger level where they stand. They are
+// Spawns the items (a chunk loading), then runs the game's levelHooks.afterSpawn. They are
 // unlit until the lighting bakes them. Returns what was spawned, for despawnScatter.
-std::vector<dangine::Entity> spawnScatter(GameContext& ctx, const std::vector<ScatterItem>& items);
+std::vector<Entity> spawnScatter(Scene& scene, const std::vector<ScatterItem>& items);
 // Removes what spawnScatter made (a chunk unloading), with its baked meshes; already gone ones (a slain
 // monster) are skipped.
-void despawnScatter(GameContext& ctx, const std::vector<dangine::Entity>& spawned);
+void despawnScatter(Scene& scene, const std::vector<Entity>& spawned);
+
+} // namespace dangine

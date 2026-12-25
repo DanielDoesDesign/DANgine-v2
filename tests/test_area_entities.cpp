@@ -1,8 +1,10 @@
-// Entities and the dungeon area graph (game/sandbox/src/area_entities.h): portal hops, InArea
+// Entities and the dungeon area graph (dangine/area_entities.h): portal hops, InArea
 // tracking, and sleeping by hops (sleep.h). No window: a bare GameContext with ctx.scene.world.areas built from
 // a small grid (sleeping and tracking touch neither map nor collision).
-#include "area_entities.h"
+#include <dangine/area_entities.h>
 #include <dangine/sleep.h>
+
+#include "game_context.h"
 
 #include <doctest/doctest.h>
 
@@ -48,7 +50,7 @@ struct World {
     }
     void movePlayer(glm::vec3 at) { ctx.scene.registry.get<dangine::Transform>(ctx.scene.playerEntity)->position = at; }
     void update(int wakeHops) {
-        areaTrackSystem(ctx);
+        dangine::areaTrackSystem(ctx.scene);
         dangine::sleepSystem(ctx.scene, 60.0f, 8.0f, wakeHops);
     }
     bool asleep(dangine::Entity e) const { return ctx.scene.registry.has<dangine::Asleep>(e); }
@@ -74,23 +76,23 @@ TEST_CASE("area entities: portal hops count doorways, and a closed-off area is u
 TEST_CASE("area entities: InArea follows entities that move; nothing is tracked without areas") {
     World w;
     const dangine::Entity s = w.slime(tile(6, 1));
-    areaTrackSystem(w.ctx);
+    dangine::areaTrackSystem(w.ctx.scene);
     REQUIRE(w.ctx.scene.registry.has<dangine::InArea>(s));
     CHECK(w.ctx.scene.registry.get<dangine::InArea>(s)->area == w.middle);
     CHECK(w.ctx.scene.registry.get<dangine::InArea>(w.ctx.scene.playerEntity)->area == w.left);
-    CHECK(areaTrackedCount(w.ctx) == 2);
+    CHECK(dangine::areaTrackedCount(w.ctx.scene) == 2);
 
     w.ctx.scene.registry.get<dangine::Transform>(s)->position = tile(10, 3);
-    areaTrackSystem(w.ctx);
+    dangine::areaTrackSystem(w.ctx.scene);
     CHECK(w.ctx.scene.registry.get<dangine::InArea>(s)->area == w.right);
     w.ctx.scene.registry.get<dangine::Transform>(s)->position = {6.0f, 0.0f, 50.0f}; // off the map
-    areaTrackSystem(w.ctx);
+    dangine::areaTrackSystem(w.ctx.scene);
     CHECK(w.ctx.scene.registry.get<dangine::InArea>(s)->area == -1);
 
     GameContext outdoors;
     const dangine::Entity e = outdoors.scene.registry.create();
     outdoors.scene.registry.add<dangine::Transform>(e);
-    areaTrackSystem(outdoors);
+    dangine::areaTrackSystem(outdoors.scene);
     CHECK_FALSE(outdoors.scene.registry.has<dangine::InArea>(e));
 }
 

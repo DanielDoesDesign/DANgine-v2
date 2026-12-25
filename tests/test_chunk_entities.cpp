@@ -2,7 +2,7 @@
 // loads with, the load bookkeeping, and spawn / despawn round trips that keep what the player
 // changed. No window: a bare GameContext with a flat heightfield and a collision world (chests and
 // torches spawn without a renderer).
-#include "chunk_entities.h"
+#include <dangine/chunk_entities.h>
 #include "levels.h"
 #include "loot.h"
 #include <dangine/sleep.h>
@@ -46,29 +46,29 @@ json level(json entities) { return {{"terrain", json::object()}, {"entities", st
 } // namespace
 
 TEST_CASE("chunk entities: an entity belongs to its origin's chunk and loads with every chunk its bounds touch") {
-    const ChunkPlacement small = placeInChunks({40.0f, 40.0f}, {39.5f, 39.5f}, {40.5f, 40.5f}, kCell);
+    const dangine::ChunkPlacement small = dangine::placeInChunks({40.0f, 40.0f}, {39.5f, 39.5f}, {40.5f, 40.5f}, kCell);
     CHECK(small.owner == dangine::ChunkKey{1, 1});
     CHECK(small.lo == dangine::ChunkKey{1, 1});
     CHECK(small.hi == dangine::ChunkKey{1, 1});
 
-    const ChunkPlacement house = placeInChunks({62.0f, 52.0f}, {58.75f, 49.25f}, {65.25f, 54.75f}, kCell);
+    const dangine::ChunkPlacement house = dangine::placeInChunks({62.0f, 52.0f}, {58.75f, 49.25f}, {65.25f, 54.75f}, kCell);
     CHECK(house.owner == dangine::ChunkKey{1, 1});
     CHECK(house.touches({2, 1}));
     CHECK_FALSE(house.touches({2, 2}));
     CHECK_FALSE(house.touches({0, 1}));
 
     // Meeting a border is not touching; negative coordinates floor.
-    const ChunkPlacement flush = placeInChunks({48.0f, 48.0f}, {32.0f, 40.0f}, {64.0f, 50.0f}, kCell);
+    const dangine::ChunkPlacement flush = dangine::placeInChunks({48.0f, 48.0f}, {32.0f, 40.0f}, {64.0f, 50.0f}, kCell);
     CHECK(flush.lo == dangine::ChunkKey{1, 1});
     CHECK(flush.hi == dangine::ChunkKey{1, 1});
-    const ChunkPlacement west = placeInChunks({-1.0f, 5.0f}, {-1.5f, 4.5f}, {0.5f, 5.5f}, kCell);
+    const dangine::ChunkPlacement west = dangine::placeInChunks({-1.0f, 5.0f}, {-1.5f, 4.5f}, {0.5f, 5.5f}, kCell);
     CHECK(west.owner == dangine::ChunkKey{-1, 0});
     CHECK(west.hi == dangine::ChunkKey{0, 0});
 }
 
 TEST_CASE("chunk entities: a big thing spawns with the first chunk it touches and despawns with the last, never twice") {
-    ChunkEntityIndex index({placeInChunks({40.0f, 40.0f}, {40.0f, 40.0f}, {40.0f, 40.0f}, kCell),      // 0: small, in (1, 1)
-                            placeInChunks({62.0f, 52.0f}, {58.0f, 49.0f}, {66.0f, 55.0f}, kCell)}); // 1: across (1, 1) | (2, 1)
+    dangine::ChunkEntityIndex index({dangine::placeInChunks({40.0f, 40.0f}, {40.0f, 40.0f}, {40.0f, 40.0f}, kCell),      // 0: small, in (1, 1)
+                            dangine::placeInChunks({62.0f, 52.0f}, {58.0f, 49.0f}, {66.0f, 55.0f}, kCell)}); // 1: across (1, 1) | (2, 1)
     CHECK(index.load({2, 1}) == std::vector<int>{1}); // from its neighbour: whole, before its own chunk loads
     CHECK(index.load({1, 1}) == std::vector<int>{0}); // not 1 again
     CHECK(index.load({1, 1}).empty());                // already loaded
@@ -86,30 +86,30 @@ TEST_CASE("chunk entities: a chunk comes back as it was left: opened chest open,
     const json lv = level({{{"type", "chest"}, {"pos", {36.0f, 44.0f}}},
                            {{"type", "torch"}, {"pos", {40.0f, 40.0f}}},
                            {{"type", "chest"}, {"pos", {100.0f, 100.0f}}}});
-    spawnChunkEntities(w.ctx, lv, {1, 1});
+    dangine::spawnChunkEntities(w.ctx.scene, lv, {1, 1});
     REQUIRE(w.chests() == 1); // the other chest's chunk is not loaded
     REQUIRE(w.torches() == 1);
     CHECK(w.ctx.scene.world.collision.boxes().size() == 1); // the chest's solid
-    CHECK(chunkEntityCounts(w.ctx).spawned == 2);
+    CHECK(dangine::chunkEntityCounts(w.ctx.scene).spawned == 2);
 
     w.ctx.scene.flags.insert("opened:t:0"); // as openChest leaves it
     dangine::Entity torch = dangine::kNoEntity;
     w.ctx.scene.registry.each<dangine::Name>([&](dangine::Entity e, dangine::Name& n) { torch = n.kind == "torch" ? e : torch; });
     w.ctx.scene.registry.destroy(torch); // taken, or killed
 
-    despawnChunkEntities(w.ctx, {1, 1});
+    dangine::despawnChunkEntities(w.ctx.scene, {1, 1});
     CHECK(w.chests() == 0);
     CHECK(w.ctx.scene.world.collision.boxes().empty()); // its colliders went with it
-    CHECK(w.ctx.scene.flags.contains(goneFlag("t", 1)));
-    CHECK_FALSE(w.ctx.scene.flags.contains(goneFlag("t", 0)));
+    CHECK(w.ctx.scene.flags.contains(dangine::goneFlag("t", 1)));
+    CHECK_FALSE(w.ctx.scene.flags.contains(dangine::goneFlag("t", 0)));
 
-    spawnChunkEntities(w.ctx, lv, {1, 1});
+    dangine::spawnChunkEntities(w.ctx.scene, lv, {1, 1});
     REQUIRE(w.chests() == 1);
     CHECK(w.ctx.scene.registry.get<Chest>(w.chestAt(0))->opened);
     CHECK(w.torches() == 0);
     CHECK(w.ctx.scene.world.collision.boxes().size() == 1);
 
-    spawnChunkEntities(w.ctx, lv, {3, 3});
+    dangine::spawnChunkEntities(w.ctx.scene, lv, {3, 3});
     CHECK(w.chests() == 2);
     CHECK_FALSE(w.ctx.scene.registry.get<Chest>(w.chestAt(2))->opened);
 }
@@ -119,17 +119,17 @@ TEST_CASE("chunk entities: a big solid loads from either chunk it touches, once,
     w.ctx.assets.chest.obj.boundsMin = {-5.0f, 0.0f, -1.0f}; // a chest 10 m wide
     w.ctx.assets.chest.obj.boundsMax = {5.0f, 1.0f, 1.0f};
     const json lv = level({{{"type", "chest"}, {"pos", {30.0f, 40.0f}}}}); // owner (0, 1), reaching into (1, 1)
-    spawnChunkEntities(w.ctx, lv, {1, 1});
+    dangine::spawnChunkEntities(w.ctx.scene, lv, {1, 1});
     CHECK(w.chests() == 1);
-    spawnChunkEntities(w.ctx, lv, {0, 1});
+    dangine::spawnChunkEntities(w.ctx.scene, lv, {0, 1});
     CHECK(w.chests() == 1);
     CHECK(w.ctx.scene.world.collision.boxes().size() == 1);
-    despawnChunkEntities(w.ctx, {0, 1}); // its own chunk goes; the neighbour keeps it
+    dangine::despawnChunkEntities(w.ctx.scene, {0, 1}); // its own chunk goes; the neighbour keeps it
     CHECK(w.chests() == 1);
-    despawnChunkEntities(w.ctx, {1, 1});
+    dangine::despawnChunkEntities(w.ctx.scene, {1, 1});
     CHECK(w.chests() == 0);
     CHECK(w.ctx.scene.world.collision.boxes().empty());
-    CHECK_FALSE(w.ctx.scene.flags.contains(goneFlag("t", 0))); // despawned, not gone
+    CHECK_FALSE(w.ctx.scene.flags.contains(dangine::goneFlag("t", 0))); // despawned, not gone
 }
 
 TEST_CASE("chunk entities: the instant load is taken over: its colliders and what a prefab brought along go with the chunk") {
@@ -140,40 +140,40 @@ TEST_CASE("chunk entities: the instant load is taken over: its colliders and wha
     for (int i = 0; i < 3; ++i) spawnOutdoorEntity(w.ctx, lv["entities"][static_cast<std::size_t>(i)], i); // as loadLevel does
     w.ctx.scene.world.collision.addBox({{0.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f}}); // the world edge, say: nobody's
     w.ctx.scene.registry.destroy(w.chestAt(2));                              // gone before chunks were tracked
-    adoptChunkEntities(w.ctx, lv);
-    const ChunkEntityCounts c = chunkEntityCounts(w.ctx);
+    dangine::adoptChunkEntities(w.ctx.scene, lv);
+    const dangine::ChunkEntityCounts c = dangine::chunkEntityCounts(w.ctx.scene);
     CHECK(c.chunks == 16);
     CHECK(c.spawned == 2);
-    CHECK(w.ctx.scene.flags.contains(goneFlag("t", 2)));
+    CHECK(w.ctx.scene.flags.contains(dangine::goneFlag("t", 2)));
 
-    despawnChunkEntities(w.ctx, {1, 1});
+    dangine::despawnChunkEntities(w.ctx.scene, {1, 1});
     CHECK(w.chests() == 0);
     CHECK(w.torches() == 0);
     CHECK(w.ctx.scene.world.collision.boxes().size() == 2); // left: the box no entity owned, and the destroyed chest's
-    spawnChunkEntities(w.ctx, lv, {1, 1});
+    dangine::spawnChunkEntities(w.ctx.scene, lv, {1, 1});
     CHECK(w.chests() == 1);
     CHECK(w.torches() == 1);
-    spawnChunkEntities(w.ctx, lv, {3, 3}); // already loaded (and its chest is gone)
+    dangine::spawnChunkEntities(w.ctx.scene, lv, {3, 3}); // already loaded (and its chest is gone)
     CHECK(w.chests() == 1);
 }
 
 TEST_CASE("chunk entities: the player_start entity is never taken over or despawned") {
     World w;
     const json lv = level({{{"type", "player_start"}, {"pos", {40.0f, 40.0f}}}, {{"type", "torch"}, {"pos", {41.0f, 40.0f}}}});
-    adoptChunkEntities(w.ctx, lv); // no entity stands for player_start here: still not noted gone
-    CHECK_FALSE(w.ctx.scene.flags.contains(goneFlag("t", 0)));
-    CHECK(w.ctx.scene.flags.contains(goneFlag("t", 1)));
-    despawnChunkEntities(w.ctx, {1, 1});
+    dangine::adoptChunkEntities(w.ctx.scene, lv); // no entity stands for player_start here: still not noted gone
+    CHECK_FALSE(w.ctx.scene.flags.contains(dangine::goneFlag("t", 0)));
+    CHECK(w.ctx.scene.flags.contains(dangine::goneFlag("t", 1)));
+    dangine::despawnChunkEntities(w.ctx.scene, {1, 1});
     w.ctx.scene.flags.clear();
-    spawnChunkEntities(w.ctx, lv, {1, 1});
+    dangine::spawnChunkEntities(w.ctx.scene, lv, {1, 1});
     CHECK(w.torches() == 1);
-    CHECK(chunkEntityCounts(w.ctx).spawned == 1);
+    CHECK(dangine::chunkEntityCounts(w.ctx.scene).spawned == 1);
 }
 
 TEST_CASE("chunk entities: a monster heading into an unloaded chunk stops and sleeps at the edge until it loads") {
     World w;
     const json lv = level(json::array());
-    spawnChunkEntities(w.ctx, lv, {1, 1});
+    dangine::spawnChunkEntities(w.ctx.scene, lv, {1, 1});
     const dangine::Entity player = w.ctx.scene.registry.create();
     w.ctx.scene.registry.add<dangine::Transform>(player, {.position = {60.0f, 0.0f, 40.0f}});
     w.ctx.scene.playerEntity = player;
@@ -190,7 +190,7 @@ TEST_CASE("chunk entities: a monster heading into an unloaded chunk stops and sl
     const dangine::Entity edge = body({63.8f, 0.0f, 40.0f}, {3.0f, 0.0f, 0.0f});  // about to cross into (2, 1)
     const dangine::Entity inside = body({48.0f, 0.0f, 48.0f}, {3.0f, 0.0f, 0.0f}); // well inside (1, 1)
 
-    chunkEdgeSystem(w.ctx);
+    dangine::chunkEdgeSystem(w.ctx.scene);
     dangine::sleepSystem(w.ctx.scene, 40.0f);
     REQUIRE(w.ctx.scene.registry.has<dangine::EdgeHold>(edge));
     CHECK(w.ctx.scene.registry.get<dangine::EdgeHold>(edge)->into == dangine::ChunkKey{2, 1});
@@ -200,10 +200,10 @@ TEST_CASE("chunk entities: a monster heading into an unloaded chunk stops and sl
     CHECK(held.input.move.y == doctest::Approx(0.0f));
     CHECK_FALSE(w.ctx.scene.registry.has<dangine::EdgeHold>(inside));
     CHECK_FALSE(w.ctx.scene.registry.has<dangine::Asleep>(inside));
-    CHECK(chunkEntityCounts(w.ctx).held == 1);
+    CHECK(dangine::chunkEntityCounts(w.ctx.scene).held == 1);
 
-    spawnChunkEntities(w.ctx, lv, {2, 1});
-    chunkEdgeSystem(w.ctx);
+    dangine::spawnChunkEntities(w.ctx.scene, lv, {2, 1});
+    dangine::chunkEdgeSystem(w.ctx.scene);
     dangine::sleepSystem(w.ctx.scene, 40.0f);
     CHECK_FALSE(w.ctx.scene.registry.has<dangine::EdgeHold>(edge));
     CHECK_FALSE(w.ctx.scene.registry.has<dangine::Asleep>(edge));

@@ -16,7 +16,7 @@
 #include <string>
 #include <vector>
 
-class ChunkStreamer;
+namespace dangine { class ChunkStreamer; }
 class Hud;
 class Player;
 
@@ -55,7 +55,7 @@ struct GameContext {
     SandboxAssets assets;
     Hud* hud = nullptr;
     Player* player = nullptr;
-    ChunkStreamer* chunks = nullptr; // the overworld's terrain chunks (chunk_stream.h), owned by the game
+    dangine::ChunkStreamer* chunks = nullptr; // the overworld's terrain chunks (chunk_stream.h), owned by the game
     int galleryLeftOut = 0; // prefabs the gallery leaves out on purpose (its skip lists), for sb_exhibits_missing
     dangine::Entity openShop = dangine::kNoEntity; // the merchant being talked to
     std::vector<int> biomeDanger; // outdoors: each of scene.world.biomes' danger (biomes.h)

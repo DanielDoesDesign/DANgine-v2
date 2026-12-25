@@ -1,5 +1,5 @@
 #include "area_view.h"
-#include "area_stream.h"
+#include <dangine/area_stream.h>
 
 #include "game_context.h"
 #include "player.h"
@@ -195,9 +195,9 @@ void registerAreaView(GameContext& ctx) {
                                               return;
                                           }
                                       }
-                                      out += areasText(graph, id, [g](int a) { return areaStreamNote(*g, a); });
+                                      out += areasText(graph, id, [g](int a) { return dangine::areaStreamNote(g->scene, a); });
                                       if (id < 0) {
-                                          const std::string stream = areaStreamNote(*g, -1);
+                                          const std::string stream = dangine::areaStreamNote(g->scene, -1);
                                           out += std::format("player in area {}{}\n", levelAreaAt(*g, playerFeet(*g)), stream.empty() ? "" : "; " + stream);
                                       }
                                   });

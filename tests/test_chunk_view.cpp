@@ -6,7 +6,7 @@
 
 namespace {
 
-using Info = ChunkStreamer::ChunkInfo;
+using Info = dangine::ChunkStreamer::ChunkInfo;
 
 // A flat field of `cols` x `rows` cells (2 m) at height 1, or a slope rising 0.5 m per metre along x.
 dangine::Heightfield field(int cols, int rows, bool slope = false) {

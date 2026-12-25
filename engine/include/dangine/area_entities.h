@@ -8,16 +8,18 @@
 // wherever it has wandered since, so it loads and unloads with that area. Entries in no area (upper
 // storeys) are not streamed: the level load keeps them.
 //
-// Persistence, in ctx.scene.flags like the opened chests (loot.h): an owned entry missing when its area
+// Persistence, in scene.flags: an owned entry missing when its area
 // unloads was killed or taken, and is marked "gone:<level>:<index>"; onAreaLoaded leaves it out.
 // A full level load (loadLevel) still spawns every entry.
-#include "area_stream.h" // areaHops
-#include "game_context.h"
+#include <dangine/areas.h> // areaHops
+#include <dangine/scene.h>
 
 #include <nlohmann/json_fwd.hpp>
 
 #include <cstddef>
 #include <vector>
+
+namespace dangine {
 
 // Where areaTrackSystem last looked the entity up: it looks again only once the entity has moved.
 struct AreaTracked {
@@ -26,24 +28,26 @@ struct AreaTracked {
 
 // Keeps InArea current for every entity with a Transform: an entity seen for the first time gets
 // one (spawned or loaded), and one that moved since it was last looked up is looked up again
-// (areaAt). Asleep entities are skipped (they hold still). Does nothing while ctx.scene.world.areas is empty
+// (areaAt). Asleep entities are skipped (they hold still). Does nothing while scene.world.areas is empty
 // (outdoors, or not built yet).
-void areaTrackSystem(GameContext& ctx);
+void areaTrackSystem(Scene& scene);
 
 // Entities carrying InArea right now (watch ar_entities_tracked).
-std::size_t areaTrackedCount(const GameContext& ctx);
+std::size_t areaTrackedCount(const Scene& scene);
 
-// The area owning placed entry `index` (ctx.scene.world.map.entities): the area at its position, -1 if none.
-int placedArea(const GameContext& ctx, int index);
+// The area owning placed entry `index` (scene.world.map.entities): the area at its position, -1 if none.
+int placedArea(const Scene& scene, int index);
 
 // Area streaming hook (called by the area streamer when `area` comes into range): spawns the area's
 // placed entries that are neither live already nor gone, with their params from `entries` (the
 // level file's "entities"). New monsters are levelled to the dungeon's danger, sprites get their
 // light sample, and chests opened before show open.
-void onAreaLoaded(GameContext& ctx, int area, const nlohmann::json& entries);
+void onAreaLoaded(Scene& scene, int area, const nlohmann::json& entries);
 
 // Area streaming hook (called when `area` goes out of range; only for an area that was loaded):
 // marks the area's missing entries gone, then despawns its live placed entities that think, move
 // or can be taken (a Brain, Body or Pickup), but never a Boss or anything Solid. Props, chests,
 // lights and doors stay: their colliders and baked light belong to the level.
-void onAreaUnloaded(GameContext& ctx, int area);
+void onAreaUnloaded(Scene& scene, int area);
+
+} // namespace dangine

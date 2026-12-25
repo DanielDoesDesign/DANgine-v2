@@ -1,11 +1,14 @@
-#include "chunk_lighting.h"
+#include <dangine/chunk_lighting.h>
+#include <dangine/components.h>
 
-#include "chunk_scatter.h"
+#include <dangine/chunk_scatter.h>
 
 
 #include <algorithm>
 #include <cmath>
 #include <memory>
+
+namespace dangine {
 
 using namespace dangine;
 
@@ -21,7 +24,7 @@ float distanceToRect(glm::vec2 p, glm::vec2 lo, glm::vec2 hi) { return glm::leng
 
 } // namespace
 
-glm::vec4 terrainVertexColor(const dangine::TerrainLook& look, const dangine::BiomeMap& biomes, const GridLighting& lighting, const GridMap& walk,
+glm::vec4 terrainVertexColor(const TerrainLook& look, const BiomeMap& biomes, const GridLighting& lighting, const GridMap& walk,
                              const glm::vec3& p, const glm::vec3& n) {
     glm::vec3 turf = look.grassTint;
     if (!biomes.empty()) { // each region's turf, blended across borders
@@ -37,15 +40,15 @@ glm::vec4 terrainVertexColor(const dangine::TerrainLook& look, const dangine::Bi
     return glm::vec4(sampleGridLight(walk, lighting, p, n) * tint, 1.0f);
 }
 
-ChunkColorInputs chunkColorInputs(const dangine::TerrainLook& look, const dangine::BiomeMap& biomes, const GridLighting& lighting, const GridMap& walk,
-                                  dangine::ChunkKey key, float cellSize) {
+ChunkColorInputs chunkColorInputs(const TerrainLook& look, const BiomeMap& biomes, const GridLighting& lighting, const GridMap& walk,
+                                  ChunkKey key, float cellSize) {
     ChunkColorInputs in{look, biomes, {}, {}};
     in.lighting.ambient = lighting.ambient;
     in.lighting.subdivisions = lighting.subdivisions;
     in.lighting.sunDirection = lighting.sunDirection;
     in.lighting.sunColor = lighting.sunColor;
     // A vertex's light probe sits 5 cm off the surface, so allow a little past the chunk's square.
-    const float s = dangine::chunkSize(cellSize), pad = 0.5f;
+    const float s = chunkSize(cellSize), pad = 0.5f;
     const glm::vec2 lo = glm::vec2(static_cast<float>(key.cx), static_cast<float>(key.cz)) * s - pad, hi = lo + s + 2.0f * pad;
     float reach = 0.0f;
     for (const PointLight& l : lighting.lights) { // same order as the level's list, so sums match it exactly
@@ -73,3 +76,5 @@ std::function<glm::vec4(const glm::vec3&, const glm::vec3&)> chunkVertexColor(Ch
     auto in = std::make_shared<const ChunkColorInputs>(std::move(inputs)); // copies of the function share it
     return [in](const glm::vec3& p, const glm::vec3& n) { return terrainVertexColor(in->look, in->biomes, in->lighting, in->walk, p, n); };
 }
+
+} // namespace dangine

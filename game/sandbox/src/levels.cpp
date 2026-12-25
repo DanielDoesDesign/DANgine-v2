@@ -1,14 +1,14 @@
 #include "levels.h"
 
-#include "area_entities.h"
-#include "area_stream.h"
+#include <dangine/area_entities.h>
+#include <dangine/area_stream.h>
 #include "biomes.h"
 #include <dangine/blocks.h>
-#include "chunk_entities.h"
-#include "chunk_lighting.h"
-#include "chunk_scatter.h"
-#include "chunk_render.h"
-#include "chunk_stream.h"
+#include <dangine/chunk_entities.h>
+#include <dangine/chunk_lighting.h>
+#include <dangine/chunk_scatter.h>
+#include <dangine/chunk_render.h>
+#include <dangine/chunk_stream.h>
 #include "dungeons.h"
 #include "gallery.h"
 #include "loot.h"
@@ -28,6 +28,8 @@
 using nlohmann::json;
 using namespace dangine;
 
+bool isMonsterPrefab(GameContext& ctx, const std::string& type);
+
 namespace {
 
 glm::vec3 vec3Of(const json& j, glm::vec3 fallback) {
@@ -36,7 +38,7 @@ glm::vec3 vec3Of(const json& j, glm::vec3 fallback) {
 
 void clearLevel(GameContext& ctx) {
     if (ctx.chunks) ctx.chunks->clear(); // its jobs stop; its statics and tiles go with the rest below
-    endAreaStream(ctx); // queued area jobs dropped, ctx.scene.world.areas emptied
+    dangine::endAreaStream(ctx.scene); // queued area jobs dropped, ctx.scene.world.areas emptied
     Renderer& r = *ctx.scene.renderer;
     for (const dangine::LevelView::Static& s : ctx.scene.world.view.statics) {
         r.destroyMesh(s.mesh);
@@ -106,12 +108,12 @@ struct TerrainShade {
 
 // A terrain vertex, lit and tinted (biome turf, paths, rock on slopes, snow, baked light).
 glm::vec4 terrainColor(const TerrainShade& s, const glm::vec3& p, const glm::vec3& n) {
-    return terrainVertexColor(s.look, s.biomes, s.lighting, s.map, p, n); // chunk_lighting.h
+    return dangine::terrainVertexColor(s.look, s.biomes, s.lighting, s.map, p, n); // chunk_lighting.h
 }
 
 // Chunk heights cut from the level's whole shaped field (a snapshot: sculpting makes a new one).
 ChunkHooks::Heights fieldHeights(std::shared_ptr<const Heightfield> field) {
-    return [field = std::move(field)](const json&, const HeightfieldCellRect& cells) { return heightfieldWindow(*field, cells); };
+    return [field = std::move(field)](const json&, const HeightfieldCellRect& cells) { return dangine::heightfieldWindow(*field, cells); };
 }
 
 bool loadDungeon(GameContext& ctx, const std::string& text) {
@@ -148,7 +150,7 @@ bool loadDungeon(GameContext& ctx, const std::string& text) {
     tex.walls = textures("walls", ctx.scene.world.map.wallTexture);
     tex.ceilings = textures("ceilings", ctx.scene.world.map.ceilingTexture);
     ctx.scene.world.view.statics.clear();
-    beginAreaStream(ctx); // the areas and their statics: all now, or those near the start (area_stream.h)
+    dangine::beginAreaStream(ctx.scene); // the areas and their statics: all now, or those near the start (area_stream.h)
     ctx.scene.world.view.fog = ctx.scene.world.map.fog;
     ctx.scene.world.view.clearColor = ctx.scene.world.map.fog.color;
     ctx.scene.world.view.viewDistance = 80.0f;
@@ -202,8 +204,8 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
     applyPlayerStart(ctx, map.spawn);
     ctx.scene.loadStats.mark("entities");
     // Scattered ones: every chunk's share, the same as when chunks stream in one by one.
-    const ScatterRules scatter = scatterRules(j, ctx.scene.world.biomes, [&](const std::string& type) { return isMonsterPrefab(ctx, type); });
-    spawnScatter(ctx, scatterLevel(scatter, ctx.scene.world.biomes, ground));
+    const dangine::ScatterRules scatter = dangine::scatterRules(j, ctx.scene.world.biomes, [&](const std::string& type) { return isMonsterPrefab(ctx, type); });
+    dangine::spawnScatter(ctx.scene, dangine::scatterLevel(scatter, ctx.scene.world.biomes, ground));
     ctx.scene.loadStats.mark("scatter");
 
     // Large solids (buildings) block the walk grid.
@@ -279,28 +281,36 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
     }
 
     // The terrain itself: chunks, streamed around the player, or all of them now (the instant path).
-    ChunkStreamer& chunks = *ctx.chunks;
+    dangine::ChunkStreamer& chunks = *ctx.chunks;
     chunks.hooks.heights = fieldHeights(std::make_shared<const Heightfield>(ground));
     chunks.hooks.vertexColor = [shade = std::make_shared<const TerrainShade>(TerrainShade{map, ctx.scene.world.lighting, ctx.scene.world.biomes, look})](
                                    const glm::vec3& p, const glm::vec3& n) { return terrainColor(*shade, p, n); };
     chunks.hooks.meshOptions = [&ctx, cell = ts.cellSize](dangine::ChunkKey key, float) { // detail by distance (chunk_render.h)
-        return chunkMeshOptions(key, ctx.player->camera().position, cell);
+        return dangine::chunkMeshOptions(key, ctx.player->camera().position, cell);
     };
-    ChunkWorld world;
+    dangine::ChunkWorld world;
     world.level = std::make_shared<const json>(j);
     world.cells = {0, 0, ts.cols - 1, ts.rows - 1};
     world.cellSize = ts.cellSize;
     world.uvScale = look.uvScale;
     world.texture = groundTexture;
     world.viewDistance = ctx.scene.world.view.viewDistance;
-    world.streaming = chunkStreamingWanted();
-    chunks.begin(ctx, std::move(world));
+    world.streaming = dangine::chunkStreamingWanted();
+    chunks.begin(ctx.scene, std::move(world));
     ctx.scene.loadStats.mark("meshes");
     ctx.scene.world.title = map.name;
     return true;
 }
 
 } // namespace
+
+bool isMonsterPrefab(GameContext& ctx, const std::string& type) { // a Brain: spawns and removes a probe
+    const Entity probe = ctx.scene.prefabs.create(type, glm::vec3(0.0f));
+    if (probe == kNoEntity) return false;
+    const bool monster = ctx.scene.registry.has<Brain>(probe);
+    ctx.scene.registry.destroy(probe);
+    return monster;
+}
 
 Entity spawnOutdoorEntity(GameContext& ctx, const json& e, int index) {
     const glm::vec2 p(e["pos"][0].get<float>(), e["pos"][1].get<float>());
@@ -402,13 +412,13 @@ bool loadLevel(GameContext& ctx, const std::string& name, const std::string& spa
     restoreChests(ctx);
     if (ctx.scene.world.terrain && ctx.chunks && ctx.chunks->active()) { // placed entities follow the terrain's chunks (chunk_entities.h)
         const auto level = std::make_shared<const json>(json::parse(ctx.scene.world.source));
-        adoptChunkEntities(ctx, *level);
-        ctx.chunks->hooks.onChunkLoaded = [&ctx, level](dangine::ChunkKey k) { spawnChunkEntities(ctx, *level, k); };
-        ctx.chunks->hooks.onChunkUnloaded = [&ctx](dangine::ChunkKey k) { despawnChunkEntities(ctx, k); };
+        dangine::adoptChunkEntities(ctx.scene, *level);
+        ctx.chunks->hooks.onChunkLoaded = [&ctx, level](dangine::ChunkKey k) { dangine::spawnChunkEntities(ctx.scene, *level, k); };
+        ctx.chunks->hooks.onChunkUnloaded = [&ctx](dangine::ChunkKey k) { dangine::despawnChunkEntities(ctx.scene, k); };
         if (ctx.chunks->streaming()) { // only the streamer's ring holds entities: its first update brings them back
             const Heightfield& hf = *ctx.scene.world.terrain;
             for (int cz = 0; cz * dangine::kChunkCells < hf.rows - 1; ++cz)
-                for (int cx = 0; cx * dangine::kChunkCells < hf.cols - 1; ++cx) despawnChunkEntities(ctx, {cx, cz});
+                for (int cx = 0; cx * dangine::kChunkCells < hf.cols - 1; ++cx) dangine::despawnChunkEntities(ctx.scene, {cx, cz});
         }
     }
     if (!ctx.scene.world.terrain && !ctx.scene.world.areas.areas.empty()) { // placed entities follow the dungeon's areas (area_entities.h)
@@ -417,9 +427,9 @@ bool loadLevel(GameContext& ctx, const std::string& name, const std::string& spa
         std::erase_if(ctx.scene.flags, [&gone](const std::string& f) { return f.starts_with(gone); });
         const json doc = json::parse(ctx.scene.world.source);
         const auto entries = std::make_shared<const json>(doc.value("entities", json::array()));
-        setAreaHooks([entries](GameContext& c, int a) { onAreaLoaded(c, a, *entries); }, [](GameContext& c, int a) { onAreaUnloaded(c, a); });
+        dangine::setAreaHooks([entries](dangine::Scene& s, int a) { dangine::onAreaLoaded(s, a, *entries); }, [](dangine::Scene& s, int a) { dangine::onAreaUnloaded(s, a); });
         for (int a = 0; a < static_cast<int>(ctx.scene.world.areas.areas.size()); ++a) { // the areas not streamed in yet hold no one
-            if (!areaStreamLoaded(a)) onAreaUnloaded(ctx, a);
+            if (!dangine::areaStreamLoaded(a)) dangine::onAreaUnloaded(ctx.scene, a);
         }
     }
 
@@ -494,7 +504,7 @@ void sculptTerrain(GameContext& ctx, glm::vec2 centre, float radius, float heigh
 
     // The chunks the stroke touches (normals reach a cell further) are built again from the new heights;
     // the others load from them later.
-    ChunkStreamer& chunks = *ctx.chunks;
+    dangine::ChunkStreamer& chunks = *ctx.chunks;
     chunks.hooks.heights = fieldHeights(std::make_shared<const Heightfield>(ground));
     const float reach2 = radius + 2.0f * ground.cellSize;
     const dangine::ChunkKey lo = dangine::chunkOf(centre.x - reach2, centre.y - reach2, ground.cellSize);
