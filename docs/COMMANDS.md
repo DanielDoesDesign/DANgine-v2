@@ -36,8 +36,13 @@ The debug screen (Esc > Debug, or F3) and these commands: `god`, `noclip`, `infa
 ## Commands
 | Command | What it does |
 |---|---|
+| `area_stream` | area_stream load|unload [area]: run the area streaming hooks (area_entities.h) on an area, the player's by default |
+| `areas` | areas [id]: the level's dungeon areas (tiles, bounds, portals each) and the player's, or one area's details |
 | `buy` | buy <n>: buy offer n (1-based) from the open shop |
 | `cam_look` | cam_look yaw pitch (degrees; yaw 0 = north/-Z, 90 = west/-X) |
+| `chunk_load` | chunk_load <cx> <cz>: spawn an overworld chunk's entities again, as they were left |
+| `chunk_reload` | chunk_reload <cx> <cz>: despawn and respawn an overworld chunk's entities (what was changed stays changed) |
+| `chunk_unload` | chunk_unload <cx> <cz>: despawn an overworld chunk's entities, as the streamer does (the terrain stays) |
 | `convo` | convo [start <id> [who] | pick <n> | next | end | list]: run a conversation (assets/dialogue); who: player, an NPC id or kind (default: the NPC named by the id's file) |
 | `cutscene` | cutscene <name> | stop: play assets/cutscenes/<name>.json, or end the one playing |
 | `cvar_list` | list all cvars |
@@ -46,6 +51,7 @@ The debug screen (Esc > Debug, or F3) and these commands: `god`, `noclip`, `infa
 | `data_save` | data_save <table>: write a data table to the source tree and next to the game |
 | `data_set` | data_set <table> <id> <column> <value>: change a cell in memory (live; data_save writes it) |
 | `data_tables` | list the data tables (assets/data/*.csv): rows, columns, file |
+| `dev_sleep` | dev_sleep <ms>: stall this frame (forces a hitch, at most 2000 ms) |
 | `doc_commands` | doc_commands [file]: write every command and setting to a Markdown file |
 | `drink` | drink a healing potion (Q) |
 | `echo` | print the arguments |
@@ -60,6 +66,7 @@ The debug screen (Esc > Debug, or F3) and these commands: `god`, `noclip`, `infa
 | `god` | toggle god mode: nothing hurts you |
 | `heal` | back to full health |
 | `help` | list commands |
+| `hitch_reset` | restart hitch measurement (watches frame_ms_max, hitches, frame_ms_p99) |
 | `hurt` | hurt <hp>: take damage (testing the well and potions) |
 | `infammo` | toggle infinite arrows |
 | `killall` | every monster in the level dies (bounties and drops as usual) |
@@ -97,6 +104,8 @@ Change with `set <name> <value>`, read with `get <name>`.
 
 | Name | Default | What it does |
 |---|---|---|
+| `ar_hops` | `2` | dungeons: areas within this many portal hops of the player's are loaded (unloaded beyond it + 2) |
+| `ar_stream` | `1` | dungeons: 1 = areas load and unload around the player, 0 = every area at once (next level load) |
 | `bind_attack` | `Mouse 1` | key: Attack |
 | `bind_attack_alt` | `Mouse 2` | key: Second attack |
 | `bind_back` | `S` | key: Move back |
@@ -116,9 +125,12 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `bind_right` | `D` | key: Strafe right |
 | `bind_run` | `Left Shift` | key: Run |
 | `bind_use` | `E` | key: Use / talk |
+| `ch_distance` | `0` | overworld: chunk load distance in metres (0: the level's view distance) |
+| `ch_stream` | `1` | overworld: stream terrain chunks around the player (0: load them all at once); next level load |
 | `con_font_size` | `20` | console text size in pixels |
 | `dev_overlay` | `1` | show the developer overlay (F1) |
 | `ed_animate` | `1` | editor: animations (item spin, flames, flicker, sky) |
+| `ed_areas` | `0` | editor: outline the dungeon's areas (a colour each) and portals in the 3D and ortho views |
 | `ed_font_size` | `16` | editor: UI font size in pixels (dangine-editor) |
 | `ed_freeze_ai` | `1` | editor: monsters frozen while editing |
 | `ed_freeze_world` | `1` | editor: the world holds still while editing |
@@ -130,6 +142,8 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `ed_wire` | `0` | editor: white full-resolution wireframe over the level geometry |
 | `ed_wire_alpha` | `0.2` | editor: wireframe overlay opacity |
 | `ed_wire_mode` | `0` | editor: wireframe overlay lines: 0 every triangle, 1 edges only |
+| `hitch_ms` | `50` | frames longer than this (ms) count as hitches (watch hitches) |
+| `ld_budget_ms` | `3` | main-thread time per frame for background-load commits (uploads, spawns) |
 | `mcp_control_timeout` | `30` | seconds without MCP activity before control returns to you (0 = never) |
 | `mcp_enable` | `1` | run the MCP dev server (takes effect on restart) |
 | `mcp_port` | `7777` | MCP dev server port on 127.0.0.1 (takes effect on restart) |
@@ -137,6 +151,7 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `perf_min_fps` | `30` | report when a second of play runs slower than this (0 = off) |
 | `r_aniso` | `1` | anisotropic filtering samples (1 = off; blurs everything on some drivers) |
 | `r_brightness` | `1.0` | sandbox: brightness of the 3D scene (gamma; 1 = as made, higher lifts the shadows) |
+| `r_cull` | `1` | sandbox: skip level meshes (terrain chunks, dungeon parts, blocks) outside the view; 0 draws them all |
 | `r_fit` | `1` | internal width follows the window aspect so the image fills the screen |
 | `r_fullscreen` | `0` | borderless fullscreen on the current display (F11 / Alt+Enter) |
 | `r_haze` | `1` | sandbox: 0 = no height haze or light scattering (distance fog stays) |
@@ -145,6 +160,8 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `r_light_bands` | `8` | sandbox: light and fog bands (0 = smooth) |
 | `r_lod_bias` | `-1` | mipmap bias: negative keeps distant textures crisp (0 = smoothest) |
 | `r_mipmaps` | `1` | texture filtering: 1 = mipmaps (calm at a distance), 0 = raw pixels (shimmer) |
+| `r_portals` | `1` | sandbox: portal culling in dungeons (draw only the areas the camera can see; 0 = draw all) |
+| `r_show_areas` | `0` | debug: draw the dungeon's areas (floor outlines, one colour each) and portals (white) over the game |
 | `r_vsync` | `1` | wait for vertical sync |
 | `r_width` | `320` | internal (low-res) render width (ignored while r_fit is 1) |
 | `r_wireframe` | `0` | draw the world as lines (debug) |
