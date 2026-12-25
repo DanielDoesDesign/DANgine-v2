@@ -1,4 +1,4 @@
-// dangine-engine: the engine running without a game. The engine menu (F12) shows from the start; a
+// dangine.exe: the engine running without a game. The engine menu (F12) shows from the start; a
 // game is not loaded, so the window holds only the engine's own tools (menu, console, overlay).
 #include <dangine/dangine.h>
 #include <dangine/engine_menu.h>

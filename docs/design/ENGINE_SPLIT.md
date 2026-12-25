@@ -26,7 +26,7 @@ order (steps 0b and 0c), is listed where it happened; nothing else is done out o
 | 8 | Docs review: every markdown file made simpler to read; outdated notes removed | planned |
 | 9 | Branches and worktrees: only unfinished work is kept | planned |
 | 10 | ARCHITECTURE.md says plainly: systems go into the engine, not the game; the editor is part of the engine; the game runs on top of the engine | planned |
-| 11 | An engine executable that runs without a game. F12 opens the engine menu (ImGui): a top bar (File, Edit, ..., About) with drop-down menus. Done before 8–10 (user, 2026-12-26) | done (318/318): the engine menu lives in the engine's loop (`dangine/engine_menu.h`), over the game too; debug builds only (`DANGINE_ENGINE_MENU`); File, Edit, View, the app's menus, About; apps add items (`addEngineMenuItem`; the sandbox: Edit > Level editor, Data tables); `dangine-engine` runs the engine with no game, menu open; scenario `engine_menu` |
+| 11 | An engine executable that runs without a game. F12 opens the engine menu (ImGui): a top bar (File, Edit, ..., About) with drop-down menus. Done before 8–10 (user, 2026-12-26) | done (318/318): the engine menu lives in the engine's loop (`dangine/engine_menu.h`), over the game too; debug builds only (`DANGINE_ENGINE_MENU`); File, Edit, View, the app's menus, About; apps add items (`addEngineMenuItem`; the sandbox: Edit > Level editor, Data tables); `dangine.exe` runs the engine with no game, menu open; scenario `engine_menu` |
 
 **The plan stops after step 11** (user, 2026-12-26). The steps below are parked as they are, already
 planned; they continue, in this order, after step 11. Their details are in the Decisions below and in

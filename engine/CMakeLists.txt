@@ -101,7 +101,7 @@ endif()
 
 # ---- The engine executable: the engine without a game (engine menu open) ----
 add_executable(dangine_engine app/main.cpp)
-set_target_properties(dangine_engine PROPERTIES OUTPUT_NAME dangine-engine)
+set_target_properties(dangine_engine PROPERTIES OUTPUT_NAME dangine) # dangine.exe (the library is dangine.lib)
 target_link_libraries(dangine_engine PRIVATE dangine)
 
 # ---- The engine includes no game header (checked on every build) -----------
