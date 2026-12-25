@@ -1,6 +1,7 @@
 # AI decision making (backlog) {#ai_design}
 
-**Not started.** Planned for a later session, after streaming (STREAMING.md).
+**Not started.** A backlog for after M15. Which parts go in the engine and which in the game is the
+user's call, decided before any of it is built (CLAUDE.md).
 
 ## Goal
 

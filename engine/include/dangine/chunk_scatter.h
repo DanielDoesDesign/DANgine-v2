@@ -1,5 +1,5 @@
 #pragma once
-// Scattered props per overworld chunk (docs/design/STREAMING.md, stage 2): the trees, rocks, reeds and
+// Scattered props per overworld chunk (docs/engine/streaming.md): the trees, rocks, reeds and
 // roaming monsters of the level's "scatter" list. A chunk's share is generated from (seed, cx, cz), so it
 // comes back identical every time it loads, whatever loaded before it; the whole level's scatter is the
 // union over its chunks. Scatter keeps off building plots, tracks and placed entities, and off cliffs

@@ -12,6 +12,39 @@ namespace dangine {
 
 namespace {
 
+// The engine's half of the page: the console and the engine's own keys.
+constexpr const char* kEngineIntro = R"(# DANgine: commands and settings
+
+Generated from the running game: run `doc_commands docs/COMMANDS.md` in the console (from the repo
+root, or give a full path) after adding or changing a command. Do not edit it by hand. The engine's
+commands and settings come first, then the game's; a command belongs to whoever registered it.
+
+## Opening the console
+Press the backquote key (`` ` ``, under Esc) to drop the console down; press it again or **Esc**
+to close it. Type a command and press Enter. **Tab** completes command and setting names, **Up/Down**
+walk through what you typed before. The list on the right holds every command: click one to put it
+on the input line, hover it for its help.
+
+Commands also run over MCP (`console_exec`) and in test scripts (`{"exec": "..."}`).
+
+# Engine
+
+## Keys
+| Key | Does |
+|---|---|
+| WASD, mouse | move, look (click the window to capture the mouse) |
+| Space / Shift | jump / run |
+| N | no clip (fly through walls; Space up, C down, Shift faster) |
+| F4 | level editor (edit mode); F5 in edit mode flies out of the body and back |
+| `` ` `` | console |
+| F1 | developer overlay (streaming, load times, watches); in edit mode, the editor's help |
+| F11 or Alt+Enter | fullscreen |
+| F12 | engine menu (debug builds) |
+| F2 | take control back from an MCP client |
+
+Every key is a `bind_*` setting, rebindable in Settings > Controls.
+)";
+
 std::string cell(std::string s) { // a Markdown table cell
     std::string out;
     for (char c : s) {
@@ -22,23 +55,36 @@ std::string cell(std::string s) { // a Markdown table cell
     return out;
 }
 
+void writeCommands(std::ofstream& f, bool engine) {
+    f << "\n## Commands\n| Command | What it does |\n|---|---|\n";
+    auto commands = console().commandList();
+    std::sort(commands.begin(), commands.end());
+    for (const auto& [name, help] : commands)
+        if (console().commandFromEngine(name) == engine) f << std::format("| `{}` | {} |\n", name, cell(help));
+}
+
+void writeSettings(std::ofstream& f, bool engine) {
+    f << "\n## Settings (cvars)\nChange with `set <name> <value>`, read with `get <name>`.\n\n"
+         "| Name | Default | What it does |\n|---|---|---|\n";
+    for (const CVar* v : cvars().list()) {
+        if (v->flags & CVAR_READONLY) continue; // reported values, not settings
+        if (v->engine != engine) continue;
+        f << std::format("| `{}` | `{}` | {}{} |\n", v->name, v->defaultValue, cell(v->description),
+                         v->flags & CVAR_LATCHED ? " (takes effect on restart)" : "");
+    }
+}
 
 } // namespace
 
 bool writeCommandDoc(const std::string& path, std::string_view intro) {
     std::ofstream f(path);
     if (!f) return false;
-    f << intro << "\n## Commands\n| Command | What it does |\n|---|---|\n";
-    auto commands = console().commandList();
-    std::sort(commands.begin(), commands.end());
-    for (const auto& [name, help] : commands) f << std::format("| `{}` | {} |\n", name, cell(help));
-    f << "\n## Settings (cvars)\nChange with `set <name> <value>`, read with `get <name>`.\n\n"
-         "| Name | Default | What it does |\n|---|---|---|\n";
-    for (const CVar* v : cvars().list()) {
-        if (v->flags & CVAR_READONLY) continue; // reported values, not settings
-        f << std::format("| `{}` | `{}` | {}{} |\n", v->name, v->defaultValue, cell(v->description),
-                         v->flags & CVAR_LATCHED ? " (takes effect on restart)" : "");
-    }
+    f << kEngineIntro;
+    writeCommands(f, true);
+    writeSettings(f, true);
+    f << "\n" << intro;
+    writeCommands(f, false);
+    writeSettings(f, false);
     return static_cast<bool>(f);
 }
 

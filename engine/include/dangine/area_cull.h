@@ -1,5 +1,5 @@
 #pragma once
-// Portal-culled drawing in dungeons (docs/design/STREAMING.md stage 3). Each frame the areas the
+// Portal-culled drawing in dungeons (docs/engine/streaming.md). Each frame the areas the
 // camera can see (dangine::visibleAreas over scene.world.areas) decide which level meshes
 // (dangine::LevelView::Static::area) and entities (InArea, area_entities.h) are drawn. Statics and entities
 // in no area (-1) are always drawn; outdoors, in the editor and with r_portals 0 everything is.

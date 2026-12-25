@@ -1,4 +1,4 @@
-// Conversations (game/sandbox/src/conversation.h): the JSON format, conditions on flags, and the
+// Conversations (dangine/conversation.h): the JSON format, conditions on flags, and the
 // runner stepping through lines, choices and effects (no window: speech advances with dialogueSystem).
 #include <dangine/conversation.h>
 #include <dangine/dialogue.h>

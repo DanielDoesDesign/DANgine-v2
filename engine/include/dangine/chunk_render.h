@@ -1,5 +1,5 @@
 #pragma once
-// Drawing the chunked overworld terrain (docs/design/STREAMING.md, stage 2): each chunk's mesh
+// Drawing the chunked overworld terrain (docs/engine/streaming.md): each chunk's mesh
 // detail falls with its distance from the eye (lodStep 1 near, then 2, 4, and 8 in the far ring),
 // with skirts hiding the cracks where chunks of different detail meet, and hysteresis so a chunk on
 // a ring boundary does not flip back and forth as the eye moves along it.

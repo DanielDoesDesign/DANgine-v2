@@ -4,31 +4,28 @@ simple graphics, but craftly made. Old school vibes.
 
 ## Start here
 
-- `docs/ARCHITECTURE.md` — the architecture; browse it as generated docs with `cmake --build --preset debug --target docs` (build/debug/docs/html/index.html).
-- `docs/BRIEF.md` — what this project is, its premise, theme, goals and constraints.
-- `docs/STACK.md` — the chosen technologies and why.
-- `docs/KICKOFF.md` — the first planning task to do.
-- `docs/DEVTOOLS.md` — how to drive and test the running engine over MCP (tools, scenarios).
-- `docs/COMMANDS.md` — keys, console commands and cvars (generated: `doc_commands docs/COMMANDS.md`).
-- `docs/milestones/` — what each milestone built and how it was verified.
-- `docs/design/STREAMING.md` — work-in-progress plan: overworld chunks, dungeon areas/portals, linked portals (status per stage).
-- `docs/design/AI.md` — backlog: GOAP decision making for allies, NPCs and enemies; recruiting companions.
-- `docs/design/ENGINE_SPLIT.md` — work in progress (M15): moving the editor and every generic system from the game into the engine; physics on Jolt (status per step).
-- `docs/design/BLENDER.md` — work in progress (M15): the Blender cave-level pipeline: who owns what, the export contract and QC gate, commands (status per step).
+- `docs/ARCHITECTURE.md`: the architecture (engine, editor, game). Browse it as generated docs with `cmake --build --preset debug --target docs` (build/debug/docs/html/index.html).
+- `docs/BRIEF.md`: what this project is, its theme and tone.
+- `docs/STACK.md`: the libraries and tools we use, and what each is for.
+- `docs/engine/`, `docs/editor/`, `docs/sandbox/`: one guide per part, grouped by build target.
+- `docs/DEVTOOLS.md`: how to drive and test the running engine over MCP (tools, scenarios).
+- `docs/COMMANDS.md`: keys, console commands and cvars (generated: `doc_commands docs/COMMANDS.md`).
+- `docs/HISTORY.md`: what each milestone built, how it was proven, and the decisions that still hold.
+- `docs/design/`: plans still being built, each with a status per step:
+  - `ENGINE_SPLIT.md`: M15, the editor and every generic system move into the engine; then Jolt physics.
+  - `BLENDER.md`: M15, the Blender cave-level pipeline.
+  - `STREAMING.md`: linked portals between worlds, and authoring.
+  - `AI.md`: backlog: GOAP decision making for allies, NPCs and enemies; recruiting companions.
+
+## The engine / game line
+
+- Systems go into the engine, not the game. The editor is part of the engine. The game runs on top of the engine.
+- **Always ask me** which side a new feature or technology belongs on (engine, editor or game) before building it, even when it seems obvious. The line got blurred once while features piled up, and that cost a full refactor (M15).
+- The engine provides the mechanism and the game registers the meaning through hooks (`docs/engine/scene.md`). The engine never includes a game header; the build checks this.
 
 ## Stack at a glance
 
-- **Programming language:** C++
-- **Compiler & toolchain:** Clang / LLVM
-- **Build system & packages:** CMake, vcpkg
-- **Game engine / framework:** SDL3
-- **Graphics API:** OpenGL 4.6
-- **Shader language:** GLSL
-- **Engine building blocks:** SDL3 (platform layer), Dear ImGui, GLM, stb libraries, Tracy Profiler, RenderDoc
-- **Data & storage:** JSON / plain files
-- **AI-assisted dev workflow (Claude Code):** CLAUDE.md + docs/
-- **Testing & code quality:** Catch2 / doctest / GoogleTest, Formatters & linters
-- **Version control, CI & distribution:** Git + GitHub
+C++20, Clang, CMake + vcpkg, SDL3, OpenGL 4.6 / GLSL, Dear ImGui, GLM, doctest. Details: `docs/STACK.md`.
 
 ## Working rules
 
@@ -36,7 +33,7 @@ simple graphics, but craftly made. Old school vibes.
 - Ask before adding a new library, package or tool, and say why it is needed.
 - Do not commit, push or publish unless I ask.
 
-No sub agents that burn tokens.  Rules will get added as we go.  Create an MCP server EARLY so that you can do iterative development and see feedback without taking screenshots all the time.
+No sub agents that burn tokens.  Rules will get added as we go.  Verify work over the engine's MCP server (`docs/DEVTOOLS.md`) rather than with screenshots.
 
 
 ## Subagents and the MCP server

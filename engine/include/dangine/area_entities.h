@@ -1,5 +1,5 @@
 #pragma once
-// Entities and the dungeon area graph (docs/design/STREAMING.md stage 3): every entity knows the
+// Entities and the dungeon area graph (docs/engine/streaming.md): every entity knows the
 // area it stands in (InArea), areas are measured apart in portal hops (sleeping uses them, sleep.h),
 // and an area's placed entities spawn and despawn as the area streams in and out, coming back as
 // they were left.

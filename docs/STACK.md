@@ -1,55 +1,50 @@
-# Tech stack — DANgine 
+# Tech stack
 
-Chosen in SoftSetup. Treat these as decisions unless they conflict with the brief — if so, raise it before coding.
+What DANgine is built with, and what each piece does for us. New libraries are added only after the
+user approves them (see CLAUDE.md).
 
-## Programming language
+## Language and build
 
-- **C++** — Fast, close to the hardware: the language of AAA engines and Unreal.
+| | Used for |
+|---|---|
+| **C++20** | the engine, the editor and the game |
+| **Clang / LLVM** (Clang 20, Windows ARM64) | the only compiler |
+| **CMake** with presets (`debug`, `release`) | the build; `cmake --build --preset debug` |
+| **vcpkg** (manifest `vcpkg.json`, custom triplets in `triplets/`) | every third-party library |
+| **clang-format** (`.clang-format`) | formatting |
 
-## Compiler & toolchain
+## Libraries (vcpkg)
 
-- **Clang / LLVM** — Modern cross-platform C/C++ compiler with excellent error messages.
+| Library | Used for |
+|---|---|
+| **SDL3** | window, input, gamepads, timing, file paths: the platform layer |
+| **OpenGL 4.6** via **glad** | the only render backend (on this ARM64 machine it runs through Microsoft's D3D12 layer) |
+| **GLSL** | shaders, in `engine/shaders/` |
+| **Dear ImGui** (docking branch) | the engine menu (F12), console, debug overlay, and the whole editor UI |
+| **GLM** | maths, with the same types as GLSL |
+| **stb** (`stb_image`, `stb_image_write`) | loading textures, writing PNG captures |
+| **nlohmann-json** | levels, settings, scenarios, quests, cutscenes and the MCP protocol |
+| **cpp-httplib** | the MCP server's HTTP transport |
+| **Blend2D** | anti-aliased 2D vector drawing for the editor's ortho views (editor library only) |
+| **doctest** | unit tests (`tests/test_*.cpp`) |
 
-## Build system & packages
+Planned for M15 steps 13–21, already approved: **Jolt Physics** (collision and characters),
+**cgltf** (Blender `.glb` levels), **recastnavigation** (cave navmesh), and **uv** (runs the
+official Blender MCP).
 
-- **CMake** — The de-facto standard C/C++ build generator.
-- **vcpkg** — Microsoft's C/C++ package manager, integrates with CMake.
+## Content tools
 
-## Game engine / framework
+| Tool | Used for |
+|---|---|
+| **Blockbench** (`tools/blockbench/`) | props, characters, rigs and animation clips |
+| **Blender** (`tools/Blender/`) | cave levels (M15, planned) |
+| **Doxygen** (+ Graphviz, optional) | the generated docs: `cmake --build --preset debug --target docs` |
 
-- **SDL3** — Battle-tested cross-platform layer for windows, input, audio, GPU.
+## Data
 
-## Graphics API
+JSON and CSV, all plain files that diff well: levels, settings, quests, cutscenes, data tables.
 
-- **OpenGL 4.6** — The classic cross-platform API: the easiest way to learn GPU programming.
+## Workflow
 
-## Shader language
-
-- **GLSL** — OpenGL/Vulkan shading language.
-
-## Engine building blocks
-
-- **SDL3 (platform layer)** — Window, input, audio, file I/O, gamepads.
-- **Dear ImGui** — Editor and debug UI.
-- **GLM** — Header-only maths library matching GLSL types.
-- **stb libraries** — Single-file image, font and more loaders.
-- **Tracy Profiler** — Real-time frame profiler.
-- **RenderDoc** — Frame debugger for graphics.
-
-## Data & storage
-
-- **JSON / plain files** — Save data as human-readable files.
-
-## AI-assisted dev workflow (Claude Code)
-
-- **CLAUDE.md + docs/** — Project memory Claude reads every session.
-
-## Testing & code quality
-
-- **Catch2 / doctest / GoogleTest** — C++ unit testing.
-- **Formatters & linters** — Prettier/ESLint, Ruff, clang-format, rustfmt.
-
-## Version control, CI & distribution
-
-- **Git + GitHub** — Version control and hosting.
-
+Claude Code works from `CLAUDE.md` and `docs/`, and drives the running engine over its MCP server
+(`docs/DEVTOOLS.md`). Git and GitHub for version control.

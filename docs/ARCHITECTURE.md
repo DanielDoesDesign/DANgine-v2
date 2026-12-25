@@ -47,7 +47,12 @@ engine/src/physics/       collision world, character controller
 engine/src/anim/          keyframe tracks, clips, Blockbench rigs (anim.h, bbmodel.h)
 engine/src/data/          data tables (CSV)
 engine/src/devtools/      MCP server, tools, scripted scenarios
-game/sandbox/src/         components.h, systems, prefabs, levels, editor_*.cpp, hud, menu
+engine/src/scene/         World and Scene, core components and systems, levels, streaming, player,
+                          dialogue, conversations, quests, errands, cutscenes, menu, settings
+engine/src/ui/            engine menu (F12), console, debug overlay, speech bubbles
+engine/src/editor/        the level editor (library dangine_editor; headers in include/dangine/editor/)
+engine/app/               dangine.exe: the engine without a game
+game/sandbox/src/         the game: its components, prefabs, combat, weapons, town, biomes, HUD
 game/sandbox/assets/      maps/*.json, models/bb/*.obj|.bbmodel, anims/, data/*.csv, cutscenes/
 tools/blockbench/         the project's own Blockbench + build scripts for models
 tests/                    doctest unit tests (test_*.cpp) and scenario tests (scenarios/*.json)
@@ -69,7 +74,7 @@ tests/                    doctest unit tests (test_*.cpp) and scenario tests (sc
 
 ## Devtools
 
-Every running engine serves MCP on `127.0.0.1:<mcp_port>` (default 7790). See `docs/DEVTOOLS.md`.
+Every running engine serves MCP on `127.0.0.1:<mcp_port>` (default 7777; Claude's sessions use 7790 and up). See `docs/DEVTOOLS.md`.
 Prefer text tools (`entity_list`, `map_view`, `player_state`, `watch_get`, `ui_text`) to screenshots.
 
 ## Major systems (short)
@@ -102,7 +107,9 @@ Generated API and architecture docs (this file is the main page):
 Output: `build/debug/docs/html/index.html`; warnings go to `build/debug/docs/doxygen-warnings.log`.
 The `docs` target is not part of the default build. Source comments stay plain `//`: a filter
 (`docs/tools/doxy_filter.py`) turns them into doxygen comments on the fly, so no source is edited.
-The Engine and Sandbox game groups are declared in `docs/groups.dox`; subsystem pages live in `docs/modules/`; plans still being built live in `docs/design/` (`STREAMING.md`: chunks, areas and portals; `ENGINE_SPLIT.md`: the editor and generic systems moving into the engine; `BLENDER.md`: Blender cave levels).
+The Engine, Editor and Sandbox game groups are declared in `docs/groups.dox`. The guides live in
+`docs/engine/`, `docs/editor/` and `docs/sandbox/`; plans still being built live in `docs/design/`
+(`ENGINE_SPLIT.md`, `BLENDER.md`, `STREAMING.md`, `AI.md`); `docs/HISTORY.md` records each milestone.
 With Graphviz (`dot`, found on PATH or in `C:/Program Files/Graphviz/bin`) you also get class,
 collaboration, include / included-by, directory, call and caller graphs; without it doxygen's
 built-in diagrams are used.

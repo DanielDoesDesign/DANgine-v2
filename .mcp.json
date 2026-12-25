@@ -2,7 +2,7 @@
   "mcpServers": {
     "dangine": {
       "type": "http",
-      "url": "http://127.0.0.1:7777/mcp"
+      "url": "http://127.0.0.1:7790/mcp"
     },
     "blockbench": {
       "type": "http",

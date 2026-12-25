@@ -47,3 +47,14 @@ TEST_CASE("console exec: commands, cvar fallback, statements") {
     CHECK(cvars().find("test_console_var")->asInt() == 42);
     CHECK(c.exec("nope").find("unknown") != std::string::npos);
 }
+
+TEST_CASE("commands and cvars know whether the engine or a game registered them") {
+    CHECK(fromEngineSource("C:/softdev/DANgine/engine/src/core/engine.cpp"));
+    CHECK(fromEngineSource(R"(C:\softdev\DANgine\engine\src\editor\editor.cpp)"));
+    CHECK_FALSE(fromEngineSource("C:/softdev/DANgine/game/sandbox/src/main.cpp"));
+    CHECK_FALSE(fromEngineSource("C:/softdev/DANgine/tests/engine_only/main.cpp"));
+    Console c;
+    c.addCommand("from_test", "", [](const Console::Args&, std::string&) {}); // this file is under tests/
+    CHECK_FALSE(c.commandFromEngine("from_test"));
+    CHECK_FALSE(cvars().add("test_origin_var", "0", "test")->engine);
+}

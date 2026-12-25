@@ -1,5 +1,5 @@
 #pragma once
-// The overworld's height shaping (docs/design/STREAMING.md, stage 2), from the level's JSON: the
+// The overworld's height shaping (docs/engine/streaming.md), from the level's JSON: the
 // "terrain" noise, each biome's relief, the "border" mountains, "flatten" plots, flattened "path"s
 // and "sculpt" strokes, in that order.
 //

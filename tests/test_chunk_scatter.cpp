@@ -1,4 +1,4 @@
-// Scatter per overworld chunk (game/sandbox/src/chunk_scatter.h): a chunk's props come from (seed, cx, cz)
+// Scatter per overworld chunk (dangine/chunk_scatter.h): a chunk's props come from (seed, cx, cz)
 // alone, so it rebuilds identically in any load order; the level's scatter is the union over chunks, keeps
 // off tracks, plots and placed entities, and keeps its spacing across chunk borders.
 #include <dangine/chunk_scatter.h>

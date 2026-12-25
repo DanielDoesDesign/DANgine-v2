@@ -1,5 +1,5 @@
 #pragma once
-// Terrain chunks (docs/design/STREAMING.md, stage 2): the key and the maths every chunk module
+// Terrain chunks (docs/engine/streaming.md): the key and the maths every chunk module
 // shares. A chunk is kChunkCells x kChunkCells heightfield cells (32 m at the overworld's 2 m cells);
 // neighbours share their edge vertices, so seams are continuous.
 #include <dangine/heightfield.h>

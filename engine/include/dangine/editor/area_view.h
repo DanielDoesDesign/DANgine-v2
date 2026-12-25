@@ -1,5 +1,5 @@
 #pragma once
-// Seeing and checking dungeon areas (docs/design/STREAMING.md stage 3). The same lines serve
+// Seeing and checking dungeon areas (docs/engine/streaming.md). The same lines serve
 // three places: the editor's View > Areas option (ed_areas: the 3D view and the Top / Front / Side
 // views), and in game the cvar r_show_areas, for checking culling while walking. Each area's floor
 // outline is drawn in its own colour (neighbours never share one) and each portal's opening as a

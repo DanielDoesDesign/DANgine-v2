@@ -1,4 +1,4 @@
-// Dungeon area streaming's pure parts (game/sandbox/src/area_stream.h) and the grid mesh region
+// Dungeon area streaming's pure parts (dangine/area_stream.h) and the grid mesh region
 // they build on (GridTileRect::keep).
 #include <dangine/area_stream.h>
 

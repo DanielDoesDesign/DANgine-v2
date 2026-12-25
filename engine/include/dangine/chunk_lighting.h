@@ -1,5 +1,5 @@
 #pragma once
-// Outdoor terrain colours (docs/design/STREAMING.md, stage 2): each vertex's baked light (ambient, sun,
+// Outdoor terrain colours (docs/engine/streaming.md): each vertex's baked light (ambient, sun,
 // point lights that the walk grid's walls don't block) times its tint (biome turf, patches, paths, rock on
 // steep slopes, snow up high). One chunk needs only the lights that reach it, so a chunk takes a copy of
 // those and is coloured on a worker thread; a vertex on a shared edge gets the same colour from either

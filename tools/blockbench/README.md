@@ -26,7 +26,7 @@ The plugin can run code inside Blockbench: it listens on localhost only.
 
 ## Models for the game
 Model at 16 px per block (1 block = 1 m). Export with **File > Export > Export OBJ Model** into
-`game/sandbox/assets/models/`; the engine loads OBJ + MTL + PNG (see docs/milestones/M6.md).
+`game/sandbox/assets/models/`; the engine loads OBJ + MTL + PNG (see docs/engine/rendering.md).
 
 ## The prop set (`scripts/assets.js`)
 
@@ -62,7 +62,7 @@ the checkout that holds the `bb.mjs` you ran (`BB_ROOT`), so a worktree builds i
   quarterstaff, throwing_knife, flail, staff. Held weapons point up +y from the grip; the crossbow
   points forward along -z.
 - `attacks.js`: the attack animation library `game/sandbox/assets/anims/weapon_attacks.bbmodel`
-  (see docs/milestones/M14.md, `## blockbench`).
+  (see docs/engine/animation.md).
 - `validate.mjs` (node, outside Blockbench): `node tools/blockbench/scripts/validate.mjs [-v] [files]`
   checks every runtime .bbmodel (models/bb and anims): cubes with whole sizes, embedded textures, UVs
   inside the atlas, `grip` as the outermost bone of weapons, animators that point at real bones,

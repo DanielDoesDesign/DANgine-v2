@@ -25,8 +25,15 @@ bool CVar::asBool() const {
     return value == "1" || value == "true" || value == "on" || value == "yes";
 }
 
+bool fromEngineSource(std::string_view file) {
+    std::string path(file);
+    for (char& c : path)
+        if (c == '\\') c = '/';
+    return path.find("/engine/") != std::string::npos;
+}
+
 CVar* CVarRegistry::add(std::string_view name, std::string_view defaultValue, std::string_view description,
-                        std::uint32_t flags) {
+                        std::uint32_t flags, std::source_location where) {
     if (CVar* existing = find(name)) {
         return existing;
     }
@@ -36,6 +43,7 @@ CVar* CVarRegistry::add(std::string_view name, std::string_view defaultValue, st
     var->defaultValue = defaultValue;
     var->description = description;
     var->flags = flags;
+    var->engine = fromEngineSource(where.file_name());
     CVar* raw = var.get();
     vars_.emplace(std::string(name), std::move(var));
     return raw;

@@ -1,4 +1,4 @@
-// Overworld chunk streaming (game/sandbox/src/chunk_stream.h): the ring maths and the worker half of
+// Overworld chunk streaming (dangine/chunk_stream.h): the ring maths and the worker half of
 // a chunk. A chunk built alone matches the whole field's mesh over its cells (normals too, thanks to
 // its apron), clips to the world's edge and rebuilds identically.
 #include <dangine/chunk_stream.h>

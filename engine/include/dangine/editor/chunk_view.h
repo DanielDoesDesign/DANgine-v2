@@ -1,5 +1,5 @@
 #pragma once
-// Seeing the overworld's chunks (docs/design/STREAMING.md stage 2). With r_show_chunks 1 every chunk
+// Seeing the overworld's chunks (docs/engine/streaming.md). With r_show_chunks 1 every chunk
 // the streamer holds is outlined on the ground, a little inside its edges (neighbours show as two
 // lines), coloured by state and detail: loaded chunks by their LOD step (1 green, 2 yellow, 4 orange,
 // 8 red), loading ones blue, queued ones grey. Walking, the ring fills in ahead and empties behind.

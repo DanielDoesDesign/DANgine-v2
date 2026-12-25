@@ -1,9 +1,11 @@
 # Devtools: driving and testing the engine over MCP
 
-The engine runs an MCP server on `http://127.0.0.1:7777/mcp` (see `.mcp.json`; disable with
-`--no-mcp`). From a shell, `python tools/mcp.py <tool> '<json args>'` calls any tool.
-While Claude drives the engine, the window shows an amber **CLAUDE IN CONTROL** banner;
-F2 takes control back.
+Every running engine serves MCP on `http://127.0.0.1:<mcp_port>/mcp` (`--no-mcp` turns it off).
+The default port is 7777, and that is your own game. Claude's main session launches its own engine
+with `--hidden +mcp_port 7790`, which `.mcp.json` points at; subagents use 7791 and up (see
+CLAUDE.md). From a shell, `python tools/mcp.py <tool> '<json args>'` calls any tool (port:
+`DANGINE_MCP_PORT`, default 7777). While Claude drives the engine, the window shows an amber
+**CLAUDE IN CONTROL** banner; F2 takes control back.
 
 ## Engine tools
 | Tool | Use |
@@ -62,20 +64,30 @@ exe), `ed_controls` / `ed_key_capture` (Editor controls window, binding waiting 
 
 Games add their own tools with `dangine::addTool` (see `engine/include/dangine/devtools.h`).
 
+## Scene tools (any game with a player)
+The engine's scene layer adds these for every game: `player_state`, `player_goto` (grid
+path-finding plus real movement physics), `player_look`, `player_jump`, `player_stop`,
+`player_teleport`, `player_noclip`, `player_orbit`, `player_flythrough`, `entity_list`, `probe`, and
+`map_view` (an ASCII map: the cheapest way to see where the player is). Watches: `pl_x/y/z`,
+`pl_vx/vy/vz`, `pl_speed`, `pl_ground`, `pl_yaw`, `pl_pitch`, `pl_noclip`, `pl_goal_active`,
+`pl_goal_arrived`, `pl_goal_dist`, `pl_flying`, `map_w`, `map_h`, `map_origin_c`, `map_origin_r`
+(the loaded grid), and the `ld_*` level-load watches.
+
 ## Sandbox tools (playing the game)
-`player_state`, `player_goto` (grid path-finding + real movement physics), `player_look`,
-`player_jump`, `player_stop`, `player_teleport`, `player_noclip`, `player_attack`, `entity_list`, and `map_view` (ASCII map:
-cheapest way to see where the player is). Watches: `pl_x/y/z`, `pl_vx/vy/vz`, `pl_speed`,
-`pl_ground`, `pl_yaw`, `pl_pitch`, `pl_noclip`, `pl_goal_active`, `pl_goal_arrived`, `pl_goal_dist`,
-`pl_flying`, `sb_gems`, `sb_hp`, `sb_enemies`, `sb_outdoors`, `sb_arrows`, `sb_weapons`, `sb_shop`, `map_w`, `map_h`, `map_origin_c`, `map_origin_r` (the loaded grid). Console: `give <item> [n]` (gem, arrows, potion, weapon:<id>), `weapon <slot|id>`, `use` (E), `buy <n>`, `drink` (Q), `hurt <hp>`, `spawn <prefab> [distance]`, `respawn` (restarts the level, fresh HP and inventory), `level [name] [spawn]` (travel to `assets/maps/<name>.json`, keeping HP and inventory; scenarios start with `level test_room`).
+`player_attack`. Watches: `sb_gems`, `sb_hp`, `sb_enemies`, `sb_outdoors`, `sb_arrows`,
+`sb_weapons`, `sb_shop`. Console: `give <item> [n]` (gem, arrows, potion, weapon:<id>),
+`weapon <slot|id>`, `use` (E), `buy <n>`, `drink` (Q), `hurt <hp>`, `spawn <prefab> [distance]`,
+`respawn` (restarts the level, fresh HP and inventory), and `level [name] [spawn]` (travel to
+`assets/maps/<name>.json`, keeping HP and inventory; scenarios start with `level test_room`).
 
-Progression (M10-M12): watches `sb_plevel`, `sb_xp`, `sb_level_max`, `sb_quests` (completed), `sb_bosses`
-(dungeon masters slain), `sb_errand` (1 while the bot works), `sb_danger`, `sb_region`. Console: `xp <n>`,
-`flag [name]` (list or set a world flag such as `quest:crypt:accepted`), `quests` (journal), and
-`errand hunt <boss|nearest|all|kind> | visit <npc> | enter <level> | stop`. The errand bot walks, fights
-and talks with real game rules; `playthrough.json` uses it to prove level 1 to 5.
+Progression: watches `sb_plevel`, `sb_xp`, `sb_level_max`, `sb_quests` (completed), `sb_bosses`
+(dungeon masters slain), `sb_errand` (1 while the bot works), `sb_danger`, `sb_region`. Console:
+`xp <n>`, `flag [name]` (list or set a world flag such as `quest:crypt:accepted`), `quests`
+(journal), and `errand hunt <boss|nearest|all|kind> | visit <npc> | enter <level> | stop`. The
+errand bot walks, fights and talks with real game rules; `playthrough.json` uses it to prove level
+1 to 5.
 
-Camera work for demos runs **in-game, per frame** — never drive the camera by sending many MCP calls
+Camera work for demos runs **in-game, per frame**: never drive the camera by sending many MCP calls
 (HTTP timing is uneven and stutters): `player_look` takes `duration` (eased turn) and `track` (follow a
 point); `player_teleport` takes `duration`/`ease` (glide); `player_orbit` circles a point;
 `player_flythrough` flies a spline through tiles at constant speed. `python tools/demo_tour.py` runs
@@ -89,8 +101,8 @@ magnified, mipmapped when far away so they do not shimmer). The 2D overlay draws
 reports `frame_hitches` (frames over 1.5x the recent average) for spotting stutter.
 
 ## Scenario tests
-`tests/scenarios/*.json` are run by `ctest` (label `scenario`) in the real sandbox and can be
-run live with `run_script {"file": ...}`. Steps, one key each:
+`tests/scenarios/*.json` are run by `ctest` (label `scenario`) in the real sandbox, and
+`tests/engine_only/scenario.json` in the engine-only app. Both can be run live with `run_script {"file": ...}`. Steps, one key each:
 
 ```
 {"exec": "respawn"}                                  console command

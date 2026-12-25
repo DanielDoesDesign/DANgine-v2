@@ -1,4 +1,4 @@
-// The level editor's entity params schema (game/sandbox/src/entity_props): what each prefab type
+// The level editor's entity params schema (dangine/editor/entity_props.h): what each prefab type
 // reads from its level file entry, and the level / flag lists offered in the Properties panel.
 #include "entity_params.h"
 

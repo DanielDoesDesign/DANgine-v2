@@ -1,5 +1,5 @@
 #pragma once
-// Overworld entities by chunk (docs/design/STREAMING.md, stage 2): an outdoor level's placed
+// Overworld entities by chunk (docs/engine/streaming.md): an outdoor level's placed
 // entities ("entities") spawn and despawn with the chunks the streamer loads, and come back as
 // they were left.
 //

@@ -23,7 +23,7 @@ into vertex colours (`GridLighting` in `grid_map.h`); `setLightLevels` quantises
 ## Offscreen targets
 
 `createRenderTexture` + `beginOffscreen` / `endOffscreen` draw into a texture, `readTexture` reads it
-back. The editor uses these for the entity thumbnails (`thumbnails.h`) and the ortho views.
+back. The editor uses these for the prefab thumbnails (`dangine/editor/thumbnails.h`).
 `frameTexture()` gives the low-res frame as an ImGui texture (the studio shows it inside a window;
 `App::showsFrame`).
 
@@ -32,8 +32,10 @@ back. The editor uses these for the entity thumbnails (`thumbnails.h`) and the o
 1. `renderer.h` (the whole contract, each call commented).
 2. `engine/src/render/gl/gl_backend.cpp` (state, shaders, upscale).
 3. `engine/src/render/ui_batch.cpp` and `sprite_batch.cpp` (batching).
-4. The game side: `renderSystem` in `systems.cpp` and `Sandbox::onRender` in `main.cpp`.
-5. Debug a look with `capture_frame` (see @ref devtools) or RenderDoc.
+4. The scene side: `drawLevel` and `renderSystem` (`core_systems.h`) draw a whole level and its
+   entities, with area culling (@ref streaming); `Sandbox::onRender` (`main.cpp`) adds the game's
+   view-model and HUD.
+5. Debug a look with `capture_frame` (see @ref devtools).
 
 Models: `obj_model.cpp` loads OBJ (`model.h`); `mesh_edges.h` extracts feature edges for the
-editor's edges-only wireframe. Coming in M14: rigged models drawn from animation clips.
+editor's edges-only wireframe. Rigged Blockbench models are drawn per bone (@ref animation).

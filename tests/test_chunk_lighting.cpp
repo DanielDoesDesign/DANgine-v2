@@ -1,4 +1,4 @@
-// Terrain colours per overworld chunk (game/sandbox/src/chunk_lighting.h): a chunk coloured from its own
+// Terrain colours per overworld chunk (dangine/chunk_lighting.h): a chunk coloured from its own
 // copy of the nearby lights and walk grid matches the whole terrain everywhere, so shared edges have no seams.
 #include <dangine/chunk_lighting.h>
 

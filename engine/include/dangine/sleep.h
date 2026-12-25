@@ -1,5 +1,5 @@
 #pragma once
-// Out-of-range entities sleep (docs/design/STREAMING.md): far from the player, the things that
+// Out-of-range entities sleep (docs/engine/streaming.md): far from the player, the things that
 // cost per frame (a Body, an Animator, a game's AI) get the Asleep tag and their systems skip them.
 //
 // Sleepers: entities with a Body or Animator, plus what the game's Scene::sleepRules add (the sandbox:

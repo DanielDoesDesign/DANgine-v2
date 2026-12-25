@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <source_location>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -26,6 +27,7 @@ struct CVar {
     std::string description;
     std::uint32_t flags = CVAR_NONE;
     std::uint64_t modificationCount = 0;
+    bool engine = false; // registered by a file under engine/ (fromEngineSource), not by the game
 
     int asInt() const;
     float asFloat() const;
@@ -35,9 +37,10 @@ struct CVar {
 // All cvars by name. Games register their own with add() (prefix them, e.g. sb_, ed_).
 class CVarRegistry {
 public:
-    // Registers a variable (or returns the existing one). The pointer stays valid.
+    // Registers a variable (or returns the existing one). The pointer stays valid. `where` records
+    // whether the engine or the game registered it, for the command doc's sections.
     CVar* add(std::string_view name, std::string_view defaultValue, std::string_view description,
-              std::uint32_t flags = CVAR_NONE);
+              std::uint32_t flags = CVAR_NONE, std::source_location where = std::source_location::current());
     CVar* find(std::string_view name);
     const CVar* find(std::string_view name) const;
 
@@ -54,5 +57,9 @@ private:
 
 // The global registry.
 CVarRegistry& cvars(); // global registry
+
+// True when `file` (a source path, as std::source_location gives it) lies under the engine's
+// engine/ folder: the engine registered it rather than a game.
+bool fromEngineSource(std::string_view file);
 
 } // namespace dangine

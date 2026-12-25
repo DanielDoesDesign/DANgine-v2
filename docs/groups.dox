@@ -1,8 +1,14 @@
 /** @defgroup engine Engine
- *  The reusable engine library (engine/include/dangine, engine/src): platform, rendering,
- *  collision, entity registry, devtools and the MCP server. Knows nothing about the game.
+ *  The engine library `dangine` (engine/include/dangine, engine/src): the loop, rendering, physics,
+ *  the scene layer (levels, streaming, dialogue, quests, cutscenes), devtools and the MCP server.
+ *  Knows nothing about any game.
+ */
+
+/** @defgroup editor Editor
+ *  The level editor library `dangine_editor` (engine/include/dangine/editor, engine/src/editor).
+ *  Part of the engine; a game plugs in through its prefabs and the editor hooks.
  */
 
 /** @defgroup game Sandbox game
- *  The sandbox game built on the engine (game/sandbox/src): components, systems, editor, levels.
+ *  The game built on the engine (game/sandbox/src): its components, prefabs, rules and content.
  */

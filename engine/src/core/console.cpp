@@ -5,8 +5,13 @@
 
 namespace dangine {
 
-void Console::addCommand(std::string_view name, std::string_view help, Command fn) {
-    commands_[std::string(name)] = Entry{std::string(help), std::move(fn)};
+void Console::addCommand(std::string_view name, std::string_view help, Command fn, std::source_location where) {
+    commands_[std::string(name)] = Entry{std::string(help), std::move(fn), fromEngineSource(where.file_name())};
+}
+
+bool Console::commandFromEngine(std::string_view name) const {
+    auto it = commands_.find(name);
+    return it != commands_.end() && it->second.engine;
 }
 
 Console::Args Console::tokenize(std::string_view line) {

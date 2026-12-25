@@ -7,10 +7,10 @@
 // removes it when the last line is done; drawDialogue draws the bubbles after the 3D scene and
 // before the HUD. Callers (quests, cutscenes, conversations) only use the functions below.
 //
-//   say(ctx, npc, {"Hello.", "Fine day."});                     // queue of lines, auto-advancing
-//   sayLine(ctx, scene.playerEntity, "Where am I?", 2.5f);         // one line held 2.5 s after typing
-//   say(ctx, npc, lines, {.autoAdvance = false});                // cutscene: waits for advanceSpeech
-//   while (isSpeaking(ctx, npc)) ...
+//   say(scene, npc, {"Hello.", "Fine day."});                     // queue of lines, auto-advancing
+//   sayLine(scene, scene.playerEntity, "Where am I?", 2.5f);         // one line held 2.5 s after typing
+//   say(scene, npc, lines, {.autoAdvance = false});                // cutscene: waits for advanceSpeech
+//   while (isSpeaking(scene, npc)) ...
 #include <dangine/scene.h>
 
 #include <string>

@@ -39,7 +39,7 @@ struct LevelView {
         // Its shape's edges as lines (featureEdges), for the editor's edges-only wireframe; 0 on statics
         // whose edges another one carries (a dungeon's walls, floors and ceilings share one).
         MeshHandle edges = 0;
-        // Streaming (docs/design/STREAMING.md): the dungeon area it belongs to (AreaGraph id; -1: drawn
+        // Streaming (docs/engine/streaming.md): the dungeon area it belongs to (AreaGraph id; -1: drawn
         // whatever is visible), or the terrain chunk it belongs to (chunked: removed with the chunk).
         int area = -1;
         bool chunked = false;

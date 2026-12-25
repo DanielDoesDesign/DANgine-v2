@@ -1,4 +1,4 @@
-// Overworld entities by chunk (game/sandbox/src/chunk_entities.h): which chunks a placed entity
+// Overworld entities by chunk (dangine/chunk_entities.h): which chunks a placed entity
 // loads with, the load bookkeeping, and spawn / despawn round trips that keep what the player
 // changed. No window: a bare GameContext with a flat heightfield and a collision world (chests and
 // torches spawn without a renderer).

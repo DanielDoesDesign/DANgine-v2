@@ -6,10 +6,10 @@ the tool for entities and props.
 
 ## Status
 
-The steps are numbered in the milestone's one list in ENGINE_SPLIT.md ("Status"), done strictly in order.
-Done so far: `blender.cmd` (step 0), the DANgine Blender extension (0b) and Blender 5.3.1 ARM64 (0c). Still
-to come: the Blender MCP (10), the glTF loader (11), cave collision (12), scene levels (13), the editor for
-them (14), cave navigation (15) and the first real cave (16).
+The steps are numbered in M15's one list in ENGINE_SPLIT.md, done strictly in order. Done so far:
+`blender.cmd` (step 0), the DANgine Blender extension (0b) and Blender 5.3.1 ARM64 (0c). Still to
+come: the Blender MCP (step 15), the glTF loader (16), cave collision (17), scene levels (18), the
+editor for them (19), cave navigation (20) and the first real cave (21).
 
 ## Who owns what
 
@@ -45,8 +45,8 @@ ignored too (the level editor owns lights); inside an area, empties are exported
 **Portals.** A mesh named `PORTAL_<a>__<b>` (two underscores) holds one planar, convex polygon: the opening
 between areas `a` and `b`. It lives in either area's collection and is exported under that area's node with
 extras `{"dg_portal": ["a", "b"]}`. It touches an area when a corner or edge midpoint lies within 0.1 m
-(scene property `dg_portal_tolerance`) of that area's geometry. Portals drive culling and streaming, exactly as in grid dungeons (STREAMING.md
-stage 3).
+(scene property `dg_portal_tolerance`) of that area's geometry. Portals drive culling and streaming, exactly as in grid dungeons
+(`docs/engine/streaming.md`).
 
 **Collision.** Meshes named `<name>_col` are collision only and are not drawn; they are exported with extras
 `{"dg_collision": true}` and the engine hides them. An area with no `_col` meshes collides with its render

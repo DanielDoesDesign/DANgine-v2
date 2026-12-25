@@ -1,4 +1,4 @@
-// Sleeping (game/sandbox/src/sleep.h): far sleepers get Asleep and their systems skip them; near
+// Sleeping (dangine/sleep.h): far sleepers get Asleep and their systems skip them; near
 // ones wake; the player and anything fighting it never sleep. No window: the systems run on a bare
 // GameContext (no map or collision, which only awake entities would touch).
 #include "rigs.h"

@@ -1,0 +1,84 @@
+# The scene: entities, components, prefabs and hooks {#scene}
+
+The scene layer (`engine/src/scene/`) is what a running game holds besides its own rules. It is how a
+game built on DANgine gets levels, streaming, drawing, dialogue and the editor without writing them.
+
+## Composition
+
+DANgine has no entity class hierarchy. The rule (see @ref architecture): **entities are ids, data is
+components, behaviour is systems, recipes are prefabs.**
+
+| Piece | Where | Is |
+|---|---|---|
+| `Registry` | `registry.h` | entity ids plus one dense store per component type |
+| core components | `components.h` | plain structs any game uses: `Name`, `Transform`, `SpriteVisual`, `ModelVisual`, `LightSource`, `Solid`, `Body`, `Portal`, `Sealed`, `Npc`, `InArea`, `RigVisual`, `Animator`... |
+| game components | the game's own header (the sandbox: `game/sandbox/src/components.h`) | `Health`, `Brain`, `Pickup`, `Armory`... next to the core ones |
+| systems | free functions over a `Scene` (`core_systems.h`) or the game's context | `lightingSystem`, `bodySystem`, `portalSystem`, `renderSystem`; the game's `combatSystem`... |
+| prefabs | `PrefabRegistry` (`prefabs.h`), filled by the game | `scene.prefabs.spawn("slime", pos, yaw)` assembles components |
+
+Iteration is `registry.each<A, B>([](Entity e, A& a, B& b) {...})`. It walks A's store and skips
+entities without B. Adding or removing components, or destroying entities, inside `each` is safe:
+the changes are applied after the loop.
+
+## World and Scene (`scene.h`)
+
+- **`World`**: one loaded level. Its name and title, the grid map, the collision world, lighting,
+  the meshes drawn for it (`LevelView`), terrain, areas and portals, biomes and named spawn points.
+- **`Scene`**: the session around it. The registry, the active World, the asset caches
+  (`AssetCache`, `assets.h`), the prefab registry, the renderer, the player, world flags
+  (`"cleared:crypt"`), a pending level change (`travel`), and the editor's highlight and selection
+  marks.
+
+A game keeps its own state next to a Scene. The sandbox's `GameContext` holds a `Scene` plus the
+game's assets, the HUD, the open shop and the danger level, and its systems take the
+`GameContext`.
+
+## How a game takes part: hooks
+
+The engine provides the mechanism and the game registers what it means. The engine never names a
+prefab, a weapon or a quest. Each hook may be left empty.
+
+| Hook | In | The game says |
+|---|---|---|
+| `PrefabRegistry` | `scene.prefabs` | its prefab names, how to spawn one, each one's level-file params and editor folder, and a scratch scene for thumbnails |
+| `LevelHooks` | `scene.levelHooks` | rewrite a level before it builds (generators), its params on each entity, fix-ups after loading, what the player carries across |
+| `SleepRules` | `scene.sleepRules` | which of its entities sleep far away, and which stay awake while fighting |
+| `StoryHooks` | `scene.story` | quest rewards, items given in conversations, banners, its own conversation effects |
+| `say`, `flashRed` | `scene` | a line for its HUD; which entities draw red this frame |
+| errand kinds | `addErrandKind` | its own bot jobs (the sandbox: `hunt`) |
+| editor hooks | `EditorHooks`, `DataTableSource` | see @ref editor |
+
+## Worked example: a poison cloud
+
+Goal: slimes can leave a cloud that hurts the player. Everything here is game code.
+
+1. **Component** (the game's `components.h`): data only.
+```
+struct Poison { float dps = 5.0f; float radius = 1.5f; float life = 4.0f; };
+```
+2. **System** (`systems.cpp`): reads `Transform` and `Poison`, hurts the player, and destroys
+   expired clouds.
+```
+void poisonSystem(GameContext& ctx, float dt) {
+    auto& reg = ctx.scene.registry;
+    reg.each<dangine::Transform, Poison>([&](dangine::Entity e, dangine::Transform& t, Poison& p) {
+        // hurt the player if within p.radius, then p.life -= dt; destroy(e) when <= 0
+    });
+}
+```
+3. **Prefab** (`prefabs.cpp`): a `"poison_cloud"` recipe that adds `Name`, `Transform`, `Poison` and a
+   `SpriteVisual`. Because it is in the prefab registry, it also works from the `spawn poison_cloud`
+   console command, from level JSON (`{"type": "poison_cloud", "pos": [x, z]}`), from cutscenes and
+   in the editor's Place list, with no further code.
+4. **Call the system** in `Sandbox::onUpdate` (`main.cpp`), next to `combatSystem`.
+5. **Test** it with a scenario in `tests/scenarios/` (see @ref devtools).
+
+Removing `poisonSystem` removes the feature and nothing else: no other component knew about it.
+
+## Where to start reading
+
+`registry.h` (the whole mechanism in under 200 lines), `components.h`, `scene.h`, `prefabs.h`, then
+`core_systems.cpp`. On the game side, `prefabs.cpp` (what a slime is) and the `GameContext`
+constructor, which registers the hooks. Tests: `tests/test_registry.cpp`, and
+`tests/engine_only/`, which shows the smallest app that uses all of it.
+Related: @ref levels, @ref story, @ref game.

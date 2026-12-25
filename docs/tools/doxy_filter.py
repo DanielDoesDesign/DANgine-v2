@@ -6,7 +6,7 @@ Usage (by doxygen): doxy_filter.py <file>   -> filtered text on stdout. Source f
  - The block at the top of a file (before the first code, after '#pragma once') becomes one
    '/** @file name text */' block.
  - Blocks followed by a blank line, trailing comments after code and '//' in strings are left alone.
- - Files under engine/ go to the 'engine' group, game/ to 'game' (see docs/groups.dox).
+ - Files under engine/ go to the 'engine' group (the editor's to 'editor'), game/ to 'game' (docs/groups.dox).
  - Line numbers are preserved (except one extra line for files without a header comment).
 """
 import re
@@ -61,7 +61,10 @@ def convert(path, text):
         i += 1
 
     norm = "/" + path.replace("\\", "/")
-    group = "engine" if "/engine/" in norm else "game" if "/game/" in norm else None
+    if "/engine/src/editor/" in norm or "/dangine/editor/" in norm:
+        group = "editor"
+    else:
+        group = "engine" if "/engine/" in norm else "game" if "/game/" in norm else None
     if group:
         opener = "/** @addtogroup %s */ /**@{*/" % group
         if hdr_end is not None:  # right after the file header: keeps line numbers

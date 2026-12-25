@@ -1,5 +1,5 @@
 #pragma once
-// Dungeon area streaming (docs/design/STREAMING.md, stage 3): a grid level's geometry is built per
+// Dungeon area streaming (docs/engine/streaming.md): a grid level's geometry is built per
 // area (World::areas), one dangine::LevelView static per area, texture square and surface, with
 // Static::area set. Open tiles in no area go into area -1 statics, which are always loaded. Blocks
 // keep their own statics.

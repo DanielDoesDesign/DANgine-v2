@@ -1,5 +1,5 @@
 #pragma once
-// Overworld chunk streaming (docs/design/STREAMING.md, stage 2): the terrain arrives in chunks
+// Overworld chunk streaming (docs/engine/streaming.md): the terrain arrives in chunks
 // (chunk.h) loaded in rings around the player and unloaded behind it.
 //
 // A chunk is built in two halves. On a worker (jobs.h prepare): its heights, with a one-cell apron

@@ -46,6 +46,7 @@ std::vector<Action> registerBindings(const std::vector<BindingDef>& game) {
     l.insert(l.end(), std::begin(kEngine) + kMovement, std::end(kEngine));
     gameCount = static_cast<int>(game.size());
     for (const BindingDef& d : l) cvars().add(d.cvar, d.key, std::string(d.editor ? "key (editor): " : "key: ") + d.label);
+    for (const BindingDef& d : game) cvars().find(d.cvar)->engine = false; // the game's own keys, in its half of the command doc
     std::vector<Action> out;
     for (int i = 0; i < gameCount; ++i) out.push_back(kMovement + i);
     return out;
