@@ -271,3 +271,9 @@ const char* brainStateName(Brain::State s);
 // Far from the player: its costly per-frame systems (brain, body, animator, attacks) skip it.
 // Set and cleared by sleepSystem (sleep.h).
 struct Asleep {};
+
+// The dungeon area (GameContext::areas id) an entity stands in, kept up to date as it moves; -1: none
+// (outdoors, or above every area). Drawing and sleeping follow area visibility (STREAMING.md stage 3).
+struct InArea {
+    int area = -1;
+};
