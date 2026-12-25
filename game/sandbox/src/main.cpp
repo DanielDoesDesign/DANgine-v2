@@ -8,6 +8,7 @@
 #include "dialogue.h"
 #include "errands.h"
 #include "bindings.h"
+#include "chunk_render.h"
 #include "doors.h"
 #include "dungeon_gates.h"
 #include "editor.h"
@@ -60,6 +61,7 @@ public:
         intro_ = cvars().add("sb_intro", "1", "sandbox: play the intro cutscene on New game");
         haze_ = cvars().add("r_haze", "1", "sandbox: 0 = no height haze or light scattering (distance fog stays)");
         lightBands_ = cvars().add("r_light_bands", "8", "sandbox: light and fog bands (0 = smooth)");
+        cullStatics_ = cvars().add("r_cull", "1", "sandbox: skip level meshes (terrain chunks, dungeon parts, blocks) outside the view; 0 draws them all");
         brightness_ = cvars().add("r_brightness", "1.0", "sandbox: brightness of the 3D scene (gamma; 1 = as made, higher lifts the shadows)");
         registerBindings();
         god_ = cvars().add("sb_god", "0", "debug: nothing hurts the player");
@@ -81,6 +83,7 @@ public:
         if (!loadConversations(conversations_, "assets/dialogue")) dangine::log::warn("sandbox: no assets/dialogue folder");
         ctx_.conversations = &conversations_;
         registerConversationCommands(ctx_);
+        registerChunkRender(ctx_);
         dangine::log::info("sandbox: {} quests", quests_.quests.size());
         if (!ctx_.assets.load(renderer)) {
             log::error("sandbox: asset load failed");
@@ -131,6 +134,8 @@ public:
         watch("sb_doors_open", [this] { return static_cast<double>(doorsOpen(ctx_)); }, "doors open");
         watch("sb_speaking", [this] { return static_cast<double>(ctx_.registry.count<Speech>()); }, "entities speaking (bubbles)");
         watch("sb_bubbles", [this] { return static_cast<double>(bubbles_); }, "speech bubbles drawn last frame");
+        watch("sb_statics_drawn", [this] { return static_cast<double>(staticsDrawn_); }, "level meshes drawn last frame");
+        watch("sb_statics_culled", [this] { return static_cast<double>(staticsCulled_); }, "level meshes skipped last frame: outside the view (r_cull)");
         watch("sb_shop", [this] { return ctx_.openShop ? 1.0 : 0.0; }, "1 while talking to a merchant");
         watch("sb_errand", [this] { return ctx_.errand.active ? 1.0 : 0.0; }, "1 while the bot runs an errand");
         watch("sb_quests", [this] { return static_cast<double>(questsDone(ctx_, quests_)); }, "quests completed");
@@ -493,7 +498,16 @@ private:
         dangine::FogSettings fog = view.fog;
         if (!haze_->asBool()) fog.density = fog.scatter = 0.0f;
         r.setFog(fog);
+        // Level meshes outside the view are skipped (the renderer draws whatever it is given).
+        const dangine::Frustum frustum = dangine::cameraFrustum(camera, static_cast<float>(r.targetWidth()) / static_cast<float>(std::max(r.targetHeight(), 1)));
+        const bool cull = cullStatics_->asBool();
+        staticsDrawn_ = staticsCulled_ = 0;
         for (const LevelView::Static& s : view.statics) {
+            if (cull && s.bounds && !frustum.intersects(*s.bounds)) {
+                ++staticsCulled_;
+                continue;
+            }
+            ++staticsDrawn_;
             const bool sel = s.blockIndex >= 0 && s.blockIndex == ctx_.selectedBlock, hov = s.blockIndex >= 0 && s.blockIndex == ctx_.highlightBlock;
             if (sel || hov) r.drawMesh(s.mesh, s.texture, glm::mat4(1.0f), glm::vec4(markTint(glm::vec3(1.0f), sel, hov, time_), 1.0f));
             else r.drawMesh(s.mesh, s.texture, glm::mat4(1.0f));
@@ -974,6 +988,7 @@ private:
     ConversationBook conversations_;
     double time_ = 0.0;
     int bubbles_ = 0; // speech bubbles drawn last frame
+    int staticsDrawn_ = 0, staticsCulled_ = 0; // level meshes, last frame (drawWorld)
     bool playing_ = false;     // the editor exe's Play is running
     std::string playLevel_;    // the level being edited when Play started
     glm::vec3 playFeet_{0.0f};
@@ -991,6 +1006,7 @@ private:
     dangine::CVar* haze_ = nullptr;
     dangine::CVar* lightBands_ = nullptr;
     dangine::CVar* brightness_ = nullptr;
+    dangine::CVar* cullStatics_ = nullptr;
     dangine::CVar* god_ = nullptr;
     dangine::CVar* infiniteAmmo_ = nullptr;
     dangine::CVar* freezeAI_ = nullptr;

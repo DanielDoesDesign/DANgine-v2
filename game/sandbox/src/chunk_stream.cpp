@@ -152,6 +152,7 @@ void ChunkStreamer::commit(ChunkKey key, ChunkCpu& cpu) {
     s.mesh = r.createMesh(cpu.mesh);
     s.texture = world_.texture;
     s.edges = r.createMesh(cpu.edges);
+    s.bounds = dangine::meshBounds(cpu.mesh); // frustum culling (main.cpp)
     s.chunked = true;
     s.chunk = key;
     ctx_->view.statics.push_back(s);

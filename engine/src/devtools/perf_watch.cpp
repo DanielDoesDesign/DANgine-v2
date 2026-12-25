@@ -70,6 +70,10 @@ void registerHitchWatches(EngineState& e) {
           "frames over hitch_ms since hitch_reset");
     watch("frame_ms_p99", [&e] { return static_cast<double>(e.stats.percentile(0.99f)); },
           "99th percentile frame time (ms) of the last 120 frames since hitch_reset");
+    watch("draw_calls", [&e] { return e.renderer ? static_cast<double>(e.renderer->lastFrameStats().drawCalls) : 0.0; },
+          "draw calls last frame");
+    watch("triangles", [&e] { return e.renderer ? static_cast<double>(e.renderer->lastFrameStats().triangles) : 0.0; },
+          "triangles drawn last frame");
 }
 
 } // namespace dangine

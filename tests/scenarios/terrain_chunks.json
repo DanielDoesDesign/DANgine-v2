@@ -1,0 +1,29 @@
+{
+  "name": "chunked terrain: the overworld loads as 25 LOD chunk meshes; chunks outside the view are culled (r_cull)",
+  "steps": [
+    {"exec": "level overworld"},
+    {"step": 60},
+    {"tool": "player_noclip", "args": {"on": true}},
+    {"tool": "player_teleport", "args": {"x": 40, "y": 12, "z": 100}},
+    {"tool": "player_look", "args": {"yaw": -100, "pitch": -12}},
+    {"step": 2},
+    {"note": "5 x 5 chunks (160 m at 32 m), all loaded (scripts take the instant path); those behind the camera are skipped"},
+    {"expect": "sb_terrain_chunks", "eq": 25},
+    {"expect": "sb_statics_culled", "ge": 5},
+    {"expect": "sb_statics_drawn", "le": 20},
+    {"expect": "triangles", "gt": 40000},
+    {"expect": "triangles", "lt": 130000},
+    {"expect": "draw_calls", "lt": 920},
+    {"note": "culling off: every chunk is drawn"},
+    {"exec": "r_cull 0"},
+    {"step": 2},
+    {"expect": "sb_statics_culled", "eq": 0},
+    {"expect": "sb_statics_drawn", "eq": 25},
+    {"exec": "r_cull 1"},
+    {"note": "high above the corner, looking across the valley: nearly everything is in view"},
+    {"tool": "player_teleport", "args": {"x": 20, "y": 30, "z": 150}},
+    {"tool": "player_look", "args": {"yaw": -40, "pitch": -25}},
+    {"step": 2},
+    {"expect": "sb_statics_drawn", "ge": 20}
+  ]
+}

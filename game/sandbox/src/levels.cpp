@@ -2,6 +2,7 @@
 
 #include "biomes.h"
 #include "blocks.h"
+#include "chunk_render.h"
 #include "chunk_stream.h"
 #include "dungeons.h"
 #include "gallery.h"
@@ -196,6 +197,7 @@ bool loadDungeon(GameContext& ctx, const std::string& text) {
             for (const auto& [mesh, texture] : parts) {
                 if (mesh->indices.empty()) continue;
                 ctx.view.statics.push_back({r.createMesh(*mesh), ctx.assets.texture(r, *texture)});
+                ctx.view.statics.back().bounds = meshBounds(*mesh);
                 ctx.loadStats.mark("upload");
                 const auto base = static_cast<std::uint32_t>(shape.vertices.size()); // all of it, for the edges
                 shape.vertices.insert(shape.vertices.end(), mesh->vertices.begin(), mesh->vertices.end());
@@ -396,6 +398,9 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
     chunks.hooks.heights = fieldHeights(std::make_shared<const Heightfield>(ground));
     chunks.hooks.vertexColor = [shade = std::make_shared<const TerrainShade>(TerrainShade{map, ctx.lighting, ctx.biomes, look})](
                                    const glm::vec3& p, const glm::vec3& n) { return terrainColor(*shade, p, n); };
+    chunks.hooks.meshOptions = [&ctx, cell = ts.cellSize](ChunkKey key, float) { // detail by distance (chunk_render.h)
+        return chunkMeshOptions(key, ctx.player->camera().position, cell);
+    };
     ChunkWorld world;
     world.level = std::make_shared<const json>(j);
     world.cells = {0, 0, ts.cols - 1, ts.rows - 1};
