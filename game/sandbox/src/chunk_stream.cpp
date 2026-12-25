@@ -107,6 +107,7 @@ void ChunkStreamer::clear() {
         if (c.job) c.job.cancel();
     }
     chunks_.clear();
+    hooks.onChunkLoaded = hooks.onChunkUnloaded = nullptr; // they belong to the level (loadLevel sets them)
     ctx_ = nullptr;
     world_ = {};
     hasFocus_ = false;

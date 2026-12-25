@@ -2,6 +2,7 @@
 
 #include "biomes.h"
 #include "blocks.h"
+#include "chunk_entities.h"
 #include "chunk_lighting.h"
 #include "chunk_scatter.h"
 #include "chunk_render.h"
@@ -411,6 +412,17 @@ bool loadLevel(GameContext& ctx, const std::string& name, const std::string& spa
     if (!ok) return false;
     ctx.level = name;
     restoreChests(ctx);
+    if (ctx.terrain && ctx.chunks && ctx.chunks->active()) { // placed entities follow the terrain's chunks (chunk_entities.h)
+        const auto level = std::make_shared<const json>(json::parse(ctx.levelSource));
+        adoptChunkEntities(ctx, *level);
+        ctx.chunks->hooks.onChunkLoaded = [&ctx, level](ChunkKey k) { spawnChunkEntities(ctx, *level, k); };
+        ctx.chunks->hooks.onChunkUnloaded = [&ctx](ChunkKey k) { despawnChunkEntities(ctx, k); };
+        if (ctx.chunks->streaming()) { // only the streamer's ring holds entities: its first update brings them back
+            const Heightfield& hf = *ctx.terrain;
+            for (int cz = 0; cz * kChunkCells < hf.rows - 1; ++cz)
+                for (int cx = 0; cx * kChunkCells < hf.cols - 1; ++cx) despawnChunkEntities(ctx, {cx, cz});
+        }
+    }
 
     Player& player = *ctx.player;
     player.spawn(*ctx.map, *ctx.collision);
