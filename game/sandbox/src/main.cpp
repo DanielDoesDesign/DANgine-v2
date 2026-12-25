@@ -35,6 +35,7 @@
 
 #include <functional>
 #include <set>
+#include <dangine/engine_menu.h>
 #include <dangine/files.h>
 #include <dangine/levels.h>
 #include <dangine/player.h>
@@ -248,6 +249,11 @@ public:
         menu_.setDebugItems(debugItems());
         menu_.setTitle("SANDBOX", "- a dungeon crawler in Greyhollow Vale -"); // the game's name, not the engine's
         menu_.setItems({"New game", "The gallery"});
+        // The engine menu (F12, debug builds): the game's own items.
+        dangine::addEngineMenuItem({.menu = "Edit", .label = "Level editor", .run = [this] { editKey(); },
+                                    .checked = [this] { return editor_.active(); }, .shortcut = "F4"});
+        dangine::addEngineMenuItem({.menu = "Edit", .label = "Data tables", .run = [] { dangine::setDataTablesOpen(!dangine::dataTablesOpen()); },
+                                    .checked = [] { return dangine::dataTablesOpen(); }});
         return true;
     }
 
@@ -357,10 +363,7 @@ public:
                 backToEditor();
             }
         }
-        if (dangine::hit(in, dangine::Act::Edit) || editor_.takePlay()) {
-            if (launcher_ && editor_.active() && !playing_) startPlay(); // the studio's Play
-            else toggleEdit(); // in game, and in the studio's Play: the in-game edit mode
-        }
+        if (dangine::hit(in, dangine::Act::Edit) || editor_.takePlay()) editKey();
         if (const std::string level = editor_.takeOpenLevel(); !level.empty() && enter(level, "start")) {
             std::string why;
             if (!editor_.begin(why)) hud_.message("Cannot edit: " + why + ".");
@@ -624,6 +627,12 @@ private:
         player_.lookAngles(playYaw_, playPitch_);
         editor_.restore();
         dangine::input().setMouseCaptured(false);
+    }
+
+    // The edit key (F4, and the engine menu's Edit > Level editor).
+    void editKey() {
+        if (launcher_ && editor_.active() && !playing_) startPlay(); // the studio's Play
+        else toggleEdit(); // in game, and in the studio's Play: the in-game edit mode
     }
 
     void toggleEdit() {

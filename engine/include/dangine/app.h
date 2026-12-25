@@ -15,6 +15,7 @@ struct AppConfig {
     // start and saved as it changes. Empty: nothing kept. Hidden runs (--hidden: tests, agents) never
     // read or write it, so they cannot disturb the layout a person arranged.
     std::string imguiLayoutFile;
+    bool engineMenuOpen = false; // the engine menu (F12, debug builds) showing from the start (the engine without a game)
 };
 
 // A rectangle of the window in pixels, origin top-left.

@@ -38,5 +38,7 @@ void dataTablesMenuItem();
 void dataTablesButton();
 // Draws the window while it is open (every frame, inside the ImGui pass).
 void dataTablesWindow();
+bool dataTablesOpen();
+void setDataTablesOpen(bool open);
 
 } // namespace dangine

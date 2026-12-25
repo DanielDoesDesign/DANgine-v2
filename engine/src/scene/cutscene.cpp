@@ -138,7 +138,7 @@ SeqAction verb(Scene& scene, const std::string& name, const json& v) {
                     place(k, k >= 1.0f);
                     return k >= 1.0f;
                 },
-                [&scene, id, dest, start, begun, place] {
+                [&scene, id, start, begun, place] {
                     if (!*begun) {
                         const Entity e = who(scene, id);
                         if (const Transform* tr = e ? scene.registry.get<Transform>(e) : nullptr) *start = {tr->position.x, tr->position.z};

@@ -15,7 +15,7 @@ namespace {
 std::string cell(std::string s) { // a Markdown table cell
     std::string out;
     for (char c : s) {
-        if (c == '|') out += "\|";
+        if (c == '|') out += "\\|"; // a pipe inside a table cell
         else if (c == '\n') out += ' ';
         else out += c;
     }

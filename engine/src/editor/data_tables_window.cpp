@@ -751,6 +751,9 @@ void registerDataTablesCommands(DataTableSource tables) {
     }, "data tables with unsaved edits");
 }
 
+bool dataTablesOpen() { return state().open; }
+void setDataTablesOpen(bool open) { state().open = open; }
+
 void dataTablesMenuItem() { ImGui::MenuItem("Data tables", nullptr, &state().open); }
 
 void dataTablesButton() {

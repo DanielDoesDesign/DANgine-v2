@@ -36,6 +36,7 @@ add_library(dangine STATIC
     src/render/gl/gl_backend.cpp
     src/ui/overlay.cpp
     src/ui/console_view.cpp
+    src/ui/engine_menu.cpp
     src/devtools/mcp_protocol.cpp
     src/devtools/mcp_server.cpp
     src/devtools/tools.cpp
@@ -84,16 +85,24 @@ target_include_directories(dangine
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${Stb_INCLUDE_DIR}
 )
 target_compile_features(dangine PUBLIC cxx_std_20)
+# The engine menu (F12) is in debug builds only; release builds have none (engine_menu.h).
+target_compile_definitions(dangine PRIVATE DANGINE_VERSION="${PROJECT_VERSION}" $<$<CONFIG:Debug>:DANGINE_ENGINE_MENU>)
 target_link_libraries(dangine
     PUBLIC  glm::glm imgui::imgui nlohmann_json::nlohmann_json # level JSON is part of the API
     PRIVATE SDL3::SDL3 glad::glad httplib::httplib
 )
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
-    target_compile_options(dangine PRIVATE -Wall -Wextra -Wno-unused-parameter)
+    # Tables of settings, items and steps leave fields at their defaults on purpose (designated initializers).
+    target_compile_options(dangine PRIVATE -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -Wno-missing-designated-field-initializers)
 endif()
 if(WIN32)
     target_compile_definitions(dangine PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS)
 endif()
+
+# ---- The engine executable: the engine without a game (engine menu open) ----
+add_executable(dangine_engine app/main.cpp)
+set_target_properties(dangine_engine PROPERTIES OUTPUT_NAME dangine-engine)
+target_link_libraries(dangine_engine PRIVATE dangine)
 
 # ---- The engine includes no game header (checked on every build) -----------
 add_custom_target(dangine_include_check ALL

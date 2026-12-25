@@ -11,11 +11,13 @@
 #include "render/render_util.h"
 #include "ui/console_view.h"
 #include "ui/control_indicator.h"
+#include "ui/engine_menu_view.h"
 #include "ui/overlay.h"
 #include "devtools/ui_items.h"
 
 #include <dangine/app.h>
 #include <dangine/console.h>
+#include <dangine/engine_menu.h>
 #include <dangine/cvar.h>
 #include <dangine/files.h>
 #include <dangine/log.h>
@@ -250,6 +252,8 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
     }
 
     startEngineJobs(); // before onInit: games may submit jobs there
+    registerEngineMenu(e); // before onInit: the engine's items come first, the app adds its own
+    setEngineMenuOpen(config.engineMenuOpen);
     if (!app.onInit(*e.renderer)) {
         log::error("App::onInit failed");
         e.quit = true;
@@ -338,6 +342,12 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
                 e.quit = true;
             }
         };
+        bool engineMenuKey = false; // F12 (works even while ImGui has the keyboard)
+        const auto toggleEngineMenu = [&] {
+            if (!engineMenuAvailable()) return;
+            setEngineMenuOpen(!engineMenuOpen());
+            if (engineMenuOpen()) in.setMouseCaptured(false); // the cursor, for the menus
+        };
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
             ImGui_ImplSDL3_ProcessEvent(&event);
@@ -354,6 +364,9 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
                 } else if (event.key.key == SDLK_ESCAPE) {
                     escapeEvent = true;
                     escape();
+                } else if (event.key.key == SDLK_F12) {
+                    engineMenuKey = true;
+                    toggleEngineMenu();
                 } else if (event.key.key == SDLK_F1 && app.devOverlayKey()) {
                     cvars().set("dev_overlay", cv.overlay->asBool() ? "0" : "1");
                 } else if (event.key.key == SDLK_F11 ||
@@ -429,6 +442,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         if (dt > 0.0f) {
             e.gameTime += dt;
             if (!escapeEvent && in.pressed(Key::Escape)) escape(); // injected (MCP / scripts): same as the key
+            if (!engineMenuKey && in.pressed(Key::F12)) toggleEngineMenu(); // likewise
             app.onUpdate(dt);
             in.afterUpdate();
             scripts.afterUpdate(e);
@@ -468,6 +482,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         if (cv.overlay->asBool() && app.devOverlayAllowed()) {
             drawDebugOverlay(e);
         }
+        drawEngineMenu(e); // before the app's windows: a menu bar of the app's (the editor studio's) goes below it
         app.onImGui();
         drawControlIndicator(e); // always visible, even with the overlay hidden
         consoleView().draw(static_cast<float>(realDt));
