@@ -41,7 +41,7 @@ float sculptDelta(glm::vec2 p, const Sculpt& s) {
 // Everything the level says about its heights, with each flatten's height already sampled.
 struct TerrainRecipe {
     NoiseTerrainSettings noise;
-    const BiomeMap* biomes = nullptr;
+    const dangine::BiomeMap* biomes = nullptr;
     int size = 0;                // cells per side of the whole field
     float borderWidth = 0.0f, borderHeight = 0.0f;
     std::vector<Flatten> flattens; // plots, then path stamps, in the order they apply
@@ -101,7 +101,7 @@ struct TerrainRecipe {
 
 glm::vec2 xzOf(const json& p) { return {p[0].get<float>(), p[1].get<float>()}; }
 
-TerrainRecipe readRecipe(const json& level, const BiomeMap& biomes) {
+TerrainRecipe readRecipe(const json& level, const dangine::BiomeMap& biomes) {
     TerrainRecipe t;
     t.noise = terrainNoiseSettings(level);
     t.biomes = &biomes;
@@ -125,7 +125,7 @@ TerrainRecipe readRecipe(const json& level, const BiomeMap& biomes) {
     return t;
 }
 
-Heightfield buildWindow(const json& level, const BiomeMap& biomes, const HeightfieldCellRect& rect) {
+Heightfield buildWindow(const json& level, const dangine::BiomeMap& biomes, const HeightfieldCellRect& rect) {
     const TerrainRecipe t = readRecipe(level, biomes);
     Heightfield hf = makeNoiseHeightfieldChunk(t.noise, rect);
     for (int r = 0; r < hf.rows; ++r)
@@ -158,12 +158,12 @@ std::vector<std::vector<glm::vec2>> terrainPaths(const json& level) {
     return paths;
 }
 
-Heightfield buildTerrainHeights(const json& level, const BiomeMap& biomes) {
+Heightfield buildTerrainHeights(const json& level, const dangine::BiomeMap& biomes) {
     const int size = terrainNoiseSettings(level).cols - 1;
     return buildWindow(level, biomes, {0, 0, size, size});
 }
 
-Heightfield buildChunkHeights(const json& level, const BiomeMap& biomes, dangine::ChunkKey key) {
+Heightfield buildChunkHeights(const json& level, const dangine::BiomeMap& biomes, dangine::ChunkKey key) {
     return buildWindow(level, biomes, dangine::chunkCells(key));
 }
 

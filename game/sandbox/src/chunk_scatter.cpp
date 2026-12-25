@@ -31,7 +31,7 @@ float distanceToPath(const std::vector<glm::vec2>& path, glm::vec2 p) {
 
 // True when the level's layout lets `e` stand at `p`: off the tracks, in its biome, clear of plots and placed
 // entities. (Spacing from other scatter and the ground's slope are checked by the caller.)
-bool layoutAllows(const ScatterRules& rules, const BiomeMap& biomes, const ScatterEntry& e, glm::vec2 p) {
+bool layoutAllows(const ScatterRules& rules, const dangine::BiomeMap& biomes, const ScatterEntry& e, glm::vec2 p) {
     if (e.biome >= 0 && biomes.at(p) != e.biome) return false; // cheapest first: most spots fail here
     for (const glm::vec2& q : rules.plots) if (glm::length(p - q) < e.clearance) return false;
     for (const glm::vec2& q : rules.placed) if (glm::length(p - q) < e.spacing) return false;
@@ -40,7 +40,7 @@ bool layoutAllows(const ScatterRules& rules, const BiomeMap& biomes, const Scatt
 
 // Lattice spots in [lo, hi) that the layout allows for `e`. Spots are world-aligned, so chunks split an
 // area's spots exactly.
-int allowedSpots(const ScatterRules& rules, const BiomeMap& biomes, const ScatterEntry& e, glm::vec2 lo, glm::vec2 hi) {
+int allowedSpots(const ScatterRules& rules, const dangine::BiomeMap& biomes, const ScatterEntry& e, glm::vec2 lo, glm::vec2 hi) {
     int n = 0;
     for (int j = static_cast<int>(std::ceil(lo.y / kSpotStep - 0.5f));; ++j) {
         const float z = (static_cast<float>(j) + 0.5f) * kSpotStep;
@@ -79,7 +79,7 @@ int phase(dangine::ChunkKey k) { return (k.cx & 1) + 2 * (k.cz & 1); }
 // in the chunk) at random allowed points off cliffs and peaks, kept `spacing` from the chunk's earlier
 // items and its earlier-phase neighbours' (props from props, monsters from monsters). The random numbers
 // come from (seed, cx, cz, entry) alone.
-const std::vector<Placed>& chunkItems(const ScatterRules& rules, const BiomeMap& biomes, dangine::ChunkKey key, const Heightfield& ground,
+const std::vector<Placed>& chunkItems(const ScatterRules& rules, const dangine::BiomeMap& biomes, dangine::ChunkKey key, const Heightfield& ground,
                                       ChunkCache& cache) {
     if (const auto it = cache.find(key); it != cache.end()) return it->second;
     glm::vec2 c0, c1;
@@ -152,7 +152,7 @@ float distanceToPaths(const std::vector<std::vector<glm::vec2>>& paths, glm::vec
     return best;
 }
 
-ScatterRules scatterRules(const json& level, const BiomeMap& biomes, const std::function<bool(const std::string&)>& isMonster) {
+ScatterRules scatterRules(const json& level, const dangine::BiomeMap& biomes, const std::function<bool(const std::string&)>& isMonster) {
     ScatterRules rules;
     const json& t = level.at("terrain");
     rules.cellSize = t.value("cellSize", 2.0f);
@@ -201,14 +201,14 @@ ScatterRules scatterRules(const json& level, const BiomeMap& biomes, const std::
     return rules;
 }
 
-std::vector<ScatterItem> scatterChunk(const ScatterRules& rules, const BiomeMap& biomes, dangine::ChunkKey key, const Heightfield& ground) {
+std::vector<ScatterItem> scatterChunk(const ScatterRules& rules, const dangine::BiomeMap& biomes, dangine::ChunkKey key, const Heightfield& ground) {
     ChunkCache cache;
     std::vector<ScatterItem> out;
     appendItems(rules, ground, chunkItems(rules, biomes, key, ground, cache), out);
     return out;
 }
 
-std::vector<ScatterItem> scatterLevel(const ScatterRules& rules, const BiomeMap& biomes, const Heightfield& ground) {
+std::vector<ScatterItem> scatterLevel(const ScatterRules& rules, const dangine::BiomeMap& biomes, const Heightfield& ground) {
     const int n = static_cast<int>(std::ceil(rules.size / dangine::chunkSize(rules.cellSize)));
     ChunkCache cache; // each chunk once
     std::vector<ScatterItem> out;

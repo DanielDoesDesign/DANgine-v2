@@ -48,6 +48,7 @@ add_library(dangine STATIC
     src/ui/control_indicator.cpp
     src/ui/speech_bubble.cpp
     src/scene/assets.cpp
+    src/scene/biomes.cpp
     src/scene/rigs.cpp
 )
 add_library(DANgine::engine ALIAS dangine)
@@ -58,8 +59,8 @@ target_include_directories(dangine
 )
 target_compile_features(dangine PUBLIC cxx_std_20)
 target_link_libraries(dangine
-    PUBLIC  glm::glm imgui::imgui
-    PRIVATE SDL3::SDL3 glad::glad nlohmann_json::nlohmann_json httplib::httplib
+    PUBLIC  glm::glm imgui::imgui nlohmann_json::nlohmann_json # level JSON is part of the API
+    PRIVATE SDL3::SDL3 glad::glad httplib::httplib
 )
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
     target_compile_options(dangine PRIVATE -Wall -Wextra -Wno-unused-parameter)

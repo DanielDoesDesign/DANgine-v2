@@ -12,7 +12,7 @@ namespace {
 struct Scene {
     dangine::Heightfield hf;
     dangine::TerrainLook look;
-    BiomeMap biomes;
+    dangine::BiomeMap biomes;
     dangine::GridLighting lighting;
     dangine::GridMap walk;
 
@@ -24,7 +24,7 @@ struct Scene {
         hf = dangine::makeNoiseHeightfield(s);
         look.paths = {{{4.0f, 30.0f}, {120.0f, 34.0f}}};
         look.snowLine = 2.0f;
-        Biome a, b;
+        dangine::Biome a, b;
         a.centre = {30.0f, 30.0f}, a.groundTint = {0.6f, 0.9f, 0.5f};
         b.centre = {90.0f, 80.0f}, b.groundTint = {0.5f, 0.6f, 0.4f};
         biomes.biomes = {a, b};

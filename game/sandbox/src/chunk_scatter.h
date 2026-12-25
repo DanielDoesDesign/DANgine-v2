@@ -59,15 +59,15 @@ struct ScatterItem {
 
 // Parses the level's "scatter" (with its "terrain", "border", "flatten", paths and "entities").
 // `isMonster(type)` says which prefabs roam (they keep their own spacing).
-ScatterRules scatterRules(const nlohmann::json& level, const BiomeMap& biomes, const std::function<bool(const std::string&)>& isMonster);
+ScatterRules scatterRules(const nlohmann::json& level, const dangine::BiomeMap& biomes, const std::function<bool(const std::string&)>& isMonster);
 
 // Chunk `key`'s scatter. Chunks near it scatter first (it keeps its spacing from their items), so `ground`
 // holds the shaped terrain over the chunks within three of it, plus a metre past the far (+x, +z) edges for
 // the slope test; the whole level's heightfield will do. Pure: safe on a worker thread.
-std::vector<ScatterItem> scatterChunk(const ScatterRules& rules, const BiomeMap& biomes, dangine::ChunkKey key, const dangine::Heightfield& ground);
+std::vector<ScatterItem> scatterChunk(const ScatterRules& rules, const dangine::BiomeMap& biomes, dangine::ChunkKey key, const dangine::Heightfield& ground);
 // Every chunk's scatter over the map (the instant path): the same items as scatterChunk per chunk, in
 // chunk order (z, then x).
-std::vector<ScatterItem> scatterLevel(const ScatterRules& rules, const BiomeMap& biomes, const dangine::Heightfield& ground);
+std::vector<ScatterItem> scatterLevel(const ScatterRules& rules, const dangine::BiomeMap& biomes, const dangine::Heightfield& ground);
 
 // True when prefab `type` has a Brain (a monster); spawns and removes a probe.
 bool isMonsterPrefab(GameContext& ctx, const std::string& type);

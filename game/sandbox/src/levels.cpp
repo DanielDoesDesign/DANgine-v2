@@ -54,7 +54,8 @@ void clearLevel(GameContext& ctx) {
     ctx.scene.world.lighting = {};
     ctx.openShop = kNoEntity;
     ctx.errand.target = kNoEntity; // entities are gone; an enter errand notices the level change
-    ctx.biomes = {};
+    ctx.scene.world.biomes = {};
+    ctx.biomeDanger.clear();
     ctx.region = -1;
     ctx.danger = 1;
     ctx.scene.world.areas = {};
@@ -99,7 +100,7 @@ void spawnMapEntities(GameContext& ctx, const json& doc) {
 struct TerrainShade {
     GridMap map;
     GridLighting lighting;
-    BiomeMap biomes;
+    dangine::BiomeMap biomes;
     dangine::TerrainLook look;
 };
 
@@ -162,10 +163,11 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
     }
     const json& t = j.at("terrain");
     const NoiseTerrainSettings ts = terrainNoiseSettings(j);
-    ctx.biomes = parseBiomes(j.value("biomes", json::array()));
+    ctx.scene.world.biomes = dangine::parseBiomes(j.value("biomes", json::array()));
+    ctx.biomeDanger = parseBiomeDanger(j.value("biomes", json::array()));
     const float wallInset = j.value("border", json::object()).value("wall", 0.0f); // walkable distance from the edge stops here
     // Shape: biome relief, border mountains, flat plots, gentle paths, sculpt strokes (terrain_shape.h).
-    ctx.scene.world.terrain = buildTerrainHeights(j, ctx.biomes);
+    ctx.scene.world.terrain = buildTerrainHeights(j, ctx.scene.world.biomes);
     const std::vector<std::vector<glm::vec2>> paths = terrainPaths(j);
     const Heightfield& ground = *ctx.scene.world.terrain;
     const float snowLine = t.value("snowLine", 1e9f); // the ground's collision arrives with its chunks
@@ -200,8 +202,8 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
     applyPlayerStart(ctx, map.spawn);
     ctx.scene.loadStats.mark("entities");
     // Scattered ones: every chunk's share, the same as when chunks stream in one by one.
-    const ScatterRules scatter = scatterRules(j, ctx.biomes, [&](const std::string& type) { return isMonsterPrefab(ctx, type); });
-    spawnScatter(ctx, scatterLevel(scatter, ctx.biomes, ground));
+    const ScatterRules scatter = scatterRules(j, ctx.scene.world.biomes, [&](const std::string& type) { return isMonsterPrefab(ctx, type); });
+    spawnScatter(ctx, scatterLevel(scatter, ctx.scene.world.biomes, ground));
     ctx.scene.loadStats.mark("scatter");
 
     // Large solids (buildings) block the walk grid.
@@ -268,10 +270,10 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
     ctx.scene.world.view.fog.end = j.value("fog", json::object()).value("end", 230.0f);
     ctx.scene.world.view.clearColor = sky.horizon;
     ctx.scene.world.view.viewDistance = ctx.scene.world.view.fog.end + 20.0f;
-    for (const Biome& b : ctx.biomes.biomes) ctx.scene.world.view.viewDistance = std::max(ctx.scene.world.view.viewDistance, b.fogEnd + 20.0f);
-    if (const int start = ctx.biomes.at({map.spawn.x, map.spawn.z}); start >= 0) { // begin in the start region's air
-        ctx.scene.world.view.fog.color = ctx.biomes.biomes[static_cast<std::size_t>(start)].fogColor;
-        ctx.scene.world.view.fog.end = ctx.biomes.biomes[static_cast<std::size_t>(start)].fogEnd;
+    for (const dangine::Biome& b : ctx.scene.world.biomes.biomes) ctx.scene.world.view.viewDistance = std::max(ctx.scene.world.view.viewDistance, b.fogEnd + 20.0f);
+    if (const int start = ctx.scene.world.biomes.at({map.spawn.x, map.spawn.z}); start >= 0) { // begin in the start region's air
+        ctx.scene.world.view.fog.color = ctx.scene.world.biomes.biomes[static_cast<std::size_t>(start)].fogColor;
+        ctx.scene.world.view.fog.end = ctx.scene.world.biomes.biomes[static_cast<std::size_t>(start)].fogEnd;
         ctx.scene.world.view.clearColor = ctx.scene.world.view.fog.color;
         ctx.scene.world.view.sky->horizon = ctx.scene.world.view.fog.color * 1.1f;
     }
@@ -279,7 +281,7 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
     // The terrain itself: chunks, streamed around the player, or all of them now (the instant path).
     ChunkStreamer& chunks = *ctx.chunks;
     chunks.hooks.heights = fieldHeights(std::make_shared<const Heightfield>(ground));
-    chunks.hooks.vertexColor = [shade = std::make_shared<const TerrainShade>(TerrainShade{map, ctx.scene.world.lighting, ctx.biomes, look})](
+    chunks.hooks.vertexColor = [shade = std::make_shared<const TerrainShade>(TerrainShade{map, ctx.scene.world.lighting, ctx.scene.world.biomes, look})](
                                    const glm::vec3& p, const glm::vec3& n) { return terrainColor(*shade, p, n); };
     chunks.hooks.meshOptions = [&ctx, cell = ts.cellSize](dangine::ChunkKey key, float) { // detail by distance (chunk_render.h)
         return chunkMeshOptions(key, ctx.player->camera().position, cell);

@@ -26,7 +26,7 @@ const char* kLevel = R"({
 
 struct Level {
     nlohmann::json json = nlohmann::json::parse(kLevel);
-    BiomeMap biomes = parseBiomes(json["biomes"]);
+    dangine::BiomeMap biomes = dangine::parseBiomes(json["biomes"]);
     ScatterRules rules = scatterRules(json, biomes, [](const std::string& type) { return type == "slime"; });
     dangine::Heightfield ground = [] {
         dangine::NoiseTerrainSettings s;

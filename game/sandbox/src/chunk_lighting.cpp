@@ -20,7 +20,7 @@ float distanceToRect(glm::vec2 p, glm::vec2 lo, glm::vec2 hi) { return glm::leng
 
 } // namespace
 
-glm::vec4 terrainVertexColor(const dangine::TerrainLook& look, const BiomeMap& biomes, const GridLighting& lighting, const GridMap& walk,
+glm::vec4 terrainVertexColor(const dangine::TerrainLook& look, const dangine::BiomeMap& biomes, const GridLighting& lighting, const GridMap& walk,
                              const glm::vec3& p, const glm::vec3& n) {
     glm::vec3 turf = look.grassTint;
     if (!biomes.empty()) { // each region's turf, blended across borders
@@ -36,7 +36,7 @@ glm::vec4 terrainVertexColor(const dangine::TerrainLook& look, const BiomeMap& b
     return glm::vec4(sampleGridLight(walk, lighting, p, n) * tint, 1.0f);
 }
 
-ChunkColorInputs chunkColorInputs(const dangine::TerrainLook& look, const BiomeMap& biomes, const GridLighting& lighting, const GridMap& walk,
+ChunkColorInputs chunkColorInputs(const dangine::TerrainLook& look, const dangine::BiomeMap& biomes, const GridLighting& lighting, const GridMap& walk,
                                   dangine::ChunkKey key, float cellSize) {
     ChunkColorInputs in{look, biomes, {}, {}};
     in.lighting.ambient = lighting.ambient;

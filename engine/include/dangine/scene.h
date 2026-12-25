@@ -6,6 +6,7 @@
 // docs/design/ENGINE_SPLIT.md describes the move of these types out of the sandbox game.
 #include <dangine/areas.h>
 #include <dangine/assets.h>
+#include <dangine/biomes.h>
 #include <dangine/chunk.h>
 #include <dangine/collision.h>
 #include <dangine/grid_map.h>
@@ -132,6 +133,7 @@ struct World {
     std::optional<Heightfield> terrain;       // outdoors only
     TerrainLook terrainLook;                  // outdoors only
     AreaGraph areas;                          // dungeons: areas and portals; empty outdoors
+    BiomeMap biomes;                          // outdoors: regions (empty in dungeons)
     std::map<std::string, SpawnPoint> spawns; // named arrival points ("start", "crypt_door", ...)
     SurfaceTextures surfaces;                 // grid levels
 };

@@ -15,10 +15,6 @@ using nlohmann::json;
 
 namespace {
 
-glm::vec3 vec3Or(const json& j, glm::vec3 fallback) {
-    return j.is_array() && j.size() == 3 ? glm::vec3(j[0].get<float>(), j[1].get<float>(), j[2].get<float>()) : fallback;
-}
-
 const char* roman(int n) {
     static const char* numerals[] = {"0", "I", "II", "III", "IV", "V", "VI", "VII"};
     return numerals[std::clamp(n, 0, 7)];
@@ -31,58 +27,17 @@ constexpr float kSpeedPerLevel = 0.06f;
 
 } // namespace
 
-int BiomeMap::at(glm::vec2 xz) const {
-    int best = -1;
-    float bestDist = 1e30f;
-    for (std::size_t i = 0; i < biomes.size(); ++i) {
-        const float d = glm::length(xz - biomes[i].centre);
-        if (d < bestDist) {
-            bestDist = d;
-            best = static_cast<int>(i);
-        }
-    }
-    return best;
-}
-
-std::vector<float> BiomeMap::weights(glm::vec2 xz) const {
-    // Each biome's weight falls off with how much further its seed is than the nearest one:
-    // inside a region it owns the point; across a border the two share it over `blend` metres.
-    std::vector<float> w(biomes.size(), 0.0f);
-    if (biomes.empty()) return w;
-    float nearest = 1e30f;
-    for (const Biome& b : biomes) nearest = std::min(nearest, glm::length(xz - b.centre));
-    float sum = 0.0f;
-    for (std::size_t i = 0; i < biomes.size(); ++i) {
-        const float extra = glm::length(xz - biomes[i].centre) - nearest;
-        w[i] = std::max(0.0f, 1.0f - extra / blend);
-        w[i] *= w[i];
-        sum += w[i];
-    }
-    for (float& v : w) v /= sum;
-    return w;
-}
-
-BiomeMap parseBiomes(const json& list) {
-    BiomeMap map;
-    for (const json& b : list) {
-        Biome biome;
-        biome.name = b.value("name", "Wilds");
-        biome.danger = b.value("danger", 1);
-        biome.centre = {b.at("centre")[0].get<float>(), b.at("centre")[1].get<float>()};
-        biome.groundTint = vec3Or(b.value("tint", json()), biome.groundTint);
-        biome.heightScale = b.value("heightScale", 1.0f);
-        biome.heightOffset = b.value("heightOffset", 0.0f);
-        biome.fogColor = vec3Or(b.value("fog", json()), biome.fogColor);
-        biome.fogEnd = b.value("fogEnd", biome.fogEnd);
-        map.biomes.push_back(std::move(biome));
-    }
-    return map;
+std::vector<int> parseBiomeDanger(const json& list) {
+    std::vector<int> danger;
+    for (const json& b : list) danger.push_back(b.value("danger", 1));
+    return danger;
 }
 
 int dangerAt(const GameContext& ctx, const glm::vec3& position) {
-    if (ctx.biomes.empty()) return ctx.danger;
-    const int i = ctx.biomes.at({position.x, position.z});
-    return i < 0 ? ctx.danger : ctx.biomes.biomes[static_cast<std::size_t>(i)].danger;
+    const dangine::BiomeMap& biomes = ctx.scene.world.biomes;
+    if (biomes.empty()) return ctx.danger;
+    const int i = biomes.at({position.x, position.z});
+    return i < 0 || i >= static_cast<int>(ctx.biomeDanger.size()) ? ctx.danger : ctx.biomeDanger[static_cast<std::size_t>(i)];
 }
 
 void levelMonsters(GameContext& ctx) {
@@ -107,33 +62,33 @@ void levelMonsters(GameContext& ctx) {
 }
 
 void regionSystem(GameContext& ctx, float dt) {
-    if (ctx.biomes.empty() || !ctx.player) return;
+    if (ctx.scene.world.biomes.empty() || !ctx.player) return;
     const glm::vec3 pos = ctx.player->body().position;
-    const int region = ctx.biomes.at({pos.x, pos.z});
+    const int region = ctx.scene.world.biomes.at({pos.x, pos.z});
     // Hysteresis: a new region counts once you are ~2.5 m past the border, so walking along it
     // doesn't flicker the banner.
     bool changed = region != ctx.region && region >= 0;
-    if (changed && ctx.region >= 0 && ctx.region < static_cast<int>(ctx.biomes.biomes.size())) {
+    if (changed && ctx.region >= 0 && ctx.region < static_cast<int>(ctx.scene.world.biomes.biomes.size())) {
         const glm::vec2 xz(pos.x, pos.z);
-        const float dOld = glm::length(xz - ctx.biomes.biomes[static_cast<std::size_t>(ctx.region)].centre);
-        const float dNew = glm::length(xz - ctx.biomes.biomes[static_cast<std::size_t>(region)].centre);
+        const float dOld = glm::length(xz - ctx.scene.world.biomes.biomes[static_cast<std::size_t>(ctx.region)].centre);
+        const float dNew = glm::length(xz - ctx.scene.world.biomes.biomes[static_cast<std::size_t>(region)].centre);
         changed = dOld - dNew > 5.0f;
     }
     if (changed) {
-        const Biome& b = ctx.biomes.biomes[static_cast<std::size_t>(region)];
+        const dangine::Biome& b = ctx.scene.world.biomes.biomes[static_cast<std::size_t>(region)];
         const bool first = ctx.region < 0;
         ctx.region = region;
-        ctx.hud->banner(b.name, std::format("Danger {}", roman(b.danger)));
+        ctx.hud->banner(b.name, std::format("Danger {}", roman(ctx.biomeDanger[static_cast<std::size_t>(region)])));
         ctx.hud->setTitle(b.name);
         if (!first) ctx.hud->message(std::format("You enter {}.", b.name));
     }
     // Fog and horizon drift toward the blend of the regions around the player.
-    const std::vector<float> w = ctx.biomes.weights({pos.x, pos.z});
+    const std::vector<float> w = ctx.scene.world.biomes.weights({pos.x, pos.z});
     glm::vec3 fog(0.0f);
     float end = 0.0f;
     for (std::size_t i = 0; i < w.size(); ++i) {
-        fog += w[i] * ctx.biomes.biomes[i].fogColor;
-        end += w[i] * ctx.biomes.biomes[i].fogEnd;
+        fog += w[i] * ctx.scene.world.biomes.biomes[i].fogColor;
+        end += w[i] * ctx.scene.world.biomes.biomes[i].fogEnd;
     }
     const float k = 1.0f - std::exp(-dt * 1.5f); // a couple of seconds to settle
     ctx.scene.world.view.fog.color = glm::mix(ctx.scene.world.view.fog.color, fog, k);

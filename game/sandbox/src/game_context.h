@@ -58,7 +58,7 @@ struct GameContext {
     ChunkStreamer* chunks = nullptr; // the overworld's terrain chunks (chunk_stream.h), owned by the game
     int galleryLeftOut = 0; // prefabs the gallery leaves out on purpose (its skip lists), for sb_exhibits_missing
     dangine::Entity openShop = dangine::kNoEntity; // the merchant being talked to
-    BiomeMap biomes; // outdoors: regions and their danger
+    std::vector<int> biomeDanger; // outdoors: each of scene.world.biomes' danger (biomes.h)
     int danger = 1;  // underground: the level's monster level
     int region = -1; // biome the player is in (-1 = none yet)
     const QuestBook* questBook = nullptr;  // loaded once at start

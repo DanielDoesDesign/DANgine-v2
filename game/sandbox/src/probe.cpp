@@ -90,8 +90,8 @@ json probeRay(GameContext& ctx, const glm::vec3& origin, const glm::vec3& dir, f
         if (ctx.scene.world.terrain) {
             if (p.y <= ctx.scene.world.terrain->heightAt(p.x, p.z)) {
                 hit = {{"hit", "terrain"}};
-                const int b = ctx.biomes.at({p.x, p.z});
-                if (b >= 0) hit["biome"] = ctx.biomes.biomes[static_cast<std::size_t>(b)].name;
+                const int b = ctx.scene.world.biomes.at({p.x, p.z});
+                if (b >= 0) hit["biome"] = ctx.scene.world.biomes.biomes[static_cast<std::size_t>(b)].name;
             }
         } else {
             const glm::ivec2 tile = dangine::gridTileAt(map, p);

@@ -38,7 +38,7 @@ json synthetic() {
 }
 
 // The shaping as loadOutdoors did it before chunks: on the whole field, in place.
-dangine::Heightfield legacyShape(const json& j, const BiomeMap& biomes) {
+dangine::Heightfield legacyShape(const json& j, const dangine::BiomeMap& biomes) {
     dangine::Heightfield hf = dangine::makeNoiseHeightfield(terrainNoiseSettings(j));
     const json border = j.value("border", json::object());
     const float borderWidth = border.value("width", 0.0f), borderHeight = border.value("height", 0.0f);
@@ -75,7 +75,7 @@ dangine::Heightfield legacyShape(const json& j, const BiomeMap& biomes) {
 
 // Every chunk touching the field, against the whole field over its window (the shared edges
 // included). Returns the largest difference.
-float worstChunkError(const json& j, const BiomeMap& biomes) {
+float worstChunkError(const json& j, const dangine::BiomeMap& biomes) {
     const dangine::Heightfield whole = buildTerrainHeights(j, biomes);
     const int chunks = (whole.cols - 2) / dangine::kChunkCells + 1;
     float worst = 0.0f;
@@ -108,29 +108,29 @@ float worstDifference(const dangine::Heightfield& a, const dangine::Heightfield&
 TEST_CASE("terrain shape: overworld chunks equal the whole field") {
     const json j = overworld();
     REQUIRE(j.is_object());
-    const BiomeMap biomes = parseBiomes(j.value("biomes", json::array()));
+    const dangine::BiomeMap biomes = dangine::parseBiomes(j.value("biomes", json::array()));
     CHECK(worstChunkError(j, biomes) <= 1e-5f);
 }
 
 TEST_CASE("terrain shape: chunks with flatten, paths and sculpt equal the whole field") {
     const json j = synthetic();
-    const BiomeMap biomes = parseBiomes(j["biomes"]);
+    const dangine::BiomeMap biomes = dangine::parseBiomes(j["biomes"]);
     CHECK(worstChunkError(j, biomes) <= 1e-5f);
     json bare = j; // no biomes either
     bare.erase("biomes");
-    CHECK(worstChunkError(bare, BiomeMap{}) <= 1e-5f);
+    CHECK(worstChunkError(bare, dangine::BiomeMap{}) <= 1e-5f);
 }
 
 TEST_CASE("terrain shape: the whole field matches the old in-place shaping") {
     for (const json& j : {overworld(), synthetic()}) {
-        const BiomeMap biomes = parseBiomes(j.value("biomes", json::array()));
+        const dangine::BiomeMap biomes = dangine::parseBiomes(j.value("biomes", json::array()));
         CHECK(worstDifference(buildTerrainHeights(j, biomes), legacyShape(j, biomes)) <= 1e-4f);
     }
 }
 
 TEST_CASE("terrain shape: a live sculpt stroke matches the reloaded level") {
     json j = synthetic();
-    const BiomeMap biomes = parseBiomes(j["biomes"]);
+    const dangine::BiomeMap biomes = dangine::parseBiomes(j["biomes"]);
     dangine::Heightfield live = buildTerrainHeights(j, biomes);
     applySculpt(live, {20.0f, 40.0f}, 7.0f, 2.5f);
     j["sculpt"].push_back({{"pos", {20.0f, 40.0f}}, {"radius", 7.0f}, {"height", 2.5f}});

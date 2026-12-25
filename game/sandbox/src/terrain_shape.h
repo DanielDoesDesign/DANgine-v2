@@ -15,7 +15,7 @@
 
 #include <vector>
 
-struct BiomeMap;
+#include <dangine/biomes.h>
 
 // The level's "terrain" noise settings; cols and rows span its "size" cells.
 dangine::NoiseTerrainSettings terrainNoiseSettings(const nlohmann::json& level);
@@ -24,12 +24,12 @@ dangine::NoiseTerrainSettings terrainNoiseSettings(const nlohmann::json& level);
 std::vector<std::vector<glm::vec2>> terrainPaths(const nlohmann::json& level);
 
 // The whole shaped field, origin at world (0, 0): the instant (non-streamed) load.
-dangine::Heightfield buildTerrainHeights(const nlohmann::json& level, const BiomeMap& biomes);
+dangine::Heightfield buildTerrainHeights(const nlohmann::json& level, const dangine::BiomeMap& biomes);
 
 // One chunk of it: (dangine::kChunkCells + 1)^2 heights with origin at the chunk's corner, equal to
 // buildTerrainHeights over that window, so neighbours share their edges. Past the level's "size"
 // the noise carries on under the border mountains.
-dangine::Heightfield buildChunkHeights(const nlohmann::json& level, const BiomeMap& biomes, dangine::ChunkKey key);
+dangine::Heightfield buildChunkHeights(const nlohmann::json& level, const dangine::BiomeMap& biomes, dangine::ChunkKey key);
 
 // One "sculpt" stroke: a smooth bump (or hollow) of `height` metres over `radius`. Strokes add, so
 // their order does not matter; the editor applies them to the live field (sculptTerrain) and a
