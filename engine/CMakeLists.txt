@@ -50,6 +50,7 @@ add_library(dangine STATIC
     src/scene/assets.cpp
     src/scene/conversation.cpp
     src/scene/quests.cpp
+    src/scene/errands.cpp
     src/scene/cutscene.cpp
     src/scene/dialogue.cpp
     src/scene/probe.cpp

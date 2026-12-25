@@ -8,6 +8,7 @@
 #include <dangine/assets.h>
 #include <dangine/biomes.h>
 #include <dangine/chunk.h>
+#include <dangine/errands.h>
 #include <dangine/collision.h>
 #include <dangine/grid_map.h>
 #include <dangine/heightfield.h>
@@ -206,6 +207,8 @@ struct Scene {
     const QuestBook* quests = nullptr;               // quests.h, loaded once by the game
     const ConversationBook* conversations = nullptr; // conversation.h, loaded once by the game
     StoryHooks story;                                // the game's part in quests and conversations
+    Errand errand;                                   // the bot's current job (errands.h)
+    std::map<std::string, ErrandKind> errandKinds;   // built in: visit, enter; the game adds its own
     ChunkStreamer* chunks = nullptr; // the overworld's terrain chunks (chunk_stream.h); outdoor levels need one
     Renderer* renderer = nullptr;
     Entity playerEntity = kNoEntity;

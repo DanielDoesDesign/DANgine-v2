@@ -18,7 +18,7 @@ order each update:
 | dungeons | `dungeons.h`, `dungeon_gates.h` | generated levels with a boss whose death sets a world flag; gates set danger/size before entering |
 | quests | `quests.h`, `assets/quests.json` | world flags (`GameContext::flags`); NPCs offer, nag, complete; `Sealed` portals open on a flag |
 | town | `town.h` | items by name (`giveItem`), `Interactable` (well, merchant `Shop`), potions |
-| errands | `errands.h` | a bot (`errand hunt|visit|enter`) that plays with real rules; proves the 1-to-5 chain |
+| errands | `game_errands.h` (engine: `dangine/errands.h`) | a bot (`errand hunt|visit|enter`) that plays with real rules; proves the 1-to-5 chain |
 | UI | `hud.h`, `menu.h`, `settings.h`, `bindings.h` | HUD and journal, title/pause/settings menus, key bindings as `bind_*` cvars |
 
 ## Progression in one paragraph

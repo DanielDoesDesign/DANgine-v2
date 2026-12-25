@@ -33,15 +33,6 @@ inline constexpr const char* kLoadPhases[] = {"read", "parse", "clear", "generat
 namespace dangine { struct QuestBook; }
 namespace dangine { struct ConversationBook; }
 
-// The bot's current job (errands.h): hunt, visit or enter.
-struct Errand {
-    bool active = false;
-    std::string kind, what;
-    dangine::Entity target = dangine::kNoEntity;
-    std::string level; // where it started
-    float time = 0.0f, repath = 0.0f;
-    std::string result; // when finished: "done", "sealed", "completed crypt", ...
-};
 
 // The sandbox's state: the engine's Scene (registry, active World, flags, travel, editor marks) plus
 // what only this game has.
@@ -58,7 +49,6 @@ struct GameContext {
     std::vector<int> biomeDanger; // outdoors: each of scene.world.biomes' danger (biomes.h)
     int danger = 1;  // underground: the level's monster level
     int region = -1; // biome the player is in (-1 = none yet)
-    Errand errand;
     // Debug cheats (debug menu, console: god, infammo, freeze): live views of their cvars.
     struct Cheats {
         const dangine::CVar* godVar = nullptr;

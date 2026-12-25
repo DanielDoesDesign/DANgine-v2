@@ -3,6 +3,7 @@
 #include "biomes.h"
 #include "dungeons.h"
 #include "gallery.h"
+#include "game_errands.h"
 #include <dangine/conversation.h>
 #include "hud.h"
 #include "progression.h"
@@ -75,6 +76,7 @@ GameContext::GameContext() {
         if (w[0] == "shop" && scene.registry.has<Shop>(self)) openShop = self;
     };
     registerLevelRules();
+    registerHuntErrand(*this);
 }
 
 // Loading a level: the player's Health, Inventory, Armory and Experience carry across; a level's
@@ -98,7 +100,7 @@ void GameContext::registerLevelRules() {
         if (const Health* h = reg.get<Health>(scene.playerEntity)) carried->health = *h;
         if (const Inventory* i = reg.get<Inventory>(scene.playerEntity)) carried->inventory = *i;
         openShop = dangine::kNoEntity;
-        errand.target = dangine::kNoEntity; // entities are gone; an enter errand notices the level change
+        scene.errand.target = dangine::kNoEntity; // entities are gone; an enter errand notices the level change
         biomeDanger.clear();
         region = -1;
         danger = 1;

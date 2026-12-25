@@ -34,7 +34,7 @@ A scenario is JSON of steps, run live by `run_script` and by ctest (`tests/CMake
 ```
 
 Steps: `exec` (console), `tool`, `step` (N fixed updates), `until`, `expect`, `record`. Examples live in
-`tests/scenarios/*.json`; `playthrough.json` plays level 1 to 5 with the errand bot (`errands.h`).
+`tests/scenarios/*.json`; `playthrough.json` plays level 1 to 5 with the errand bot (`dangine/errands.h`).
 
 ## Habits
 

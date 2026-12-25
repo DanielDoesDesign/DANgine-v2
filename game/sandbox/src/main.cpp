@@ -12,7 +12,8 @@
 #include <dangine/area_entities.h>
 #include "hud.h"
 #include <dangine/dialogue.h>
-#include "errands.h"
+#include "game_errands.h"
+#include <dangine/errands.h>
 #include "game_bindings.h"
 
 #include <dangine/core_systems.h>
@@ -154,7 +155,7 @@ public:
         watch("sb_statics_drawn", [this] { return static_cast<double>(staticsDrawn_); }, "level meshes drawn last frame");
         watch("sb_statics_culled", [this] { return static_cast<double>(staticsCulled_); }, "level meshes skipped last frame: outside the view (r_cull)");
         watch("sb_shop", [this] { return ctx_.openShop ? 1.0 : 0.0; }, "1 while talking to a merchant");
-        watch("sb_errand", [this] { return ctx_.errand.active ? 1.0 : 0.0; }, "1 while the bot runs an errand");
+        watch("sb_errand", [this] { return ctx_.scene.errand.active ? 1.0 : 0.0; }, "1 while the bot runs an errand");
         watch("sb_quests", [this] { return static_cast<double>(dangine::questsDone(ctx_.scene, quests_)); }, "quests completed");
         watch("sb_bosses", [this] {
             int n = 0;
@@ -445,7 +446,7 @@ public:
         dangine::sleepSystem(ctx_.scene, 60.0f);
         brainSystem(ctx_, dt);
         dangine::bodySystem(ctx_.scene, dt);
-        errandSystem(ctx_, dt);
+        dangine::errandSystem(ctx_.scene, dt);
         armorySystem(ctx_, dt);
         projectileSystem(ctx_, dt);
         combatSystem(ctx_, dt);
@@ -825,17 +826,17 @@ private:
         c.addCommand("errand", "errand hunt <boss|nearest|kind> | visit <npc> | enter <level> | stop: let the bot do it",
                      [this](const Console::Args& a, std::string& out) {
                          if (a.size() == 2 && a[1] == "stop") {
-                             stopErrand(ctx_, "stopped");
+                             dangine::stopErrand(ctx_.scene, "stopped");
                              out += "stopped\n";
                              return;
                          }
                          if (a.size() < 3) {
-                             out += std::format("{} {} {}: {}\n", ctx_.errand.active ? "active" : "idle", ctx_.errand.kind,
-                                                ctx_.errand.what, ctx_.errand.result);
+                             out += std::format("{} {} {}: {}\n", ctx_.scene.errand.active ? "active" : "idle", ctx_.scene.errand.kind,
+                                                ctx_.scene.errand.what, ctx_.scene.errand.result);
                              return;
                          }
                          std::string error;
-                         out += startErrand(ctx_, a[1], a[2], error) ? "started\n" : error + "\n";
+                         out += dangine::startErrand(ctx_.scene, a[1], a[2], error) ? "started\n" : error + "\n";
                      });
         c.addCommand("area_stream", "area_stream load|unload [area]: run the area streaming hooks (area_entities.h) on an area, the player's by default",
                      [this](const Console::Args& a, std::string& out) {

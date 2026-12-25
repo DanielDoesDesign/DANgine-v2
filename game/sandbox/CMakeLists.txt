@@ -15,7 +15,7 @@ add_library(sandbox_game STATIC
     src/entity_props.cpp
     src/game_context.cpp
     src/game_data.cpp
-    src/errands.cpp
+    src/game_errands.cpp
     src/gallery.cpp
     src/game_bindings.cpp
     src/editor.cpp
