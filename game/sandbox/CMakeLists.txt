@@ -5,6 +5,7 @@ find_package(nlohmann_json CONFIG REQUIRED)
 find_package(blend2d CONFIG REQUIRED) # the editor's ortho views: vector drawing
 
 add_library(sandbox_game STATIC
+    src/area_stream.cpp
     src/assets.cpp
     src/rigs.cpp
     src/biomes.cpp

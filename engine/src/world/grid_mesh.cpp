@@ -138,7 +138,8 @@ glm::vec3 faceNormal(const glm::vec3& a, const glm::vec3& b, const glm::vec3& c)
     return len > 1e-9f ? n / len : glm::vec3(0, 1, 0);
 }
 
-// Every tile's column (gridColumn), cached over all storeys' plans.
+// Every tile's column (gridColumn), cached over all storeys' plans (or the part of them inside
+// `clip`, grown by one tile for the neighbours).
 struct SpanGrid {
     glm::ivec2 lo, size;
     std::vector<std::vector<GridSpan>> spans;
@@ -147,9 +148,11 @@ struct SpanGrid {
         return empty;
     }
 
-    explicit SpanGrid(const GridMap& map) {
+    SpanGrid(const GridMap& map, const GridTileRect& clip) {
         glm::ivec2 hi;
         map.tileBounds(lo, hi);
+        lo = glm::max(lo, glm::ivec2(clip.c0, clip.r0) - 1);
+        hi = glm::min(hi, glm::ivec2(clip.c1, clip.r1) + 1);
         size = glm::max(hi - lo, glm::ivec2(0));
         spans.resize(static_cast<std::size_t>(size.x * size.y));
         for (int r = 0; r < size.y; ++r) {
@@ -288,7 +291,7 @@ void bakeGridLighting(MeshData& mesh, const GridMap& map, const GridLighting& li
 GridMapMeshes buildGridMapMeshes(const GridMap& map, const GridLighting& lighting, const GridTileRect& region) {
     GridMapMeshes out;
     const FaceBuilder face{map, lighting, lighting.lights.empty() ? 1 : std::max(1, lighting.subdivisions)};
-    const SpanGrid grid(map);
+    const SpanGrid grid(map, region);
     const float s = map.tileSize;
 
     for (int r = grid.lo.y; r < grid.lo.y + grid.size.y; ++r) {
@@ -297,6 +300,18 @@ GridMapMeshes buildGridMapMeshes(const GridMap& map, const GridLighting& lightin
             const glm::vec3 origin(static_cast<float>(c) * s, 0.0f, static_cast<float>(r) * s);
             const auto at = [&](glm::vec2 local, float y) { return origin + glm::vec3(local.x * s, y, local.y * s); };
             for (const GridSpan& span : grid.at(c, r)) {
+                // The storeys of the span to emit: runs of consecutive kept storeys (a shaft holds
+                // several), each cut off where the next storey's floor starts above the hole.
+                struct Band {
+                    int lo, hi; // storeys
+                };
+                std::vector<Band> bands;
+                for (int st = span.storey; st <= span.topStorey; ++st) {
+                    if (region.keep && !region.keep({c, r}, st)) continue;
+                    if (!bands.empty() && bands.back().hi == st - 1) bands.back().hi = st;
+                    else bands.push_back({st, st});
+                }
+                if (bands.empty()) continue;
                 const GridTile& tile = span.shape;
                 const std::vector<glm::vec2> outline = gridTileOutline(tile); // clockwise from above
 
@@ -324,9 +339,8 @@ GridMapMeshes buildGridMapMeshes(const GridMap& map, const GridLighting& lightin
                         }
                     }
                 };
-                surface(out.floor, tile.floor, true);
-                surface(out.ceiling, tile.ceiling, false);
-
+                if (bands.front().lo == span.storey) surface(out.floor, tile.floor, true);
+                if (bands.back().hi == span.topStorey) surface(out.ceiling, tile.ceiling, false);
                 // A vertical face from local point la (left, seen from inside) to lb, facing n.
                 const auto wall = [&](glm::vec2 la, glm::vec2 lb, const std::vector<WallPiece>& pieces) {
                     const glm::vec2 d = lb - la;
@@ -348,6 +362,21 @@ GridMapMeshes buildGridMapMeshes(const GridMap& map, const GridLighting& lightin
                 const auto lines = [&](glm::vec2 la, glm::vec2 lb) {
                     return std::pair<Line, Line>{{gridCornerLerp(tile.floor, la), gridCornerLerp(tile.floor, lb)},
                                                  {gridCornerLerp(tile.ceiling, la), gridCornerLerp(tile.ceiling, lb)}};
+                };
+                // Wall pieces between la and lb, per band: the band's limits (the floors of the
+                // storeys above the hole) cut the rest away as if open.
+                const auto bandWalls = [&](glm::vec2 la, glm::vec2 lb, Line fl, Line ce, const std::vector<std::pair<Line, Line>>& open) {
+                    constexpr float kFar = 1e6f;
+                    const auto floorOf = [&](int st) {
+                        const GridTile t = map.tile(c, r, st);
+                        return Line{gridCornerLerp(t.floor, la), gridCornerLerp(t.floor, lb)};
+                    };
+                    for (const Band& b : bands) {
+                        std::vector<std::pair<Line, Line>> cut = open;
+                        if (b.lo > span.storey) cut.push_back({{-kFar, -kFar}, floorOf(b.lo)});
+                        if (b.hi < span.topStorey) cut.push_back({floorOf(b.hi + 1), {kFar, kFar}});
+                        wall(la, lb, wallPieces(fl, ce, cut));
+                    }
                 };
                 for (int e : {0, 2, 3, 1}) { // N, S, W, E (the order of the flat builder)
                     const glm::vec2 ca = kCorner[e], cb = kCorner[(e + 1) % 4];
@@ -371,7 +400,7 @@ GridMapMeshes buildGridMapMeshes(const GridMap& map, const GridLighting& lightin
                                             {gridCornerLerp(o.shape.ceiling, na), gridCornerLerp(o.shape.ceiling, nbp)}});
                         }
                         const auto [fl, ce] = lines(la, lb);
-                        wall(la, lb, wallPieces(fl, ce, open));
+                        bandWalls(la, lb, fl, ce, open);
                     }
                 }
                 // The chamfer: the outline's diagonal side, split where it crosses the NW-SE
@@ -385,7 +414,7 @@ GridMapMeshes buildGridMapMeshes(const GridMap& map, const GridLighting& lightin
                     pts.push_back(lb);
                     for (std::size_t k = 0; k + 1 < pts.size(); ++k) {
                         const auto [fl, ce] = lines(pts[k], pts[k + 1]);
-                        wall(pts[k], pts[k + 1], wallPieces(fl, ce, {}));
+                        bandWalls(pts[k], pts[k + 1], fl, ce, {});
                     }
                 }
             }

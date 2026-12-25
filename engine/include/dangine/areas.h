@@ -4,7 +4,7 @@
 // graph drives portal-culled drawing: from the camera's area, each portal narrows the screen
 // rectangle through which the area behind it can be seen.
 //
-// How a grid splits (storey 0):
+// How a grid splits (each storey on its own, see Storeys below):
 //   - room tiles: tiles in some fully open 2x2 block. Rooms are connected groups of them, so
 //     rooms are separated wherever only a one tile wide gap joins them (a doorway, a corridor);
 //   - corridors: the other (one tile wide) tiles, cut into straight runs. A turn joins the longer
@@ -16,8 +16,18 @@
 // Two tiles are joined when both are open, their shared edge is not closed by a chamfer and their
 // floor-to-ceiling spans overlap there. Portals are the shared edges between two areas, merged
 // along straight contiguous runs.
-// Limitation: only storey 0 is split. Tiles of upper storeys belong to no area (areaAt gives -1
-// above storey 0's spaces, and visibility then falls back to everything).
+//
+// Storeys (grid_map.h): joins count only within a storey. Storey 0 comes first, so its areas and portals keep their ids whatever lies above; then
+// storeys 1, 2, ... Spaces of different storeys that meet get portals too:
+//   - sideways (a ramp or stairs running into a room of another storey, a ledge open to a tall
+//     room below): the shared tile edge, as within a storey;
+//   - vertically (a hole or a shaft: a tile whose ceiling reaches the floor of the open tile above,
+//     see gridColumn): a horizontal polygon over the tile at the upper tile's floor, the lower
+//     area first. A hole of several plain tiles at one height between the same two areas is one
+//     rectangle.
+// gridColumn merges a shaft into one span (one set of faces in buildGridMapMeshes), but here each
+// storey's tile stays in its own area: the span's faces above the hole portal's height are the
+// upper area's.
 #include <dangine/grid_map.h>
 
 #include <glm/mat4x4.hpp>
@@ -36,18 +46,27 @@ struct AreaBounds {
 // One area: a connected set of open tiles.
 struct Area {
     int id = 0;                     // its index in AreaGraph::areas
-    std::vector<glm::ivec2> tiles;  // world tiles (storey 0), in scan order
+    std::vector<glm::ivec2> tiles;  // world tiles (in `storey`), in scan order
     AreaBounds bounds;              // the tiles, from the lowest floor to the highest ceiling
     std::vector<int> portals;       // indices into AreaGraph::portals
+    int storey = 0;                 // the storey its tiles are open in
 };
 
 // An opening joining two areas.
 struct AreaPortal {
-    int areas[2] = {-1, -1};        // areas[0] is on the -x (or -z) side of a grid portal
-    std::vector<glm::vec3> polygon; // convex, world space: the opening from floor to ceiling
+    int areas[2] = {-1, -1};        // areas[0] is on the -x (or -z) side, or below a horizontal portal
+    std::vector<glm::vec3> polygon; // convex, world space: the opening from floor to ceiling (or a hole)
     // Into the other area's space: identity for openings in one map. Linked portals between
     // worlds carry a real transform (not used by visibleAreas yet).
     glm::mat4 transform{1.0f};
+};
+
+// Which area each tile of one storey belongs to.
+struct AreaLayer {
+    glm::ivec2 origin{0};        // world tile of tileArea[0] (the storey's plan rectangle)
+    glm::ivec2 size{0};          // columns, rows of the lookup
+    std::vector<int> tileArea;   // area per tile, row major; -1 where solid
+    std::vector<float> tileFloor; // per tile: its lowest floor corner (where open)
 };
 
 // The areas of a map, their portals and which area each tile belongs to.
@@ -57,7 +76,8 @@ struct AreaGraph {
     float tileSize = 2.0f;
     glm::ivec2 origin{0};       // world tile of tileArea[0]
     glm::ivec2 size{0};         // columns, rows of the lookup
-    std::vector<int> tileArea;  // area per tile, row major; -1 where solid
+    std::vector<int> tileArea;  // area per tile, row major; -1 where solid (storey 0)
+    std::vector<AreaLayer> layers; // per storey (layers[0] repeats storey 0's lookup above)
 };
 
 // Inputs to buildAreas.
@@ -66,13 +86,16 @@ struct AreaSettings {
     int doorwayTiles = 2; // corridor pieces up to this size that touch a room join it
 };
 
-// Splits storey 0's open tiles into areas and finds the portals between them.
+// Splits every storey's open tiles into areas and finds the portals between them.
 AreaGraph buildAreas(const GridMap& map, const AreaSettings& settings = {});
 
-// Area of a world tile, -1 where it is solid or outside the map.
+// Area of a world tile in storey 0, -1 where it is solid or outside the map.
 int areaAtTile(const AreaGraph& graph, glm::ivec2 tile);
-// Area holding a world point: its tile's area, if the point is within that area's bounds
-// vertically (inclusive). -1 otherwise.
+// Area of a world tile in a storey, -1 where it is solid there or outside that storey's plan.
+int areaAtCell(const AreaGraph& graph, glm::ivec2 tile, int storey);
+// Area holding a world point: of the areas its tile belongs to (one per storey open there), those
+// whose bounds hold the point vertically (inclusive); of these the one whose floor at the tile is
+// highest at most 0.05 above the point, else the first. -1 if none.
 int areaAt(const AreaGraph& graph, const glm::vec3& position);
 
 // A rectangle on screen in normalized device coordinates ([-1, 1] on both axes).

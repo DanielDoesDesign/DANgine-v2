@@ -5,6 +5,7 @@
 #include "chunk_entities.h"
 #include "game_context.h"
 #include "chunk_stream.h"
+#include "area_stream.h"
 #include "hud.h"
 #include "dialogue.h"
 #include "errands.h"
@@ -91,6 +92,8 @@ public:
             return true; // test pattern makes the problem visible
         }
         edLevel_ = cvars().add("ed_level", "test_room", "dangine-editor: the level it opens");
+        registerAreaStream([this] { return launcher_ || editor_.active(); }); // the editor sees every area
+        registerAreaCommands(ctx_);
         levelOk_ = enter(launcher_ ? edLevel_->value : "overworld", "start");
         if (!levelOk_ && launcher_) levelOk_ = enter("test_room", "start");
         player_.registerWatches();
@@ -300,6 +303,7 @@ public:
     // The debug overlay (F1 in the studio): how the last level load spent its time.
     void onDebugOverlay() override {
         chunkOverlay(chunks_);
+        areaStreamOverlay(ctx_); // dungeon areas: total, loaded, loading, visible
         const LoadStats& ls = ctx_.loadStats;
         if (ls.level.empty() || !ImGui::CollapsingHeader("Level load", ImGuiTreeNodeFlags_DefaultOpen)) return;
         ImGui::Text("%s: %.1f ms   (disk %.1f ms, %d files)", ls.level.c_str(), ls.totalMs, ls.assetMs, ls.assetLoads);
@@ -338,6 +342,7 @@ public:
         if (!levelOk_) return;
         // Overworld chunks around the camera being drawn (before anything moves on their ground).
         chunks_.update((cutsceneActive() && !editor_.active() ? cutsceneCamera() : player_.camera()).position, dt, chunkLoadDistance());
+        areaStreamUpdate(ctx_); // dungeon areas load and unload around the player
         dangine::Input& in = dangine::input();
         if (launcher_ && !launched_) { // +ed_level arrives after onInit: open that level now
             launched_ = true;

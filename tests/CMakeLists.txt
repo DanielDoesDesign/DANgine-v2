@@ -25,6 +25,7 @@ add_executable(dangine_tests
     test_sequence.cpp
     test_bbmodel.cpp
     test_areas.cpp
+    test_area_lighting.cpp
     test_jobs.cpp
     test_heightfield_chunks.cpp
     test_collision_tiles.cpp
@@ -32,7 +33,7 @@ add_executable(dangine_tests
 )
 # Game-side pure logic (the sandbox library) is tested too when the sandbox is built.
 if(TARGET sandbox_game) # game-side pure logic: the editor's modules
-    target_sources(dangine_tests PRIVATE test_entity_props.cpp test_cad_geometry.cpp test_level_files.cpp test_gizmo3d.cpp test_conversation.cpp test_sleep.cpp test_doors.cpp test_chunk_stream.cpp test_chunk_render.cpp test_chunk_scatter.cpp test_chunk_lighting.cpp test_chunk_entities.cpp)
+    target_sources(dangine_tests PRIVATE test_entity_props.cpp test_cad_geometry.cpp test_level_files.cpp test_gizmo3d.cpp test_conversation.cpp test_sleep.cpp test_doors.cpp test_chunk_stream.cpp test_chunk_render.cpp test_chunk_scatter.cpp test_chunk_lighting.cpp test_chunk_entities.cpp test_area_stream.cpp)
     target_sources(dangine_tests PRIVATE test_terrain_shape.cpp) # overworld height shaping per chunk
     target_include_directories(dangine_tests PRIVATE ${PROJECT_SOURCE_DIR}/game/sandbox/src)
     target_link_libraries(dangine_tests PRIVATE sandbox_game)

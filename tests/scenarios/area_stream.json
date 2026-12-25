@@ -1,0 +1,32 @@
+{
+  "name": "dungeon areas stream: crypt_depths starts with the areas near the start; walking to the far end loads the far areas and unloads the start ones, walking back loads them again",
+  "steps": [
+    {"note": "scripts load every area at once unless they turn streaming on"},
+    {"exec": "ar_stream 1"},
+    {"exec": "ar_hops 2"},
+    {"exec": "level crypt_depths"},
+    {"exec": "sb_god 1"},
+    {"exec": "sb_freeze_ai 1"},
+    {"step": 2},
+    {"expect": "ar_total", "ge": 10},
+    {"expect": "ar_loaded", "ge": 2},
+    {"expect": "ar_loaded", "le": 8},
+    {"expect": "ar_start_loaded", "eq": 1},
+    {"expect": "ar_area_loaded", "eq": 1},
+    {"note": "the south-east room, six portal hops from the start"},
+    {"tool": "player_goto", "args": {"tile": [29, 18], "run": true}},
+    {"until": {"watch": "pl_goal_active", "eq": 0}, "max": 2400},
+    {"until": {"watch": "ar_pending", "eq": 0}, "max": 600},
+    {"expect": "pl_goal_arrived", "eq": 1},
+    {"expect": "ar_area_loaded", "eq": 1},
+    {"expect": "ar_start_loaded", "eq": 0},
+    {"expect": "ar_loaded", "le": 12},
+    {"note": "and back: the start areas load again"},
+    {"tool": "player_goto", "args": {"tile": [6, 11], "run": true}},
+    {"until": {"watch": "pl_goal_active", "eq": 0}, "max": 2400},
+    {"until": {"watch": "ar_pending", "eq": 0}, "max": 600},
+    {"expect": "pl_goal_arrived", "eq": 1},
+    {"expect": "ar_start_loaded", "eq": 1},
+    {"expect": "ar_area_loaded", "eq": 1}
+  ]
+}

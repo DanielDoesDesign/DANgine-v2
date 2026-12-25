@@ -7,7 +7,9 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <map>
 #include <numeric>
+#include <string>
 
 namespace dangine {
 
@@ -17,16 +19,17 @@ namespace {
 constexpr glm::ivec2 kDir[4] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
 constexpr std::uint8_t kN = 1, kE = 2, kS = 4, kW = 8;
 
-// The opening between a tile and its neighbour across `edge`, in world heights.
+// The opening between tile `a` of storey `sa` and its neighbour across `edge` in storey `sb`, in
+// world heights.
 struct Opening {
     bool open = false;
     float bottom = 0.0f, top = 0.0f; // bounds over the edge's length
 };
 
-Opening edgeOpening(const GridMap& map, glm::ivec2 a, int edge) {
+Opening edgeOpening(const GridMap& map, glm::ivec2 a, int sa, int edge, int sb) {
     const glm::ivec2 b = a + kDir[edge];
-    if (!map.isOpen(a.x, a.y) || !map.isOpen(b.x, b.y)) return {};
-    const GridTile ta = map.tile(a.x, a.y), tb = map.tile(b.x, b.y);
+    if (!map.isOpen(a.x, a.y, sa) || !map.isOpen(b.x, b.y, sb)) return {};
+    const GridTile ta = map.tile(a.x, a.y, sa), tb = map.tile(b.x, b.y, sb);
     const int back = (edge + 2) % 4;
     bool chamferOpen = false;
     for (float t : {0.25f, 0.5f, 0.75f}) {
@@ -121,36 +124,46 @@ float distanceToBox(const std::vector<glm::vec3>& polygon, const glm::vec3& p) {
     return std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
 }
 
-} // namespace
+// Columns and rows of a plan (its longest row).
+glm::ivec2 planSize(const std::vector<std::string>& rows) {
+    std::size_t w = 0;
+    for (const std::string& row : rows) w = std::max(w, row.size());
+    return {static_cast<int>(w), static_cast<int>(rows.size())};
+}
 
-AreaGraph buildAreas(const GridMap& map, const AreaSettings& settings) {
-    AreaGraph g;
-    g.tileSize = map.tileSize;
-    g.origin = map.origin;
-    g.size = {map.width(), map.height()};
-    const int w = g.size.x, h = g.size.y, n = w * h;
-    g.tileArea.assign(static_cast<std::size_t>(n), -1);
-    if (n <= 0) return g;
+// Splits one storey's open tiles into areas (appended to g.areas, its lookup appended to
+// g.layers) and collects the tile edges between two of them.
+void splitStorey(const GridMap& map, int storey, const AreaSettings& settings, AreaGraph& g,
+                 std::vector<EdgePiece>& edges) {
+    AreaLayer& layer = g.layers.emplace_back();
+    layer.origin = storey == 0 ? map.origin : map.upper[static_cast<std::size_t>(storey - 1)].origin;
+    layer.size = planSize(storey == 0 ? map.rows : map.upper[static_cast<std::size_t>(storey - 1)].rows);
+    const int w = layer.size.x, h = layer.size.y, n = w * h;
+    layer.tileArea.assign(static_cast<std::size_t>(std::max(n, 0)), -1);
+    layer.tileFloor.assign(static_cast<std::size_t>(std::max(n, 0)), 0.0f);
+    if (n <= 0) return;
 
-    const auto idx = [&](int c, int r) { return (r - g.origin.y) * w + (c - g.origin.x); };
-    const auto tileOf = [&](int i) { return g.origin + glm::ivec2(i % w, i / w); };
+    const auto idx = [&](int c, int r) { return (r - layer.origin.y) * w + (c - layer.origin.x); };
+    const auto tileOf = [&](int i) { return layer.origin + glm::ivec2(i % w, i / w); };
 
     // Open tiles and which of their edges join a neighbour.
     std::vector<std::uint8_t> open(static_cast<std::size_t>(n), 0), joined(static_cast<std::size_t>(n), 0);
     for (int i = 0; i < n; ++i) {
         const glm::ivec2 t = tileOf(i);
-        open[static_cast<std::size_t>(i)] = map.isOpen(t.x, t.y) ? 1 : 0;
+        open[static_cast<std::size_t>(i)] = map.isOpen(t.x, t.y, storey) ? 1 : 0;
         if (!open[static_cast<std::size_t>(i)]) continue;
         for (int e = 0; e < 4; ++e) {
-            if (edgeOpening(map, t, e).open) joined[static_cast<std::size_t>(i)] |= static_cast<std::uint8_t>(1 << e);
+            if (edgeOpening(map, t, storey, e, storey).open) {
+                joined[static_cast<std::size_t>(i)] |= static_cast<std::uint8_t>(1 << e);
+            }
         }
     }
     const auto joins = [&](int i, int e) { return (joined[static_cast<std::size_t>(i)] & (1 << e)) != 0; };
 
     // Room tiles: part of a fully joined 2x2 block.
     std::vector<std::uint8_t> room(static_cast<std::size_t>(n), 0);
-    for (int r = g.origin.y; r + 1 < g.origin.y + h; ++r) {
-        for (int c = g.origin.x; c + 1 < g.origin.x + w; ++c) {
+    for (int r = layer.origin.y; r + 1 < layer.origin.y + h; ++r) {
+        for (int c = layer.origin.x; c + 1 < layer.origin.x + w; ++c) {
             const int i00 = idx(c, r), i10 = idx(c + 1, r), i01 = idx(c, r + 1), i11 = idx(c + 1, r + 1);
             if (joins(i00, 1) && joins(i00, 2) && joins(i10, 2) && joins(i01, 1)) {
                 room[static_cast<std::size_t>(i00)] = room[static_cast<std::size_t>(i10)] = 1;
@@ -281,31 +294,33 @@ AreaGraph buildAreas(const GridMap& map, const AreaSettings& settings) {
             a = static_cast<int>(g.areas.size());
             Area area;
             area.id = a;
+            area.storey = storey;
             area.bounds.min = glm::vec3(std::numeric_limits<float>::max());
             area.bounds.max = glm::vec3(-std::numeric_limits<float>::max());
             g.areas.push_back(area);
         }
-        g.tileArea[static_cast<std::size_t>(i)] = a;
+        layer.tileArea[static_cast<std::size_t>(i)] = a;
         Area& area = g.areas[static_cast<std::size_t>(a)];
         const glm::ivec2 t = tileOf(i);
         area.tiles.push_back(t);
-        const GridTile shape = map.tile(t.x, t.y);
+        const GridTile shape = map.tile(t.x, t.y, storey);
         const float ts = map.tileSize;
-        area.bounds.min = glm::min(area.bounds.min, glm::vec3(t.x * ts, *std::min_element(shape.floor.begin(), shape.floor.end()), t.y * ts));
+        const float floor = *std::min_element(shape.floor.begin(), shape.floor.end());
+        layer.tileFloor[static_cast<std::size_t>(i)] = floor;
+        area.bounds.min = glm::min(area.bounds.min, glm::vec3(t.x * ts, floor, t.y * ts));
         area.bounds.max = glm::max(area.bounds.max, glm::vec3((t.x + 1) * ts, *std::max_element(shape.ceiling.begin(), shape.ceiling.end()), (t.y + 1) * ts));
     }
 
-    // Portals: shared edges between two areas, merged along straight contiguous runs.
-    std::vector<EdgePiece> edges;
+    // Edges between two areas of this storey.
     for (int i = 0; i < n; ++i) {
-        const int a = g.tileArea[static_cast<std::size_t>(i)];
+        const int a = layer.tileArea[static_cast<std::size_t>(i)];
         if (a < 0) continue;
         const glm::ivec2 t = tileOf(i);
         for (int e : {1, 2}) {
             if (!joins(i, e)) continue; // joined: the neighbour is open, so inside
-            const int b = g.tileArea[static_cast<std::size_t>(neighbour(i, e))];
+            const int b = layer.tileArea[static_cast<std::size_t>(neighbour(i, e))];
             if (b < 0 || b == a) continue;
-            const Opening o = edgeOpening(map, t, e);
+            const Opening o = edgeOpening(map, t, storey, e, storey);
             EdgePiece p;
             p.vertical = e == 1 ? 1 : 0;
             p.line = e == 1 ? t.x + 1 : t.y + 1;
@@ -317,6 +332,10 @@ AreaGraph buildAreas(const GridMap& map, const AreaSettings& settings) {
             edges.push_back(p);
         }
     }
+}
+
+// Merges edge pieces along straight contiguous runs into portals (appended to g.portals).
+void addEdgePortals(AreaGraph& g, std::vector<EdgePiece>& edges) {
     std::sort(edges.begin(), edges.end(), [](const EdgePiece& x, const EdgePiece& y) {
         if (x.vertical != y.vertical) return x.vertical < y.vertical;
         if (x.line != y.line) return x.line < y.line;
@@ -324,7 +343,7 @@ AreaGraph buildAreas(const GridMap& map, const AreaSettings& settings) {
         if (x.b != y.b) return x.b < y.b;
         return x.pos < y.pos;
     });
-    const float ts = map.tileSize;
+    const float ts = g.tileSize;
     for (std::size_t k = 0; k < edges.size();) {
         std::size_t end = k + 1;
         float bottom = edges[k].bottom, top = edges[k].top;
@@ -350,6 +369,120 @@ AreaGraph buildAreas(const GridMap& map, const AreaSettings& settings) {
         g.portals.push_back(std::move(p));
         k = end;
     }
+}
+
+// Appends a portal between two areas (a hole: `below` first).
+void addPortal(AreaGraph& g, int below, int above, std::vector<glm::vec3> polygon) {
+    AreaPortal p;
+    p.areas[0] = below;
+    p.areas[1] = above;
+    p.polygon = std::move(polygon);
+    const int pi = static_cast<int>(g.portals.size());
+    g.areas[static_cast<std::size_t>(below)].portals.push_back(pi);
+    g.areas[static_cast<std::size_t>(above)].portals.push_back(pi);
+    g.portals.push_back(std::move(p));
+}
+
+// One tile of a hole or shaft: the tile and the shape of its upper cell.
+struct HolePiece {
+    glm::ivec2 tile{0};
+    GridTile upper;
+};
+
+// Horizontal portals where a tile's ceiling reaches the floor of the open tile above it (the
+// shafts of gridColumn), between the areas of the two cells.
+void addHolePortals(const GridMap& map, AreaGraph& g) {
+    constexpr float kHeightEps = 1e-4f; // as gridColumn
+    std::map<std::pair<int, int>, std::vector<HolePiece>> holes; // by (below, above)
+    glm::ivec2 lo, hi;
+    map.tileBounds(lo, hi);
+    for (int r = lo.y; r < hi.y; ++r) {
+        for (int c = lo.x; c < hi.x; ++c) {
+            struct Cell {
+                int area;
+                GridTile shape;
+            };
+            std::vector<Cell> cells;
+            for (int s = 0; s < map.storeyCount(); ++s) {
+                const int a = areaAtCell(g, {c, r}, s);
+                if (a >= 0) cells.push_back({a, map.tile(c, r, s)});
+            }
+            const auto lowest = [](const Cell& x) { return *std::min_element(x.shape.floor.begin(), x.shape.floor.end()); };
+            std::sort(cells.begin(), cells.end(), [&](const Cell& x, const Cell& y) { return lowest(x) < lowest(y); });
+            for (std::size_t k = 0; k + 1 < cells.size(); ++k) {
+                bool joins = true;
+                for (int q = 0; q < 4; ++q) joins &= cells[k].shape.ceiling[q] >= cells[k + 1].shape.floor[q] - kHeightEps;
+                if (joins) holes[{cells[k].area, cells[k + 1].area}].push_back({{c, r}, cells[k + 1].shape});
+            }
+        }
+    }
+    const float ts = g.tileSize;
+    for (const auto& [pair, pieces] : holes) {
+        // Plain tiles (flat, no chamfer) at one height filling a rectangle: one portal.
+        glm::ivec2 tlo(std::numeric_limits<int>::max()), thi(std::numeric_limits<int>::min());
+        bool plain = true;
+        for (const HolePiece& h : pieces) {
+            tlo = glm::min(tlo, h.tile);
+            thi = glm::max(thi, h.tile + 1);
+            plain &= h.upper.flatFloor() && h.upper.chamfer < 0 && h.upper.floor[0] == pieces.front().upper.floor[0];
+        }
+        if (plain && static_cast<std::size_t>((thi.x - tlo.x) * (thi.y - tlo.y)) == pieces.size()) {
+            const float y = pieces.front().upper.floor[0];
+            addPortal(g, pair.first, pair.second,
+                      {{tlo.x * ts, y, tlo.y * ts}, {thi.x * ts, y, tlo.y * ts}, {thi.x * ts, y, thi.y * ts}, {tlo.x * ts, y, thi.y * ts}});
+            continue;
+        }
+        for (const HolePiece& h : pieces) { // the upper tile's outline on its floor
+            std::vector<glm::vec3> polygon;
+            for (const glm::vec2& l : gridTileOutline(h.upper)) {
+                polygon.emplace_back((h.tile.x + l.x) * ts, gridCornerLerp(h.upper.floor, l), (h.tile.y + l.y) * ts);
+            }
+            addPortal(g, pair.first, pair.second, std::move(polygon));
+        }
+    }
+}
+
+} // namespace
+
+AreaGraph buildAreas(const GridMap& map, const AreaSettings& settings) {
+    AreaGraph g;
+    g.tileSize = map.tileSize;
+    std::vector<EdgePiece> ground, upper; // storey 0's edges; the others (and across storeys)
+    for (int s = 0; s < map.storeyCount(); ++s) splitStorey(map, s, settings, g, s == 0 ? ground : upper);
+    g.origin = g.layers[0].origin;
+    g.size = g.layers[0].size;
+    g.tileArea = g.layers[0].tileArea;
+
+    // Storey 0's portals first (the same ids as a map without storeys), then the upper storeys'
+    // and those across storeys: sideways where tiles of two storeys meet at an edge, and holes.
+    addEdgePortals(g, ground);
+    for (int s = 0; s < map.storeyCount(); ++s) {
+        const AreaLayer& layer = g.layers[static_cast<std::size_t>(s)];
+        for (int i = 0; i < layer.size.x * layer.size.y; ++i) {
+            const int a = layer.tileArea[static_cast<std::size_t>(i)];
+            if (a < 0) continue;
+            const glm::ivec2 t = layer.origin + glm::ivec2(i % layer.size.x, i / layer.size.x);
+            for (int e : {1, 2}) {
+                for (int s2 = 0; s2 < map.storeyCount(); ++s2) {
+                    const int b = s2 == s ? -1 : areaAtCell(g, t + kDir[e], s2);
+                    if (b < 0) continue;
+                    const Opening o = edgeOpening(map, t, s, e, s2);
+                    if (!o.open) continue;
+                    EdgePiece p;
+                    p.vertical = e == 1 ? 1 : 0;
+                    p.line = e == 1 ? t.x + 1 : t.y + 1;
+                    p.pos = e == 1 ? t.y : t.x;
+                    p.a = a;
+                    p.b = b;
+                    p.bottom = o.bottom;
+                    p.top = o.top;
+                    upper.push_back(p);
+                }
+            }
+        }
+    }
+    addEdgePortals(g, upper);
+    addHolePortals(map, g);
     return g;
 }
 
@@ -359,13 +492,36 @@ int areaAtTile(const AreaGraph& graph, glm::ivec2 tile) {
     return graph.tileArea[static_cast<std::size_t>(l.y * graph.size.x + l.x)];
 }
 
+int areaAtCell(const AreaGraph& graph, glm::ivec2 tile, int storey) {
+    if (storey < 0 || storey >= static_cast<int>(graph.layers.size())) return storey == 0 ? areaAtTile(graph, tile) : -1;
+    const AreaLayer& layer = graph.layers[static_cast<std::size_t>(storey)];
+    const glm::ivec2 l = tile - layer.origin;
+    if (l.x < 0 || l.y < 0 || l.x >= layer.size.x || l.y >= layer.size.y) return -1;
+    return layer.tileArea[static_cast<std::size_t>(l.y * layer.size.x + l.x)];
+}
+
 int areaAt(const AreaGraph& graph, const glm::vec3& position) {
     const glm::ivec2 tile(static_cast<int>(std::floor(position.x / graph.tileSize)),
                           static_cast<int>(std::floor(position.z / graph.tileSize)));
-    const int a = areaAtTile(graph, tile);
-    if (a < 0) return -1;
-    const AreaBounds& b = graph.areas[static_cast<std::size_t>(a)].bounds;
-    return position.y >= b.min.y && position.y <= b.max.y ? a : -1;
+    int first = -1, best = -1;
+    float bestFloor = -std::numeric_limits<float>::max();
+    const int storeys = std::max(static_cast<int>(graph.layers.size()), 1);
+    for (int s = 0; s < storeys; ++s) {
+        const int a = areaAtCell(graph, tile, s);
+        if (a < 0) continue;
+        const AreaBounds& b = graph.areas[static_cast<std::size_t>(a)].bounds;
+        if (position.y < b.min.y || position.y > b.max.y) continue;
+        if (first < 0) first = a;
+        if (s >= static_cast<int>(graph.layers.size())) continue; // no floors (a graph without layers)
+        const AreaLayer& layer = graph.layers[static_cast<std::size_t>(s)];
+        const glm::ivec2 l = tile - layer.origin;
+        const float floor = layer.tileFloor[static_cast<std::size_t>(l.y * layer.size.x + l.x)];
+        if (floor <= position.y + 0.05f && floor > bestFloor) {
+            best = a;
+            bestFloor = floor;
+        }
+    }
+    return best >= 0 ? best : first;
 }
 
 AreaVisibility visibleAreas(const AreaGraph& graph, const glm::vec3& eye, const glm::mat4& viewProj,

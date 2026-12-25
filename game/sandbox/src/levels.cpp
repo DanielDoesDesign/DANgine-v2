@@ -1,5 +1,6 @@
 #include "levels.h"
 
+#include "area_stream.h"
 #include "biomes.h"
 #include "blocks.h"
 #include "chunk_entities.h"
@@ -34,6 +35,7 @@ glm::vec3 vec3Of(const json& j, glm::vec3 fallback) {
 
 void clearLevel(GameContext& ctx) {
     if (ctx.chunks) ctx.chunks->clear(); // its jobs stop; its statics and tiles go with the rest below
+    endAreaStream(ctx); // queued area jobs dropped, ctx.areas emptied
     Renderer& r = *ctx.renderer;
     for (const LevelView::Static& s : ctx.view.statics) {
         r.destroyMesh(s.mesh);
@@ -135,7 +137,6 @@ bool loadDungeon(GameContext& ctx, const std::string& text) {
     ctx.loadStats.mark("entities");
     lightingSystem(ctx);
     ctx.loadStats.mark("lighting");
-    Renderer& r = *ctx.renderer;
     // "textureSquares": the floor and walls change texture in squares of `size` tiles (a wall
     // takes the texture of the square it faces into).
     const json level = json::parse(text, nullptr, false);
@@ -152,31 +153,7 @@ bool loadDungeon(GameContext& ctx, const std::string& text) {
     tex.walls = textures("walls", ctx.map->wallTexture);
     tex.ceilings = textures("ceilings", ctx.map->ceilingTexture);
     ctx.view.statics.clear();
-    const glm::ivec2 o = ctx.map->origin;
-    const glm::ivec2 q0 = tex.squareOf(o), q1 = tex.squareOf(o + glm::ivec2(ctx.map->width(), ctx.map->height()) - 1);
-    MeshData shape; // every part together: the edges do not stop at the texture squares' seams
-    for (int zr = q0.y; zr <= q1.y; ++zr) {
-        for (int zc = q0.x; zc <= q1.x; ++zc) {
-            const glm::ivec2 corner(zc * tex.size, zr * tex.size);
-            const GridTileRect rect{corner.x, corner.y, corner.x + tex.size, corner.y + tex.size};
-            const GridMapMeshes meshes = buildGridMapMeshes(*ctx.map, ctx.lighting, rect);
-            ctx.loadStats.mark("meshes");
-            const std::pair<const MeshData*, const std::string*> parts[] = {
-                {&meshes.floor, &tex.floor(corner)}, {&meshes.ceiling, &tex.ceiling(corner)}, {&meshes.walls, &tex.wall(corner)}};
-            for (const auto& [mesh, texture] : parts) {
-                if (mesh->indices.empty()) continue;
-                ctx.view.statics.push_back({r.createMesh(*mesh), ctx.assets.texture(r, *texture)});
-                ctx.view.statics.back().bounds = meshBounds(*mesh);
-                ctx.loadStats.mark("upload");
-                const auto base = static_cast<std::uint32_t>(shape.vertices.size()); // all of it, for the edges
-                shape.vertices.insert(shape.vertices.end(), mesh->vertices.begin(), mesh->vertices.end());
-                for (const std::uint32_t i : mesh->indices) shape.indices.push_back(base + i);
-            }
-        }
-    }
-    ctx.loadStats.mark("meshes");
-    if (!ctx.view.statics.empty()) ctx.view.statics.front().edges = r.createMesh(featureEdges(shape));
-    ctx.loadStats.mark("edges");
+    beginAreaStream(ctx); // the areas and their statics: all now, or those near the start (area_stream.h)
     ctx.view.fog = ctx.map->fog;
     ctx.view.clearColor = ctx.map->fog.color;
     ctx.view.viewDistance = 80.0f;
