@@ -62,7 +62,7 @@ TEST_CASE("portal: oblique projection in GL's -1..1 depth") {
 }
 
 TEST_CASE("portal: viewSpacePlane puts the camera on the negative side") {
-    Camera cam;
+    dangine::Camera cam;
     cam.position = {2, 1, 3};
     cam.yaw = 0.4f;
     const glm::vec3 point = cam.position + cam.forward() * 4.0f;
@@ -89,7 +89,7 @@ TEST_CASE("portal: transform round trips and comes out of the destination's fron
     // Walking in along the source's -Z, you walk out along the destination's front normal, facing it.
     const glm::vec3 dstFront = portalVector(dst, {0, 0, 1});
     CHECK(same(portalVector(there, {0, 0, -2}), dstFront * 2.0f));
-    Camera facing;
+    dangine::Camera facing;
     facing.yaw = portalYaw(there, 0.0f);
     CHECK(same(facing.forward(), dstFront));
     CHECK(sameAngle(portalYaw(there, 0.0f), 0.7f + glm::pi<float>()));
@@ -98,18 +98,18 @@ TEST_CASE("portal: transform round trips and comes out of the destination's fron
 
 TEST_CASE("portal: the view through a portal is the camera carried through it") {
     const glm::mat4 there = portalTransform(portalFrame({1, 0, -2}, 0.3f), portalFrame({-8, 3, 4}, -1.2f));
-    Camera cam;
+    dangine::Camera cam;
     cam.position = {1.5f, 1.6f, 1.0f};
     cam.yaw = 0.2f;
     cam.pitch = 0.25f;
-    Camera carried = cam;
+    dangine::Camera carried = cam;
     carried.position = portalPoint(there, cam.position);
     carried.yaw = portalYaw(there, cam.yaw);
     CHECK(same(portalView(there, cam.view()), carried.view()));
 }
 
 TEST_CASE("portal: screen rect of a polygon in front, behind, crossing the camera plane and off screen") {
-    const glm::mat4 viewProj = glm::perspectiveRH_ZO(glm::radians(90.0f), 1.0f, 0.1f, 100.0f) * Camera{}.view();
+    const glm::mat4 viewProj = glm::perspectiveRH_ZO(glm::radians(90.0f), 1.0f, 0.1f, 100.0f) * dangine::Camera{}.view();
     const std::array<glm::vec3, 4> ahead{{{-1, -1, -5}, {1, -1, -5}, {1, 1, -5}, {-1, 1, -5}}};
     PortalRect r = portalScreenRect(ahead, viewProj);
     REQUIRE_FALSE(r.empty);

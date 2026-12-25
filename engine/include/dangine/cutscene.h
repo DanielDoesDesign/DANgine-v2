@@ -29,27 +29,29 @@
 //   wait   seconds                 flag "name" (sets a world flag)   remove "id"
 // `id` is an actor spawned by the scene, or anything findSpeaker knows: an NPC id ("elder"), an
 // entity kind, or "player". Easing names: dangine::easeFromName ("linear", "in_out_quad", ...).
-#include "game_context.h"
+#include <dangine/scene.h>
 
 #include <string>
 
 namespace dangine {
+
 class Input;
 class Renderer;
 struct Camera;
-} // namespace dangine
 
 // Loads and starts a scene (ends the one playing). False with a reason in `error`.
-bool playCutscene(GameContext& ctx, const std::string& name, const dangine::Camera& from, std::string& error);
+bool playCutscene(Scene& scene, const std::string& name, const Camera& from, std::string& error);
 bool cutsceneActive();
 // Ends the scene at once (its end state: skipped), removing its actors.
-void stopCutscene(GameContext& ctx);
+void stopCutscene(Scene& scene);
 // Runs the scene; `skip` (Space / E / Enter this frame) jumps to its end.
-void cutsceneSystem(GameContext& ctx, float dt, bool skip);
+void cutsceneSystem(Scene& scene, float dt, bool skip);
 // The scene's camera (only while one plays).
-const dangine::Camera& cutsceneCamera();
+const Camera& cutsceneCamera();
 // Letterbox bars, the fade and the title, over the frame (UI canvas).
-void drawCutscene(dangine::Renderer& r);
+void drawCutscene(Renderer& r);
 // Name, step and step count of the scene playing (tools, watches).
 std::string cutsceneName();
 int cutsceneStep();
+
+} // namespace dangine

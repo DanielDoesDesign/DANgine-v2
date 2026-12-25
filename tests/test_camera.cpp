@@ -23,7 +23,7 @@ glm::vec3 toClip(const glm::mat4& viewProj, const glm::vec3& p) {
 } // namespace
 
 TEST_CASE("camera: orthographic projection maps +-orthoHeight/2 to clip +-1") {
-    Camera cam;
+    dangine::Camera cam;
     cam.ortho = true;
     cam.orthoHeight = 20.0f;
     cam.nearPlane = 0.1f;
@@ -43,7 +43,7 @@ TEST_CASE("camera: orthographic projection maps +-orthoHeight/2 to clip +-1") {
 
 TEST_CASE("camera: looking straight down or up gives a valid view") {
     for (float pitch : {-glm::radians(90.0f), glm::radians(90.0f)}) {
-        Camera cam;
+        dangine::Camera cam;
         cam.position = {5.0f, 50.0f, -3.0f};
         cam.pitch = pitch;
         cam.yaw = 0.0f;
@@ -55,7 +55,7 @@ TEST_CASE("camera: looking straight down or up gives a valid view") {
         CHECK(c.y == doctest::Approx(0.0f).epsilon(1e-4));
     }
     // Top-down plan with yaw 0: world -Z (north) is screen up, +X is screen right.
-    Camera top;
+    dangine::Camera top;
     top.position = {0.0f, 50.0f, 0.0f};
     top.pitch = -glm::radians(90.0f);
     top.ortho = true;
@@ -66,7 +66,7 @@ TEST_CASE("camera: looking straight down or up gives a valid view") {
 }
 
 TEST_CASE("camera: level view is unchanged by the up() basis") {
-    Camera cam;
+    dangine::Camera cam;
     cam.yaw = 0.7f;
     cam.pitch = 0.3f;
     const glm::vec3 u = cam.up();

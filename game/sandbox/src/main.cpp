@@ -39,7 +39,7 @@
 #include "quests.h"
 #include "rigs.h"
 #include "conversation.h"
-#include "cutscene.h"
+#include <dangine/cutscene.h>
 #include "sandbox_tools.h"
 #include "editor_tables.h"
 #include "systems.h"
@@ -142,8 +142,8 @@ public:
             const Armory* a = ctx_.scene.registry.get<Armory>(ctx_.scene.playerEntity);
             return a ? static_cast<double>(a->owned.size()) : 0.0;
         }, "weapons carried (fists count)");
-        watch("cs_active", [] { return cutsceneActive() ? 1.0 : 0.0; }, "a cutscene is playing");
-        watch("cs_step", [] { return static_cast<double>(cutsceneStep()); }, "the playing cutscene's step (-1: none)");
+        watch("cs_active", [] { return dangine::cutsceneActive() ? 1.0 : 0.0; }, "a cutscene is playing");
+        watch("cs_step", [] { return static_cast<double>(dangine::cutsceneStep()); }, "the playing cutscene's step (-1: none)");
         watch("sb_awake", [this] { return static_cast<double>(dangine::sleepCounts(ctx_.scene).awake); }, "brains, bodies and animators awake (near the player)");
         watch("sb_asleep", [this] { return static_cast<double>(dangine::sleepCounts(ctx_.scene).asleep); }, "brains, bodies and animators asleep (far away)");
         watch("ar_entities_tracked", [this] { return static_cast<double>(dangine::areaTrackedCount(ctx_.scene)); }, "entities carrying their dungeon area (InArea)");
@@ -358,7 +358,7 @@ public:
         pollGameData(); // hot reload of assets/data/*.csv
         if (!levelOk_) return;
         // Overworld chunks around the camera being drawn (before anything moves on their ground).
-        chunks_.update((cutsceneActive() && !editor_.active() ? cutsceneCamera() : player_.camera()).position, dt, dangine::chunkLoadDistance());
+        chunks_.update((dangine::cutsceneActive() && !editor_.active() ? dangine::cutsceneCamera() : player_.camera()).position, dt, dangine::chunkLoadDistance());
         dangine::areaStreamUpdate(ctx_.scene, player_.body().position, cull_.seen()); // dungeon areas load and unload around the player; what is in sight stays
         dangine::Input& in = dangine::input();
         if (launcher_ && !launched_) { // +ed_level arrives after onInit: open that level now
@@ -427,10 +427,10 @@ public:
             }
             return;
         }
-        if (cutsceneActive()) { // the scene has the camera; Space / E / Enter skips it
+        if (dangine::cutsceneActive()) { // the scene has the camera; Space / E / Enter skips it
             const bool skip = in.pressed(dangine::Key::Space) || in.pressed(dangine::Key::E) || in.pressed(dangine::Key::Return);
             time_ += dt;
-            cutsceneSystem(ctx_, dt, skip);
+            dangine::cutsceneSystem(ctx_.scene, dt, skip);
             animatorSystem(ctx_.scene, dt);
             dangine::dialogueSystem(ctx_.scene, dt);
             return;
@@ -481,8 +481,8 @@ public:
         r.setLightLevels(std::max(lightBands_->asInt(), 0));
         r.setBrightness(brightness_->asFloat());
         r.setEffectsTime(static_cast<float>(time_)); // the haze's flame flicker pauses with the game clock
-        const bool scene = cutsceneActive() && !editor_.active();
-        const dangine::Camera& cam = scene ? cutsceneCamera() : player_.camera();
+        const bool scene = dangine::cutsceneActive() && !editor_.active();
+        const dangine::Camera& cam = scene ? dangine::cutsceneCamera() : player_.camera();
         drawWorld(r, cam); // in the editor too: its 3D view is this frame
         drawAreaView(ctx_, r, editor_.active()); // View > Areas (editor) or r_show_areas
         drawChunkView(ctx_, r, chunks_);          // r_show_chunks: the overworld's chunks
@@ -492,7 +492,7 @@ public:
         if (menu_.isOpen()) {
             menu_.draw(r, time_);
         } else if (scene) {
-            drawCutscene(r);
+            dangine::drawCutscene(r);
         } else if (editor_.active()) {
             editor_.draw(r);
         } else if (showHud_->asBool()) {
@@ -609,7 +609,7 @@ private:
             closeMenu();
             if (intro_->asBool() && !scripted_) {
                 std::string why;
-                if (!playCutscene(ctx_, "intro", player_.camera(), why)) dangine::log::warn("intro: {}", why);
+                if (!dangine::playCutscene(ctx_.scene, "intro", player_.camera(), why)) dangine::log::warn("intro: {}", why);
             }
             break;
         case dangine::Menu::Action::Quit:
@@ -750,17 +750,17 @@ private:
         c.addCommand("cutscene", "cutscene <name> | stop: play assets/cutscenes/<name>.json, or end the one playing",
                      [this](const Console::Args& a, std::string& out) {
                          if (a.size() < 2) {
-                             out += cutsceneActive() ? std::format("{} (step {})\n", cutsceneName(), cutsceneStep()) : "none\n";
+                             out += dangine::cutsceneActive() ? std::format("{} (step {})\n", dangine::cutsceneName(), dangine::cutsceneStep()) : "none\n";
                              return;
                          }
                          if (a[1] == "stop") {
-                             stopCutscene(ctx_);
+                             dangine::stopCutscene(ctx_.scene);
                              out += "ok\n";
                              return;
                          }
                          if (menu_.isOpen()) menu_.close(), started_ = true;
                          std::string why;
-                         out += playCutscene(ctx_, a[1], player_.camera(), why) ? "ok\n" : why + "\n";
+                         out += dangine::playCutscene(ctx_.scene, a[1], player_.camera(), why) ? "ok\n" : why + "\n";
                      });
         c.addCommand("spawn", "spawn <prefab> [distance=2]: create a prefab in front of the player",
                      [this](const Console::Args& a, std::string& out) {

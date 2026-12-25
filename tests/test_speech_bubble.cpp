@@ -7,8 +7,8 @@
 using namespace dangine;
 
 namespace {
-Camera lookingNorth() { // at the origin, eye level 0, looking down -Z
-    Camera c;
+dangine::Camera lookingNorth() { // at the origin, eye level 0, looking down -Z
+    dangine::Camera c;
     c.position = {0.0f, 0.0f, 0.0f};
     return c;
 }
@@ -31,7 +31,7 @@ TEST_CASE("projectToCanvas: right is +x, up is -y (canvas origin top-left)") {
     CHECK(p.x > 160.0f);
     CHECK(p.y < 100.0f);
     // At the edge of the vertical field of view the point reaches the canvas's top edge.
-    const Camera c = lookingNorth();
+    const dangine::Camera c = lookingNorth();
     const float h = 5.0f * std::tan(c.fovY * 0.5f);
     REQUIRE(projectToCanvas(c, kRect, {0.0f, h, -5.0f}, p));
     CHECK(p.y == doctest::Approx(0.0f).epsilon(0.001));
