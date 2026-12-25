@@ -210,7 +210,7 @@ void addNpc(GameContext& ctx, Entity e, std::string_view id) {
         ctx.scene.registry.add<dangine::Interactable>(e, {t.getString(row, "prompt", "Trade with " + name), "shop", radius});
         ctx.scene.registry.add<Shop>(e, {t.getString(row, "greeting"), parseOffers(t.getString(row, "shop"))});
     } else {
-        ctx.scene.registry.add<Npc>(e, {std::string(id), name});
+        ctx.scene.registry.add<dangine::Npc>(e, {std::string(id), name});
         ctx.scene.registry.add<dangine::Interactable>(e, {t.getString(row, "prompt", "Talk to " + name), "talk", radius});
     }
     if (const float w = t.getFloat(row, "solid_width", 0.0f); w > 0.0f)

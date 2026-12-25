@@ -1,6 +1,6 @@
 #include "cutscene.h"
 
-#include "dialogue.h"
+#include <dangine/dialogue.h>
 #include "prefabs.h"
 #include "rigs.h"
 
@@ -53,7 +53,7 @@ float groundAt(GameContext& ctx, float x, float z) {
 
 Entity who(GameContext& ctx, const std::string& id) {
     if (const auto it = g.actors.find(id); it != g.actors.end()) return it->second;
-    return findSpeaker(ctx, id);
+    return dangine::findSpeaker(ctx.scene, id);
 }
 
 // Camera angles that look from `pos` at `look`.
@@ -177,7 +177,7 @@ dangine::SeqAction verb(GameContext& ctx, const std::string& name, const json& v
         std::vector<std::string> lines;
         if (v["text"].is_array()) for (const json& l : v["text"]) lines.push_back(l.get<std::string>());
         else lines.push_back(v.value("text", std::string()));
-        SayOptions opt;
+        dangine::SayOptions opt;
         opt.name = v.value("name", std::string());
         auto begun = std::make_shared<bool>(false);
         return {[&ctx, id, lines, opt, begun](float) {
@@ -185,16 +185,16 @@ dangine::SeqAction verb(GameContext& ctx, const std::string& name, const json& v
                     if (!e) return true;
                     if (!*begun) {
                         *begun = true;
-                        say(ctx, e, lines, opt);
+                        dangine::say(ctx.scene, e, lines, opt);
                         if (g.actors.count(id)) playClip(ctx.scene, e, "talk", {.loop = dangine::Loop::Loop});
                         return false;
                     }
-                    if (isSpeaking(ctx, e)) return false;
+                    if (dangine::isSpeaking(ctx.scene, e)) return false;
                     if (g.actors.count(id)) playClip(ctx.scene, e, "idle", {.loop = dangine::Loop::Loop});
                     return true;
                 },
                 [&ctx, id] {
-                    if (const Entity e = who(ctx, id)) stopSpeaking(ctx, e);
+                    if (const Entity e = who(ctx, id)) dangine::stopSpeaking(ctx.scene, e);
                 },
                 "say " + id};
     }

@@ -1,7 +1,7 @@
 #include "town.h"
 
 #include "conversation.h"
-#include "dialogue.h"
+#include <dangine/dialogue.h>
 #include "doors.h"
 #include "dungeon_gates.h"
 
@@ -105,7 +105,7 @@ std::string interact(GameContext& ctx) {
     }
     const Entity focus = interactFocus(ctx);
     const dangine::Interactable* it = focus ? ctx.scene.registry.get<dangine::Interactable>(focus) : nullptr;
-    if (!it) return advanceSpeech(ctx, ctx.scene.playerEntity) ? "next line" : "nothing to use";
+    if (!it) return dangine::advanceSpeech(ctx.scene, ctx.scene.playerEntity) ? "next line" : "nothing to use";
     if (it->action == "heal") {
         Health* h = ctx.scene.registry.get<Health>(ctx.scene.playerEntity);
         if (h && h->hp < h->max) {
@@ -116,7 +116,7 @@ std::string interact(GameContext& ctx) {
         ctx.hud->message("You drink. The water tastes of iron.");
         return "already healthy";
     }
-    if (it->action == "talk" && advanceSpeech(ctx, focus)) return "next line"; // E moves a conversation on
+    if (it->action == "talk" && dangine::advanceSpeech(ctx.scene, focus)) return "next line"; // E moves a conversation on
     if (it->action == "talk" && ctx.questBook) return talkTo(ctx, *ctx.questBook, focus);
     if (it->action == "take") {
         const Pickup* p = ctx.scene.registry.get<Pickup>(focus);

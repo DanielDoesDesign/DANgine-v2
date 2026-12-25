@@ -87,7 +87,7 @@ void reward(GameContext& ctx, const Quest& q) {
 } // namespace
 
 std::string questStep(GameContext& ctx, const QuestBook& book, dangine::Entity npcEntity, std::vector<std::string>& said) {
-    const Npc* npc = ctx.scene.registry.get<Npc>(npcEntity);
+    const dangine::Npc* npc = ctx.scene.registry.get<dangine::Npc>(npcEntity);
     if (!npc) return "idle";
     // The NPC's first quest that is available and not yet rewarded drives the conversation.
     for (const Quest& q : book.quests) {
@@ -136,7 +136,7 @@ bool finishQuest(GameContext& ctx, const QuestBook& book, const std::string& id)
 }
 
 std::string talkTo(GameContext& ctx, const QuestBook& book, dangine::Entity npcEntity) {
-    const Npc* npc = ctx.scene.registry.get<Npc>(npcEntity);
+    const dangine::Npc* npc = ctx.scene.registry.get<dangine::Npc>(npcEntity);
     if (!npc) return "idle";
     return talkConversation(ctx, npcEntity, book);
 }

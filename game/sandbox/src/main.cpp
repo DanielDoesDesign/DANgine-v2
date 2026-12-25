@@ -11,7 +11,7 @@
 #include <dangine/area_stream.h>
 #include <dangine/area_entities.h>
 #include "hud.h"
-#include "dialogue.h"
+#include <dangine/dialogue.h>
 #include "errands.h"
 #include "game_bindings.h"
 
@@ -149,7 +149,7 @@ public:
         watch("ar_entities_tracked", [this] { return static_cast<double>(dangine::areaTrackedCount(ctx_.scene)); }, "entities carrying their dungeon area (InArea)");
         watch("ar_player_area", [this] { const dangine::InArea* a = ctx_.scene.registry.get<dangine::InArea>(ctx_.scene.playerEntity); return a ? a->area : -1.0; }, "the dungeon area the player is in (-1: none)");
         watch("sb_doors_open", [this] { return static_cast<double>(doorsOpen(ctx_)); }, "doors open");
-        watch("sb_speaking", [this] { return static_cast<double>(ctx_.scene.registry.count<Speech>()); }, "entities speaking (bubbles)");
+        watch("sb_speaking", [this] { return static_cast<double>(ctx_.scene.registry.count<dangine::Speech>()); }, "entities speaking (bubbles)");
         watch("sb_bubbles", [this] { return static_cast<double>(bubbles_); }, "speech bubbles drawn last frame");
         watch("sb_statics_drawn", [this] { return static_cast<double>(staticsDrawn_); }, "level meshes drawn last frame");
         watch("sb_statics_culled", [this] { return static_cast<double>(staticsCulled_); }, "level meshes skipped last frame: outside the view (r_cull)");
@@ -432,7 +432,7 @@ public:
             time_ += dt;
             cutsceneSystem(ctx_, dt, skip);
             animatorSystem(ctx_.scene, dt);
-            dialogueSystem(ctx_, dt);
+            dangine::dialogueSystem(ctx_.scene, dt);
             return;
         }
         if (dangine::hit(in, dangine::Act::Noclip)) player_.setNoclip(!player_.noclip());
@@ -454,7 +454,7 @@ public:
         townSystem(ctx_);
         doorSystem(ctx_, dt);
         conversationSystem(ctx_, dt);
-        dialogueSystem(ctx_, dt);
+        dangine::dialogueSystem(ctx_.scene, dt);
         gallerySystem(ctx_);
         gateSystem(ctx_, dt);
         updateLoadout();
@@ -488,7 +488,7 @@ public:
         drawChunkView(ctx_, r, chunks_);          // r_show_chunks: the overworld's chunks
         if (editor_.active()) thumbs_.update(ctx_, r); // the Place palette (a few per frame, then nothing)
         if (!menu_.isOpen() && !editor_.active() && !scene) drawViewModel(ctx_, r, time_);
-        if (!menu_.isOpen() && !editor_.active()) bubbles_ = drawDialogue(ctx_, r, cam);
+        if (!menu_.isOpen() && !editor_.active()) bubbles_ = dangine::drawDialogue(ctx_.scene, r, cam);
         if (menu_.isOpen()) {
             menu_.draw(r, time_);
         } else if (scene) {
@@ -1015,7 +1015,7 @@ private:
                          hud_.message(text);
                          out += "ok\n";
                      });
-        addDialogueCommands(ctx_);
+        dangine::addDialogueCommands(ctx_.scene);
         c.addCommand("noclip", "toggle flying through walls (N)", [this](const Console::Args&, std::string& out) {
             player_.setNoclip(!player_.noclip());
             out += player_.noclip() ? "noclip on\n" : "noclip off\n";

@@ -48,6 +48,7 @@ add_library(dangine STATIC
     src/ui/control_indicator.cpp
     src/ui/speech_bubble.cpp
     src/scene/assets.cpp
+    src/scene/dialogue.cpp
     src/scene/probe.cpp
     src/scene/menu.cpp
     src/scene/command_doc.cpp

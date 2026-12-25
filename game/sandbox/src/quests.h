@@ -10,7 +10,7 @@
 
 struct Quest {
     std::string id;
-    std::string giver;    // Npc::id
+    std::string giver;    // dangine::Npc::id
     std::string title;
     std::string prerequisite; // flag needed before it is offered ("" = from the start)
     std::string goal;     // flag that means the job is done

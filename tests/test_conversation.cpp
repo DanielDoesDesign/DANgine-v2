@@ -1,7 +1,7 @@
 // Conversations (game/sandbox/src/conversation.h): the JSON format, conditions on flags, and the
 // runner stepping through lines, choices and effects (no window: speech advances with dialogueSystem).
 #include "conversation.h"
-#include "dialogue.h"
+#include <dangine/dialogue.h>
 #include "quests.h"
 
 #include <doctest/doctest.h>
@@ -26,7 +26,7 @@ const char* kSample = R"({
 void runUntilChoiceOrEnd(GameContext& ctx) {
     for (int i = 0; i < 2000 && conversationActive(ctx) && conversationChoices(ctx) == 0; ++i) {
         conversationSystem(ctx, 0.05f);
-        dialogueSystem(ctx, 0.05f);
+        dangine::dialogueSystem(ctx.scene, 0.05f);
     }
 }
 
@@ -82,13 +82,13 @@ TEST_CASE("conversation: runner speaks, offers choices, applies effects and ends
     GameContext ctx;
     ctx.conversations = &book;
     const dangine::Entity hermit = ctx.scene.registry.create();
-    ctx.scene.registry.add<Npc>(hermit, {"hermit", "Tobin"});
+    ctx.scene.registry.add<dangine::Npc>(hermit, {"hermit", "Tobin"});
 
     CHECK_FALSE(startConversation(ctx, hermit, "hermit/missing"));
     REQUIRE(startConversation(ctx, hermit, "hermit/talk"));
     CHECK(conversationActive(ctx));
     CHECK(ctx.scene.flags.contains("met")); // node 0's effect, applied as it was entered
-    CHECK(isSpeaking(ctx, hermit));
+    CHECK(dangine::isSpeaking(ctx.scene, hermit));
     runUntilChoiceOrEnd(ctx);
     REQUIRE(conversationChoices(ctx) == 2); // "Secret." needs knows_secret
     CHECK(pickChoice(ctx, 0));
@@ -112,7 +112,7 @@ TEST_CASE("conversation: runner speaks, offers choices, applies effects and ends
         REQUIRE(startConversation(ctx, hermit, "hermit/talk"));
         endConversation(ctx);
         CHECK_FALSE(conversationActive(ctx));
-        CHECK_FALSE(isSpeaking(ctx, hermit));
+        CHECK_FALSE(dangine::isSpeaking(ctx.scene, hermit));
         CHECK(ctx.scene.flags.contains("met"));
     }
 }
@@ -138,7 +138,7 @@ TEST_CASE("conversation: talking to an NPC runs its quest step") {
     GameContext ctx;
     ctx.conversations = &book;
     const dangine::Entity elder = ctx.scene.registry.create();
-    ctx.scene.registry.add<Npc>(elder, {"elder", "Maren"});
+    ctx.scene.registry.add<dangine::Npc>(elder, {"elder", "Maren"});
 
     CHECK(talkTo(ctx, quests, elder) == "offered crypt");
     CHECK(ctx.scene.flags.contains("quest:crypt:accepted"));
@@ -160,10 +160,10 @@ TEST_CASE("conversation: talking to an NPC runs its quest step") {
     SUBCASE("an NPC without a talk file says its quest lines, else its idle line") {
         quests.idle.push_back("hermit|Leave me.");
         const dangine::Entity hermit = ctx.scene.registry.create();
-        ctx.scene.registry.add<Npc>(hermit, {"hermit", "Tobin"});
+        ctx.scene.registry.add<dangine::Npc>(hermit, {"hermit", "Tobin"});
         CHECK(talkTo(ctx, quests, hermit) == "idle");
         CHECK(conversationActive(ctx));
-        REQUIRE(ctx.scene.registry.get<Speech>(hermit));
-        CHECK(ctx.scene.registry.get<Speech>(hermit)->line == "Leave me.");
+        REQUIRE(ctx.scene.registry.get<dangine::Speech>(hermit));
+        CHECK(ctx.scene.registry.get<dangine::Speech>(hermit)->line == "Leave me.");
     }
 }

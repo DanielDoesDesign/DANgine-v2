@@ -148,12 +148,6 @@ struct DoorLeaf {
     dangine::Entity leaf = dangine::kNoEntity;
 };
 
-// A person to talk to (E): quests in assets/quests.json name their giver by `id`.
-struct Npc {
-    std::string id;
-    std::string name; // shown before their lines
-};
-
 // A dungeon's master: when it dies the world flag is set (completing quests, opening doors).
 struct Boss {
     std::string flag;

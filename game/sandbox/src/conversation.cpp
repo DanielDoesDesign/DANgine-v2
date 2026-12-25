@@ -1,6 +1,6 @@
 #include "conversation.h"
 
-#include "dialogue.h"
+#include <dangine/dialogue.h>
 #include "hud.h"
 #include "quests.h"
 #include "town.h"
@@ -73,7 +73,7 @@ Entity resolveSpeaker(GameContext& ctx, Entity self, const std::string& speaker)
     if (speaker.empty() || speaker == "self") return self;
     if (speaker == "player") return ctx.scene.playerEntity;
     Entity found = dangine::kNoEntity;
-    ctx.scene.registry.each<Npc>([&](Entity e, Npc& n) {
+    ctx.scene.registry.each<dangine::Npc>([&](Entity e, dangine::Npc& n) {
         if (!found && n.id == speaker) found = e;
     });
     if (found) return found;
@@ -85,7 +85,7 @@ Entity resolveSpeaker(GameContext& ctx, Entity self, const std::string& speaker)
 
 std::string displayName(const GameContext& ctx, Entity e, const std::string& speaker) {
     if (e == ctx.scene.playerEntity && e) return "You";
-    if (const Npc* n = ctx.scene.registry.get<Npc>(e)) return n->name;
+    if (const dangine::Npc* n = ctx.scene.registry.get<dangine::Npc>(e)) return n->name;
     return speaker.empty() || speaker == "self" ? "" : speaker;
 }
 
@@ -97,39 +97,39 @@ bool hasBubble(const GameContext& ctx, const Conversation& c) { return c.speaker
 void speak(GameContext& ctx, Conversation& c, const std::vector<std::string>& lines) {
     c.lastLine = lines.back();
     if (hasBubble(ctx, c)) {
-        SayOptions o;
+        dangine::SayOptions o;
         if (c.speaker != ctx.scene.playerEntity) o.name = c.speakerName;
-        say(ctx, c.speaker, lines, o);
+        dangine::say(ctx.scene, c.speaker, lines, o);
         return;
     }
     c.wait = 0.0f;
     for (const std::string& line : lines) {
         if (ctx.hud) ctx.hud->message(c.speakerName.empty() ? line : std::format("{}: {}", c.speakerName, line));
-        c.wait += speechHoldSeconds(line) + 1.0f;
+        c.wait += dangine::speechHoldSeconds(line) + 1.0f;
     }
 }
 
 bool stillSpeaking(GameContext& ctx, const Conversation& c) {
-    return hasBubble(ctx, c) ? isSpeaking(ctx, c.speaker) : c.wait > 0.0f;
+    return hasBubble(ctx, c) ? dangine::isSpeaking(ctx.scene, c.speaker) : c.wait > 0.0f;
 }
 
 void skipLine(GameContext& ctx, Conversation& c) {
-    if (hasBubble(ctx, c)) advanceSpeech(ctx, c.speaker);
+    if (hasBubble(ctx, c)) dangine::advanceSpeech(ctx.scene, c.speaker);
     else c.wait = 0.0f;
 }
 
 void silence(GameContext& ctx, const Conversation& c) {
-    if ((c.speaking || !c.choices.empty()) && hasBubble(ctx, c)) stopSpeaking(ctx, c.speaker);
+    if ((c.speaking || !c.choices.empty()) && hasBubble(ctx, c)) dangine::stopSpeaking(ctx.scene, c.speaker);
 }
 
 // While the player chooses, the question stays up (fully typed, not advancing).
 void holdQuestion(GameContext& ctx, const Conversation& c) {
     if (c.lastLine.empty() || !hasBubble(ctx, c)) return;
-    SayOptions o;
+    dangine::SayOptions o;
     o.autoAdvance = false;
     if (c.speaker != ctx.scene.playerEntity) o.name = c.speakerName;
-    say(ctx, c.speaker, {c.lastLine}, o);
-    if (Speech* s = ctx.scene.registry.get<Speech>(c.speaker)) s->typed = static_cast<float>(s->line.size());
+    dangine::say(ctx.scene, c.speaker, {c.lastLine}, o);
+    if (dangine::Speech* s = ctx.scene.registry.get<dangine::Speech>(c.speaker)) s->typed = static_cast<float>(s->line.size());
 }
 
 // --- running
@@ -380,7 +380,7 @@ void endConversation(GameContext& ctx) {
 }
 
 std::string talkConversation(GameContext& ctx, Entity npc, const QuestBook& book) {
-    const Npc* n = ctx.scene.registry.get<Npc>(npc);
+    const dangine::Npc* n = ctx.scene.registry.get<dangine::Npc>(npc);
     const std::string id = n ? n->id : "";
     ConversationDef def;
     if (const ConversationDef* file = ctx.conversations ? ctx.conversations->find(id + "/talk") : nullptr) {

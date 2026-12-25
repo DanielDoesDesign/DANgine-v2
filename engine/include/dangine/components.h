@@ -121,6 +121,12 @@ struct Squash {
     float amount = 0.06f;
 };
 
+// A person to talk to (E): dialogue, conversations and quests find it by `id`.
+struct Npc {
+    std::string id;
+    std::string name; // shown before their lines
+};
+
 // Far from the player: its costly per-frame systems (brain, body, animator, attacks) skip it.
 // Set and cleared by the sleep system.
 struct Asleep {};

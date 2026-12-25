@@ -71,7 +71,7 @@ bool startErrand(GameContext& ctx, const std::string& kind, const std::string& w
         }
         readyBestMelee(ctx);
     } else if (kind == "visit") {
-        ctx.scene.registry.each<Npc>([&](Entity n, Npc& npc) {
+        ctx.scene.registry.each<dangine::Npc>([&](Entity n, dangine::Npc& npc) {
             if (npc.id == what) e.target = n;
         });
         if (!e.target) {
