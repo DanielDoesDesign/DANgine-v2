@@ -12,6 +12,8 @@ add_library(sandbox_game STATIC
     src/blocks.cpp
     src/chunk_render.cpp
     src/cad_geometry.cpp
+    src/chunk_lighting.cpp
+    src/chunk_scatter.cpp
     src/conversation.cpp
     src/cutscene.cpp
     src/dialogue.cpp

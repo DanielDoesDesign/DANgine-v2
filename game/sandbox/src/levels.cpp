@@ -2,6 +2,8 @@
 
 #include "biomes.h"
 #include "blocks.h"
+#include "chunk_lighting.h"
+#include "chunk_scatter.h"
 #include "chunk_render.h"
 #include "chunk_stream.h"
 #include "dungeons.h"
@@ -19,7 +21,6 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
-#include <random>
 
 using nlohmann::json;
 using namespace dangine;
@@ -28,27 +29,6 @@ namespace {
 
 glm::vec3 vec3Of(const json& j, glm::vec3 fallback) {
     return j.is_array() && j.size() == 3 ? glm::vec3(j[0].get<float>(), j[1].get<float>(), j[2].get<float>()) : fallback;
-}
-
-float distanceToPath(const std::vector<glm::vec2>& path, glm::vec2 p) {
-    float best = 1e30f;
-    for (std::size_t i = 0; i + 1 < path.size(); ++i) {
-        const glm::vec2 a = path[i], b = path[i + 1], ab = b - a;
-        const float t = std::clamp(glm::dot(p - a, ab) / std::max(glm::dot(ab, ab), 1e-6f), 0.0f, 1.0f);
-        best = std::min(best, glm::length(p - (a + ab * t)));
-    }
-    return best;
-}
-
-float distanceToPaths(const std::vector<std::vector<glm::vec2>>& paths, glm::vec2 p) {
-    float best = 1e30f;
-    for (const auto& path : paths) best = std::min(best, distanceToPath(path, p));
-    return best;
-}
-
-float hash01(float x, float z) {
-    const float h = std::sin(x * 12.9898f + z * 78.233f) * 43758.5453f;
-    return h - std::floor(h);
 }
 
 void clearLevel(GameContext& ctx) {
@@ -127,21 +107,9 @@ struct TerrainShade {
     TerrainLook look;
 };
 
-// A terrain vertex, lit and tinted: biome turf, paths, rock on steep slopes, snow up high.
+// A terrain vertex, lit and tinted (biome turf, paths, rock on slopes, snow, baked light).
 glm::vec4 terrainColor(const TerrainShade& s, const glm::vec3& p, const glm::vec3& n) {
-    const TerrainLook& look = s.look;
-    glm::vec3 turf = look.grassTint;
-    if (!s.biomes.empty()) { // each region's turf, blended across borders
-        const std::vector<float> wt = s.biomes.weights({p.x, p.z});
-        turf = glm::vec3(0.0f);
-        for (std::size_t i = 0; i < wt.size(); ++i) turf += wt[i] * s.biomes.biomes[i].groundTint;
-    }
-    glm::vec3 tint = turf * (0.9f + 0.2f * hash01(std::floor(p.x / 6.0f), std::floor(p.z / 6.0f))); // patchy
-    const float onPath = 1.0f - std::clamp((distanceToPaths(look.paths, {p.x, p.z}) - 1.2f) / 1.5f, 0.0f, 1.0f);
-    tint = glm::mix(tint, look.pathColor * 1.4f, onPath);
-    if (n.y < 0.8f) tint = glm::mix(tint, glm::vec3(0.75f, 0.72f, 0.7f), 0.6f); // steep: rocky
-    if (p.y > look.snowLine) tint = glm::mix(tint, glm::vec3(1.6f), std::clamp((p.y - look.snowLine) / 4.0f, 0.0f, 0.85f));
-    return glm::vec4(sampleGridLight(s.map, s.lighting, p, n) * tint, 1.0f);
+    return terrainVertexColor(s.look, s.biomes, s.lighting, s.map, p, n); // chunk_lighting.h
 }
 
 // Chunk heights cut from the level's whole shaped field (a snapshot: sculpting makes a new one).
@@ -266,59 +234,9 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
     }
     applyPlayerStart(ctx, map.spawn);
     ctx.loadStats.mark("entities");
-    std::vector<glm::vec2> taken;
-    for (const json& f : j.value("flatten", json::array())) taken.emplace_back(f["pos"][0].get<float>(), f["pos"][1].get<float>());
-    const std::size_t plots = taken.size(); // the first `plots` entries are building plots (keep clear)
-    std::vector<glm::vec2> monsterSpots;
-    std::mt19937 rng(ts.seed * 7919u);
-    const float margin = std::max(6.0f, wallInset + 3.0f), size = ground.width();
-    for (const json& sc : j.value("scatter", json::array())) {
-        const std::string type = sc["type"];
-        const int count = sc.value("count", 10);
-        const float spacing = sc.value("spacing", 3.0f);
-        const float clearance = sc.value("clearance", 14.0f); // from plots
-        glm::vec2 near(size * 0.5f), range(size * 0.5f - margin);
-        int biome = -1; // "biome": only inside that region (sampled around its seed)
-        if (sc.contains("biome")) {
-            for (std::size_t b = 0; b < ctx.biomes.biomes.size(); ++b) {
-                if (ctx.biomes.biomes[b].name == sc["biome"].get<std::string>()) biome = static_cast<int>(b);
-            }
-            if (biome < 0) log::warn("sandbox: scatter: no biome '{}'", sc["biome"].get<std::string>());
-            else near = ctx.biomes.biomes[static_cast<std::size_t>(biome)].centre, range = glm::vec2(sc.value("radius", 60.0f));
-        }
-        if (sc.contains("near")) {
-            near = {sc["near"][0].get<float>(), sc["near"][1].get<float>()};
-            range = glm::vec2(sc.value("radius", 20.0f));
-        }
-        // Monsters keep their own spacing list: props must not crowd them out of a biome.
-        bool monster = false;
-        if (const Entity probe = spawnPrefab(ctx, type, glm::vec3(0.0f)); probe != kNoEntity) {
-            monster = ctx.registry.has<Brain>(probe);
-            ctx.registry.destroy(probe);
-        }
-        std::vector<glm::vec2>& mine = monster ? monsterSpots : taken;
-        std::uniform_real_distribution<float> ux(near.x - range.x, near.x + range.x), uz(near.y - range.y, near.y + range.y);
-        int placed = 0;
-        for (int tries = 0; placed < count && tries < count * 60; ++tries) {
-            const glm::vec2 p(ux(rng), uz(rng));
-            if (p.x < margin || p.y < margin || p.x > size - margin || p.y > size - margin) continue; // re-roll, never clamp
-            if (distanceToPaths(paths, p) < 3.5f) continue;
-            if (biome >= 0 && ctx.biomes.at(p) != biome) continue;
-            const float h = ground.heightAt(p.x, p.y);
-            const float slope = std::max(std::abs(ground.heightAt(p.x + 1.0f, p.y) - h), std::abs(ground.heightAt(p.x, p.y + 1.0f) - h));
-            if (slope > 0.8f || h > snowLine - 2.0f) continue; // cliffs and peaks stay bare
-            bool ok = true;
-            for (std::size_t k = 0; k < plots && ok; ++k) ok = glm::length(p - taken[k]) >= clearance;
-            for (std::size_t k = monster ? 0 : plots; k < mine.size() && ok; ++k) ok = glm::length(p - mine[k]) >= spacing;
-            if (!ok) continue;
-            mine.push_back(p);
-            const float yaw = std::uniform_real_distribution<float>(0.0f, 360.0f)(rng);
-            spawnPrefab(ctx, type, {p.x, h, p.y}, yaw);
-            ++placed;
-        }
-        if (placed < count) log::warn("sandbox: scatter {}: placed {}/{}", type, placed, count);
-    }
-    levelMonsters(ctx); // their level is the danger where they stand
+    // Scattered ones: every chunk's share, the same as when chunks stream in one by one.
+    const ScatterRules scatter = scatterRules(j, ctx.biomes, [&](const std::string& type) { return isMonsterPrefab(ctx, type); });
+    spawnScatter(ctx, scatterLevel(scatter, ctx.biomes, ground));
     ctx.loadStats.mark("scatter");
 
     // Large solids (buildings) block the walk grid.
