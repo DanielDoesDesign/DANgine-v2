@@ -4,7 +4,7 @@
 #include "levels.h"
 #include "loot.h"
 #include "prefabs.h"
-#include "sleep.h"
+#include <dangine/sleep.h>
 
 #include <dangine/devtools.h>
 
@@ -330,14 +330,14 @@ void chunkEdgeSystem(GameContext& ctx) {
     if (!s) return;
     auto& reg = ctx.scene.registry;
     std::vector<Entity> released;
-    reg.each<EdgeHold>([&](Entity e, EdgeHold& h) {
+    reg.each<dangine::EdgeHold>([&](Entity e, dangine::EdgeHold& h) {
         if (s->index.loaded(h.into)) released.push_back(e);
     });
-    for (const Entity e : released) reg.remove<EdgeHold>(e); // sleepSystem wakes it by distance as usual
+    for (const Entity e : released) reg.remove<dangine::EdgeHold>(e); // sleepSystem wakes it by distance as usual
     const float cell = cellSize(ctx);
     std::vector<std::pair<Entity, dangine::ChunkKey>> held;
     reg.each<dangine::Body>([&](Entity e, dangine::Body& b) {
-        if (e == ctx.scene.playerEntity || reg.has<EdgeHold>(e)) return;
+        if (e == ctx.scene.playerEntity || reg.has<dangine::EdgeHold>(e)) return;
         const glm::vec2 at(b.controller.position.x, b.controller.position.z), v(b.controller.velocity.x, b.controller.velocity.z);
         const float speed = glm::length(v);
         const glm::vec2 ahead = speed > 0.01f ? at + v / speed * kLookAhead : at;
@@ -348,14 +348,14 @@ void chunkEdgeSystem(GameContext& ctx) {
         held.emplace_back(e, next);
     });
     for (const auto& [e, into] : held) {
-        reg.add<EdgeHold>(e, {into});
+        reg.add<dangine::EdgeHold>(e, {into});
         reg.add<dangine::Asleep>(e);
     }
 }
 
 ChunkEntityCounts chunkEntityCounts(GameContext& ctx) {
     ChunkEntityCounts c;
-    c.held = ctx.scene.registry.count<EdgeHold>();
+    c.held = ctx.scene.registry.count<dangine::EdgeHold>();
     const ChunkEntityState* s = findState(ctx);
     if (!s) return c;
     c.chunks = s->index.loadedCount();

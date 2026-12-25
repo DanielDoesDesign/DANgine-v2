@@ -1,7 +1,7 @@
 // The overworld's height shaping per chunk (terrain_shape.h): every chunk equals the whole field
 // over its window, and the whole field is what the old in-place shaping made.
 #include "biomes.h"
-#include "terrain_shape.h"
+#include <dangine/terrain_shape.h>
 
 #include <doctest/doctest.h>
 #include <nlohmann/json.hpp>
@@ -39,7 +39,7 @@ json synthetic() {
 
 // The shaping as loadOutdoors did it before chunks: on the whole field, in place.
 dangine::Heightfield legacyShape(const json& j, const dangine::BiomeMap& biomes) {
-    dangine::Heightfield hf = dangine::makeNoiseHeightfield(terrainNoiseSettings(j));
+    dangine::Heightfield hf = dangine::makeNoiseHeightfield(dangine::terrainNoiseSettings(j));
     const json border = j.value("border", json::object());
     const float borderWidth = border.value("width", 0.0f), borderHeight = border.value("height", 0.0f);
     for (int r = 0; r < hf.rows; ++r) {
@@ -59,7 +59,7 @@ dangine::Heightfield legacyShape(const json& j, const dangine::BiomeMap& biomes)
         const glm::vec2 c(f["pos"][0].get<float>(), f["pos"][1].get<float>());
         dangine::flattenHeightfield(hf, c, f.value("radius", 10.0f), hf.heightAt(c.x, c.y));
     }
-    for (const auto& path : terrainPaths(j)) {
+    for (const auto& path : dangine::terrainPaths(j)) {
         for (std::size_t i = 0; i + 1 < path.size(); ++i) {
             const float len = glm::length(path[i + 1] - path[i]);
             for (float s = 0.0f; s < len; s += 3.0f) {
@@ -69,20 +69,20 @@ dangine::Heightfield legacyShape(const json& j, const dangine::BiomeMap& biomes)
         }
     }
     for (const json& s : j.value("sculpt", json::array()))
-        applySculpt(hf, {s["pos"][0].get<float>(), s["pos"][1].get<float>()}, s.value("radius", 4.0f), s.value("height", 1.0f));
+        dangine::applySculpt(hf, {s["pos"][0].get<float>(), s["pos"][1].get<float>()}, s.value("radius", 4.0f), s.value("height", 1.0f));
     return hf;
 }
 
 // Every chunk touching the field, against the whole field over its window (the shared edges
 // included). Returns the largest difference.
 float worstChunkError(const json& j, const dangine::BiomeMap& biomes) {
-    const dangine::Heightfield whole = buildTerrainHeights(j, biomes);
+    const dangine::Heightfield whole = dangine::buildTerrainHeights(j, biomes);
     const int chunks = (whole.cols - 2) / dangine::kChunkCells + 1;
     float worst = 0.0f;
     for (int cz = 0; cz < chunks; ++cz) {
         for (int cx = 0; cx < chunks; ++cx) {
             const dangine::ChunkKey key{cx, cz};
-            const dangine::Heightfield chunk = buildChunkHeights(j, biomes, key);
+            const dangine::Heightfield chunk = dangine::buildChunkHeights(j, biomes, key);
             REQUIRE(chunk.cols == dangine::kChunkCells + 1);
             REQUIRE(chunk.rows == dangine::kChunkCells + 1);
             const dangine::HeightfieldCellRect rect = dangine::chunkCells(key);
@@ -124,15 +124,15 @@ TEST_CASE("terrain shape: chunks with flatten, paths and sculpt equal the whole 
 TEST_CASE("terrain shape: the whole field matches the old in-place shaping") {
     for (const json& j : {overworld(), synthetic()}) {
         const dangine::BiomeMap biomes = dangine::parseBiomes(j.value("biomes", json::array()));
-        CHECK(worstDifference(buildTerrainHeights(j, biomes), legacyShape(j, biomes)) <= 1e-4f);
+        CHECK(worstDifference(dangine::buildTerrainHeights(j, biomes), legacyShape(j, biomes)) <= 1e-4f);
     }
 }
 
 TEST_CASE("terrain shape: a live sculpt stroke matches the reloaded level") {
     json j = synthetic();
     const dangine::BiomeMap biomes = dangine::parseBiomes(j["biomes"]);
-    dangine::Heightfield live = buildTerrainHeights(j, biomes);
-    applySculpt(live, {20.0f, 40.0f}, 7.0f, 2.5f);
+    dangine::Heightfield live = dangine::buildTerrainHeights(j, biomes);
+    dangine::applySculpt(live, {20.0f, 40.0f}, 7.0f, 2.5f);
     j["sculpt"].push_back({{"pos", {20.0f, 40.0f}}, {"radius", 7.0f}, {"height", 2.5f}});
-    CHECK(worstDifference(live, buildTerrainHeights(j, biomes)) <= 1e-5f);
+    CHECK(worstDifference(live, dangine::buildTerrainHeights(j, biomes)) <= 1e-5f);
 }

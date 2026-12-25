@@ -47,7 +47,7 @@ struct Errand {
 // The sandbox's state: the engine's Scene (registry, active World, flags, travel, editor marks) plus
 // what only this game has.
 struct GameContext {
-    GameContext(); // registers the game's prefab recipes in scene.prefabs (prefabs.cpp)
+    GameContext(); // registers the game's prefab recipes and sleep rules in the scene (game_context.cpp)
     GameContext(const GameContext&) = delete; // scene.prefabs refers back to this context
     GameContext& operator=(const GameContext&) = delete;
 

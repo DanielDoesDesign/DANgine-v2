@@ -3,7 +3,7 @@
 #include "area_entities.h"
 #include "area_stream.h"
 #include "biomes.h"
-#include "blocks.h"
+#include <dangine/blocks.h>
 #include "chunk_entities.h"
 #include "chunk_lighting.h"
 #include "chunk_scatter.h"
@@ -17,7 +17,7 @@
 #include "prefabs.h"
 #include "rigs.h"
 #include "systems.h"
-#include "terrain_shape.h"
+#include <dangine/terrain_shape.h>
 
 #include <nlohmann/json.hpp>
 
@@ -162,13 +162,13 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
         return false;
     }
     const json& t = j.at("terrain");
-    const NoiseTerrainSettings ts = terrainNoiseSettings(j);
+    const NoiseTerrainSettings ts = dangine::terrainNoiseSettings(j);
     ctx.scene.world.biomes = dangine::parseBiomes(j.value("biomes", json::array()));
     ctx.biomeDanger = parseBiomeDanger(j.value("biomes", json::array()));
     const float wallInset = j.value("border", json::object()).value("wall", 0.0f); // walkable distance from the edge stops here
     // Shape: biome relief, border mountains, flat plots, gentle paths, sculpt strokes (terrain_shape.h).
-    ctx.scene.world.terrain = buildTerrainHeights(j, ctx.scene.world.biomes);
-    const std::vector<std::vector<glm::vec2>> paths = terrainPaths(j);
+    ctx.scene.world.terrain = dangine::buildTerrainHeights(j, ctx.scene.world.biomes);
+    const std::vector<std::vector<glm::vec2>> paths = dangine::terrainPaths(j);
     const Heightfield& ground = *ctx.scene.world.terrain;
     const float snowLine = t.value("snowLine", 1e9f); // the ground's collision arrives with its chunks
     ctx.scene.loadStats.mark("terrain");
@@ -389,7 +389,7 @@ bool loadLevel(GameContext& ctx, const std::string& name, const std::string& spa
             ctx.scene.world.view.fog.scatter = fj.value("scatter", outdoors ? 0.35f : 0.7f);
             finishDungeon(ctx, j);
             ctx.scene.loadStats.mark("entities");
-            rebuildBlocks(ctx, j.value("blocks", json())); // blockout shapes, after the level's geometry and light
+            dangine::rebuildBlocks(ctx.scene, j.value("blocks", json())); // blockout shapes, after the level's geometry and light
             ctx.scene.loadStats.mark("blocks");
         }
         if (ok && j.contains("gallery")) finishGallery(ctx, j), ctx.scene.loadStats.mark("entities");
@@ -457,7 +457,7 @@ void sculptTerrain(GameContext& ctx, glm::vec2 centre, float radius, float heigh
     const auto t0 = std::chrono::steady_clock::now();
     Heightfield& ground = *ctx.scene.world.terrain;
     const Heightfield before = ground;
-    applySculpt(ground, centre, radius, height);
+    dangine::applySculpt(ground, centre, radius, height);
 
     // What stood on the ground moves with it: its transform, body, solid and colliders.
     struct Moved {

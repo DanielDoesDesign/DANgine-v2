@@ -54,8 +54,6 @@ void areaStreamOverlay(const GameContext& ctx);
 
 // ---- Pure parts (tested) -------------------------------------------------------------------
 
-// Portal hops from area `from` to every area (-1: not reachable); all -1 when `from` is -1.
-std::vector<int> areaHops(const dangine::AreaGraph& graph, int from);
 
 // One mesh of an area: a surface over one texture square.
 struct AreaPart {

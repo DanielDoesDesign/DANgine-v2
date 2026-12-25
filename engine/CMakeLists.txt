@@ -48,6 +48,10 @@ add_library(dangine STATIC
     src/ui/control_indicator.cpp
     src/ui/speech_bubble.cpp
     src/scene/assets.cpp
+    src/scene/sleep.cpp
+    src/scene/blocks.cpp
+    src/scene/area_cull.cpp
+    src/scene/terrain_shape.cpp
     src/scene/biomes.cpp
     src/scene/rigs.cpp
 )

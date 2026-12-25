@@ -1,5 +1,5 @@
 #include "systems.h"
-#include "area_cull.h"
+#include <dangine/area_cull.h>
 #include "weapons.h"
 
 
@@ -294,7 +294,7 @@ glm::vec3 markTint(glm::vec3 c, bool selected, bool hovered, double time) {
     return (selected || hovered) ? glm::min(c, glm::vec3(2.0f)) : c;
 }
 
-void renderSystem(GameContext& ctx, dangine::Renderer& r, double time, const AreaCull* cull) {
+void renderSystem(GameContext& ctx, dangine::Renderer& r, double time, const dangine::AreaCull* cull) {
     { // The lights the haze glows around: the nearest few to the eye.
         const glm::vec3 eye = ctx.player->camera().position;
         std::vector<std::pair<float, dangine::ScatterLight>> near;

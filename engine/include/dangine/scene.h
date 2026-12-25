@@ -16,6 +16,7 @@
 #include <dangine/renderer.h>
 
 #include <chrono>
+#include <functional>
 #include <map>
 #include <optional>
 #include <set>
@@ -138,12 +139,19 @@ struct World {
     SurfaceTextures surfaces;                 // grid levels
 };
 
+// What the sleep system (sleep.h) asks the game. Bodies and Animators always count as sleepers.
+struct SleepRules {
+    std::function<bool(const Registry&, Entity)> sleeper;  // also a sleeper (e.g. an AI); may be empty
+    std::function<bool(const Registry&, Entity)> fighting; // stays awake whatever the distance; may be empty
+};
+
 // The session around the active World.
 struct Scene {
     Registry registry;
     World world;
     AssetCache assets;      // textures, models, rigs and animation libraries, loaded once
     PrefabRegistry prefabs; // the game's recipes, by name
+    SleepRules sleepRules;  // the game's additions to the sleep system
     Renderer* renderer = nullptr;
     Entity playerEntity = kNoEntity;
     LoadStats loadStats;       // the last level load

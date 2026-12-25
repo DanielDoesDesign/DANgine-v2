@@ -1,4 +1,4 @@
-#include "area_cull.h"
+#include <dangine/area_cull.h>
 
 #include <dangine/areas.h>
 #include <dangine/grid_map.h>
@@ -38,10 +38,10 @@ const std::vector<std::string> kTwoRooms = {
 } // namespace
 
 TEST_CASE("area cull: shows") {
-    AreaCull off;
+    dangine::AreaCull off;
     CHECK(off.shows(0));
     CHECK(off.shows(5));
-    AreaCull on;
+    dangine::AreaCull on;
     on.active = true;
     on.visible = {1, 0};
     CHECK(on.shows(-1)); // in no area: always drawn
@@ -56,13 +56,13 @@ TEST_CASE("area cull: facing a wall hides the other room, facing the door shows 
     const int left = areaAtTile(g, {1, 2}), right = areaAtTile(g, {6, 2});
     const glm::vec3 eye = at(2.0f, 2.0f);
 
-    const AreaCull wall = cullAreas(g, eye, viewProj(eye, eye + glm::vec3(-1, 0, 0)));
+    const dangine::AreaCull wall = dangine::cullAreas(g, eye, viewProj(eye, eye + glm::vec3(-1, 0, 0)));
     CHECK(wall.active);
     CHECK(wall.visibleAreas == 1);
     CHECK(wall.shows(left));
     CHECK_FALSE(wall.shows(right));
 
-    const AreaCull door = cullAreas(g, eye, viewProj(eye, eye + glm::vec3(1, 0, 0)));
+    const dangine::AreaCull door = dangine::cullAreas(g, eye, viewProj(eye, eye + glm::vec3(1, 0, 0)));
     CHECK(door.visibleAreas == 2);
     CHECK(door.shows(right));
     CHECK(door.portalsPassed >= 1);
@@ -72,7 +72,7 @@ TEST_CASE("area cull: facing a wall hides the other room, facing the door shows 
 TEST_CASE("area cull: an eye in no area sees everything") {
     const AreaGraph g = buildAreas(makeMap(kTwoRooms));
     const glm::vec3 eye = at(0.0f, 0.0f); // inside the wall
-    const AreaCull c = cullAreas(g, eye, viewProj(eye, eye + glm::vec3(1, 0, 0)));
+    const dangine::AreaCull c = dangine::cullAreas(g, eye, viewProj(eye, eye + glm::vec3(1, 0, 0)));
     CHECK(c.visibleAreas == 2);
     CHECK(c.shows(0));
     CHECK(c.shows(1));
@@ -80,7 +80,7 @@ TEST_CASE("area cull: an eye in no area sees everything") {
 
 
 TEST_CASE("area cull: seen lists the visible areas, none when not culling") {
-    AreaCull on;
+    dangine::AreaCull on;
     on.active = true;
     on.visible = {0, 1, 1};
     CHECK(on.seen() == std::vector<int>{1, 2});

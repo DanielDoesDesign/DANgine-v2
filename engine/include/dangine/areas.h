@@ -98,6 +98,10 @@ int areaAtCell(const AreaGraph& graph, glm::ivec2 tile, int storey);
 // highest at most 0.05 above the point, else the first. -1 if none.
 int areaAt(const AreaGraph& graph, const glm::vec3& position);
 
+// Portal hops from area `from` to every area (breadth first over the portals): 0 for `from`, -1 for
+// areas it cannot reach (or for every area when `from` is not an area).
+std::vector<int> areaHops(const AreaGraph& graph, int from);
+
 // A rectangle on screen in normalized device coordinates ([-1, 1] on both axes).
 struct NdcRect {
     glm::vec2 min{-1.0f}, max{1.0f};

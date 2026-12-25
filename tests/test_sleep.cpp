@@ -2,7 +2,7 @@
 // ones wake; the player and anything fighting it never sleep. No window: the systems run on a bare
 // GameContext (no map or collision, which only awake entities would touch).
 #include "rigs.h"
-#include "sleep.h"
+#include <dangine/sleep.h>
 #include "systems.h"
 
 #include <doctest/doctest.h>
@@ -37,10 +37,10 @@ struct World {
 
 TEST_CASE("sleep: a far slime sleeps, holds still and stops thinking; it wakes when the player comes near") {
     World w({100.0f, 0.0f, 0.0f});
-    sleepSystem(w.ctx, 40.0f, 8.0f);
+    dangine::sleepSystem(w.ctx.scene, 40.0f, 8.0f);
     REQUIRE(w.asleep());
-    CHECK(sleepCounts(w.ctx).asleep == 1);
-    CHECK(sleepCounts(w.ctx).awake == 0);
+    CHECK(dangine::sleepCounts(w.ctx.scene).asleep == 1);
+    CHECK(dangine::sleepCounts(w.ctx.scene).awake == 0);
 
     for (int i = 0; i < 10; ++i) {
         brainSystem(w.ctx, 0.1f);
@@ -59,21 +59,21 @@ TEST_CASE("sleep: a far slime sleeps, holds still and stops thinking; it wakes w
 
     // Hysteresis: between the wake radius and wake + margin it stays asleep.
     w.ctx.scene.registry.get<dangine::Transform>(w.player)->position = {56.0f, 0.0f, 0.0f}; // 44 m away
-    sleepSystem(w.ctx, 40.0f, 8.0f);
+    dangine::sleepSystem(w.ctx.scene, 40.0f, 8.0f);
     CHECK(w.asleep());
 
     // Inside the wake radius: awake.
     w.ctx.scene.registry.get<dangine::Transform>(w.player)->position = {70.0f, 0.0f, 0.0f}; // 30 m away
-    sleepSystem(w.ctx, 40.0f, 8.0f);
+    dangine::sleepSystem(w.ctx.scene, 40.0f, 8.0f);
     CHECK_FALSE(w.asleep());
-    CHECK(sleepCounts(w.ctx).awake == 1);
+    CHECK(dangine::sleepCounts(w.ctx.scene).awake == 1);
 
     // And an awake one stays awake until it passes wake + margin.
     w.ctx.scene.registry.get<dangine::Transform>(w.player)->position = {56.0f, 0.0f, 0.0f};
-    sleepSystem(w.ctx, 40.0f, 8.0f);
+    dangine::sleepSystem(w.ctx.scene, 40.0f, 8.0f);
     CHECK_FALSE(w.asleep());
     w.ctx.scene.registry.get<dangine::Transform>(w.player)->position = {40.0f, 0.0f, 0.0f}; // 60 m away
-    sleepSystem(w.ctx, 40.0f, 8.0f);
+    dangine::sleepSystem(w.ctx.scene, 40.0f, 8.0f);
     CHECK(w.asleep());
 }
 
@@ -81,21 +81,21 @@ TEST_CASE("sleep: the player and anything fighting it never sleep") {
     World w({100.0f, 0.0f, 0.0f});
     w.ctx.scene.registry.add<dangine::Animator>(w.player); // the player is a sleeper by components, but never sleeps
     w.ctx.scene.registry.get<Brain>(w.slime)->state = Brain::State::Chase;
-    sleepSystem(w.ctx, 40.0f);
+    dangine::sleepSystem(w.ctx.scene, 40.0f);
     CHECK_FALSE(w.ctx.scene.registry.has<dangine::Asleep>(w.player));
     CHECK_FALSE(w.asleep());
 
     // Calmed down: it sleeps; hurt: it wakes at once, wherever it is.
     w.ctx.scene.registry.get<Brain>(w.slime)->state = Brain::State::Wander;
-    sleepSystem(w.ctx, 40.0f);
+    dangine::sleepSystem(w.ctx.scene, 40.0f);
     CHECK(w.asleep());
     w.ctx.scene.registry.add<Health>(w.slime, {.hurtFlash = 0.2f});
-    sleepSystem(w.ctx, 40.0f);
+    dangine::sleepSystem(w.ctx.scene, 40.0f);
     CHECK_FALSE(w.asleep());
 
     // No player at all: nothing sleeps.
     w.ctx.scene.registry.get<Health>(w.slime)->hurtFlash = 0.0f;
     w.ctx.scene.playerEntity = dangine::kNoEntity;
-    sleepSystem(w.ctx, 40.0f);
+    dangine::sleepSystem(w.ctx.scene, 40.0f);
     CHECK_FALSE(w.asleep());
 }

@@ -7,7 +7,7 @@
 
 #include "thumbnails.h"
 
-#include "blocks.h"
+#include <dangine/blocks.h>
 #include "components.h"
 #include "hud.h"
 #include "levels.h"
@@ -329,7 +329,7 @@ json* Editor::item() {
 
 void Editor::changed() {
     ++revision_;
-    if (blockSel_) rebuildBlocks(ctx_, nlohmann::json::parse(doc_.value("blocks", json::array()).dump())); // cheap: just the blocks
+    if (blockSel_) dangine::rebuildBlocks(ctx_.scene, nlohmann::json::parse(doc_.value("blocks", json::array()).dump())); // cheap: just the blocks
     else rebuildIn_ = std::max(rebuildIn_, 0.0f) > 0.0f ? rebuildIn_ : 0.3f;
 }
 
@@ -405,7 +405,7 @@ void Editor::placeBlock(glm::vec3 base, float yawDeg) {
 
 int Editor::pickBlock(const glm::vec3& origin, const glm::vec3& dir, float* distance, glm::vec3* normal) const {
     dangine::RayHit hit;
-    const int best = raycastBlocks(doc_.value("blocks", json::array()), origin, dir, 1e4f, hit);
+    const int best = dangine::raycastBlocks(doc_.value("blocks", json::array()), origin, dir, 1e4f, hit);
     if (distance) *distance = best >= 0 ? hit.distance : 1e9f;
     if (normal && best >= 0) *normal = hit.normal;
     return best;

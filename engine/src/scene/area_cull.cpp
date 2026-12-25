@@ -1,8 +1,10 @@
-#include "area_cull.h"
+#include <dangine/area_cull.h>
 
 #include <dangine/dangine.h>
 
 #include <glm/gtc/matrix_transform.hpp>
+
+namespace dangine {
 
 std::vector<int> AreaCull::seen() const {
     std::vector<int> out;
@@ -13,8 +15,8 @@ std::vector<int> AreaCull::seen() const {
     return out;
 }
 
-AreaCull cullAreas(const dangine::AreaGraph& graph, const glm::vec3& eye, const glm::mat4& viewProj) {
-    const dangine::AreaVisibility seen = dangine::visibleAreas(graph, eye, viewProj);
+AreaCull cullAreas(const AreaGraph& graph, const glm::vec3& eye, const glm::mat4& viewProj) {
+    const AreaVisibility seen = visibleAreas(graph, eye, viewProj);
     AreaCull out;
     out.active = true;
     out.visible.assign(graph.areas.size(), 0);
@@ -27,24 +29,25 @@ AreaCull cullAreas(const dangine::AreaGraph& graph, const glm::vec3& eye, const 
     return out;
 }
 
-AreaCull cullForCamera(const GameContext& ctx, const dangine::Camera& camera, float aspect, bool allowed) {
-    if (ctx.scene.world.areas.areas.empty()) return {};
-    const dangine::CVar* on = dangine::cvars().find("r_portals");
-    if (!allowed || camera.ortho || ctx.scene.world.terrain || (on && !on->asBool())) {
+AreaCull cullForCamera(const Scene& scene, const Camera& camera, float aspect, bool allowed) {
+    if (scene.world.areas.areas.empty()) return {};
+    const CVar* on = cvars().find("r_portals");
+    if (!allowed || camera.ortho || scene.world.terrain || (on && !on->asBool())) {
         AreaCull all;
-        all.visibleAreas = static_cast<int>(ctx.scene.world.areas.areas.size());
+        all.visibleAreas = static_cast<int>(scene.world.areas.areas.size());
         return all;
     }
     // The renderer's projection (OpenGL clip space) for this viewport.
     const glm::mat4 proj = glm::perspective(camera.fovY, aspect, camera.nearPlane, camera.farPlane);
-    return cullAreas(ctx.scene.world.areas, camera.position, proj * camera.view());
+    return cullAreas(scene.world.areas, camera.position, proj * camera.view());
 }
 
 void registerAreaCull(const AreaCull& cull) {
-    using dangine::watch;
-    dangine::cvars().add("r_portals", "1", "sandbox: portal culling in dungeons (draw only the areas the camera can see; 0 = draw all)");
+    cvars().add("r_portals", "1", "portal culling in dungeons (draw only the areas the camera can see; 0 = draw all)");
     watch("ar_visible", [&cull] { return static_cast<double>(cull.visibleAreas); }, "dungeon areas drawn last frame (all of them when not culling)");
     watch("ar_portals_tested", [&cull] { return static_cast<double>(cull.portalsTested); }, "portals projected by last frame's culling");
     watch("ar_portals_passed", [&cull] { return static_cast<double>(cull.portalsPassed); }, "portals last frame's culling saw through");
     watch("ar_statics_hidden", [&cull] { return static_cast<double>(cull.staticsHidden); }, "level meshes skipped last frame: in areas out of sight (r_portals)");
 }
+
+} // namespace dangine

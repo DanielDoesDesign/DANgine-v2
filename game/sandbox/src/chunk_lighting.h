@@ -4,7 +4,7 @@
 // steep slopes, snow up high). One chunk needs only the lights that reach it, so a chunk takes a copy of
 // those and is coloured on a worker thread; a vertex on a shared edge gets the same colour from either
 // chunk as from the whole terrain, so there are no seams.
-#include "biomes.h"
+#include <dangine/biomes.h>
 #include <dangine/chunk.h>
 #include "game_context.h"
 

@@ -15,18 +15,22 @@
 // (height 0) is the +Z face, its high edge (height h) is the -Z face, which is a full-height
 // vertical back wall; the sides are right triangles. So "walk forward up the ramp" = the
 // ramp's yaw is your view yaw.
-#include "game_context.h"
+#include <dangine/scene.h>
 
 #include <nlohmann/json_fwd.hpp>
 
-// Replaces the level's blocks (meshes in ctx.scene.world.view.statics flagged `block`, colliders tagged in
-// ctx.scene.world.collision) with `blocks`, leaving the rest of the level alone: the level loader calls it
+namespace dangine {
+
+// Replaces the level's blocks (meshes in scene.world.view.statics flagged `block`, colliders tagged in
+// scene.world.collision) with `blocks`, leaving the rest of the level alone: the level loader calls it
 // once the geometry and lighting exist, the editor after each edit. clearLevel frees them with
 // the other statics.
-void rebuildBlocks(GameContext& ctx, const nlohmann::json& blocks);
+void rebuildBlocks(Scene& scene, const nlohmann::json& blocks);
 
 // The first of `blocks` that the ray origin + t * dir (dir unit length, t <= maxDist) meets, by its
 // exact solid (a ramp by its slope, a turned box by its turned faces): its index, with `hit` set;
 // -1 when none. Blocks the origin is inside are skipped.
 int raycastBlocks(const nlohmann::json& blocks, const glm::vec3& origin, const glm::vec3& dir, float maxDist,
-                  dangine::RayHit& hit);
+                  RayHit& hit);
+
+} // namespace dangine

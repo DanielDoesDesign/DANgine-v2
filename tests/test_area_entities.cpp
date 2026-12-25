@@ -2,7 +2,7 @@
 // tracking, and sleeping by hops (sleep.h). No window: a bare GameContext with ctx.scene.world.areas built from
 // a small grid (sleeping and tracking touch neither map nor collision).
 #include "area_entities.h"
-#include "sleep.h"
+#include <dangine/sleep.h>
 
 #include <doctest/doctest.h>
 
@@ -49,7 +49,7 @@ struct World {
     void movePlayer(glm::vec3 at) { ctx.scene.registry.get<dangine::Transform>(ctx.scene.playerEntity)->position = at; }
     void update(int wakeHops) {
         areaTrackSystem(ctx);
-        sleepSystem(ctx, 60.0f, 8.0f, wakeHops);
+        dangine::sleepSystem(ctx.scene, 60.0f, 8.0f, wakeHops);
     }
     bool asleep(dangine::Entity e) const { return ctx.scene.registry.has<dangine::Asleep>(e); }
 };
@@ -96,20 +96,20 @@ TEST_CASE("area entities: InArea follows entities that move; nothing is tracked 
 
 TEST_CASE("sleep: the rule by distance and portal hops") {
     // Areas do not apply: the radius alone, with its hysteresis band.
-    CHECK_FALSE(sleepsAfter(false, 47.0f, kNoHops, 40.0f, 8.0f, 2));
-    CHECK(sleepsAfter(false, 49.0f, kNoHops, 40.0f, 8.0f, 2));
-    CHECK(sleepsAfter(true, 44.0f, kNoHops, 40.0f, 8.0f, 2));
-    CHECK_FALSE(sleepsAfter(true, 40.0f, kNoHops, 40.0f, 8.0f, 2));
+    CHECK_FALSE(dangine::sleepsAfter(false, 47.0f, dangine::kNoHops, 40.0f, 8.0f, 2));
+    CHECK(dangine::sleepsAfter(false, 49.0f, dangine::kNoHops, 40.0f, 8.0f, 2));
+    CHECK(dangine::sleepsAfter(true, 44.0f, dangine::kNoHops, 40.0f, 8.0f, 2));
+    CHECK_FALSE(dangine::sleepsAfter(true, 40.0f, dangine::kNoHops, 40.0f, 8.0f, 2));
     // Hops: sleep beyond wakeHops + 1, wake within wakeHops; in between, keep the state.
-    CHECK(sleepsAfter(false, 5.0f, 4, 40.0f, 8.0f, 2));
-    CHECK_FALSE(sleepsAfter(false, 5.0f, 3, 40.0f, 8.0f, 2));
-    CHECK(sleepsAfter(true, 5.0f, 3, 40.0f, 8.0f, 2));
-    CHECK_FALSE(sleepsAfter(true, 5.0f, 2, 40.0f, 8.0f, 2));
-    CHECK(sleepsAfter(false, 5.0f, -1, 40.0f, 8.0f, 2)); // unreachable
-    CHECK(sleepsAfter(true, 5.0f, -1, 40.0f, 8.0f, 2));
+    CHECK(dangine::sleepsAfter(false, 5.0f, 4, 40.0f, 8.0f, 2));
+    CHECK_FALSE(dangine::sleepsAfter(false, 5.0f, 3, 40.0f, 8.0f, 2));
+    CHECK(dangine::sleepsAfter(true, 5.0f, 3, 40.0f, 8.0f, 2));
+    CHECK_FALSE(dangine::sleepsAfter(true, 5.0f, 2, 40.0f, 8.0f, 2));
+    CHECK(dangine::sleepsAfter(false, 5.0f, -1, 40.0f, 8.0f, 2)); // unreachable
+    CHECK(dangine::sleepsAfter(true, 5.0f, -1, 40.0f, 8.0f, 2));
     // Both must say near to wake; either far puts it to sleep.
-    CHECK(sleepsAfter(true, 45.0f, 0, 40.0f, 8.0f, 2));
-    CHECK(sleepsAfter(false, 49.0f, 0, 40.0f, 8.0f, 2));
+    CHECK(dangine::sleepsAfter(true, 45.0f, 0, 40.0f, 8.0f, 2));
+    CHECK(dangine::sleepsAfter(false, 49.0f, 0, 40.0f, 8.0f, 2));
 }
 
 TEST_CASE("sleep: in dungeons, sleepers sleep by portal hops from the player's area") {

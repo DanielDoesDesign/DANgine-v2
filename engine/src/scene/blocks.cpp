@@ -1,4 +1,7 @@
-#include "blocks.h"
+#include <dangine/blocks.h>
+#include <dangine/frustum.h>
+#include <dangine/log.h>
+#include <dangine/mesh_edges.h>
 
 #include <nlohmann/json.hpp>
 
@@ -10,8 +13,9 @@
 #include <cmath>
 #include <vector>
 
+namespace dangine {
+
 using nlohmann::json;
-using namespace dangine;
 
 namespace {
 
@@ -61,12 +65,12 @@ bool parseBlock(const json& j, Block& out) try {
     return false;
 }
 
-std::string texturePath(const GameContext& ctx, const Block& b) {
+std::string texturePath(const Scene& scene, const Block& b) {
     const bool surface = b.tex == "wall" || b.tex == "floor" || b.tex == "ceiling";
     if (!surface) return b.tex.empty() ? kBlockoutTexture : b.tex;
-    if (ctx.scene.world.terrain || ctx.scene.world.surfaces.walls.empty()) return kBlockoutTexture; // only grid levels have them
-    const glm::ivec2 tile = gridTileAt(ctx.scene.world.map, b.pos);
-    return b.tex == "wall" ? ctx.scene.world.surfaces.wall(tile) : b.tex == "floor" ? ctx.scene.world.surfaces.floor(tile) : ctx.scene.world.surfaces.ceiling(tile);
+    if (scene.world.terrain || scene.world.surfaces.walls.empty()) return kBlockoutTexture; // only grid levels have them
+    const glm::ivec2 tile = gridTileAt(scene.world.map, b.pos);
+    return b.tex == "wall" ? scene.world.surfaces.wall(tile) : b.tex == "floor" ? scene.world.surfaces.floor(tile) : scene.world.surfaces.ceiling(tile);
 }
 
 // Appends a face, p0..p3 counter-clockwise seen from outside (a triangle repeats p0 as p3).
@@ -74,9 +78,9 @@ std::string texturePath(const GameContext& ctx, const Block& b) {
 // blocks tile instead of stretching: tops use world x/z, other faces their own plane (a
 // horizontal tangent and the in-plane up), with v counted down from the wall top as on walls.
 // Lit per vertex like the grid (cells of about a metre when there are lights to show).
-void addFace(const GameContext& ctx, MeshData& m, const std::array<glm::vec3, 4>& p) {
+void addFace(const Scene& scene, MeshData& m, const std::array<glm::vec3, 4>& p) {
     const glm::vec3 n = glm::normalize(glm::cross(p[1] - p[0], p[2] - p[0]));
-    const float tile = ctx.scene.world.map.tileSize, top = ctx.scene.world.map.wallHeight;
+    const float tile = scene.world.map.tileSize, top = scene.world.map.wallHeight;
     glm::vec3 t(1, 0, 0), up(0, 0, 1);
     if (std::abs(n.y) < 0.99f) {
         t = glm::normalize(glm::vec3(-n.z, 0.0f, n.x));
@@ -87,9 +91,9 @@ void addFace(const GameContext& ctx, MeshData& m, const std::array<glm::vec3, 4>
     };
     // Grid-style fake directional shading indoors; outdoors the sun does it.
     float shade = 1.0f;
-    if (!ctx.scene.world.terrain) shade = n.y > 0.5f ? 0.75f : n.y < -0.5f ? 0.55f : std::abs(n.x) > std::abs(n.z) ? 1.0f : 0.82f;
+    if (!scene.world.terrain) shade = n.y > 0.5f ? 0.75f : n.y < -0.5f ? 0.55f : std::abs(n.x) > std::abs(n.z) ? 1.0f : 0.82f;
     const auto cells = [&](const glm::vec3& a, const glm::vec3& b) {
-        return ctx.scene.world.lighting.lights.empty() ? 1 : std::max(1, static_cast<int>(std::ceil(glm::length(b - a))));
+        return scene.world.lighting.lights.empty() ? 1 : std::max(1, static_cast<int>(std::ceil(glm::length(b - a))));
     };
     const int na = std::max(cells(p[0], p[1]), cells(p[3], p[2])), nb = std::max(cells(p[0], p[3]), cells(p[1], p[2]));
     const auto base = static_cast<std::uint32_t>(m.vertices.size());
@@ -97,7 +101,7 @@ void addFace(const GameContext& ctx, MeshData& m, const std::array<glm::vec3, 4>
         for (int i = 0; i <= na; ++i) {
             const float a = static_cast<float>(i) / na, b = static_cast<float>(j) / nb;
             const glm::vec3 q = glm::mix(glm::mix(p[0], p[1], a), glm::mix(p[3], p[2], a), b);
-            const glm::vec3 light = sampleGridLight(ctx.scene.world.map, ctx.scene.world.lighting, q, n) * shade;
+            const glm::vec3 light = sampleGridLight(scene.world.map, scene.world.lighting, q, n) * shade;
             m.vertices.push_back(Vertex{q, n, uv(q), glm::vec4(light, 1.0f)});
         }
     }
@@ -111,13 +115,13 @@ void addFace(const GameContext& ctx, MeshData& m, const std::array<glm::vec3, 4>
     }
 }
 
-void addBlockMesh(const GameContext& ctx, MeshData& m, const Block& b) {
+void addBlockMesh(const Scene& scene, MeshData& m, const Block& b) {
     // Corner i: bit 0 = +x, bit 1 = top, bit 2 = +z (local).
     std::array<glm::vec3, 8> c;
     for (int i = 0; i < 8; ++i) {
         c[i] = b.world({(i & 1 ? 0.5f : -0.5f) * b.size.x, (i & 2) ? b.size.y : 0.0f, (i & 4 ? 0.5f : -0.5f) * b.size.z});
     }
-    const auto face = [&](int i0, int i1, int i2, int i3) { addFace(ctx, m, {c[i0], c[i1], c[i2], c[i3]}); };
+    const auto face = [&](int i0, int i1, int i2, int i3) { addFace(scene, m, {c[i0], c[i1], c[i2], c[i3]}); };
     face(0, 1, 5, 4); // bottom
     face(1, 0, 2, 3); // -z: the box side, the ramp's high back
     if (b.ramp) {
@@ -160,32 +164,32 @@ void addBlockColliders(CollisionWorld& world, const Block& b) {
 
 } // namespace
 
-void rebuildBlocks(GameContext& ctx, const json& blocks) {
-    Renderer& r = *ctx.scene.renderer;
-    auto& statics = ctx.scene.world.view.statics;
-    for (const dangine::LevelView::Static& s : statics) {
+void rebuildBlocks(Scene& scene, const json& blocks) {
+    Renderer& r = *scene.renderer;
+    auto& statics = scene.world.view.statics;
+    for (const LevelView::Static& s : statics) {
         if (!s.block) continue;
         r.destroyMesh(s.mesh);
         if (s.edges) r.destroyMesh(s.edges);
     }
-    statics.erase(std::remove_if(statics.begin(), statics.end(), [](const dangine::LevelView::Static& s) { return s.block; }),
+    statics.erase(std::remove_if(statics.begin(), statics.end(), [](const LevelView::Static& s) { return s.block; }),
                   statics.end());
-    ctx.scene.world.collision.removeBoxes(kBlocksTag);
+    scene.world.collision.removeBoxes(kBlocksTag);
     if (!blocks.is_array()) return;
 
-    // One mesh per block, so the editor can tint one (ctx.scene.highlightBlock / selectedBlock); blockouts are few.
+    // One mesh per block, so the editor can tint one (scene.highlightBlock / selectedBlock); blockouts are few.
     int index = -1;
     for (const json& j : blocks) {
         ++index;
         Block b;
         if (!parseBlock(j, b)) {
-            log::warn("sandbox: block {}: needs \"shape\" box|ramp, \"pos\" [x,y,z] and a positive \"size\" [w,h,d]", j.dump());
+            log::warn("block {}: needs \"shape\" box|ramp, \"pos\" [x,y,z] and a positive \"size\" [w,h,d]", j.dump());
             continue;
         }
         MeshData mesh;
-        addBlockMesh(ctx, mesh, b);
-        addBlockColliders(ctx.scene.world.collision, b);
-        statics.push_back({r.createMesh(mesh), ctx.scene.assets.texture(r, texturePath(ctx, b)), true, index, r.createMesh(featureEdges(mesh))});
+        addBlockMesh(scene, mesh, b);
+        addBlockColliders(scene.world.collision, b);
+        statics.push_back({r.createMesh(mesh), scene.assets.texture(r, texturePath(scene, b)), true, index, r.createMesh(featureEdges(mesh))});
         statics.back().bounds = meshBounds(mesh);
     }
 }
@@ -204,3 +208,5 @@ int raycastBlocks(const json& blocks, const glm::vec3& origin, const glm::vec3& 
     }
     return best;
 }
+
+} // namespace dangine

@@ -1,5 +1,7 @@
 #include <dangine/areas.h>
 
+#include <deque>
+
 #include <glm/common.hpp>
 #include <glm/vec4.hpp>
 
@@ -586,6 +588,25 @@ AreaVisibility visibleAreas(const AreaGraph& graph, const glm::vec3& eye, const 
         }
     }
     return out;
+}
+
+std::vector<int> areaHops(const AreaGraph& graph, int from) {
+    std::vector<int> hops(graph.areas.size(), -1);
+    if (from < 0 || from >= static_cast<int>(graph.areas.size())) return hops;
+    std::deque<int> open{from};
+    hops[static_cast<std::size_t>(from)] = 0;
+    while (!open.empty()) {
+        const int a = open.front();
+        open.pop_front();
+        for (const int p : graph.areas[static_cast<std::size_t>(a)].portals) {
+            const AreaPortal& portal = graph.portals[static_cast<std::size_t>(p)];
+            const int b = portal.areas[0] == a ? portal.areas[1] : portal.areas[0];
+            if (b < 0 || hops[static_cast<std::size_t>(b)] >= 0) continue;
+            hops[static_cast<std::size_t>(b)] = hops[static_cast<std::size_t>(a)] + 1;
+            open.push_back(b);
+        }
+    }
+    return hops;
 }
 
 } // namespace dangine

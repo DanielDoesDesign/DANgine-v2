@@ -5,7 +5,7 @@
 #include "chunk_entities.h"
 #include "levels.h"
 #include "loot.h"
-#include "sleep.h"
+#include <dangine/sleep.h>
 
 #include <doctest/doctest.h>
 #include <nlohmann/json.hpp>
@@ -191,20 +191,20 @@ TEST_CASE("chunk entities: a monster heading into an unloaded chunk stops and sl
     const dangine::Entity inside = body({48.0f, 0.0f, 48.0f}, {3.0f, 0.0f, 0.0f}); // well inside (1, 1)
 
     chunkEdgeSystem(w.ctx);
-    sleepSystem(w.ctx, 40.0f);
-    REQUIRE(w.ctx.scene.registry.has<EdgeHold>(edge));
-    CHECK(w.ctx.scene.registry.get<EdgeHold>(edge)->into == dangine::ChunkKey{2, 1});
+    dangine::sleepSystem(w.ctx.scene, 40.0f);
+    REQUIRE(w.ctx.scene.registry.has<dangine::EdgeHold>(edge));
+    CHECK(w.ctx.scene.registry.get<dangine::EdgeHold>(edge)->into == dangine::ChunkKey{2, 1});
     CHECK(w.ctx.scene.registry.has<dangine::Asleep>(edge)); // asleep though the player stands 4 m away
     const dangine::Body& held = *w.ctx.scene.registry.get<dangine::Body>(edge);
     CHECK(held.controller.velocity.x == doctest::Approx(0.0f));
     CHECK(held.input.move.y == doctest::Approx(0.0f));
-    CHECK_FALSE(w.ctx.scene.registry.has<EdgeHold>(inside));
+    CHECK_FALSE(w.ctx.scene.registry.has<dangine::EdgeHold>(inside));
     CHECK_FALSE(w.ctx.scene.registry.has<dangine::Asleep>(inside));
     CHECK(chunkEntityCounts(w.ctx).held == 1);
 
     spawnChunkEntities(w.ctx, lv, {2, 1});
     chunkEdgeSystem(w.ctx);
-    sleepSystem(w.ctx, 40.0f);
-    CHECK_FALSE(w.ctx.scene.registry.has<EdgeHold>(edge));
+    dangine::sleepSystem(w.ctx.scene, 40.0f);
+    CHECK_FALSE(w.ctx.scene.registry.has<dangine::EdgeHold>(edge));
     CHECK_FALSE(w.ctx.scene.registry.has<dangine::Asleep>(edge));
 }

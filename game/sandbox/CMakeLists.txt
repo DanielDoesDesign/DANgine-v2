@@ -6,7 +6,6 @@ find_package(blend2d CONFIG REQUIRED) # the editor's ortho views: vector drawing
 
 add_library(sandbox_game STATIC
     src/area_stream.cpp
-    src/area_cull.cpp
     src/area_entities.cpp
     src/area_view.cpp
     src/chunk_view.cpp
@@ -15,7 +14,6 @@ add_library(sandbox_game STATIC
     src/biomes.cpp
     src/chunk_entities.cpp
     src/chunk_stream.cpp
-    src/blocks.cpp
     src/chunk_render.cpp
     src/cad_geometry.cpp
     src/chunk_lighting.cpp
@@ -25,6 +23,7 @@ add_library(sandbox_game STATIC
     src/dialogue.cpp
     src/dungeons.cpp
     src/entity_props.cpp
+    src/game_context.cpp
     src/game_data.cpp
     src/errands.cpp
     src/gallery.cpp
@@ -52,10 +51,8 @@ add_library(sandbox_game STATIC
     src/progression.cpp
     src/player.cpp
     src/sandbox_tools.cpp
-    src/sleep.cpp
     src/doors.cpp
     src/systems.cpp
-    src/terrain_shape.cpp
     src/thumbnails.cpp
     src/town.cpp
     src/loot.cpp

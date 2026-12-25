@@ -1,14 +1,16 @@
 #pragma once
 // Portal-culled drawing in dungeons (docs/design/STREAMING.md stage 3). Each frame the areas the
-// camera can see (dangine::visibleAreas over ctx.scene.world.areas) decide which level meshes
+// camera can see (dangine::visibleAreas over scene.world.areas) decide which level meshes
 // (dangine::LevelView::Static::area) and entities (InArea, area_entities.h) are drawn. Statics and entities
 // in no area (-1) are always drawn; outdoors, in the editor and with r_portals 0 everything is.
 // The areas seen also feed the area streamer (areaStreamUpdate), so what is in view stays loaded.
-#include "game_context.h"
+#include <dangine/scene.h>
 
 #include <dangine/camera.h>
 
 #include <vector>
+
+namespace dangine {
 
 // This frame's culling: which areas are drawn, and the counts behind the ar_* watches.
 struct AreaCull {
@@ -26,12 +28,14 @@ struct AreaCull {
 };
 
 // The areas seen from `eye` through `viewProj` (OpenGL clip space). An eye in no area sees every area.
-AreaCull cullAreas(const dangine::AreaGraph& graph, const glm::vec3& eye, const glm::mat4& viewProj);
+AreaCull cullAreas(const AreaGraph& graph, const glm::vec3& eye, const glm::mat4& viewProj);
 
 // The frame's culling for `camera` (a viewport of `aspect` width / height): when `allowed` (not the
 // editor), r_portals is on and the level has areas, culls with a perspective camera. Otherwise it
 // returns a state that draws everything.
-AreaCull cullForCamera(const GameContext& ctx, const dangine::Camera& camera, float aspect, bool allowed);
+AreaCull cullForCamera(const Scene& scene, const Camera& camera, float aspect, bool allowed);
 
 // The r_portals cvar and the ar_* watches (read from `cull`, the game's per-frame state). Once, at start-up.
 void registerAreaCull(const AreaCull& cull);
+
+} // namespace dangine

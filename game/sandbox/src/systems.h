@@ -3,7 +3,7 @@
 // components it names, so features stay independent and can be added or removed alone.
 #include "game_context.h"
 
-struct AreaCull;
+namespace dangine { struct AreaCull; }
 
 // Collects LightSource entities into ctx.lighting (ambient from the map) and bakes it onto
 // static sprites (LitTint) and static models (per-instance meshes).
@@ -30,7 +30,7 @@ void portalSystem(GameContext& ctx, float dt);
 
 // Sprites and models. The editor's marks (ctx.scene.highlight, ctx.scene.selectedEntity) tint their entity.
 // With `cull` (area_cull.h), entities whose InArea it does not show are skipped.
-void renderSystem(GameContext& ctx, dangine::Renderer& r, double time, const AreaCull* cull = nullptr);
+void renderSystem(GameContext& ctx, dangine::Renderer& r, double time, const dangine::AreaCull* cull = nullptr);
 
 // The editor's mark on a draw tint: `selected` warms it towards gold, `hovered` brightens it with a
 // slow pulse. Neither: `c` exactly, so normal play looks the same.

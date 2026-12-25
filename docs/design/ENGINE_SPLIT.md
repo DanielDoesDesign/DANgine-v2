@@ -18,7 +18,7 @@ order (steps 0b and 0c), is listed where it happened; nothing else is done out o
 | 0c | (done early) Blender 5.3.1 ARM64 and `uv` installed; `blender.cmd` points at 5.3 | done |
 | 1 | `dangine::World` (per level) and `dangine::Scene` (per session) in the engine (`dangine/scene.h`; WORLD_SPLIT.md steps 1–2); chunk maths in `dangine/chunk.h` | done: `GameContext` holds a `Scene`; 306/306 tests |
 | 2 | Core components (`dangine/components.h`), `AssetCache` (`dangine/assets.h`), rigs (`dangine/rigs.h`), `PrefabRegistry` (`dangine/prefabs.h`) | done: 316/316 tests |
-| 3 | Level loading + `LevelHooks`; lighting / render / body / portal systems; blocks; chunk and area streaming; sleep. Sub-steps: 3.1 terrain regions (`dangine/biomes.h`; the danger per region stays in the game); 3.2 terrain shape, chunk lighting, area culling, sleep, blocks; 3.3 chunk and area streaming; 3.4 level loading and the core systems | in progress: 3.1 done (316/316) |
+| 3 | Level loading + `LevelHooks`; lighting / render / body / portal systems; blocks; chunk and area streaming; sleep. Sub-steps: 3.1 terrain regions (`dangine/biomes.h`; the danger per region stays in the game); 3.2 terrain shape, area culling, sleep (game rules via `Scene::sleepRules`), blocks; 3.3 chunk and area streaming, chunk lighting (it needs chunk_scatter); 3.4 level loading and the core systems | in progress: 3.1 done (316/316); 3.2 done (316/316) |
 | 4 | Player, bindings, settings, menu framework, message log, probe, command docs, generic MCP tools | planned |
 | 5 | Dialogue and conversations, cutscene verbs, quests and errands (registered verbs) | planned |
 | 6 | The editor as its own library, `dangine_editor` (thumbnails switch to `scene.prefabs` here) | planned |

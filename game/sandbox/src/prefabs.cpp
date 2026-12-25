@@ -401,10 +401,3 @@ dangine::Entity spawnPrefab(GameContext& ctx, std::string_view kind, const glm::
     else it->second(ctx, e);
     return e;
 }
-
-GameContext::GameContext() {
-    scene.prefabs.names = []() -> const std::vector<std::string_view>& { return prefabNames(); };
-    scene.prefabs.spawn = [this](std::string_view kind, const glm::vec3& position, float yawDeg) {
-        return spawnPrefab(*this, kind, position, yawDeg);
-    };
-}

@@ -6,7 +6,7 @@
 #include "area_view.h"
 #include "chunk_view.h"
 #include "game_context.h"
-#include "area_cull.h"
+#include <dangine/area_cull.h>
 #include "chunk_stream.h"
 #include "area_stream.h"
 #include "area_entities.h"
@@ -23,7 +23,7 @@
 #include "command_doc.h"
 #include "menu.h"
 #include "settings.h"
-#include "sleep.h"
+#include <dangine/sleep.h>
 #include "loot.h"
 #include "prefabs.h"
 
@@ -137,8 +137,8 @@ public:
         }, "weapons carried (fists count)");
         watch("cs_active", [] { return cutsceneActive() ? 1.0 : 0.0; }, "a cutscene is playing");
         watch("cs_step", [] { return static_cast<double>(cutsceneStep()); }, "the playing cutscene's step (-1: none)");
-        watch("sb_awake", [this] { return static_cast<double>(sleepCounts(ctx_).awake); }, "brains, bodies and animators awake (near the player)");
-        watch("sb_asleep", [this] { return static_cast<double>(sleepCounts(ctx_).asleep); }, "brains, bodies and animators asleep (far away)");
+        watch("sb_awake", [this] { return static_cast<double>(dangine::sleepCounts(ctx_.scene).awake); }, "brains, bodies and animators awake (near the player)");
+        watch("sb_asleep", [this] { return static_cast<double>(dangine::sleepCounts(ctx_.scene).asleep); }, "brains, bodies and animators asleep (far away)");
         watch("ar_entities_tracked", [this] { return static_cast<double>(areaTrackedCount(ctx_)); }, "entities carrying their dungeon area (InArea)");
         watch("ar_player_area", [this] { const dangine::InArea* a = ctx_.scene.registry.get<dangine::InArea>(ctx_.scene.playerEntity); return a ? a->area : -1.0; }, "the dungeon area the player is in (-1: none)");
         watch("sb_doors_open", [this] { return static_cast<double>(doorsOpen(ctx_)); }, "doors open");
@@ -226,7 +226,7 @@ public:
         }, "terrain height under the player (m; 0 underground)");
         registerCommands();
         registerGameDataCommands();
-        registerAreaCull(cull_);
+        dangine::registerAreaCull(cull_);
         watch("sb_weapons", [this] { const Armory* a = ctx_.scene.registry.get<Armory>(ctx_.scene.playerEntity); return a ? static_cast<double>(a->owned.size()) : 0.0; }, "weapons carried, fists included (at most 1 + Armory::kSlots)");
         watch("sb_blow_pending", [this] { const Armory* a = ctx_.scene.registry.get<Armory>(ctx_.scene.playerEntity); return a && a->hitAt >= 0.0f ? 1.0 : 0.0; }, "1 while an attack clip is before its hit / release moment");
         watch("sb_charge", [this] { return static_cast<double>(playerCharge(ctx_)); }, "the attack being charged, 0..1 (-1 not charging)");
@@ -410,7 +410,7 @@ public:
             if (!editor_.freezesWorld()) { // Settings > Edit mode: the level runs around you
                 playerSyncSystem(ctx_);
                 areaTrackSystem(ctx_);
-                sleepSystem(ctx_, 60.0f);
+                dangine::sleepSystem(ctx_.scene, 60.0f);
                 brainSystem(ctx_, dt);
                 bodySystem(ctx_, dt);
                 projectileSystem(ctx_, dt);
@@ -433,7 +433,7 @@ public:
         playerSyncSystem(ctx_);
         chunkEdgeSystem(ctx_);
         areaTrackSystem(ctx_);
-        sleepSystem(ctx_, 60.0f);
+        dangine::sleepSystem(ctx_.scene, 60.0f);
         brainSystem(ctx_, dt);
         bodySystem(ctx_, dt);
         errandSystem(ctx_, dt);
@@ -523,7 +523,7 @@ private:
         const dangine::Frustum frustum = dangine::cameraFrustum(camera, aspect);
         const bool cull = cullStatics_->asBool();
         staticsDrawn_ = staticsCulled_ = 0;
-        cull_ = cullForCamera(ctx_, camera, aspect, !editor_.active()); // dungeon areas out of sight (area_cull.h)
+        cull_ = dangine::cullForCamera(ctx_.scene, camera, aspect, !editor_.active()); // dungeon areas out of sight (area_cull.h)
         for (const dangine::LevelView::Static& s : view.statics) {
             if (!cull_.shows(s.area)) {
                 ++cull_.staticsHidden;
@@ -1030,7 +1030,7 @@ private:
     double time_ = 0.0;
     int bubbles_ = 0; // speech bubbles drawn last frame
     int staticsDrawn_ = 0, staticsCulled_ = 0; // level meshes, last frame (drawWorld)
-    AreaCull cull_;                            // portal culling, last frame (area_cull.h)
+    dangine::AreaCull cull_;                            // portal culling, last frame (area_cull.h)
     bool playing_ = false;     // the editor exe's Play is running
     std::string playLevel_;    // the level being edited when Play started
     glm::vec3 playFeet_{0.0f};
