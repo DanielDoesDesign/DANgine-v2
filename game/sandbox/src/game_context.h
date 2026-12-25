@@ -17,6 +17,7 @@
 #include <string>
 #include <vector>
 
+class ChunkStreamer;
 class Hud;
 class Player;
 
@@ -180,6 +181,7 @@ struct GameContext {
     std::string levelTitle;                     // shown on the HUD
     LevelView view;
     std::optional<dangine::Heightfield> terrain; // outdoors only
+    ChunkStreamer* chunks = nullptr;             // the overworld's terrain chunks (chunk_stream.h), owned by the game
     dangine::AreaGraph areas; // dungeons: the level's areas and portals (stage 3); empty outdoors
     TerrainLook terrainLook;                     // outdoors only
     std::map<std::string, SpawnPoint> spawns;   // named arrival points ("start", "crypt_door", ...)

@@ -8,6 +8,7 @@ add_library(sandbox_game STATIC
     src/assets.cpp
     src/rigs.cpp
     src/biomes.cpp
+    src/chunk_stream.cpp
     src/blocks.cpp
     src/cad_geometry.cpp
     src/conversation.cpp
