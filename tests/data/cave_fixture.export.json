@@ -1,0 +1,54 @@
+{
+  "level": "cave_fixture",
+  "ok": true,
+  "source": "",
+  "glb": "cave_fixture.glb",
+  "exported_at": "2026-12-25T19:32:57+00:00",
+  "seconds": 0.432,
+  "blender": "5.0.0",
+  "counts": {
+    "nodes": 8,
+    "meshes": 6,
+    "materials": 1,
+    "images": 1
+  },
+  "triangles": 664,
+  "areas": [
+    {
+      "id": "hall",
+      "collection": "AREA_hall",
+      "objects": 3,
+      "triangles": 352,
+      "budget": 20000,
+      "collision": "render"
+    },
+    {
+      "id": "start",
+      "collection": "AREA_start",
+      "objects": 3,
+      "triangles": 312,
+      "budget": 20000,
+      "collision": "col"
+    }
+  ],
+  "portals": [
+    {
+      "object": "PORTAL_start__hall",
+      "areas": [
+        "start",
+        "hall"
+      ]
+    }
+  ],
+  "renames": {
+    "boulder.001": "boulder_2"
+  },
+  "errors": [],
+  "warnings": [
+    {
+      "code": "dup_name",
+      "object": "boulder.001",
+      "message": "duplicate-style name, exported as 'boulder_2'"
+    }
+  ]
+}

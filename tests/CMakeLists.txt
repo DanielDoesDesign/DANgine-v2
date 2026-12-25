@@ -65,3 +65,41 @@ if(TARGET sandbox)
     # The full level 1-5 run plays ~23k updates (about two minutes alone).
     set_tests_properties(scenario.playthrough PROPERTIES TIMEOUT 400)
 endif()
+
+# Blender level pipeline (docs/design/BLENDER.md): only when tools/Blender/blender.cmd points at an
+# installed Blender. Headless runs of the extension's QC and export code; outputs go to the build folder.
+set(blender_tools ${PROJECT_SOURCE_DIR}/tools/Blender)
+file(STRINGS ${blender_tools}/blender.cmd blender_exe_line REGEX "^set \"BLENDER_EXE=")
+string(REGEX REPLACE "^set \"BLENDER_EXE=(.*)\"$" "\\1" BLENDER_EXE "${blender_exe_line}")
+if(BLENDER_EXE AND EXISTS "${BLENDER_EXE}")
+    set(bl_out ${CMAKE_CURRENT_BINARY_DIR}/blender)
+    set(bl_py "${BLENDER_EXE}" -b --factory-startup --python-exit-code 1 --python)
+    add_test(NAME blender.fixture
+             COMMAND ${bl_py} ${blender_tools}/make_fixture.py -- --out ${bl_out}/cave_fixture.glb --save-blend ${bl_out}/cave_fixture.blend)
+    set_tests_properties(blender.fixture PROPERTIES FIXTURES_SETUP blender_fixture)
+    add_test(NAME blender.fixture_glb COMMAND ${bl_py} ${blender_tools}/tests/check_glb.py -- ${bl_out}/cave_fixture.glb)
+    add_test(NAME blender.export_level
+             COMMAND "${BLENDER_EXE}" -b ${bl_out}/cave_fixture.blend --python-exit-code 1
+                     --python ${blender_tools}/export_level.py -- --out ${bl_out}/level/cave_fixture.glb)
+    add_test(NAME blender.check_only
+             COMMAND "${BLENDER_EXE}" -b ${bl_out}/cave_fixture.blend --python-exit-code 1
+                     --python ${blender_tools}/export_level.py -- --check-only)
+    set_tests_properties(blender.fixture_glb blender.export_level blender.check_only PROPERTIES FIXTURES_REQUIRED blender_fixture)
+    add_test(NAME blender.checked_in_glb COMMAND ${bl_py} ${blender_tools}/tests/check_glb.py -- ${CMAKE_CURRENT_SOURCE_DIR}/data/cave_fixture.glb)
+    add_test(NAME blender.qc_rules COMMAND ${bl_py} ${blender_tools}/tests/test_qc_rules.py -- ${bl_out}/rules)
+    foreach(fault_expect IN ITEMS "unapplied_scale|unapplied scale" "dup_name|duplicate area id 'hall'"
+                                  "bent_portal|portal is not planar" "orphan|stray_rock: is in no AREA_ collection")
+        string(REPLACE "|" ";" fault_expect "${fault_expect}")
+        list(GET fault_expect 0 fault)
+        list(GET fault_expect 1 expect)
+        add_test(NAME blender.fault.${fault}
+                 COMMAND ${CMAKE_COMMAND} -DBLENDER=${BLENDER_EXE} -DSCRIPT=${blender_tools}/make_fixture.py
+                         -DFAULT=${fault} -DOUT=${bl_out}/fault_${fault}.glb "-DEXPECT=${expect}"
+                         -P ${blender_tools}/tests/expect_fail.cmake)
+        set_tests_properties(blender.fault.${fault} PROPERTIES LABELS "blender" TIMEOUT 120)
+    endforeach()
+    set_tests_properties(blender.fixture blender.fixture_glb blender.export_level blender.check_only
+                         blender.checked_in_glb blender.qc_rules PROPERTIES LABELS "blender" TIMEOUT 120)
+else()
+    message(STATUS "Blender not found (tools/Blender/blender.cmd): blender.* tests skipped")
+endif()
