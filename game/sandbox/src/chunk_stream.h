@@ -121,9 +121,21 @@ public:
     };
     Stats stats() const;
 
+    // A chunk the streamer holds (loaded, loading or queued), for drawing them (chunk_view.h).
+    struct ChunkInfo {
+        ChunkKey key;
+        enum class State { Queued, Loading, Loaded } state = State::Queued;
+        int lodStep = 1; // its mesh's detail (1 full, then 2, 4, 8); queued or loading: the coming mesh's
+        bool operator==(const ChunkInfo&) const = default;
+    };
+    std::vector<ChunkInfo> chunkInfo() const;
+    // The level's cells (chunks are clipped to them).
+    const dangine::HeightfieldCellRect& worldCells() const { return world_.cells; }
+
 private:
     struct Chunk {
         bool loaded = false;
+        int lodStep = 1;                            // of the mesh it has or is getting (ChunkInfo)
         dangine::Job job;                           // while queued or loading
         std::shared_ptr<std::atomic<bool>> started; // its prepare has begun
         std::shared_ptr<const dangine::Heightfield> tile;

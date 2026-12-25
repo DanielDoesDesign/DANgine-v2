@@ -125,9 +125,11 @@ ChunkBuild ChunkStreamer::buildFor(ChunkKey key, float distance) const {
 void ChunkStreamer::submit(ChunkKey key, float priority, float distance) {
     Chunk& c = chunks_[key];
     c.started = std::make_shared<std::atomic<bool>>(false);
+    ChunkBuild build = buildFor(key, distance);
+    c.lodStep = std::max(1, build.mesh.lodStep);
     c.job = jobs().submit(
         priority,
-        [key, build = buildFor(key, distance), started = c.started] {
+        [key, build = std::move(build), started = c.started] {
             started->store(true);
             return buildChunk(key, build);
         },
@@ -137,7 +139,9 @@ void ChunkStreamer::submit(ChunkKey key, float priority, float distance) {
 void ChunkStreamer::loadNow(ChunkKey key, float distance) {
     Chunk& c = chunks_[key];
     if (c.job) c.job.cancel(), c.job = {};
-    ChunkCpu cpu = buildChunk(key, buildFor(key, distance));
+    const ChunkBuild build = buildFor(key, distance);
+    c.lodStep = std::max(1, build.mesh.lodStep);
+    ChunkCpu cpu = buildChunk(key, build);
     commit(key, cpu);
 }
 
@@ -251,6 +255,18 @@ ChunkStreamer::Stats ChunkStreamer::stats() const {
     s.loads = loads_;
     s.unloads = unloads_;
     return s;
+}
+
+std::vector<ChunkStreamer::ChunkInfo> ChunkStreamer::chunkInfo() const {
+    std::vector<ChunkInfo> out;
+    out.reserve(chunks_.size());
+    for (const auto& [k, c] : chunks_) {
+        const ChunkInfo::State state = c.loaded                          ? ChunkInfo::State::Loaded
+                                       : c.started && c.started->load() ? ChunkInfo::State::Loading
+                                                                         : ChunkInfo::State::Queued;
+        out.push_back({k, state, c.lodStep});
+    }
+    return out;
 }
 
 void registerChunkStreamer(const ChunkStreamer& streamer) {

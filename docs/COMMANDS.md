@@ -162,6 +162,7 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `r_mipmaps` | `1` | texture filtering: 1 = mipmaps (calm at a distance), 0 = raw pixels (shimmer) |
 | `r_portals` | `1` | sandbox: portal culling in dungeons (draw only the areas the camera can see; 0 = draw all) |
 | `r_show_areas` | `0` | debug: draw the dungeon's areas (floor outlines, one colour each) and portals (white) over the game |
+| `r_show_chunks` | `0` | debug: outline the overworld's chunks on the ground (green / yellow / orange / red: detail 1 / 2 / 4 / 8; blue loading; grey queued) |
 | `r_vsync` | `1` | wait for vertical sync |
 | `r_width` | `320` | internal (low-res) render width (ignored while r_fit is 1) |
 | `r_wireframe` | `0` | draw the world as lines (debug) |

@@ -1319,6 +1319,8 @@ void Editor::studioUi() {
                 dangine::cvars().set("ed_areas", areasShown(true) ? "0" : "1");
                 saveEditorSettings(false);
             }
+            if (dangine::CVar* c = dangine::cvars().find("r_show_chunks"); c && ImGui::MenuItem("Chunks", nullptr, c->asBool())) // overworld chunks (chunk_view.h)
+                dangine::cvars().set("r_show_chunks", c->asBool() ? "0" : "1");
             ImGui::EndMenu();
         }
         if (ImGui::BeginMenu("Settings")) {

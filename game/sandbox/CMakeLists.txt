@@ -9,6 +9,7 @@ add_library(sandbox_game STATIC
     src/area_cull.cpp
     src/area_entities.cpp
     src/area_view.cpp
+    src/chunk_view.cpp
     src/assets.cpp
     src/rigs.cpp
     src/biomes.cpp

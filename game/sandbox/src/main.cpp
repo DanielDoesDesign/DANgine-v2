@@ -4,6 +4,7 @@
 // files loaded by levels.cpp.
 #include "chunk_entities.h"
 #include "area_view.h"
+#include "chunk_view.h"
 #include "game_context.h"
 #include "area_cull.h"
 #include "chunk_stream.h"
@@ -102,6 +103,7 @@ public:
         player_.registerWatches();
         registerSandboxTools(player_, map_, ctx_);
         registerAreaView(ctx_); // r_show_areas, the areas command
+        registerChunkView();    // r_show_chunks
         registerDataTablesCommands();
         watch("sb_gems", [this] {
             const Inventory* inv = ctx_.registry.get<Inventory>(ctx_.playerEntity);
@@ -476,6 +478,7 @@ public:
         const dangine::Camera& cam = scene ? cutsceneCamera() : player_.camera();
         drawWorld(r, cam); // in the editor too: its 3D view is this frame
         drawAreaView(ctx_, r, editor_.active()); // View > Areas (editor) or r_show_areas
+        drawChunkView(ctx_, r, chunks_);          // r_show_chunks: the overworld's chunks
         if (editor_.active()) thumbs_.update(ctx_, r); // the Place palette (a few per frame, then nothing)
         if (!menu_.isOpen() && !editor_.active() && !scene) drawViewModel(ctx_, r, time_);
         if (!menu_.isOpen() && !editor_.active()) bubbles_ = drawDialogue(ctx_, r, cam);
@@ -559,6 +562,8 @@ private:
             {"Infinite ammo", cvarState("sb_infinite_ammo"), [] { toggle("sb_infinite_ammo"); }},
             {"Freeze monsters", cvarState("sb_freeze_ai"), [] { toggle("sb_freeze_ai"); }},
             {"Debug overlay", cvarState("dev_overlay"), [] { toggle("dev_overlay"); }},
+            {"Chunk outlines", cvarState("r_show_chunks"), [] { toggle("r_show_chunks"); }},
+            {"Area outlines", cvarState("r_show_areas"), [] { toggle("r_show_areas"); }},
             {"All weapons and ammo", nullptr, run("giveall")},
             {"Full health", nullptr, run("heal")},
             {"Max level", nullptr, run("maxlevel")},
