@@ -38,9 +38,6 @@ struct BiomeMap {
 // Parses "biomes": [{ "name", "danger", "centre", "tint", "heightScale", "heightOffset", "fog", "fogEnd" }].
 BiomeMap parseBiomes(const nlohmann::json& list);
 
-// Relief and offsets per biome, then a ring of mountains `borderWidth` wide around the edge.
-void shapeTerrain(dangine::Heightfield& hf, const BiomeMap& biomes, float borderWidth, float borderHeight);
-
 // Monster level at a position: the biome's danger outdoors, the level's "danger" underground.
 int dangerAt(const GameContext& ctx, const glm::vec3& position);
 
