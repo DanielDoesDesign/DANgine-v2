@@ -1,14 +1,15 @@
-#include "quests.h"
+#include <dangine/quests.h>
+#include <dangine/components.h>
+#include <dangine/dangine.h>
 
-#include "hud.h"
-#include "conversation.h"
-#include "progression.h"
-#include "town.h"
+#include <dangine/conversation.h>
 
 #include <dangine/files.h>
 #include <nlohmann/json.hpp>
 
 #include <format>
+
+namespace dangine {
 
 using nlohmann::json;
 
@@ -24,13 +25,13 @@ std::vector<std::string> lines(const json& j, const char* key) {
     return out;
 }
 
-bool has(const GameContext& ctx, const std::string& flag) { return flag.empty() || ctx.scene.flags.contains(flag); }
+bool has(const Scene& scene, const std::string& flag) { return flag.empty() || scene.flags.contains(flag); }
 
 } // namespace
 
 bool loadQuests(QuestBook& book, const std::string& path) {
     bool ok = false;
-    const std::string text = dangine::readTextAsset(path, &ok);
+    const std::string text = readTextAsset(path, &ok);
     if (!ok) return false;
     try {
         const json j = json::parse(text);
@@ -45,8 +46,7 @@ bool loadQuests(QuestBook& book, const std::string& path) {
             quest.progress = lines(q, "progress");
             quest.done = lines(q, "done");
             const json& reward = q.value("reward", json::object());
-            quest.xp = reward.value("xp", 0);
-            quest.gems = reward.value("gems", 0);
+            quest.reward = reward;
             for (const json& item : reward.value("items", json::array())) {
                 quest.items.emplace_back(item.at(0).get<std::string>(), item.at(1).get<int>());
             }
@@ -57,7 +57,7 @@ bool loadQuests(QuestBook& book, const std::string& path) {
             book.idle.push_back(npc + "|" + line.get<std::string>());
         }
     } catch (const json::exception& e) {
-        dangine::log::error("sandbox: {}: {}", path, e.what());
+        log::error("quests: {}: {}", path, e.what());
         return false;
     }
     return true;
@@ -72,42 +72,39 @@ const Quest* findQuest(const QuestBook& book, const std::string& id) {
     return nullptr;
 }
 
-void reward(GameContext& ctx, const Quest& q) {
-    if (ctx.hud) ctx.hud->banner(q.title, "Quest complete");
-    if (Inventory* inv = ctx.scene.registry.get<Inventory>(ctx.scene.playerEntity); inv && q.gems > 0) {
-        inv->gems += q.gems;
-        if (ctx.hud) ctx.hud->message(std::format("You receive {} gems.", q.gems));
-    }
-    for (const auto& [item, count] : q.items) {
-        if (giveItem(ctx, item, count) && ctx.hud) ctx.hud->message(std::format("You receive {}.", itemLabel(item, count)));
-    }
-    giveXp(ctx, q.xp, q.title);
+void banner(Scene& scene, const std::string& title, const std::string& sub) {
+    if (scene.story.banner) scene.story.banner(title, sub);
+}
+
+void reward(Scene& scene, const Quest& q) {
+    banner(scene, q.title, "Quest complete");
+    if (scene.story.reward) scene.story.reward(scene, q);
 }
 
 } // namespace
 
-std::string questStep(GameContext& ctx, const QuestBook& book, dangine::Entity npcEntity, std::vector<std::string>& said) {
-    const dangine::Npc* npc = ctx.scene.registry.get<dangine::Npc>(npcEntity);
+std::string questStep(Scene& scene, const QuestBook& book, Entity npcEntity, std::vector<std::string>& said) {
+    const Npc* npc = scene.registry.get<Npc>(npcEntity);
     if (!npc) return "idle";
     // The NPC's first quest that is available and not yet rewarded drives the conversation.
     for (const Quest& q : book.quests) {
-        if (q.giver != npc->id || !has(ctx, q.prerequisite)) continue;
+        if (q.giver != npc->id || !has(scene, q.prerequisite)) continue;
         const std::string accepted = "quest:" + q.id + ":accepted", done = "quest:" + q.id + ":done";
-        if (ctx.scene.flags.contains(done)) continue;
-        if (!ctx.scene.flags.contains(accepted)) {
-            ctx.scene.flags.insert(accepted);
+        if (scene.flags.contains(done)) continue;
+        if (!scene.flags.contains(accepted)) {
+            scene.flags.insert(accepted);
             said.insert(said.end(), q.offer.begin(), q.offer.end());
-            if (ctx.hud) ctx.hud->banner(q.title, "New quest");
+            banner(scene, q.title, "New quest");
             return "offered " + q.id;
         }
-        if (!has(ctx, q.goal)) {
+        if (!has(scene, q.goal)) {
             if (q.progress.empty()) said.push_back("Well? Go on.");
             said.insert(said.end(), q.progress.begin(), q.progress.end());
             return "progress " + q.id;
         }
-        ctx.scene.flags.insert(done);
+        scene.flags.insert(done);
         said.insert(said.end(), q.done.begin(), q.done.end());
-        reward(ctx, q);
+        reward(scene, q);
         return "completed " + q.id;
     }
     return "idle";
@@ -120,40 +117,42 @@ std::string idleLine(const QuestBook& book, const std::string& npcId) {
     return "";
 }
 
-bool startQuest(GameContext& ctx, const QuestBook& book, const std::string& id) {
+bool startQuest(Scene& scene, const QuestBook& book, const std::string& id) {
     const Quest* q = findQuest(book, id);
-    if (!q || !ctx.scene.flags.insert("quest:" + id + ":accepted").second) return false;
-    if (ctx.hud) ctx.hud->banner(q->title, "New quest");
+    if (!q || !scene.flags.insert("quest:" + id + ":accepted").second) return false;
+    banner(scene, q->title, "New quest");
     return true;
 }
 
-bool finishQuest(GameContext& ctx, const QuestBook& book, const std::string& id) {
+bool finishQuest(Scene& scene, const QuestBook& book, const std::string& id) {
     const Quest* q = findQuest(book, id);
-    if (!q || !ctx.scene.flags.insert("quest:" + id + ":done").second) return false;
-    ctx.scene.flags.insert("quest:" + id + ":accepted");
-    reward(ctx, *q);
+    if (!q || !scene.flags.insert("quest:" + id + ":done").second) return false;
+    scene.flags.insert("quest:" + id + ":accepted");
+    reward(scene, *q);
     return true;
 }
 
-std::string talkTo(GameContext& ctx, const QuestBook& book, dangine::Entity npcEntity) {
-    const dangine::Npc* npc = ctx.scene.registry.get<dangine::Npc>(npcEntity);
+std::string talkTo(Scene& scene, const QuestBook& book, Entity npcEntity) {
+    const Npc* npc = scene.registry.get<Npc>(npcEntity);
     if (!npc) return "idle";
-    return talkConversation(ctx, npcEntity, book);
+    return talkConversation(scene, npcEntity, book);
 }
 
-int questsDone(const GameContext& ctx, const QuestBook& book) {
+int questsDone(const Scene& scene, const QuestBook& book) {
     int n = 0;
-    for (const Quest& q : book.quests) n += ctx.scene.flags.contains("quest:" + q.id + ":done") ? 1 : 0;
+    for (const Quest& q : book.quests) n += scene.flags.contains("quest:" + q.id + ":done") ? 1 : 0;
     return n;
 }
 
-std::string questJournal(const GameContext& ctx, const QuestBook& book) {
+std::string questJournal(const Scene& scene, const QuestBook& book) {
     std::string out;
     for (const Quest& q : book.quests) {
-        const bool done = ctx.scene.flags.contains("quest:" + q.id + ":done");
-        const bool accepted = ctx.scene.flags.contains("quest:" + q.id + ":accepted");
-        const char* state = done ? "done" : accepted ? (has(ctx, q.goal) ? "ready to hand in" : "active") : "not started";
+        const bool done = scene.flags.contains("quest:" + q.id + ":done");
+        const bool accepted = scene.flags.contains("quest:" + q.id + ":accepted");
+        const char* state = done ? "done" : accepted ? (has(scene, q.goal) ? "ready to hand in" : "active") : "not started";
         out += std::format("{:<10} {:<28} {}\n", q.id, q.title, state);
     }
     return out;
 }
+
+} // namespace dangine

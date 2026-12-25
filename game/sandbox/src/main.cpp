@@ -36,9 +36,9 @@
 #include <dangine/player.h>
 #include "prefabs.h"
 #include "progression.h"
-#include "quests.h"
+#include <dangine/quests.h>
 #include "rigs.h"
-#include "conversation.h"
+#include <dangine/conversation.h>
 #include <dangine/cutscene.h>
 #include "sandbox_tools.h"
 #include "editor_tables.h"
@@ -90,11 +90,11 @@ public:
         ctx_.scene.renderer = &renderer;
         ctx_.hud = &hud_;
         ctx_.scene.player = &player_;
-        if (!loadQuests(quests_, "assets/quests.json")) dangine::log::warn("sandbox: no quests loaded");
-        ctx_.questBook = &quests_;
-        if (!loadConversations(conversations_, "assets/dialogue")) dangine::log::warn("sandbox: no assets/dialogue folder");
-        ctx_.conversations = &conversations_;
-        registerConversationCommands(ctx_);
+        if (!dangine::loadQuests(quests_, "assets/quests.json")) dangine::log::warn("sandbox: no quests loaded");
+        ctx_.scene.quests = &quests_;
+        if (!dangine::loadConversations(conversations_, "assets/dialogue")) dangine::log::warn("sandbox: no assets/dialogue folder");
+        ctx_.scene.conversations = &conversations_;
+        dangine::registerConversationCommands(ctx_.scene);
         dangine::registerChunkRender(ctx_.scene);
         dangine::log::info("sandbox: {} quests", quests_.quests.size());
         if (!ctx_.assets.load(renderer, ctx_.scene.assets)) {
@@ -155,7 +155,7 @@ public:
         watch("sb_statics_culled", [this] { return static_cast<double>(staticsCulled_); }, "level meshes skipped last frame: outside the view (r_cull)");
         watch("sb_shop", [this] { return ctx_.openShop ? 1.0 : 0.0; }, "1 while talking to a merchant");
         watch("sb_errand", [this] { return ctx_.errand.active ? 1.0 : 0.0; }, "1 while the bot runs an errand");
-        watch("sb_quests", [this] { return static_cast<double>(questsDone(ctx_, quests_)); }, "quests completed");
+        watch("sb_quests", [this] { return static_cast<double>(dangine::questsDone(ctx_.scene, quests_)); }, "quests completed");
         watch("sb_bosses", [this] {
             int n = 0;
             for (const char* f : {"cleared:crypt", "cleared:hollow", "cleared:temple", "cleared:barrow", "cleared:spire"}) {
@@ -453,7 +453,7 @@ public:
         pickupSystem(ctx_);
         townSystem(ctx_);
         doorSystem(ctx_, dt);
-        conversationSystem(ctx_, dt);
+        dangine::conversationSystem(ctx_.scene, dt);
         dangine::dialogueSystem(ctx_.scene, dt);
         gallerySystem(ctx_);
         gateSystem(ctx_, dt);
@@ -499,7 +499,7 @@ public:
             const Health* h = ctx_.scene.registry.get<Health>(ctx_.scene.playerEntity);
             hud_.setShowFps(showFps_->asBool());
             hud_.draw(r, player_, time_, h ? h->hp : 0.0f, h && h->hurtFlash > 0.0f);
-            drawConversation(ctx_, r);
+            dangine::drawConversation(ctx_.scene, r);
         }
         if (!thumbsSheet_.empty()) { // thumbs_test: after the scene, so the frame's state must survive it
             const auto t0 = std::chrono::steady_clock::now();
@@ -627,15 +627,15 @@ private:
         if (hit(in, Play::Use)) interact(ctx_);
         if (hit(in, Play::Potion)) drinkPotion(ctx_);
         const Key digits[] = {Key::Num1, Key::Num2, Key::Num3, Key::Num4, Key::Num5, Key::Num6, Key::Num7, Key::Num8, Key::Num9};
-        const bool choosing = conversationChoices(ctx_) > 0; // number keys and the wheel answer
+        const bool choosing = dangine::conversationChoices(ctx_.scene) > 0; // number keys and the wheel answer
         for (int i = 0; i < 9; ++i) {
             if (!in.pressed(digits[i])) continue;
-            if (choosing) pickChoice(ctx_, i);
+            if (choosing) dangine::pickChoice(ctx_.scene, i);
             else if (ctx_.openShop) buy(ctx_, i);
             else selectWeapon(ctx_, i);
         }
         if (const float wheel = in.mouseWheel(); wheel != 0.0f) {
-            if (choosing) moveChoice(ctx_, wheel > 0.0f ? -1 : 1);
+            if (choosing) dangine::moveChoice(ctx_.scene, wheel > 0.0f ? -1 : 1);
             else cycleWeapon(ctx_, wheel > 0.0f ? -1 : 1);
         }
     }
@@ -996,7 +996,7 @@ private:
                          out += dangine::writeCommandDoc(path, kCommandsIntro) ? std::format("wrote {}\n", path) : std::format("cannot write {}\n", path);
                      });
         c.addCommand("quests", "show the quest journal", [this](const Console::Args&, std::string& out) {
-            out += questJournal(ctx_, quests_);
+            out += dangine::questJournal(ctx_.scene, quests_);
         });
         c.addCommand("hurt", "hurt <hp>: take damage (testing the well and potions)",
                      [this](const Console::Args& a, std::string& out) {
@@ -1035,8 +1035,8 @@ private:
     dangine::Player player_;
     Hud hud_;
     GameContext ctx_;
-    QuestBook quests_;
-    ConversationBook conversations_;
+    dangine::QuestBook quests_;
+    dangine::ConversationBook conversations_;
     double time_ = 0.0;
     int bubbles_ = 0; // speech bubbles drawn last frame
     int staticsDrawn_ = 0, staticsCulled_ = 0; // level meshes, last frame (drawWorld)

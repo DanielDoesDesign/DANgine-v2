@@ -2,7 +2,7 @@
 
 #include "hud.h"
 #include <dangine/player.h>
-#include "quests.h"
+#include <dangine/quests.h>
 #include "weapons.h"
 
 #include <cmath>
@@ -156,7 +156,7 @@ void errandSystem(GameContext& ctx, float dt) {
         }
         ctx.scene.player->stop();
         ctx.scene.player->lookAt(t->position + glm::vec3(0.0f, 1.5f, 0.0f), 0.2f);
-        const std::string said = ctx.questBook ? talkTo(ctx, *ctx.questBook, e.target) : "idle";
+        const std::string said = ctx.scene.quests ? dangine::talkTo(ctx.scene, *ctx.scene.quests, e.target) : "idle";
         return stopErrand(ctx, said);
     }
 

@@ -1,6 +1,6 @@
 #include "town.h"
 
-#include "conversation.h"
+#include <dangine/conversation.h>
 #include <dangine/dialogue.h>
 #include "doors.h"
 #include "dungeon_gates.h"
@@ -8,7 +8,7 @@
 #include "hud.h"
 #include "loot.h"
 #include <dangine/player.h>
-#include "quests.h"
+#include <dangine/quests.h>
 #include "weapons.h"
 
 #include <algorithm>
@@ -97,7 +97,7 @@ Entity interactFocus(GameContext& ctx) {
 }
 
 std::string interact(GameContext& ctx) {
-    if (conversationActive(ctx)) return conversationUse(ctx); // E: next line, or the highlighted answer
+    if (dangine::conversationActive(ctx.scene)) return dangine::conversationUse(ctx.scene); // E: next line, or the highlighted answer
     if (ctx.openShop != dangine::kNoEntity) {
         ctx.openShop = dangine::kNoEntity;
         ctx.hud->message("\"Safe roads, traveller.\"");
@@ -117,7 +117,7 @@ std::string interact(GameContext& ctx) {
         return "already healthy";
     }
     if (it->action == "talk" && dangine::advanceSpeech(ctx.scene, focus)) return "next line"; // E moves a conversation on
-    if (it->action == "talk" && ctx.questBook) return talkTo(ctx, *ctx.questBook, focus);
+    if (it->action == "talk" && ctx.scene.quests) return dangine::talkTo(ctx.scene, *ctx.scene.quests, focus);
     if (it->action == "take") {
         const Pickup* p = ctx.scene.registry.get<Pickup>(focus);
         if (p && p->item.starts_with("weapon:") && giveWeapon(ctx, p->item.substr(7))) {
@@ -203,7 +203,7 @@ void townSystem(GameContext& ctx) {
     } else {
         const Entity focus = interactFocus(ctx);
         const dangine::Interactable* it = focus ? ctx.scene.registry.get<dangine::Interactable>(focus) : nullptr;
-        ctx.hud->setPrompt(it && !conversationActive(ctx) ? "E: " + it->prompt : "");
+        ctx.hud->setPrompt(it && !dangine::conversationActive(ctx.scene) ? "E: " + it->prompt : "");
     }
     ctx.hud->setPanel(std::move(panel));
 }

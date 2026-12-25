@@ -3,7 +3,11 @@
 #include "biomes.h"
 #include "dungeons.h"
 #include "gallery.h"
+#include <dangine/conversation.h>
 #include "hud.h"
+#include "progression.h"
+#include <dangine/quests.h>
+#include "town.h"
 #include <dangine/levels.h>
 #include "loot.h"
 #include <dangine/player.h>
@@ -11,6 +15,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <format>
 #include <memory>
 
 // Every context registers the game's rules with its Scene: prefab recipes, sleep rules and level hooks.
@@ -45,6 +50,29 @@ GameContext::GameContext() {
     scene.flashRed = [](const dangine::Registry& reg, dangine::Entity e) {
         const Health* h = reg.get<Health>(e);
         return h && h->hurtFlash > 0.0f;
+    };
+    // Quests and conversations: the banner and the payout (gems, items, experience), items by name,
+    // and the "shop" effect (opens the speaker's Shop).
+    scene.story.banner = [this](const std::string& title, const std::string& sub) {
+        if (hud) hud->banner(title, sub);
+    };
+    scene.story.reward = [this](dangine::Scene&, const dangine::Quest& q) {
+        const int gems = q.reward.value("gems", 0);
+        if (Inventory* inv = scene.registry.get<Inventory>(scene.playerEntity); inv && gems > 0) {
+            inv->gems += gems;
+            if (hud) hud->message(std::format("You receive {} gems.", gems));
+        }
+        for (const auto& [item, count] : q.items) {
+            if (giveItem(*this, item, count) && hud) hud->message(std::format("You receive {}.", itemLabel(item, count)));
+        }
+        giveXp(*this, q.reward.value("xp", 0), q.title);
+    };
+    scene.story.give = [this](dangine::Scene&, const std::string& item, int count) {
+        return giveItem(*this, item, count) ? itemLabel(item, count) : std::string();
+    };
+    dangine::addConversationEffect("shop", 1);
+    scene.story.effect = [this](dangine::Scene&, dangine::Entity self, const std::vector<std::string>& w) {
+        if (w[0] == "shop" && scene.registry.has<Shop>(self)) openShop = self;
     };
     registerLevelRules();
 }

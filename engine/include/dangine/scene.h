@@ -150,6 +150,23 @@ struct SleepRules {
 struct Scene;
 class ChunkStreamer;
 class Player;
+struct Quest;
+struct QuestBook;
+struct ConversationBook;
+
+// What quests and conversations (quests.h, conversation.h) ask the game. Each may be empty.
+struct StoryHooks {
+    // A quest is complete (after its banner): the payout (the sandbox: gems, items, experience).
+    std::function<void(Scene&, const Quest&)> reward;
+    // Conversation effect `give <item> [count]`: hands it out; its label for the log ("a potion"),
+    // "" when the game has no such item.
+    std::function<std::string(Scene&, const std::string& item, int count)> give;
+    // A big centred title (a quest offered or complete).
+    std::function<void(const std::string& title, const std::string& subtitle)> banner;
+    // Runs one of the game's own conversation effects (declared with addConversationEffect, the
+    // sandbox's "shop"): `words` is the effect split on spaces, the verb first.
+    std::function<void(Scene&, Entity self, const std::vector<std::string>& words)> effect;
+};
 
 // What level loading (levels.h) and streaming (chunk_entities.h outdoors, area_entities.h underground)
 // ask the game. Each may be empty.
@@ -186,6 +203,9 @@ struct Scene {
     Player* player = nullptr;        // placed by loadLevel (player.h); the view follows its camera
     std::function<void(const std::string&)> say;                  // a line for the player (the game's HUD)
     std::function<bool(const Registry&, Entity)> flashRed;        // drawn red this frame (the sandbox: just hurt)
+    const QuestBook* quests = nullptr;               // quests.h, loaded once by the game
+    const ConversationBook* conversations = nullptr; // conversation.h, loaded once by the game
+    StoryHooks story;                                // the game's part in quests and conversations
     ChunkStreamer* chunks = nullptr; // the overworld's terrain chunks (chunk_stream.h); outdoor levels need one
     Renderer* renderer = nullptr;
     Entity playerEntity = kNoEntity;

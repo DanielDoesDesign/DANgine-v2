@@ -30,8 +30,8 @@ struct SandboxAssets {
 inline constexpr const char* kLoadPhases[] = {"read", "parse", "clear", "generate", "geometry", "terrain", "entities", "scatter",
                                               "walkgrid", "lighting", "meshes", "upload", "edges", "blocks", "player"};
 
-struct QuestBook;
-struct ConversationBook;
+namespace dangine { struct QuestBook; }
+namespace dangine { struct ConversationBook; }
 
 // The bot's current job (errands.h): hunt, visit or enter.
 struct Errand {
@@ -58,8 +58,6 @@ struct GameContext {
     std::vector<int> biomeDanger; // outdoors: each of scene.world.biomes' danger (biomes.h)
     int danger = 1;  // underground: the level's monster level
     int region = -1; // biome the player is in (-1 = none yet)
-    const QuestBook* questBook = nullptr;  // loaded once at start
-    const ConversationBook* conversations = nullptr; // assets/dialogue, loaded once at start (conversation.h)
     Errand errand;
     // Debug cheats (debug menu, console: god, infammo, freeze): live views of their cvars.
     struct Cheats {

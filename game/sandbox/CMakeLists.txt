@@ -11,7 +11,6 @@ add_library(sandbox_game STATIC
     src/rigs.cpp
     src/biomes.cpp
     src/cad_geometry.cpp
-    src/conversation.cpp
     src/dungeons.cpp
     src/entity_props.cpp
     src/game_context.cpp
@@ -33,7 +32,6 @@ add_library(sandbox_game STATIC
     src/level_files.cpp
     src/main.cpp
     src/prefabs.cpp
-    src/quests.cpp
     src/progression.cpp
     src/sandbox_tools.cpp
     src/doors.cpp
