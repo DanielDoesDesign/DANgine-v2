@@ -28,9 +28,23 @@ order (steps 0b and 0c), is listed where it happened; nothing else is done out o
 | 10 | ARCHITECTURE.md says plainly: systems go into the engine, not the game; the editor is part of the engine; the game runs on top of the engine | planned |
 | 11 | An engine executable that runs without a game. F12 opens the engine menu (ImGui): a top bar (File, Edit, ..., About) with drop-down menus | planned |
 
-**The plan stops after step 11** (user, 2026-12-26). Jolt physics, the Blender MCP, glTF and the cave levels
-(the old steps 8–16, still described in the Decisions below and in BLENDER.md) are planned again after that,
-once the docs and the direction are clear.
+**The plan stops after step 11** (user, 2026-12-26). The steps below are parked as they are, already
+planned; they continue, in this order, after step 11. Their details are in the Decisions below and in
+BLENDER.md.
+
+### Parked (continues after step 11)
+
+| Step | What |
+|---|---|
+| 12 | `CollisionWorld` on Jolt Physics (boxes, convex hulls, heightfields, triangle meshes); feel numbers recorded first |
+| 13 | Player and monsters as Jolt `CharacterVirtual` capsules; the movement feel matched to M14 |
+| 14 | Blender Lab's official MCP server registered in `.mcp.json` as `blender` |
+| 15 | Engine glTF loader on `cgltf` (`dangine/gltf_model.h`) |
+| 16 | Cave collision through Jolt triangle meshes |
+| 17 | Scene levels: a World built from a `.glb` (areas, portals, lighting, hot reload) |
+| 18 | The editor opens, reimports and places entities in scene levels |
+| 19 | Cave navigation (Recast/Detour navmesh) for brains and `player_goto` |
+| 20 | The first real cave, built over the Blender MCP |
 
 Steps 1–7 change no behaviour: each keeps the full ctest run green.
 
