@@ -724,7 +724,7 @@ void registerDataTablesCommands(DataTableSource tables) {
                      if (row >= 0) out += "row " + t.id(row) + "\n";
                  });
     c.addCommand("table_save", "table_save <table|all>: write the table(s) (source tree and next to the game)",
-                 [sheetArg](const Console::Args& a, std::string& out) {
+                 [](const Console::Args& a, std::string& out) {
                      for (Sheet& s : sheets()) {
                          if (a.size() > 1 && a[1] != "all" && a[1] != s.name) continue;
                          save(s);

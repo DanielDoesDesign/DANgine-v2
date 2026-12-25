@@ -101,6 +101,13 @@ endif()
 find_package(blend2d CONFIG REQUIRED) # the ortho views: vector drawing
 add_library(dangine_editor STATIC
     # sources
+    src/editor/editor_areas.cpp
+    src/editor/editor_ortho.cpp
+    src/editor/editor_vertical.cpp
+    src/editor/editor_settings.cpp
+    src/editor/editor_gizmo.cpp
+    src/editor/editor_tools.cpp
+    src/editor/editor.cpp
     src/editor/thumbnails.cpp
     src/editor/chunk_view.cpp
     src/editor/area_view.cpp
@@ -115,7 +122,8 @@ add_library(DANgine::editor ALIAS dangine_editor)
 target_include_directories(dangine_editor PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(dangine_editor PUBLIC dangine blend2d::blend2d)
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
-    target_compile_options(dangine_editor PRIVATE -Wall -Wextra -Wno-unused-parameter)
+    # Tool and option tables leave fields at their defaults on purpose (designated initializers).
+    target_compile_options(dangine_editor PRIVATE -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -Wno-missing-designated-field-initializers)
 endif()
 if(WIN32)
     target_compile_definitions(dangine_editor PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS)

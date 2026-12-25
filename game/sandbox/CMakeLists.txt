@@ -11,16 +11,10 @@ add_library(sandbox_game STATIC
     src/entity_params.cpp
     src/game_context.cpp
     src/game_data.cpp
+    src/game_editor.cpp
     src/game_errands.cpp
     src/gallery.cpp
     src/game_bindings.cpp
-    src/editor.cpp
-    src/editor_gizmo.cpp
-    src/editor_settings.cpp
-    src/editor_tools.cpp
-    src/editor_vertical.cpp
-    src/editor_ortho.cpp
-    src/editor_areas.cpp
     src/dungeon_gates.cpp
     src/hud.cpp
     src/main.cpp

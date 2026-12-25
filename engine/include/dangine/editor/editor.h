@@ -20,9 +20,10 @@
 // tool where the cursor points, and the gizmo on the selection (overlay geometry; Q cycles move /
 // rotate / scale) drags it. In game the crosshair aims: hold left on a handle to drag it.
 #include <dangine/editor/cad_geometry.h>
-#include "editor_tools.h"
-#include "entity_params.h"
-#include "game_context.h"
+#include <dangine/editor/editor_tools.h>
+#include <dangine/components.h>
+#include <dangine/editor/entity_props.h>
+#include <dangine/scene.h>
 #include <dangine/editor/level_files.h>
 #include <dangine/editor/vector_canvas.h>
 
@@ -40,11 +41,43 @@ namespace dangine { class Thumbnails; }
 #include <string_view>
 #include <vector>
 
+namespace dangine {
+
 // Editor settings (editor_settings.cpp): the ed_* cvars, and dangine-editor's own settings file.
+// One option of the Editor settings window: a cvar, its label, widget and help.
+struct EditorSetting {
+    const char* cvar;
+    const char* label;
+    enum class Kind { Toggle, Float, Int, Choice } kind;
+    float lo = 0.0f, hi = 1.0f;
+    const char* format = "%.2f";
+    const char* help = "";
+    const char* choices = ""; // Choice: the labels, '\0' separated, ending in "\0\0"
+};
 void registerEditorSettings();
+// The game's options in the Editor settings window ("Editor", "Edit mode", "Display" or a new
+// category), after the editor's own. Before loadEditorSettings.
+void addEditorSetting(const char* category, const EditorSetting& setting);
+// A game cvar that takes another value while editing (the sandbox: god mode, frozen monsters):
+// `editCvar` (registered here, "1" or "0" by `on`) holds it and shows under Edit mode as a toggle;
+// the game's own value comes back when editing ends.
+void addEditModeOverride(const char* cvar, const char* editCvar, bool on, const char* label, const char* help);
 void loadEditorSettings(bool editorKeysOnly); // the game: only the ed_* keys
 void saveEditorSettings(bool editorKeysOnly);
 int editorTheme(); // ed_theme: 0 dark, 1 light
+const std::vector<std::pair<std::string, std::string>>& editModeOverrides(); // (game cvar, edit cvar) pairs
+std::vector<EditorSetting> editModeSettings(); // the Edit mode category's options (the in-game window's checkboxes)
+
+// The game's part in the editor.
+struct EditorHooks {
+    // How the ortho views mark an entity (lights the editor tells apart itself).
+    enum class Mark { Plain, Monster, Pickup };
+    std::function<Mark(const Registry&, Entity)> mark;
+    // A panel under an entity's params (the sandbox: a chest's loot table); true when it changed the
+    // entry. The keys it edits are left out of the params list.
+    std::function<bool(nlohmann::ordered_json& entry, const EditContext& scene)> properties;
+    std::vector<std::string> propertyKeys;
+};
 
 class Editor {
 public:
@@ -52,7 +85,7 @@ public:
     // here (tool() is then a value past Block; find them by id).
     enum class Tool { Select, Place, Wall, Floor, Raise, Lower, Block };
 
-    explicit Editor(GameContext& ctx) : ctx_(ctx) {}
+    explicit Editor(Scene& scene, EditorHooks hooks = {}) : scene_(scene), hooks_(std::move(hooks)) {}
 
     bool active() const { return active_; }
     // Starts editing the current level (false, with a reason in `why`, if it cannot be edited).
@@ -63,11 +96,11 @@ public:
     struct Panel {
         const char* name;
         int x, y, w, h;
-        dangine::Camera camera;
+        Camera camera;
     };
 
-    void update(const dangine::Input& in, float dt);
-    void draw(dangine::Renderer& r); // the frame size, and the gizmo / ghost as overlay meshes
+    void update(const Input& in, float dt);
+    void draw(Renderer& r); // the frame size, and the gizmo / ghost as overlay meshes
     void imgui();                          // windows and overlay lines (window pixels)
     // The level design tool (dangine-editor): menu bar, tool, outliner and property panels around
     // the views. Off: the in-game edit mode, one small window.
@@ -78,7 +111,7 @@ public:
     bool flying() const { return flying_; }
     bool freezesWorld() const; // ed_freeze_world: the game's systems hold still while editing
     // The player start (the level's "start" spawn): Play begins there, never at the camera.
-    std::optional<dangine::SpawnPoint> playerStart() const;
+    std::optional<SpawnPoint> playerStart() const;
     bool setPlayerStart(const glm::vec3& at, float yawDeg); // in the document; false (status_ says why) if not open ground
     const std::string& status() const { return status_; }
     // Console forms of the shape tools (edit height c r delta [ceiling] | slope c0 r0 c1 r1 [rise] |
@@ -114,8 +147,8 @@ public:
     bool paused() const;
     const nlohmann::ordered_json* selectedEntry() { return item(); } // the selection's level entry, or null
     float selectionScale() { const auto* it = item(); return it && !blockSel_ ? it->value("scale", 1.0f) : 0.0f; } // x, y, z and yaw of the selected entry (zeros: none)
-    void setThumbnails(const dangine::Thumbnails* thumbs) { thumbs_ = thumbs; } // the Place palette's pictures
-    dangine::ScreenRect sceneArea() const; // where the 3D view goes (empty: the whole window)
+    void setThumbnails(const Thumbnails* thumbs) { thumbs_ = thumbs; } // the Place palette's pictures
+    ScreenRect sceneArea() const; // where the 3D view goes (empty: the whole window)
     float paintMs() const { return lastPaintMs_; } // Blend2D drawing last frame
     int paints() const { return lastPaints_; }
     // The studio's 3D view has the keyboard (clicked into): WASD flies. Always in game.
@@ -188,7 +221,7 @@ private:
         float scale = 16.0f; // pixels per metre
         bool touched = false;     // zoomed, panned or framed: stop fitting the level
         glm::vec2 fitSize{0.0f};  // the size the level was last fitted to
-        dangine::VectorCanvas canvas;
+        VectorCanvas canvas;
         int hover = -1; // the gizmo handle under the cursor (editor_ortho.cpp)
         // What the canvas last showed: redrawn only when this changes.
         struct Stamp {
@@ -214,7 +247,7 @@ private:
     glm::vec3 gizmoAnchor();
     glm::vec3 gizmoAxis(int axis);
     bool gizmoShown();
-    float gizmoLength(const dangine::Camera& cam);
+    float gizmoLength(const Camera& cam);
     bool gizmoAxisOn(int axis);                      // Move: no Y for entities (but with the full gizmo); Scale: entities only Y
     glm::vec3 gizmoRingAxis(int ring);               // what ring 0 (pitch), 1 (yaw), 2 (roll) turns about: yaw, then local x, then local z
     bool gizmoRingOn(int ring) const { return ring == 1 || gizmoFull_; }
@@ -222,9 +255,9 @@ private:
     int gizmoPick(const glm::vec3& origin, const glm::vec3& dir); // the handle a ray points at (-1 none)
     void gizmoBegin(const glm::vec3& origin, const glm::vec3& dir, int handle);
     void gizmoUpdate(const glm::vec3& origin, const glm::vec3& dir);
-    void drawGizmo(dangine::Renderer& r);
+    void drawGizmo(Renderer& r);
     glm::vec3 chipTarget(const Panel& p, glm::vec2 mouse);
-    void drawChipGhost(dangine::Renderer& r);
+    void drawChipGhost(Renderer& r);
     void view3D(ImVec2 min, ImVec2 size, bool hovered, ImDrawList* dl);
     void orthoView(OrthoView& v);
     void paintOrtho(OrthoView& v, int w, int h, float pixelScale); // the drawing (editor_ortho.cpp)
@@ -234,7 +267,7 @@ private:
     glm::vec3 orthoAnchor();
     // An entity's box in world space (corner i: bit 0 max x, bit 1 max y, bit 2 max z, before yaw),
     // from its model, rig, sprite or body (else its collider); false if it has none.
-    bool entityBox(dangine::Entity e, std::array<glm::vec3, 8>& corners) const;
+    bool entityBox(Entity e, std::array<glm::vec3, 8>& corners) const;
     int orthoGizmoPick(const OrthoView& v, glm::vec2 mouse); // mouse: pixels from the view's centre
     int orthoScaleAxis(const OrthoView& v, int handle);      // the block size index a scale handle changes
     bool orthoGizmo(OrthoView& v, ImVec2 mid, bool hovered); // hover / drag; true: it has the mouse
@@ -297,12 +330,13 @@ private:
     void changed();                 // after changing the selection: blocks rebuild now, entities soon
     nlohmann::ordered_json* item(); // the selected entity or block entry
     void reload(); // rebuild the level from the document, keeping the camera
-    dangine::Entity entityFor(int index) const;
+    Entity entityFor(int index) const;
     nlohmann::ordered_json* entry(int index);
     glm::vec2 entryPos(const nlohmann::ordered_json& e) const;
     std::string prefabName() const;
 
-    GameContext& ctx_;
+    Scene& scene_;
+    EditorHooks hooks_;
     bool active_ = false;
     bool wasNoclip_ = false;
     Tool tool_ = Tool::Select;
@@ -312,7 +346,7 @@ private:
     bool dirty_ = false;       // differs from the file on disk
     float rebuildIn_ = -1.0f;  // seconds until the pending rebuild (< 0: none)
     int selected_ = -1;
-    int prefab_ = 0;           // index into prefabNames()
+    int prefab_ = 0;           // index into scene_.prefabs.list()
     float snap_ = 0.25f;       // metres, for nudges and placement
     float brush_ = 4.0f;       // terrain brush radius
     float strength_ = 1.0f;    // terrain: metres raised or lowered per stroke
@@ -332,16 +366,16 @@ private:
     std::vector<std::pair<unsigned, ImVec2>> splitSizes_; // dock nodes' sizes when a view was maximised
     bool restoreSplits_ = false;
     bool frameViews_ = false;  // centre the ortho views on the selection this frame
-    dangine::ScreenRect area_; // the 3D window's content (framebuffer pixels)
+    ScreenRect area_; // the 3D window's content (framebuffer pixels)
     char prefabFilter_[32] = {};
     char outlinerFilter_[32] = {};
     std::pair<int, bool> outlinerShown_{-1, false}; // the selection the outliner last drew (opens its folder when it changes)
     bool openSaveAs_ = false;
     bool openDialog_ = false, newDialog_ = false;
-    dangine::NewLevelOptions newOptions_;
-    dangine::RecentLevels recent_;
-    dangine::EditContext props_; // the Properties panel's suggestions (filled on first use)
-    const dangine::Thumbnails* thumbs_ = nullptr;
+    NewLevelOptions newOptions_;
+    RecentLevels recent_;
+    EditContext props_; // the Properties panel's suggestions (filled on first use)
+    const Thumbnails* thumbs_ = nullptr;
     bool playRequested_ = false;
     bool fullWindowRequested_ = false;
     std::string openLevel_;
@@ -350,8 +384,8 @@ private:
     glm::vec3 blockSize_{2.0f, 1.0f, 2.0f};
     mutable glm::ivec2 target_{0};
     mutable std::uintptr_t frameTexture_ = 0;
-    mutable dangine::Renderer* renderer_ = nullptr; // from the last draw, for the canvases
-    dangine::VectorCanvas overlay_; // the 3D view's selection, handles and crosshair (transparent)
+    mutable Renderer* renderer_ = nullptr; // from the last draw, for the canvases
+    VectorCanvas overlay_; // the 3D view's selection, handles and crosshair (transparent)
     struct OverlayStamp {
         int w = 0, h = 0;
         glm::vec3 cam{0.0f};
@@ -366,7 +400,7 @@ private:
     } overlayLast_;
     std::uint64_t revision_ = 1;  // counts changes to the document (the ortho views redraw)
     std::uint64_t reloads_ = 1, geometryFor_ = 0;
-    std::vector<dangine::CadSegment> geometry_; // walls and terrain as lines, for the level as last built
+    std::vector<CadSegment> geometry_; // walls and terrain as lines, for the level as last built
     glm::vec3 camLast_{0.0f}, camLastFwd_{0.0f}, camRest_{0.0f}, camRestFwd_{0.0f, 0.0f, -1.0f};
     float camStill_ = 0.0f;
     bool camRestValid_ = false;
@@ -379,9 +413,9 @@ private:
     bool rightTaken_ = false;   // in-game edit mode: this frame's right click already freed the cursor
     int rightMode_ = -1;        // in-game edit mode: the ed_right_click last applied (-1: since begin())
     bool fromStudio_ = false;
-    std::string savedGod_, savedFreezeAI_; // the game's cheats, back when editing ends
+    std::vector<std::string> savedOverrides_; // the game's values of the edit-mode overrides, back when editing ends
     void applyEditCheats(bool editing);
-    void drawPlayerStart(dangine::Renderer& r);
+    void drawPlayerStart(Renderer& r);
     bool aim3D_ = false; // the studio 3D view holds the mouse (Esc lets go)
     // In game the editor walks; the fly key leaves the body (noclip) and comes back to it.
     bool flying_ = false;
@@ -400,7 +434,7 @@ private:
     float scaleStart_ = 1.0f;        // the selected entity's scale when a scale drag began
     bool gizmoAim_ = false;          // the drag began at the crosshair: the camera holds still and
     glm::vec2 gizmoCursor_{0.0f};    // the mouse moves this cursor (target pixels) instead
-    dangine::MeshHandle gizmoMeshes_[4] = {}; // arrow, scale handle, ring, cube (made on first draw)
+    MeshHandle gizmoMeshes_[4] = {}; // arrow, scale handle, ring, cube (made on first draw)
     bool chipDrag_ = false, chipOverView_ = false; // the blockout chip being dragged (over the 3D view)
     glm::vec3 chipBase_{0.0f};
     float chipYaw_ = 0.0f;
@@ -429,3 +463,5 @@ private:
     bool painting_ = false, paintRecorded_ = false;
     glm::vec2 lastStroke_{0.0f};
 };
+
+} // namespace dangine

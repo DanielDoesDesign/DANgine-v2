@@ -42,6 +42,7 @@ struct PrefabRegistry {
     // folder it goes in ("" or unset: "Level").
     std::function<std::span<const ParamSpec>(std::string_view kind)> params;
     std::function<std::string_view(std::string_view kind)> group;
+    std::vector<std::string_view> groups; // the folders in order (others follow them; "Level" last unless listed)
     // Optional, for the editor's thumbnails: a new, empty scene with the same recipes, kept alive by
     // the pointer, that prefabs are spawned into one at a time.
     std::function<std::shared_ptr<Scene>()> scratch;

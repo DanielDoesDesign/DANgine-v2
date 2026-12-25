@@ -1,10 +1,9 @@
 // The level editor's tools and selection actions as data, and the panel built from them
 // (editor_tools.h says how to add one).
-#include "editor.h"
-#include "editor_tools.h"
+#include <dangine/editor/editor.h>
+#include <dangine/editor/editor_tools.h>
 
 #include <dangine/player.h>
-#include "prefabs.h"
 #include <dangine/editor/thumbnails.h>
 
 #include <imgui.h>
@@ -14,8 +13,9 @@
 #include <format>
 #include <utility>
 
+namespace dangine {
+
 using json = nlohmann::ordered_json;
-using dangine::Key;
 
 const char* edtool::targetName(unsigned target) {
     switch (target) {
@@ -44,7 +44,7 @@ const std::vector<EditorTool>& Editor::toolTable() {
                      .controls = "Left click: select\nLeft drag on a handle: move / rotate / scale\nT / Y / U: move / rotate / scale gizmo\n"
                                  "Hold Left Ctrl: the full gizmo (up / down arrow, pitch and roll rings)\n"
                                  "Arrows: nudge   R: rotate   Del: delete   Ctrl+D: duplicate",
-                     .acts = Entity | Block,
+                     .acts = edtool::Entity | Block,
                      .options = [](Editor& ed) { ImGui::SliderFloat("Snap", &ed.snap_, 0.05f, 2.0f, "%.2f m"); }});
         t.push_back({.id = "place", .label = "Place prefab", .glyph = "+", .group = ToolGroup::Place,
                      .summary = "Drop the chosen prefab (monster, item, light...) on the floor",
@@ -143,7 +143,7 @@ const std::vector<EditorAction>& Editor::actionTable() {
         a.push_back({.id = "frame", .label = "Frame", .key = "F", .tip = "Centre the ortho views on it",
                      .run = [](Editor& ed) { ed.frameViews_ = true; }, .studioOnly = true});
         a.push_back({.id = "properties", .label = "Properties", .tip = "Its parameters, in the Properties panel",
-                     .selection = Entity, .run = [](Editor&) { ImGui::SetWindowFocus("Properties"); }, .studioOnly = true});
+                     .selection = edtool::Entity, .run = [](Editor&) { ImGui::SetWindowFocus("Properties"); }, .studioOnly = true});
         return a;
     }();
     return table;
@@ -223,8 +223,8 @@ std::string Editor::toolsText() const {
 }
 
 unsigned Editor::underCursor(std::string* label) const {
-    const dangine::Camera& cam = ctx_.scene.player->camera();
-    const bool crosshair = dangine::input().mouseCaptured() && !looking_;
+    const Camera& cam = scene_.player->camera();
+    const bool crosshair = input().mouseCaptured() && !looking_;
     if (!crosshair && !cursorRay_) return edtool::Nothing;
     const glm::vec3 o = crosshair ? cam.position : cursorO_, d = crosshair ? cam.forward() : cursorD_;
     const auto say = [&](std::string s) {
@@ -241,7 +241,7 @@ unsigned Editor::underCursor(std::string* label) const {
         return edtool::Block;
     }
     if (!hit) return say("nothing"), edtool::Nothing;
-    if (ctx_.scene.world.terrain) return say(std::format("terrain {:.1f}, {:.1f}", hit->point.x, hit->point.z)), edtool::Ground;
+    if (scene_.world.terrain) return say(std::format("terrain {:.1f}, {:.1f}", hit->point.x, hit->point.z)), edtool::Ground;
     say(std::format("{} tile {}, {}", hit->wall ? "wall" : "floor", hit->tile.x, hit->tile.y));
     return edtool::Tile;
 }
@@ -261,14 +261,14 @@ std::string Editor::mouseLine() const {
 bool Editor::toolDrags() const { return currentTool().drags; }
 
 float Editor::sculptHeight() const {
-    const bool shift = dangine::input().down(Key::LShift) || dangine::input().down(Key::RShift) || ImGui::GetIO().KeyShift;
+    const bool shift = input().down(Key::LShift) || input().down(Key::RShift) || ImGui::GetIO().KeyShift;
     return (tool_ == Tool::Lower ? -strength_ : strength_) * (shift ? -1.0f : 1.0f);
 }
 
 void Editor::useTool(Hit hit) {
     const EditorTool& t = currentTool();
     if (!t.use) return;
-    hit.shift = dangine::input().down(Key::LShift) || dangine::input().down(Key::RShift) || ImGui::GetIO().KeyShift;
+    hit.shift = input().down(Key::LShift) || input().down(Key::RShift) || ImGui::GetIO().KeyShift;
     t.use(*this, hit);
 }
 
@@ -288,10 +288,10 @@ void Editor::terrainBrushUi() {
 void Editor::placeUi() {
     ImGui::InputTextWithHint("##filter", "filter prefabs", prefabFilter_, sizeof(prefabFilter_));
     if (thumbs_) {
-        if (ImGui::BeginChild("##palette", ImVec2(-1, 320))) dangine::prefabPalette(*thumbs_, prefab_, prefabFilter_, 56.0f);
+        if (ImGui::BeginChild("##palette", ImVec2(-1, 320))) prefabPalette(*thumbs_, prefab_, prefabFilter_, 56.0f);
         ImGui::EndChild();
     } else if (ImGui::BeginListBox("##prefabs", ImVec2(-1, 220))) {
-        const auto& names = ctx_.scene.prefabs.list();
+        const auto& names = scene_.prefabs.list();
         for (int i = 0; i < static_cast<int>(names.size()); ++i) {
             const std::string n(names[static_cast<std::size_t>(i)]);
             if (prefabFilter_[0] && n.find(prefabFilter_) == std::string::npos) continue;
@@ -373,7 +373,7 @@ void Editor::toolsUi() {
 }
 
 void registerEditorTools(Editor& editor) {
-    using dangine::watch;
+
     Editor* ed = &editor;
     watch("ed_tool", [ed] { return static_cast<double>(static_cast<int>(ed->tool())); }, "editor: the current tool (index in the tool table)");
     watch("ed_tools_shown", [ed] { return static_cast<double>(ed->visibleTools().size()); }, "editor: tools shown for this level");
@@ -391,8 +391,8 @@ void registerEditorTools(Editor& editor) {
         watch(std::format("ed_action_{}", a.id), [ed, i] { return ed->active() && ed->actionShown(i) ? 1.0 : 0.0; },
               std::format("editor: the {} action is offered for the selection", a.label));
     }
-    dangine::console().addCommand("ed_tools", "the editor's tools for this level (keys, * current) and the selection's actions",
-                                  [ed](const dangine::Console::Args&, std::string& out) {
+    console().addCommand("ed_tools", "the editor's tools for this level (keys, * current) and the selection's actions",
+                                  [ed](const Console::Args&, std::string& out) {
                                       out += ed->active() ? ed->toolsText() : "not editing (edit on)\n";
                                   });
 }
@@ -479,3 +479,5 @@ void Editor::contextMenuUi() {
     if (ImGui::MenuItem("Help", "F1", helpOpen_)) helpOpen_ = !helpOpen_;
     ImGui::EndPopup();
 }
+
+} // namespace dangine

@@ -30,6 +30,8 @@
 
 #include <functional>
 
+namespace dangine {
+
 class Editor;
 
 namespace edtool {
@@ -84,3 +86,5 @@ struct EditorAction {
 // The console's ed_tools and the watches ed_tool (the current tool's index), ed_tool_<id>
 // (0 hidden, 1 shown, 2 shown but greyed: needs a selection, 3 current) and ed_action_<id> (1 shown).
 void registerEditorTools(Editor& editor);
+
+} // namespace dangine

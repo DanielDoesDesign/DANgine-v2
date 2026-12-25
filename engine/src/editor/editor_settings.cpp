@@ -2,7 +2,7 @@
 // options in two columns on the right. Every option is a cvar; dangine-editor keeps its own copy
 // of them in editor_settings.json (next to the executable), loaded after the game's settings.json,
 // so the editor's look speed or frame height never change the game's.
-#include "editor.h"
+#include <dangine/editor/editor.h>
 
 #include <dangine/bindings.h>
 
@@ -14,19 +14,13 @@
 #include <filesystem>
 #include <fstream>
 
+namespace dangine {
+
 namespace {
 
 using json = nlohmann::json;
 
-struct Option {
-    const char* cvar;
-    const char* label;
-    enum class Kind { Toggle, Float, Int, Choice } kind;
-    float lo = 0.0f, hi = 1.0f;
-    const char* format = "%.2f";
-    const char* help = "";
-    const char* choices = ""; // Choice: the labels, '\0' separated, ending in "\0\0"
-};
+using Option = EditorSetting;
 
 struct Category {
     const char* name;
@@ -35,21 +29,17 @@ struct Category {
 
 using K = Option::Kind;
 
-const std::vector<Category>& categories() {
-    static const std::vector<Category> list = {
+std::vector<Category>& categories() {
+    static std::vector<Category> list = {
         {"Editor",
          {
              {"ed_theme", "Theme", K::Choice, 0, 1, "", "Colours of the editor's windows and menus (also Settings > Light mode).", "Dark\0Light\0\0"},
              {"ed_font_size", "UI font size", K::Int, 12, 28, "%d px", "Text size of the editor's windows and menus."},
              {"ed_gizmo_size", "Gizmo size", K::Float, 0.06f, 0.3f, "%.2f", "Gizmo handle length, as a part of the view's height."},
-             {"sb_mouse_sens", "Look speed", K::Float, 0.001f, 0.012f, "%.4f", "Mouse look in the 3D view (the editor's own; the game keeps its)."},
-             {"sb_fov", "Field of view", K::Float, 60.0f, 110.0f, "%.0f deg", "The 3D view's vertical field of view."},
          }},
         {"Edit mode",
          {
              {"ed_freeze_world", "Freeze the world", K::Toggle, 0, 1, "", "While editing nothing moves: monsters, missiles, the clock. Off: the level runs around you."},
-             {"ed_god", "God mode", K::Toggle, 0, 1, "", "Nothing hurts you while editing (the game's own setting comes back on Play)."},
-             {"ed_freeze_ai", "Freeze monsters", K::Toggle, 0, 1, "", "Monsters stand still and do not attack while editing (with the world running)."},
          }},
         {"Display",
          {
@@ -67,12 +57,12 @@ const std::vector<Category>& categories() {
     return list;
 }
 
-std::filesystem::path settingsFile() { return std::filesystem::path(dangine::executableDir()) / "editor_settings.json"; }
+std::filesystem::path settingsFile() { return std::filesystem::path(executableDir()) / "editor_settings.json"; }
 
 } // namespace
 
 void registerEditorSettings() {
-    auto& c = dangine::cvars();
+    auto& c = cvars();
     c.add("ed_theme", "0", "editor: UI colours: 0 dark, 1 light");
     c.add("ed_right_click", "0", "editor in game: right click 0 toggles the cursor (free / captured), 1 hold to look (the cursor is free otherwise)");
     c.add("ed_font_size", "16", "editor: UI font size in pixels (dangine-editor)");
@@ -83,17 +73,42 @@ void registerEditorSettings() {
     c.add("ed_areas", "0", "editor: outline the dungeon's areas (a colour each) and portals in the 3D and ortho views");
     c.add("ed_animate", "1", "editor: animations (item spin, flames, flicker, sky)");
     c.add("ed_freeze_world", "1", "editor: the world holds still while editing");
-    c.add("ed_god", "1", "editor: god mode while editing");
-    c.add("ed_freeze_ai", "1", "editor: monsters frozen while editing");
+}
+
+void addEditorSetting(const char* category, const EditorSetting& setting) {
+    std::vector<Category>& cats = categories();
+    auto it = std::find_if(cats.begin(), cats.end(), [&](const Category& c) { return std::strcmp(c.name, category) == 0; });
+    if (it == cats.end()) it = cats.insert(cats.end(), Category{category, {}});
+    it->options.push_back(setting);
+}
+
+std::vector<std::pair<std::string, std::string>>& editModeOverridesList() {
+    static std::vector<std::pair<std::string, std::string>> list;
+    return list;
+}
+
+void addEditModeOverride(const char* cvar, const char* editCvar, bool on, const char* label, const char* help) {
+    cvars().add(editCvar, on ? "1" : "0", std::string("editor: ") + label + " while editing");
+    editModeOverridesList().emplace_back(cvar, editCvar);
+    addEditorSetting("Edit mode", {editCvar, label, EditorSetting::Kind::Toggle, 0, 1, "", help});
+}
+
+const std::vector<std::pair<std::string, std::string>>& editModeOverrides() { return editModeOverridesList(); }
+
+std::vector<EditorSetting> editModeSettings() {
+    for (const Category& cat : categories()) {
+        if (std::strcmp(cat.name, "Edit mode") == 0) return cat.options;
+    }
+    return {};
 }
 
 bool Editor::rightClickHolds() {
-    static const dangine::CVar* mode = dangine::cvars().find("ed_right_click");
+    static const CVar* mode = cvars().find("ed_right_click");
     return mode && mode->asInt() == 1;
 }
 
 int editorTheme() {
-    static const dangine::CVar* theme = dangine::cvars().find("ed_theme");
+    static const CVar* theme = cvars().find("ed_theme");
     return theme ? theme->asInt() : 0;
 }
 
@@ -104,7 +119,7 @@ bool editorOnly(const char* cvar) { return std::string_view(cvar).starts_with("e
 // (the right click mode and the editor's own key bindings). The game loads these too.
 std::vector<const char*> controlKeys() {
     std::vector<const char*> keys = {"ed_right_click", "dev_overlay"};
-    for (const dangine::BindingDef& d : dangine::bindingDefs())
+    for (const BindingDef& d : bindingDefs())
         if (d.editor) keys.push_back(d.cvar);
     return keys;
 }
@@ -118,13 +133,13 @@ void loadEditorSettings(bool editorKeysOnly) {
     for (const Category& cat : categories()) {
         for (const Option& o : cat.options) {
             if (editorKeysOnly && !editorOnly(o.cvar)) continue; // the game keeps its own look speed, frame height...
-            if (j.contains(o.cvar) && j[o.cvar].is_string()) dangine::cvars().set(o.cvar, j[o.cvar].get<std::string>());
+            if (j.contains(o.cvar) && j[o.cvar].is_string()) cvars().set(o.cvar, j[o.cvar].get<std::string>());
         }
     }
     for (const char* key : controlKeys()) {
-        if (j.contains(key) && j[key].is_string()) dangine::cvars().set(key, j[key].get<std::string>());
+        if (j.contains(key) && j[key].is_string()) cvars().set(key, j[key].get<std::string>());
     }
-    dangine::log::info("editor: settings loaded from {}", settingsFile().string());
+    log::info("editor: settings loaded from {}", settingsFile().string());
 }
 
 void saveEditorSettings(bool editorKeysOnly) {
@@ -136,11 +151,11 @@ void saveEditorSettings(bool editorKeysOnly) {
     for (const Category& cat : categories()) {
         for (const Option& o : cat.options) {
             if (editorKeysOnly && !editorOnly(o.cvar)) continue;
-            if (const dangine::CVar* v = dangine::cvars().find(o.cvar)) j[o.cvar] = v->value;
+            if (const CVar* v = cvars().find(o.cvar)) j[o.cvar] = v->value;
         }
     }
     for (const char* key : controlKeys()) {
-        if (const dangine::CVar* v = dangine::cvars().find(key)) j[key] = v->value;
+        if (const CVar* v = cvars().find(key)) j[key] = v->value;
     }
     std::ofstream(settingsFile()) << j.dump(2) << "\n";
 }
@@ -167,7 +182,7 @@ void Editor::settingsUi() {
         ImGui::SeparatorText(cat.name);
         if (ImGui::BeginTable("##grid", 2, ImGuiTableFlags_SizingStretchSame | ImGuiTableFlags_PadOuterX)) {
             for (const Option& o : cat.options) {
-                dangine::CVar* v = dangine::cvars().find(o.cvar);
+                CVar* v = cvars().find(o.cvar);
                 if (!v) continue;
                 ImGui::TableNextColumn();
                 ImGui::PushID(o.cvar);
@@ -176,25 +191,25 @@ void Editor::settingsUi() {
                 switch (o.kind) {
                 case K::Toggle: {
                     bool on = v->asBool();
-                    if (ImGui::Checkbox("##v", &on)) dangine::cvars().set(o.cvar, on ? "1" : "0"), changed = true;
+                    if (ImGui::Checkbox("##v", &on)) cvars().set(o.cvar, on ? "1" : "0"), changed = true;
                     break;
                 }
                 case K::Float: {
                     float f = v->asFloat();
-                    if (ImGui::SliderFloat("##v", &f, o.lo, o.hi, o.format)) dangine::cvars().set(o.cvar, std::to_string(f)), changed = true;
+                    if (ImGui::SliderFloat("##v", &f, o.lo, o.hi, o.format)) cvars().set(o.cvar, std::to_string(f)), changed = true;
                     break;
                 }
                 case K::Choice: { // radio buttons, one per line
                     int pick = v->asInt(), n = 0;
                     for (const char* label = o.choices; *label; label += std::strlen(label) + 1, ++n) {
-                        if (ImGui::RadioButton(label, &pick, n)) dangine::cvars().set(o.cvar, std::to_string(n)), changed = true;
+                        if (ImGui::RadioButton(label, &pick, n)) cvars().set(o.cvar, std::to_string(n)), changed = true;
                     }
                     break;
                 }
                 case K::Int: {
                     int n = v->asInt();
                     if (ImGui::SliderInt("##v", &n, static_cast<int>(o.lo), static_cast<int>(o.hi), o.format))
-                        dangine::cvars().set(o.cvar, std::to_string(n)), changed = true;
+                        cvars().set(o.cvar, std::to_string(n)), changed = true;
                     break;
                 }
                 }
@@ -236,11 +251,11 @@ void Editor::controlsUi() {
         ImGui::PopStyleColor();
     };
     ImGui::SeparatorText("Right click (edit mode in game)");
-    if (dangine::CVar* v = dangine::cvars().find("ed_right_click")) {
+    if (CVar* v = cvars().find("ed_right_click")) {
         int mode = v->asInt();
-        if (ImGui::RadioButton("Toggle", &mode, 0)) dangine::cvars().set("ed_right_click", "0"), changed = true;
+        if (ImGui::RadioButton("Toggle", &mode, 0)) cvars().set("ed_right_click", "0"), changed = true;
         help("Right click frees the cursor for the edit window; right click in the view captures it again (the crosshair).");
-        if (ImGui::RadioButton("Hold right click to capture", &mode, 1)) dangine::cvars().set("ed_right_click", "1"), changed = true;
+        if (ImGui::RadioButton("Hold right click to capture", &mode, 1)) cvars().set("ed_right_click", "1"), changed = true;
         help("The cursor is free; hold right click to look around and fly, let go for the cursor. A quick click opens the menu.");
     }
     ImGui::SeparatorText("Keys");
@@ -248,11 +263,11 @@ void Editor::controlsUi() {
         ImGui::TableSetupColumn("action", ImGuiTableColumnFlags_WidthStretch, 4.0f);
         ImGui::TableSetupColumn("key", ImGuiTableColumnFlags_WidthStretch, 1.2f);
         ImGui::TableSetupColumn("reset", ImGuiTableColumnFlags_WidthFixed);
-        const std::vector<dangine::BindingDef>& defs = dangine::bindingDefs();
+        const std::vector<BindingDef>& defs = bindingDefs();
         for (int i = 0; i < static_cast<int>(defs.size()); ++i) {
-            const dangine::BindingDef& d = defs[static_cast<std::size_t>(i)];
+            const BindingDef& d = defs[static_cast<std::size_t>(i)];
             if (!d.editor) continue;
-            dangine::CVar* v = dangine::cvars().find(d.cvar);
+            CVar* v = cvars().find(d.cvar);
             if (!v) continue;
             ImGui::PushID(i);
             ImGui::TableNextRow();
@@ -264,23 +279,23 @@ void Editor::controlsUi() {
             if (ImGui::Button(waiting ? "press a key (Esc: cancel)" : v->value.c_str(), ImVec2(-FLT_MIN, 0.0f))) bindCapture_ = waiting ? -1 : i;
             ImGui::TableNextColumn();
             ImGui::BeginDisabled(v->value == d.key);
-            if (ImGui::SmallButton("reset")) dangine::cvars().set(d.cvar, d.key), changed = true;
+            if (ImGui::SmallButton("reset")) cvars().set(d.cvar, d.key), changed = true;
             ImGui::EndDisabled();
             ImGui::PopID();
         }
         ImGui::EndTable();
     }
     if (bindCapture_ >= 0) { // the next key becomes the binding (Esc: main.cpp cancels)
-        if (const std::optional<dangine::Key> k = dangine::input().anyPressed(); k && *k != dangine::Key::Escape) {
-            dangine::cvars().set(dangine::bindingDefs()[static_cast<std::size_t>(bindCapture_)].cvar, dangine::keyName(*k));
+        if (const std::optional<Key> k = input().anyPressed(); k && *k != Key::Escape) {
+            cvars().set(bindingDefs()[static_cast<std::size_t>(bindCapture_)].cvar, keyName(*k));
             bindCapture_ = -1;
             changed = true;
         }
     }
     ImGui::SeparatorText("Debug");
-    if (dangine::CVar* v = dangine::cvars().find("dev_overlay")) {
+    if (CVar* v = cvars().find("dev_overlay")) {
         bool on = v->asBool();
-        if (ImGui::Checkbox("Developer overlay", &on)) dangine::cvars().set("dev_overlay", on ? "1" : "0"), changed = true;
+        if (ImGui::Checkbox("Developer overlay", &on)) cvars().set("dev_overlay", on ? "1" : "0"), changed = true;
         help("Renderer, frame time graph, draws, MCP address. Shown only while editing; the game shows a plain FPS number (Settings > Game).");
     }
     help("Fixed: 1-9 tools, Ctrl+Z / Ctrl+Y undo / redo, Ctrl+D duplicate, Ctrl+S save, arrows and Page Up / Down nudge, "
@@ -288,3 +303,5 @@ void Editor::controlsUi() {
     ImGui::End();
     if (changed) saveEditorSettings(!studio_ && !fromStudio_); // the game: only the editor's keys, not its look speed...
 }
+
+} // namespace dangine

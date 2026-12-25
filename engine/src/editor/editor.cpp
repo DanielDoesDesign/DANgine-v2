@@ -1,6 +1,6 @@
-#include "editor.h"
+#include <dangine/editor/editor.h>
 #include <dangine/editor/area_view.h>
-#include "editor_math.h"
+#include <dangine/editor/editor_math.h>
 #include <dangine/editor/data_tables_window.h>
 #include <dangine/editor/gizmo3d.h>
 #include <dangine/bindings.h>
@@ -8,12 +8,10 @@
 #include <dangine/editor/thumbnails.h>
 
 #include <dangine/blocks.h>
-#include "components.h"
-#include "hud.h"
+#include <dangine/components.h>
 #include <dangine/files.h>
 #include <dangine/levels.h>
 #include <dangine/player.h>
-#include "prefabs.h"
 
 #include <imgui.h>
 #include <imgui_internal.h> // DockBuilder: the default layout
@@ -27,8 +25,8 @@
 #include <fstream>
 #include <functional>
 
-using dangine::Entity;
-using dangine::Key;
+namespace dangine {
+
 using json = nlohmann::ordered_json; // saved files keep their key order
 
 namespace {
@@ -125,7 +123,7 @@ void growGrid(json& doc, int west, int north, int east, int south) {
 
 bool Editor::begin(std::string& why) {
     storey_ = 0;
-    json doc = json::parse(ctx_.scene.world.source, nullptr, false);
+    json doc = json::parse(scene_.world.source, nullptr, false);
     if (!doc.is_object()) {
         why = "the level's JSON is not available";
         return false;
@@ -134,43 +132,43 @@ bool Editor::begin(std::string& why) {
         why = "the gallery is laid out in code (gallery.cpp) and cannot be edited here";
         return false;
     }
-    if (doc_.is_null() || doc_.value("_level", std::string()) != ctx_.scene.world.name) { // a fresh document
+    if (doc_.is_null() || doc_.value("_level", std::string()) != scene_.world.name) { // a fresh document
         undo_.clear();
         redo_.clear();
         dirty_ = false;
-        savedAs_ = ctx_.scene.world.name;
+        savedAs_ = scene_.world.name;
         if (doc.contains("generate")) { // a generated layout: edit the result, save it under a new name
             doc.erase("generate");
             savedAs_.clear();
         }
-        doc["_level"] = ctx_.scene.world.name;
+        doc["_level"] = scene_.world.name;
         doc_ = std::move(doc);
         selected_ = -1;
     }
     for (OrthoView& v : views_) v.touched = false, v.fitSize = glm::vec2(0.0f); // fit the new level
     ++reloads_;
-    if (validName(ctx_.scene.world.name)) recent_.add(ctx_.scene.world.name);
+    if (validName(scene_.world.name)) recent_.add(scene_.world.name);
     if (!toolUsable(static_cast<int>(tool_))) tool_ = Tool::Select; // e.g. Raise, and now a dungeon
     active_ = true;
     rightMode_ = -1; // hold mode frees the cursor on the first update
-    wasNoclip_ = ctx_.scene.player->noclip();
+    wasNoclip_ = scene_.player->noclip();
     flying_ = false;
     applyEditCheats(true);
-    ctx_.scene.player->setNoclip(studio_); // the studio flies its camera; in game you walk (the fly key flies)
-    status_ = savedAs_.empty() ? "Generated level: Save as a new name to keep it" : "Editing " + ctx_.scene.world.name;
+    scene_.player->setNoclip(studio_); // the studio flies its camera; in game you walk (the fly key flies)
+    status_ = savedAs_.empty() ? "Generated level: Save as a new name to keep it" : "Editing " + scene_.world.name;
     return true;
 }
 
 void Editor::end() {
     flush();
     active_ = false;
-    ctx_.scene.highlight = ctx_.scene.selectedEntity = dangine::kNoEntity; // the game draws its marks no more
-    ctx_.scene.highlightBlock = ctx_.scene.selectedBlock = -1;
+    scene_.highlight = scene_.selectedEntity = kNoEntity; // the game draws its marks no more
+    scene_.highlightBlock = scene_.selectedBlock = -1;
     setFlying(false); // back in the body
     aim3D_ = false;
     applyEditCheats(false);
-    ctx_.scene.player->setNoclip(wasNoclip_);
-    if (dirty_) ctx_.hud->message("The level has unsaved edits (edit mode, Ctrl+S).");
+    scene_.player->setNoclip(wasNoclip_);
+    if (dirty_ && scene_.say) scene_.say("The level has unsaved edits (edit mode, Ctrl+S).");
 }
 
 int Editor::entityCount() const {
@@ -189,15 +187,15 @@ glm::vec2 Editor::entryPos(const json& e) const {
 }
 
 Entity Editor::entityFor(int index) const {
-    Entity found = dangine::kNoEntity;
-    ctx_.scene.registry.each<dangine::LevelRef>([&](Entity e, dangine::LevelRef& ref) {
+    Entity found = kNoEntity;
+    scene_.registry.each<LevelRef>([&](Entity e, LevelRef& ref) {
         if (ref.index == index) found = e;
     });
     return found;
 }
 
 std::string Editor::prefabName() const {
-    const auto& names = ctx_.scene.prefabs.list();
+    const auto& names = scene_.prefabs.list();
     return names.empty() ? std::string() : std::string(names[static_cast<std::size_t>(prefab_) % names.size()]);
 }
 
@@ -213,13 +211,13 @@ void Editor::edit(bool rebuild) {
 void Editor::reload() {
     ++revision_;
     ++reloads_;
-    dangine::Player& p = *ctx_.scene.player;
+    Player& p = *scene_.player;
     const glm::vec3 feet = p.body().position;
     const float yaw = glm::degrees(p.camera().yaw), pitch = glm::degrees(p.camera().pitch);
     json doc = doc_;
     doc.erase("_level");
-    ctx_.scene.levelOverride = doc.dump();
-    if (!dangine::loadLevel(ctx_.scene, ctx_.scene.world.name, "start")) status_ = "Rebuild failed: see the log";
+    scene_.levelOverride = doc.dump();
+    if (!loadLevel(scene_, scene_.world.name, "start")) status_ = "Rebuild failed: see the log";
     p.teleport(feet);
     p.lookAngles(yaw, pitch);
     p.setNoclip(studio_ || flying_);
@@ -230,7 +228,7 @@ void Editor::reload() {
 // back where you stood, looking the way you looked.
 void Editor::setFlying(bool on) {
     if (on == flying_ || studio_) return;
-    dangine::Player& p = *ctx_.scene.player;
+    Player& p = *scene_.player;
     flying_ = on;
     if (on) {
         bodyFeet_ = p.body().position;
@@ -247,28 +245,32 @@ void Editor::setFlying(bool on) {
 
 // Edit mode's own god mode and frozen monsters (Settings > Edit mode); the game's come back after.
 void Editor::applyEditCheats(bool editing) {
-    auto& c = dangine::cvars();
-    const dangine::CVar* god = c.find("sb_god");
-    const dangine::CVar* frozen = c.find("sb_freeze_ai");
-    if (!god || !frozen) return;
+    auto& c = cvars();
+    const auto& overrides = editModeOverrides();
     if (editing) {
-        savedGod_ = god->value, savedFreezeAI_ = frozen->value;
-        c.set("sb_god", c.find("ed_god")->value);
-        c.set("sb_freeze_ai", c.find("ed_freeze_ai")->value);
-    } else if (!savedGod_.empty()) {
-        c.set("sb_god", savedGod_), c.set("sb_freeze_ai", savedFreezeAI_);
-        savedGod_.clear(), savedFreezeAI_.clear();
+        savedOverrides_.clear();
+        for (const auto& [cvar, editCvar] : overrides) {
+            const CVar* game = c.find(cvar);
+            const CVar* edit = c.find(editCvar);
+            savedOverrides_.push_back(game ? game->value : std::string());
+            if (game && edit) c.set(cvar, edit->value);
+        }
+    } else if (savedOverrides_.size() == overrides.size()) {
+        for (std::size_t i = 0; i < overrides.size(); ++i) {
+            if (!savedOverrides_[i].empty()) c.set(overrides[i].first, savedOverrides_[i]);
+        }
+        savedOverrides_.clear();
     }
 }
 
 bool Editor::freezesWorld() const {
-    static const dangine::CVar* f = dangine::cvars().find("ed_freeze_world");
+    static const CVar* f = cvars().find("ed_freeze_world");
     return !f || f->asBool();
 }
 
-std::optional<dangine::SpawnPoint> Editor::playerStart() const {
-    const auto it = ctx_.scene.world.spawns.find("start");
-    if (it == ctx_.scene.world.spawns.end()) return std::nullopt;
+std::optional<SpawnPoint> Editor::playerStart() const {
+    const auto it = scene_.world.spawns.find("start");
+    if (it == scene_.world.spawns.end()) return std::nullopt;
     return it->second;
 }
 
@@ -277,12 +279,12 @@ std::optional<dangine::SpawnPoint> Editor::playerStart() const {
 bool Editor::setPlayerStart(const glm::vec3& at, float yawDeg) {
     if (!doc_.is_object()) return false;
     if (doc_.contains("grid")) {
-        const glm::ivec2 t = dangine::gridTileAt(ctx_.scene.world.map, at);
-        if (!ctx_.scene.world.map.isOpen(t.x, t.y)) {
+        const glm::ivec2 t = gridTileAt(scene_.world.map, at);
+        if (!scene_.world.map.isOpen(t.x, t.y)) {
             status_ = std::format("Player start: tile {}, {} is not open floor", t.x, t.y);
             return false;
         }
-    } else if (ctx_.scene.world.terrain && (at.x < 0.0f || at.z < 0.0f || at.x > ctx_.scene.world.terrain->width() || at.z > ctx_.scene.world.terrain->width())) {
+    } else if (scene_.world.terrain && (at.x < 0.0f || at.z < 0.0f || at.x > scene_.world.terrain->width() || at.z > scene_.world.terrain->width())) {
         status_ = "Player start: outside the terrain";
         return false;
     }
@@ -330,7 +332,7 @@ json* Editor::item() {
 
 void Editor::changed() {
     ++revision_;
-    if (blockSel_) dangine::rebuildBlocks(ctx_.scene, nlohmann::json::parse(doc_.value("blocks", json::array()).dump())); // cheap: just the blocks
+    if (blockSel_) rebuildBlocks(scene_, nlohmann::json::parse(doc_.value("blocks", json::array()).dump())); // cheap: just the blocks
     else rebuildIn_ = std::max(rebuildIn_, 0.0f) > 0.0f ? rebuildIn_ : 0.3f;
 }
 
@@ -356,7 +358,7 @@ void Editor::rotate(float degrees) {
     float yaw = std::fmod(e->value("yaw", 0.0f) + degrees, 360.0f);
     if (yaw < 0.0f) yaw += 360.0f;
     (*e)["yaw"] = yaw;
-    if (dangine::Transform* t = blockSel_ ? nullptr : ctx_.scene.registry.get<dangine::Transform>(entityFor(selected_))) t->yawDeg = yaw;
+    if (Transform* t = blockSel_ ? nullptr : scene_.registry.get<Transform>(entityFor(selected_))) t->yawDeg = yaw;
     changed();
 }
 
@@ -405,15 +407,15 @@ void Editor::placeBlock(glm::vec3 base, float yawDeg) {
 }
 
 int Editor::pickBlock(const glm::vec3& origin, const glm::vec3& dir, float* distance, glm::vec3* normal) const {
-    dangine::RayHit hit;
-    const int best = dangine::raycastBlocks(doc_.value("blocks", json::array()), origin, dir, 1e4f, hit);
+    RayHit hit;
+    const int best = raycastBlocks(doc_.value("blocks", json::array()), origin, dir, 1e4f, hit);
     if (distance) *distance = best >= 0 ? hit.distance : 1e9f;
     if (normal && best >= 0) *normal = hit.normal;
     return best;
 }
 
 bool Editor::place(const std::string& prefab, glm::vec2 xz, float yawDeg) {
-    const auto& names = ctx_.scene.prefabs.list();
+    const auto& names = scene_.prefabs.list();
     if (std::find(names.begin(), names.end(), prefab) == names.end()) {
         status_ = "No prefab '" + prefab + "'";
         return false;
@@ -428,7 +430,7 @@ bool Editor::place(const std::string& prefab, glm::vec2 xz, float yawDeg) {
 }
 
 bool Editor::paint(glm::ivec2 tile, bool wall) {
-    if (ctx_.scene.world.terrain || !doc_.contains("grid")) {
+    if (scene_.world.terrain || !doc_.contains("grid")) {
         status_ = "Walls and floors are painted in dungeon (grid) levels";
         return false;
     }
@@ -467,7 +469,7 @@ bool Editor::paint(glm::ivec2 tile, bool wall) {
 
 bool Editor::grow(int amount, char side) {
     if (amount <= 0) return false;
-    if (ctx_.scene.world.terrain && doc_.contains("terrain")) { // outdoors: metres, east and south (see header)
+    if (scene_.world.terrain && doc_.contains("terrain")) { // outdoors: metres, east and south (see header)
         json& t = doc_["terrain"];
         const float cell = t.value("cellSize", 2.0f);
         const int cells = std::max(1, static_cast<int>(std::ceil(static_cast<float>(amount) / cell)));
@@ -504,7 +506,7 @@ std::string Editor::bounds() const {
 }
 
 void Editor::sculpt(glm::vec2 xz, float height) {
-    if (!ctx_.scene.world.terrain) {
+    if (!scene_.world.terrain) {
         status_ = "Raise and Lower work on outdoor terrain";
         return;
     }
@@ -515,7 +517,7 @@ void Editor::sculpt(glm::vec2 xz, float height) {
     lastStroke_ = at;
     if (!doc_.contains("sculpt")) doc_["sculpt"] = json::array();
     doc_["sculpt"].push_back({{"pos", {at.x, at.y}}, {"radius", brush_}, {"height", height}});
-    dangine::sculptTerrain(ctx_.scene, at, brush_, height); // just the terrain, live: the same as a rebuild would give
+    sculptTerrain(scene_, at, brush_, height); // just the terrain, live: the same as a rebuild would give
     ++reloads_;                              // (and the ortho views' contours follow)
 }
 
@@ -548,7 +550,7 @@ bool Editor::writeLevel(const std::string& name, const json& doc) {
     pretty(doc, text, 0);
     text += "\n";
     bool ok = true;
-    for (const std::string dir : {std::string("assets/maps/"), (dangine::sourceAssets() / "maps").string() + "/"}) {
+    for (const std::string& dir : {std::string("assets/maps/"), (sourceAssets() / "maps").string() + "/"}) {
         std::ofstream f(dir + name + ".json", std::ios::binary);
         f << text;
         ok = ok && f.good();
@@ -570,8 +572,8 @@ bool Editor::save(const std::string& name, std::string& message) {
         message = "Could not write " + target + ".json";
         return false;
     }
-    if (target != ctx_.scene.world.name) { // from now on this is that level (respawn, travel back)
-        ctx_.scene.world.name = target;
+    if (target != scene_.world.name) { // from now on this is that level (respawn, travel back)
+        scene_.world.name = target;
         doc_["_level"] = target;
     }
     savedAs_ = target;
@@ -589,20 +591,20 @@ std::optional<Editor::Hit> Editor::castRay(const glm::vec3& origin, const glm::v
         const glm::vec3 p = origin + dir * t;
         if (block >= 0 && t >= blockT) { // a block's top (or a ramp's slope) is a floor to build on; its sides are walls
             const glm::vec3 q = origin + dir * blockT;
-            const bool top = blockNormal.y >= dangine::kWalkableNormalY;
-            return Hit{q, !ctx_.scene.world.terrain ? dangine::gridTileAt(ctx_.scene.world.map, q) : glm::ivec2(-1), !top};
+            const bool top = blockNormal.y >= kWalkableNormalY;
+            return Hit{q, !scene_.world.terrain ? gridTileAt(scene_.world.map, q) : glm::ivec2(-1), !top};
         }
-        if (ctx_.scene.world.terrain) {
-            if (p.y <= ctx_.scene.world.terrain->heightAt(p.x, p.z)) return Hit{p, {-1, -1}, false};
+        if (scene_.world.terrain) {
+            if (p.y <= scene_.world.terrain->heightAt(p.x, p.z)) return Hit{p, {-1, -1}, false};
             continue;
         }
-        const glm::ivec2 tile = dangine::gridTileAt(ctx_.scene.world.map, p);
-        if (!ctx_.scene.world.map.contains(tile.x, tile.y)) { // past the grid: an open floor plane to build out on
+        const glm::ivec2 tile = gridTileAt(scene_.world.map, p);
+        if (!scene_.world.map.contains(tile.x, tile.y)) { // past the grid: an open floor plane to build out on
             if (p.y <= 0.0f) return Hit{{p.x, 0.0f, p.z}, tile, false};
             continue;
         }
-        if (!ctx_.scene.world.map.isOpen(tile.x, tile.y)) return Hit{p, tile, true};
-        if (!dangine::gridPointOpen(ctx_.scene.world.map, p)) return Hit{{p.x, dangine::gridFloorHeight(ctx_.scene.world.map, p), p.z}, tile, false};
+        if (!scene_.world.map.isOpen(tile.x, tile.y)) return Hit{p, tile, true};
+        if (!gridPointOpen(scene_.world.map, p)) return Hit{{p.x, gridFloorHeight(scene_.world.map, p), p.z}, tile, false};
     }
     return std::nullopt;
 }
@@ -612,7 +614,7 @@ int Editor::pickEntity(const glm::vec3& origin, const glm::vec3& dir) const {
     const float limit = wall ? glm::length(wall->point - origin) + 0.6f : 80.0f;
     int best = -1;
     float bestT = limit;
-    ctx_.scene.registry.each<dangine::LevelRef, dangine::Transform>([&](Entity, dangine::LevelRef& ref, dangine::Transform& t) {
+    scene_.registry.each<LevelRef, Transform>([&](Entity, LevelRef& ref, Transform& t) {
         const glm::vec3 centre = t.position + glm::vec3(0.0f, 0.5f, 0.0f);
         const float along = glm::dot(centre - origin, dir);
         if (along < 0.3f || along > bestT) return;
@@ -626,8 +628,8 @@ glm::vec3 Editor::focus() const {
         return {(*b)["pos"][0].get<float>(), (*b)["pos"][1].get<float>(), (*b)["pos"][2].get<float>()};
     }
     const Entity e = entityFor(selected_);
-    if (const dangine::Transform* t = e == dangine::kNoEntity ? nullptr : ctx_.scene.registry.get<dangine::Transform>(e)) return t->position;
-    return ctx_.scene.player->body().position;
+    if (const Transform* t = e == kNoEntity ? nullptr : scene_.registry.get<Transform>(e)) return t->position;
+    return scene_.player->body().position;
 }
 
 void Editor::setPos(glm::vec2 p) {
@@ -641,10 +643,10 @@ void Editor::setPos(glm::vec2 p) {
         return;
     }
     (*e)["pos"] = {std::round(p.x * 1000.0f) / 1000.0f, std::round(p.y * 1000.0f) / 1000.0f};
-    if (dangine::Transform* t = ctx_.scene.registry.get<dangine::Transform>(entityFor(selected_))) { // on screen now, rebuilt soon
+    if (Transform* t = scene_.registry.get<Transform>(entityFor(selected_))) { // on screen now, rebuilt soon
         t->position.x = p.x;
         t->position.z = p.y;
-        if (ctx_.scene.world.terrain) t->position.y = ctx_.scene.world.terrain->heightAt(p.x, p.y) + e->value("lift", 0.0f);
+        if (scene_.world.terrain) t->position.y = scene_.world.terrain->heightAt(p.x, p.y) + e->value("lift", 0.0f);
     }
 }
 
@@ -654,28 +656,28 @@ void Editor::moveTo(glm::vec2 xz) {
     setPos(xz);
 }
 
-void Editor::update(const dangine::Input& in, float dt) {
-    if (doc_.value("_level", std::string()) != ctx_.scene.world.name) { // the level changed under us (console)
+void Editor::update(const Input& in, float dt) {
+    if (doc_.value("_level", std::string()) != scene_.world.name) { // the level changed under us (console)
         end();
         return;
     }
     if (rebuildIn_ >= 0.0f && (rebuildIn_ -= dt) <= 0.0f) reload();
-    if (aim3D_ && !dangine::input().mouseCaptured()) aim3D_ = false, focus3D_ = false; // Esc let the mouse go
-    ctx_.scene.selectedEntity = !blockSel_ && selected_ >= 0 ? entityFor(selected_) : dangine::kNoEntity; // drawn gold by the game
-    ctx_.scene.selectedBlock = blockSel_ ? selected_ : -1;
+    if (aim3D_ && !input().mouseCaptured()) aim3D_ = false, focus3D_ = false; // Esc let the mouse go
+    scene_.selectedEntity = !blockSel_ && selected_ >= 0 ? entityFor(selected_) : kNoEntity; // drawn gold by the game
+    scene_.selectedBlock = blockSel_ ? selected_ : -1;
     trackCamera(dt);
     if (looking_) lookHeld_ += dt;
     if (looking_ && !in.down(Key::MouseRight)) { // the right button let go: the cursor comes back
-        dangine::input().setMouseCaptured(false);
+        input().setMouseCaptured(false);
         looking_ = false;
         if (lookHeld_ < 0.25f) openContext_ = true; // a click, not a look: the context menu
     }
     rightTaken_ = false;
     if (!studio_) { // in game: right click frees the cursor for the edit window (ed_right_click)
         const int mode = rightClickHolds() ? 1 : 0;
-        if (std::exchange(rightMode_, mode) != mode && mode == 1 && !looking_) dangine::input().setMouseCaptured(false); // hold: free until held
-        if (!looking_ && dangine::input().mouseCaptured() && in.pressed(Key::MouseRight)) {
-            dangine::input().setMouseCaptured(false);
+        if (std::exchange(rightMode_, mode) != mode && mode == 1 && !looking_) input().setMouseCaptured(false); // hold: free until held
+        if (!looking_ && input().mouseCaptured() && in.pressed(Key::MouseRight)) {
+            input().setMouseCaptured(false);
             rightTaken_ = true; // view3D must not take the same click to capture it again
         }
     }
@@ -684,9 +686,9 @@ void Editor::update(const dangine::Input& in, float dt) {
     const bool ctrl = in.down(Key::LCtrl) || in.down(Key::RCtrl);
     const bool shift = in.down(Key::LShift) || in.down(Key::RShift);
     // The full gizmo while its key is held; a handle only it shows stays until the drag ends.
-    const bool fullHandle = gizmoDrag_ == dangine::gizmo3d::kRingPitch || gizmoDrag_ == dangine::gizmo3d::kRingRoll ||
-                            (!blockSel_ && gizmo_ == Gizmo::Move && (gizmoDrag_ == 1 || gizmoDrag_ == dangine::gizmo3d::kPlane + 0 || gizmoDrag_ == dangine::gizmo3d::kPlane + 2));
-    gizmoFull_ = dangine::held(in, dangine::Act::GizmoFull) || fullHandle;
+    const bool fullHandle = gizmoDrag_ == gizmo3d::kRingPitch || gizmoDrag_ == gizmo3d::kRingRoll ||
+                            (!blockSel_ && gizmo_ == Gizmo::Move && (gizmoDrag_ == 1 || gizmoDrag_ == gizmo3d::kPlane + 0 || gizmoDrag_ == gizmo3d::kPlane + 2));
+    gizmoFull_ = held(in, Act::GizmoFull) || fullHandle;
     // Ctrl+key is never also a tool or a move; Ctrl held alone still aims and drags (the full gizmo's key).
     const bool keys = !ctrl;
     if (ctrl) {
@@ -705,7 +707,7 @@ void Editor::update(const dangine::Input& in, float dt) {
         if (toolUsable(keyed[static_cast<std::size_t>(i)])) tool_ = static_cast<Tool>(keyed[static_cast<std::size_t>(i)]);
         else status_ = std::format("{}: select something it works on first", toolTable()[static_cast<std::size_t>(keyed[static_cast<std::size_t>(i)])].label);
     }
-    const dangine::Camera& cam = ctx_.scene.player->camera();
+    const Camera& cam = scene_.player->camera();
     // Arrows move along the world axis nearest the view, so Up is always "away from me".
     const glm::vec2 f(-std::sin(cam.yaw), -std::cos(cam.yaw));
     const glm::vec2 fwd = std::abs(f.x) > std::abs(f.y) ? glm::vec2(f.x > 0 ? 1 : -1, 0) : glm::vec2(0, f.y > 0 ? 1 : -1);
@@ -714,20 +716,20 @@ void Editor::update(const dangine::Input& in, float dt) {
     // Hold the nudge key (Left Alt): WASD push the selection along the compass direction the
     // camera faces (N / E / S / W), Space / C lift and lower blocks; held keys repeat. One undo
     // step per hold. The camera keeps still meanwhile (main.cpp: nudging()).
-    nudging_ = dangine::held(in, dangine::Act::Nudge) && item();
+    nudging_ = held(in, Act::Nudge) && item();
     if (!nudging_) nudgeRecorded_ = false;
     if (nudging_) {
         glm::vec3 d(0.0f);
         bool fresh = false;
-        const auto dir = [&](dangine::Act a, glm::vec3 v) {
+        const auto dir = [&](Act a, glm::vec3 v) {
             if (held(in, a)) d += v;
             fresh = fresh || hit(in, a);
         };
-        dir(dangine::Act::Forward, {fwd.x, 0.0f, fwd.y});
-        dir(dangine::Act::Back, {-fwd.x, 0.0f, -fwd.y});
-        dir(dangine::Act::Right, {right.x, 0.0f, right.y});
-        dir(dangine::Act::Left, {-right.x, 0.0f, -right.y});
-        if (blockSel_) dir(dangine::Act::Jump, {0.0f, 1.0f, 0.0f}), dir(dangine::Act::Down, {0.0f, -1.0f, 0.0f});
+        dir(Act::Forward, {fwd.x, 0.0f, fwd.y});
+        dir(Act::Back, {-fwd.x, 0.0f, -fwd.y});
+        dir(Act::Right, {right.x, 0.0f, right.y});
+        dir(Act::Left, {-right.x, 0.0f, -right.y});
+        if (blockSel_) dir(Act::Jump, {0.0f, 1.0f, 0.0f}), dir(Act::Down, {0.0f, -1.0f, 0.0f});
         const bool go = d != glm::vec3(0.0f) && (fresh || (nudgeRepeat_ -= dt) <= 0.0f);
         if (go) {
             nudgeRepeat_ = fresh ? 0.35f : 0.07f; // a pause, then a steady run
@@ -737,12 +739,12 @@ void Editor::update(const dangine::Input& in, float dt) {
             if (blockSel_ && d.y != 0.0f) (*e)["pos"][1] = std::round(((*e)["pos"][1].get<float>() + d.y * step) * 1000.0f) / 1000.0f, changed();
         }
     }
-    if (!studio_ && dangine::hit(in, dangine::Act::Fly)) setFlying(!flying_);
+    if (!studio_ && hit(in, Act::Fly)) setFlying(!flying_);
     // The gizmo's three modes, one key each (side by side on the keyboard; Editor controls rebinds them).
     if (keys && (!studio_ || focus3D_)) {
-        if (dangine::hit(in, dangine::Act::GizmoMove)) gizmo_ = Gizmo::Move;
-        if (dangine::hit(in, dangine::Act::GizmoRotate)) gizmo_ = Gizmo::Rotate;
-        if (dangine::hit(in, dangine::Act::GizmoScale)) gizmo_ = Gizmo::Scale;
+        if (hit(in, Act::GizmoMove)) gizmo_ = Gizmo::Move;
+        if (hit(in, Act::GizmoRotate)) gizmo_ = Gizmo::Rotate;
+        if (hit(in, Act::GizmoScale)) gizmo_ = Gizmo::Scale;
     }
     if (keys) {
         if (in.pressed(Key::Up)) nudge(fwd * step);
@@ -755,7 +757,7 @@ void Editor::update(const dangine::Input& in, float dt) {
         if (in.pressed(Key::Delete) || in.pressed(Key::Backspace)) remove();
         if (in.pressed(Key::F)) frameViews_ = true;
     }
-    const bool aiming = dangine::input().mouseCaptured() && !looking_;
+    const bool aiming = input().mouseCaptured() && !looking_;
     // The gizmo at the crosshair: aim at a handle and hold left. The camera holds still
     // (holdsCamera) and the mouse moves a cursor from the screen's centre that drags the handle.
     if (gizmoDrag_ >= 0 && gizmoAim_) {
@@ -785,14 +787,14 @@ void Editor::update(const dangine::Input& in, float dt) {
 }
 
 void Editor::act(const glm::vec3& origin, const glm::vec3& dir) {
-    const float yaw = snapTo(glm::degrees(ctx_.scene.player->camera().yaw), 15.0f); // placed things face the camera
+    const float yaw = snapTo(glm::degrees(scene_.player->camera().yaw), 15.0f); // placed things face the camera
     const std::optional<Hit> hit = castRay(origin, dir);
     switch (tool_) {
     case Tool::Select:
         if (!select(pickEntity(origin, dir))) selectBlock(pickBlock(origin, dir));
         break;
     case Tool::Block: // on the floor or on top of another block; a ramp faces the way you look
-        if (hit && !hit->wall) placeBlock(hit->point, shape_ == 1 ? snapTo(glm::degrees(ctx_.scene.player->camera().yaw), 90.0f) : 0.0f);
+        if (hit && !hit->wall) placeBlock(hit->point, shape_ == 1 ? snapTo(glm::degrees(scene_.player->camera().yaw), 90.0f) : 0.0f);
         break;
     case Tool::Place:
         if (hit && !hit->wall) place(prefabName(), {hit->point.x, hit->point.z}, yaw);
@@ -801,7 +803,7 @@ void Editor::act(const glm::vec3& origin, const glm::vec3& dir) {
         if (hit && (!hit->wall || storey_ > 0)) paint(hit->tile, true);
         break;
     case Tool::Floor: // a wall, or the floor plane past the grid (it grows); upper storeys: any tile
-        if (hit && (hit->wall || storey_ > 0 || (!ctx_.scene.world.map.contains(hit->tile.x, hit->tile.y)))) paint(hit->tile, false);
+        if (hit && (hit->wall || storey_ > 0 || (!scene_.world.map.contains(hit->tile.x, hit->tile.y)))) paint(hit->tile, false);
         break;
     case Tool::Raise:
     case Tool::Lower:
@@ -819,13 +821,13 @@ void Editor::actAt(glm::vec3 point) {
     case Tool::Place: place(prefabName(), xz, 0.0f); break;
     case Tool::Wall:
     case Tool::Floor:
-        paint(dangine::gridTileAt(ctx_.scene.world.map, point), tool_ == Tool::Wall);
+        paint(gridTileAt(scene_.world.map, point), tool_ == Tool::Wall);
         break;
     case Tool::Raise:
     case Tool::Lower: sculpt(xz, sculptHeight()); break;
-    case Tool::Block: placeBlock({xz.x, ctx_.scene.world.terrain ? ctx_.scene.world.terrain->heightAt(xz.x, xz.y) : 0.0f, xz.y}, 0.0f); break;
+    case Tool::Block: placeBlock({xz.x, scene_.world.terrain ? scene_.world.terrain->heightAt(xz.x, xz.y) : 0.0f, xz.y}, 0.0f); break;
     case Tool::Select: break;
-    default: useTool(Hit{point, !ctx_.scene.world.terrain ? dangine::gridTileAt(ctx_.scene.world.map, point) : glm::ivec2(-1), false}); break;
+    default: useTool(Hit{point, !scene_.world.terrain ? gridTileAt(scene_.world.map, point) : glm::ivec2(-1), false}); break;
     }
 }
 
@@ -837,21 +839,21 @@ void Editor::setBlockY(float y) {
     changed();
 }
 
-void Editor::draw(dangine::Renderer& r) {
+void Editor::draw(Renderer& r) {
     // Nothing is drawn into the low-res frame: the editor's lines and text are ImGui, its gizmo and
     // the chip's ghost go to the full-resolution overlay. Also records the frame's size, for
     // mapping the cursor into the 3D view.
     target_ = {r.targetWidth(), r.targetHeight()};
     frameTexture_ = r.frameTexture();
     renderer_ = &r;
-    r.setCamera(ctx_.scene.player->camera()); // the thumbnails may have used their own since the world
-    static const dangine::CVar* wire = dangine::cvars().find("ed_wire");
-    static const dangine::CVar* wireAlpha = dangine::cvars().find("ed_wire_alpha");
-    static const dangine::CVar* wireMode = dangine::cvars().find("ed_wire_mode");
+    r.setCamera(scene_.player->camera()); // the thumbnails may have used their own since the world
+    static const CVar* wire = cvars().find("ed_wire");
+    static const CVar* wireAlpha = cvars().find("ed_wire_alpha");
+    static const CVar* wireMode = cvars().find("ed_wire_mode");
     if (wire && wire->asBool()) { // white full-resolution lines over walls, floors, terrain and blocks
         const glm::vec4 white(1.0f, 1.0f, 1.0f, std::clamp(wireAlpha ? wireAlpha->asFloat() : 0.2f, 0.0f, 1.0f));
         const bool edgesOnly = wireMode && wireMode->asInt() == 1; // only where the shape has an edge
-        for (const dangine::LevelView::Static& s : ctx_.scene.world.view.statics) {
+        for (const LevelView::Static& s : scene_.world.view.statics) {
             if (!edgesOnly) r.drawOverlayWire(s.mesh, glm::mat4(1.0f), white);
             else r.drawOverlayWire(s.mesh, glm::mat4(1.0f), s.edges ? white : glm::vec4(0.0f), s.edges); // (still hides what is behind)
         }
@@ -867,12 +869,12 @@ bool Editor::paused() const {
 }
 
 bool Editor::animate() const {
-    static const dangine::CVar* a = dangine::cvars().find("ed_animate");
+    static const CVar* a = cvars().find("ed_animate");
     return !a || a->asBool();
 }
 
-dangine::ScreenRect Editor::sceneArea() const {
-    return active_ ? area_ : dangine::ScreenRect{}; // the studio's 3D window, or right of the in-game panel
+ScreenRect Editor::sceneArea() const {
+    return active_ ? area_ : ScreenRect{}; // the studio's 3D window, or right of the in-game panel
 }
 
 // The 3D view in a rectangle of the screen (ImGui coordinates): its overlay (selection, move
@@ -880,12 +882,11 @@ dangine::ScreenRect Editor::sceneArea() const {
 // axis, the right button held looks around.
 void Editor::view3D(ImVec2 min, ImVec2 size, bool hovered, ImDrawList* dl) {
     if (target_.x <= 0 || size.x < 2.0f || size.y < 2.0f) return;
-    const Panel p{"3D", 0, 0, target_.x, target_.y, ctx_.scene.player->camera()};
+    const Panel p{"3D", 0, 0, target_.x, target_.y, scene_.player->camera()};
     const glm::vec2 t(target_), s(size.x, size.y);
-    const auto toScreen = [&](glm::vec2 px) { return ImVec2(min.x + px.x / t.x * s.x, min.y + px.y / t.y * s.y); };
     const ImGuiIO& io = ImGui::GetIO();
     const glm::vec2 mouse = (glm::vec2(io.MousePos.x, io.MousePos.y) - glm::vec2(min.x, min.y)) / s * t;
-    const bool aiming = dangine::input().mouseCaptured() && !looking_;
+    const bool aiming = input().mouseCaptured() && !looking_;
     // What a click would pick (Select), drawn with the selection and the crosshair on a
     // transparent Blend2D layer over the frame; redrawn when any of it changes.
     int hover = -1, hoverBlock = -1;
@@ -897,8 +898,8 @@ void Editor::view3D(ImVec2 min, ImVec2 size, bool hovered, ImDrawList* dl) {
         if (hover == selected_ && !blockSel_) hover = -1;
         if (hoverBlock == selected_ && blockSel_) hoverBlock = -1;
     }
-    ctx_.scene.highlight = hover >= 0 ? entityFor(hover) : dangine::kNoEntity; // drawn brighter by the game
-    ctx_.scene.highlightBlock = hoverBlock;
+    scene_.highlight = hover >= 0 ? entityFor(hover) : kNoEntity; // drawn brighter by the game
+    scene_.highlightBlock = hoverBlock;
     const float k = io.DisplayFramebufferScale.x > 0.0f ? io.DisplayFramebufferScale.x : 1.0f;
     const int W = std::max(1, static_cast<int>(size.x * k)), H = std::max(1, static_cast<int>(size.y * k));
     glm::vec3 rayO, rayD; // the ray under the cursor
@@ -961,11 +962,11 @@ void Editor::view3D(ImVec2 min, ImVec2 size, bool hovered, ImDrawList* dl) {
     if (studio_ && !focus3D_ && ImGui::IsMouseClicked(ImGuiMouseButton_Middle)) focus3D_ = true; // the keyboard only
     if (ImGui::IsMouseClicked(ImGuiMouseButton_Right) && rightTaken_) return; // that click freed the cursor
     if (ImGui::IsMouseClicked(ImGuiMouseButton_Right) && !studio_ && !rightClickHolds()) { // in game, toggle: back to the crosshair
-        dangine::input().setMouseCaptured(true);
+        input().setMouseCaptured(true);
         return;
     }
     if (ImGui::IsMouseClicked(ImGuiMouseButton_Right)) { // hold to look around (WASD flies)
-        dangine::input().setMouseCaptured(true);
+        input().setMouseCaptured(true);
         looking_ = true;
         lookHeld_ = 0.0f;
         focus3D_ = studio_ || focus3D_;
@@ -1003,8 +1004,8 @@ void Editor::orthoView(OrthoView& v) {
             const glm::vec2 q(glm::dot(p, v.u), glm::dot(p, v.v));
             lo = glm::min(lo, q), hi = glm::max(hi, q);
         };
-        for (const dangine::CadSegment& seg : geometry_) grow(seg.a), grow(seg.b);
-        grow(ctx_.scene.player->camera().position);
+        for (const CadSegment& seg : geometry_) grow(seg.a), grow(seg.b);
+        grow(scene_.player->camera().position);
         const glm::vec2 extent = glm::max(hi - lo, glm::vec2(4.0f));
         v.centre = (lo + hi) * 0.5f;
         v.scale = std::clamp(std::min(size.x / extent.x, size.y / extent.y) * 0.9f, 0.5f, 64.0f);
@@ -1025,7 +1026,7 @@ void Editor::orthoView(OrthoView& v) {
         const float k = io.DisplayFramebufferScale.x > 0.0f ? io.DisplayFramebufferScale.x : 1.0f;
         const OrthoView::Stamp now{std::max(1, static_cast<int>(size.x * k)), std::max(1, static_cast<int>(size.y * k)), v.centre, v.scale,
                                    revision_ + reloads_ * 1000003u, selected_, blockSel_, camRest_, camRestFwd_,
-                                   orthoGizmoMode(v), v.hover, orthoGizmoView_ == &v ? orthoHandle_ : -1, editorTheme(), dangine::areasShown(true)};
+                                   orthoGizmoMode(v), v.hover, orthoGizmoView_ == &v ? orthoHandle_ : -1, editorTheme(), areasShown(true)};
         if (!(now == v.last)) {
             const auto t0 = std::chrono::steady_clock::now();
             paintOrtho(v, now.w, now.h, k);
@@ -1071,7 +1072,7 @@ void Editor::orthoView(OrthoView& v) {
             return;
         }
         const glm::vec3 w = toWorld(io.MousePos);
-        if ((tool_ == Tool::Wall || tool_ == Tool::Floor)) paint(dangine::gridTileAt(ctx_.scene.world.map, w), tool_ == Tool::Wall);
+        if ((tool_ == Tool::Wall || tool_ == Tool::Floor)) paint(gridTileAt(scene_.world.map, w), tool_ == Tool::Wall);
         else if (toolDrags()) actAt(w); // Raise / Lower, and table tools that drag
         return;
     }
@@ -1091,7 +1092,7 @@ void Editor::orthoView(OrthoView& v) {
     // cursor, else a block under the cursor; then drag it.
     int best = -1;
     float bestArea = 1e30f;
-    ctx_.scene.registry.each<dangine::LevelRef, dangine::Transform>([&](Entity e, dangine::LevelRef& ref, dangine::Transform& tr) {
+    scene_.registry.each<LevelRef, Transform>([&](Entity e, LevelRef& ref, Transform& tr) {
         ImVec2 lo(1e30f, 1e30f), hi(-1e30f, -1e30f);
         if (std::array<glm::vec3, 8> box; entityBox(e, box)) {
             for (const glm::vec3& corner : box) {
@@ -1159,7 +1160,7 @@ void Editor::imgui() {
     lastPaintMs_ = std::exchange(paintMs_, 0.0f), lastPaints_ = std::exchange(paints_, 0);
     const ImGuiIO& io = ImGui::GetIO();
     if (!studio_) { // in game: the whole window is the 3D view; one small tool window
-        const dangine::ScreenRect r = dangine::sceneRect();
+        const ScreenRect r = sceneRect();
         const glm::vec2 fb(io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
         view3D(ImVec2(r.x / fb.x, r.y / fb.y), ImVec2(r.w / fb.x, r.h / fb.y),
                !ImGui::IsWindowHovered(ImGuiHoveredFlags_AnyWindow | ImGuiHoveredFlags_AllowWhenBlockedByActiveItem), ImGui::GetBackgroundDrawList());
@@ -1174,7 +1175,7 @@ void Editor::imgui() {
             area_ = {panel * fb.x, 0.0f, std::max(1.0f, io.DisplaySize.x - panel) * fb.x, io.DisplaySize.y * fb.y};
         }
         if (panelOpen) {
-            ImGui::Text("%s%s", ctx_.scene.world.name.c_str(), dirty_ ? "  *" : "");
+            ImGui::Text("%s%s", scene_.world.name.c_str(), dirty_ ? "  *" : "");
             ImGui::TextDisabled("%s", hoverText().c_str());
             toolsUi();
             ImGui::Separator();
@@ -1194,18 +1195,18 @@ void Editor::imgui() {
             }
             if (ImGui::CollapsingHeader("Edit mode settings")) { // kept in editor_settings.json
                 bool changed = false;
-                for (const auto& [cvar, label] : {std::pair{"ed_freeze_world", "Freeze the world"}, std::pair{"ed_god", "God mode"},
-                                                  std::pair{"ed_freeze_ai", "Freeze monsters"}}) {
-                    bool on = dangine::cvars().find(cvar)->asBool();
-                    if (ImGui::Checkbox(label, &on)) dangine::cvars().set(cvar, on ? "1" : "0"), changed = true;
+                for (const EditorSetting& o : editModeSettings()) {
+                    const CVar* v = cvars().find(o.cvar);
+                    bool on = v && v->asBool();
+                    if (v && ImGui::Checkbox(o.label, &on)) cvars().set(o.cvar, on ? "1" : "0"), changed = true;
                 }
                 if (changed) applyEditCheats(false), applyEditCheats(true), saveEditorSettings(fromStudio_ ? false : true);
             }
-            dangine::dataTablesButton();
+            dataTablesButton();
             ImGui::SameLine();
             if (ImGui::Button("Controls...")) showControls_ = true;
             if (!status_.empty()) ImGui::TextWrapped("%s", status_.c_str());
-            const std::string fly = dangine::keyName(dangine::boundKey(dangine::Act::Fly)) + (flying_ ? ": back to body" : ": fly");
+            const std::string fly = keyName(boundKey(Act::Fly)) + (flying_ ? ": back to body" : ": fly");
             const char* mouse = rightClickHolds() ? "hold right click: look" : "right click: cursor / aim";
             ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
             ImGui::TextWrapped("%s   %s   %s", fly.c_str(), mouse, fromStudio_ ? "Enter: studio   F4: play" : "F4: game");
@@ -1288,12 +1289,12 @@ void Editor::studioUi() {
             if (ImGui::MenuItem("Open level...", "Ctrl+O")) openDialog_ = true;
             if (ImGui::BeginMenu("Recent", !recent_.names().empty())) {
                 for (const std::string& level : recent_.names()) {
-                    if (ImGui::MenuItem(level.c_str(), nullptr, level == ctx_.scene.world.name)) openLevel_ = level;
+                    if (ImGui::MenuItem(level.c_str(), nullptr, level == scene_.world.name)) openLevel_ = level;
                 }
                 ImGui::EndMenu();
             }
             ImGui::Separator();
-            if (ImGui::MenuItem("Quit")) dangine::console().exec("quit");
+            if (ImGui::MenuItem("Quit")) console().exec("quit");
             ImGui::EndMenu();
         }
         if (ImGui::BeginMenu("Edit")) {
@@ -1309,25 +1310,25 @@ void Editor::studioUi() {
             if (ImGui::MenuItem("3D only", nullptr, maximized_ == "3D")) setMaximized("3D"); // (each view: Maximise / Restore)
             if (ImGui::MenuItem("Frame selection", "F")) frameViews_ = true;
             if (ImGui::MenuItem("Reset layout")) layoutBuilt_ = false, maximized_.clear(), splitSizes_.clear(), restoreSplits_ = false;
-            dangine::dataTablesMenuItem();
-            dangine::CVar* wire = dangine::cvars().find("r_wireframe");
-            if (wire && ImGui::MenuItem("Wireframe 3D", nullptr, wire->asBool())) dangine::cvars().set("r_wireframe", wire->asBool() ? "0" : "1");
-            if (ImGui::MenuItem("Animations", nullptr, animate())) dangine::cvars().set("ed_animate", animate() ? "0" : "1");
-            if (dangine::CVar* w = dangine::cvars().find("ed_wire"); w && ImGui::MenuItem("Wireframe overlay", nullptr, w->asBool()))
-                dangine::cvars().set("ed_wire", w->asBool() ? "0" : "1");
-            if (ImGui::MenuItem("Areas", nullptr, dangine::areasShown(true))) { // dungeon areas and portals (area_view.h); kept in the settings
-                dangine::cvars().set("ed_areas", dangine::areasShown(true) ? "0" : "1");
+            dataTablesMenuItem();
+            CVar* wire = cvars().find("r_wireframe");
+            if (wire && ImGui::MenuItem("Wireframe 3D", nullptr, wire->asBool())) cvars().set("r_wireframe", wire->asBool() ? "0" : "1");
+            if (ImGui::MenuItem("Animations", nullptr, animate())) cvars().set("ed_animate", animate() ? "0" : "1");
+            if (CVar* w = cvars().find("ed_wire"); w && ImGui::MenuItem("Wireframe overlay", nullptr, w->asBool()))
+                cvars().set("ed_wire", w->asBool() ? "0" : "1");
+            if (ImGui::MenuItem("Areas", nullptr, areasShown(true))) { // dungeon areas and portals (area_view.h); kept in the settings
+                cvars().set("ed_areas", areasShown(true) ? "0" : "1");
                 saveEditorSettings(false);
             }
-            if (dangine::CVar* c = dangine::cvars().find("r_show_chunks"); c && ImGui::MenuItem("Chunks", nullptr, c->asBool())) // overworld chunks (chunk_view.h)
-                dangine::cvars().set("r_show_chunks", c->asBool() ? "0" : "1");
+            if (CVar* c = cvars().find("r_show_chunks"); c && ImGui::MenuItem("Chunks", nullptr, c->asBool())) // overworld chunks (chunk_view.h)
+                cvars().set("r_show_chunks", c->asBool() ? "0" : "1");
             ImGui::EndMenu();
         }
         if (ImGui::BeginMenu("Settings")) {
             if (ImGui::MenuItem("Editor settings...")) showSettings_ = true;
             if (ImGui::MenuItem("Editor controls...")) showControls_ = true;
-            if (dangine::CVar* t = dangine::cvars().find("ed_theme"); t && ImGui::MenuItem("Light mode", nullptr, t->asInt() == 1)) {
-                dangine::cvars().set("ed_theme", t->asInt() == 1 ? "0" : "1");
+            if (CVar* t = cvars().find("ed_theme"); t && ImGui::MenuItem("Light mode", nullptr, t->asInt() == 1)) {
+                cvars().set("ed_theme", t->asInt() == 1 ? "0" : "1");
                 saveEditorSettings(false);
             }
             ImGui::EndMenu();
@@ -1336,13 +1337,13 @@ void Editor::studioUi() {
             if (ImGui::MenuItem("Play from the player start", "F4")) playRequested_ = true;
             if (ImGui::MenuItem("Edit in the full window, on foot", "Enter")) fullWindowRequested_ = true;
             if (ImGui::MenuItem("Set player start at the camera")) {
-                const dangine::Camera& cam = ctx_.scene.player->camera();
+                const Camera& cam = scene_.player->camera();
                 const std::optional<Hit> down = castRay(cam.position, {0.0f, -1.0f, 0.0f}, 200.0f); // the ground below
                 setPlayerStart(down ? down->point : cam.position, glm::degrees(cam.yaw));
             }
             ImGui::EndMenu();
         }
-        const std::string title = ctx_.scene.world.name + (dirty_ ? "  (unsaved)" : "");
+        const std::string title = scene_.world.name + (dirty_ ? "  (unsaved)" : "");
         ImGui::SameLine(io.DisplaySize.x - ImGui::CalcTextSize(title.c_str()).x - ImGui::GetFontSize() * 1.5f);
         ImGui::TextDisabled("%s", title.c_str());
         ImGui::EndMenuBar();
@@ -1423,7 +1424,7 @@ void Editor::studioUi() {
     ImGui::End();
     if (ImGui::Begin("Properties")) selectionUi();
     ImGui::End();
-    static const dangine::CVar* fontSize = dangine::cvars().find("ed_font_size");
+    static const CVar* fontSize = cvars().find("ed_font_size");
     if (fontSize) ImGui::GetStyle().FontScaleMain = static_cast<float>(std::clamp(fontSize->asInt(), 10, 32)) / 13.0f; // (13 px base)
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
     // A maximised view: only it is submitted, so its docked neighbours give it their room.
@@ -1467,15 +1468,15 @@ void Editor::studioUi() {
     helpUi();
     contextMenuUi();
     std::string name;
-    if (openDialog_ && dangine::openLevelDialog(openDialog_, name)) openLevel_ = name;
-    if (newDialog_ && dangine::newLevelDialog(newDialog_, newOptions_, name)) {
-        if (writeLevel(name, dangine::newLevelTemplate(newOptions_))) openLevel_ = name;
+    if (openDialog_ && openLevelDialog(openDialog_, name)) openLevel_ = name;
+    if (newDialog_ && newLevelDialog(newDialog_, newOptions_, name)) {
+        if (writeLevel(name, newLevelTemplate(newOptions_))) openLevel_ = name;
         else status_ = "Could not write " + name + ".json";
     }
 }
 std::string Editor::hoverText() const {
     // What the mouse points at in the 3D view, else the crosshair.
-    const dangine::Camera& cam = ctx_.scene.player->camera();
+    const Camera& cam = scene_.player->camera();
     const glm::vec3 o = cursorRay_ ? cursorO_ : cam.position, d = cursorRay_ ? cursorD_ : cam.forward();
     std::string text;
     if (const std::optional<Hit> hit = castRay(o, d)) {
@@ -1496,7 +1497,7 @@ void Editor::tiltFields(json& it) {
         v = std::round(std::clamp(v, -180.0f, 180.0f));
         if (v == 0.0f) it.erase(key);
         else it[key] = v;
-        if (dangine::Transform* t = blockSel_ ? nullptr : ctx_.scene.registry.get<dangine::Transform>(entityFor(selected_))) (key[0] == 'p' ? t->pitchDeg : t->rollDeg) = v;
+        if (Transform* t = blockSel_ ? nullptr : scene_.registry.get<Transform>(entityFor(selected_))) (key[0] == 'p' ? t->pitchDeg : t->rollDeg) = v;
         changed();
     }
 }
@@ -1546,7 +1547,7 @@ void Editor::selectionUi() {
         float lift = e->value("lift", 0.0f);
         const bool lifted = ImGui::DragFloat("Height", &lift, 0.02f, -50.0f, 200.0f, "%.2f m");
         if (ImGui::IsItemActivated()) dragRecorded_ = false; // one undo step per drag
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Above the ground (the full gizmo's up / down arrow: hold %s)", dangine::keyName(dangine::boundKey(dangine::Act::GizmoFull)).c_str());
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Above the ground (the full gizmo's up / down arrow: hold %s)", keyName(boundKey(Act::GizmoFull)).c_str());
         if (lifted) setLift(lift);
         tiltFields(*e);
         float scale = e->value("scale", 1.0f);
@@ -1558,17 +1559,15 @@ void Editor::selectionUi() {
         }
         ImGui::Separator();
         if (props_.levels.empty()) { // suggestions for the parameter widgets, read once
-            props_.mapsDir = dangine::levelsDir();
-            props_.levels = dangine::levelNames(props_.mapsDir);
-            props_.flags = dangine::listFlags(props_.mapsDir);
+            props_.mapsDir = levelsDir();
+            props_.levels = levelNames(props_.mapsDir);
+            props_.flags = listFlags(props_.mapsDir);
             props_.onBeforeChange = [this] { edit(); };
-            props_.specs = [this](std::string_view type) { return ctx_.scene.prefabs.paramsOf(type); };
-            props_.ownKeys = {"loot"}; // the chest's loot table, below
+            props_.specs = [this](std::string_view type) { return scene_.prefabs.paramsOf(type); };
+            props_.ownKeys = hooks_.propertyKeys; // the game's own panel, below
         }
-        if (dangine::editEntityProperties(*e, props_)) changed();
-        if (e->value("type", "") == "chest") { // its loot table
-            if (editLootTable(*e, props_)) changed();
-        }
+        if (editEntityProperties(*e, props_)) changed();
+        if (hooks_.properties && hooks_.properties(*e, props_)) changed(); // the game's panel (the sandbox: a chest's loot)
     } else {
         ImGui::TextDisabled("Nothing selected");
         return;
@@ -1586,35 +1585,55 @@ void Editor::outlinerUi() {
         ImGui::EndChild();
         return;
     }
-    // Folders: Items, Enemies, NPCs, Level (props, buildings, lights, portals, then the blocks).
-    // Each row: its label, whether it is a block, its index. Empty folders are left out; a filter
-    // opens every folder so a match is never hidden in a closed one, and so does a selection made
-    // elsewhere (a click in a view) for its own folder.
+    // Folders: the prefabs' groups (PrefabRegistry::group) in the game's order (groups), any others
+    // after them, and Level (props, buildings, lights, portals, then the blocks) last. Each row: its
+    // label, whether it is a block, its index. Empty folders are left out; a filter opens every
+    // folder so a match is never hidden in a closed one, and so does a selection made elsewhere (a
+    // click in a view) for its own folder.
     struct Row { std::string label; bool block; int index; };
-    std::vector<Row> folders[4];
+    std::vector<std::string> kFolders(scene_.prefabs.groups.begin(), scene_.prefabs.groups.end());
+    const auto folderOf = [&](std::string_view group) {
+        const auto it = std::find(kFolders.begin(), kFolders.end(), group);
+        if (it != kFolders.end()) return static_cast<int>(it - kFolders.begin());
+        kFolders.emplace_back(group);
+        return static_cast<int>(kFolders.size()) - 1;
+    };
+    std::vector<std::vector<Row>> folders;
+    const auto add = [&](std::string_view group, Row row) {
+        const int f = folderOf(group);
+        if (static_cast<int>(folders.size()) <= f) folders.resize(static_cast<std::size_t>(f) + 1);
+        folders[static_cast<std::size_t>(f)].push_back(std::move(row));
+    };
     const auto matches = [&](const std::string& s) { return !outlinerFilter_[0] || s.find(outlinerFilter_) != std::string::npos; };
     int i = 0;
     for (const json& e : doc_.value("entities", json::array())) {
         const glm::vec2 p = entryPos(e);
         const std::string type = e.value("type", "?");
         std::string label = std::format("{}  #{}  ({:.1f}, {:.1f})", type, i, p.x, p.y);
-        if (matches(label)) folders[static_cast<int>(prefabGroup(type))].push_back({std::move(label), false, i});
+        if (matches(label)) add(scene_.prefabs.groupOf(type), {std::move(label), false, i});
         ++i;
     }
     i = 0;
     for (const json& b : doc_.value("blocks", json::array())) {
         std::string label = std::format("[{}]  block {}", b.value("shape", "box"), i);
-        if (matches(label)) folders[static_cast<int>(PrefabGroup::Level)].push_back({std::move(label), true, i});
+        if (matches(label)) add("Level", {std::move(label), true, i});
         ++i;
     }
     const bool selectionMoved = selected_ != outlinerShown_.first || blockSel_ != outlinerShown_.second;
     outlinerShown_ = {selected_, blockSel_};
-    static const char* kFolders[] = {"Items", "Enemies", "NPCs", "Level"};
-    for (int f = 0; f < 4; ++f) {
+    const int level = folderOf("Level"); // last, unless the game placed it
+    const bool levelPlaced = std::ranges::find(scene_.prefabs.groups, std::string_view("Level")) != scene_.prefabs.groups.end();
+    folders.resize(kFolders.size());
+    std::vector<int> order;
+    for (int f = 0; f < static_cast<int>(kFolders.size()); ++f) {
+        if (f != level || levelPlaced) order.push_back(f);
+    }
+    if (!levelPlaced) order.push_back(level);
+    for (const int f : order) {
         if (folders[f].empty()) continue;
         const bool holdsSelection = std::ranges::any_of(folders[f], [&](const Row& r) { return r.block == blockSel_ && r.index == selected_; });
         if (outlinerFilter_[0] || (selectionMoved && holdsSelection)) ImGui::SetNextItemOpen(true);
-        const std::string head = std::format("{} ({})###{}", kFolders[f], folders[f].size(), kFolders[f]);
+        const std::string head = std::format("{} ({})###{}", kFolders[static_cast<std::size_t>(f)], folders[f].size(), kFolders[static_cast<std::size_t>(f)]);
         if (!ImGui::TreeNodeEx(head.c_str(), ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_SpanAvailWidth)) continue;
         for (const Row& r : folders[f]) {
             const bool isSel = r.block == blockSel_ && r.index == selected_;
@@ -1642,3 +1661,4 @@ void Editor::saveAsPopup() {
     ImGui::EndPopup();
 }
 
+} // namespace dangine

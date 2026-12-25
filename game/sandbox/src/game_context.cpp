@@ -27,6 +27,15 @@ GameContext::GameContext() {
         return spawnPrefab(*this, kind, position, yawDeg);
     };
     scene.prefabs.params = entityParamSpecs;
+    scene.prefabs.groups = {"Items", "Enemies", "NPCs", "Level"}; // the editor's outliner folders, in order
+    scene.prefabs.group = [](std::string_view kind) -> std::string_view {
+        switch (prefabGroup(kind)) {
+        case PrefabGroup::Items: return "Items";
+        case PrefabGroup::Enemies: return "Enemies";
+        case PrefabGroup::Npcs: return "NPCs";
+        default: return "Level";
+        }
+    };
     // The editor's thumbnails spawn prefabs into a context of their own, sharing this one's assets.
     scene.prefabs.scratch = [this] {
         auto scratch = std::make_shared<GameContext>();

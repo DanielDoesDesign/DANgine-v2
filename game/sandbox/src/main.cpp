@@ -20,7 +20,8 @@
 #include <dangine/chunk_render.h>
 #include "doors.h"
 #include "dungeon_gates.h"
-#include "editor.h"
+#include <dangine/editor/editor.h>
+#include "game_editor.h"
 #include "gallery.h"
 #include "game_data.h"
 #include <dangine/command_doc.h>
@@ -219,7 +220,7 @@ public:
         watch("ed_playing", [this] { return launcher_ && playing_ && !editor_.active() ? 1.0 : 0.0; }, "editor exe: the game itself is running (F4 / Play)");
         watch("ed_controls", [this] { return editor_.controlsOpen() ? 1.0 : 0.0; }, "editor: the Editor controls window is open");
         watch("ed_key_capture", [this] { return static_cast<double>(editor_.keyCapture()); }, "editor controls: binding waiting for a key (-1 none)");
-        watch("ed_right_hold", [] { return Editor::rightClickHolds() ? 1.0 : 0.0; }, "editor in game: right click is held to look (else it toggles the cursor)");
+        watch("ed_right_hold", [] { return dangine::Editor::rightClickHolds() ? 1.0 : 0.0; }, "editor in game: right click is held to look (else it toggles the cursor)");
         watch("ed_flying", [this] { return editor_.flying() ? 1.0 : 0.0; }, "editor in game: out of body (flying)");
         watch("ed_sel_scale", [this] { return static_cast<double>(editor_.selectionScale()); }, "editor: selected entity's scale");
         watch("sb_playing", [this] { return playing_ ? 1.0 : 0.0; }, "editor exe: Play is running");
@@ -254,7 +255,7 @@ public:
         watch("sb_spikes", [this] { const int* n = ammoCount(ctx_, "spikes"); return n ? static_cast<double>(*n) : 0.0; }, "spikes carried (the spike gun)");
         watch("sb_rockets", [this] { const int* n = ammoCount(ctx_, "rockets"); return n ? static_cast<double>(*n) : 0.0; }, "rockets / grenades carried");
         watch("sb_weapon_damage", [this] { return static_cast<double>(equippedWeapon(ctx_).damage); }, "equipped weapon: damage per hit (weapons.csv)");
-        registerEditorTools(editor_); // ed_tools, ed_tool_<id>, ed_action_<id>
+        dangine::registerEditorTools(editor_); // ed_tools, ed_tool_<id>, ed_action_<id>
         registerRigCommands(ctx_);
         dangine::registerChunkEntityCommands(ctx_.scene); // chunk_load / chunk_unload / chunk_reload, ce_* watches
         editor_.setThumbnails(&thumbs_);
@@ -268,14 +269,15 @@ public:
         }, "chests in the level that are open");
         // Player settings, and the title menu (not for test runs: they drive the game directly).
         scripted_ = cvars().find("script_active") && cvars().find("script_active")->asBool();
-        registerEditorSettings();
+        dangine::registerEditorSettings();
+        registerSandboxEditorSettings(); // look speed, field of view; god mode and frozen monsters while editing
         cvars().set("dev_overlay", "0"); // off at start: F1 in play, or the editor's Editor controls (kept in editor_settings.json)
         if (!scripted_) dangine::loadSettings(kSettingsFile);
-        if (!launcher_ && !scripted_) loadEditorSettings(true); // edit mode's own settings (god mode, frozen world...)
+        if (!launcher_ && !scripted_) dangine::loadEditorSettings(true); // edit mode's own settings (god mode, frozen world...)
         if (launcher_) { // the editor: a maximized window (not the game's fullscreen), its own settings, bigger text
             gameFullscreen_ = dangine::cvars().find("r_fullscreen")->value;
             dangine::cvars().set("r_fullscreen", "0");
-            if (!scripted_) loadEditorSettings(false);
+            if (!scripted_) dangine::loadEditorSettings(false);
             ImGuiIO& io = ImGui::GetIO();
             io.FontDefault = io.Fonts->AddFontDefaultVector(); // scalable, so ed_font_size stays sharp
         }
@@ -394,7 +396,7 @@ public:
             if (editor_.active() && !playing_ && (menuItem || editor_.viewFocused())) {
                 startPlay();
                 toggleEdit(); // the in-game edit mode: walks (the fly key flies)
-                if (editor_.active() && !Editor::rightClickHolds()) dangine::input().setMouseCaptured(true); // toggle: the crosshair
+                if (editor_.active() && !dangine::Editor::rightClickHolds()) dangine::input().setMouseCaptured(true); // toggle: the crosshair
                 hud_.message("Edit mode, full window. F4: play, Enter: back to the studio.");
             } else if (playing_ && editor_.active()) { // from the full-window edit mode only (the game: F4 first)
                 backToEditor();
@@ -1050,7 +1052,7 @@ private:
     dangine::CVar* showHud_ = nullptr;
     dangine::CVar* showFps_ = nullptr;
     dangine::CVar* fov_ = nullptr;
-    Editor editor_{ctx_};
+    dangine::Editor editor_{ctx_.scene, sandboxEditorHooks()};
     dangine::Thumbnails thumbs_;
     std::string thumbsSheet_; // thumbs_test: contact sheet to write next frame
     std::string gameFullscreen_ = "0"; // the game's r_fullscreen, kept for its settings file (editor exe)

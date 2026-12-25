@@ -1,16 +1,18 @@
 // The editor's ortho views, drawn with Blend2D: the level as thin lines from its data (walls,
 // terrain contours and sections, blocks, entities, the camera), never a render of the game.
-#include "editor.h"
+#include <dangine/editor/editor.h>
 #include <dangine/editor/area_view.h>
 
-#include "components.h"
-#include "editor_math.h"
+#include <dangine/components.h>
+#include <dangine/editor/editor_math.h>
 #include <dangine/player.h>
-#include "rigs.h"
+#include <dangine/rigs.h>
 
 #include <algorithm>
 #include <cmath>
 #include <format>
+
+namespace dangine {
 
 namespace {
 
@@ -76,12 +78,12 @@ int Editor::orthoGizmoMode(const OrthoView& v) {
     return static_cast<int>(gizmo_);
 }
 
-bool Editor::entityBox(dangine::Entity e, std::array<glm::vec3, 8>& corners) const {
-    const dangine::Transform* t = ctx_.scene.registry.get<dangine::Transform>(e);
+bool Editor::entityBox(Entity e, std::array<glm::vec3, 8>& corners) const {
+    const Transform* t = scene_.registry.get<Transform>(e);
     if (!t) return false;
     glm::vec3 lo(1e30f), hi(-1e30f); // model space: scaled, before yaw
     const auto grow = [&](const glm::vec3& a, const glm::vec3& b) { lo = glm::min(lo, a), hi = glm::max(hi, b); };
-    if (const dangine::ModelVisual* m = ctx_.scene.registry.get<dangine::ModelVisual>(e); m && m->model) {
+    if (const ModelVisual* m = scene_.registry.get<ModelVisual>(e); m && m->model) {
         glm::vec3 a = m->model->obj.boundsMin * t->scale, b = m->model->obj.boundsMax * t->scale;
         if (m->spin != 0.0f) { // it turns: the circle it sweeps, as a square
             const float r = std::max({std::abs(a.x), std::abs(a.z), std::abs(b.x), std::abs(b.z)});
@@ -89,16 +91,16 @@ bool Editor::entityBox(dangine::Entity e, std::array<glm::vec3, 8>& corners) con
         }
         grow(a + glm::vec3(0.0f, m->lift, 0.0f), b + glm::vec3(0.0f, m->lift, 0.0f));
     }
-    if (const dangine::RigVisual* r = ctx_.scene.registry.get<dangine::RigVisual>(e); r && r->rig) grow(r->rig->rig.boundsMin * t->scale, r->rig->rig.boundsMax * t->scale);
-    if (const dangine::SpriteVisual* s = ctx_.scene.registry.get<dangine::SpriteVisual>(e)) { // a billboard: as wide as it is deep
+    if (const RigVisual* r = scene_.registry.get<RigVisual>(e); r && r->rig) grow(r->rig->rig.boundsMin * t->scale, r->rig->rig.boundsMax * t->scale);
+    if (const SpriteVisual* s = scene_.registry.get<SpriteVisual>(e)) { // a billboard: as wide as it is deep
         const float half = s->size.x * 0.5f;
         grow({-half, s->lift, -half}, {half, s->lift + s->size.y, half});
     }
     if (lo.x > hi.x) { // no visual: the body, else the collider
-        if (const dangine::Body* b = ctx_.scene.registry.get<dangine::Body>(e)) {
+        if (const Body* b = scene_.registry.get<Body>(e)) {
             const float half = b->settings.halfWidth;
             grow({-half, 0.0f, -half}, {half, b->settings.height, half});
-        } else if (const dangine::Solid* s = ctx_.scene.registry.get<dangine::Solid>(e)) { // world aligned already
+        } else if (const Solid* s = scene_.registry.get<Solid>(e)) { // world aligned already
             for (int i = 0; i < 8; ++i) corners[static_cast<std::size_t>(i)] = {(i & 1) ? s->box.max.x : s->box.min.x, (i & 2) ? s->box.max.y : s->box.min.y,
                                                                                (i & 4) ? s->box.max.z : s->box.min.z};
             return true;
@@ -117,9 +119,9 @@ bool Editor::entityBox(dangine::Entity e, std::array<glm::vec3, 8>& corners) con
 // Blocks: the middle of the box; entities: the middle of theirs (or their dot).
 glm::vec3 Editor::orthoAnchor() {
     if (json* b = blockSel_ ? item() : nullptr) return vec3Of((*b)["pos"]) + glm::vec3(0.0f, (*b)["size"][1].get<float>() * 0.5f, 0.0f);
-    const dangine::Entity e = entityFor(selected_);
-    if (std::array<glm::vec3, 8> box; e != dangine::kNoEntity && entityBox(e, box)) return (box[0] + box[7]) * 0.5f;
-    if (const dangine::Transform* t = e == dangine::kNoEntity ? nullptr : ctx_.scene.registry.get<dangine::Transform>(e)) return t->position + glm::vec3(0.0f, 0.4f, 0.0f);
+    const Entity e = entityFor(selected_);
+    if (std::array<glm::vec3, 8> box; e != kNoEntity && entityBox(e, box)) return (box[0] + box[7]) * 0.5f;
+    if (const Transform* t = e == kNoEntity ? nullptr : scene_.registry.get<Transform>(e)) return t->position + glm::vec3(0.0f, 0.4f, 0.0f);
     const glm::vec2 xz = item() ? entryPos(*item()) : glm::vec2(0.0f);
     return {xz.x, 0.0f, xz.y};
 }
@@ -195,7 +197,7 @@ bool Editor::orthoGizmo(OrthoView& v, ImVec2 mid, bool hovered) {
         if (std::abs(it->value("yaw", 0.0f) - yaw) < 1e-3f) return true;
         record();
         (*it)["yaw"] = yaw;
-        if (dangine::Transform* t = blockSel_ ? nullptr : ctx_.scene.registry.get<dangine::Transform>(entityFor(selected_))) t->yawDeg = yaw;
+        if (Transform* t = blockSel_ ? nullptr : scene_.registry.get<Transform>(entityFor(selected_))) t->yawDeg = yaw;
         changed();
         return true;
     }
@@ -240,7 +242,7 @@ void Editor::drawOrthoGizmo(BLContext& c, const OrthoView& v, double mx, double 
     const double s = v.scale * k;
     const BLPoint a(mx + (glm::dot(p, v.u) - v.centre.x) * s, my + (glm::dot(p, v.v) - v.centre.y) * s);
     BLFont font;
-    const bool text = dangine::uiFont(11.0f * static_cast<float>(k), font);
+    const bool text = uiFont(11.0f * static_cast<float>(k), font);
     if (mode == -2) { // Rotate: yaw only, turned in the Top view
         if (text) c.fillUtf8Text(BLPoint(a.x + 10 * k, a.y - 10 * k), font, "rotate in Top", SIZE_MAX, ink().hint);
         return;
@@ -292,7 +294,7 @@ void Editor::drawOrthoGizmo(BLContext& c, const OrthoView& v, double mx, double 
 // The ortho views' camera mark moves only once the camera has fully stopped: no move and no turn
 // for a moment (turning on the spot counts as moving, so mouse-look never redraws the views).
 void Editor::trackCamera(float dt) {
-    const dangine::Camera& cam = ctx_.scene.player->camera();
+    const Camera& cam = scene_.player->camera();
     const glm::vec3 p = cam.position, f = cam.forward();
     if (glm::length(p - camLast_) > 0.002f || glm::length(f - camLastFwd_) > 0.001f) {
         camStill_ = 0.0f;
@@ -309,15 +311,15 @@ void Editor::ensureGeometry() {
     if (geometryFor_ == reloads_) return;
     geometryFor_ = reloads_;
     geometry_.clear();
-    geometry_ = dangine::gridOutlines(ctx_.scene.world.map);
-    if (ctx_.scene.world.terrain) {
-        const dangine::Heightfield& hf = *ctx_.scene.world.terrain;
+    geometry_ = gridOutlines(scene_.world.map);
+    if (scene_.world.terrain) {
+        const Heightfield& hf = *scene_.world.terrain;
         float lo = 1e9f, hi = -1e9f;
         for (const float h : hf.heights) lo = std::min(lo, h), hi = std::max(hi, h);
         // About 12 contour levels over the terrain's range, at a round interval.
         float interval = 0.25f;
         while ((hi - lo) / interval > 12.0f) interval *= 2.0f;
-        for (auto&& part : {dangine::terrainContours(hf, interval), dangine::terrainProfiles(hf, 4), dangine::terrainOutline(hf)}) {
+        for (auto&& part : {terrainContours(hf, interval), terrainProfiles(hf, 4), terrainOutline(hf)}) {
             geometry_.insert(geometry_.end(), part.begin(), part.end());
         }
     }
@@ -354,11 +356,11 @@ void Editor::paintOrtho(OrthoView& v, int w, int h, float k) {
     }
     { // walls and terrain, one path per kind of line
         ensureGeometry();
-        const dangine::CadView view = std::abs(v.v.y) < 0.5f ? dangine::CadView::Top : std::abs(v.u.x) > 0.5f ? dangine::CadView::Front : dangine::CadView::Side;
+        const CadView view = std::abs(v.v.y) < 0.5f ? CadView::Top : std::abs(v.u.x) > 0.5f ? CadView::Front : CadView::Side;
         constexpr int kKinds = 9;
         BLPath paths[kKinds];
-        for (const dangine::CadSegment& seg : geometry_) {
-            if (seg.kind >= kKinds || !dangine::cadShowIn(static_cast<dangine::CadKind>(seg.kind), view)) continue;
+        for (const CadSegment& seg : geometry_) {
+            if (seg.kind >= kKinds || !cadShowIn(static_cast<CadKind>(seg.kind), view)) continue;
             paths[seg.kind].moveTo(px(seg.a));
             paths[seg.kind].lineTo(px(seg.b));
         }
@@ -366,7 +368,7 @@ void Editor::paintOrtho(OrthoView& v, int w, int h, float k) {
             if (!paths[i].empty()) c.strokePath(paths[i], in.kinds[i]);
         }
     }
-    if (dangine::areasShown(true)) paintAreas(c, v, px, k); // View > Areas
+    if (areasShown(true)) paintAreas(c, v, px, k); // View > Areas
     { // blocks, from the document (they change as you drag them); the selected one gold
         BLPath normal, chosen;
         int i = 0;
@@ -380,12 +382,12 @@ void Editor::paintOrtho(OrthoView& v, int w, int h, float k) {
         c.setStrokeWidth(1.0);
     }
     BLFont font;
-    const bool text = dangine::uiFont(11.0f * k, font);
+    const bool text = uiFont(11.0f * k, font);
     // Entities, at their size: the box's footprint (Top) or side (Front / Side) filled in the colour
     // of what they are, or a dot as wide as the box when that is too small to read (3 px at least).
     // Biggest first, so small things stay on top; named when zoomed in; the selected one in gold.
     struct Mark {
-        dangine::Entity e;
+        Entity e;
         int index;
         BLPoint shape[4]; // n == 0: a dot
         int n = 0;
@@ -396,7 +398,7 @@ void Editor::paintOrtho(OrthoView& v, int w, int h, float k) {
     const auto pf = [&](const glm::vec3& p) { return BLPoint(mx + (glm::dot(p, v.u) - v.centre.x) * s, my + (glm::dot(p, v.v) - v.centre.y) * s); };
     const bool top = isTop(v.v);
     const double minDot = 3.0 * k, minShape = 7.0 * k;
-    ctx_.scene.registry.each<dangine::LevelRef, dangine::Transform>([&](dangine::Entity e, dangine::LevelRef& ref, dangine::Transform& tr) {
+    scene_.registry.each<LevelRef, Transform>([&](Entity e, LevelRef& ref, Transform& tr) {
         Mark m{e, ref.index};
         std::array<glm::vec3, 8> box;
         if (entityBox(e, box)) {
@@ -427,8 +429,9 @@ void Editor::paintOrtho(OrthoView& v, int w, int h, float k) {
     std::sort(marks.begin(), marks.end(), [](const Mark& a, const Mark& b) { return a.area > b.area; });
     for (const Mark& m : marks) {
         const bool sel = !blockSel_ && selected_ == m.index;
-        const BLRgba32 color = ctx_.scene.registry.get<dangine::LightSource>(m.e) ? in.light : ctx_.scene.registry.get<Brain>(m.e) ? in.monster
-                             : ctx_.scene.registry.get<Pickup>(m.e) ? in.pickup : in.entity;
+        const EditorHooks::Mark mark = hooks_.mark ? hooks_.mark(scene_.registry, m.e) : EditorHooks::Mark::Plain;
+        const BLRgba32 color = scene_.registry.get<LightSource>(m.e) ? in.light : mark == EditorHooks::Mark::Monster ? in.monster
+                             : mark == EditorHooks::Mark::Pickup ? in.pickup : in.entity;
         if (m.n == 0) {
             const double r = (m.hi.x - m.lo.x) * 0.5, cx = m.lo.x + r, cy = m.lo.y + r;
             c.fillCircle(cx, cy, sel ? r + 1.5 * k : r, color);
@@ -446,7 +449,7 @@ void Editor::paintOrtho(OrthoView& v, int w, int h, float k) {
             c.strokePath(shape, sel ? in.chosen : color);
         }
         c.setStrokeWidth(1.0);
-        const dangine::Name* name = ctx_.scene.registry.get<dangine::Name>(m.e);
+        const Name* name = scene_.registry.get<Name>(m.e);
         if (text && name && v.scale > 28.0f) c.fillUtf8Text(BLPoint(m.hi.x + 4 * k, m.lo.y + 9 * k), font, name->kind.c_str(), SIZE_MAX, in.name);
     }
     { // the camera: a crosshair through where it came to rest (a 3D reference across the views)
@@ -467,7 +470,7 @@ void Editor::paintOrtho(OrthoView& v, int w, int h, float k) {
         c.strokeCircle(a.x, a.y, 4.0 * k, in.camMark);
         c.strokeLine(a.x, a.y, f.x, f.y, in.camMark);
     }
-    if (const std::optional<dangine::SpawnPoint> s = playerStart()) { // the player start: green, with its facing
+    if (const std::optional<SpawnPoint> s = playerStart()) { // the player start: green, with its facing
         const float yaw = glm::radians(s->yawDeg);
         const BLPoint a = px(s->position + glm::vec3(0.0f, 0.9f, 0.0f)), f = px(s->position + glm::vec3(-std::sin(yaw) * 1.2f, 0.9f, -std::cos(yaw) * 1.2f));
         c.setStrokeWidth(2.0 * k);
@@ -480,3 +483,5 @@ void Editor::paintOrtho(OrthoView& v, int w, int h, float k) {
     if (text) c.fillUtf8Text(BLPoint(6 * k, 14 * k), font, std::format("{}   {:.1f} px/m", v.name, v.scale).c_str(), SIZE_MAX, in.viewLabel);
     v.canvas.end(*renderer_);
 }
+
+} // namespace dangine

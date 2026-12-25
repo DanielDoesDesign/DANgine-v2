@@ -1,7 +1,7 @@
 #pragma once
 // The editor's view maths: snapping, projecting world points into a view and casting rays from
 // its pixels (editor.cpp, editor_gizmo.cpp).
-#include "editor.h"
+#include <dangine/editor/editor.h>
 
 #include <glm/gtc/matrix_transform.hpp>
 
@@ -9,10 +9,12 @@
 #include <cmath>
 #include <optional>
 
+namespace dangine {
+
 inline float snapTo(float v, float step) { return step > 0.0f ? std::round(v / step) * step : v; }
 
 inline glm::mat4 viewProjection(const Editor::Panel& p) {
-    const dangine::Camera& c = p.camera;
+    const Camera& c = p.camera;
     const float aspect = static_cast<float>(p.w) / static_cast<float>(std::max(p.h, 1));
     const float h = c.orthoHeight * 0.5f;
     const glm::mat4 proj = c.ortho ? glm::ortho(-h * aspect, h * aspect, -h, h, c.nearPlane, c.farPlane)
@@ -43,3 +45,4 @@ inline float segmentDistance(glm::vec2 p, glm::vec2 a, glm::vec2 b) {
     return glm::length(p - (a + ab * t));
 }
 
+} // namespace dangine
