@@ -8,8 +8,8 @@ the tool for entities and props.
 
 | Step | What | Status |
 |---|---|---|
-| B0 | `tools/Blender/blender.cmd` (opens Blender, or passes arguments for headless runs) | done (points at 5.0 until B1) |
-| B1 | Blender 5.x ARM64, at least 5.1 (needed by the official MCP) | planned |
+| B0 | `tools/Blender/blender.cmd` (opens Blender, or passes arguments for headless runs) | done |
+| B1 | Blender 5.x ARM64, at least 5.1 (needed by the official MCP) | done: Blender 5.3.1 ARM64 (winget), `blender.cmd` points at it; the `blender.*` tests pass on it |
 | B2 | Blender Lab's official MCP server, registered in `.mcp.json` as `blender` | planned |
 | B3 | The DANgine Blender extension: New cave, Validate, Export to DANgine, headless export, test fixture | done: `dangine_blender` extension, shared `qc.py`/`export.py`, `export_level.py`, `make_fixture.py`, `blender.*` tests |
 | C1 | Engine glTF loader on `cgltf` (`dangine/gltf_model.h`) | planned |
