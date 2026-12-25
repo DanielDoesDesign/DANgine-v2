@@ -11,10 +11,12 @@
 #include "ui/console_view.h"
 #include "ui/control_indicator.h"
 #include "ui/overlay.h"
+#include "devtools/ui_items.h"
 
 #include <dangine/app.h>
 #include <dangine/console.h>
 #include <dangine/cvar.h>
+#include <dangine/files.h>
 #include <dangine/log.h>
 
 #include <SDL3/SDL.h>
@@ -176,6 +178,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
     e.baseTitle = config.title;
     EngineCVars cv = registerEngineCVars();
     registerEngineCommands(e);
+    registerHitchWatches(e);
     const CommandLine cmdLine = parseCommandLine(argc, argv);
     cvars().add("r_wireframe", "0", "draw the world as lines (debug)");
     cvars().add("con_font_size", "20", "console text size in pixels");
@@ -234,8 +237,11 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
 
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
+    uiitems::install(); // every widget, each frame, for the MCP tools (ui_items, click by label)
     ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_DockingEnable; // tool windows (the level editor) dock
-    ImGui::GetIO().IniFilename = nullptr;
+    static std::string layoutFile; // ImGui keeps the pointer
+    if (!config.imguiLayoutFile.empty() && !cmdLine.hidden) layoutFile = executableDir() + "/" + config.imguiLayoutFile;
+    ImGui::GetIO().IniFilename = layoutFile.empty() ? nullptr : layoutFile.c_str();
     applyRetroImGuiStyle();
     if (!e.renderer->imguiInit()) {
         log::error("ImGui backend init failed");
@@ -309,6 +315,10 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
     };
     std::uint64_t last = SDL_GetPerformanceCounter();
     while (!e.quit) {
+        // An idle app (nothing moving): sleep until input arrives or the wait runs out. Not while
+        // a script runs or the game is stepped (tests and MCP drive those frame by frame).
+        if (const float wait = app.idleWaitSeconds(); wait > 0.0f && !scripts.running() && e.stepFrames == 0)
+            SDL_WaitEventTimeout(nullptr, static_cast<Sint32>(std::lround(std::min(wait, 1.0f) * 1000.0f)));
         const std::uint64_t now = SDL_GetPerformanceCounter();
         const double realDt = static_cast<double>(now - last) / static_cast<double>(freq);
         last = now;
@@ -342,7 +352,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
                 } else if (event.key.key == SDLK_ESCAPE) {
                     escapeEvent = true;
                     escape();
-                } else if (event.key.key == SDLK_F1) {
+                } else if (event.key.key == SDLK_F1 && app.devOverlayKey()) {
                     cvars().set("dev_overlay", cv.overlay->asBool() ? "0" : "1");
                 } else if (event.key.key == SDLK_F11 ||
                            (event.key.key == SDLK_RETURN && (event.key.mod & SDL_KMOD_ALT))) {
@@ -451,7 +461,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         ImGui_ImplSDL3_NewFrame();
         inputImpl().feedImGui(); // injected window pointer (MCP)
         ImGui::NewFrame();
-        if (cv.overlay->asBool()) {
+        if (cv.overlay->asBool() && app.devOverlayAllowed()) {
             drawDebugOverlay(e);
         }
         app.onImGui();

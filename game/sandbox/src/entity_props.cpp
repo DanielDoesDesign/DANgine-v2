@@ -1,5 +1,7 @@
 #include "entity_props.h"
 
+#include "loot.h"
+
 #include <imgui.h>
 
 #include <algorithm>
@@ -41,7 +43,7 @@ struct TypeSpecs {
 };
 constexpr TypeSpecs kTypes[] = {{"crypt", kCrypt}, {"exit", kExit}, {"rig", kRig}};
 
-constexpr std::string_view kCallerKeys[] = {"type", "pos", "tile", "yaw", "scale"};
+constexpr std::string_view kCallerKeys[] = {"type", "pos", "tile", "yaw", "scale", "loot"}; // loot: the chest editor (editLootTable)
 
 ImGuiID g_gesture = 0; // the continuous widget whose edit already reported onBeforeChange
 ImGuiID g_rawId = 0;   // the raw JSON field being typed into
@@ -238,5 +240,61 @@ bool editEntityProperties(ojson& entry, const EditContext& ctx) {
             ImGui::EndCombo();
         }
     }
+    return changed;
+}
+
+bool editLootTable(ojson& entry, const EditContext& ctx) {
+    ImGui::SeparatorText("Loot table");
+    const bool own = entry.contains("loot") && entry["loot"].is_array();
+    ojson rows = own ? entry["loot"] : ojson::parse(lootToJson(defaultChestLoot()).dump());
+    if (!own) ImGui::TextDisabled("The default table (any change makes it this chest's own)");
+    static const std::vector<std::string> items = lootItems();
+    bool changed = false;
+    int removeRow = -1;
+    if (ImGui::BeginTable("##loot", 4, ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_RowBg)) {
+        ImGui::TableSetupColumn("Item", ImGuiTableColumnFlags_WidthStretch, 3.0f);
+        ImGui::TableSetupColumn("Count", ImGuiTableColumnFlags_WidthStretch, 1.4f);
+        ImGui::TableSetupColumn("Chance", ImGuiTableColumnFlags_WidthStretch, 2.0f);
+        ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, ImGui::GetFrameHeight());
+        ImGui::TableHeadersRow();
+        for (std::size_t i = 0; i < rows.size(); ++i) {
+            ojson& row = rows[i];
+            ImGui::PushID(static_cast<int>(i));
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ImGui::SetNextItemWidth(-FLT_MIN);
+            const std::string item = row.value("item", std::string("gem"));
+            if (ImGui::BeginCombo("##item", item.c_str())) {
+                for (const std::string& it : items) {
+                    if (ImGui::Selectable(it.c_str(), it == item) && it != item) oneShot(ctx), row["item"] = it, changed = true;
+                }
+                ImGui::EndCombo();
+            }
+            ImGui::TableNextColumn();
+            ImGui::SetNextItemWidth(-FLT_MIN);
+            int count = row.value("count", 1);
+            if (continuous(ctx, ImGui::DragInt("##count", &count, 0.2f, 1, 999))) row["count"] = std::max(1, count), changed = true;
+            ImGui::TableNextColumn();
+            ImGui::SetNextItemWidth(-FLT_MIN);
+            float pct = row.value("chance", 1.0f) * 100.0f;
+            if (continuous(ctx, ImGui::SliderFloat("##chance", &pct, 0.0f, 100.0f, "%.0f%%"))) {
+                row["chance"] = std::round(std::clamp(pct, 0.0f, 100.0f)) / 100.0f;
+                changed = true;
+            }
+            ImGui::TableNextColumn();
+            if (ImGui::SmallButton("x")) removeRow = static_cast<int>(i);
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Remove this row");
+            ImGui::PopID();
+        }
+        ImGui::EndTable();
+    }
+    if (removeRow >= 0) oneShot(ctx), rows.erase(static_cast<std::size_t>(removeRow)), changed = true;
+    if (ImGui::Button("Add item")) oneShot(ctx), rows.push_back({{"item", "gem"}, {"count", 1}, {"chance", 1.0}}), changed = true;
+    if (own) {
+        ImGui::SameLine();
+        if (ImGui::Button("Use the default")) oneShot(ctx), entry.erase("loot");
+        if (!entry.contains("loot")) return true;
+    }
+    if (changed) entry["loot"] = rows;
     return changed;
 }

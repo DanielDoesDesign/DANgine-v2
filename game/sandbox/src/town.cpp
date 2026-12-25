@@ -2,9 +2,11 @@
 
 #include "conversation.h"
 #include "dialogue.h"
+#include "doors.h"
 #include "dungeon_gates.h"
 
 #include "hud.h"
+#include "loot.h"
 #include "player.h"
 #include "quests.h"
 #include "weapons.h"
@@ -42,6 +44,9 @@ bool giveItem(GameContext& ctx, std::string_view item, int count) {
     if (item == "gem") inv->gems += count;
     else if (item == "arrows") inv->arrows += count;
     else if (item == "potion") inv->potions += count;
+    else if (item == "shells") inv->shells += count;
+    else if (item == "spikes") inv->spikes += count;
+    else if (item == "rockets") inv->rockets += count;
     else if (item.starts_with("weapon:")) return giveWeapon(ctx, item.substr(7));
     else return false;
     return true;
@@ -51,6 +56,9 @@ std::string itemLabel(std::string_view item, int count) {
     if (item == "gem") return count == 1 ? "a gem" : std::format("{} gems", count);
     if (item == "arrows") return std::format("arrows x{}", count);
     if (item == "potion") return count == 1 ? "a healing potion" : std::format("healing potions x{}", count);
+    if (item == "shells") return std::format("shells x{}", count);
+    if (item == "spikes") return std::format("spikes x{}", count);
+    if (item == "rockets") return count == 1 ? "a rocket" : std::format("rockets x{}", count);
     if (item.starts_with("weapon:")) {
         if (const WeaponDef* w = findWeapon(item.substr(7))) return std::format("a {}", w->name);
     }
@@ -119,6 +127,8 @@ std::string interact(GameContext& ctx) {
         ctx.hud->message("You already carry one.");
         return "already carried";
     }
+    if (it->action == "open_chest") return openChest(ctx, focus);
+    if (it->action == "door") return useDoor(ctx, focus);
     if (it->action == "gate_set" || it->action == "gate_enter") return useGate(ctx, focus);
     if (it->action == "shop" && ctx.registry.get<Shop>(focus)) {
         ctx.openShop = focus;

@@ -9,6 +9,13 @@
 
 namespace dangine {
 
+struct EngineState;
+
+// Hitch measurement (for streaming tests): the cvar hitch_ms, the console commands hitch_reset
+// and dev_sleep <ms>, and the watches frame_ms_max, hitches and frame_ms_p99, all read from
+// engine.stats (FrameStats). Call once at startup.
+void registerHitchWatches(EngineState& engine);
+
 class PerfWatch {
 public:
     struct Settings {

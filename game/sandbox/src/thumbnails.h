@@ -22,6 +22,8 @@ public:
     // ImGui texture id of the prefab's thumbnail (rows bottom-up: uv0 (0, 1), uv1 (1, 0)); 0 while
     // not ready or for an unknown prefab.
     std::uintptr_t texture(std::string_view prefab) const;
+    // The prefab's thumbnail, built now if it is missing (the game's loot icons); 0 for an unknown prefab.
+    dangine::TextureHandle ensure(GameContext& ctx, dangine::Renderer& r, std::string_view prefab);
     // Drops every thumbnail so they build again (after assets change).
     void reset(dangine::Renderer& r);
     // The renderer texture (not the ImGui id), 0 if not built.

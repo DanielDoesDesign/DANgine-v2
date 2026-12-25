@@ -41,7 +41,8 @@ const std::vector<EditorTool>& Editor::toolTable() {
         t.push_back({.id = "select", .label = "Select", .glyph = "[]", .group = ToolGroup::Select,
                      .summary = "Pick an entity or block, then move, turn or scale it",
                      .hint = "Click an entity or block to select it; drag the gizmo handles to move it.",
-                     .controls = "Left click: select\nLeft drag on a handle: move / rotate / scale\nQ: gizmo mode\n"
+                     .controls = "Left click: select\nLeft drag on a handle: move / rotate / scale\nT / Y / U: move / rotate / scale gizmo\n"
+                                 "Hold Left Ctrl: the full gizmo (up / down arrow, pitch and roll rings)\n"
                                  "Arrows: nudge   R: rotate   Del: delete   Ctrl+D: duplicate",
                      .acts = Entity | Block,
                      .options = [](Editor& ed) { ImGui::SliderFloat("Snap", &ed.snap_, 0.05f, 2.0f, "%.2f m"); }});
@@ -113,14 +114,14 @@ const std::vector<EditorAction>& Editor::actionTable() {
     using namespace edtool;
     static const std::vector<EditorAction> table = [] {
         std::vector<EditorAction> a;
-        const auto mode = [&](const char* id, const char* label, Gizmo g, const char* tip) {
-            a.push_back({.id = id, .label = label, .key = "Q", .tip = tip,
+        const auto mode = [&](const char* id, const char* label, const char* key, Gizmo g, const char* tip) {
+            a.push_back({.id = id, .label = label, .key = key, .tip = tip,
                          .run = [g](Editor& ed) { ed.gizmo_ = g; },
                          .on = [g](const Editor& ed) { return ed.gizmo_ == g; }});
         };
-        mode("move", "Move", Gizmo::Move, "Gizmo: arrows drag it along an axis (in the 3D and ortho views)");
-        mode("rotate", "Rotate", Gizmo::Rotate, "Gizmo: the ring turns it about its base");
-        mode("scale", "Scale", Gizmo::Scale, "Gizmo: entities grow evenly, blocks along each axis");
+        mode("move", "Move", "T", Gizmo::Move, "Gizmo: arrows drag it along an axis, squares across a plane (hold Left Ctrl: up / down too)");
+        mode("rotate", "Rotate", "Y", Gizmo::Rotate, "Gizmo: the ring turns it about its base (hold Left Ctrl: pitch and roll rings too)");
+        mode("scale", "Scale", "U", Gizmo::Scale, "Gizmo: entities grow evenly, blocks along each axis");
         a.push_back({.id = "turn", .label = "Turn", .key = "R", .tip = "Turn it: entities 15 degrees, blocks 90 (Shift+R back)",
                      .run = [](Editor& ed) { ed.rotate(ed.blockSel_ ? 90.0f : 15.0f); }});
         a.push_back({.id = "lift", .label = "Lift", .key = "PgUp", .tip = "Raise the block one snap step",

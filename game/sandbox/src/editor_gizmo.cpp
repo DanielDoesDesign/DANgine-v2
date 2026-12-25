@@ -26,6 +26,7 @@ glm::vec3 vec3Of(const json& j) { return {j[0].get<float>(), j[1].get<float>(), 
 float round2(float v) { return std::round(v * 100.0f) / 100.0f; }
 
 constexpr int kRing = gizmo3d::kRing;
+constexpr int kPlane = gizmo3d::kPlane; // kPlane + n: the move square whose normal is axis n
 constexpr float kPickRadius = 0.12f;     // how near a ray counts, as a part of the handle length
 
 } // namespace
@@ -47,7 +48,7 @@ glm::vec4 Editor::selectionPos() {
     const json* it = item();
     if (!it) return glm::vec4(0.0f);
     const glm::vec2 xz = entryPos(*it);
-    const float y = blockSel_ ? (*it)["pos"][1].get<float>() : 0.0f;
+    const float y = blockSel_ ? (*it)["pos"][1].get<float>() : it->value("lift", 0.0f);
     return {xz.x, y, xz.y, it->value("yaw", 0.0f)};
 }
 
@@ -55,7 +56,31 @@ bool Editor::gizmoShown() { return item() && (tool_ == Tool::Select || tool_ == 
 
 bool Editor::gizmoAxisOn(int a) {
     if (gizmo_ == Gizmo::Scale && !blockSel_) return a == 1; // entities: one handle, uniform scale
-    return a != 1 || blockSel_;                              // entities stand on the ground
+    return a != 1 || blockSel_ || gizmoFull_;                // entities stand on the ground, unless lifted with the full gizmo
+}
+
+// Gimbal rings, in the order the angles apply (yaw, then pitch about the turned x, then roll
+// about the turned and tilted z): dragging one changes exactly its own angle.
+glm::vec3 Editor::gizmoRingAxis(int ring) {
+    const json* it = item();
+    const float yaw = glm::radians(it ? it->value("yaw", 0.0f) : 0.0f), pitch = glm::radians(it ? it->value("pitch", 0.0f) : 0.0f);
+    if (ring == 1) return {0.0f, 1.0f, 0.0f};
+    if (ring == 0) return {std::cos(yaw), 0.0f, -std::sin(yaw)};
+    return {std::cos(pitch) * std::sin(yaw), -std::sin(pitch), std::cos(pitch) * std::cos(yaw)};
+}
+
+// An entity's height above the ground: the level's "lift", and its transform now.
+void Editor::setLift(float lift) {
+    json* it = blockSel_ ? nullptr : item();
+    if (!it) return;
+    lift = round2(lift);
+    const float was = it->value("lift", 0.0f);
+    if (std::abs(lift - was) < 1e-4f) return;
+    if (!dragRecorded_) edit(false), dragRecorded_ = true;
+    if (std::abs(lift) < 1e-4f) it->erase("lift");
+    else (*it)["lift"] = lift;
+    if (Transform* t = ctx_.registry.get<Transform>(entityFor(selected_))) t->position.y += lift - was; // on screen now
+    changed();
 }
 
 // An entity's uniform scale from the drag (1 m out doubles it); one undo step per drag.
@@ -88,6 +113,7 @@ int Editor::gizmoPick(const glm::vec3& origin, const glm::vec3& dir) {
     h.mode = static_cast<gizmo3d::Mode>(gizmo_);
     for (int a = 0; a < 3; ++a) h.axes[a] = gizmoAxis(a);
     for (int a = 0; a < 3; ++a) h.axisOn[a] = gizmoAxisOn(a);
+    for (int i = 0; i < 3; ++i) h.ringAxes[i] = gizmoRingAxis(i), h.ringOn[i] = gizmoRingOn(i);
     return gizmo3d::pick(h, origin, dir, kPickRadius * h.length);
 }
 
@@ -97,19 +123,23 @@ void Editor::gizmoBegin(const glm::vec3& origin, const glm::vec3& dir, int handl
     gizmoLen_ = gizmoLength(ctx_.player->camera());
     gizmoDrag_ = handle;
     gizmoAnchor_ = gizmoAnchor();
-    gizmoDir_ = handle < 3 ? gizmoAxis(handle) : glm::vec3(0.0f);
+    const int ring = gizmo3d::ringIndex(handle);
+    gizmoDir_ = handle < 3 ? gizmoAxis(handle) : ring >= 0 ? gizmoRingAxis(ring) : gizmoAxis(handle - kPlane); // a plane: its normal; a ring: its axis
     gizmoStartYaw_ = it->value("yaw", 0.0f);
+    gizmoStartPitch_ = it->value("pitch", 0.0f);
+    gizmoStartRoll_ = it->value("roll", 0.0f);
     scaleStart_ = it->value("scale", 1.0f);
     if (blockSel_) {
         gizmoStartPos_ = vec3Of((*it)["pos"]);
         gizmoStartSize_ = vec3Of((*it)["size"]);
     } else {
         const glm::vec2 xz = entryPos(*it);
-        gizmoStartPos_ = {xz.x, 0.0f, xz.y};
+        gizmoStartPos_ = {xz.x, it->value("lift", 0.0f), xz.y};
     }
-    const std::optional<float> at = handle == kRing ? gizmo3d::ringAngle(gizmoAnchor_, origin, dir)
-                                                    : gizmo3d::axisParam(gizmoAnchor_, gizmoDir_, origin, dir);
+    const std::optional<float> at = ring >= 0 ? gizmo3d::ringAngleAbout(gizmoAnchor_, gizmoDir_, origin, dir)
+                                              : gizmo3d::axisParam(gizmoAnchor_, gizmoDir_, origin, dir);
     gizmoStartParam_ = gizmoLastParam_ = at.value_or(0.0f);
+    if (handle >= kPlane) gizmoStartHit_ = gizmoLastHit_ = gizmo3d::planeHit(gizmoAnchor_, gizmoDir_, origin, dir).value_or(gizmoAnchor_);
     dragRecorded_ = false;
 }
 
@@ -123,15 +153,39 @@ void Editor::gizmoUpdate(const glm::vec3& origin, const glm::vec3& dir) {
         if (!dragRecorded_) edit(false), dragRecorded_ = true;
     };
     const bool fine = ImGui::GetIO().KeyShift;
-    if (gizmoDrag_ == kRing) { // yaw: the angle swept around the anchor on its floor plane
-        if (const std::optional<float> a = gizmo3d::ringAngle(gizmoAnchor_, origin, dir)) gizmoLastParam_ = *a;
-        float swept = gizmoLastParam_ - gizmoStartParam_;
-        swept = std::remainder(swept, glm::two_pi<float>());
-        float yaw = snapTo(gizmoStartYaw_ - glm::degrees(swept), fine ? 1.0f : 15.0f); // + yaw turns towards -X
-        yaw = std::fmod(yaw + 540.0f, 360.0f) - 180.0f;
-        if (std::abs(it->value("yaw", 0.0f) - yaw) < 1e-3f) return;
+    if (const int ring = gizmo3d::ringIndex(gizmoDrag_); ring >= 0) { // the angle swept about the ring's axis (right-handed, as glm::rotate)
+        if (const std::optional<float> a = gizmo3d::ringAngleAbout(gizmoAnchor_, gizmoDir_, origin, dir)) gizmoLastParam_ = *a;
+        const float swept = std::remainder(gizmoLastParam_ - gizmoStartParam_, glm::two_pi<float>());
+        const char* key = ring == 1 ? "yaw" : ring == 0 ? "pitch" : "roll";
+        const float start = ring == 1 ? gizmoStartYaw_ : ring == 0 ? gizmoStartPitch_ : gizmoStartRoll_;
+        float angle = snapTo(start + glm::degrees(swept), fine ? 1.0f : 15.0f);
+        angle = std::fmod(angle + 540.0f, 360.0f) - 180.0f;
+        if (std::abs(it->value(key, 0.0f) - angle) < 1e-3f) return;
         record();
-        (*it)["yaw"] = yaw;
+        if (ring != 1 && std::abs(angle) < 1e-3f) it->erase(key); // level files keep only real tilts
+        else (*it)[key] = angle;
+        if (Transform* t = blockSel_ ? nullptr : ctx_.registry.get<Transform>(entityFor(selected_))) // on screen now
+            (ring == 1 ? t->yawDeg : ring == 0 ? t->pitchDeg : t->rollDeg) = angle;
+        changed();
+        return;
+    }
+    if (gizmoDrag_ >= kPlane) { // across a plane: the ray's hit on it, moved from the grab (the other axis stays)
+        if (const std::optional<glm::vec3> p = gizmo3d::planeHit(gizmoAnchor_, gizmoDir_, origin, dir)) gizmoLastHit_ = *p;
+        glm::vec3 delta = gizmoLastHit_ - gizmoStartHit_;
+        if (glm::length(delta) > 200.0f) delta *= 200.0f / glm::length(delta); // a grazing ray: not off to the horizon
+        const glm::vec3 to = gizmoStartPos_ + delta;
+        const float step = fine ? snap_ * 0.25f : snap_;
+        const int n = gizmoDrag_ - kPlane;
+        glm::vec3 pos(snapTo(to.x, step), snapTo(to.y, step), snapTo(to.z, step));
+        pos[n] = gizmoStartPos_[n]; // exactly where it was across the plane (no snapping drift)
+        if (!blockSel_) {
+            moveTo({pos.x, pos.z});
+            setLift(pos.y);
+            return;
+        }
+        if (glm::all(glm::lessThan(glm::abs(pos - vec3Of((*it)["pos"])), glm::vec3(1e-4f)))) return;
+        record();
+        (*it)["pos"] = {round2(pos.x), round2(pos.y), round2(pos.z)};
         changed();
         return;
     }
@@ -153,8 +207,9 @@ void Editor::gizmoUpdate(const glm::vec3& origin, const glm::vec3& dir) {
         return;
     }
     const glm::vec3 to = gizmoStartPos_ + gizmoDir_ * m;
-    if (!blockSel_) { // entities: the floor plane (their height follows the ground)
-        moveTo({snapTo(to.x, step), snapTo(to.z, step)});
+    if (!blockSel_) { // entities: the floor plane (their height follows the ground), or up / down (the full gizmo's lift)
+        if (gizmoDrag_ == 1) setLift(snapTo(to.y, step));
+        else moveTo({snapTo(to.x, step), snapTo(to.z, step)});
         return;
     }
     const glm::vec3 pos(snapTo(to.x, step), snapTo(to.y, step), snapTo(to.z, step));
@@ -178,8 +233,13 @@ void Editor::drawGizmo(dangine::Renderer& r) {
     const glm::vec4 hot(1.0f, 0.96f, 0.55f, 1.0f);
     const glm::vec4 axisColor[3] = {{0.92f, 0.30f, 0.25f, 1.0f}, {0.42f, 0.86f, 0.35f, 1.0f}, {0.32f, 0.52f, 1.0f, 1.0f}};
     if (gizmo_ == Gizmo::Rotate) {
-        r.drawOverlayMesh(gizmoMeshes_[2], gizmo3d::axisTransform(o, {0.0f, 1.0f, 0.0f}, len),
-                          lit == kRing ? hot : glm::vec4(1.0f, 0.8f, 0.3f, 1.0f));
+        const glm::vec4 ringColor[3] = {axisColor[0], glm::vec4(1.0f, 0.8f, 0.3f, 1.0f), axisColor[2]}; // pitch red, yaw amber, roll blue
+        for (int i = 0; i < 3; ++i) {
+            if (!gizmoRingOn(i)) continue;
+            const glm::vec3 axis = gizmo3d::ringIndex(gizmoDrag_) == i ? gizmoDir_ : gizmoRingAxis(i);
+            r.drawOverlayMesh(gizmoMeshes_[2], gizmo3d::axisTransform(o, axis, len), // the radius they are picked at
+                              lit == gizmo3d::ringHandle(i) ? hot : ringColor[i]);
+        }
         const float yaw = glm::radians(item()->value("yaw", 0.0f)); // where it faces now: local +x
         r.drawOverlayMesh(gizmoMeshes_[0], gizmo3d::axisTransform(o, {std::cos(yaw), 0.0f, -std::sin(yaw)}, len * 0.85f),
                           glm::vec4(1.0f, 0.8f, 0.3f, 0.6f));
@@ -189,6 +249,19 @@ void Editor::drawGizmo(dangine::Renderer& r) {
             if (!gizmoAxisOn(a)) continue;
             const glm::vec3 axis = gizmoDrag_ == a ? gizmoDir_ : gizmoAxis(a);
             r.drawOverlayMesh(handle, gizmo3d::axisTransform(o, axis, len), lit == a ? hot : axisColor[a]);
+        }
+        if (gizmo_ == Gizmo::Move) { // the squares between two arrows: drag across that plane
+            gizmo3d::Handles h;
+            h.origin = o;
+            h.length = len;
+            for (int a = 0; a < 3; ++a) h.axes[a] = gizmoAxis(a);
+            for (int n = 0; n < 3; ++n) {
+                int a = 0, b = 0;
+                gizmo3d::planeAxes(n, a, b);
+                if (!gizmoAxisOn(a) || !gizmoAxisOn(b)) continue;
+                const glm::vec4 c = lit == kPlane + n ? glm::vec4(hot.r, hot.g, hot.b, 0.85f) : glm::vec4(glm::vec3(axisColor[n]), 0.55f);
+                r.drawOverlayMesh(gizmoMeshes_[3], gizmo3d::planeTransform(h, n), c);
+            }
         }
     }
     r.drawOverlayMesh(gizmoMeshes_[3], glm::scale(glm::translate(glm::mat4(1.0f), o), glm::vec3(0.1f * len)), glm::vec4(1.0f));

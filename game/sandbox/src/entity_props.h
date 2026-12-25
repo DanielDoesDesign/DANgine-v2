@@ -45,3 +45,6 @@ struct EditContext {
 // Draws the entry's params (known ones with their widgets, unknown keys as raw JSON), an
 // "Add parameter" combo and remove buttons. Returns true when the entry changed this frame.
 bool editEntityProperties(nlohmann::ordered_json& entry, const EditContext& ctx);
+// A chest's loot table ("loot": rows of item, count, chance; loot.h): one row per item with a
+// remove button, "Add item", and "Use the default" to drop the chest's own table. True when it changed.
+bool editLootTable(nlohmann::ordered_json& entry, const EditContext& ctx);

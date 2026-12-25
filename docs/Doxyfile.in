@@ -9,6 +9,7 @@ INPUT                  = @DOXY_SRC@/docs/groups.dox \
                          @DOXY_SRC@/docs/DEVTOOLS.md \
                          @DOXY_SRC@/docs/COMMANDS.md \
                          @DOXY_SRC@/docs/milestones \
+                         @DOXY_SRC@/docs/design \
                          @DOXY_SRC@/engine/include/dangine \
                          @DOXY_SRC@/engine/src \
                          @DOXY_SRC@/game/sandbox/src

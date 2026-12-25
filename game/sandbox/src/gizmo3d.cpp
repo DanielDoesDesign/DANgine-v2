@@ -171,16 +171,45 @@ RaySegment raySegment(const glm::vec3& o, const glm::vec3& d, const glm::vec3& a
 
 } // namespace
 
+void planeAxes(int n, int& a, int& b) {
+    a = (n + 2) % 3;
+    b = (n + 1) % 3;
+}
+
+glm::mat4 planeTransform(const Handles& h, int n) {
+    int a = 0, b = 0;
+    planeAxes(n, a, b);
+    const float side = (kPlaneFar - kPlaneNear) * h.length, mid = (kPlaneNear + kPlaneFar) * 0.5f * h.length;
+    glm::mat4 m(1.0f);
+    m[0] = glm::vec4(glm::normalize(h.axes[a]) * side, 0.0f);
+    m[1] = glm::vec4(glm::normalize(h.axes[n]) * (0.015f * h.length), 0.0f);
+    m[2] = glm::vec4(glm::normalize(h.axes[b]) * side, 0.0f);
+    m[3] = glm::vec4(h.origin + (glm::normalize(h.axes[a]) + glm::normalize(h.axes[b])) * mid, 1.0f);
+    return m;
+}
+
+std::optional<glm::vec3> planeHit(const glm::vec3& origin, const glm::vec3& normal, const glm::vec3& rayOrigin,
+                                  const glm::vec3& rayDir) {
+    const float denom = glm::dot(normal, rayDir);
+    if (std::abs(denom) < 1e-4f * glm::length(normal) * glm::length(rayDir)) return std::nullopt;
+    const float s = glm::dot(origin - rayOrigin, normal) / denom;
+    if (s < 0.0f) return std::nullopt;
+    return rayOrigin + rayDir * s;
+}
+
 int pick(const Handles& h, const glm::vec3& rayOrigin, const glm::vec3& rayDir, float radius) {
     const glm::vec3 d = glm::normalize(rayDir);
     int best = kNone;
     float bestS = INFINITY;
     if (h.mode == Mode::Rotate) {
-        if (std::abs(d.y) < 1e-6f) return kNone;
-        const float s = (h.origin.y - rayOrigin.y) / d.y;
-        if (s < 0.0f) return kNone;
-        const glm::vec3 hit = rayOrigin + d * s;
-        return std::abs(glm::distance(hit, h.origin) - h.length) < radius ? kRing : kNone;
+        for (int i = 0; i < 3; ++i) {
+            if (!h.ringOn[i]) continue;
+            const std::optional<glm::vec3> hit = planeHit(h.origin, glm::normalize(h.ringAxes[i]), rayOrigin, d);
+            if (!hit || std::abs(glm::distance(*hit, h.origin) - h.length) >= radius) continue;
+            const float s = glm::dot(*hit - rayOrigin, d);
+            if (s < bestS) best = ringHandle(i), bestS = s;
+        }
+        return best;
     }
     for (int i = 0; i < 3; ++i) {
         if (!h.axisOn[i]) continue;
@@ -188,6 +217,24 @@ int pick(const Handles& h, const glm::vec3& rayOrigin, const glm::vec3& rayDir, 
         if (r.distance < radius && r.s < bestS) {
             best = i;
             bestS = r.s;
+        }
+    }
+    if (h.mode != Mode::Move) return best;
+    const float slack = radius * 0.5f;
+    for (int n = 0; n < 3; ++n) {
+        int a = 0, b = 0;
+        planeAxes(n, a, b);
+        if (!h.axisOn[a] || !h.axisOn[b]) continue;
+        const glm::vec3 normal = glm::normalize(h.axes[n]);
+        const std::optional<glm::vec3> hit = planeHit(h.origin, normal, rayOrigin, d);
+        if (!hit) continue;
+        const glm::vec3 p = *hit - h.origin;
+        const float u = glm::dot(p, glm::normalize(h.axes[a])), v = glm::dot(p, glm::normalize(h.axes[b]));
+        const float lo = kPlaneNear * h.length - slack, hi = kPlaneFar * h.length + slack;
+        const float s = glm::dot(*hit - rayOrigin, d);
+        if (u >= lo && u <= hi && v >= lo && v <= hi && s < bestS) {
+            best = kPlane + n;
+            bestS = s;
         }
     }
     return best;
@@ -201,6 +248,17 @@ std::optional<float> axisParam(const glm::vec3& origin, const glm::vec3& axis, c
     const float denom = a * c - b * b;
     if (denom <= 1e-6f * a * c) return std::nullopt; // (nearly) parallel
     return (b * dd - c * du) / denom;
+}
+
+std::optional<float> ringAngleAbout(const glm::vec3& origin, const glm::vec3& axis, const glm::vec3& rayOrigin,
+                                    const glm::vec3& rayDir) {
+    const std::optional<glm::vec3> hit = planeHit(origin, axis, rayOrigin, rayDir);
+    if (!hit) return std::nullopt;
+    const glm::vec3 n = glm::normalize(axis);
+    const glm::vec3 u = glm::normalize(glm::cross(std::abs(n.y) < 0.9f ? glm::vec3(0, 1, 0) : glm::vec3(1, 0, 0), n));
+    const glm::vec3 v = glm::cross(n, u); // (u, v, n) right-handed: u towards v is counter-clockwise about n
+    const glm::vec3 p = *hit - origin;
+    return std::atan2(glm::dot(p, v), glm::dot(p, u));
 }
 
 std::optional<float> ringAngle(const glm::vec3& origin, const glm::vec3& rayOrigin, const glm::vec3& rayDir) {

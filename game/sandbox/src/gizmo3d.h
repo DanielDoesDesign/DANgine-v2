@@ -36,6 +36,15 @@ float screenConstantLength(const glm::vec3& eye, const glm::vec3& anchor, float 
 // Handle ids for pick().
 inline constexpr int kNone = -1;
 inline constexpr int kRing = 3; // 0, 1, 2 = axes[0..2]
+// Move mode's plane handles: kPlane + n is the square between the two axes other than n (its
+// normal is axes[n]): kPlane + 1 moves across the floor (X and Z) at the same height.
+inline constexpr int kPlane = 4;
+inline constexpr float kPlaneNear = 0.2f, kPlaneFar = 0.42f; // the square, as parts of the length along each axis
+// Rotate mode's rings: ringHandle(i) turns about ringAxes[i]. Ring 1 (yaw) is kRing; 0 (pitch)
+// and 2 (roll) are the full gizmo's. Handle ids: 0-2 axes, 3 yaw ring, 4-6 planes, 7 pitch, 8 roll.
+inline constexpr int kRingPitch = 7, kRingRoll = 8;
+constexpr int ringHandle(int i) { return i == 1 ? kRing : i == 0 ? kRingPitch : kRingRoll; }
+constexpr int ringIndex(int handle) { return handle == kRing ? 1 : handle == kRingPitch ? 0 : handle == kRingRoll ? 2 : -1; }
 
 struct Handles {
     glm::vec3 origin{0.0f};
@@ -43,12 +52,23 @@ struct Handles {
     bool axisOn[3] = {true, true, true};
     float length = 1.0f; // world length of an axis handle, and the ring's radius
     Mode mode = Mode::Move;
+    glm::vec3 ringAxes[3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}; // what each ring turns about (unit)
+    bool ringOn[3] = {false, true, false};                     // the yaw ring only, unless the full gizmo
 };
+
+// The two axes spanning plane handle kPlane + n: (axes[(n + 2) % 3], axes[(n + 1) % 3]), in the
+// order that makes (a, axes[n], b) right-handed (planeTransform keeps its winding).
+void planeAxes(int n, int& a, int& b);
+// The model matrix for plane handle kPlane + n drawn with cubeMesh: a thin square between its
+// two axes, kPlaneNear..kPlaneFar of `h.length` out along each.
+glm::mat4 planeTransform(const Handles& h, int n);
 
 // The handle under a ray (rayDir need not be unit), or kNone. Move/Scale pick the enabled axes:
 // the ray passes within `radius` (world units, e.g. 0.08 * length) of the segment
-// origin..origin + axis * length. Rotate picks the ring: the ray hits the plane y = origin.y
-// within `radius` of the circle of radius `length`. Overlaps: the hit nearest along the ray wins.
+// origin..origin + axis * length. Rotate picks the enabled rings: the ray hits a ring's plane
+// (through the origin, normal its axis) within `radius` of the circle of radius `length`. Overlaps: the hit nearest along the ray wins.
+// Move also picks a plane handle when both its axes are enabled: the ray crosses the square
+// (a little slack round it).
 int pick(const Handles& h, const glm::vec3& rayOrigin, const glm::vec3& rayDir, float radius);
 
 // The parameter t (world units when `axis` is unit) along the line origin + t * axis of its
@@ -56,6 +76,18 @@ int pick(const Handles& h, const glm::vec3& rayOrigin, const glm::vec3& rayDir, 
 // ray is (nearly) parallel to the axis: keep the last value.
 std::optional<float> axisParam(const glm::vec3& origin, const glm::vec3& axis, const glm::vec3& rayOrigin,
                                const glm::vec3& rayDir);
+
+// Where the ray meets the plane through `origin` with normal `normal`; nullopt when it is (nearly)
+// parallel or the plane is behind. Drag delta = planeHit(now) - planeHit(at grab), already in the plane.
+std::optional<glm::vec3> planeHit(const glm::vec3& origin, const glm::vec3& normal, const glm::vec3& rayOrigin,
+                                  const glm::vec3& rayDir);
+
+// The angle (radians, -pi..pi) around `axis` (unit) at `origin` where the ray hits the plane
+// through `origin` normal to it, measured the right-handed way about the axis (counter-clockwise
+// seen from its tip), so a drag that adds the swept angle turns a glm::rotate about the axis the
+// same way. nullopt when the ray is parallel to the plane or the hit is behind.
+std::optional<float> ringAngleAbout(const glm::vec3& origin, const glm::vec3& axis, const glm::vec3& rayOrigin,
+                                    const glm::vec3& rayDir);
 
 // The angle atan2(z, x) (radians, -pi..pi) around `origin` where the ray hits the plane
 // y = origin.y. nullopt when the ray is parallel to the plane or the hit is behind it.

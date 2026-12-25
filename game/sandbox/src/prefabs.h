@@ -10,6 +10,10 @@
 // Creates `kind` at `position` (feet) facing `yawDeg`. kNoEntity for an unknown kind.
 dangine::Entity spawnPrefab(GameContext& ctx, std::string_view kind, const glm::vec3& position, float yawDeg = 0.0f);
 const std::vector<std::string_view>& prefabNames();
+// What a prefab is, for grouping (the editor's outliner): enemies.csv / npcs.csv rows, pickups
+// (weapons, gems, potions, arrows), and the rest of the level (props, buildings, lights, portals).
+enum class PrefabGroup { Items, Enemies, Npcs, Level };
+PrefabGroup prefabGroup(std::string_view kind);
 // The prefabs drawn with a Blockbench prop model (tools/blockbench/scripts/assets.js), and its path.
 const std::vector<std::string_view>& blockbenchPrefabs();
 std::string blockbenchModelPath(std::string_view prefab);

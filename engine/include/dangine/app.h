@@ -11,6 +11,10 @@ struct AppConfig {
     int windowWidth = 1280;
     int windowHeight = 800;
     bool maximized = false; // open the window maximized (a tool, not a game)
+    // Dear ImGui keeps its window layout (docking, sizes) in this file next to the executable, loaded at
+    // start and saved as it changes. Empty: nothing kept. Hidden runs (--hidden: tests, agents) never
+    // read or write it, so they cannot disturb the layout a person arranged.
+    std::string imguiLayoutFile;
 };
 
 // A rectangle of the window in pixels, origin top-left.
@@ -58,6 +62,15 @@ public:
     // True when the game shows the frame itself (an ImGui window with Renderer::frameTexture):
     // the engine then skips its blit. sceneArea still shapes the frame and maps the cursor.
     virtual bool showsFrame() const { return false; }
+    // The developer overlay (dev_overlay): false hides it now. devOverlayKey: whether F1 toggles it
+    // (false: the game offers it in a tool of its own, and F1 is the game's).
+    virtual bool devOverlayAllowed() const { return true; }
+    // The game's own lines in the developer overlay window (ImGui calls), below the engine's.
+    virtual void onDebugOverlay() {}
+    // > 0: nothing is moving (an editor waiting on its user), so the engine may sleep up to this
+    // long before the next frame; any input event wakes it at once. 0: run flat out (the default).
+    virtual float idleWaitSeconds() const { return 0.0f; }
+    virtual bool devOverlayKey() const { return true; }
 };
 
 // Runs the engine until quit. Command line:

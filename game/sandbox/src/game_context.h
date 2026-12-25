@@ -7,6 +7,7 @@
 #include <dangine/bbmodel.h>
 #include <dangine/dangine.h>
 
+#include <chrono>
 #include <map>
 #include <memory>
 #include <optional>
@@ -34,7 +35,7 @@ struct RigAsset {
 
 struct SandboxAssets {
     dangine::TextureHandle torch = 0, stairsUp = 0, grass = 0;
-    ModelAsset chest, slime, crypt, house, well, stall;
+    ModelAsset chest, chestOpen, slime, crypt, house, well, stall;
     bool load(dangine::Renderer& r);
     // Textures by path, loaded once (levels reload; textures stay).
     dangine::TextureHandle texture(dangine::Renderer& r, const std::string& path);
@@ -46,6 +47,47 @@ struct SandboxAssets {
     // empty entry remembers a path that failed. Shared pointers: copies of the assets share them.
     std::map<std::string, std::shared_ptr<RigAsset>> rigs;
     std::map<std::string, std::shared_ptr<dangine::ClipLibrary>> animLibraries;
+    // Time spent reading models and textures from disk (and uploading them), all loads so far.
+    double diskMs = 0.0;
+    int diskLoads = 0;
+};
+
+// Phase names loadLevel marks (watches ld_ms_<phase>); a phase a level does not reach stays 0.
+inline constexpr const char* kLoadPhases[] = {"read", "parse", "clear", "generate", "geometry", "terrain", "entities", "scatter",
+                                              "walkgrid", "lighting", "meshes", "upload", "edges", "blocks", "player"};
+
+// How the last level load spent its time (the debug overlay, watches ld_*): named phases in the
+// order first reached; marking a phase again adds to it. Counts are taken when the load ends.
+struct LoadStats {
+    std::string level;
+    std::vector<std::pair<std::string, double>> phases; // name, ms
+    double totalMs = 0.0, assetMs = 0.0;                 // assetMs: disk loads inside the phases
+    int assetLoads = 0, entities = 0, colliders = 0, statics = 0;
+    std::chrono::steady_clock::time_point start, last;
+    void begin(const std::string& name) {
+        *this = {};
+        level = name;
+        start = last = std::chrono::steady_clock::now();
+    }
+    // Adds the time since the previous mark (or begin) to `phase`.
+    void mark(const std::string& phase) {
+        const auto now = std::chrono::steady_clock::now();
+        const double ms = std::chrono::duration<double, std::milli>(now - last).count();
+        last = now;
+        for (auto& [name, total] : phases) {
+            if (name == phase) {
+                total += ms;
+                return;
+            }
+        }
+        phases.emplace_back(phase, ms);
+    }
+    double ms(const std::string& phase) const {
+        for (const auto& [name, total] : phases) {
+            if (name == phase) return total;
+        }
+        return 0.0;
+    }
 };
 
 // What the renderer draws for the level itself (besides entities).
@@ -117,6 +159,7 @@ struct TerrainLook {
 
 struct GameContext {
     dangine::Registry registry;
+    LoadStats loadStats; // the last loadLevel
     dangine::GridMap* map = nullptr;
     dangine::CollisionWorld* collision = nullptr;
     dangine::GridLighting lighting;

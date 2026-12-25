@@ -21,12 +21,14 @@ constexpr const char* kBlockoutTexture = "assets/textures/blockout.png";
 struct Block {
     bool ramp = false;
     glm::vec3 pos{0.0f}, size{1.0f};
-    float yawDeg = 0.0f;
+    float yawDeg = 0.0f, pitchDeg = 0.0f, rollDeg = 0.0f; // yaw, then tilt about local x, then local z
     std::string tex;
 
     // Local corner (x in [-w/2, w/2], y in [0, h], z in [-d/2, d/2]) to world space.
     glm::vec3 world(const glm::vec3& local) const {
-        const glm::mat4 m = glm::rotate(glm::translate(glm::mat4(1.0f), pos), glm::radians(yawDeg), {0, 1, 0});
+        glm::mat4 m = glm::rotate(glm::translate(glm::mat4(1.0f), pos), glm::radians(yawDeg), {0, 1, 0});
+        if (pitchDeg != 0.0f) m = glm::rotate(m, glm::radians(pitchDeg), {1, 0, 0});
+        if (rollDeg != 0.0f) m = glm::rotate(m, glm::radians(rollDeg), {0, 0, 1});
         return glm::vec3(m * glm::vec4(local, 1.0f));
     }
     // World AABB of the local box [lo, hi] after the yaw (exact at multiples of 90 degrees).
@@ -51,6 +53,8 @@ bool parseBlock(const json& j, Block& out) try {
     if (shape != "box" && shape != "ramp") return false;
     out.ramp = shape == "ramp";
     out.yawDeg = j.value("yaw", 0.0f);
+    out.pitchDeg = j.value("pitch", 0.0f);
+    out.rollDeg = j.value("roll", 0.0f);
     out.tex = j.value("tex", std::string());
     return true;
 } catch (const json::exception&) { // a value of the wrong type
@@ -143,7 +147,7 @@ std::vector<glm::vec3> blockCorners(const Block& b) {
 // brush matching its mesh.
 bool axisAligned(const Block& b) {
     const float quarter = b.yawDeg / 90.0f;
-    return !b.ramp && std::abs(quarter - std::round(quarter)) < 1e-4f;
+    return !b.ramp && std::abs(quarter - std::round(quarter)) < 1e-4f && b.pitchDeg == 0.0f && b.rollDeg == 0.0f;
 }
 
 void addBlockColliders(CollisionWorld& world, const Block& b) {

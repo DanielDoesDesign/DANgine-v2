@@ -111,6 +111,14 @@ void InputImpl::setMouseCaptured(bool captured) {
         if (!captured && area) // let go at the middle of the game's area
             SDL_WarpMouseInWindow(window_, captureArea_.x + captureArea_.w * 0.5f, captureArea_.y + captureArea_.h * 0.5f);
         held_ = 0;
+        if (captured) { // a button held as capture starts (hold right click to look) is held, but not a fresh press
+            held_ = SDL_GetMouseState(nullptr, nullptr) & (SDL_BUTTON_LMASK | SDL_BUTTON_RMASK | SDL_BUTTON_MMASK);
+            for (const auto& [k, mask] : {std::pair{Key::MouseLeft, SDL_BUTTON_LMASK}, std::pair{Key::MouseRight, SDL_BUTTON_RMASK},
+                                          std::pair{Key::MouseMiddle, SDL_BUTTON_MMASK}}) {
+                const auto i = static_cast<std::size_t>(k);
+                current_[i] = previous_[i] = (held_ & mask) != 0 || injected_[i] > 0; // no pressed() edge: the capturing click is not an attack
+            }
+        }
     }
     captured_ = captured;
 }
@@ -158,8 +166,16 @@ InputImpl& inputImpl() {
 Input& input() { return inputImpl(); }
 
 void InputImpl::feedImGui() {
-    if (!uiPointer_ && uiButtons_ == 0 && uiSent_ == 0 && uiWheel_ == 0.0f) return;
+    if (!uiPointer_ && uiButtons_ == 0 && uiSent_ == 0 && uiWheel_ == 0.0f && !uiClick_) return;
     ImGuiIO& io = ImGui::GetIO();
+    if (uiClick_) { // move, press, release: the queue trickles them over the next frames
+        uiPointer_ = *uiClick_;
+        io.AddMousePosEvent(uiClick_->x, uiClick_->y);
+        const ImGuiMouseButton b = uiClickButton_ == 1 ? ImGuiMouseButton_Right : uiClickButton_ == 2 ? ImGuiMouseButton_Middle : ImGuiMouseButton_Left;
+        io.AddMouseButtonEvent(b, true);
+        io.AddMouseButtonEvent(b, false);
+        uiClick_.reset();
+    }
     if (uiPointer_) io.AddMousePosEvent(uiPointer_->x, uiPointer_->y);
     const unsigned want = uiButtons_;
     for (int b = 0; b < 3; ++b) {

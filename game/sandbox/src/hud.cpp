@@ -12,6 +12,11 @@ constexpr double kTypeRate = 60.0;  // characters per second
 constexpr double kLineLife = 7.0;   // seconds before a line fades out
 constexpr double kFadeTime = 1.5;
 constexpr float kLineHeight = 10.0f;
+constexpr double kLootLife = 4.5; // seconds a loot entry stays (then fades)
+constexpr double kLootFade = 0.8;
+constexpr double kLootSlide = 0.25; // sliding in from the right edge
+constexpr double kLootStagger = 0.18; // between entries from the same chest
+constexpr std::size_t kMaxLoot = 6;
 
 const glm::vec4 kLogColor{0.55f, 1.0f, 0.55f, 1.0f};   // phosphor green
 const glm::vec4 kStatusColor{1.0f, 0.75f, 0.3f, 1.0f}; // amber
@@ -26,6 +31,11 @@ void shadowText(dangine::Renderer& r, float x, float y, std::string_view text, g
 void Hud::message(std::string text) {
     lines_.push_back({std::move(text), -1.0});
     while (lines_.size() > kMaxLines) lines_.pop_front();
+}
+
+void Hud::lootPopup(std::string item, int count, std::string label) {
+    loot_.push_back({std::move(item), std::move(label), count, -1.0});
+    while (loot_.size() > kMaxLoot) loot_.pop_front();
 }
 
 void Hud::observe(const Player& p, double time) {
@@ -108,8 +118,28 @@ void Hud::draw(dangine::Renderer& r, const Player& p, double time, float hp, boo
                                                     : "IDLE";
     const std::string status = std::format("{}  {:4.1f} m/s", mode, speed);
     shadowText(r, w - dangine::textWidth(status) - 4, h - 12, status, kStatusColor);
+    if (showFps_) { // the frame rate, a plain number above the status line
+        const auto now = std::chrono::steady_clock::now();
+        if (now - fpsLast_ > std::chrono::seconds(1)) fpsSince_ = now, fpsFrames_ = 0, fps_ = -1; // the HUD was hidden: start over
+        fpsLast_ = now;
+        ++fpsFrames_;
+        if (const double span = std::chrono::duration<double>(now - fpsSince_).count(); span >= 0.5) {
+            fps_ = static_cast<int>(std::lround(fpsFrames_ / span));
+            fpsSince_ = now, fpsFrames_ = 0;
+        }
+        if (fps_ >= 0) {
+            const std::string fps = std::to_string(fps_);
+            shadowText(r, w - dangine::textWidth(fps) - 4, h - 22, fps, kDim);
+        }
+    }
     shadowText(r, 4, 3, title_, kDim);
 
+    if (charge_ >= 0.0f) { // a charging attack: a thin bar under the crosshair, white when full
+        const float bw = 30.0f, bx = std::floor((w - bw) / 2), by = cy + 7;
+        r.drawRect(bx - 1, by - 1, bw + 2, 4, {0.0f, 0.0f, 0.0f, 0.6f});
+        const glm::vec4 c = charge_ >= 1.0f ? glm::vec4(1.0f) : kStatusColor;
+        r.drawRect(bx, by, std::floor(bw * charge_), 2, c);
+    }
     if (!prompt_.empty()) {
         shadowText(r, std::floor((w - dangine::textWidth(prompt_)) / 2), cy + 12, prompt_, kStatusColor);
     }
@@ -152,15 +182,45 @@ void Hud::draw(dangine::Renderer& r, const Player& p, double time, float hp, boo
         r.drawRect(0, 0, w, h, {0.0f, 0.0f, 0.0f, a});
     }
 
-    // Message log, bottom left, newest at the bottom; lines type out then fade.
-    float y = h - 12 - kLineHeight * static_cast<float>(lines_.size() - 1);
-    for (const Line& l : lines_) {
-        const double age = l.time < 0.0 ? 0.0 : time - l.time;
-        const auto shown = std::min(l.text.size(), static_cast<std::size_t>(age * kTypeRate) + 1);
-        const float alpha = static_cast<float>(std::clamp((kLineLife - age) / kFadeTime, 0.0, 1.0));
-        if (alpha > 0.0f) {
-            shadowText(r, 4, y, std::string_view(l.text).substr(0, shown), {kLogColor.r, kLogColor.g, kLogColor.b, alpha});
+    // Loot popup, right side under the loadout: an icon in a framed slot with its label to the left.
+    double prev = -1e9;
+    for (Loot& l : loot_) {
+        if (l.time < 0.0) l.time = std::max(time, prev + kLootStagger); // one after another
+        prev = l.time;
+    }
+    while (!loot_.empty() && time - loot_.front().time > kLootLife) loot_.pop_front();
+    constexpr float kSlot = 26.0f;
+    float ly = std::floor(h * 0.18f);
+    for (const Loot& l : loot_) {
+        const double age = time - l.time;
+        if (age < 0.0) continue; // not yet: it slides in after the one above
+        const float a = static_cast<float>(std::clamp((kLootLife - age) / kLootFade, 0.0, 1.0));
+        const float slide = static_cast<float>(std::clamp(1.0 - age / kLootSlide, 0.0, 1.0));
+        const float x = std::floor(w - 6 - kSlot + slide * slide * (kSlot + 60.0f));
+        r.drawRect(x - 1, ly - 1, kSlot + 2, kSlot + 2, {kStatusColor.r, kStatusColor.g, kStatusColor.b, 0.8f * a});
+        r.drawRect(x, ly, kSlot, kSlot, {0.06f, 0.06f, 0.08f, 0.9f * a});
+        if (const dangine::TextureHandle icon = iconFor_ ? iconFor_(l.item) : 0)
+            r.drawImage(icon, x + 1, ly + 1, kSlot - 2, kSlot - 2, {0.0f, 1.0f, 1.0f, 0.0f}, {1.0f, 1.0f, 1.0f, a});
+        if (l.count > 1) {
+            const std::string n = std::format("{}", l.count);
+            shadowText(r, x + kSlot - dangine::textWidth(n) - 1, ly + kSlot - 9, n, {1.0f, 1.0f, 1.0f, a});
         }
+        shadowText(r, x - 6 - dangine::textWidth(l.label), ly + std::floor((kSlot - 7) / 2), l.label, {kStatusColor.r, kStatusColor.g, kStatusColor.b, a});
+        ly += kSlot + 6;
+    }
+
+    // Messages, centred above the crosshair (a centre print, as Quake): newest at the bottom, the
+    // faded ones closing up; each types out from its own left edge, then fades.
+    std::vector<const Line*> live;
+    for (const Line& l : lines_)
+        if (kLineLife - (l.time < 0.0 ? 0.0 : time - l.time) > 0.0) live.push_back(&l);
+    float y = std::floor(h * 0.40f) - kLineHeight * static_cast<float>(live.size());
+    for (const Line* l : live) {
+        const double age = l->time < 0.0 ? 0.0 : time - l->time;
+        const auto shown = std::min(l->text.size(), static_cast<std::size_t>(age * kTypeRate) + 1);
+        const float alpha = static_cast<float>(std::clamp((kLineLife - age) / kFadeTime, 0.0, 1.0));
+        const float x = std::floor((w - dangine::textWidth(l->text)) / 2);
+        shadowText(r, x, y, std::string_view(l->text).substr(0, shown), {kLogColor.r, kLogColor.g, kLogColor.b, alpha});
         y += kLineHeight;
     }
 }

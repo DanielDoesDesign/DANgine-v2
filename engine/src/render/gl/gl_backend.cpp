@@ -108,6 +108,7 @@ struct GLMesh {
     GLuint vao = 0, vbo = 0, ibo = 0;
     GLsizei indexCount = 0;
     GLenum mode = GL_TRIANGLES; // GL_LINES for MeshData::lines
+    std::uint64_t bytes = 0;    // vertex + index buffers (resourceStats)
 };
 
 void deleteMesh(GLMesh& m) {
@@ -303,7 +304,7 @@ public:
         put(u.horizon, sky.horizon, 1.0f);
         put(u.ground, sky.ground, 1.0f);
         put(u.sunDir, glm::normalize(sky.sunDirection), sky.sunSize);
-        put(u.sunColor, sky.sunColor, 1.0f);
+        put(u.sunColor, sky.sunColor, brightness_); // w: the brightness (gamma)
         put(u.clouds, {sky.cloudCover, sky.cloudHeight, sky.time}, static_cast<float>(sky.bands));
         put(u.cameraPos, camera_.position, 1.0f);
         put(u.cloudColor, sky.cloudColor, 1.0f);
@@ -334,11 +335,28 @@ public:
         setWorldAttribs(m.vao);
         m.indexCount = static_cast<GLsizei>(data.indices.size());
         m.mode = data.lines ? GL_LINES : GL_TRIANGLES;
+        m.bytes = data.vertices.size() * sizeof(Vertex) + data.indices.size() * sizeof(std::uint32_t);
+        resources_.meshBytes += m.bytes;
+        ++resources_.meshes;
         return meshes_.add(m);
     }
 
     void destroyMesh(MeshHandle handle) override {
-        if (auto m = meshes_.remove(handle)) deleteMesh(*m);
+        if (auto m = meshes_.remove(handle)) {
+            resources_.meshBytes -= m->bytes;
+            --resources_.meshes;
+            deleteMesh(*m);
+        }
+    }
+
+    // Counts a new texture of w x h texels (with a mip chain: 4/3 of the top level).
+    TextureHandle addTexture(GLuint tex, int w, int h, bool mips) {
+        const std::uint64_t bytes = static_cast<std::uint64_t>(w) * static_cast<std::uint64_t>(h) * 4u * (mips ? 4u : 3u) / 3u;
+        const TextureHandle handle = textures_.add(tex);
+        textureBytes_[handle] = bytes;
+        resources_.textureBytes += bytes;
+        ++resources_.textures;
+        return handle;
     }
 
     TextureHandle createTexture(int w, int h, const std::uint8_t* rgba) override {
@@ -358,7 +376,7 @@ public:
         glTextureParameterf(tex, GL_TEXTURE_LOD_BIAS, lodBias_);
         glTextureParameteri(tex, GL_TEXTURE_WRAP_S, GL_REPEAT);
         glTextureParameteri(tex, GL_TEXTURE_WRAP_T, GL_REPEAT);
-        return textures_.add(tex);
+        return addTexture(tex, w, h, true);
     }
 
     TextureHandle createDynamicTexture(int w, int h) override {
@@ -371,7 +389,7 @@ public:
         glTextureParameteri(tex, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         glTextureParameteri(tex, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTextureParameteri(tex, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        return textures_.add(tex);
+        return addTexture(tex, w, h, false);
     }
 
     void updateTexture(TextureHandle handle, int w, int h, const std::uint8_t* pixels, bool bgra) override {
@@ -383,7 +401,14 @@ public:
 
     void destroyTexture(TextureHandle handle) override {
         renderTextures_.erase(handle);
-        if (auto t = textures_.remove(handle)) glDeleteTextures(1, &*t);
+        if (auto t = textures_.remove(handle)) {
+            if (auto it = textureBytes_.find(handle); it != textureBytes_.end()) {
+                resources_.textureBytes -= it->second;
+                textureBytes_.erase(it);
+            }
+            --resources_.textures;
+            glDeleteTextures(1, &*t);
+        }
     }
 
     std::uintptr_t imguiTexture(TextureHandle handle) const override {
@@ -497,6 +522,10 @@ public:
         textures_.forEach([&](GLuint tex) { glTextureParameterf(tex, GL_TEXTURE_LOD_BIAS, lodBias_); });
     }
     void setLightLevels(int levels) override { lightLevels_ = levels; }
+    void setBrightness(float gamma) override { brightness_ = std::clamp(gamma, 0.2f, 4.0f); }
+    void setEffectsTime(float seconds) override {
+        if (seconds != effectsTime_) effectsTime_ = seconds, volumeDirty_ = true;
+    }
 
     void drawMesh(MeshHandle meshHandle, TextureHandle textureHandle, const glm::mat4& model,
                   const glm::vec4& tint) override {
@@ -556,6 +585,7 @@ public:
     std::vector<UITextItem> lastFrameText() const override { return lastText_; }
 
     RenderStats lastFrameStats() const override { return lastStats_; }
+    ResourceStats resourceStats() const override { return resources_; }
 
     void endFrame(ImDrawData* imgui, bool integerScale, const Viewport& area, bool blit) override {
         if (offscreen_.texture) endOffscreen(); // a forgotten endOffscreen
@@ -690,7 +720,7 @@ private:
         // Orthographic views get no fog: it measures distance from the eye (see Camera::ortho).
         const float fogStart = camera_.ortho ? 1e9f : fog_.start, fogEnd = camera_.ortho ? 2e9f : fog_.end;
         const WorldFragmentUniforms fs{{fog_.color.r, fog_.color.g, fog_.color.b, 1.0f},
-                                       {fogStart, fogEnd, static_cast<float>(lightLevels_), 0.0f}};
+                                       {fogStart, fogEnd, static_cast<float>(lightLevels_), brightness_}};
         if (std::memcmp(&vs, &lastVs_, sizeof(vs)) != 0) lastVs_ = vs, glNamedBufferSubData(worldVsUbo_, 0, sizeof(vs), &vs);
         if (std::memcmp(&fs, &lastFs_, sizeof(fs)) != 0) lastFs_ = fs, glNamedBufferSubData(worldFsUbo_, 0, sizeof(fs), &fs);
         glProgramUniformMatrix4fv(worldProgram_, 0, 1, GL_FALSE, &model[0][0]);
@@ -698,7 +728,7 @@ private:
         if (volumeDirty_) {
             volumeDirty_ = false;
             VolumeUniforms v{};
-            const float t = std::chrono::duration<float>(std::chrono::steady_clock::now() - started_).count();
+            const float t = effectsTime_ >= 0.0f ? effectsTime_ : std::chrono::duration<float>(std::chrono::steady_clock::now() - started_).count();
             v.cameraPos[0] = camera_.position.x, v.cameraPos[1] = camera_.position.y, v.cameraPos[2] = camera_.position.z;
             v.cameraPos[3] = t;
             v.volume[0] = camera_.ortho ? 0.0f : fog_.density, v.volume[1] = fog_.heightBase;
@@ -961,6 +991,7 @@ private:
     float anisotropy_ = 1.0f, maxAnisotropy_ = 1.0f, lodBias_ = 0.0f;
     bool mipmaps_ = true;
     std::chrono::steady_clock::time_point started_ = std::chrono::steady_clock::now();
+    float effectsTime_ = -1.0f; // setEffectsTime; < 0: the wall clock since started_
     GLuint fbo_ = 0, colorTex_ = 0, depthRb_ = 0;
     // Where 3D draws go: the frame (fbo_) or a render texture between begin/endOffscreen.
     GLuint drawFbo_ = 0;
@@ -979,9 +1010,12 @@ private:
     std::unordered_set<TextureHandle> renderTextures_;
     HandlePool<GLMesh> meshes_;
     HandlePool<GLuint> textures_;
+    std::unordered_map<TextureHandle, std::uint64_t> textureBytes_; // per live texture (resourceStats)
+    ResourceStats resources_;
     Camera camera_;
     FogSettings fog_;
     int lightLevels_ = 8;
+    float brightness_ = 1.0f; // setBrightness
     RenderStats stats_, lastStats_;
     int width_ = 0, height_ = 0;
 };

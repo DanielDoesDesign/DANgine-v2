@@ -15,6 +15,7 @@ add_library(dangine STATIC
     src/core/engine.cpp
     src/core/input.cpp
     src/render/camera.cpp
+    src/render/portal_math.cpp
     src/render/texture_loader.cpp
     src/world/grid_map.cpp
     src/world/grid_mesh.cpp
@@ -30,6 +31,7 @@ add_library(dangine STATIC
     src/anim/bbmodel.cpp
     src/world/dungeon_gen.cpp
     src/world/heightfield.cpp
+    src/world/areas.cpp
     src/render/gl/gl_backend.cpp
     src/ui/overlay.cpp
     src/ui/console_view.cpp
@@ -40,6 +42,7 @@ add_library(dangine STATIC
     src/devtools/watch.cpp
     src/devtools/script.cpp
     src/devtools/perf_watch.cpp
+    src/devtools/ui_items.cpp
     src/data/data_table.cpp
     src/ui/control_indicator.cpp
     src/ui/speech_bubble.cpp

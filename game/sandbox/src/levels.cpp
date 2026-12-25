@@ -4,6 +4,7 @@
 #include "blocks.h"
 #include "dungeons.h"
 #include "gallery.h"
+#include "loot.h"
 
 #include "player.h"
 #include "prefabs.h"
@@ -80,16 +81,28 @@ void scaleEntity(GameContext& ctx, Entity e, float s) {
     if (LightSource* l = ctx.registry.get<LightSource>(e)) l->height *= s;
 }
 
+// A placed entity's tilt (params "pitch" / "roll", degrees; the editor's full gizmo). Its "lift"
+// (metres above the ground) goes into the spawn position, so its colliders and lights rise too.
+void applyPose(GameContext& ctx, Entity e, const json& entry) {
+    if (!entry.is_object()) return;
+    if (Transform* t = ctx.registry.get<Transform>(e)) {
+        t->pitchDeg = entry.value("pitch", 0.0f);
+        t->rollDeg = entry.value("roll", 0.0f);
+    }
+}
+float entryLift(const json& entry) { return entry.is_object() ? entry.value("lift", 0.0f) : 0.0f; }
+
 void spawnMapEntities(GameContext& ctx, const json& doc) {
     const json entries = doc.is_object() ? doc.value("entities", json::array()) : json::array(); // their params
     for (std::size_t i = 0; i < ctx.map->entities.size(); ++i) {
         const MapEntity& me = ctx.map->entities[i];
         glm::vec3 p = me.position;
         if (ctx.terrain) p.y = ctx.terrain->heightAt(p.x, p.z);
+        if (i < entries.size()) p.y += entryLift(entries[i]);
         const Entity e = spawnPrefab(ctx, me.type, p, me.yawDeg);
         if (e == kNoEntity) log::warn("sandbox: unknown entity type '{}'", me.type);
         else scaleEntity(ctx, e, me.scale), ctx.registry.add<LevelRef>(e, {static_cast<int>(i)});
-        if (e != kNoEntity && i < entries.size()) applyRigParams(ctx, e, entries[i]);
+        if (e != kNoEntity && i < entries.size()) applyRigParams(ctx, e, entries[i]), setupChest(ctx, e, entries[i], static_cast<int>(i)), applyPose(ctx, e, entries[i]);
     }
 }
 
@@ -136,11 +149,15 @@ bool loadDungeon(GameContext& ctx, const std::string& text) {
         return false;
     }
     addGridMapColliders(*ctx.collision, *ctx.map);
+    ctx.loadStats.mark("geometry");
     const json doc = json::parse(text, nullptr, false);
+    ctx.loadStats.mark("parse");
     ctx.spawns["start"] = {ctx.map->spawn, doc.is_object() ? doc.value("startYaw", 0.0f) : 0.0f};
     spawnMapEntities(ctx, doc);
     levelMonsters(ctx);
+    ctx.loadStats.mark("entities");
     lightingSystem(ctx);
+    ctx.loadStats.mark("lighting");
     Renderer& r = *ctx.renderer;
     // "textureSquares": the floor and walls change texture in squares of `size` tiles (a wall
     // takes the texture of the square it faces into).
@@ -166,18 +183,22 @@ bool loadDungeon(GameContext& ctx, const std::string& text) {
             const glm::ivec2 corner(zc * tex.size, zr * tex.size);
             const GridTileRect rect{corner.x, corner.y, corner.x + tex.size, corner.y + tex.size};
             const GridMapMeshes meshes = buildGridMapMeshes(*ctx.map, ctx.lighting, rect);
+            ctx.loadStats.mark("meshes");
             const std::pair<const MeshData*, const std::string*> parts[] = {
                 {&meshes.floor, &tex.floor(corner)}, {&meshes.ceiling, &tex.ceiling(corner)}, {&meshes.walls, &tex.wall(corner)}};
             for (const auto& [mesh, texture] : parts) {
                 if (mesh->indices.empty()) continue;
                 ctx.view.statics.push_back({r.createMesh(*mesh), ctx.assets.texture(r, *texture)});
+                ctx.loadStats.mark("upload");
                 const auto base = static_cast<std::uint32_t>(shape.vertices.size()); // all of it, for the edges
                 shape.vertices.insert(shape.vertices.end(), mesh->vertices.begin(), mesh->vertices.end());
                 for (const std::uint32_t i : mesh->indices) shape.indices.push_back(base + i);
             }
         }
     }
+    ctx.loadStats.mark("meshes");
     if (!ctx.view.statics.empty()) ctx.view.statics.front().edges = r.createMesh(featureEdges(shape));
+    ctx.loadStats.mark("edges");
     ctx.view.fog = ctx.map->fog;
     ctx.view.clearColor = ctx.map->fog.color;
     ctx.view.viewDistance = 80.0f;
@@ -231,6 +252,7 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
     const Heightfield& ground = *ctx.terrain;
     const float snowLine = t.value("snowLine", 1e9f);
     ctx.collision->setTerrain(&ground);
+    ctx.loadStats.mark("terrain");
 
     // Walk grid for path-finding: open everywhere except the border (solids marked after spawning).
     GridMap& map = *ctx.map;
@@ -257,12 +279,13 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
     int index = 0;
     for (const json& e : j.value("entities", json::array())) {
         const glm::vec2 p(e["pos"][0].get<float>(), e["pos"][1].get<float>());
-        const Entity spawned = spawnPrefab(ctx, e["type"].get<std::string>(), {p.x, ground.heightAt(p.x, p.y), p.y},
+        const Entity spawned = spawnPrefab(ctx, e["type"].get<std::string>(), {p.x, ground.heightAt(p.x, p.y) + entryLift(e), p.y},
                                            e.value("yaw", 0.0f));
         if (spawned == kNoEntity) log::warn("sandbox: unknown entity type '{}'", e["type"].get<std::string>());
-        else applyEntityParams(ctx, spawned, e), applyRigParams(ctx, spawned, e), scaleEntity(ctx, spawned, e.value("scale", 1.0f)), ctx.registry.add<LevelRef>(spawned, {index});
+        else applyEntityParams(ctx, spawned, e), applyRigParams(ctx, spawned, e), setupChest(ctx, spawned, e, index), applyPose(ctx, spawned, e), scaleEntity(ctx, spawned, e.value("scale", 1.0f)), ctx.registry.add<LevelRef>(spawned, {index});
         ++index;
     }
+    ctx.loadStats.mark("entities");
     std::vector<glm::vec2> taken;
     for (const json& f : j.value("flatten", json::array())) taken.emplace_back(f["pos"][0].get<float>(), f["pos"][1].get<float>());
     const std::size_t plots = taken.size(); // the first `plots` entries are building plots (keep clear)
@@ -316,6 +339,7 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
         if (placed < count) log::warn("sandbox: scatter {}: placed {}/{}", type, placed, count);
     }
     levelMonsters(ctx); // their level is the danger where they stand
+    ctx.loadStats.mark("scatter");
 
     // Large solids (buildings) block the walk grid.
     ctx.registry.each<Solid>([&](Entity, Solid& s) {
@@ -352,7 +376,9 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
     const json& sun = j.value("sun", json::object());
     ctx.lighting.sunDirection = vec3Of(sun.value("direction", json()), glm::vec3(0.4f, 0.7f, -0.5f));
     ctx.lighting.sunColor = vec3Of(sun.value("color", json()), glm::vec3(0.7f));
+    ctx.loadStats.mark("walkgrid");
     lightingSystem(ctx);
+    ctx.loadStats.mark("lighting");
 
     TerrainLook& look = ctx.terrainLook;
     look.paths = paths;
@@ -363,8 +389,13 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
     Renderer& r = *ctx.renderer;
     // The terrain is the first static (blocks follow it); sculptTerrain swaps its mesh.
     const MeshData terrainMesh = buildTerrainMesh(ctx);
+    ctx.loadStats.mark("meshes");
     ctx.view.statics = {{r.createMesh(terrainMesh), ctx.assets.texture(r, t.value("texture", "assets/textures/grass.png"))}};
-    ctx.view.statics.front().edges = r.createMesh(featureEdges(terrainMesh));
+    ctx.loadStats.mark("upload");
+    const MeshData edges = featureEdges(terrainMesh);
+    ctx.loadStats.mark("edges");
+    ctx.view.statics.front().edges = r.createMesh(edges);
+    ctx.loadStats.mark("upload");
 
     SkySettings sky;
     const json& sj = j.value("sky", json::object());
@@ -395,6 +426,9 @@ bool loadOutdoors(GameContext& ctx, const json& j) {
 } // namespace
 
 bool loadLevel(GameContext& ctx, const std::string& name, const std::string& spawn) {
+    ctx.loadStats.begin(name);
+    const double diskMs0 = ctx.assets.diskMs;
+    const int diskLoads0 = ctx.assets.diskLoads;
     bool ok = false;
     const std::string path = "assets/maps/" + name + ".json";
     std::string file = ctx.levelOverride.empty() ? readTextAsset(path, &ok) : ctx.levelOverride;
@@ -403,6 +437,7 @@ bool loadLevel(GameContext& ctx, const std::string& name, const std::string& spa
         log::error("sandbox: no level '{}' ({})", name, path);
         return false;
     }
+    ctx.loadStats.mark("read");
     json j;
     try {
         j = json::parse(file);
@@ -421,7 +456,9 @@ bool loadLevel(GameContext& ctx, const std::string& name, const std::string& spa
     armory.cooldown = 0.0f;
     if (const Health* h = ctx.registry.get<Health>(ctx.playerEntity)) health = *h;
     if (const Inventory* i = ctx.registry.get<Inventory>(ctx.playerEntity)) inventory = *i;
+    ctx.loadStats.mark("parse");
     clearLevel(ctx);
+    ctx.loadStats.mark("clear");
 
     if (!ctx.levelPatch.empty()) { // a dungeon gate's settings, for this level only
         json patch = json::parse(ctx.levelPatch);
@@ -437,6 +474,7 @@ bool loadLevel(GameContext& ctx, const std::string& name, const std::string& spa
         if (j.contains("generate")) j = buildGeneratedDungeon(j);
         if (j.contains("gallery")) j = buildGallery(j, ctx);
         ctx.levelSource = built ? j.dump() : file;
+        ctx.loadStats.mark("generate");
         ok = j.contains("terrain") ? loadOutdoors(ctx, j) : loadDungeon(ctx, built ? j.dump() : file);
         if (ok) {
             // Volumetric haze over the distance fog ("fog": density, heightBase, heightFalloff,
@@ -448,15 +486,18 @@ bool loadLevel(GameContext& ctx, const std::string& name, const std::string& spa
             ctx.view.fog.heightFalloff = fj.value("heightFalloff", outdoors ? 0.12f : 0.45f);
             ctx.view.fog.scatter = fj.value("scatter", outdoors ? 0.35f : 0.7f);
             finishDungeon(ctx, j);
+            ctx.loadStats.mark("entities");
             rebuildBlocks(ctx, j.value("blocks", json())); // blockout shapes, after the level's geometry and light
+            ctx.loadStats.mark("blocks");
         }
-        if (ok && j.contains("gallery")) finishGallery(ctx, j);
+        if (ok && j.contains("gallery")) finishGallery(ctx, j), ctx.loadStats.mark("entities");
     } catch (const json::exception& e) {
         log::error("sandbox: level '{}': {}", name, e.what());
         ok = false;
     }
     if (!ok) return false;
     ctx.level = name;
+    restoreChests(ctx);
 
     Player& player = *ctx.player;
     player.spawn(*ctx.map, *ctx.collision);
@@ -474,8 +515,16 @@ bool loadLevel(GameContext& ctx, const std::string& name, const std::string& spa
     ctx.registry.add<Armory>(ctx.playerEntity, armory);
     ctx.registry.add<Experience>(ctx.playerEntity, experience);
     ctx.registry.add<PlayerTag>(ctx.playerEntity);
-    log::info("sandbox: level '{}' ({}): {} entities, {} colliders", name, ctx.levelTitle, ctx.registry.entities().size(),
-              ctx.collision->boxes().size());
+    ctx.loadStats.mark("player");
+    LoadStats& ls = ctx.loadStats;
+    ls.totalMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - ls.start).count();
+    ls.assetMs = ctx.assets.diskMs - diskMs0;
+    ls.assetLoads = ctx.assets.diskLoads - diskLoads0;
+    ls.entities = static_cast<int>(ctx.registry.entities().size());
+    ls.colliders = static_cast<int>(ctx.collision->boxes().size());
+    ls.statics = static_cast<int>(ctx.view.statics.size());
+    log::info("sandbox: level '{}' ({}): {} entities, {} colliders, loaded in {:.1f} ms", name, ctx.levelTitle, ls.entities,
+              ls.colliders, ls.totalMs);
     return true;
 }
 

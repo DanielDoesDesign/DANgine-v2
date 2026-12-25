@@ -1,6 +1,8 @@
 #include "prefabs.h"
 
+#include "doors.h"
 #include "game_data.h"
+#include "loot.h"
 #include "rigs.h"
 #include "weapons.h"
 
@@ -227,11 +229,14 @@ const std::map<std::string_view, Recipe>& recipes() {
              ctx.registry.add<LightSource>(e);
          }},
         {"barrel", [](GameContext& ctx, Entity e) { addBbProp(ctx, e, "barrel", 0.45f, 1.1f); }},
+        {"door", [](GameContext& ctx, Entity e) { addBbModel(ctx, e, "crate"); setupDoor(ctx, e); }}, // doors.h
         {"gem", [](GameContext& ctx, Entity e) { addBbPickup(ctx, e, "gem", "gem"); }},
         {"chest",
          [](GameContext& ctx, Entity e) {
              ctx.registry.add<ModelVisual>(e, {&ctx.assets.chest});
              addSolid(ctx, e, placedBounds(ctx.assets.chest.obj, *ctx.registry.get<Transform>(e)));
+             ctx.registry.add<Chest>(e, {defaultChestLoot()}); // a level's "loot" param replaces it (setupChest)
+             ctx.registry.add<Interactable>(e, {"Open the chest", "open_chest", 1.8f});
          }},
         {"tree", [](GameContext& ctx, Entity e) { addBbProp(ctx, e, "tree", 0.3f, 3.0f); }},
         {"rock", [](GameContext& ctx, Entity e) { addBbProp(ctx, e, "rock", 0.6f, 1.0f); }},
@@ -278,6 +283,9 @@ const std::map<std::string_view, Recipe>& recipes() {
          }},
         {"quiver", [](GameContext& ctx, Entity e) { addBbPickup(ctx, e, "quiver", "arrows", 10); }},
         {"potion", [](GameContext& ctx, Entity e) { addBbPickup(ctx, e, "potion", "potion"); }},
+        {"shells", [](GameContext& ctx, Entity e) { addBbPickup(ctx, e, "shells", "shells", 8); }},
+        {"spikes", [](GameContext& ctx, Entity e) { addBbPickup(ctx, e, "spikes", "spikes", 30); }},
+        {"rockets", [](GameContext& ctx, Entity e) { addBbPickup(ctx, e, "rockets", "rockets", 4); }},
         {"dead_tree", [](GameContext& ctx, Entity e) { addBbProp(ctx, e, "dead_tree", 0.25f, 3.0f); }},
         {"reeds", [](GameContext& ctx, Entity e) { addBbProp(ctx, e, "reeds", 0.0f, 0.0f); }},
         {"grave", [](GameContext& ctx, Entity e) { addBbProp(ctx, e, "grave", 0.45f, 1.2f); }},
@@ -334,7 +342,8 @@ std::string blockbenchModelPath(std::string_view prefab) { return std::format("a
 const std::vector<std::string_view>& blockbenchPrefabs() {
     static const std::vector<std::string_view> names = [] {
         std::vector<std::string_view> n = {"barrel", "gem",   "tree",  "rock",     "quiver",  "potion",
-                                           "chest",  "dead_tree", "reeds", "grave", "pillar", "lamppost", "campfire"};
+                                           "chest",  "dead_tree", "reeds", "grave", "pillar", "lamppost", "campfire",
+                                           "shells", "spikes", "rockets"};
         n.insert(n.end(), std::begin(kBbPieces), std::end(kBbPieces));
         for (const WeaponDef& w : weaponDefs()) {
             if (!w.model.empty()) n.push_back(stableName(w.id));
@@ -351,6 +360,14 @@ const std::vector<std::string_view>& prefabNames() {
         return n;
     }();
     return names;
+}
+
+PrefabGroup prefabGroup(std::string_view kind) {
+    if (gameTable("enemies")->findRow(kind) >= 0) return PrefabGroup::Enemies;
+    if (gameTable("npcs")->findRow(kind) >= 0) return PrefabGroup::Npcs;
+    static const std::set<std::string_view> kPickups = {"gem", "quiver", "potion", "shells", "spikes", "rockets"}; // the addBbPickup recipes above
+    if (kPickups.contains(kind) || findWeapon(kind)) return PrefabGroup::Items;
+    return PrefabGroup::Level;
 }
 
 dangine::Entity spawnPrefab(GameContext& ctx, std::string_view kind, const glm::vec3& position, float yawDeg) {

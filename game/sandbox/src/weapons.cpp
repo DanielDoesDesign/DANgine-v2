@@ -21,7 +21,6 @@ namespace {
 using dangine::Entity;
 
 constexpr float kHurtFlash = 0.25f;
-constexpr float kArrowGravity = 9.81f * 0.3f; // arrows arc, but gently
 constexpr float kArrowHitRadius = 0.55f;
 
 // Rows of assets/data/weapons.csv; rebuilt when the table changes (hot reload, editor).
@@ -50,6 +49,14 @@ const std::vector<WeaponDef>& weaponTable() {
         w.attack2 = t->getString(r, "attack2");
         w.attack2Damage = t->getFloat(r, "attack2_damage", d.attack2Damage);
         w.attack2Cooldown = t->getFloat(r, "attack2_cooldown", d.attack2Cooldown);
+        w.ammo = t->getString(r, "ammo");
+        w.pellets = t->getInt(r, "pellets", d.pellets);
+        w.spread = t->getFloat(r, "spread", d.spread);
+        w.projectile = t->getString(r, "projectile", d.projectile);
+        if (w.projectile.empty()) w.projectile = d.projectile;
+        w.splash = t->getFloat(r, "splash", d.splash);
+        w.charge = t->getFloat(r, "charge", d.charge);
+        w.chargeDamage = t->getFloat(r, "charge_damage", d.chargeDamage);
         if (w.id == "fists") defs.insert(defs.begin(), std::move(w));
         else defs.push_back(std::move(w));
     }
@@ -66,15 +73,93 @@ glm::vec3 bodyCentre(GameContext& ctx, Entity e) {
     return ctx.registry.get<Transform>(e)->position + glm::vec3(0.0f, 0.35f, 0.0f);
 }
 
-void fireArrow(GameContext& ctx, const WeaponDef& w) {
+// A flash that only fades: an explosion's fireball (a flame sprite and a light) or a pellet's puff.
+void spawnFlash(GameContext& ctx, const glm::vec3& at, float size, float life, bool light) {
+    const Entity e = ctx.registry.create();
+    ctx.registry.add<Name>(e, {"flash"});
+    ctx.registry.add<Transform>(e, {at - glm::vec3(0.0f, size * 0.5f, 0.0f), 0.0f});
+    ctx.registry.add<SpriteVisual>(e, {.texture = ctx.assets.torch, .size = {size, size}, .frames = 4, .fps = 4.0f / life, .fullbright = true});
+    if (light) ctx.registry.add<LightSource>(e, {.color = {2.0f, 1.1f, 0.45f}, .radius = 9.0f, .height = size * 0.5f});
+    ctx.registry.add<Projectile>(e, {.life = life, .stuck = true, .flash = true});
+}
+
+// A burst: everything damageable within `radius` is hurt, less towards the edge (the player too,
+// at half, unless god mode: stand clear of your own rockets).
+void explode(GameContext& ctx, const glm::vec3& at, float radius, float damage, float knockback, Entity owner) {
+    spawnFlash(ctx, at, std::max(1.2f, radius * 0.8f), 0.35f, true);
+    std::vector<std::pair<Entity, float>> hurt;
+    ctx.registry.each<Health, Transform>([&](Entity e, Health&, Transform&) {
+        const float d = glm::length(bodyCentre(ctx, e) - at);
+        if (d >= radius) return;
+        float amount = damage * (1.0f - 0.7f * d / radius);
+        if (e == ctx.playerEntity) {
+            if (ctx.cheats.god()) return;
+            amount *= 0.5f;
+        }
+        hurt.emplace_back(e, amount);
+    });
+    for (const auto& [e, amount] : hurt) hurtEntity(ctx, e, amount, at, knockback); // (owner: no friendly-fire rules yet)
+    (void)owner;
+}
+
+// A projectile from the eye along the view: arrows arc and stick, spikes fly straight and stick,
+// grenades fall and bounce until their fuse burns down, rockets fly straight and burst on anything.
+void fireProjectile(GameContext& ctx, const WeaponDef& w, float damage) {
     const dangine::Camera& cam = ctx.player->camera();
     const glm::vec3 start = cam.position + cam.forward() * 0.4f - glm::vec3(0.0f, 0.15f, 0.0f);
+    const std::string& kind = w.projectile;
     const Entity e = ctx.registry.create();
-    ctx.registry.add<Name>(e, {"arrow"});
+    ctx.registry.add<Name>(e, {kind});
     ctx.registry.add<Transform>(e, {start, glm::degrees(cam.yaw)}); // the model flies tip first along its -z
-    ctx.registry.add<ModelVisual>(e, {ctx.assets.model(*ctx.renderer, blockbenchModelPath("arrow"))});
-    ctx.registry.add<Projectile>(e, {.velocity = cam.forward() * w.arrowSpeed, .damage = w.damage * playerDamageScale(ctx),
-                                     .knockback = w.knockback, .owner = ctx.playerEntity});
+    ctx.registry.add<ModelVisual>(e, {ctx.assets.model(*ctx.renderer, blockbenchModelPath(kind == "arrow" ? "arrow" : kind))});
+    Projectile p{.velocity = cam.forward() * w.arrowSpeed, .damage = damage, .knockback = w.knockback, .owner = ctx.playerEntity};
+    p.splash = w.splash;
+    if (kind == "spike" || kind == "rocket") p.gravity = 0.0f;
+    if (kind == "grenade") p.gravity = 1.0f, p.bounce = true, p.life = 2.2f, p.velocity += glm::vec3(0.0f, 2.5f, 0.0f); // lobbed
+    if (kind == "rocket") {
+        p.life = 6.0f;
+        ctx.registry.add<LightSource>(e, {.color = {1.6f, 0.9f, 0.4f}, .radius = 4.0f, .height = 0.0f}); // its exhaust
+    }
+    ctx.registry.add<Projectile>(e, p);
+}
+
+// A hitscan gun: `pellets` rays in a cone of `spread` degrees, each stopping at the first body or
+// wall; a body takes `damage` per pellet. A puff where each pellet hits. Returns the body hit hardest.
+Entity firePellets(GameContext& ctx, const WeaponDef& w, float damage) {
+    static std::uint32_t seed = 0x9e3779b9u;
+    const auto rnd = [] { seed ^= seed << 13, seed ^= seed >> 17, seed ^= seed << 5; return static_cast<float>(seed & 0xffffff) / 16777215.0f; };
+    const dangine::Camera& cam = ctx.player->camera();
+    const glm::vec3 eye = cam.position, fwd = cam.forward(), right = cam.right(), up = cam.up();
+    const float cone = std::tan(glm::radians(w.spread * 0.5f));
+    std::vector<std::pair<Entity, int>> hits;
+    for (int i = 0; i < std::max(1, w.pellets); ++i) {
+        const float a = rnd() * glm::two_pi<float>(), r = std::sqrt(rnd()) * cone;
+        const glm::vec3 dir = glm::normalize(fwd + right * (std::cos(a) * r) + up * (std::sin(a) * r));
+        float reach = 60.0f;
+        dangine::RayHit wall;
+        if (ctx.collision->raycast(eye, dir, reach, wall)) reach = wall.distance;
+        Entity victim = dangine::kNoEntity;
+        ctx.registry.each<Health, Transform>([&](Entity e, Health&, Transform&) {
+            if (e == ctx.playerEntity) return;
+            const glm::vec3 c = bodyCentre(ctx, e);
+            const float t = glm::dot(c - eye, dir);
+            if (t <= 0.0f || t >= reach || glm::length(eye + dir * t - c) > 0.5f) return;
+            reach = t, victim = e;
+        });
+        if (victim != dangine::kNoEntity) {
+            auto it = std::find_if(hits.begin(), hits.end(), [&](const auto& h) { return h.first == victim; });
+            if (it == hits.end()) hits.emplace_back(victim, 1);
+            else ++it->second;
+        }
+        if (reach < 60.0f) spawnFlash(ctx, eye + dir * (reach - 0.05f), 0.25f, 0.15f, false);
+    }
+    Entity hardest = dangine::kNoEntity;
+    int most = 0;
+    for (const auto& [e, n] : hits) {
+        hurtEntity(ctx, e, damage * static_cast<float>(n), eye, w.knockback * std::min(1.0f, static_cast<float>(n) / 3.0f));
+        if (n > most) most = n, hardest = e;
+    }
+    return hardest;
 }
 
 } // namespace
@@ -106,7 +191,6 @@ void hurtEntity(GameContext& ctx, Entity target, float damage, const glm::vec3& 
         body->controller.velocity += away * knockback + glm::vec3(0.0f, 1.5f + knockback * 0.2f, 0.0f);
         body->controller.onGround = false;
     }
-    if (h->hp > 0.0f) ctx.hud->message(std::format("You hit the {}.", ctx.registry.get<Name>(target)->kind));
 }
 
 const dangine::Clip* weaponAttackClip(GameContext& ctx, const WeaponDef& w, int which) {
@@ -127,14 +211,14 @@ bool armoryFull(GameContext& ctx) {
 
 namespace {
 
-// The blow itself: an arrow, or every damageable thing in the cone.
-Entity resolveAttack(GameContext& ctx, const WeaponDef& w, int which) {
-    const float damageScale = which == 1 ? w.attack2Damage : 1.0f;
+// The blow itself: pellets, a projectile, or every damageable thing in the cone. `power`: the
+// blow's charge (0..1), up to chargeDamage times the damage.
+Entity resolveAttack(GameContext& ctx, const WeaponDef& w, int which, float power = 0.0f) {
+    const float damageScale = (which == 1 ? w.attack2Damage : 1.0f) * (1.0f + std::clamp(power, 0.0f, 1.0f) * (w.chargeDamage - 1.0f));
+    if (w.pellets > 0) return firePellets(ctx, w, w.damage * damageScale * playerDamageScale(ctx));
     if (w.arrowSpeed > 0.0f) {
-        WeaponDef shot = w;
-        shot.damage *= damageScale;
-        fireArrow(ctx, shot);
-        return dangine::kNoEntity; // the arrow hits (or not) later
+        fireProjectile(ctx, w, w.damage * damageScale * playerDamageScale(ctx));
+        return dangine::kNoEntity; // it hits (or not) later
     }
     // Melee: everything damageable inside the cone, nearest first, up to the weapon's cleave.
     const glm::vec3 eye = ctx.player->camera().position;
@@ -150,7 +234,6 @@ Entity resolveAttack(GameContext& ctx, const WeaponDef& w, int which) {
         inReach.emplace_back(d, e);
     });
     if (inReach.empty()) {
-        ctx.hud->message(w.id == "fists" ? "You swing at the air." : std::format("Your {} cuts the air.", w.name));
         return dangine::kNoEntity;
     }
     std::sort(inReach.begin(), inReach.end());
@@ -165,13 +248,15 @@ Entity playerAttack(GameContext& ctx, int which, bool immediate) {
     Armory* armory = armoryOf(ctx);
     if (armory && (armory->cooldown > 0.0f || armory->hitAt >= 0.0f)) return dangine::kNoEntity;
     const WeaponDef& w = equippedWeapon(ctx);
-    if (w.arrowSpeed > 0.0f) { // the shot costs an arrow up front
-        Inventory* inv = ctx.registry.get<Inventory>(ctx.playerEntity);
-        if (!inv || inv->arrows <= 0) {
-            ctx.hud->message("Your quiver is empty.");
+    if (w.ranged()) { // the shot costs its ammo up front
+        const std::string ammo = w.ammoName();
+        int* count = ammoCount(ctx, ammo);
+        if (!count || *count <= 0) {
+            if (armory) armory->cooldown = 0.4f; // one click, not a message every frame
+            ctx.hud->message(ammo == "arrows" ? "Your quiver is empty." : std::format("Out of {}.", ammo));
             return dangine::kNoEntity;
         }
-        if (!ctx.cheats.infiniteAmmo()) --inv->arrows;
+        if (!ctx.cheats.infiniteAmmo()) --*count;
     }
     const float cooldown = w.cooldown * (which == 1 ? w.attack2Cooldown : 1.0f);
     float hitAt = -1.0f;
@@ -188,8 +273,53 @@ Entity playerAttack(GameContext& ctx, int which, bool immediate) {
         armory->swing = 0.0f;
         armory->attack = which;
         armory->hitAt = hitAt;
+        armory->blowPower = armory->power;
     }
-    return hitAt >= 0.0f ? dangine::kNoEntity : resolveAttack(ctx, w, which);
+    return hitAt >= 0.0f ? dangine::kNoEntity : resolveAttack(ctx, w, which, armory ? armory->power : 0.0f);
+}
+
+int* ammoCount(GameContext& ctx, std::string_view ammo) {
+    Inventory* inv = ctx.registry.get<Inventory>(ctx.playerEntity);
+    if (!inv) return nullptr;
+    if (ammo == "arrows") return &inv->arrows;
+    if (ammo == "shells") return &inv->shells;
+    if (ammo == "spikes") return &inv->spikes;
+    if (ammo == "rockets") return &inv->rockets;
+    return nullptr;
+}
+
+void playerAttackInput(GameContext& ctx, bool primary, bool secondary) {
+    Armory* a = armoryOf(ctx);
+    const WeaponDef& w = equippedWeapon(ctx);
+    static const dangine::CVar* chargeOn = dangine::cvars().find("sb_charge");
+    const bool charges = w.charge > 0.0f && !w.ranged() && (!chargeOn || chargeOn->asBool());
+    if (!a || !charges) { // guns and plain swings: attack while held, at the weapon's rhythm
+        if (a) a->charging = false, a->power = 0.0f;
+        if (primary) playerAttack(ctx, 0);
+        else if (secondary) playerAttack(ctx, 1);
+        return;
+    }
+    if (a->charging) { // winding up: let go and it strikes with what was built
+        if (a->chargeWhich == 0 ? primary : secondary) return;
+        a->charging = false;
+        a->power = std::clamp(a->charge / w.charge, 0.0f, 1.0f);
+        playerAttack(ctx, a->chargeWhich);
+        a->power = 0.0f;
+        return;
+    }
+    if ((primary || secondary) && a->cooldown <= 0.0f && a->hitAt < 0.0f) { // ready: start winding up
+        a->charging = true;
+        a->chargeWhich = primary ? 0 : 1;
+        a->charge = 0.0f;
+        a->swing = 1e9f; // no swing in progress
+    }
+}
+
+float playerCharge(const GameContext& ctx) {
+    const Armory* a = ctx.registry.get<Armory>(ctx.playerEntity);
+    if (!a || !a->charging) return -1.0f;
+    const float full = equippedWeapon(ctx).charge;
+    return full > 0.0f ? std::clamp(a->charge / full, 0.0f, 1.0f) : -1.0f;
 }
 
 bool selectWeapon(GameContext& ctx, int slot) {
@@ -235,24 +365,27 @@ bool giveWeapon(GameContext& ctx, std::string_view id, bool ignoreSlots) {
 void armorySystem(GameContext& ctx, float dt) {
     if (Armory* a = armoryOf(ctx)) {
         a->cooldown = std::max(0.0f, a->cooldown - dt);
-        a->swing += dt;
+        if (a->charging) a->charge += dt;
+        else a->swing += dt;
         if (a->hitAt >= 0.0f && a->swing >= a->hitAt) { // the clip's "hit" / "release" moment
             a->hitAt = -1.0f;
-            resolveAttack(ctx, equippedWeapon(ctx), a->attack);
+            resolveAttack(ctx, equippedWeapon(ctx), a->attack, a->blowPower);
         }
     }
 }
 
 void projectileSystem(GameContext& ctx, float dt) {
     auto& reg = ctx.registry;
+    std::vector<std::pair<Entity, glm::vec3>> bursts; // (explode after the loop: it adds entities)
     reg.each<Projectile, Transform>([&](Entity e, Projectile& p, Transform& t) {
         p.life -= dt;
         if (p.life <= 0.0f) {
-            reg.destroy(e);
+            if (p.bounce && !p.flash) bursts.emplace_back(e, t.position); // a grenade's fuse
+            else reg.destroy(e);
             return;
         }
         if (p.stuck) return;
-        p.velocity.y -= kArrowGravity * dt;
+        p.velocity.y -= 9.81f * p.gravity * dt;
         const glm::vec3 delta = p.velocity * dt;
 
         // Anything damageable near the segment travelled this step? (closest point on segment)
@@ -270,6 +403,11 @@ void projectileSystem(GameContext& ctx, float dt) {
             }
         });
         if (victim != dangine::kNoEntity) {
+            if (p.splash > 0.0f) {
+                bursts.emplace_back(e, t.position);
+                p.life = 0.0f, p.stuck = true;
+                return;
+            }
             hurtEntity(ctx, victim, p.damage, t.position, p.knockback);
             reg.destroy(e);
             return;
@@ -281,12 +419,28 @@ void projectileSystem(GameContext& ctx, float dt) {
         dangine::RayHit hit;
         if (len > 0.0f && ctx.collision->raycast(t.position, delta / len, len, hit)) {
             t.position = hit.point - delta / len * 0.02f;
+            if (p.bounce) { // off the wall or floor, losing most of its speed
+                p.velocity = glm::reflect(p.velocity, hit.normal) * 0.45f;
+                t.position = hit.point + hit.normal * 0.05f;
+                return;
+            }
+            if (p.splash > 0.0f) { // a rocket bursts on the wall
+                bursts.emplace_back(e, hit.point + hit.normal * 0.1f);
+                p.life = 0.0f, p.stuck = true;
+                return;
+            }
             p.stuck = true; // quivering in a wall or the turf for a while
             p.life = 6.0f;
         } else {
             t.position += delta;
         }
+        if (glm::length(p.velocity) > 0.1f && !p.bounce) t.yawDeg = glm::degrees(std::atan2(-p.velocity.x, -p.velocity.z)); // tip first
     });
+    for (const auto& [e, at] : bursts) {
+        const Projectile* p = reg.get<Projectile>(e);
+        if (p) explode(ctx, at, p->splash > 0.0f ? p->splash : 2.5f, p->damage, p->knockback * 2.0f, p->owner);
+        reg.destroy(e);
+    }
 }
 
 void drawViewModel(GameContext& ctx, dangine::Renderer& r, double time) {
@@ -295,13 +449,15 @@ void drawViewModel(GameContext& ctx, dangine::Renderer& r, double time) {
     if (w.model.empty() || !a || ctx.player->noclip()) return;
     const ModelAsset* model = ctx.assets.model(r, blockbenchModelPath(w.model));
     if (!model) return;
-    const bool bow = w.arrowSpeed > 0.0f;
+    const bool gun = w.gun();
+    const bool bow = w.arrowSpeed > 0.0f && !gun;
 
     // Held in camera space (x right, y up, -z ahead), small and close: the same picture as a
     // full-size weapon at arm's length, but it never pokes through a wall you stand against.
-    const float shrink = bow ? 0.2f : 0.28f;
-    glm::vec3 grip = bow ? glm::vec3(0.07f, -0.07f, -0.2f) : glm::vec3(0.105f, -0.1f, -0.2f);
-    float lean = bow ? -5.0f : -28.0f, tilt = bow ? 18.0f : 18.0f, turn = bow ? -70.0f : -25.0f; // bow: its curve shows
+    // Guns point ahead (their models along -z), low and to the right.
+    const float shrink = gun ? 0.11f : bow ? 0.2f : 0.28f;
+    glm::vec3 grip = gun ? glm::vec3(0.07f, -0.095f, -0.2f) : bow ? glm::vec3(0.07f, -0.07f, -0.2f) : glm::vec3(0.105f, -0.1f, -0.2f);
+    float lean = gun ? 0.0f : bow ? -5.0f : -28.0f, tilt = gun ? 0.0f : 18.0f, turn = gun ? -3.0f : bow ? -70.0f : -25.0f; // bow: its curve shows
 
     // Walk bob: a figure-of-eight scaled by ground speed.
     const auto& body = ctx.player->body();
@@ -318,6 +474,28 @@ void drawViewModel(GameContext& ctx, dangine::Renderer& r, double time) {
     if (!w.attack.empty()) {
         clip = weaponAttackClip(ctx, w, a->attack);
     }
+    // Winding up a charge: the attack clip run backwards past its start (a reflection of its first
+    // part about the start pose), further the longer it is held, trembling a little when full.
+    if (a->charging) {
+        const float c = playerCharge(ctx);
+        const dangine::Clip* wind = weaponAttackClip(ctx, w, a->chargeWhich);
+        float hit = 0.0f;
+        if (wind) {
+            for (const dangine::ClipEvent& ev : wind->events)
+                if (ev.name == "hit" || ev.name == "release") hit = ev.time;
+        }
+        if (wind && hit > 0.0f) {
+            const float back = std::min(hit * 0.7f, wind->duration) * (1.0f - (1.0f - c) * (1.0f - c)); // eases out
+            const dangine::BoneTRS start = wind->sample("grip", 0.0f), ahead = wind->sample("grip", back);
+            const glm::vec3 pos = start.position * 2.0f - ahead.position, rot = start.rotation * 2.0f - ahead.rotation;
+            const float shake = c >= 1.0f ? std::sin(static_cast<float>(time) * 60.0f) * 0.6f : 0.0f;
+            clipPose = glm::translate(glm::mat4(1.0f), pos * shrink) * glm::mat4_cast(dangine::eulerRotation(rot + glm::vec3(shake, 0.0f, shake)));
+        } else { // no clip: drawn back and raised
+            lean += c * 35.0f;
+            grip += glm::vec3(0.02f, 0.015f, 0.04f) * c;
+        }
+        clip = nullptr; // the swing is not playing
+    }
     if (clip && clip->duration > 0.0f) {
         const float speed = weaponClipSpeed(*clip, w.cooldown * (a->attack == 1 ? w.attack2Cooldown : 1.0f));
         const float t = a->swing * speed;
@@ -328,9 +506,13 @@ void drawViewModel(GameContext& ctx, dangine::Renderer& r, double time) {
         }
     }
     const float swingTime = std::min(0.3f, w.cooldown * 0.8f);
-    if (!clip && a->swing < swingTime) {
+    if (!clip && !a->charging && a->swing < swingTime) {
         const float k = std::sin(a->swing / swingTime * std::numbers::pi_v<float>);
-        if (bow) {
+        if (gun) { // recoil: kicks back and up, harder for the heavy ones
+            const float kick = std::clamp(w.damage * std::max(1, w.pellets) / 60.0f, 0.4f, 1.6f);
+            grip.z += k * 0.035f * kick;
+            lean += k * 14.0f * kick;
+        } else if (bow) {
             grip.z += k * 0.03f;
         } else {
             lean -= k * 75.0f;

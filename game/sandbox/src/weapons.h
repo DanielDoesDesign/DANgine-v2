@@ -25,6 +25,28 @@ struct WeaponDef {
     std::string attack2;     // the second attack's clip (right mouse; "" = the first attack again)
     float attack2Damage = 1.35f;   // second attack: damage multiplier
     float attack2Cooldown = 1.4f;  // second attack: cooldown multiplier
+    // Guns and launchers. Ammo is an Inventory count ("arrows", "shells", "spikes", "rockets"; ranged
+    // weapons without one use arrows). `pellets` > 0: a hitscan gun firing that many pellets (damage
+    // each) in a cone of `spread` degrees. Otherwise arrow_speed > 0 fires a `projectile`: "arrow"
+    // (arcs, sticks), "spike" (straight, sticks), "grenade" (falls, bounces, bursts on a fuse or a
+    // body) or "rocket" (straight, bursts on anything). `splash` > 0: a burst hurts everything within
+    // that many metres, less at the edge.
+    std::string ammo;
+    int pellets = 0;
+    float spread = 0.0f;
+    std::string projectile = "arrow";
+    float splash = 0.0f;
+    // Hold to build power (melee): seconds to a full charge (0: none). Held, the weapon winds back
+    // (its attack clip run backwards past the start); let go and it swings through for up to
+    // `chargeDamage` times the damage.
+    float charge = 0.0f;
+    float chargeDamage = 2.0f;
+
+    bool ranged() const { return arrowSpeed > 0.0f || pellets > 0; }
+    // Held pointing forward (-z) like a gun, not raised like a blade.
+    bool gun() const { return pellets > 0 || (arrowSpeed > 0.0f && projectile != "arrow"); }
+    // The Inventory count it fires ("" melee).
+    std::string ammoName() const { return !ranged() ? std::string() : ammo.empty() ? std::string("arrows") : ammo; }
 };
 
 // The attack library every held weapon's clips come from (bone "grip", events "hit" / "release").
@@ -45,6 +67,13 @@ const WeaponDef& equippedWeapon(const GameContext& ctx);
 // With an attack clip the blow lands at the clip's "hit" event (arrows leave at "release"), applied
 // by armorySystem; `immediate` resolves it now instead (tools). Returns the first entity hit now, or kNoEntity.
 dangine::Entity playerAttack(GameContext& ctx, int which = 0, bool immediate = false);
+// The attack buttons this frame (main.cpp): guns and plain weapons attack while held; a weapon
+// that charges winds up while held and strikes when let go (sb_charge 0: never charges).
+void playerAttackInput(GameContext& ctx, bool primary, bool secondary);
+// The charge being built (0..1), or -1 when not charging (the HUD's bar).
+float playerCharge(const GameContext& ctx);
+// The Inventory count named `ammo` ("arrows", "shells", "spikes", "rockets"), or null.
+int* ammoCount(GameContext& ctx, std::string_view ammo);
 // Equip by slot (0-based, in the order carried) or step through the carried weapons.
 bool selectWeapon(GameContext& ctx, int slot);
 void cycleWeapon(GameContext& ctx, int step);

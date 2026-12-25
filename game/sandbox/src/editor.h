@@ -42,6 +42,7 @@
 void registerEditorSettings();
 void loadEditorSettings(bool editorKeysOnly); // the game: only the ed_* keys
 void saveEditorSettings(bool editorKeysOnly);
+int editorTheme(); // ed_theme: 0 dark, 1 light
 
 class Editor {
 public:
@@ -90,23 +91,42 @@ public:
     bool addStorey(float height = 0.0f); // 0: the level's wallHeight
     // The studio's 3D view clicked into: the mouse is captured (look, WASD, the crosshair aims).
     bool aiming3D() const { return aim3D_; }
+    bool looking() const { return looking_; }     // right click held: the mouse looks, WASD fly
+    bool studio() const { return studio_; }
+    bool controlsOpen() const { return showControls_; }
+    int keyCapture() const { return bindCapture_; }
+    bool viewFocused() const { return focus3D_; } // the studio's 3D view was clicked: its keys (Enter: full window)
+    // Editor controls: waiting for a key to bind (Esc cancels it, not the game's menu).
+    bool capturingKey() const { return bindCapture_ >= 0; }
+    void cancelKeyCapture() { bindCapture_ = -1; }
+    // ed_right_click: in the in-game edit mode, right click is held to look (else it toggles the cursor).
+    static bool rightClickHolds();
     bool aimsAtHandle() const { return gizmoHover_ >= 0; }
     int gizmoHover() const { return gizmoHover_; }
     int gizmoDragged() const { return gizmoDrag_; }
-    glm::vec4 selectionPos();
+    glm::vec4 selectionPos(); // x, y (a block's base, an entity's lift), z, yaw
+    bool gizmoFull() const { return gizmoFull_; }
+    // The studio with its 3D view not focused (no look, no drag), or the window itself in the
+    // background: the world is paused and the engine idles between frames (main.cpp), so the
+    // editor costs next to nothing while you work in its panels or another program.
+    bool paused() const;
+    const nlohmann::ordered_json* selectedEntry() { return item(); } // the selection's level entry, or null
     float selectionScale() { const auto* it = item(); return it && !blockSel_ ? it->value("scale", 1.0f) : 0.0f; } // x, y, z and yaw of the selected entry (zeros: none)
     void setThumbnails(const class Thumbnails* thumbs) { thumbs_ = thumbs; } // the Place palette's pictures
     dangine::ScreenRect sceneArea() const; // where the 3D view goes (empty: the whole window)
     float paintMs() const { return lastPaintMs_; } // Blend2D drawing last frame
     int paints() const { return lastPaints_; }
     // The studio's 3D view has the keyboard (clicked into): WASD flies. Always in game.
-    bool cameraKeys() const { return (!studio_ || focus3D_) && !nudging_ && !holdsCamera(); } // (not while nudging or dragging)
+    // WASD fly the camera: in game always, in the studio while right click is held in the 3D view
+    // (not while nudging or dragging a handle).
+    bool cameraKeys() const { return (!studio_ || looking_ || aim3D_) && !nudging_ && !holdsCamera(); }
     bool animate() const; // ed_animate (View > Animations): off freezes item spin, flames, sky
     void restore() { reload(); }              // rebuild from the document (after playing)
     bool showsFrame() const { return active_ && studio_; } // the frame is shown in the 3D window, not blitted
     // Requests from the menus, taken by the game: open a level, play from the camera.
     std::string takeOpenLevel() { return std::exchange(openLevel_, std::string()); }
     bool takePlay() { return std::exchange(playRequested_, false); }
+    bool takeFullWindow() { return std::exchange(fullWindowRequested_, false); } // Play > Edit in the full window (as Enter)
 
     // The edits (keys, clicks, panel and console commands all come here).
     void setTool(Tool t) { tool_ = t; }
@@ -178,6 +198,7 @@ private:
             bool blockSel = false;
             glm::vec3 camRest{0.0f}, camFwd{0.0f};
             int gizmo = -1, hover = -1, drag = -1; // gizmo mode (-1: hidden), handles hovered and dragged
+            int theme = 0;                         // ed_theme: the colours
             bool operator==(const Stamp&) const = default;
         } last;
     };
@@ -186,11 +207,14 @@ private:
     enum class Gizmo { Move, Rotate, Scale };
     void blockoutUi();
     void settingsUi();
+    void controlsUi(); // the Editor controls window (editor_settings.cpp)
     glm::vec3 gizmoAnchor();
     glm::vec3 gizmoAxis(int axis);
     bool gizmoShown();
     float gizmoLength(const dangine::Camera& cam);
-    bool gizmoAxisOn(int axis);                      // Move: no Y for entities; Scale: entities only Y
+    bool gizmoAxisOn(int axis);                      // Move: no Y for entities (but with the full gizmo); Scale: entities only Y
+    glm::vec3 gizmoRingAxis(int ring);               // what ring 0 (pitch), 1 (yaw), 2 (roll) turns about: yaw, then local x, then local z
+    bool gizmoRingOn(int ring) const { return ring == 1 || gizmoFull_; }
     void scaleEntityBy(float metres, bool fine);     // an entity's uniform scale: scaleStart_ * (1 + metres)
     int gizmoPick(const glm::vec3& origin, const glm::vec3& dir); // the handle a ray points at (-1 none)
     void gizmoBegin(const glm::vec3& origin, const glm::vec3& dir, int handle);
@@ -205,6 +229,9 @@ private:
     // and scale handles. Handles are in view pixels about the anchor.
     int orthoGizmoMode(const OrthoView& v);      // the gizmo shown in this view (-1: none)
     glm::vec3 orthoAnchor();
+    // An entity's box in world space (corner i: bit 0 max x, bit 1 max y, bit 2 max z, before yaw),
+    // from its model, rig, sprite or body (else its collider); false if it has none.
+    bool entityBox(dangine::Entity e, std::array<glm::vec3, 8>& corners) const;
     int orthoGizmoPick(const OrthoView& v, glm::vec2 mouse); // mouse: pixels from the view's centre
     int orthoScaleAxis(const OrthoView& v, int handle);      // the block size index a scale handle changes
     bool orthoGizmo(OrthoView& v, ImVec2 mid, bool hovered); // hover / drag; true: it has the mouse
@@ -254,6 +281,8 @@ private:
     void setBlockY(float y);
     glm::vec3 focus() const;   // the selection's position (else the camera's feet)
     void moveTo(glm::vec2 xz); // dragging: one undo step per drag
+    void tiltFields(nlohmann::ordered_json& it); // Properties: Pitch and Roll
+    void setLift(float lift);  // an entity's height above the ground ("lift"), live; dragging: one undo step per drag
     void setPos(glm::vec2 xz); // the selection's document position, and on screen
     void edit(bool rebuild = true); // record the document before a change (undo), and mark the rebuild
     void changed();                 // after changing the selection: blocks rebuild now, entities soon
@@ -285,11 +314,19 @@ private:
     char saveName_[64] = {};
     bool studio_ = false;
     bool layoutBuilt_ = false;
+    bool layoutChecked_ = false; // first studio frame: a layout from editor_layout.ini counts as built
     bool showOrtho_ = true;    // the three ortho views beside the 3D view
+    std::string maximized_;    // the view (Top, Front, Side, 3D) filling the middle, "" none
+    float barHeight_ = 0.0f;   // the studio's menu / status / hint bars, measured inside one last frame
+    void viewTitleBar(const char* view); // the view's title bar: its name, Maximise / Restore, double click
+    void setMaximized(const std::string& view); // "" restores (the splits as they were before)
+    std::vector<std::pair<unsigned, ImVec2>> splitSizes_; // dock nodes' sizes when a view was maximised
+    bool restoreSplits_ = false;
     bool frameViews_ = false;  // centre the ortho views on the selection this frame
     dangine::ScreenRect area_; // the 3D window's content (framebuffer pixels)
     char prefabFilter_[32] = {};
     char outlinerFilter_[32] = {};
+    std::pair<int, bool> outlinerShown_{-1, false}; // the selection the outliner last drew (opens its folder when it changes)
     bool openSaveAs_ = false;
     bool openDialog_ = false, newDialog_ = false;
     NewLevelOptions newOptions_;
@@ -297,6 +334,7 @@ private:
     EditContext props_; // the Properties panel's suggestions (filled on first use)
     const Thumbnails* thumbs_ = nullptr;
     bool playRequested_ = false;
+    bool fullWindowRequested_ = false;
     std::string openLevel_;
     bool blockSel_ = false;     // selected_ is an index into "blocks", not "entities"
     int shape_ = 0;             // Block tool: 0 box, 1 ramp
@@ -327,6 +365,10 @@ private:
     bool hover3D_ = false;  // the cursor is over the 3D view this frame
     bool showSettings_ = false, settingsDirty_ = false; // Settings > Editor settings
     int settingsCategory_ = 0;
+    bool showControls_ = false; // Editor controls window
+    int bindCapture_ = -1;      // Editor controls: the binding (bindingDefs index) waiting for a key
+    bool rightTaken_ = false;   // in-game edit mode: this frame's right click already freed the cursor
+    int rightMode_ = -1;        // in-game edit mode: the ed_right_click last applied (-1: since begin())
     bool fromStudio_ = false;
     std::string savedGod_, savedFreezeAI_; // the game's cheats, back when editing ends
     void applyEditCheats(bool editing);
@@ -340,9 +382,12 @@ private:
     bool nudging_ = false, nudgeRecorded_ = false; // the nudge key held (WASD move the selection)
     float nudgeRepeat_ = 0.0f;
     Gizmo gizmo_ = Gizmo::Move;
-    int gizmoHover_ = -1, gizmoDrag_ = -1; // handle: 0-2 axes, 3 the rotate ring
+    int gizmoHover_ = -1, gizmoDrag_ = -1; // handle: 0-2 axes, 3 the rotate ring, 4-6 the move planes (gizmo3d::kPlane + normal axis)
+    glm::vec3 gizmoStartHit_{0.0f}, gizmoLastHit_{0.0f}; // a plane drag: where the ray met the plane at the grab, and last
     glm::vec3 gizmoAnchor_{0.0f}, gizmoDir_{0.0f}, gizmoStartPos_{0.0f}, gizmoStartSize_{1.0f};
     float gizmoLen_ = 1.0f, gizmoStartYaw_ = 0.0f, gizmoStartParam_ = 0.0f, gizmoLastParam_ = 0.0f;
+    float gizmoStartPitch_ = 0.0f, gizmoStartRoll_ = 0.0f;
+    bool gizmoFull_ = false; // the full gizmo key held (or one of its handles still dragged): up / down, pitch and roll
     float scaleStart_ = 1.0f;        // the selected entity's scale when a scale drag began
     bool gizmoAim_ = false;          // the drag began at the crosshair: the camera holds still and
     glm::vec2 gizmoCursor_{0.0f};    // the mouse moves this cursor (target pixels) instead

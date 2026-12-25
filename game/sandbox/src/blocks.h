@@ -6,6 +6,7 @@
 //                 "pos":  [x, y, z],   centre of the base, metres, world space
 //                 "size": [w, h, d],   along the block's local x, y, z
 //                 "yaw":  degrees,     optional (0); turns the block like an entity (+ = towards -X)
+//                 "pitch", "roll": degrees, optional (0); tilts it after the yaw, about its local x then z
 //                 "tex":  "wall" | "floor" | "ceiling" | "assets/textures/....png" } ]
 //                                       optional; default the blockout dev texture. The surface names
 //                                       pick the grid level's texture at the block's tile.

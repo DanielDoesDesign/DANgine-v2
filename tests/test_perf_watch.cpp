@@ -42,3 +42,22 @@ TEST_CASE("perf watch: one long stall makes a slow window") {
     CHECK(got.maxMs == doctest::Approx(3000.0f));
     CHECK(got.fps < 30.0f);
 }
+
+#include "core/engine_state.h"
+
+TEST_CASE("frame stats: hitches and the longest frame since the reset, p99 of the recent frames") {
+    dangine::FrameStats s; // no hitch_ms cvar: the budget is 50 ms
+    s.push(200.0f);        // a load before the reset
+    s.resetHitches();
+    CHECK(s.worstMs == 0.0f);
+    CHECK(s.percentile(0.99f) == 0.0f);
+    for (int i = 0; i < 119; ++i) s.push(16.0f);
+    CHECK(s.overBudget == 0);
+    s.push(80.0f);
+    CHECK(s.overBudget == 1);
+    CHECK(s.worstMs == 80.0f);
+    CHECK(s.percentile(0.99f) == 16.0f); // nearest rank of 120: the second longest
+    s.push(70.0f);
+    CHECK(s.overBudget == 2);
+    CHECK(s.percentile(0.99f) == 70.0f);
+}

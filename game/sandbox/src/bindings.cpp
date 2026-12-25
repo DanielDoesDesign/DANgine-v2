@@ -19,15 +19,18 @@ const std::vector<BindingDef>& bindingDefs() {
         {Act::Potion, "bind_potion", "Drink potion", "Q"},
         {Act::Noclip, "bind_noclip", "Noclip", "N"},
         {Act::Edit, "bind_edit", "Edit mode", "F4"},
-        {Act::Nudge, "bind_nudge", "Editor: hold to nudge (WASD, Space / C)", "Left Alt"},
-        {Act::GizmoMode, "bind_gizmo", "Editor: gizmo move / rotate / scale", "Q"},
-        {Act::Fly, "bind_fly", "Editor in game: fly out of body (back to it after)", "F5"},
+        {Act::Nudge, "bind_nudge", "Hold to nudge the selection (WASD, Space / C)", "Left Alt", true},
+        {Act::GizmoMove, "bind_gizmo_move", "Gizmo: move", "T", true},
+        {Act::GizmoRotate, "bind_gizmo_rotate", "Gizmo: rotate", "Y", true},
+        {Act::GizmoScale, "bind_gizmo_scale", "Gizmo: scale", "U", true},
+        {Act::GizmoFull, "bind_gizmo_full", "Hold for the full gizmo (up / down, pitch and roll rings)", "Left Ctrl", true},
+        {Act::Fly, "bind_fly", "In game: fly out of body (back to it after)", "F5", true},
     };
     return defs;
 }
 
 void registerBindings() {
-    for (const BindingDef& d : bindingDefs()) dangine::cvars().add(d.cvar, d.key, std::string("key: ") + d.label);
+    for (const BindingDef& d : bindingDefs()) dangine::cvars().add(d.cvar, d.key, std::string(d.editor ? "key (editor): " : "key: ") + d.label);
 }
 
 dangine::Key boundKey(Act act) {

@@ -1,6 +1,7 @@
 #include "editor.h"
 #include "editor_math.h"
 #include "editor_tables.h"
+#include "gizmo3d.h"
 #include "bindings.h"
 
 #include "thumbnails.h"
@@ -149,6 +150,7 @@ bool Editor::begin(std::string& why) {
     if (validName(ctx_.level)) recent_.add(ctx_.level);
     if (!toolUsable(static_cast<int>(tool_))) tool_ = Tool::Select; // e.g. Raise, and now a dungeon
     active_ = true;
+    rightMode_ = -1; // hold mode frees the cursor on the first update
     wasNoclip_ = ctx_.player->noclip();
     flying_ = false;
     applyEditCheats(true);
@@ -663,7 +665,7 @@ void Editor::setPos(glm::vec2 p) {
     if (Transform* t = ctx_.registry.get<Transform>(entityFor(selected_))) { // on screen now, rebuilt soon
         t->position.x = p.x;
         t->position.z = p.y;
-        if (ctx_.terrain) t->position.y = ctx_.terrain->heightAt(p.x, p.y);
+        if (ctx_.terrain) t->position.y = ctx_.terrain->heightAt(p.x, p.y) + e->value("lift", 0.0f);
     }
 }
 
@@ -689,9 +691,25 @@ void Editor::update(const dangine::Input& in, float dt) {
         looking_ = false;
         if (lookHeld_ < 0.25f) openContext_ = true; // a click, not a look: the context menu
     }
+    rightTaken_ = false;
+    if (!studio_) { // in game: right click frees the cursor for the edit window (ed_right_click)
+        const int mode = rightClickHolds() ? 1 : 0;
+        if (std::exchange(rightMode_, mode) != mode && mode == 1 && !looking_) dangine::input().setMouseCaptured(false); // hold: free until held
+        if (!looking_ && dangine::input().mouseCaptured() && in.pressed(Key::MouseRight)) {
+            dangine::input().setMouseCaptured(false);
+            rightTaken_ = true; // view3D must not take the same click to capture it again
+        }
+    }
+    if (bindCapture_ >= 0) return; // Editor controls wants the next key: it is not an editor key
     if (in.pressed(Key::F1)) helpOpen_ = !helpOpen_;
     const bool ctrl = in.down(Key::LCtrl) || in.down(Key::RCtrl);
     const bool shift = in.down(Key::LShift) || in.down(Key::RShift);
+    // The full gizmo while its key is held; a handle only it shows stays until the drag ends.
+    const bool fullHandle = gizmoDrag_ == gizmo3d::kRingPitch || gizmoDrag_ == gizmo3d::kRingRoll ||
+                            (!blockSel_ && gizmo_ == Gizmo::Move && (gizmoDrag_ == 1 || gizmoDrag_ == gizmo3d::kPlane + 0 || gizmoDrag_ == gizmo3d::kPlane + 2));
+    gizmoFull_ = held(in, Act::GizmoFull) || fullHandle;
+    // Ctrl+key is never also a tool or a move; Ctrl held alone still aims and drags (the full gizmo's key).
+    const bool keys = !ctrl;
     if (ctrl) {
         if (in.pressed(Key::Z)) undo();
         if (in.pressed(Key::Y)) redo();
@@ -701,10 +719,9 @@ void Editor::update(const dangine::Input& in, float dt) {
             if (savedAs_.empty()) openSaveAs_ = true; // a generated level needs a name first
             else save("", status_);
         }
-        return; // Ctrl+key is never also a tool or a move
     }
     const std::vector<int> keyed = visibleTools(); // 1-9: the tools in the panel's order
-    for (int i = 0; i < std::min(9, static_cast<int>(keyed.size())); ++i) {
+    for (int i = 0; keys && i < std::min(9, static_cast<int>(keyed.size())); ++i) {
         if (!in.pressed(static_cast<Key>(static_cast<int>(Key::Num1) + i))) continue;
         if (toolUsable(keyed[static_cast<std::size_t>(i)])) tool_ = static_cast<Tool>(keyed[static_cast<std::size_t>(i)]);
         else status_ = std::format("{}: select something it works on first", toolTable()[static_cast<std::size_t>(keyed[static_cast<std::size_t>(i)])].label);
@@ -742,16 +759,23 @@ void Editor::update(const dangine::Input& in, float dt) {
         }
     }
     if (!studio_ && hit(in, Act::Fly)) setFlying(!flying_);
-    if (hit(in, Act::GizmoMode) && (!studio_ || focus3D_)) gizmo_ = static_cast<Gizmo>((static_cast<int>(gizmo_) + 1) % 3);
-    if (in.pressed(Key::Up)) nudge(fwd * step);
-    if (in.pressed(Key::Down)) nudge(-fwd * step);
-    if (in.pressed(Key::Right)) nudge(right * step);
-    if (in.pressed(Key::Left)) nudge(-right * step);
-    if (in.pressed(Key::R)) rotate(blockSel_ ? (shift ? -90.0f : 90.0f) : (shift ? -15.0f : 15.0f));
-    if (in.pressed(Key::PageUp)) raise(step);
-    if (in.pressed(Key::PageDown)) raise(-step);
-    if (in.pressed(Key::Delete) || in.pressed(Key::Backspace)) remove();
-    if (in.pressed(Key::F)) frameViews_ = true;
+    // The gizmo's three modes, one key each (side by side on the keyboard; Editor controls rebinds them).
+    if (keys && (!studio_ || focus3D_)) {
+        if (hit(in, Act::GizmoMove)) gizmo_ = Gizmo::Move;
+        if (hit(in, Act::GizmoRotate)) gizmo_ = Gizmo::Rotate;
+        if (hit(in, Act::GizmoScale)) gizmo_ = Gizmo::Scale;
+    }
+    if (keys) {
+        if (in.pressed(Key::Up)) nudge(fwd * step);
+        if (in.pressed(Key::Down)) nudge(-fwd * step);
+        if (in.pressed(Key::Right)) nudge(right * step);
+        if (in.pressed(Key::Left)) nudge(-right * step);
+        if (in.pressed(Key::R)) rotate(blockSel_ ? (shift ? -90.0f : 90.0f) : (shift ? -15.0f : 15.0f));
+        if (in.pressed(Key::PageUp)) raise(step);
+        if (in.pressed(Key::PageDown)) raise(-step);
+        if (in.pressed(Key::Delete) || in.pressed(Key::Backspace)) remove();
+        if (in.pressed(Key::F)) frameViews_ = true;
+    }
     const bool aiming = dangine::input().mouseCaptured() && !looking_;
     // The gizmo at the crosshair: aim at a handle and hold left. The camera holds still
     // (holdsCamera) and the mouse moves a cursor from the screen's centre that drags the handle.
@@ -858,13 +882,18 @@ void Editor::draw(dangine::Renderer& r) {
     drawChipGhost(r);
 }
 
+bool Editor::paused() const {
+    if (!studio_ || gizmoDrag_ >= 0 || chipDrag_) return false;
+    return ImGui::GetIO().AppFocusLost || (!focus3D_ && !looking_);
+}
+
 bool Editor::animate() const {
     static const dangine::CVar* a = dangine::cvars().find("ed_animate");
     return !a || a->asBool();
 }
 
 dangine::ScreenRect Editor::sceneArea() const {
-    return active_ && studio_ ? area_ : dangine::ScreenRect{};
+    return active_ ? area_ : dangine::ScreenRect{}; // the studio's 3D window, or right of the in-game panel
 }
 
 // The 3D view in a rectangle of the screen (ImGui coordinates): its overlay (selection, move
@@ -951,6 +980,11 @@ void Editor::view3D(ImVec2 min, ImVec2 size, bool hovered, ImDrawList* dl) {
     hover3D_ = hovered;
     if (!hovered || aiming) return;
     if (studio_ && !focus3D_ && ImGui::IsMouseClicked(ImGuiMouseButton_Middle)) focus3D_ = true; // the keyboard only
+    if (ImGui::IsMouseClicked(ImGuiMouseButton_Right) && rightTaken_) return; // that click freed the cursor
+    if (ImGui::IsMouseClicked(ImGuiMouseButton_Right) && !studio_ && !rightClickHolds()) { // in game, toggle: back to the crosshair
+        dangine::input().setMouseCaptured(true);
+        return;
+    }
     if (ImGui::IsMouseClicked(ImGuiMouseButton_Right)) { // hold to look around (WASD flies)
         dangine::input().setMouseCaptured(true);
         looking_ = true;
@@ -965,11 +999,7 @@ void Editor::view3D(ImVec2 min, ImVec2 size, bool hovered, ImDrawList* dl) {
         gizmoBegin(rayO, rayD, gizmoHover_);
         return;
     }
-    if (studio_) { // into the game view: the mouse looks, WASD fly, the crosshair aims (Esc lets go)
-        dangine::input().setMouseCaptured(true);
-        aim3D_ = focus3D_ = true;
-        return;
-    }
+    focus3D_ = studio_ || focus3D_; // the studio: the keys (tools, gizmo mode) go to the view; it selects where clicked
     glm::vec3 o, d;
     rayAt(p, mouse, o, d);
     painting_ = toolDrags(), paintRecorded_ = false;
@@ -1016,7 +1046,7 @@ void Editor::orthoView(OrthoView& v) {
         const float k = io.DisplayFramebufferScale.x > 0.0f ? io.DisplayFramebufferScale.x : 1.0f;
         const OrthoView::Stamp now{std::max(1, static_cast<int>(size.x * k)), std::max(1, static_cast<int>(size.y * k)), v.centre, v.scale,
                                    revision_ + reloads_ * 1000003u, selected_, blockSel_, camRest_, camRestFwd_,
-                                   orthoGizmoMode(v), v.hover, orthoGizmoView_ == &v ? orthoHandle_ : -1};
+                                   orthoGizmoMode(v), v.hover, orthoGizmoView_ == &v ? orthoHandle_ : -1, editorTheme()};
         if (!(now == v.last)) {
             const auto t0 = std::chrono::steady_clock::now();
             paintOrtho(v, now.w, now.h, k);
@@ -1077,13 +1107,24 @@ void Editor::orthoView(OrthoView& v) {
         if (tool_ != Tool::Place && tool_ != Tool::Block) paintDrag_ = &v;
         return;
     }
-    // Select: the nearest entity dot, else a block under the cursor; then drag it.
+    // Select: the smallest entity whose box (on screen, at least 8 px around its middle) holds the
+    // cursor, else a block under the cursor; then drag it.
     int best = -1;
-    float bestD = 8.0f;
-    ctx_.registry.each<LevelRef, Transform>([&](Entity, LevelRef& ref, Transform& tr) {
-        const ImVec2 s = toScreen(tr.position + glm::vec3(0.0f, 0.4f, 0.0f));
-        const float d = std::hypot(s.x - io.MousePos.x, s.y - io.MousePos.y);
-        if (d < bestD) best = ref.index, bestD = d;
+    float bestArea = 1e30f;
+    ctx_.registry.each<LevelRef, Transform>([&](Entity e, LevelRef& ref, Transform& tr) {
+        ImVec2 lo(1e30f, 1e30f), hi(-1e30f, -1e30f);
+        if (std::array<glm::vec3, 8> box; entityBox(e, box)) {
+            for (const glm::vec3& corner : box) {
+                const ImVec2 q = toScreen(corner);
+                lo = ImVec2(std::min(lo.x, q.x), std::min(lo.y, q.y)), hi = ImVec2(std::max(hi.x, q.x), std::max(hi.y, q.y));
+            }
+        } else {
+            lo = hi = toScreen(tr.position + glm::vec3(0.0f, 0.4f, 0.0f));
+        }
+        const ImVec2 mid((lo.x + hi.x) * 0.5f, (lo.y + hi.y) * 0.5f);
+        lo = ImVec2(std::min(lo.x, mid.x - 8.0f), std::min(lo.y, mid.y - 8.0f)), hi = ImVec2(std::max(hi.x, mid.x + 8.0f), std::max(hi.y, mid.y + 8.0f));
+        const float area = (hi.x - lo.x) * (hi.y - lo.y);
+        if (io.MousePos.x >= lo.x && io.MousePos.x <= hi.x && io.MousePos.y >= lo.y && io.MousePos.y <= hi.y && area < bestArea) best = ref.index, bestArea = area;
     });
     bool picked = select(best);
     if (!picked) {
@@ -1142,9 +1183,17 @@ void Editor::imgui() {
         const glm::vec2 fb(io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
         view3D(ImVec2(r.x / fb.x, r.y / fb.y), ImVec2(r.w / fb.x, r.h / fb.y),
                !ImGui::IsWindowHovered(ImGuiHoveredFlags_AnyWindow | ImGuiHoveredFlags_AllowWhenBlockedByActiveItem), ImGui::GetBackgroundDrawList());
-        ImGui::SetNextWindowPos(ImVec2(10, 10), ImGuiCond_FirstUseEver);
-        ImGui::SetNextWindowSize(ImVec2(250, 0), ImGuiCond_FirstUseEver);
-        if (ImGui::Begin("Edit mode")) {
+        // Docked to the left, full height (drag its right edge for width); the 3D view takes the rest.
+        ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
+        ImGui::SetNextWindowSize(ImVec2(ImGui::GetFontSize() * 20.0f, io.DisplaySize.y), ImGuiCond_FirstUseEver);
+        ImGui::SetNextWindowSizeConstraints(ImVec2(ImGui::GetFontSize() * 14.0f, io.DisplaySize.y),
+                                            ImVec2(std::max(ImGui::GetFontSize() * 14.0f, io.DisplaySize.x * 0.5f), io.DisplaySize.y));
+        const bool panelOpen = ImGui::Begin("Edit mode", nullptr, ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoDocking);
+        { // the scene: right of the panel (framebuffer pixels, as the studio's area_)
+            const float panel = ImGui::GetWindowWidth();
+            area_ = {panel * fb.x, 0.0f, std::max(1.0f, io.DisplaySize.x - panel) * fb.x, io.DisplaySize.y * fb.y};
+        }
+        if (panelOpen) {
             ImGui::Text("%s%s", ctx_.level.c_str(), dirty_ ? "  *" : "");
             ImGui::TextDisabled("%s", hoverText().c_str());
             toolsUi();
@@ -1173,11 +1222,17 @@ void Editor::imgui() {
                 if (changed) applyEditCheats(false), applyEditCheats(true), saveEditorSettings(fromStudio_ ? false : true);
             }
             dataTablesButton();
+            ImGui::SameLine();
+            if (ImGui::Button("Controls...")) showControls_ = true;
             if (!status_.empty()) ImGui::TextWrapped("%s", status_.c_str());
             const std::string fly = dangine::keyName(boundKey(Act::Fly)) + (flying_ ? ": back to body" : ": fly");
-            ImGui::TextDisabled("%s   %s", fly.c_str(), fromStudio_ ? "Esc x2: studio   F4: play" : "Esc: cursor   F4: game");
+            const char* mouse = rightClickHolds() ? "hold right click: look" : "right click: cursor / aim";
+            ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+            ImGui::TextWrapped("%s   %s   %s", fly.c_str(), mouse, fromStudio_ ? "Enter: studio   F4: play" : "F4: game");
+            ImGui::PopStyleColor();
         }
         ImGui::End();
+        controlsUi();
         saveAsPopup();
         return;
     }
@@ -1185,9 +1240,63 @@ void Editor::imgui() {
     frameViews_ = false;
 }
 
+// A view's own title bar (its dock tab bar is hidden): the name on the left, Maximise / Restore on
+// the right, a double click anywhere else on it toggles too. Maximised, the view fills the middle
+// (Tools, Outliner and Properties stay); the others are not submitted, so their docked space goes to it.
+void Editor::viewTitleBar(const char* view) {
+    const bool isMax = maximized_ == view;
+    const ImGuiStyle& style = ImGui::GetStyle();
+    const ImVec2 at = ImGui::GetCursorScreenPos();
+    const float width = ImGui::GetContentRegionAvail().x, height = ImGui::GetFrameHeight();
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const bool focused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows) || (std::string_view(view) == "3D" && focus3D_);
+    dl->AddRectFilled(at, ImVec2(at.x + width, at.y + height), ImGui::GetColorU32(focused ? ImGuiCol_TitleBgActive : ImGuiCol_TitleBg));
+    dl->AddText(ImVec2(at.x + style.FramePadding.x + 2.0f, at.y + (height - ImGui::GetTextLineHeight()) * 0.5f), ImGui::GetColorU32(ImGuiCol_Text), view);
+    if (std::string_view(view) == "3D" && paused()) { // nothing runs until it is clicked
+        const float nameW = ImGui::CalcTextSize(view).x;
+        dl->AddText(ImVec2(at.x + style.FramePadding.x + 2.0f + nameW + 10.0f, at.y + (height - ImGui::GetTextLineHeight()) * 0.5f),
+                    ImGui::GetColorU32(ImGuiCol_TextDisabled), "paused (click to run)");
+    }
+    const char* label = isMax ? "Restore" : "Maximise";
+    const float buttonW = ImGui::CalcTextSize(label).x + style.FramePadding.x * 2.0f;
+    ImGui::PushID(view);
+    ImGui::InvisibleButton("##title", ImVec2(std::max(1.0f, width - buttonW - 4.0f), height));
+    if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) setMaximized(isMax ? "" : view);
+    ImGui::SameLine(0.0f, 0.0f);
+    ImGui::SetCursorScreenPos(ImVec2(at.x + width - buttonW - 2.0f, at.y + (height - ImGui::GetTextLineHeight()) * 0.5f));
+    if (ImGui::SmallButton(label)) setMaximized(isMax ? "" : view);
+    ImGui::PopID();
+    ImGui::SetCursorScreenPos(ImVec2(at.x, at.y + height));
+}
+
+// Maximising keeps every dock node's size; restoring puts them back on the next frame, so a split
+// you dragged comes back where it was (ImGui would otherwise share the room out evenly).
+void Editor::setMaximized(const std::string& view) {
+    if (view == maximized_) return;
+    if (maximized_.empty()) { // leaving the four views: remember the splits
+        splitSizes_.clear();
+        for (const ImGuiStoragePair& p : GImGui->DockContext.Nodes.Data)
+            if (const auto* n = static_cast<const ImGuiDockNode*>(p.val_p)) splitSizes_.emplace_back(n->ID, n->SizeRef);
+    }
+    restoreSplits_ = view.empty();
+    maximized_ = view;
+}
+
 void Editor::studioUi() {
     const ImGuiIO& io = ImGui::GetIO();
-    if (ImGui::BeginMainMenuBar()) {
+    if (static int applied = -1; editorTheme() != applied) { // only on change: StyleColors* resets every colour
+        applied = editorTheme();
+        if (applied == 1) ImGui::StyleColorsLight();
+        else ImGui::StyleColorsDark();
+    }
+    // The bars are side bars of the height measured inside one (barHeight_): ImGui's own
+    // GetFrameHeight() outside a window does not include ed_font_size's scale, so the bars would
+    // reserve less than they draw and cover the docked panels' edges.
+    ImGuiViewport* vp = ImGui::GetMainViewport();
+    const float bar = barHeight_ > 0.0f ? barHeight_ : ImGui::GetFrameHeight();
+    constexpr ImGuiWindowFlags kBar = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_MenuBar;
+    if (ImGui::BeginViewportSideBar("##MainMenuBar", vp, ImGuiDir_Up, bar, kBar) && ImGui::BeginMenuBar()) {
+        barHeight_ = ImGui::GetCurrentWindow()->MenuBarHeight;
         if (ImGui::BeginMenu("File")) {
             if (ImGui::MenuItem("Save", "Ctrl+S")) {
                 if (savedAs_.empty()) openSaveAs_ = true;
@@ -1216,11 +1325,10 @@ void Editor::studioUi() {
             ImGui::EndMenu();
         }
         if (ImGui::BeginMenu("View")) {
-            const bool four = showOrtho_;
-            if (ImGui::MenuItem("Four views", nullptr, four)) showOrtho_ = true;
-            if (ImGui::MenuItem("3D only", nullptr, !four)) showOrtho_ = false;
+            if (ImGui::MenuItem("Four views", nullptr, maximized_.empty())) showOrtho_ = true, setMaximized("");
+            if (ImGui::MenuItem("3D only", nullptr, maximized_ == "3D")) setMaximized("3D"); // (each view: Maximise / Restore)
             if (ImGui::MenuItem("Frame selection", "F")) frameViews_ = true;
-            if (ImGui::MenuItem("Reset layout")) layoutBuilt_ = false;
+            if (ImGui::MenuItem("Reset layout")) layoutBuilt_ = false, maximized_.clear(), splitSizes_.clear(), restoreSplits_ = false;
             dataTablesMenuItem();
             dangine::CVar* wire = dangine::cvars().find("r_wireframe");
             if (wire && ImGui::MenuItem("Wireframe 3D", nullptr, wire->asBool())) dangine::cvars().set("r_wireframe", wire->asBool() ? "0" : "1");
@@ -1231,10 +1339,16 @@ void Editor::studioUi() {
         }
         if (ImGui::BeginMenu("Settings")) {
             if (ImGui::MenuItem("Editor settings...")) showSettings_ = true;
+            if (ImGui::MenuItem("Editor controls...")) showControls_ = true;
+            if (dangine::CVar* t = dangine::cvars().find("ed_theme"); t && ImGui::MenuItem("Light mode", nullptr, t->asInt() == 1)) {
+                dangine::cvars().set("ed_theme", t->asInt() == 1 ? "0" : "1");
+                saveEditorSettings(false);
+            }
             ImGui::EndMenu();
         }
         if (ImGui::BeginMenu("Play")) {
-            if (ImGui::MenuItem("Play from the player start", "F4 / Enter")) playRequested_ = true;
+            if (ImGui::MenuItem("Play from the player start", "F4")) playRequested_ = true;
+            if (ImGui::MenuItem("Edit in the full window, on foot", "Enter")) fullWindowRequested_ = true;
             if (ImGui::MenuItem("Set player start at the camera")) {
                 const dangine::Camera& cam = ctx_.player->camera();
                 const std::optional<Hit> down = castRay(cam.position, {0.0f, -1.0f, 0.0f}, 200.0f); // the ground below
@@ -1245,10 +1359,10 @@ void Editor::studioUi() {
         const std::string title = ctx_.level + (dirty_ ? "  (unsaved)" : "");
         ImGui::SameLine(io.DisplaySize.x - ImGui::CalcTextSize(title.c_str()).x - ImGui::GetFontSize() * 1.5f);
         ImGui::TextDisabled("%s", title.c_str());
-        ImGui::EndMainMenuBar();
+        ImGui::EndMenuBar();
     }
-    ImGuiViewport* vp = ImGui::GetMainViewport();
-    if (ImGui::BeginViewportSideBar("##status", vp, ImGuiDir_Down, ImGui::GetFrameHeight(), ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_MenuBar)) {
+    ImGui::End();
+    if (ImGui::BeginViewportSideBar("##status", vp, ImGuiDir_Down, bar, kBar)) {
         if (ImGui::BeginMenuBar()) {
             const float em = ImGui::GetFontSize(); // columns in font units, so a bigger font still fits
             ImGui::Text("%s", currentTool().label);
@@ -1256,8 +1370,8 @@ void Editor::studioUi() {
             ImGui::TextDisabled("%s", hoverShown_.empty() ? hoverText().c_str() : hoverShown_.c_str());
             ImGui::SameLine(em * 20.0f);
             ImGui::TextUnformatted(status_.c_str());
-            const char* hint = aim3D_ ? "3D: mouse looks, WASD fly, Esc lets go, Enter plays"
-                             : focus3D_ ? "3D: WASD fly, right drag looks" : "click the 3D view to fly";
+            const char* hint = looking_ ? "3D: mouse looks, WASD fly; let go for the cursor"
+                                        : "3D: click selects, hold right click to fly; Enter: full window, F4: play";
             const std::string fps = std::format("{:.0f} fps", io.Framerate);
             const float fpsW = ImGui::CalcTextSize("0000 fps").x;
             ImGui::SameLine(io.DisplaySize.x - fpsW - ImGui::CalcTextSize(hint).x - em * 2.0f);
@@ -1268,7 +1382,7 @@ void Editor::studioUi() {
         }
     }
     ImGui::End();
-    if (ImGui::BeginViewportSideBar("##hint", vp, ImGuiDir_Down, ImGui::GetFrameHeight(), ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_MenuBar)) {
+    if (ImGui::BeginViewportSideBar("##hint", vp, ImGuiDir_Down, bar, kBar)) {
         if (ImGui::BeginMenuBar()) { // the tool's hint: what the mouse will do, and what the cursor is on
             ImGui::TextUnformatted(mouseLine().c_str());
             ImGui::EndMenuBar();
@@ -1276,6 +1390,11 @@ void Editor::studioUi() {
     }
     ImGui::End();
     const ImGuiID dock = ImGui::DockSpaceOverViewport(0, vp, ImGuiDockNodeFlags_PassthruCentralNode);
+    if (!layoutChecked_) { // a layout loaded from editor_layout.ini (the engine's ImGui file) stays as it was arranged
+        layoutChecked_ = true;
+        const ImGuiDockNode* node = ImGui::DockBuilderGetNode(dock);
+        layoutBuilt_ = node && node->IsSplitNode();
+    }
     if (!layoutBuilt_) { // tools left, outliner and properties right, the four views in the middle
         layoutBuilt_ = true;
         ImGui::DockBuilderRemoveNode(dock);
@@ -1300,6 +1419,18 @@ void Editor::studioUi() {
         ImGui::DockBuilderDockWindow("Side", bottomRight);
         ImGui::DockBuilderFinish(dock);
     }
+    // No central node: ImGui keeps a dock space's central node even with nothing in it, which would
+    // leave a hole where a view stood (Maximise hides the other views). Every node then collapses
+    // when its window is not submitted, and its neighbours take the room.
+    if (ImGuiDockNode* central = ImGui::DockBuilderGetCentralNode(dock)) {
+        central->SetLocalFlags(central->LocalFlags & ~ImGuiDockNodeFlags_CentralNode);
+        if (ImGuiDockNode* root = ImGui::DockBuilderGetNode(dock)) root->CentralNode = nullptr;
+    }
+    if (restoreSplits_) { // Restore: the splits as they were before Maximise
+        restoreSplits_ = false;
+        for (const auto& [id, size] : splitSizes_)
+            if (ImGuiDockNode* n = ImGui::DockBuilderGetNode(id)) n->SizeRef = size;
+    }
     if (ImGui::Begin("Tools")) toolsUi();
     ImGui::End();
     if (ImGui::Begin("Outliner")) outlinerUi();
@@ -1309,13 +1440,26 @@ void Editor::studioUi() {
     static const dangine::CVar* fontSize = dangine::cvars().find("ed_font_size");
     if (fontSize) ImGui::GetStyle().FontScaleMain = static_cast<float>(std::clamp(fontSize->asInt(), 10, 32)) / 13.0f; // (13 px base)
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
-    if (showOrtho_) {
+    // A maximised view: only it is submitted, so its docked neighbours give it their room.
+    const auto shown = [&](const char* view) { return maximized_.empty() || maximized_ == view; };
+    // The views draw their own title bar (viewTitleBar), so their dock tab bars are hidden.
+    ImGuiWindowClass viewClass;
+    viewClass.DockNodeFlagsOverrideSet = ImGuiDockNodeFlags_NoTabBar;
+    if (showOrtho_ || !maximized_.empty()) {
         for (OrthoView& v : views_) {
-            if (ImGui::Begin(v.name, nullptr, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) orthoView(v);
+            if (!shown(v.name)) continue;
+            ImGui::SetNextWindowClass(&viewClass);
+            if (ImGui::Begin(v.name, nullptr, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
+                viewTitleBar(v.name);
+                orthoView(v);
+            }
             ImGui::End();
         }
     }
-    if (ImGui::Begin("3D", nullptr, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
+    if (shown("3D")) {
+      ImGui::SetNextWindowClass(&viewClass);
+      if (ImGui::Begin("3D", nullptr, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
+        viewTitleBar("3D");
         const ImVec2 min = ImGui::GetCursorScreenPos(), size = ImGui::GetContentRegionAvail();
         const glm::vec2 fb(io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
         area_ = {min.x * fb.x, min.y * fb.y, std::max(size.x, 1.0f) * fb.x, std::max(size.y, 1.0f) * fb.y}; // shapes the frame
@@ -1327,11 +1471,13 @@ void Editor::studioUi() {
             view3D(min, size, ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem), ImGui::GetWindowDrawList());
             if (focus3D_) ImGui::GetWindowDrawList()->AddRect(min, ImVec2(min.x + size.x, min.y + size.y), IM_COL32(90, 160, 255, 200), 0.0f, 0, 2.0f);
         }
+      }
+      ImGui::End();
     }
-    ImGui::End();
     ImGui::PopStyleVar();
     saveAsPopup();
     settingsUi();
+    controlsUi();
     helpUi();
     contextMenuUi();
     std::string name;
@@ -1349,6 +1495,21 @@ std::string Editor::hoverText() const {
                                 : std::format("{:.1f}, {:.1f}, {:.1f}", hit->point.x, hit->point.y, hit->point.z);
     }
     return text;
+}
+
+// Pitch and roll (after the yaw: about the local x, then z), as the full gizmo's rings turn them.
+void Editor::tiltFields(json& it) {
+    for (const char* key : {"pitch", "roll"}) {
+        float v = it.value(key, 0.0f);
+        const bool moved = ImGui::DragFloat(key[0] == 'p' ? "Pitch" : "Roll", &v, 1.0f, -180.0f, 180.0f, "%.0f");
+        if (ImGui::IsItemActivated()) edit(false); // one undo step per drag
+        if (!moved) continue;
+        v = std::round(std::clamp(v, -180.0f, 180.0f));
+        if (v == 0.0f) it.erase(key);
+        else it[key] = v;
+        if (Transform* t = blockSel_ ? nullptr : ctx_.registry.get<Transform>(entityFor(selected_))) (key[0] == 'p' ? t->pitchDeg : t->rollDeg) = v;
+        changed();
+    }
 }
 
 void Editor::selectionUi() {
@@ -1369,6 +1530,7 @@ void Editor::selectionUi() {
         const bool turned = ImGui::DragFloat("Yaw", &yaw, 1.0f, -360.0f, 360.0f, "%.0f");
         if (ImGui::IsItemActivated()) edit(false);
         if (turned) (*b)["yaw"] = yaw, changed();
+        tiltFields(*b);
         int ramp = b->value("shape", std::string("box")) == "ramp" ? 1 : 0;
         if (ImGui::Combo("Shape##block", &ramp, "Box\0Ramp\0")) edit(false), (*b)["shape"] = ramp ? "ramp" : "box", changed();
         static const char* kTex[] = {"blockout", "wall", "floor", "ceiling"};
@@ -1392,6 +1554,12 @@ void Editor::selectionUi() {
         float yaw = e->value("yaw", 0.0f);
         const float yawBefore = yaw;
         if (ImGui::DragFloat("Yaw", &yaw, 1.0f, -360.0f, 360.0f, "%.0f")) rotate(yaw - yawBefore);
+        float lift = e->value("lift", 0.0f);
+        const bool lifted = ImGui::DragFloat("Height", &lift, 0.02f, -50.0f, 200.0f, "%.2f m");
+        if (ImGui::IsItemActivated()) dragRecorded_ = false; // one undo step per drag
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Above the ground (the full gizmo's up / down arrow: hold %s)", dangine::keyName(boundKey(Act::GizmoFull)).c_str());
+        if (lifted) setLift(lift);
+        tiltFields(*e);
         float scale = e->value("scale", 1.0f);
         const bool scaled = ImGui::DragFloat("Scale", &scale, 0.01f, 0.1f, 20.0f, "%.2f");
         if (ImGui::IsItemActivated()) dragRecorded_ = false; // one undo step per drag
@@ -1407,6 +1575,9 @@ void Editor::selectionUi() {
             props_.onBeforeChange = [this] { edit(); };
         }
         if (editEntityProperties(*e, props_)) changed();
+        if (e->value("type", "") == "chest") { // its loot table
+            if (editLootTable(*e, props_)) changed();
+        }
     } else {
         ImGui::TextDisabled("Nothing selected");
         return;
@@ -1424,22 +1595,44 @@ void Editor::outlinerUi() {
         ImGui::EndChild();
         return;
     }
+    // Folders: Items, Enemies, NPCs, Level (props, buildings, lights, portals, then the blocks).
+    // Each row: its label, whether it is a block, its index. Empty folders are left out; a filter
+    // opens every folder so a match is never hidden in a closed one, and so does a selection made
+    // elsewhere (a click in a view) for its own folder.
+    struct Row { std::string label; bool block; int index; };
+    std::vector<Row> folders[4];
+    const auto matches = [&](const std::string& s) { return !outlinerFilter_[0] || s.find(outlinerFilter_) != std::string::npos; };
     int i = 0;
     for (const json& e : doc_.value("entities", json::array())) {
         const glm::vec2 p = entryPos(e);
-        const std::string label = std::format("{}  #{}  ({:.1f}, {:.1f})", e.value("type", "?"), i, p.x, p.y);
-        if (!outlinerFilter_[0] || label.find(outlinerFilter_) != std::string::npos) {
-            if (ImGui::Selectable(label.c_str(), !blockSel_ && selected_ == i)) select(i);
-        }
+        const std::string type = e.value("type", "?");
+        std::string label = std::format("{}  #{}  ({:.1f}, {:.1f})", type, i, p.x, p.y);
+        if (matches(label)) folders[static_cast<int>(prefabGroup(type))].push_back({std::move(label), false, i});
         ++i;
     }
     i = 0;
     for (const json& b : doc_.value("blocks", json::array())) {
-        const std::string label = std::format("[{}]  block {}", b.value("shape", "box"), i);
-        if (!outlinerFilter_[0] || label.find(outlinerFilter_) != std::string::npos) {
-            if (ImGui::Selectable(label.c_str(), blockSel_ && selected_ == i)) selectBlock(i);
-        }
+        std::string label = std::format("[{}]  block {}", b.value("shape", "box"), i);
+        if (matches(label)) folders[static_cast<int>(PrefabGroup::Level)].push_back({std::move(label), true, i});
         ++i;
+    }
+    const bool selectionMoved = selected_ != outlinerShown_.first || blockSel_ != outlinerShown_.second;
+    outlinerShown_ = {selected_, blockSel_};
+    static const char* kFolders[] = {"Items", "Enemies", "NPCs", "Level"};
+    for (int f = 0; f < 4; ++f) {
+        if (folders[f].empty()) continue;
+        const bool holdsSelection = std::ranges::any_of(folders[f], [&](const Row& r) { return r.block == blockSel_ && r.index == selected_; });
+        if (outlinerFilter_[0] || (selectionMoved && holdsSelection)) ImGui::SetNextItemOpen(true);
+        const std::string head = std::format("{} ({})###{}", kFolders[f], folders[f].size(), kFolders[f]);
+        if (!ImGui::TreeNodeEx(head.c_str(), ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_SpanAvailWidth)) continue;
+        for (const Row& r : folders[f]) {
+            const bool isSel = r.block == blockSel_ && r.index == selected_;
+            ImGui::PushID(r.block ? -1 - r.index : r.index);
+            if (ImGui::Selectable(r.label.c_str(), isSel)) r.block ? selectBlock(r.index) : select(r.index);
+            if (isSel && selectionMoved) ImGui::SetScrollHereY();
+            ImGui::PopID();
+        }
+        ImGui::TreePop();
     }
     ImGui::EndChild();
 }

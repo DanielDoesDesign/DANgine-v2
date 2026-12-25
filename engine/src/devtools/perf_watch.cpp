@@ -1,8 +1,16 @@
 #include "devtools/perf_watch.h"
 
+#include "core/engine_state.h"
+
+#include <dangine/console.h>
+#include <dangine/cvar.h>
+#include <dangine/devtools.h>
+
 #include <algorithm>
 #include <chrono>
+#include <cstdlib>
 #include <format>
+#include <thread>
 
 namespace dangine {
 
@@ -41,6 +49,27 @@ bool PerfWatch::frame(double now, float frameMs, bool counts, const Settings& s,
 std::string localTimestamp() {
     const auto now = std::chrono::zoned_time{std::chrono::current_zone(), std::chrono::system_clock::now()};
     return std::format("{:%Y-%m-%d %H:%M:%S}", std::chrono::floor<std::chrono::seconds>(now.get_local_time()));
+}
+
+void registerHitchWatches(EngineState& e) {
+    e.stats.hitchMs = cvars().add("hitch_ms", "50", "frames longer than this (ms) count as hitches (watch hitches)");
+    console().addCommand("hitch_reset", "restart hitch measurement (watches frame_ms_max, hitches, frame_ms_p99)",
+                         [&e](const Console::Args&, std::string& out) {
+                             e.stats.resetHitches();
+                             out += "hitch measurement reset\n";
+                         });
+    console().addCommand("dev_sleep", "dev_sleep <ms>: stall this frame (forces a hitch, at most 2000 ms)",
+                         [](const Console::Args& a, std::string& out) {
+                             const int ms = std::clamp(a.size() > 1 ? std::atoi(a[1].c_str()) : 100, 0, 2000);
+                             std::this_thread::sleep_for(std::chrono::milliseconds(ms));
+                             out += std::format("slept {} ms\n", ms);
+                         });
+    watch("frame_ms_max", [&e] { return static_cast<double>(e.stats.worstMs); },
+          "longest frame (wall-clock ms) since hitch_reset");
+    watch("hitches", [&e] { return static_cast<double>(e.stats.overBudget); },
+          "frames over hitch_ms since hitch_reset");
+    watch("frame_ms_p99", [&e] { return static_cast<double>(e.stats.percentile(0.99f)); },
+          "99th percentile frame time (ms) of the last 120 frames since hitch_reset");
 }
 
 } // namespace dangine

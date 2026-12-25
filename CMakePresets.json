@@ -12,6 +12,7 @@
         "CMAKE_C_COMPILER": "clang",
         "CMAKE_CXX_COMPILER": "clang++",
         "VCPKG_TARGET_TRIPLET": "arm64-windows",
+        "VCPKG_OVERLAY_TRIPLETS": "${sourceDir}/triplets",
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
       }
     },

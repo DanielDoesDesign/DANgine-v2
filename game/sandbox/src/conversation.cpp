@@ -98,7 +98,6 @@ void speak(GameContext& ctx, Conversation& c, const std::vector<std::string>& li
     c.lastLine = lines.back();
     if (hasBubble(ctx, c)) {
         SayOptions o;
-        o.log = true;
         if (c.speaker != ctx.playerEntity) o.name = c.speakerName;
         say(ctx, c.speaker, lines, o);
         return;
@@ -414,7 +413,6 @@ bool pickChoice(GameContext& ctx, int index) {
     silence(ctx, *c); // the held question
     c->choices.clear();
     c->lastLine.clear();
-    if (ctx.hud) ctx.hud->message("> " + choice.text);
     for (const std::string& e : choice.effects) applyEffect(ctx, self, *c, e);
     if (!goTo(ctx, self, *c, choice.next, from) || !step(ctx, self, *c)) finish(ctx, self);
     return true;

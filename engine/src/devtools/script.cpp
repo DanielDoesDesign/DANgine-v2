@@ -33,7 +33,7 @@ std::optional<double> readValue(const std::string& name) {
     return std::nullopt;
 }
 
-// Evaluates {"<key>": name, "eq"|"near"|"lt"|"le"|"gt"|"ge": value, "tol": t}.
+// Evaluates {"<key>": name, "eq"|"ne"|"near"|"lt"|"le"|"gt"|"ge": value, "tol": t}.
 // Returns ok + a human readable description.
 bool evaluate(const json& cond, const char* key, std::string& description) {
     const std::string name = cond.value(key, "");
@@ -49,6 +49,7 @@ bool evaluate(const json& cond, const char* key, std::string& description) {
     };
     static constexpr Op kOps[] = {
         {"eq", [](double x, double y, double) { return std::abs(x - y) <= 1e-6; }},
+        {"ne", [](double x, double y, double) { return std::abs(x - y) > 1e-6; }},
         {"near", [](double x, double y, double tol) { return std::abs(x - y) <= tol; }},
         {"lt", [](double x, double y, double) { return x < y; }},
         {"le", [](double x, double y, double) { return x <= y; }},

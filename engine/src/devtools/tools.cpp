@@ -2,6 +2,7 @@
 #include "devtools/control.h"
 #include "core/input_impl.h"
 #include "devtools/watch.h"
+#include "devtools/ui_items.h"
 
 #include <dangine/console.h>
 #include <dangine/cvar.h>
@@ -187,7 +188,18 @@ std::vector<mcp::ToolDef> engineToolDefinitions() {
                  {"buttons", {{"type", "array"}, {"items", {{"type", "string"}}},
                               {"description", "pointer buttons held: left, right, middle ([] = release)"}}},
                  {"wheel", {{"type", "number"}, {"description", "wheel notches for the next update"}}},
-                 {"window", {{"type", "boolean"}, {"description", "pointer/buttons/wheel go to ImGui in window pixels (editor windows); they stay as set until the next call (buttons [] releases)"}}}})},
+                 {"window", {{"type", "boolean"}, {"description", "pointer/buttons/wheel go to ImGui in window pixels (editor windows); they stay as set until the next call (buttons [] releases)"}}},
+                 {"click", {{"type", "string"}, {"description", "click the ImGui widget with this label (exact, else the only one containing it; see ui_items): moves the pointer there, presses and releases"}}},
+                 {"in", {{"type", "string"}, {"description", "click: only widgets in a window whose name contains this"}}},
+                 {"index", {{"type", "integer"}, {"description", "click: which of several matches (0-based)"}}},
+                 {"click_button", {{"type", "string"}, {"description", "click: left (default), right or middle"}}}})},
+        {"ui_items",
+         "Dear ImGui's windows and widgets last frame, as text: windows (rect [x, y, w, h] in window pixels, "
+         "off_screen pixels per side, hidden, collapsed, child_of, dock: node, node_rect, tab_shown, behind, tabs) "
+         "and widgets (label, window, rect, visible: the fraction not clipped by its window or the screen, "
+         "state: hovered / checked / unchecked / open / closed / input). Filters: `window` (name contains), "
+         "`label` (contains), `windows_only`. Click one with input_inject {\"click\": label, \"in\": window}.",
+         schema({{"window", {{"type", "string"}}}, {"label", {{"type", "string"}}}, {"windows_only", {{"type", "boolean"}}}})},
         {"capture_frame",
          "Capture the low-res game frame as a PNG (nearest-upscaled), returned inline and saved to disk. "
          "window: true captures the whole window as presented instead (ImGui included, the next frame).",
@@ -288,6 +300,18 @@ json runEngineTool(EngineState& e, const std::string& name, const json& args) {
         return Protocol::textResult(
             json{{"ui_size", {e.renderer->uiSize().x, e.renderer->uiSize().y}}, {"items", items}}.dump(2));
     }
+    if (name == "ui_items") {
+        const json snap = uiitems::snapshot(args.value("window", ""), args.value("label", ""), args.value("windows_only", false));
+        // One window / widget a line: compact, and easy to scan.
+        const auto list = [](const json& a) {
+            std::string s;
+            for (std::size_t i = 0; i < a.size(); ++i) s += (i ? ",\n  " : "\n  ") + a[i].dump();
+            return s + "\n]";
+        };
+        std::string text = "{\"screen\": " + snap["screen"].dump() + ",\n\"windows\": [" + list(snap["windows"]);
+        if (snap.contains("items")) text += ",\n\"items\": [" + list(snap["items"]);
+        return Protocol::textResult(text + "}");
+    }
     if (name == "watch_get") {
         json out = json::object();
         if (args.contains("names") && args["names"].is_array() && !args["names"].empty()) {
@@ -374,6 +398,14 @@ json runEngineTool(EngineState& e, const std::string& name, const json& args) {
         e.stepFrames += std::clamp(args.value("frames", 1), 1, 10000);
         return Protocol::textResult(std::format("stepping {} frame(s) from game time {:.3f}s", e.stepFrames,
                                                 e.gameTime));
+    }
+    if (name == "input_inject" && args.contains("click")) { // an ImGui widget, by its label
+        std::string why;
+        const std::optional<ImVec2> at = uiitems::find(args.value("click", ""), args.value("in", ""), args.value("index", -1), why);
+        if (!at) return Protocol::textResult(why, true);
+        const std::string b = args.value("click_button", "left");
+        inputImpl().injectWindowClick({at->x, at->y}, b == "right" ? 1 : b == "middle" ? 2 : 0);
+        return Protocol::textResult(std::format("clicking '{}' at ({:.0f}, {:.0f}) (pressed and released over the next frames)", args.value("click", ""), at->x, at->y));
     }
     if (name == "input_inject") {
         std::vector<std::string> keys = args.value("keys", std::vector<std::string>{});

@@ -34,8 +34,10 @@ std::uint32_t nextRandom(std::uint32_t& s) { // xorshift32: deterministic per en
 }
 
 glm::mat4 modelMatrix(const Transform& t) {
-    return glm::scale(glm::rotate(glm::translate(glm::mat4(1.0f), t.position), glm::radians(t.yawDeg), {0, 1, 0}),
-                      t.scale);
+    glm::mat4 m = glm::rotate(glm::translate(glm::mat4(1.0f), t.position), glm::radians(t.yawDeg), {0, 1, 0});
+    if (t.pitchDeg != 0.0f) m = glm::rotate(m, glm::radians(t.pitchDeg), {1, 0, 0});
+    if (t.rollDeg != 0.0f) m = glm::rotate(m, glm::radians(t.rollDeg), {0, 0, 1});
+    return glm::scale(m, t.scale);
 }
 
 float horizontal(const glm::vec3& a, const glm::vec3& b) { return std::hypot(a.x - b.x, a.z - b.z); }
@@ -128,6 +130,7 @@ void brainSystem(GameContext& ctx, float dt) {
     }
     const Transform* target = reg.get<Transform>(ctx.playerEntity);
     reg.each<Brain, Body, Transform>([&](Entity e, Brain& brain, Body& body, Transform& t) {
+        if (reg.has<Asleep>(e)) return; // far away: it does not think (sleep.h)
         const glm::vec3 pos = body.controller.position;
         body.input = {};
         glm::vec3 goal = pos;
@@ -195,6 +198,7 @@ void brainSystem(GameContext& ctx, float dt) {
 void bodySystem(GameContext& ctx, float dt) {
     const Transform* player = ctx.registry.get<Transform>(ctx.playerEntity);
     ctx.registry.each<Body, Transform>([&](Entity e, Body& body, Transform& t) {
+        if (ctx.registry.has<Asleep>(e)) return; // far away: it holds still (sleep.h)
         body.controller.update(*ctx.collision, body.input, dt, body.settings);
         // Bodies are not in the static world, so keep them out of the player's space by hand.
         if (player && !ctx.player->noclip()) {
@@ -222,6 +226,7 @@ void combatSystem(GameContext& ctx, float dt) {
     reg.each<Health>([&](Entity, Health& h) { h.hurtFlash = std::max(0.0f, h.hurtFlash - dt); });
 
     reg.each<Attacker, Transform>([&](Entity e, Attacker& a, Transform& t) {
+        if (reg.has<Asleep>(e)) return; // far away: cannot reach the player anyway (sleep.h)
         a.timer = std::max(0.0f, a.timer - dt);
         const Brain* brain = reg.get<Brain>(e);
         if (!playerHp || !pt || a.timer > 0.0f || (brain && brain->state != Brain::State::Attack)) return;
@@ -230,8 +235,6 @@ void combatSystem(GameContext& ctx, float dt) {
         if (ctx.cheats.god()) return; // god mode: the blow lands on nothing
         playerHp->hp = std::max(0.0f, playerHp->hp - a.damage);
         playerHp->hurtFlash = kHurtFlash;
-        const std::string& kind = reg.get<Name>(e)->kind;
-        ctx.hud->message(std::format("The {} hits you! (HP {:.0f})", kind, playerHp->hp));
     });
 
     // Deaths: monsters drop loot and vanish; the player wakes at the entrance.
@@ -243,7 +246,6 @@ void combatSystem(GameContext& ctx, float dt) {
             h.hp = h.max;
             return;
         }
-        ctx.hud->message(std::format("The {} bursts!", reg.get<Name>(e)->kind));
         if (const Bounty* b = reg.get<Bounty>(e)) giveXp(ctx, b->xp, reg.get<Name>(e)->kind);
         if (const Boss* boss = reg.get<Boss>(e)) {
             ctx.flags.insert(boss->flag);

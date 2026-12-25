@@ -24,7 +24,7 @@ Commands also run over MCP (`console_exec`) and in test scripts (`{"exec": "..."
 | Esc | menu (pauses the game) |
 | F3 | debug screen (wireframe, god mode, no clip, infinite ammo, ...) |
 | `` ` `` | console |
-| F1 | developer overlay |
+| F1 | edit mode: the editor's help (the developer overlay: Editor controls, while editing) |
 | F11 or Alt+Enter | fullscreen |
 | F2 | take control back from an MCP client |
 
@@ -55,8 +55,8 @@ The debug screen (Esc > Debug, or F3) and these commands: `god`, `noclip`, `infa
 | `errand` | errand hunt <boss|nearest|kind> | visit <npc> | enter <level> | stop: let the bot do it |
 | `flag` | flag [name]: list world flags, or set one (e.g. cleared:crypt) |
 | `freeze` | toggle frozen monsters (they stand still and do not attack) |
-| `give` | give <item> [count]: gem, arrows, potion or weapon:<id> (dagger sword axe bow hammer) |
-| `giveall` | every weapon (past the 3 slots: a cheat), 99 arrows, 5 potions and 50 gems |
+| `give` | give <item> [count]: gem, arrows, potion, shells, spikes, rockets or weapon:<id> (dagger sword axe bow hammer shotgun rocket_launcher...) |
+| `giveall` | every weapon (past the 3 slots: a cheat), 99 arrows, 50 shells, 200 spikes, 30 rockets, 5 potions and 50 gems |
 | `god` | toggle god mode: nothing hurts you |
 | `heal` | back to full health |
 | `help` | list commands |
@@ -102,13 +102,16 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `bind_back` | `S` | key: Move back |
 | `bind_down` | `C` | key: Fly down (noclip) |
 | `bind_edit` | `F4` | key: Edit mode |
-| `bind_fly` | `F5` | key: Editor in game: fly out of body (back to it after) |
+| `bind_fly` | `F5` | key (editor): In game: fly out of body (back to it after) |
 | `bind_forward` | `W` | key: Move forward |
-| `bind_gizmo` | `Q` | key: Editor: gizmo move / rotate / scale |
+| `bind_gizmo_full` | `Left Ctrl` | key (editor): Hold for the full gizmo (up / down, pitch and roll rings) |
+| `bind_gizmo_move` | `T` | key (editor): Gizmo: move |
+| `bind_gizmo_rotate` | `Y` | key (editor): Gizmo: rotate |
+| `bind_gizmo_scale` | `U` | key (editor): Gizmo: scale |
 | `bind_jump` | `Space` | key: Jump / fly up |
 | `bind_left` | `A` | key: Strafe left |
 | `bind_noclip` | `N` | key: Noclip |
-| `bind_nudge` | `Left Alt` | key: Editor: hold to nudge (WASD, Space / C) |
+| `bind_nudge` | `Left Alt` | key (editor): Hold to nudge the selection (WASD, Space / C) |
 | `bind_potion` | `Q` | key: Drink potion |
 | `bind_right` | `D` | key: Strafe right |
 | `bind_run` | `Left Shift` | key: Run |
@@ -122,6 +125,8 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `ed_gizmo_size` | `0.14` | editor: gizmo handle length as a part of the view height |
 | `ed_god` | `1` | editor: god mode while editing |
 | `ed_level` | `test_room` | dangine-editor: the level it opens |
+| `ed_right_click` | `0` | editor in game: right click 0 toggles the cursor (free / captured), 1 hold to look (the cursor is free otherwise) |
+| `ed_theme` | `0` | editor: UI colours: 0 dark, 1 light |
 | `ed_wire` | `0` | editor: white full-resolution wireframe over the level geometry |
 | `ed_wire_alpha` | `0.2` | editor: wireframe overlay opacity |
 | `ed_wire_mode` | `0` | editor: wireframe overlay lines: 0 every triangle, 1 edges only |
@@ -131,6 +136,7 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `perf_interval` | `60` | seconds between low-frame-rate reports, at least |
 | `perf_min_fps` | `30` | report when a second of play runs slower than this (0 = off) |
 | `r_aniso` | `1` | anisotropic filtering samples (1 = off; blurs everything on some drivers) |
+| `r_brightness` | `1.0` | sandbox: brightness of the 3D scene (gamma; 1 = as made, higher lifts the shadows) |
 | `r_fit` | `1` | internal width follows the window aspect so the image fills the screen |
 | `r_fullscreen` | `0` | borderless fullscreen on the current display (F11 / Alt+Enter) |
 | `r_haze` | `1` | sandbox: 0 = no height haze or light scattering (distance fog stays) |
@@ -142,7 +148,9 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `r_vsync` | `1` | wait for vertical sync |
 | `r_width` | `320` | internal (low-res) render width (ignored while r_fit is 1) |
 | `r_wireframe` | `0` | draw the world as lines (debug) |
+| `sb_charge` | `1` | sandbox: hold the attack button to build power with weapons that charge (weapons.csv charge); 0 strikes at once |
 | `sb_fov` | `75` | sandbox: vertical field of view in degrees |
+| `sb_fps` | `1` | sandbox: the frame rate in the HUD, bottom right |
 | `sb_freeze_ai` | `0` | debug: monsters stand still and do not attack |
 | `sb_god` | `0` | debug: nothing hurts the player |
 | `sb_hud` | `1` | sandbox: draw the HUD and message log |

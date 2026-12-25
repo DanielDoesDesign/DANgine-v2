@@ -155,8 +155,9 @@ bool clipEvent(GameContext& ctx, Entity e, std::string_view name) {
 dangine::BoneTRS animatorSample(const Animator& a, std::string_view bone) { return sampleFaded(a, bone); }
 
 void animatorSystem(GameContext& ctx, float dt) {
-    ctx.registry.each<Animator>([&](Entity, Animator& a) {
+    ctx.registry.each<Animator>([&](Entity e, Animator& a) {
         a.events.clear();
+        if (ctx.registry.has<Asleep>(e)) return; // far away: its clip pauses (sleep.h)
         if (a.fadeTime > 0.0f) a.fade = std::min(a.fade + dt, a.fadeTime);
         if (!a.player.playing()) return;
         a.player.update(dt, [&](const dangine::ClipEvent& ev) {

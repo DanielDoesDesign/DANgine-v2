@@ -45,7 +45,7 @@ Commands also run over MCP (`console_exec`) and in test scripts (`{"exec": "..."
 | Esc | menu (pauses the game) |
 | F3 | debug screen (wireframe, god mode, no clip, infinite ammo, ...) |
 | `` ` `` | console |
-| F1 | developer overlay |
+| F1 | edit mode: the editor's help (the developer overlay: Editor controls, while editing) |
 | F11 or Alt+Enter | fullscreen |
 | F2 | take control back from an MCP client |
 

@@ -1,0 +1,26 @@
+{
+  "name": "a chest opens with E: its loot table pays out (the loot popup shows it) and it stays open after a reload",
+  "steps": [
+    {"exec": "level test_room"},
+    {"exec": "respawn"},
+    {"expect": "sb_chests_open", "eq": 0},
+    {"expect": "sb_gems", "eq": 0},
+    {"note": "chest #18 at (24.5, 2.7) faces +z: stand in front of it, looking at it"},
+    {"tool": "player_teleport", "args": {"x": 24.5, "z": 4.2}},
+    {"tool": "player_look", "args": {"yaw": 0, "pitch": -20}},
+    {"step": 2},
+    {"exec": "use"},
+    {"step": 2},
+    {"expect": "sb_chests_open", "eq": 1},
+    {"note": "the default table: 3 gems always, a potion and arrows maybe"},
+    {"expect": "sb_gems", "eq": 3},
+    {"expect": "hud_loot", "gt": 0},
+    {"note": "used again: nothing more (it is open, no longer a thing to use)"},
+    {"exec": "use"},
+    {"expect": "sb_gems", "eq": 3},
+    {"note": "a reload keeps it open (its flag)"},
+    {"exec": "level test_room"},
+    {"step": 2},
+    {"expect": "sb_chests_open", "eq": 1}
+  ]
+}

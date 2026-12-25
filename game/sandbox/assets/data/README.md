@@ -27,8 +27,15 @@ One row per weapon; the id is also the pickup's prefab name and what `give weapo
 | `targets` | melee: how many enemies one swing can hit |
 | `cooldown` | seconds between attacks |
 | `knockback` | how hard a hit pushes |
-| `arrow_speed` | more than 0 makes it ranged: fires arrows at this speed (m/s), one arrow per shot |
+| `arrow_speed` | more than 0 makes it ranged: fires its `projectile` at this speed (m/s), one ammo per shot |
 | `price` | gems at the merchant |
+| `ammo` | what a shot costs: `arrows` (the default for ranged weapons), `shells`, `spikes` or `rockets` |
+| `pellets` | more than 0 makes it a hitscan gun: this many pellets per shot, `damage` each |
+| `spread` | pellets: the cone they scatter in, degrees |
+| `projectile` | with `arrow_speed`: `arrow` (arcs, sticks; the default), `spike` (straight, sticks), `grenade` (lobbed, bounces, bursts on a body or after 2.2 s) or `rocket` (straight, bursts on anything) |
+| `splash` | more than 0: the projectile bursts, hurting everything within this many metres (less at the edge; the player too, at half) |
+| `charge` | melee: seconds to a full charge when the attack button is held (empty or 0 = strikes at once); let go to swing. Settings `sb_charge 0` turns charging off |
+| `charge_damage` | melee: damage multiplier at a full charge (default 2) |
 
 ## enemies.csv
 One row per monster; the id is its prefab name (map files, `spawn <id>`, dungeon monster lists).

@@ -98,6 +98,19 @@ const SPECS = [
         b('iron', [-6, 0, -6], [-4, 13, 6]), b('iron', [4, 0, -6], [6, 13, 6]),
         b('brass', [-1, 6, 5], [1, 9, 6]),
     ] },
+    // The chest once opened (not a prefab: the chest swaps to it): walls round a pile of treasure,
+    // the lid (with its straps) tipped back past upright on its back edge.
+    { name: 'chest_open', parts: [
+        b('planks', [-7, 0, -5], [7, 2, 5], { grain: 'h' }),
+        b('planks', [-7, 2, -5], [-6, 8, 5], { grain: 'h' }), b('planks', [6, 2, -5], [7, 8, 5], { grain: 'h' }),
+        b('planks', [-6, 2, 4], [6, 8, 5], { grain: 'h' }), b('planks', [-6, 2, -5], [6, 8, -4], { grain: 'h' }),
+        b('brass', [-6, 2, -4], [6, 6, 4]), b('brass', [-3, 6, -2], [3, 7, 2]),
+        b('iron', [-6, 0, -6], [-4, 8, 6]), b('iron', [4, 0, -6], [6, 8, 6]),
+        b('brass', [-1, 6, 5], [1, 8, 6]),
+        b('darkplanks', [-7, 8, -5], [7, 12, 5], { rot: [-100, 0, 0], origin: [0, 8, -5], grain: 'h' }),
+        b('iron', [-6, 8, -6], [-4, 13, 6], { rot: [-100, 0, 0], origin: [0, 8, -5] }),
+        b('iron', [4, 8, -6], [6, 13, 6], { rot: [-100, 0, 0], origin: [0, 8, -5] }),
+    ] },
     // ---- world pieces ----
     { name: 'crate', parts: [
         b('planks', [-6, 1, -6], [6, 13, 6], { grain: 'h' }),

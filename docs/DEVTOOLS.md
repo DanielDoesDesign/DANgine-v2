@@ -14,6 +14,7 @@ F2 takes control back.
 | `input_inject` | hold keys (SDL names: `W`, `Space`, `Left Shift`; game mouse buttons `Mouse 1`/`Mouse 2`/`Mouse 3`) / mouse delta for N game updates; free cursor: `pointer` [x, y] (UI pixels), `buttons` (`left`/`right`/`middle`, `[]` releases), `wheel` (see below) |
 | `capture_frame` | the low-res frame as a PNG; `window: true`: the whole window as presented (ImGui, editor studio), answered after the next frame |
 | `ui_text` | text on screen last frame (HUD, log) with positions; cheaper than a capture |
+| `ui_items` | Dear ImGui windows (rect, `off_screen` pixels per side, hidden, collapsed, `dock`: node, `tab_shown`, `behind`, `tabs`) and widgets (label, window, rect, `visible` fraction, state: checked / open / hovered), last frame; filters `window`, `label`, `windows_only` |
 | `watch_get` | live values published by the game (`dangine::watch`) |
 | `run_script` | run a scenario (inline `steps` or `file`) and get pass/fail, log, recordings |
 | `control_acquire`, `control_release` | explicit control hand-over |
@@ -41,6 +42,23 @@ counts mean little. Click and drag a gem in the studio's Top view, then look:
 {"tool": "input_inject", "args": {"window": true, "buttons": []}}
 {"tool": "capture_frame", "args": {"window": true}}
 ```
+
+**Widgets by name, not pixels.** Dear ImGui is built with its test engine hooks
+(`triplets/arm64-windows.cmake`, `IMGUI_ENABLE_TEST_ENGINE`; no test engine library), which the engine
+uses to record every widget each frame. `ui_items` lists windows and widgets as text, so a layout
+check needs no capture: a docked tab that is not shown says `"tab_shown": false, "behind": "Outliner"`,
+a window past the screen edge says `"off_screen": {"right": 40}`, a half-scrolled button says
+`"visible": 0.5`. `input_inject` clicks a widget by its label (exact, else the only one containing
+it; `in` narrows to a window, `index` picks among several, `click_button` right / middle):
+```json
+{"tool": "ui_items", "args": {"window": "Edit mode", "windows_only": false}}
+{"tool": "input_inject", "args": {"click": "Controls...", "in": "Edit mode"}}
+{"tool": "watch_get", "args": {"names": ["ed_controls", "ed_looking", "ed_focus3d", "ed_full_window"]}}
+```
+Editor state watches: `ed_looking` (right click held), `ed_focus3d` (studio 3D view has the keys),
+`ed_studio`, `ed_full_window` (Enter's full-window edit mode), `ed_playing` (the game itself, editor
+exe), `ed_controls` / `ed_key_capture` (Editor controls window, binding waiting for a key),
+`ed_right_hold` (right click mode).
 
 Games add their own tools with `dangine::addTool` (see `engine/include/dangine/devtools.h`).
 
@@ -88,6 +106,19 @@ Command line: `sandbox --script file.json --script-exit` (exit code 0 = pass).
 
 **Rule of thumb:** every new gameplay feature gets watches for its state and at least one
 scenario; verify it live over MCP before merging.
+
+## Hitch measurement (frame budget)
+
+For "no frame over budget" checks (streaming): `hitch_reset` (console, or `{"exec": "hitch_reset"}`)
+starts a measurement; the engine watches then read `frame_ms_max` (longest frame since the reset),
+`hitches` (frames longer than cvar `hitch_ms`, default 50) and `frame_ms_p99` (99th percentile of
+the last 120 frames since the reset, nearest rank: with 120 frames, the second longest; one stall
+does not move it). Times are wall-clock per loop iteration, so they work in scenarios too: scripts
+advance the game by a fixed 1/60 s, but a slow update, render or load still shows as a long frame.
+Under ctest the window is hidden and vsync is off (`+r_vsync 0`), so idle frames are short; a debug
+build on a busy machine is slower, so keep thresholds generous. Whatever an `exec` step does (a
+level load, `dev_sleep <ms>`, which stalls up to 2000 ms) lands in the next frame's time, so `step`
+at least one frame before expecting on it. Example: `tests/scenarios/hitches.json`.
 
 ## Low-frame-rate reports
 

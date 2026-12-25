@@ -24,6 +24,9 @@ struct Transform {
     glm::vec3 position{0.0f}; // feet / base
     float yawDeg = 0.0f;
     glm::vec3 scale{1.0f};
+    // Tilt after the yaw (the editor's full gizmo; level params "pitch" / "roll"): about the local
+    // x axis, then the local z. Drawn models and rigs follow; colliders stay upright.
+    float pitchDeg = 0.0f, rollDeg = 0.0f;
 };
 
 // Billboard sprite, optionally an animated strip of `frames`.
@@ -77,6 +80,7 @@ struct Inventory {
     int gems = 0;
     int arrows = 0;
     int potions = 0;
+    int shells = 0, spikes = 0, rockets = 0; // gun ammo (weapons.csv "ammo")
 };
 
 // Weapons carried (ids from weaponDefs(); "fists" always first) and the attack rhythm.
@@ -90,6 +94,11 @@ struct Armory {
     float swing = 1e9f;    // seconds since the last attack (drives the view-model animation)
     int attack = 0;        // which of the weapon's attacks is swinging (0 primary, 1 secondary)
     float hitAt = -1.0f;   // seconds into the swing when the blow lands / the shot leaves (-1: none pending)
+    bool charging = false; // a charging weapon's button held: winding up
+    int chargeWhich = 0;   // which attack is being charged
+    float charge = 0.0f;   // seconds held so far
+    float power = 0.0f;     // the charge let go this frame, 0..1 (damage up to WeaponDef::chargeDamage times)
+    float blowPower = 0.0f; // the swinging blow's charge, kept until its clip's "hit" moment
 };
 
 // Flies under (light) gravity; hurts the first damageable thing it touches, or sticks in the world.
@@ -100,6 +109,10 @@ struct Projectile {
     float life = 4.0f; // seconds left (then removed)
     bool stuck = false;
     dangine::Entity owner = dangine::kNoEntity;
+    float gravity = 0.3f;  // times g (arrows arc gently; spikes and rockets fly straight)
+    float splash = 0.0f;   // > 0: bursts (hurting everything within this radius) instead of a plain hit
+    bool bounce = false;   // grenades: off walls and floors, bursting when the fuse (life) runs out
+    bool flash = false;    // an explosion's or a pellet's flash: only fades (life), never moves or hits
 };
 
 // Something the player can use with E when near and facing it.
@@ -248,3 +261,7 @@ struct Boss {
 struct PlayerTag {};
 
 const char* brainStateName(Brain::State s);
+
+// Far from the player: its costly per-frame systems (brain, body, animator, attacks) skip it.
+// Set and cleared by sleepSystem (sleep.h).
+struct Asleep {};

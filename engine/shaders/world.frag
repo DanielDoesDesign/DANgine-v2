@@ -13,7 +13,7 @@ layout(binding = 0) uniform sampler2D uTex;
 
 layout(std140, binding = 2) uniform WorldFS { // per camera / fog change
     vec4 uFogColor;  // rgb
-    vec4 uFogParams; // x = start, y = end, z = light levels (0 = smooth)
+    vec4 uFogParams; // x = start, y = end, z = light levels (0 = smooth), w = brightness (gamma)
 };
 layout(location = 1) uniform vec4 uTint; // per draw: light/colour for dynamic objects
 
@@ -74,5 +74,6 @@ void main() {
         glow *= band(min(g, 1.0), levels * 2.0) / g; // banded halos, capped
     }
 
-    oColor = vec4(mix(color, uFogColor.rgb, fog) + glow, 1.0);
+    vec3 lit = max(mix(color, uFogColor.rgb, fog) + glow, vec3(0.0));
+    oColor = vec4(pow(lit, vec3(1.0 / uFogParams.w)), 1.0); // brightness
 }

@@ -52,6 +52,9 @@ public:
     void injectPointer(std::optional<glm::vec2> pointer, std::optional<unsigned> buttons, float wheel, int frames);
     // The same for ImGui (window pixels, origin top-left): the editor's windows and views. Like a
     // real mouse, the pointer and buttons stay as last set (buttons {} releases).
+    // A click at `at` (ImGui coordinates): move there, press and release `button` (0 left, 1 right,
+    // 2 middle); ImGui's event queue spreads them over the next frames.
+    void injectWindowClick(glm::vec2 at, int button) { uiClick_ = at, uiClickButton_ = button; }
     void injectWindowPointer(std::optional<glm::vec2> pointer, std::optional<unsigned> buttons, float wheel) {
         if (pointer) uiPointer_ = pointer;
         if (buttons) uiButtons_ = *buttons;
@@ -77,6 +80,8 @@ private:
     // not leave a button stuck down).
     std::uint32_t held_ = 0;
     glm::vec2 injectedPointer_{-1.0f};
+    std::optional<glm::vec2> uiClick_; // injectWindowClick, sent at the next feedImGui
+    int uiClickButton_ = 0;
     int pointerFrames_ = 0;             // remaining updates the injected pointer holds
     std::array<int, 3> buttonFrames_{}; // remaining updates per injected button
     bool injectedClick_ = false;

@@ -76,6 +76,13 @@ struct RenderStats {
     std::uint32_t triangles = 0;
 };
 
+// GPU resources alive right now (meshes and textures the renderer created and not yet destroyed),
+// with their estimated GPU memory: vertex + index bytes, and texels x 4 (x 4/3 with mipmaps).
+struct ResourceStats {
+    std::uint32_t meshes = 0, textures = 0;
+    std::uint64_t meshBytes = 0, textureBytes = 0;
+};
+
 class Renderer {
 public:
     virtual ~Renderer() = default;
@@ -105,6 +112,12 @@ public:
     virtual void setFog(const FogSettings& fog) = 0;
     // Light is quantised to this many levels for a banded, old-school look (0 = smooth).
     virtual void setLightLevels(int levels) = 0;
+    // Brightness of the 3D scene (world, sprites, sky; not the UI): a gamma curve, 1 = as authored,
+    // above 1 lifts the shadows.
+    virtual void setBrightness(float /*gamma*/) {}
+    // The clock of the renderer's own effects (the haze lights' flame flicker), in seconds. Until
+    // it is set they run on the wall clock; a game that passes its own clock stops them when it pauses.
+    virtual void setEffectsTime(float /*seconds*/) {}
     // The lights the haze glows around this frame (nearest first; extra ones are ignored).
     virtual void setScatterLights(const std::vector<ScatterLight>& /*lights*/) {}
     // Anisotropic filtering for minified textures (1 = off). Some drivers (the D3D12 mapping
@@ -203,6 +216,7 @@ public:
                            const glm::vec4& tint = glm::vec4(1.0f)) = 0;
 
     virtual RenderStats lastFrameStats() const = 0;
+    virtual ResourceStats resourceStats() const = 0;
     virtual int targetWidth() const = 0;
     virtual int targetHeight() const = 0;
     virtual glm::vec2 uiSize() const = 0; // 2D overlay canvas size in UI pixels

@@ -4,6 +4,8 @@
 // so the editor's look speed or frame height never change the game's.
 #include "editor.h"
 
+#include "bindings.h"
+
 #include <dangine/cvar.h>
 #include <dangine/log.h>
 #include <dangine/files.h>
@@ -37,6 +39,7 @@ const std::vector<Category>& categories() {
     static const std::vector<Category> list = {
         {"Editor",
          {
+             {"ed_theme", "Theme", K::Choice, 0, 1, "", "Colours of the editor's windows and menus (also Settings > Light mode).", "Dark\0Light\0\0"},
              {"ed_font_size", "UI font size", K::Int, 12, 28, "%d px", "Text size of the editor's windows and menus."},
              {"ed_gizmo_size", "Gizmo size", K::Float, 0.06f, 0.3f, "%.2f", "Gizmo handle length, as a part of the view's height."},
              {"sb_mouse_sens", "Look speed", K::Float, 0.001f, 0.012f, "%.4f", "Mouse look in the 3D view (the editor's own; the game keeps its)."},
@@ -69,6 +72,8 @@ std::filesystem::path settingsFile() { return std::filesystem::path(dangine::exe
 
 void registerEditorSettings() {
     auto& c = dangine::cvars();
+    c.add("ed_theme", "0", "editor: UI colours: 0 dark, 1 light");
+    c.add("ed_right_click", "0", "editor in game: right click 0 toggles the cursor (free / captured), 1 hold to look (the cursor is free otherwise)");
     c.add("ed_font_size", "16", "editor: UI font size in pixels (dangine-editor)");
     c.add("ed_gizmo_size", "0.14", "editor: gizmo handle length as a part of the view height");
     c.add("ed_wire", "0", "editor: white full-resolution wireframe over the level geometry");
@@ -80,8 +85,27 @@ void registerEditorSettings() {
     c.add("ed_freeze_ai", "1", "editor: monsters frozen while editing");
 }
 
+bool Editor::rightClickHolds() {
+    static const dangine::CVar* mode = dangine::cvars().find("ed_right_click");
+    return mode && mode->asInt() == 1;
+}
+
+int editorTheme() {
+    static const dangine::CVar* theme = dangine::cvars().find("ed_theme");
+    return theme ? theme->asInt() : 0;
+}
+
 namespace {
 bool editorOnly(const char* cvar) { return std::string_view(cvar).starts_with("ed_"); }
+
+// Saved with the editor's settings besides the window's options: the Editor controls window's
+// (the right click mode and the editor's own key bindings). The game loads these too.
+std::vector<const char*> controlKeys() {
+    std::vector<const char*> keys = {"ed_right_click", "dev_overlay"};
+    for (const BindingDef& d : bindingDefs())
+        if (d.editor) keys.push_back(d.cvar);
+    return keys;
+}
 } // namespace
 
 void loadEditorSettings(bool editorKeysOnly) {
@@ -94,6 +118,9 @@ void loadEditorSettings(bool editorKeysOnly) {
             if (editorKeysOnly && !editorOnly(o.cvar)) continue; // the game keeps its own look speed, frame height...
             if (j.contains(o.cvar) && j[o.cvar].is_string()) dangine::cvars().set(o.cvar, j[o.cvar].get<std::string>());
         }
+    }
+    for (const char* key : controlKeys()) {
+        if (j.contains(key) && j[key].is_string()) dangine::cvars().set(key, j[key].get<std::string>());
     }
     dangine::log::info("editor: settings loaded from {}", settingsFile().string());
 }
@@ -109,6 +136,9 @@ void saveEditorSettings(bool editorKeysOnly) {
             if (editorKeysOnly && !editorOnly(o.cvar)) continue;
             if (const dangine::CVar* v = dangine::cvars().find(o.cvar)) j[o.cvar] = v->value;
         }
+    }
+    for (const char* key : controlKeys()) {
+        if (const dangine::CVar* v = dangine::cvars().find(key)) j[key] = v->value;
     }
     std::ofstream(settingsFile()) << j.dump(2) << "\n";
 }
@@ -183,4 +213,76 @@ void Editor::settingsUi() {
         saveEditorSettings(false);
         settingsDirty_ = false;
     }
+}
+
+// Editor controls (Controls... in the edit mode window, Settings > Editor controls... in the studio):
+// how right click works in the in-game edit mode, and the editor's own key bindings.
+void Editor::controlsUi() {
+    if (!showControls_) {
+        bindCapture_ = -1;
+        return;
+    }
+    ImGui::SetNextWindowSize(ImVec2(ImGui::GetFontSize() * 40.0f, 0.0f), ImGuiCond_FirstUseEver);
+    if (!ImGui::Begin("Editor controls", &showControls_, ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoCollapse)) {
+        ImGui::End();
+        return;
+    }
+    bool changed = false;
+    const auto help = [](const char* text) {
+        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+        ImGui::TextWrapped("%s", text);
+        ImGui::PopStyleColor();
+    };
+    ImGui::SeparatorText("Right click (edit mode in game)");
+    if (dangine::CVar* v = dangine::cvars().find("ed_right_click")) {
+        int mode = v->asInt();
+        if (ImGui::RadioButton("Toggle", &mode, 0)) dangine::cvars().set("ed_right_click", "0"), changed = true;
+        help("Right click frees the cursor for the edit window; right click in the view captures it again (the crosshair).");
+        if (ImGui::RadioButton("Hold right click to capture", &mode, 1)) dangine::cvars().set("ed_right_click", "1"), changed = true;
+        help("The cursor is free; hold right click to look around and fly, let go for the cursor. A quick click opens the menu.");
+    }
+    ImGui::SeparatorText("Keys");
+    if (ImGui::BeginTable("##keys", 3, ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_RowBg)) {
+        ImGui::TableSetupColumn("action", ImGuiTableColumnFlags_WidthStretch, 4.0f);
+        ImGui::TableSetupColumn("key", ImGuiTableColumnFlags_WidthStretch, 1.2f);
+        ImGui::TableSetupColumn("reset", ImGuiTableColumnFlags_WidthFixed);
+        const std::vector<BindingDef>& defs = bindingDefs();
+        for (int i = 0; i < static_cast<int>(defs.size()); ++i) {
+            const BindingDef& d = defs[static_cast<std::size_t>(i)];
+            if (!d.editor) continue;
+            dangine::CVar* v = dangine::cvars().find(d.cvar);
+            if (!v) continue;
+            ImGui::PushID(i);
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(d.label);
+            ImGui::TableNextColumn();
+            const bool waiting = bindCapture_ == i;
+            if (ImGui::Button(waiting ? "press a key (Esc: cancel)" : v->value.c_str(), ImVec2(-FLT_MIN, 0.0f))) bindCapture_ = waiting ? -1 : i;
+            ImGui::TableNextColumn();
+            ImGui::BeginDisabled(v->value == d.key);
+            if (ImGui::SmallButton("reset")) dangine::cvars().set(d.cvar, d.key), changed = true;
+            ImGui::EndDisabled();
+            ImGui::PopID();
+        }
+        ImGui::EndTable();
+    }
+    if (bindCapture_ >= 0) { // the next key becomes the binding (Esc: main.cpp cancels)
+        if (const std::optional<dangine::Key> k = dangine::input().anyPressed(); k && *k != dangine::Key::Escape) {
+            dangine::cvars().set(bindingDefs()[static_cast<std::size_t>(bindCapture_)].cvar, dangine::keyName(*k));
+            bindCapture_ = -1;
+            changed = true;
+        }
+    }
+    ImGui::SeparatorText("Debug");
+    if (dangine::CVar* v = dangine::cvars().find("dev_overlay")) {
+        bool on = v->asBool();
+        if (ImGui::Checkbox("Developer overlay", &on)) dangine::cvars().set("dev_overlay", on ? "1" : "0"), changed = true;
+        help("Renderer, frame time graph, draws, MCP address. Shown only while editing; the game shows a plain FPS number (Settings > Game).");
+    }
+    help("Fixed: 1-9 tools, Ctrl+Z / Ctrl+Y undo / redo, Ctrl+D duplicate, Ctrl+S save, arrows and Page Up / Down nudge, "
+         "R rotate, Del delete, F frame, F1 help. The game's own keys (and F4, edit mode) are in Settings > Controls.");
+    ImGui::End();
+    if (changed) saveEditorSettings(!studio_ && !fromStudio_); // the game: only the editor's keys, not its look speed...
 }

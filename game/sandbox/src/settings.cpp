@@ -68,7 +68,7 @@ const std::vector<Setting>& settingsList() {
         using K = Setting::Kind;
         std::vector<Setting> l = {
             {.group = "Game", .label = "Show HUD", .kind = K::Toggle, .cvar = "sb_hud"},
-            {.group = "Game", .label = "Debug overlay", .kind = K::Toggle, .cvar = "dev_overlay"},
+            {.group = "Game", .label = "Show FPS", .kind = K::Toggle, .cvar = "sb_fps"}, // (the debug overlay: the editor's Editor controls)
 
             {.group = "Graphics", .label = "Pixel size", .kind = K::Choice,
              .choices = {{"Chunky  200 lines", "r_height=200"}, // width follows the window (r_fit)
@@ -82,6 +82,7 @@ const std::vector<Setting>& settingsList() {
                          {"Off (raw texels)", "r_mipmaps=0;r_lod_bias=0"}}},
             {.group = "Graphics", .label = "Anisotropic", .kind = K::Choice,
              .choices = {{"Off", "r_aniso=1"}, {"4x", "r_aniso=4"}, {"16x", "r_aniso=16"}}},
+            {.group = "Graphics", .label = "Brightness", .kind = K::Range, .cvar = "r_brightness", .min = 0.5f, .max = 3.0f, .step = 0.1f, .decimals = 1},
             {.group = "Graphics", .label = "Haze", .kind = K::Toggle, .cvar = "r_haze"},
             {.group = "Graphics", .label = "Light bands", .kind = K::Choice,
              .choices = {{"Few  4", "r_light_bands=4"}, {"Doom  8", "r_light_bands=8"},
@@ -94,7 +95,9 @@ const std::vector<Setting>& settingsList() {
              .min = 0.0005f, .max = 0.008f, .step = 0.0005f, .decimals = 1, .displayScale = 1000.0f},
             {.group = "Controls", .label = "Invert mouse", .kind = K::Toggle, .cvar = "sb_invert_y"},
         };
-        for (const BindingDef& d : bindingDefs()) l.push_back({.group = "Controls", .label = d.label, .kind = K::Key, .cvar = d.cvar});
+        for (const BindingDef& d : bindingDefs()) { // the editor's own are in its Editor controls window (editor_settings.cpp)
+            if (!d.editor) l.push_back({.group = "Controls", .label = d.label, .kind = K::Key, .cvar = d.cvar});
+        }
         return l;
     }();
     return list;

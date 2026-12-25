@@ -11,6 +11,8 @@ simple graphics, but craftly made. Old school vibes.
 - `docs/DEVTOOLS.md` — how to drive and test the running engine over MCP (tools, scenarios).
 - `docs/COMMANDS.md` — keys, console commands and cvars (generated: `doc_commands docs/COMMANDS.md`).
 - `docs/milestones/` — what each milestone built and how it was verified.
+- `docs/design/STREAMING.md` — work-in-progress plan: overworld chunks, dungeon areas/portals, linked portals (status per stage).
+- `docs/design/AI.md` — backlog: GOAP decision making for allies, NPCs and enemies; recruiting companions.
 
 ## Stack at a glance
 

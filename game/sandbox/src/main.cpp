@@ -14,6 +14,7 @@
 #include "command_doc.h"
 #include "menu.h"
 #include "settings.h"
+#include "loot.h"
 #include "prefabs.h"
 
 #include <functional>
@@ -50,15 +51,18 @@ public:
         testPattern_ = cvars().add("sb_test_pattern", "0", "sandbox: show the diagnostic pattern instead of the level");
         mouseSensitivity_ = cvars().add("sb_mouse_sens", "0.0025", "sandbox: radians per mouse pixel");
         showHud_ = cvars().add("sb_hud", "1", "sandbox: draw the HUD and message log");
+        showFps_ = cvars().add("sb_fps", "1", "sandbox: the frame rate in the HUD, bottom right");
         fov_ = cvars().add("sb_fov", "75", "sandbox: vertical field of view in degrees");
         invertY_ = cvars().add("sb_invert_y", "0", "sandbox: 1 = mouse up looks down");
         intro_ = cvars().add("sb_intro", "1", "sandbox: play the intro cutscene on New game");
         haze_ = cvars().add("r_haze", "1", "sandbox: 0 = no height haze or light scattering (distance fog stays)");
         lightBands_ = cvars().add("r_light_bands", "8", "sandbox: light and fog bands (0 = smooth)");
+        brightness_ = cvars().add("r_brightness", "1.0", "sandbox: brightness of the 3D scene (gamma; 1 = as made, higher lifts the shadows)");
         registerBindings();
         god_ = cvars().add("sb_god", "0", "debug: nothing hurts the player");
         infiniteAmmo_ = cvars().add("sb_infinite_ammo", "0", "debug: arrows are not used up");
         freezeAI_ = cvars().add("sb_freeze_ai", "0", "debug: monsters stand still and do not attack");
+        cvars().add("sb_charge", "1", "sandbox: hold the attack button to build power with weapons that charge (weapons.csv charge); 0 strikes at once");
         ctx_.cheats = {god_, infiniteAmmo_, freezeAI_};
         ctx_.map = &map_;
         ctx_.collision = &world_;
@@ -163,13 +167,25 @@ public:
         watch("map_h", [this] { return static_cast<double>(ctx_.map->height()); }, "loaded grid: height in tiles");
         watch("map_origin_c", [this] { return static_cast<double>(ctx_.map->origin.x); }, "loaded grid: world column of its first tile");
         watch("map_origin_r", [this] { return static_cast<double>(ctx_.map->origin.y); }, "loaded grid: world row of its first tile");
-        watch("ed_gizmo_hover", [this] { return static_cast<double>(editor_.gizmoHover()); }, "editor: gizmo handle aimed at (-1 none, 0-2 axes, 3 ring)");
+        watch("ed_gizmo_hover", [this] { return static_cast<double>(editor_.gizmoHover()); }, "editor: gizmo handle aimed at (-1 none, 0-2 axes, 3 ring, 4-6 move planes: 5 the floor)");
         watch("ed_gizmo_drag", [this] { return static_cast<double>(editor_.gizmoDragged()); }, "editor: gizmo handle being dragged (-1 none)");
         watch("ed_sel_x", [this] { return static_cast<double>(editor_.selectionPos().x); }, "editor: selected entry's position x");
         watch("ed_sel_y", [this] { return static_cast<double>(editor_.selectionPos().y); }, "editor: selected block's base y");
         watch("ed_sel_z", [this] { return static_cast<double>(editor_.selectionPos().z); }, "editor: selected entry's position z");
         watch("ed_sel_yaw", [this] { return static_cast<double>(editor_.selectionPos().w); }, "editor: selected entry's yaw (degrees)");
+        watch("ed_sel_pitch", [this] { const auto* it = editor_.selectedEntry(); return it ? static_cast<double>(it->value("pitch", 0.0f)) : 0.0; }, "editor: selected entity / block pitch (degrees; the full gizmo)");
+        watch("ed_sel_roll", [this] { const auto* it = editor_.selectedEntry(); return it ? static_cast<double>(it->value("roll", 0.0f)) : 0.0; }, "editor: selected entity / block roll (degrees; the full gizmo)");
+        watch("ed_gizmo_full", [this] { return editor_.gizmoFull() ? 1.0 : 0.0; }, "editor: the full gizmo (its key held: up / down, pitch and roll)");
+        watch("ed_paused", [this] { return editor_.active() && editor_.paused() ? 1.0 : 0.0; }, "editor: the studio's 3D view is not focused, so the world is paused (and the engine idles)");
         watch("ed_aim3d", [this] { return editor_.aiming3D() ? 1.0 : 0.0; }, "editor studio: the 3D view holds the mouse");
+        watch("ed_looking", [this] { return editor_.looking() ? 1.0 : 0.0; }, "editor: right click held, the mouse looks and WASD fly");
+        watch("ed_focus3d", [this] { return editor_.viewFocused() ? 1.0 : 0.0; }, "editor studio: the 3D view has the keys (clicked; Enter: full window)");
+        watch("ed_studio", [this] { return editor_.active() && editor_.studio() ? 1.0 : 0.0; }, "editor: the studio (menu bar, four views) is up");
+        watch("ed_full_window", [this] { return launcher_ && playing_ && editor_.active() ? 1.0 : 0.0; }, "editor exe: the full-window edit mode (Enter from the studio)");
+        watch("ed_playing", [this] { return launcher_ && playing_ && !editor_.active() ? 1.0 : 0.0; }, "editor exe: the game itself is running (F4 / Play)");
+        watch("ed_controls", [this] { return editor_.controlsOpen() ? 1.0 : 0.0; }, "editor: the Editor controls window is open");
+        watch("ed_key_capture", [this] { return static_cast<double>(editor_.keyCapture()); }, "editor controls: binding waiting for a key (-1 none)");
+        watch("ed_right_hold", [] { return Editor::rightClickHolds() ? 1.0 : 0.0; }, "editor in game: right click is held to look (else it toggles the cursor)");
         watch("ed_flying", [this] { return editor_.flying() ? 1.0 : 0.0; }, "editor in game: out of body (flying)");
         watch("ed_sel_scale", [this] { return static_cast<double>(editor_.selectionScale()); }, "editor: selected entity's scale");
         watch("sb_playing", [this] { return playing_ ? 1.0 : 0.0; }, "editor exe: Play is running");
@@ -187,13 +203,37 @@ public:
         registerGameDataCommands();
         watch("sb_weapons", [this] { const Armory* a = ctx_.registry.get<Armory>(ctx_.playerEntity); return a ? static_cast<double>(a->owned.size()) : 0.0; }, "weapons carried, fists included (at most 1 + Armory::kSlots)");
         watch("sb_blow_pending", [this] { const Armory* a = ctx_.registry.get<Armory>(ctx_.playerEntity); return a && a->hitAt >= 0.0f ? 1.0 : 0.0; }, "1 while an attack clip is before its hit / release moment");
+        watch("sb_charge", [this] { return static_cast<double>(playerCharge(ctx_)); }, "the attack being charged, 0..1 (-1 not charging)");
+        // The last level load (LoadStats): total, phases, what it built.
+        watch("ld_ms_total", [this] { return ctx_.loadStats.totalMs; }, "last level load: milliseconds in all");
+        for (const char* phase : kLoadPhases) {
+            watch(std::string("ld_ms_") + phase, [this, phase] { return ctx_.loadStats.ms(phase); },
+                  std::string("last level load: milliseconds in phase ") + phase);
+        }
+        watch("ld_ms_assets", [this] { return ctx_.loadStats.assetMs; }, "last level load: milliseconds reading models/textures from disk (inside the phases)");
+        watch("ld_asset_loads", [this] { return static_cast<double>(ctx_.loadStats.assetLoads); }, "last level load: models/textures read from disk");
+        watch("ld_entities", [this] { return static_cast<double>(ctx_.loadStats.entities); }, "last level load: entities");
+        watch("ld_colliders", [this] { return static_cast<double>(ctx_.loadStats.colliders); }, "last level load: collision boxes");
+        watch("ld_statics", [this] { return static_cast<double>(ctx_.loadStats.statics); }, "last level load: level meshes (statics)");
+        watch("sb_shells", [this] { const int* n = ammoCount(ctx_, "shells"); return n ? static_cast<double>(*n) : 0.0; }, "shotgun shells carried");
+        watch("sb_spikes", [this] { const int* n = ammoCount(ctx_, "spikes"); return n ? static_cast<double>(*n) : 0.0; }, "spikes carried (the spike gun)");
+        watch("sb_rockets", [this] { const int* n = ammoCount(ctx_, "rockets"); return n ? static_cast<double>(*n) : 0.0; }, "rockets / grenades carried");
         watch("sb_weapon_damage", [this] { return static_cast<double>(equippedWeapon(ctx_).damage); }, "equipped weapon: damage per hit (weapons.csv)");
         registerEditorTools(editor_); // ed_tools, ed_tool_<id>, ed_action_<id>
         registerRigCommands(ctx_);
         editor_.setThumbnails(&thumbs_);
+        // The loot popup's icons: the item's prefab thumbnail, built the first time it is shown.
+        hud_.setIconSource([this](const std::string& item) { return thumbs_.ensure(ctx_, *ctx_.renderer, itemPrefab(item)); });
+        watch("hud_loot", [this] { return static_cast<double>(hud_.lootShown()); }, "entries on the loot popup (a chest's haul, right side)");
+        watch("sb_chests_open", [this] {
+            int n = 0;
+            ctx_.registry.each<Chest>([&](dangine::Entity, Chest& c) { n += c.opened ? 1 : 0; });
+            return static_cast<double>(n);
+        }, "chests in the level that are open");
         // Player settings, and the title menu (not for test runs: they drive the game directly).
         scripted_ = cvars().find("script_active") && cvars().find("script_active")->asBool();
         registerEditorSettings();
+        cvars().set("dev_overlay", "0"); // off until the editor's Editor controls turns it on (kept in editor_settings.json)
         if (!scripted_) loadSettings(kSettingsFile);
         if (!launcher_ && !scripted_) loadEditorSettings(true); // edit mode's own settings (god mode, frozen world...)
         if (launcher_) { // the editor: a maximized window (not the game's fullscreen), its own settings, bigger text
@@ -221,11 +261,11 @@ public:
         if (menu_.isOpen()) {
             leaveSettings();
             apply(menu_.back());
+        } else if (editor_.capturingKey()) { // Editor controls: Esc cancels binding a key
+            editor_.cancelKeyCapture();
         } else if (editor_.active() && dangine::input().mouseCaptured()) {
             dangine::input().setMouseCaptured(false); // the cursor, for the editor panel
-        } else if (launcher_ && playing_) { // the editor exe: Esc ends the test play (and its in-game edit mode)
-            backToEditor();
-        } else {
+        } else { // the game's main menu, also in the editor exe's game (back to the studio: F4, then Enter)
             menu_.open(Menu::Screen::Main, started_);
             dangine::input().setMouseCaptured(false);
         }
@@ -239,6 +279,34 @@ public:
     }
     dangine::ScreenRect sceneArea() const override { return menu_.isOpen() ? dangine::ScreenRect{} : editor_.sceneArea(); }
     bool showsFrame() const override { return !menu_.isOpen() && editor_.showsFrame(); } // the studio's 3D window
+    // The developer overlay only while editing, from the editor's Editor controls (F1 is the editor's help).
+    // The debug overlay (F1 in the studio): how the last level load spent its time.
+    void onDebugOverlay() override {
+        const LoadStats& ls = ctx_.loadStats;
+        if (ls.level.empty() || !ImGui::CollapsingHeader("Level load", ImGuiTreeNodeFlags_DefaultOpen)) return;
+        ImGui::Text("%s: %.1f ms   (disk %.1f ms, %d files)", ls.level.c_str(), ls.totalMs, ls.assetMs, ls.assetLoads);
+        if (ImGui::BeginTable("##phases", 2, ImGuiTableFlags_SizingFixedFit)) {
+            for (const auto& [name, ms] : ls.phases) {
+                ImGui::TableNextRow();
+                ImGui::TableNextColumn();
+                ImGui::TextUnformatted(name.c_str());
+                ImGui::TableNextColumn();
+                ImGui::Text("%7.2f ms", ms);
+            }
+            ImGui::EndTable();
+        }
+        ImGui::Text("%d entities  %d colliders  %d statics", ls.entities, ls.colliders, ls.statics);
+        const SandboxAssets& a = ctx_.assets;
+        ImGui::Text("cached: %zu models  %zu textures  %zu rigs", a.models.size(), a.cache.size(), a.rigs.size());
+        ImGui::Text("now: %zu entities", ctx_.registry.entities().size());
+    }
+
+    bool devOverlayAllowed() const override { return editor_.active() && !menu_.isOpen(); }
+    // The paused studio redraws only on input (or ten times a second): its panels stay live, the GPU rests.
+    float idleWaitSeconds() const override {
+        return editor_.active() && editor_.paused() && thumbs_.ready() && !scripted_ ? 0.1f : 0.0f;
+    }
+    bool devOverlayKey() const override { return false; }
     bool perfCounts() const override { return levelOk_ && !menu_.isOpen(); } // play, not menus
     std::string perfContext() const override {
         const glm::vec3 p = player_.body().position;
@@ -274,9 +342,19 @@ public:
             time_ += dt;
             return;
         }
-        if (launcher_ && in.pressed(dangine::Key::Return)) { // Enter: play from the captured 3D view, and back
-            if (editor_.active() && !playing_ && editor_.aiming3D() && dangine::input().mouseCaptured()) startPlay();
-            else if (playing_ && !editor_.active()) backToEditor();
+        // Enter (editor exe), with the studio's 3D view focused (clicked): its view goes full window, on
+        // foot, in edit mode (F4 there: the game itself); Enter again, from either, back to the studio.
+        const bool enterKey = launcher_ && in.pressed(dangine::Key::Return) && !ImGui::GetIO().WantTextInput;
+        const bool menuItem = launcher_ && editor_.takeFullWindow(); // Play > Edit in the full window
+        if (enterKey || menuItem) {
+            if (editor_.active() && !playing_ && (menuItem || editor_.viewFocused())) {
+                startPlay();
+                toggleEdit(); // the in-game edit mode: walks (the fly key flies)
+                if (editor_.active() && !Editor::rightClickHolds()) dangine::input().setMouseCaptured(true); // toggle: the crosshair
+                hud_.message("Edit mode, full window. F4: play, Enter: back to the studio.");
+            } else if (playing_ && editor_.active()) { // from the full-window edit mode only (the game: F4 first)
+                backToEditor();
+            }
         }
         if (hit(in, Act::Edit) || editor_.takePlay()) {
             if (launcher_ && editor_.active() && !playing_) startPlay(); // the studio's Play
@@ -294,6 +372,7 @@ public:
             player_.setMoveKeys(true);
             player_.setMouseLook(true);
             editor_.update(in, dt);
+            if (editor_.paused()) return; // the studio's 3D view is not focused: nothing runs
             if (editor_.animate()) time_ += dt, animatorSystem(ctx_, dt);
             if (!editor_.freezesWorld()) { // Settings > Edit mode: the level runs around you
                 playerSyncSystem(ctx_);
@@ -352,6 +431,8 @@ public:
         const LevelView& view = ctx_.view;
         r.clear({view.clearColor, 1.0f});
         r.setLightLevels(std::max(lightBands_->asInt(), 0));
+        r.setBrightness(brightness_->asFloat());
+        r.setEffectsTime(static_cast<float>(time_)); // the haze's flame flicker pauses with the game clock
         const bool scene = cutsceneActive() && !editor_.active();
         const dangine::Camera& cam = scene ? cutsceneCamera() : player_.camera();
         drawWorld(r, cam); // in the editor too: its 3D view is this frame
@@ -366,6 +447,7 @@ public:
             editor_.draw(r);
         } else if (showHud_->asBool()) {
             const Health* h = ctx_.registry.get<Health>(ctx_.playerEntity);
+            hud_.setShowFps(showFps_->asBool());
             hud_.draw(r, player_, time_, h ? h->hp : 0.0f, h && h->hurtFlash > 0.0f);
             drawConversation(ctx_, r);
         }
@@ -473,8 +555,7 @@ private:
     void handleActions(dangine::Input& in) {
         using dangine::Key;
         // Held: attacks at the weapon's rhythm. The second attack is the weapon's other move.
-        if (held(in, Act::Attack)) playerAttack(ctx_, 0);
-        else if (held(in, Act::AttackAlt)) playerAttack(ctx_, 1);
+        playerAttackInput(ctx_, held(in, Act::Attack), held(in, Act::AttackAlt)); // guns fire while held; charging weapons strike on release
         if (hit(in, Act::Use)) interact(ctx_);
         if (hit(in, Act::Potion)) drinkPotion(ctx_);
         const Key digits[] = {Key::Num1, Key::Num2, Key::Num3, Key::Num4, Key::Num5, Key::Num6, Key::Num7, Key::Num8, Key::Num9};
@@ -496,13 +577,18 @@ private:
         const WeaponDef& w = equippedWeapon(ctx_);
         std::string items;
         if (inv) {
-            if (inv->arrows > 0 || w.arrowSpeed > 0.0f) items += std::format("ARROWS {}  ", inv->arrows);
+            const std::string ammo = w.ammoName();
+            if (inv->arrows > 0 || ammo == "arrows") items += std::format("ARROWS {}  ", inv->arrows);
+            if (inv->shells > 0 || ammo == "shells") items += std::format("SHELLS {}  ", inv->shells);
+            if (inv->spikes > 0 || ammo == "spikes") items += std::format("SPIKES {}  ", inv->spikes);
+            if (inv->rockets > 0 || ammo == "rockets") items += std::format("ROCKETS {}  ", inv->rockets);
             if (inv->potions > 0) items += std::format("POTIONS {}  ", inv->potions);
             items += std::format("GEMS {}", inv->gems);
         }
         std::string name(w.name);
         for (char& c : name) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
         hud_.setLoadout(name, items);
+        hud_.setCharge(playerCharge(ctx_));
         if (const Experience* x = ctx_.registry.get<Experience>(ctx_.playerEntity)) hud_.setLevel(x->level, levelProgress(*x));
     }
 
@@ -521,7 +607,8 @@ private:
             player_.lookAngles(start->yawDeg, 0.0f);
         }
         playing_ = true;
-        hud_.message("Playing. F4: in-game edit mode, Enter or Esc: back to the studio.");
+        started_ = true; // Esc's main menu offers Continue
+        hud_.message("Playing. F4: edit mode (Enter there: back to the studio), Esc: menu.");
     }
     void backToEditor() {
         playing_ = false;
@@ -630,7 +717,7 @@ private:
                          }
                          out += std::format("spawned {} #{} at ({:.1f}, {:.1f})\n", a[1], e, at.x, at.z);
                      });
-        c.addCommand("give", "give <item> [count]: gem, arrows, potion or weapon:<id> (dagger sword axe bow hammer)",
+        c.addCommand("give", "give <item> [count]: gem, arrows, potion, shells, spikes, rockets or weapon:<id> (dagger sword axe bow hammer shotgun rocket_launcher...)",
                      [this](const Console::Args& a, std::string& out) {
                          if (a.size() < 2) {
                              out += "usage: give <item> [count]\n";
@@ -794,9 +881,12 @@ private:
             toggle("r_wireframe");
             out += std::format("wireframe {}\n", onOff(dangine::cvars().find("r_wireframe")->asBool()));
         });
-        c.addCommand("giveall", "every weapon (past the 3 slots: a cheat), 99 arrows, 5 potions and 50 gems", [this](const Console::Args&, std::string& out) {
+        c.addCommand("giveall", "every weapon (past the 3 slots: a cheat), 99 arrows, 50 shells, 200 spikes, 30 rockets, 5 potions and 50 gems", [this](const Console::Args&, std::string& out) {
             for (const WeaponDef& w : weaponDefs()) giveWeapon(ctx_, w.id, true);
             giveItem(ctx_, "arrows", 99);
+            giveItem(ctx_, "shells", 50);
+            giveItem(ctx_, "spikes", 200);
+            giveItem(ctx_, "rockets", 30);
             giveItem(ctx_, "potion", 5);
             giveItem(ctx_, "gem", 50);
             out += "all weapons and ammo\n";
@@ -872,6 +962,7 @@ private:
     glm::vec3 playFeet_{0.0f};
     float playYaw_ = 0.0f, playPitch_ = 0.0f;
     dangine::CVar* showHud_ = nullptr;
+    dangine::CVar* showFps_ = nullptr;
     dangine::CVar* fov_ = nullptr;
     Editor editor_{ctx_};
     Thumbnails thumbs_;
@@ -882,6 +973,7 @@ private:
     dangine::CVar* edLevel_ = nullptr;
     dangine::CVar* haze_ = nullptr;
     dangine::CVar* lightBands_ = nullptr;
+    dangine::CVar* brightness_ = nullptr;
     dangine::CVar* god_ = nullptr;
     dangine::CVar* infiniteAmmo_ = nullptr;
     dangine::CVar* freezeAI_ = nullptr;
@@ -903,5 +995,6 @@ int runSandbox(int argc, char** argv, bool editor) {
     dangine::AppConfig config;
     config.title = editor ? "DANgine Editor" : "DANgine Sandbox";
     config.maximized = editor;
+    config.imguiLayoutFile = editor ? "editor_layout.ini" : "game_layout.ini"; // docked panels, their sizes
     return dangine::run(app, config, argc, argv);
 }

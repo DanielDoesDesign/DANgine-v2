@@ -10,7 +10,7 @@ layout(std140, binding = 4) uniform Sky {
     vec4 uHorizon;    // rgb
     vec4 uGround;     // rgb (below the horizon)
     vec4 uSunDir;     // xyz toward the sun, w = disc size (cos threshold)
-    vec4 uSunColor;   // rgb
+    vec4 uSunColor;   // rgb, w = brightness (gamma)
     vec4 uClouds;     // x = cover 0..1, y = height, z = time, w = colour bands
     vec4 uCameraPos;  // xyz
     vec4 uCloudColor; // rgb
@@ -48,5 +48,5 @@ void main() {
         vec3 cloudColor = mix(uHorizon.rgb, uCloudColor.rgb, 0.75) * (0.85 + 0.15 * step(0.5, noise(p * 4.0)));
         color = mix(color, cloudColor, cloud * 0.9);
     }
-    oColor = vec4(color, 1.0);
+    oColor = vec4(pow(max(color, vec3(0.0)), vec3(1.0 / uSunColor.w)), 1.0); // brightness
 }

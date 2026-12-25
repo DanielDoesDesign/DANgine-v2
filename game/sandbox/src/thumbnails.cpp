@@ -151,6 +151,14 @@ void Thumbnails::build(GameContext& ctx, dangine::Renderer& r, std::size_t index
     sc.spawns.clear();
 }
 
+dangine::TextureHandle Thumbnails::ensure(GameContext& ctx, dangine::Renderer& r, std::string_view prefab) {
+    const auto it = std::find(prefabNames_.begin(), prefabNames_.end(), prefab);
+    if (it == prefabNames_.end()) return 0;
+    const auto i = static_cast<std::size_t>(it - prefabNames_.begin());
+    if (!textures_[i]) build(ctx, r, i);
+    return textures_[i];
+}
+
 void Thumbnails::reset(dangine::Renderer& r) {
     for (dangine::TextureHandle& t : textures_) r.destroyTexture(std::exchange(t, 0));
     std::fill(imguiIds_.begin(), imguiIds_.end(), 0);

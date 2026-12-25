@@ -1,15 +1,42 @@
 #include "ui/overlay.h"
 
+#include <dangine/app.h>
 #include <dangine/cvar.h>
 
 #include <imgui.h>
 
 #include <array>
 
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#include <psapi.h>
+#endif
+
 namespace dangine {
 
+namespace {
+
+// This process's resident memory (working set) in bytes; 0 where unknown.
+std::uint64_t processMemoryBytes() {
+#ifdef _WIN32
+    PROCESS_MEMORY_COUNTERS pmc{};
+    if (K32GetProcessMemoryInfo(GetCurrentProcess(), &pmc, sizeof(pmc))) return pmc.WorkingSetSize;
+#endif
+    return 0;
+}
+
+float mib(std::uint64_t bytes) { return static_cast<float>(bytes) / (1024.0f * 1024.0f); }
+
+} // namespace
+
 void drawDebugOverlay(EngineState& e) {
-    ImGui::SetNextWindowPos(ImVec2(10, 46), ImGuiCond_FirstUseEver); // below the control banner
+    // Where the game's frame is (right of a tool's panels), below the control banner; set each time
+    // it appears, so it is never under a panel the app put beside the frame.
+    const ScreenRect scene = sceneRect();
+    const ImVec2 fb = ImGui::GetIO().DisplayFramebufferScale;
+    ImGui::SetNextWindowPos(ImVec2(scene.x / (fb.x > 0.0f ? fb.x : 1.0f) + 10.0f, scene.y / (fb.y > 0.0f ? fb.y : 1.0f) + 46.0f), ImGuiCond_Appearing);
     ImGui::SetNextWindowBgAlpha(0.75f);
     const ImGuiWindowFlags flags = ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoFocusOnAppearing |
                                    ImGuiWindowFlags_NoSavedSettings;
@@ -33,6 +60,10 @@ void drawDebugOverlay(EngineState& e) {
     const RenderStats rs = e.renderer->lastFrameStats();
     ImGui::Text("Target %dx%d   %u draws  %u tris", e.renderer->targetWidth(), e.renderer->targetHeight(),
                 rs.drawCalls, rs.triangles);
+    const ResourceStats res = e.renderer->resourceStats();
+    ImGui::Text("GPU %u meshes %.1f MiB   %u textures %.1f MiB", res.meshes, mib(res.meshBytes), res.textures,
+                mib(res.textureBytes));
+    if (const std::uint64_t ram = processMemoryBytes()) ImGui::Text("RAM %.0f MiB (working set)", mib(ram));
     ImGui::Text("Game time %.2fs %s", e.gameTime, e.paused ? "[PAUSED]" : "");
     if (e.mcpRunning) {
         ImGui::Text("MCP http://127.0.0.1:%d/mcp", e.mcpPort);
@@ -55,7 +86,9 @@ void drawDebugOverlay(EngineState& e) {
         e.paused = true;
         ++e.stepFrames;
     }
-    ImGui::TextDisabled("Click: mouse look  F1 overlay  F2 take control  F11 fullscreen  Esc free mouse/quit");
+    if (e.app) e.app->onDebugOverlay();
+    const bool f1 = !e.app || e.app->devOverlayKey(); // the app may keep F1 for itself
+    ImGui::TextDisabled("Click: mouse look  %sF2 take control  F11 fullscreen  Esc free mouse/quit", f1 ? "F1 overlay  " : "");
     ImGui::End();
 }
 

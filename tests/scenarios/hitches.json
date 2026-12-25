@@ -1,0 +1,27 @@
+{
+  "name": "hitch watches: an idle level has no frame over hitch_ms; dev_sleep forces one",
+  "steps": [
+    {"exec": "level test_room"},
+    {"note": "let the level settle, then measure from here"},
+    {"step": 30},
+    {"exec": "hitch_reset"},
+    {"expect": "hitches", "eq": 0},
+    {"expect": "frame_ms_max", "eq": 0},
+    {"step": 120},
+    {"expect": "hitches", "eq": 0},
+    {"expect": "frame_ms_max", "lt": 50},
+    {"expect": "frame_ms_max", "gt": 0},
+    {"expect": "frame_ms_p99", "lt": 50},
+    {"note": "a stalled frame (wall clock) counts, even though scripts step a fixed 1/60 s"},
+    {"exec": "dev_sleep 120"},
+    {"step": 2},
+    {"expect": "hitches", "ge": 1},
+    {"expect": "frame_ms_max", "gt": 50},
+    {"note": "one stall in 120 frames is above p99 (nearest rank: the second longest), so p99 stays low"},
+    {"expect": "frame_ms_p99", "lt": 50},
+    {"note": "reset clears it again"},
+    {"exec": "hitch_reset"},
+    {"expect": "hitches", "eq": 0},
+    {"expect": "frame_ms_max", "eq": 0}
+  ]
+}

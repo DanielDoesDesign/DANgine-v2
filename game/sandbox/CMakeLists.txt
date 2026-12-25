@@ -41,9 +41,12 @@ add_library(sandbox_game STATIC
     src/progression.cpp
     src/player.cpp
     src/sandbox_tools.cpp
+    src/sleep.cpp
+    src/doors.cpp
     src/systems.cpp
     src/thumbnails.cpp
     src/town.cpp
+    src/loot.cpp
     src/vector_canvas.cpp
     src/weapons.cpp
 )

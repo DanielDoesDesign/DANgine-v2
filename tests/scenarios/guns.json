@@ -1,0 +1,41 @@
+{
+  "name": "guns: the shotgun spends a shell and kills a slime, the rocket launcher bursts one at range; melee charges while Mouse 1 is held",
+  "steps": [
+    {"exec": "level test_room"},
+    {"exec": "respawn"},
+    {"exec": "give weapon:shotgun"},
+    {"exec": "give shells 4"},
+    {"expect": "sb_shells", "eq": 4},
+    {"exec": "spawn slime 2"},
+    {"expect": "sb_enemies", "eq": 4},
+    {"tool": "player_look", "args": {"pitch": -32}},
+    {"tool": "player_attack"},
+    {"expect": "sb_shells", "eq": 3},
+    {"step": 5},
+    {"expect": "sb_enemies", "eq": 3},
+
+    {"note": "rocket launcher: the rocket flies and its splash kills"},
+    {"step": 80},
+    {"exec": "give weapon:rocket_launcher"},
+    {"exec": "give rockets 2"},
+    {"exec": "spawn slime 5"},
+    {"expect": "sb_enemies", "eq": 4},
+    {"tool": "player_look", "args": {"pitch": -14}},
+    {"tool": "player_attack"},
+    {"expect": "sb_rockets", "eq": 1},
+    {"until": {"watch": "sb_enemies", "eq": 3}, "max": 120},
+
+    {"note": "a melee weapon charges while held and swings on release"},
+    {"step": 80},
+    {"exec": "give weapon:hammer"},
+    {"step": 60},
+    {"expect": "sb_charge", "lt": 0},
+    {"tool": "input_inject", "args": {"keys": ["Mouse 1"], "frames": 40}},
+    {"step": 30},
+    {"expect": "sb_charge", "gt": 0.2},
+    {"expect": "sb_blow_pending", "eq": 0},
+    {"step": 20},
+    {"expect": "sb_charge", "lt": 0},
+    {"expect": "sb_blow_pending", "eq": 1}
+  ]
+}

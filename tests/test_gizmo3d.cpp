@@ -1,6 +1,7 @@
 #include "gizmo3d.h"
 
 #include <doctest/doctest.h>
+#include <glm/gtc/matrix_transform.hpp>
 
 #include <cmath>
 
@@ -171,4 +172,92 @@ TEST_CASE("gizmo3d: ringAngle") {
     CHECK(*side == doctest::Approx(0.0f).epsilon(1e-4));
     CHECK_FALSE(ringAngle(origin, eye, {1, 0, 0}));  // parallel to the plane
     CHECK_FALSE(ringAngle(origin, eye, {0, 1, 0}));  // pointing away
+}
+
+TEST_CASE("gizmo3d: plane handles") {
+    Handles h;
+    h.origin = {1, 2, 3};
+    h.length = 2.0f;
+    const float radius = 0.16f;
+    const float mid = (kPlaneNear + kPlaneFar) * 0.5f * h.length; // the square's centre along each axis
+
+    SUBCASE("the floor square from above, and the others from the front and side") {
+        const glm::vec3 floorMid = h.origin + glm::vec3(mid, 0, mid);
+        CHECK(pick(h, floorMid + glm::vec3(0, 5, 0), {0, -1, 0}, radius) == kPlane + 1);
+        CHECK(pick(h, h.origin + glm::vec3(mid, mid, 5), {0, 0, -1}, radius) == kPlane + 2); // XY, normal Z
+        CHECK(pick(h, h.origin + glm::vec3(5, mid, mid), {-1, 0, 0}, radius) == kPlane + 0); // YZ, normal X
+    }
+    SUBCASE("outside the square: nothing") {
+        CHECK(pick(h, h.origin + glm::vec3(1.5f, 5, 1.5f), {0, -1, 0}, radius) == kNone);
+        CHECK(pick(h, h.origin + glm::vec3(-mid, 5, mid), {0, -1, 0}, radius) == kNone); // the negative side
+    }
+    SUBCASE("only when both of its axes are on, and only in Move") {
+        const glm::vec3 above = h.origin + glm::vec3(mid, 5, mid);
+        h.axisOn[1] = false; // entities: X and Z only, so the floor square stays
+        CHECK(pick(h, above, {0, -1, 0}, radius) == kPlane + 1);
+        CHECK(pick(h, h.origin + glm::vec3(mid, mid, 5), {0, 0, -1}, radius) == kNone);
+        h.axisOn[1] = true;
+        h.axisOn[0] = false;
+        CHECK(pick(h, above, {0, -1, 0}, radius) == kNone);
+        h.axisOn[0] = true;
+        h.mode = Mode::Scale;
+        CHECK(pick(h, above, {0, -1, 0}, radius) == kNone);
+    }
+    SUBCASE("planeTransform: a thin square in the right place, winding kept") {
+        for (int n = 0; n < 3; ++n) {
+            const glm::mat4 m = planeTransform(h, n);
+            CHECK(glm::determinant(glm::mat3(m)) > 0.0f);
+            int a = 0, b = 0;
+            planeAxes(n, a, b);
+            const glm::vec3 c(m[3]);
+            CHECK(c[a] == doctest::Approx(h.origin[a] + mid));
+            CHECK(c[b] == doctest::Approx(h.origin[b] + mid));
+            CHECK(c[n] == doctest::Approx(h.origin[n]));
+        }
+    }
+    SUBCASE("planeHit") {
+        const auto p = planeHit({0, 1, 0}, {0, 1, 0}, {3, 5, -2}, {0.5f, -1, 0});
+        REQUIRE(p);
+        CHECK(p->y == doctest::Approx(1.0f));
+        CHECK(p->x == doctest::Approx(5.0f));
+        CHECK(p->z == doctest::Approx(-2.0f));
+        CHECK_FALSE(planeHit({0, 1, 0}, {0, 1, 0}, {3, 5, -2}, {1, 0, 0}));  // parallel
+        CHECK_FALSE(planeHit({0, 1, 0}, {0, 1, 0}, {3, 5, -2}, {0, 1, 0}));  // behind
+    }
+}
+
+TEST_CASE("gizmo3d: three rings and ringAngleAbout") {
+    Handles h;
+    h.mode = Mode::Rotate;
+    h.origin = {0, 0, 0};
+    h.length = 1.0f;
+    const float radius = 0.08f;
+    SUBCASE("only the yaw ring unless the others are on") {
+        CHECK(pick(h, {1, 0.5f, 5}, {0, 0, -1}, radius) == kNone); // the pitch ring (x axis) is off
+        h.ringOn[0] = h.ringOn[2] = true;
+        // The pitch ring lies in the YZ plane: from the side (+X) aim at its top.
+        CHECK(pick(h, {5, 1, 0}, {-1, 0, 0}, radius) == kRingPitch);
+        // The roll ring lies in the XY plane: from the front (+Z) aim at its right.
+        CHECK(pick(h, {1, 0.02f, 5}, {0, 0, -1}, radius) == kRingRoll);
+        // The yaw ring from above, still.
+        CHECK(pick(h, {0, 5, 1}, {0, -1, 0}, radius) == kRing);
+    }
+    SUBCASE("ids") {
+        for (int i = 0; i < 3; ++i) CHECK(ringIndex(ringHandle(i)) == i);
+        CHECK(ringIndex(0) == -1);
+        CHECK(ringIndex(kPlane) == -1);
+    }
+    SUBCASE("ringAngleAbout grows the way glm::rotate turns") {
+        for (const glm::vec3 axis : {glm::vec3(0, 1, 0), glm::vec3(1, 0, 0), glm::normalize(glm::vec3(1, 1, 0.5f))}) {
+            // A point on the ring, and the same point turned a little about the axis (right-handed).
+            const glm::vec3 ref = std::abs(axis.y) < 0.9f ? glm::vec3(0, 1, 0) : glm::vec3(1, 0, 0);
+            const glm::vec3 p0 = glm::normalize(glm::cross(axis, ref));
+            const glm::vec3 p1 = glm::vec3(glm::rotate(glm::mat4(1.0f), 0.3f, axis) * glm::vec4(p0, 0.0f));
+            const glm::vec3 eye = axis * 4.0f; // looking down the axis at the ring
+            const auto a0 = ringAngleAbout({0, 0, 0}, axis, eye, p0 - eye), a1 = ringAngleAbout({0, 0, 0}, axis, eye, p1 - eye);
+            REQUIRE(a0);
+            REQUIRE(a1);
+            CHECK(std::remainder(*a1 - *a0, 2.0f * kPi) == doctest::Approx(0.3f).epsilon(1e-3));
+        }
+    }
 }
