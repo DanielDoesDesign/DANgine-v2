@@ -40,6 +40,7 @@ struct KeyCvar {
 };
 KeyCvar dodgeKey{"sf_key_dodge", {}, {}};
 KeyCvar meleeKey{"sf_key_melee", {}, {}};
+KeyCvar jetKey{"sf_key_jet", {}, {}};
 
 template <class T> T* playerGet(Scene& scene) { return scene.registry.get<T>(scene.playerEntity); }
 
@@ -151,7 +152,7 @@ Stamina staminaFrom(const MoveRules& r) {
 }
 
 const MoveActions& moveActions() {
-    static const MoveActions a{playerAction("dodge"), playerAction("melee")};
+    static const MoveActions a{playerAction("dodge"), playerAction("melee"), playerAction("jet")};
     return a;
 }
 
@@ -183,9 +184,14 @@ void addMover(Scene& scene, EntityId e, const MoveRules& rules) {
 }
 
 void addPlayerMover(Scene& scene, const MoveRules& rules) {
-    if (PlayerBodyRef b = playerBody(scene)) applyMoveRules(rules, *b.settings);
+    const Jetpack jet;
+    if (PlayerBodyRef b = playerBody(scene)) {
+        applyMoveRules(rules, *b.settings);
+        b.settings->terminalUp = jet.terminalUp;
+    }
     scene.registry.add<Mover>(scene.playerEntity, {rules});
     scene.registry.add<Stamina>(scene.playerEntity, staminaFrom(rules));
+    scene.registry.add<Jetpack>(scene.playerEntity, jet);
 }
 
 PlayerInput playerIntent(const Input& in, float yaw) {
@@ -197,7 +203,14 @@ PlayerInput playerIntent(const Input& in, float yaw) {
     const MoveActions& act = moveActions();
     if (const auto k = dodgeKey.get()) pin.setAction(act.dodge, in.down(*k), in.pressed(*k));
     if (const auto k = meleeKey.get()) pin.setAction(act.melee, in.down(*k), in.pressed(*k));
+    if (const auto k = jetKey.get()) pin.setAction(act.jet, in.down(*k), in.pressed(*k));
     return pin;
+}
+
+void jetTick(PlayerInput& in, Jetpack& jet, float dt) {
+    jet.jetting = in.holding(moveActions().jet) && jet.fuel > 0.0f;
+    in.lift = jet.jetting ? jet.force : 0.0f;
+    jet.fuel = jet.jetting ? std::max(0.0f, jet.fuel - jet.drain * dt) : std::min(jet.fuelMax, jet.fuel + jet.regen * dt);
 }
 
 void moveTick(PlayerInput& in, const PlayerController& body, Mover& m, Stamina* st, float dt) {
@@ -269,6 +282,7 @@ void registerMovement(Scene& scene) {
     CVarRegistry& cv = cvars();
     cv.add("sf_key_dodge", "Space", "Squadfare's dodge key (a key name, as the bind_ cvars)");
     cv.add("sf_key_melee", "F", "Squadfare's melee key: the lunge (a key name, as the bind_ cvars)");
+    cv.add("sf_key_jet", "Mouse 2", "Squadfare's jetpack key, held (a key name, as the bind_ cvars)");
 
     Scene* sc = &scene;
     Console& c = console();
@@ -349,6 +363,8 @@ void registerMovement(Scene& scene) {
         return m ? glm::degrees(std::atan2(m->facing.x, m->facing.y)) : 0.0;
     }, "the player's facing, degrees (0 = +z, 90 = +x)");
     watch("sf_stamina", [sc] { const Stamina* s = playerGet<Stamina>(*sc); return s ? s->current : 0.0; }, "the player's stamina");
+    watch("sf_fuel", [sc] { const Jetpack* j = playerGet<Jetpack>(*sc); return j ? j->fuel : 0.0; }, "the player's jetpack fuel");
+    watch("sf_jetting", [sc] { const Jetpack* j = playerGet<Jetpack>(*sc); return j && j->jetting ? 1.0 : 0.0; }, "the player's jetpack fires");
 }
 
 } // namespace squadfare

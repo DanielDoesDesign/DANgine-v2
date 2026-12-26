@@ -41,6 +41,7 @@ All of it runs in the fixed 60 Hz tick (`Squadfare::update`), in this order:
 | Dodge | 12 m/s for 0.18 s, cooldown 0.6 s, on the ground, 25 stamina; in the move direction, or backwards from the facing when standing still | the same; the last tick is scaled to the time left, so a dodge covers exactly 12 x 0.18 = 2.16 m (the source's 60 Hz ticks gave 11 x 0.2 = 2.2 m) |
 | Lunge | the melee attack's 10 m/s for 0.14 s towards the aim, 20 stamina | started by the melee key (the melee attack itself comes later); towards `PlayerInput::aim` when there is one, else the facing |
 | Knockback | vertical at once, horizontal decaying by its damp, / mass; ends under 0.5 m/s | the engine controller's `applyKnockback`; it cuts a dodge or lunge short and the keys do nothing while it lasts |
+| Jetpack | `jetpack_controller.gd`: held right click, 35 m/s² up, fuel 250 (1/s while jetting, +0.5/s otherwise), climb capped at 20 m/s, a plume | the component `Jetpack` and `jetTick` in the "squadfare" movement rules set the engine's `PlayerInput::lift`; the body's `terminalUp` caps the climb. Air steering is the walk velocity, as in the source (its 4 m/s² strafe is left out). The plume is a `jet` particle burst each tick; the fuel bar is under the title |
 | Gravity | 15 x mass; terminal 20 m/s across, 30 down | the controller's `gravity`, `mass`, `terminalXZ`, `terminalDown` |
 | Stamina | 100; +15/s once 1 s has passed since the last drain | the same, counted in ticks |
 | Capsule | radius 0.1, height 0.4 | the body settings' `halfWidth`, `height` (step height 0.2: half the height) |
@@ -62,15 +63,15 @@ and applies the `player` row to the player.
 
 | | |
 |---|---|
-| cvars | `sf_key_dodge` (Space), `sf_key_melee` (F): key names, as the `bind_` cvars |
+| cvars | `sf_key_dodge` (Space), `sf_key_melee` (F), `sf_key_jet` (Mouse 2, held): key names, as the `bind_` cvars |
 | commands | `sf_knockback fx fy fz [damp=5]`, `sf_mass [m]`, `sf_stamina [value]`, `sf_move_reload` |
-| watches | `sf_x`, `sf_y`, `sf_z`, `sf_speed` (horizontal), `sf_vy`, `sf_ground`, `sf_state`, `sf_stamina`, `sf_dodge_cd`, `sf_knockback`, `sf_mass`, `sf_facing` (degrees, 0 = +z, 90 = +x) |
+| watches | `sf_x`, `sf_y`, `sf_z`, `sf_speed` (horizontal), `sf_vy`, `sf_ground`, `sf_state`, `sf_stamina`, `sf_dodge_cd`, `sf_knockback`, `sf_mass`, `sf_facing` (degrees, 0 = +z, 90 = +x), `sf_fuel`, `sf_jetting` |
 
 ## Tests
 
 Scenarios (`game/squadfare/tests/scenarios/`): `move_walk_run` (1.667 and 3.333 m/s, the diagonal,
 stamina drain and regeneration on time, no run when empty), `move_dodge` (2.16 m, the cooldown,
-backwards when still, refused without stamina), `move_lunge` (1.4 m, 20 stamina), `move_knockback`
+backwards when still, refused without stamina), `move_lunge` (1.4 m, 20 stamina), `move_jet` (lifts off, burns fuel, caps the climb, lands again), `move_knockback`
 (1.746 m at mass 1, 0.829 m at mass 2, the launch). The controller's parts: `tests/test_physics.cpp`.
 
 ## For now

@@ -103,7 +103,14 @@ void PlayerController::step(const CollisionWorld& world, const PlayerInput& inpu
     } else {
         accelerate(velocity, wishDir, wishSpeed, s.airAccel, dt);
     }
+    // A lift: on the ground it takes off only when stronger than gravity; in the air it pushes up.
+    if (input.lift > 0.0f && onGround && input.lift > s.gravity * s.mass) {
+        velocity.y = std::max(velocity.y, 0.0f);
+        onGround = false;
+    }
+    if (input.lift > 0.0f && !onGround) velocity.y += input.lift * dt;
     if (!onGround) velocity.y -= s.gravity * s.mass * dt;
+    if (s.terminalUp > 0.0f) velocity.y = std::min(velocity.y, s.terminalUp);
     if (s.terminalXZ > 0.0f) {
         const float xz = std::hypot(velocity.x, velocity.z);
         if (xz > s.terminalXZ) {

@@ -68,7 +68,8 @@ has a default that changes nothing, so the first-person walk is as it was.
 |---|---|
 | `PlayerMoveSettings::directVelocity` | the horizontal velocity is set straight from the input each step: no acceleration, friction or air drift (on: Squadfare) |
 | `PlayerMoveSettings::mass` | 1 = normal; gravity x mass, knockback / mass |
-| `PlayerMoveSettings::terminalXZ`, `terminalDown` | speed caps, 0 = none (Squadfare 20 and 30 m/s) |
+| `PlayerMoveSettings::terminalXZ`, `terminalDown`, `terminalUp` | speed caps, 0 = none (Squadfare 20 and 30 m/s; its jetpack climbs at most 20) |
+| `PlayerInput::lift` | an upward acceleration (m/s²) for this step on top of gravity: a jetpack. On the ground it takes off only when stronger than gravity x mass |
 | `PlayerInput::thrust` | a world x, z velocity that replaces walking for this step when not zero (a dodge, a lunge) |
 | `PlayerInput::aim`, `hasAim` | a world point the mover aims at (the cursor on the ground, a Brain's target) |
 | `PlayerInput::actionsHeld`, `actionsPressed` | **named actions**: bits from `playerAction("dodge")`, made on first use (32 at most), so the keys, a Brain and a tool that name an action agree; `holding`, `hit`, `setAction` |

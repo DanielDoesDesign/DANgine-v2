@@ -41,9 +41,10 @@ struct PlayerMoveSettings {
     // Arcade movement: the horizontal velocity is set straight from the input every step, with no
     // acceleration, friction or air drift (Squadfare). Off: the Quake-style accelerate and friction.
     bool directVelocity = false;
-    // Speed limits, 0 = none: horizontal, and falling.
+    // Speed limits, 0 = none: horizontal, falling, and rising (a jetpack's top speed).
     float terminalXZ = 0.0f;
     float terminalDown = 0.0f;
+    float terminalUp = 0.0f;
 };
 
 // A named action of a PlayerInput ("dodge", "melee"...): a bit index, 0..kMaxPlayerActions-1.
@@ -65,6 +66,9 @@ struct PlayerInput {
     // A horizontal velocity (world x, z; m/s) that replaces walking this step when not zero: a
     // dodge, a lunge, a dash. Knockback still wins over it.
     glm::vec2 thrust{0.0f};
+    // An upward acceleration (m/s^2) on top of gravity this step: a jetpack. Above the body's
+    // gravity it lifts off the ground.
+    float lift = 0.0f;
     // Where the mover aims, a world point (the cursor on the ground, a Brain's target), when hasAim.
     glm::vec3 aim{0.0f};
     bool hasAim = false;

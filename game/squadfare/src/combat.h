@@ -18,6 +18,9 @@ class PixelCamera;
 
 namespace squadfare {
 
+// The floor under a point: a ray down the collision world from just above it (y itself when none).
+float groundBelow(const dangine::Scene& scene, const glm::vec3& at);
+
 // A game component: the loot table an entity drops when it dies.
 struct LootDrop {
     std::string table;
@@ -33,6 +36,8 @@ public:
     void update(dangine::Scene& scene, float dt, const glm::vec3* aim = nullptr);
     // The particles, after the level with its camera.
     void draw(dangine::Renderer& r, float alpha);
+    // The particle pool, shared with the game's other effects (the jetpack's plume).
+    dangine::particles::ParticleSystem& particles() { return particles_; }
     // Floating damage numbers, inside the pixel camera's screen UI (beginScreenUI .. endScreenUI).
     void drawNumbers(dangine::pixelcam::PixelCamera& camera, dangine::Renderer& r) const;
 

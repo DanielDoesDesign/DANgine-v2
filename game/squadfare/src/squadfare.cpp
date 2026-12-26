@@ -166,6 +166,7 @@ bool Squadfare::init(GameContext& ctx) {
     });
     registerMovementRules("squadfare", [](Agent& a, float dt) {
         if (Mover* m = a.get<Mover>()) moveTick(a.intent(), a.body().controller(), *m, a.get<Stamina>(), dt);
+        if (Jetpack* j = a.get<Jetpack>()) jetTick(a.intent(), *j, dt);
     });
     scene.levelHooks.playerArrived = [this](Scene& s) {
         const Agent player = makeAgent(s, s.playerEntity, {.controller = "squadfare_player", .movement = "squadfare"});
@@ -203,6 +204,11 @@ bool Squadfare::init(GameContext& ctx) {
     wakeRadius_ = cvars().add("sf_wake_radius", "60", "metres from the player beyond which mobs sleep (sleep.h)");
     watch("sf_tick_ms", [this] { return tickMs_; }, "Squadfare's update time last tick (ms)");
     combat_.init(scene); // weapons, loot, particles (combat.h)
+    // The jetpack's plume: a few hot puffs a tick, thrown down from the back.
+    combat_.particles().define({.name = "jet", .count = 2, .speedMin = 1.5f, .speedMax = 3.0f, .lifeMin = 0.15f,
+                                .lifeMax = 0.3f, .sizeStart = 0.06f, .sizeEnd = 0.02f, .colorStart = {1.0f, 0.9f, 0.4f, 1.0f},
+                                .colorEnd = {0.8f, 0.25f, 0.05f, 1.0f}, .gravity = 0.0f, .drag = 2.0f,
+                                .direction = {0.0f, -1.0f, 0.0f}, .spread = 15.0f});
     const CVar* start = cvars().find("sf_start_level");
     levelOk_ = loadLevel(scene, start ? start->value : "riverlands");
     rig_.setTarget(playerFeet(), true);
@@ -244,6 +250,8 @@ void Squadfare::update(float dt) {
     updateView(dt);
     if (const float wheel = input().mouseWheel(); wheel != 0.0f) pixelCamera_.zoomBy(-0.5f * wheel); // away: zoom in
     pixelCamera_.update(dt);
+    if (const Jetpack* jet = ctx_->scene.registry.get<Jetpack>(ctx_->scene.playerEntity); jet && jet->jetting)
+        combat_.particles().burst("jet", playerFeet() + glm::vec3(0.0f, 0.25f, 0.0f), groundBelow(ctx_->scene, playerFeet()));
     combat_.update(ctx_->scene, dt, cursorPoint_ ? &*cursorPoint_ : nullptr); // projectiles, explosions, loot, particles
     playerSprite(ctx_->scene, dt, rig_.yaw());
     sleepSystem(ctx_->scene, wakeRadius_->asFloat());
@@ -272,20 +280,20 @@ void Squadfare::render(FrameContext& frame, const Camera& camera, bool editing) 
     drawOccupancy(occ_); // occ_draw 1
     flow_.drawDebug(feet);
     combat_.draw(r, frame.alpha);
-    drawHud(r, feet);
+    drawHud(r);
 }
 
-void Squadfare::drawHud(Renderer& r, const glm::vec3& feet) {
+void Squadfare::drawHud(Renderer& r) {
     pixelCamera_.beginScreenUI();
     const glm::vec2 canvas = pixelCamera_.screenCanvas();
-    const glm::vec4 white(1.0f), grey(0.75f, 0.75f, 0.8f, 1.0f), marker(1.0f, 0.85f, 0.2f, 1.0f);
+    const glm::vec4 white(1.0f), grey(0.75f, 0.75f, 0.8f, 1.0f), fuel(1.0f, 0.6f, 0.15f, 1.0f), dark(0.1f, 0.1f, 0.12f, 1.0f);
     r.drawText(6.0f, 6.0f, "SQUADFARE", white);
     const glm::ivec2 size = pixelCamera_.internalSize();
     r.drawText(6.0f, canvas.y - 14.0f, std::format("zoom {:+.2f}  {}x{}", pixelCamera_.zoom(), size.x, size.y), grey);
-    glm::vec2 p; // a world-anchored marker: follows the unsnapped camera, so it glides with the player
-    if (pixelCamera_.toScreen(feet + glm::vec3(0.0f, 0.5f, 0.0f), p)) {
-        r.drawRect(p.x - 1.0f, p.y - 1.0f, 3.0f, 3.0f, marker);
-        r.drawText(p.x - textWidth("you") * 0.5f, p.y - 12.0f, "you", marker);
+    if (const Jetpack* jet = ctx_->scene.registry.get<Jetpack>(ctx_->scene.playerEntity)) { // the fuel bar
+        constexpr float w = 60.0f, h = 4.0f, x = 6.0f, y = 20.0f;
+        r.drawRect(x - 1.0f, y - 1.0f, w + 2.0f, h + 2.0f, dark);
+        r.drawRect(x, y, w * jet->fuel / jet->fuelMax, h, fuel);
     }
     combat_.drawNumbers(pixelCamera_, r);
     pixelCamera_.endScreenUI();

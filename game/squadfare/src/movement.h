@@ -80,9 +80,20 @@ struct Mover {
     float cooldown = 0.0f;        // seconds until the next dodge
 };
 
+// The jetpack (jetpack_controller.gd): while the jet key is held and there is fuel, an upward
+// thrust (the engine's PlayerInput::lift) against gravity; the body's terminalUp caps the climb.
+struct Jetpack {
+    float force = 35.0f;      // jet_force, m/s^2 up (gravity is 15)
+    float terminalUp = 20.0f; // terminal_y_up
+    float fuel = 250.0f, fuelMax = 250.0f;
+    float drain = 1.0f;       // fuel per second while jetting
+    float regen = 0.5f;       // per second while not
+    bool jetting = false;     // this tick (the plume, the sprite)
+};
+
 // The named actions Squadfare reads from a PlayerInput (dangine::playerAction).
 struct MoveActions {
-    dangine::PlayerAction dodge, melee;
+    dangine::PlayerAction dodge, melee, jet;
 };
 const MoveActions& moveActions();
 
@@ -94,21 +105,24 @@ glm::vec2 worldDirection(glm::vec2 move, float yaw);
 // Gives an entity with a Transform a Body under `rules`, a Mover and a Stamina.
 void addMover(dangine::Scene& scene, dangine::EntityId e, const MoveRules& rules);
 
-// The player: the engine Player's body under `rules` (its settings), with a Mover and a Stamina on
+// The player: the engine Player's body under `rules` (its settings), with a Mover, a Stamina and a Jetpack on
 // scene.playerEntity. Call from the level's playerArrived hook.
 void addPlayerMover(dangine::Scene& scene, const MoveRules& rules);
 
 // The keys as a PlayerInput: the movement binds (W A S D), run (bind_run), and the actions dodge
-// (sf_key_dodge) and melee (sf_key_melee). `yaw`: the camera's, so W is "up the screen".
+// (sf_key_dodge), melee (sf_key_melee) and jet (sf_key_jet). `yaw`: the camera's, so W is "up the screen".
 dangine::PlayerInput playerIntent(const dangine::Input& in, float yaw);
 // One tick of the rules on an input: snaps to 8 ways, runs on stamina, dodges and lunges as thrust,
 // stops for knockback. `body` is read only (ground, knockback, position for the aim).
 void moveTick(dangine::PlayerInput& in, const dangine::PlayerController& body, Mover& m, Stamina* st, float dt);
+// The jetpack on an input: sets in.lift while the jet action is held and there is fuel; fuel drains
+// and refills.
+void jetTick(dangine::PlayerInput& in, Jetpack& jet, float dt);
 // The rules on every other entity with a Body and a Mover (mobs); then the engine's bodySystem.
 void movementSystem(dangine::Scene& scene, float dt);
 void staminaSystem(dangine::Scene& scene, float dt);
 
-// The cvars (sf_key_dodge, sf_key_melee), the console commands (sf_knockback, sf_mass, sf_stamina,
+// The cvars (sf_key_dodge, sf_key_melee, sf_key_jet), the console commands (sf_knockback, sf_mass, sf_stamina,
 // sf_move_reload) and the watches (sf_x, sf_speed, sf_state, sf_stamina...), for the player.
 void registerMovement(dangine::Scene& scene);
 

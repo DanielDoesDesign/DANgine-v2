@@ -32,7 +32,7 @@ public:
     bool freeCursor() const override { return true; }
 
 private:
-    void drawHud(dangine::Renderer& r, const glm::vec3& feet); // the screen layer: title, zoom, a marker over the player
+    void drawHud(dangine::Renderer& r); // the screen layer: title, zoom, jetpack fuel
     void updateView(float dt); // the camera rig and the player's body under it
     glm::vec3 playerFeet() const; // the player entity's position (its Body's feet)
 

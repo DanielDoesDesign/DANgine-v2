@@ -24,17 +24,16 @@ namespace cb = dangine::combat;
 namespace lt = dangine::loot;
 namespace pt = dangine::particles;
 
-namespace {
-constexpr int kPlayerTeam = 1, kEnemyTeam = 2;
-constexpr float kMuzzleHeight = 0.2f; // projectiles fly at the agents' middle (hurtbox height 0.4)
-constexpr float kNumberRise = 0.6f, kNumberTime = 0.75f; // floating numbers: metres up, seconds (ease-out quart)
-
-// The floor under a point: a ray down the collision world from just above it (y itself when none).
 float groundBelow(const Scene& scene, const glm::vec3& at) {
     RayHit hit;
     if (scene.world.collision.raycast(at + glm::vec3(0.0f, 0.5f, 0.0f), {0.0f, -1.0f, 0.0f}, 50.0f, hit)) return hit.point.y;
     return at.y;
 }
+
+namespace {
+constexpr int kPlayerTeam = 1, kEnemyTeam = 2;
+constexpr float kMuzzleHeight = 0.2f; // projectiles fly at the agents' middle (hurtbox height 0.4)
+constexpr float kNumberRise = 0.6f, kNumberTime = 0.75f; // floating numbers: metres up, seconds (ease-out quart)
 
 bool number(const std::string& text, float& out) {
     try {
