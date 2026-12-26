@@ -240,3 +240,55 @@ TEST_CASE("player: walks up a ledge no higher than a step, not a taller one") {
         CHECK(p.onGround);
     }
 }
+
+namespace {
+// Runs a character for `seconds` at 120 Hz: gravity while in the air, `walk` (horizontal) always.
+CharacterState runCharacter(const CollisionWorld& w, Character& c, glm::vec3& pos, glm::vec3 walk, float seconds) {
+    CharacterState st{pos, false, {0, 1, 0}};
+    float vy = 0.0f;
+    for (float t = 0; t < seconds; t += 1.0f / 120.0f) {
+        vy = st.onGround ? 0.0f : vy - 20.0f / 120.0f;
+        st = w.moveCharacter(c, {}, pos, {walk.x, vy, walk.z}, 1.0f / 120.0f, st.onGround);
+        pos = st.position;
+    }
+    return st;
+}
+} // namespace
+
+TEST_CASE("character: lands on the floor, stops at a wall, walks up a step") {
+    CollisionWorld w = roomWithWall(); // floor top y = 0, wall at x = 5
+    w.addBox({{2, 0, -50}, {3, 0.2f, 50}}); // a 0.2 m step
+    Character c;
+    glm::vec3 pos{0, 1, 0};
+    CharacterState st = runCharacter(w, c, pos, {}, 1.0f);
+    CHECK(st.onGround);
+    CHECK(pos.y == doctest::Approx(0.0f).epsilon(0.01));
+    CHECK(w.characterCount() == 1);
+    st = runCharacter(w, c, pos, {3, 0, 0}, 3.0f);
+    CHECK(pos.x + 0.3f == doctest::Approx(5.0f).epsilon(0.01)); // against the wall, past the step
+    CHECK(pos.y == doctest::Approx(0.0f).epsilon(0.01));         // down off the step again
+    CHECK(st.onGround);
+}
+
+TEST_CASE("character: two characters block each other; handles leave the world") {
+    CollisionWorld w = roomWithWall();
+    {
+        Character a, b;
+        glm::vec3 pa{0, 0, 0}, pb{2, 0, 0};
+        runCharacter(w, b, pb, {}, 0.2f);
+        runCharacter(w, a, pa, {3, 0, 0}, 2.0f);
+        CHECK(w.characterCount() == 2);
+        CHECK(pb.x - pa.x > 0.55f); // a stopped at b (two 0.3 m radii)
+        Character copy = a; // a copy is empty: it gets its own character when moved
+        CHECK(w.characterCount() == 2);
+    }
+    CHECK(w.characterCount() == 0);
+    Character c;
+    glm::vec3 p{0, 0, 0};
+    runCharacter(w, c, p, {}, 0.1f);
+    w.clear(); // the world's characters go with it, and come back on the next move
+    CHECK(w.characterCount() == 0);
+    w.addBox({{-50, -1, -50}, {50, 0, 50}});
+    runCharacter(w, c, p, {}, 0.1f);
+    CHECK(w.characterCount() == 1);
+}

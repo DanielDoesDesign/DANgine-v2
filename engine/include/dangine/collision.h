@@ -98,6 +98,40 @@ struct ColliderInfo {
     bool brush = false;
 };
 
+// A character: a capsule that walks through a CollisionWorld on Jolt's character controller
+// (CharacterVirtual), which handles stairs, sticking to the floor, ground detection and other
+// characters in the way. Characters are not solids: raycast, overlaps and move() do not see them.
+struct CharacterShape {
+    float radius = 0.3f;      // the capsule's
+    float height = 1.75f;     // feet to the top
+    float stepHeight = 0.25f; // stairs walked up and ledges followed down, while walking
+    SlopeLimits slopes;
+};
+struct CharacterState {
+    glm::vec3 position{0.0f}; // feet
+    bool onGround = false;    // standing on walkable ground
+    glm::vec3 groundNormal{0.0f, 1.0f, 0.0f};
+};
+struct CharacterLink; // collision.cpp
+// One character's place in a CollisionWorld, made by its first moveCharacter. A copy starts empty
+// (it gets its own character when moved); the character leaves the world when this is destroyed,
+// and is gone (and remade on the next move) when the world is cleared.
+class Character {
+public:
+    Character() = default;
+    Character(const Character&) {}
+    Character& operator=(const Character&) {
+        link_.reset();
+        return *this;
+    }
+    Character(Character&&) noexcept = default;
+    Character& operator=(Character&&) noexcept = default;
+
+private:
+    friend class CollisionWorld;
+    std::shared_ptr<CharacterLink> link_;
+};
+
 class CollisionWorld {
 public:
     // At most `capacity` solids and terrain tiles at once (the Jolt world is sized once, on first use).
@@ -152,6 +186,14 @@ public:
     // First solid (box, brush or terrain) along the ray origin + t * dir, t in [0, maxDist]; `dir`
     // unit length. Solids the origin is inside are skipped. False when nothing is hit.
     bool raycast(const glm::vec3& origin, const glm::vec3& dir, float maxDist, RayHit& hit) const;
+    // Moves a character from `position` (its feet; a move elsewhere since the last call is a
+    // teleport) with `velocity` for dt, sliding along what it hits and blocked by other characters.
+    // `walking`: on the ground, so stairs are walked up and the floor is followed down. Gravity is the
+    // caller's (part of `velocity`). Which slope limit applies comes from the surfaces it touched last:
+    // the strictest among the sloped ones (solids or terrain), else the last one used.
+    CharacterState moveCharacter(Character& character, const CharacterShape& shape, const glm::vec3& position,
+                                 const glm::vec3& velocity, float dt, bool walking) const;
+    std::size_t characterCount() const;
     // The triangles of the Jolt shapes inside `region` (r_show_collision): three corners each, in
     // world space; `terrain` gets one flag per triangle (true: a terrain tile's).
     void debugTriangles(const AABB& region, std::vector<glm::vec3>& corners, std::vector<bool>& terrain) const;
@@ -182,9 +224,10 @@ private:
     const TerrainTile* tileAt(float x, float z) const;
     std::vector<TerrainTile> terrainTiles_;
     int nextTerrainTileId_ = 1;
-    struct Jolt; // the Jolt bodies (collision.cpp)
-    Jolt& jolt(); // created on first use
-    std::unique_ptr<Jolt> jolt_;
+    struct Jolt; // the Jolt bodies and characters (collision.cpp)
+    friend struct CharacterLink;
+    Jolt& jolt() const; // created on first use (characters move in a const world: no solid changes)
+    mutable std::unique_ptr<Jolt> jolt_;
     std::uint32_t capacity_;
 };
 

@@ -6,6 +6,10 @@
 #include <Jolt/Jolt.h>
 
 #include <Jolt/Core/Factory.h>
+#include <Jolt/Core/TempAllocator.h>
+#include <Jolt/Physics/Character/CharacterVirtual.h>
+#include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
+#include <Jolt/Physics/Collision/Shape/RotatedTranslatedShape.h>
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Body/BodyLock.h>
 #include <Jolt/Physics/Collision/CastResult.h>
@@ -112,14 +116,36 @@ std::vector<glm::vec3> brushCorners(const Brush& b) {
 
 } // namespace
 
+// A character's Jolt object, shared by its Character handle and listed by its world.
+struct CharacterLink {
+    CollisionWorld::Jolt* world = nullptr; // null once the world is gone
+    JPH::Ref<JPH::CharacterVirtual> jolt;
+    CharacterShape shape;
+    float slopeY = kWalkableNormalY; // the slope limit last used (see moveCharacter)
+    ~CharacterLink();
+};
+
 struct CollisionWorld::Jolt {
     OneBroadPhaseLayer layers;
     AnyVsBroadPhase layerVsBroadPhase;
     AnyPair pairs;
     JPH::PhysicsSystem system;
+    JPH::TempAllocatorImpl temp{1 << 20}; // the characters' scratch memory
+    JPH::CharacterVsCharacterCollisionSimple others; // every character, so they block each other
+    std::vector<CharacterLink*> characters;
 
     explicit Jolt(std::uint32_t capacity) {
         system.Init(capacity, 0, 1024, 1024, layers, layerVsBroadPhase, pairs);
+    }
+    ~Jolt() { // the characters outlive their world: they are remade on their next move
+        for (CharacterLink* c : characters) {
+            c->jolt = nullptr;
+            c->world = nullptr;
+        }
+    }
+    void drop(CharacterLink* c) {
+        others.Remove(c->jolt);
+        std::erase(characters, c);
     }
     JPH::BodyInterface& bodies() { return system.GetBodyInterfaceNoLock(); }
 
@@ -152,7 +178,11 @@ CollisionWorld::~CollisionWorld() = default;
 CollisionWorld::CollisionWorld(CollisionWorld&&) noexcept = default;
 CollisionWorld& CollisionWorld::operator=(CollisionWorld&&) noexcept = default;
 
-CollisionWorld::Jolt& CollisionWorld::jolt() {
+CharacterLink::~CharacterLink() {
+    if (world) world->drop(this);
+}
+
+CollisionWorld::Jolt& CollisionWorld::jolt() const {
     if (!jolt_) {
         startJolt();
         jolt_ = std::make_unique<Jolt>(capacity_);
@@ -451,6 +481,76 @@ MoveResult CollisionWorld::move(const AABB& box, const glm::vec3& delta, bool wa
         if (glm::dot(rest, delta) <= 0.0f) break; // never turn back against the move
     }
     return result;
+}
+
+namespace {
+
+// The capsule, standing on the character's position (its feet).
+JPH::RefConst<JPH::Shape> characterShape(const CharacterShape& s) {
+    const float radius = std::clamp(s.radius, 0.05f, s.height * 0.5f - 0.01f);
+    const float halfCylinder = std::max(s.height * 0.5f - radius, 0.01f);
+    return JPH::RotatedTranslatedShapeSettings(JPH::Vec3(0.0f, s.height * 0.5f, 0.0f), JPH::Quat::sIdentity(),
+                                               new JPH::CapsuleShape(halfCylinder, radius))
+        .Create()
+        .Get();
+}
+
+} // namespace
+
+std::size_t CollisionWorld::characterCount() const { return jolt_ ? jolt_->characters.size() : 0; }
+
+CharacterState CollisionWorld::moveCharacter(Character& character, const CharacterShape& shape, const glm::vec3& position,
+                                             const glm::vec3& velocity, float dt, bool walking) const {
+    Jolt& j = jolt();
+    CharacterLink* link = character.link_.get();
+    if (!link || link->world != &j || link->shape.radius != shape.radius || link->shape.height != shape.height) {
+        JPH::CharacterVirtualSettings settings;
+        settings.mShape = characterShape(shape);
+        settings.mSupportingVolume = JPH::Plane(JPH::Vec3::sAxisY(), -shape.radius); // contacts below the capsule's lower sphere carry it
+        settings.mMaxSlopeAngle = std::acos(std::min(shape.slopes.solid, shape.slopes.terrain));
+        settings.mCharacterPadding = 0.005f;  // how far it keeps from walls (Jolt's default is 2 cm)
+        settings.mEnhancedInternalEdgeRemoval = true; // no bumps on the seams of terrain triangles
+        auto made = std::make_shared<CharacterLink>();
+        made->world = &j;
+        made->shape = shape;
+        made->slopeY = std::max(shape.slopes.solid, shape.slopes.terrain); // the stricter until it touches something
+        made->jolt = new JPH::CharacterVirtual(&settings, JPH::RVec3(position.x, position.y, position.z), JPH::Quat::sIdentity(), &j.system);
+        made->jolt->SetCharacterVsCharacterCollision(&j.others);
+        j.others.Add(made->jolt);
+        j.characters.push_back(made.get());
+        character.link_ = std::move(made);
+        link = character.link_.get();
+    }
+    link->shape = shape;
+    JPH::CharacterVirtual& ch = *link->jolt;
+    const glm::vec3 at = toGlm(ch.GetPosition());
+    if (glm::dot(at - position, at - position) > 1e-8f) ch.SetPosition(JPH::RVec3(position.x, position.y, position.z));
+
+    // The slope limit: the strictest of the sloped surfaces it touches (solids and terrain have their
+    // own), else the one used last. Jolt's character has a single limit, set before each move.
+    float slopeY = -1.0f;
+    const JPH::BodyLockInterface& locks = j.system.GetBodyLockInterfaceNoLock();
+    for (const JPH::CharacterContact& c : ch.GetActiveContacts()) {
+        const float ny = c.mSurfaceNormal.GetY();
+        if (!c.mCharacterIDB.IsInvalid() || ny <= 0.05f || ny >= 0.999f) continue; // characters, walls and flat ground decide nothing
+        bool terrain = false;
+        if (JPH::BodyLockRead lock(locks, c.mBodyB); lock.Succeeded()) terrain = lock.GetBody().GetObjectLayer() == kTerrainLayer;
+        slopeY = std::max(slopeY, terrain ? shape.slopes.terrain : shape.slopes.solid);
+    }
+    if (slopeY > 0.0f) link->slopeY = slopeY;
+    ch.SetMaxSlopeAngle(std::acos(std::clamp(link->slopeY, 0.0f, 1.0f)));
+
+    ch.SetLinearVelocity(toJolt(velocity));
+    JPH::CharacterVirtual::ExtendedUpdateSettings update;
+    update.mStickToFloorStepDown = walking ? JPH::Vec3(0.0f, -shape.stepHeight, 0.0f) : JPH::Vec3::sZero();
+    update.mWalkStairsStepUp = walking ? JPH::Vec3(0.0f, shape.stepHeight, 0.0f) : JPH::Vec3::sZero();
+    ch.ExtendedUpdate(dt, JPH::Vec3(0.0f, -9.81f, 0.0f), update, {}, {}, {}, {}, j.temp);
+
+    CharacterState out;
+    out.position = toGlm(ch.GetPosition());
+    out.onGround = ch.GetGroundState() == JPH::CharacterBase::EGroundState::OnGround;
+    if (out.onGround) out.groundNormal = toGlm(ch.GetGroundNormal());
+    return out;
 }
 
 void CollisionWorld::debugTriangles(const AABB& region, std::vector<glm::vec3>& corners, std::vector<bool>& terrain) const {
