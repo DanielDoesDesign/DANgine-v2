@@ -52,4 +52,4 @@ small. In development, saves also write to the source tree (`setSourceAssets`).
 
 `levels.cpp` (`loadLevel`), `grid_map.h` (the grid format is documented at its top), then
 `blocks.h`. Tests: `tests/test_grid_map.cpp`, `test_grid_mesh.cpp`, `test_level_files.cpp`;
-scenarios `vertical`, `blocks`, `enter_crypt`, `exit_door`.
+scenarios `vertical`, `blocks`, `exit_door`, `playthrough`.

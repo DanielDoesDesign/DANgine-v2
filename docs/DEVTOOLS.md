@@ -100,8 +100,24 @@ magnified, mipmapped when far away so they do not shimmer). The 2D overlay draws
 ~200-line canvas (`ui_scale` 0 = auto), so HUD text keeps its retro pixel size. `engine_status`
 reports `frame_hitches` (frames over 1.5x the recent average) for spotting stutter.
 
+## Which tests to run
+
+The tests are split by side, like the code (user, 2026-12-26):
+
+| Changed | Run | What it runs | Time |
+|---|---|---|---|
+| `engine/` (engine or editor) | `ctest --preset engine` | `engine_tests` (one entry per test file) and `engine_only` | about 1 s |
+| `game/sandbox/` | `ctest --preset game` | `game_tests` and the scenarios, without the slow ones | about 25 s |
+| `tools/Blender/` | `ctest --preset debug -L blender` | the Blender pipeline | about 5 s |
+| a milestone ends, or gameplay rules change | `ctest --preset debug` | everything, `playthrough` (label `slow`, 90 s) included | about 70 s |
+
+A ctest entry is one test file, so one system (`engine.physics`, `engine.areas`, `game.doors`); a
+failure names the case. Run one file's cases directly with `engine_tests -sf=*test_physics.cpp`.
+A new test goes in the file of the system it tests; a test that needs game code goes in
+`game_tests` (`tests/CMakeLists.txt` lists both).
+
 ## Scenario tests
-`tests/scenarios/*.json` are run by `ctest` (label `scenario`) in the real sandbox, and
+`tests/scenarios/*.json` are run by `ctest` (labels `game`, `scenario`) in the real sandbox, and
 `tests/engine_only/scenario.json` in the engine-only app. Both can be run live with `run_script {"file": ...}`. Steps, one key each:
 
 ```

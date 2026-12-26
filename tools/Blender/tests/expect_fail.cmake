@@ -1,5 +1,5 @@
 # Runs make_fixture.py with a seeded fault and passes only if Blender exits non-zero AND the output
-# contains the expected QC message. Used by the blender.fault.* tests (tests/CMakeLists.txt).
+# contains the expected QC message. Used by the blender.fault_exit test (tests/CMakeLists.txt).
 #   cmake -DBLENDER=<exe> -DSCRIPT=<make_fixture.py> -DFAULT=<name> -DOUT=<glb> -DEXPECT=<regex> -P expect_fail.cmake
 file(REMOVE "${OUT}")
 execute_process(

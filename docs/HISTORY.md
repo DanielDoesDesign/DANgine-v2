@@ -47,7 +47,7 @@ when hit and drops a gem. Proven by `test_registry` and `scenario.fight_slime`.
 ## M8: the overworld
 An outdoor level (a noise heightfield with flattened plots, a procedural sky and a sun) holds a
 crypt whose portal leads into the dungeon and back. Levels became data files of either kind
-(dungeon grid or outdoor terrain). Proven by `scenario.enter_crypt`.
+(dungeon grid or outdoor terrain). Proven by `scenario.enter_crypt` (since folded into `playthrough`).
 
 ## M9: weapons and a town
 Weapons as data rows (fists, dagger, sword, axe, hammer, bow with arrows), held as a view-model that

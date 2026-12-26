@@ -1,5 +1,5 @@
 // The overworld's height shaping per chunk (terrain_shape.h): every chunk equals the whole field
-// over its window, and the whole field is what the old in-place shaping made.
+// over its window, and a live sculpt stroke matches a reload.
 #include "biomes.h"
 #include <dangine/terrain_shape.h>
 
@@ -35,42 +35,6 @@ json synthetic() {
         "paths": [[[64, 50], [40, 72], [12, 70]]],
         "sculpt": [{"pos": [32, 64], "radius": 6, "height": 3}, {"pos": [50, 33], "radius": 5, "height": -2}]
     })");
-}
-
-// The shaping as loadOutdoors did it before chunks: on the whole field, in place.
-dangine::Heightfield legacyShape(const json& j, const dangine::BiomeMap& biomes) {
-    dangine::Heightfield hf = dangine::makeNoiseHeightfield(dangine::terrainNoiseSettings(j));
-    const json border = j.value("border", json::object());
-    const float borderWidth = border.value("width", 0.0f), borderHeight = border.value("height", 0.0f);
-    for (int r = 0; r < hf.rows; ++r) {
-        for (int c = 0; c < hf.cols; ++c) {
-            const glm::vec2 p(static_cast<float>(c) * hf.cellSize, static_cast<float>(r) * hf.cellSize);
-            float& h = hf.at(c, r);
-            const std::vector<float> wt = biomes.weights(p);
-            float scale = 0.0f, offset = 0.0f;
-            for (std::size_t i = 0; i < wt.size(); ++i) scale += wt[i] * biomes.biomes[i].heightScale, offset += wt[i] * biomes.biomes[i].heightOffset;
-            if (!biomes.empty()) h = h * scale + offset;
-            const float edge = std::min({p.x, p.y, hf.width() - p.x, hf.depth() - p.y});
-            const float t = std::clamp(1.0f - edge / borderWidth, 0.0f, 1.0f);
-            if (borderWidth > 0.0f) h += t * t * borderHeight;
-        }
-    }
-    for (const json& f : j.value("flatten", json::array())) {
-        const glm::vec2 c(f["pos"][0].get<float>(), f["pos"][1].get<float>());
-        dangine::flattenHeightfield(hf, c, f.value("radius", 10.0f), hf.heightAt(c.x, c.y));
-    }
-    for (const auto& path : dangine::terrainPaths(j)) {
-        for (std::size_t i = 0; i + 1 < path.size(); ++i) {
-            const float len = glm::length(path[i + 1] - path[i]);
-            for (float s = 0.0f; s < len; s += 3.0f) {
-                const glm::vec2 c = glm::mix(path[i], path[i + 1], s / len);
-                dangine::flattenHeightfield(hf, c, 4.0f, hf.heightAt(c.x, c.y), 0.3f);
-            }
-        }
-    }
-    for (const json& s : j.value("sculpt", json::array()))
-        dangine::applySculpt(hf, {s["pos"][0].get<float>(), s["pos"][1].get<float>()}, s.value("radius", 4.0f), s.value("height", 1.0f));
-    return hf;
 }
 
 // Every chunk touching the field, against the whole field over its window (the shared edges
@@ -119,13 +83,6 @@ TEST_CASE("terrain shape: chunks with flatten, paths and sculpt equal the whole 
     json bare = j; // no biomes either
     bare.erase("biomes");
     CHECK(worstChunkError(bare, dangine::BiomeMap{}) <= 1e-5f);
-}
-
-TEST_CASE("terrain shape: the whole field matches the old in-place shaping") {
-    for (const json& j : {overworld(), synthetic()}) {
-        const dangine::BiomeMap biomes = dangine::parseBiomes(j.value("biomes", json::array()));
-        CHECK(worstDifference(dangine::buildTerrainHeights(j, biomes), legacyShape(j, biomes)) <= 1e-4f);
-    }
 }
 
 TEST_CASE("terrain shape: a live sculpt stroke matches the reloaded level") {

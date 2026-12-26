@@ -1,5 +1,4 @@
 #include <dangine/editor/cad_geometry.h>
-#include "dungeons.h"
 
 #include <dangine/grid_map.h>
 #include <dangine/heightfield.h>
@@ -8,13 +7,8 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
-#include <chrono>
 #include <cmath>
-#include <cstdio>
-#include <filesystem>
-#include <fstream>
 #include <set>
-#include <sstream>
 
 using namespace dangine;
 
@@ -44,9 +38,6 @@ Heightfield fieldOf(int cols, int rows, float cell, auto&& height) {
     return hf;
 }
 
-double msSince(std::chrono::steady_clock::time_point t0) {
-    return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
-}
 
 } // namespace
 
@@ -154,38 +145,4 @@ TEST_CASE("cad: block outlines") {
     }
     CHECK(dangine::blockOutline(nlohmann::json::parse(R"({"shape":"sphere","pos":[0,0,0],"size":[1,1,1]})")).empty());
     CHECK(dangine::blockOutline(nlohmann::json::parse(R"({"pos":[0,0,0],"size":[1,0,1]})")).empty());
-}
-
-TEST_CASE("cad: sizes for the shipped levels (logged)") {
-    NoiseTerrainSettings ts; // 129 x 129, cell 2, like a full-size overworld
-    for (const float amplitude : {6.0f, 20.0f}) {
-        ts.amplitude = amplitude;
-        const Heightfield hf = makeNoiseHeightfield(ts);
-        const auto t0 = std::chrono::steady_clock::now();
-        const auto contours = dangine::terrainContours(hf, 1.0f);
-        const auto profiles = dangine::terrainProfiles(hf, 8);
-        const auto outline = dangine::terrainOutline(hf);
-        std::printf("cad: terrain 129x129 amp %.0f: %zu contours (1 m), %zu profile (every 8), %zu outline segments in %.1f ms\n",
-                    amplitude, contours.size(), profiles.size(), outline.size(), msSince(t0));
-        CHECK(contours.size() < 200000);
-    }
-    const std::filesystem::path dir = std::filesystem::path(DANGINE_SOURCE_DIR) / "game/sandbox/assets/maps";
-    for (const char* name : {"test_room.json", "crypt_depths.json"}) {
-        std::ifstream f(dir / name);
-        REQUIRE(f);
-        std::stringstream ss;
-        ss << f.rdbuf();
-        nlohmann::json level = nlohmann::json::parse(ss.str());
-        if (level.contains("generate")) level = buildGeneratedDungeon(level); // as the level loader does
-        GridMap map;
-        std::string error;
-        REQUIRE_MESSAGE(parseGridMap(level.dump(), map, error), error);
-        const auto t0 = std::chrono::steady_clock::now();
-        auto segs = dangine::gridOutlines(map);
-        std::size_t blocks = 0;
-        for (const auto& b : level.value("blocks", nlohmann::json::array())) blocks += dangine::blockOutline(b).size();
-        std::printf("cad: %s (%dx%d): %zu wall segments (%d verticals), %zu block edges in %.2f ms\n", name, map.width(), map.height(),
-                    segs.size(), countKind(segs, dangine::CadKind::WallVertical), blocks, msSince(t0));
-        CHECK(!segs.empty());
-    }
 }

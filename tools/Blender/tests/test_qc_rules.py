@@ -95,6 +95,24 @@ def budget(o):
     bpy.context.scene["dg_tri_budget"] = 100
 
 
+def scaled(o):
+    o["hall_rock"].scale = (1.5, 1.5, 1.5)
+
+
+def dup_area(o):
+    dup = bpy.data.collections.new("AREA_hall.001")
+    bpy.context.scene.collection.children.link(dup)
+    m = bpy.data.meshes.new("dup_rock")
+    m.from_pydata([(30, 0, 0), (31, 0, 0), (31, 1, 0)], [], [(0, 1, 2)])
+    dup.objects.link(bpy.data.objects.new("dup_rock", m))
+
+
+def bent_portal(o):
+    me = o["PORTAL_start__hall"].data
+    me.vertices[2].co.z += 0.5
+    me.vertices[2].co.x += 0.5
+
+
 def bad_id(o):
     bpy.data.collections["AREA_hall"].name = "AREA_Hall"
 
@@ -118,6 +136,9 @@ def main():
     expect("open _col mesh", open_col, "col_manifold")
     expect("missing texture file", missing_texture, "texture")
     expect("unapplied rotation", rotated, "unapplied_rotation")
+    expect("unapplied scale", scaled, "unapplied_scale")
+    expect("duplicate area id", dup_area, "dup_area")
+    expect("bent portal", bent_portal, "portal_planar")
     expect("flipped face", flipped, "normals", "warning")
     expect("n-gon", ngon, "ngon", "warning")
     expect("triangle budget", budget, "budget", "warning")

@@ -25,6 +25,12 @@
   ],
   "testPresets": [
     { "name": "debug",   "configurePreset": "debug",   "output": { "outputOnFailure": true } },
+    { "name": "engine",  "displayName": "Engine tests: the engine and its editor (after engine changes)",
+      "configurePreset": "debug", "output": { "outputOnFailure": true }, "execution": { "jobs": 4 },
+      "filter": { "include": { "label": "engine" } } },
+    { "name": "game",    "displayName": "Game tests: the sandbox's logic and scenarios, without slow (after game changes)",
+      "configurePreset": "debug", "output": { "outputOnFailure": true }, "execution": { "jobs": 4 },
+      "filter": { "include": { "label": "game" }, "exclude": { "label": "slow" } } },
     { "name": "release", "configurePreset": "release", "output": { "outputOnFailure": true } }
   ]
 }

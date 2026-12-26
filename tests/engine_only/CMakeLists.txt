@@ -14,4 +14,4 @@ add_dependencies(engine_only dangine_shaders)
 add_test(NAME engine_only.edit_save_play
          COMMAND engine_only --no-mcp +r_vsync 0 --script ${CMAKE_CURRENT_SOURCE_DIR}/scenario.json --script-exit --hidden
          WORKING_DIRECTORY ${engine_only_dir})
-set_tests_properties(engine_only.edit_save_play PROPERTIES LABELS "scenario" TIMEOUT 120)
+set_tests_properties(engine_only.edit_save_play PROPERTIES LABELS "engine;scenario" TIMEOUT 120)
