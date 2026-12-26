@@ -5,7 +5,7 @@
 #include <dangine/camera/active_camera.h>
 #include <dangine/camera/view_ray.h>
 #include <dangine/scene_node.h>
-#include <dangine/camera/iso_camera.h>
+#include <dangine/camera/pivot_control.h>
 #include <dangine/components.h>
 #include <dangine/devtools.h>
 #include <dangine/probe.h>
@@ -60,14 +60,14 @@ char headingGlyph(float yaw) {
 // The view the player is seen through: the game's camera rig, or the first-person camera.
 json viewJson(const dangine::Scene& scene) {
     const dangine::Camera cam = dangine::activeCamera(scene);
-    json v = {{"kind", scene.activeCamera ? scene.activeCamera->kind() : "first_person"},
+    json v = {{"kind", dangine::activeCameraKind(scene)},
               {"position", vec(cam.position)},
               {"yaw_deg", std::round(glm::degrees(cam.yaw) * 10.0f) / 10.0f},
               {"pitch_deg", std::round(glm::degrees(cam.pitch) * 10.0f) / 10.0f},
               {"ortho", cam.ortho}};
-    if (const auto* iso = dynamic_cast<const dangine::IsoCamera*>(scene.activeCamera)) {
-        v["turning"] = iso->turning();
-        v["target"] = vec(iso->focus());
+    if (const dangine::EntityId pivot = dangine::cameraPivot(scene, scene.activeCamera); pivot != dangine::kNoEntity) {
+        v["turning"] = dangine::pivotTurning(scene, pivot);
+        v["target"] = vec(dangine::pivotFocus(scene, pivot));
     }
     return v;
 }
@@ -115,7 +115,7 @@ void dangine::registerSceneTools(Player& player, Scene& scene, SceneToolHooks ho
             const glm::vec3 feet = p->body().position;
             json list = json::array();
             c->registry.each<dangine::Name, dangine::Transform>([&](dangine::EntityId e, dangine::Name& n, dangine::Transform& local) {
-                if (e == c->playerEntity || (!kind.empty() && n.kind != kind)) return;
+                if (e == c->playerEntity || c->registry.has<dangine::ToolOnly>(e) || (!kind.empty() && n.kind != kind)) return;
                 const glm::vec3 at = dangine::worldPosition(*c, e); // a child's Transform is local (scene_node.h)
                 const glm::ivec2 tile = dangine::gridTileAt(*m, at);
                 const float d = std::hypot(at.x - feet.x, at.z - feet.z);
@@ -199,9 +199,9 @@ void dangine::registerSceneTools(Player& player, Scene& scene, SceneToolHooks ho
             } else if (a.contains("at") && a["at"].size() == 3) {
                 p->stopTracking();
                 p->lookAt(point(a["at"]), duration);
-            } else if (c->activeCamera) { // the game's view (its own rule may snap it)
+            } else if (c->activeCamera != dangine::kNoEntity) { // the game's view (its own rule may snap it)
                 p->stopTracking();
-                const dangine::Camera cam = c->activeCamera->camera();
+                const dangine::Camera cam = dangine::activeCamera(*c);
                 const float yaw = a.value("yaw", glm::degrees(cam.yaw)), pitch = a.value("pitch", glm::degrees(cam.pitch));
                 if (a.contains("yaw")) p->lookAngles(yaw, 0.0f);
                 dangine::aimActiveCamera(*c, yaw, pitch, duration);
@@ -213,7 +213,7 @@ void dangine::registerSceneTools(Player& player, Scene& scene, SceneToolHooks ho
             json reply = {{"yaw_deg", glm::degrees(p->camera().yaw)},
                           {"pitch_deg", glm::degrees(p->camera().pitch)},
                           {"tracking", p->tracking()}};
-            if (c->activeCamera) reply["view"] = viewJson(*c);
+            if (c->activeCamera != dangine::kNoEntity) reply["view"] = viewJson(*c);
             return ok(reply);
         }});
 

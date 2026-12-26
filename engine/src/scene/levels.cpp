@@ -83,6 +83,7 @@ void clearLevel(Scene& scene) {
         for (MeshHandle h : m.baked) r.destroyMesh(h);
     });
     scene.registry.clear();
+    scene.activeCamera = kNoEntity; // it was an entity of the old level
     scene.world.collision.clear();
     scene.world.view = {};
     scene.world.spawns.clear();

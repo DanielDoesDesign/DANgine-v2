@@ -64,10 +64,11 @@ void lightingSystem(Scene& scene) {
 
 void poseSnapshotSystem(Scene& scene) {
     Registry& reg = scene.registry;
+    // Everything that keeps a PrevPose (movers, cameras moved in ticks); a Body gets one.
+    reg.each<PrevPose, Transform>([&](EntityId, PrevPose& p, Transform& t) { p = {t.position, t.yawDeg}; });
     std::vector<EntityId> fresh;
-    reg.each<Body, Transform>([&](EntityId e, Body&, Transform& t) {
-        if (PrevPose* p = reg.get<PrevPose>(e)) *p = {t.position, t.yawDeg};
-        else fresh.push_back(e);
+    reg.each<Body, Transform>([&](EntityId e, Body&, Transform&) {
+        if (!reg.has<PrevPose>(e)) fresh.push_back(e);
     });
     for (const EntityId e : fresh) { // not inside each(): adding a component may move the storage
         const Transform& t = *reg.get<Transform>(e);

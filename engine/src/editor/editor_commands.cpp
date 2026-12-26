@@ -1,5 +1,7 @@
 #include <dangine/editor/editor_commands.h>
 
+#include <glm/trigonometric.hpp>
+
 #include <dangine/dangine.h>
 #include <dangine/player.h>
 
@@ -32,7 +34,12 @@ void registerEditorCommands(Editor& editor) {
     watch("ed_controls", [ed] { return ed->controlsOpen() ? 1.0 : 0.0; }, "editor: the Editor controls window is open");
     watch("ed_key_capture", [ed] { return static_cast<double>(ed->keyCapture()); }, "editor controls: binding waiting for a key (-1 none)");
     watch("ed_right_hold", [] { return Editor::rightClickHolds() ? 1.0 : 0.0; }, "editor in game: right click is held to look (else it toggles the cursor)");
-    watch("ed_flying", [ed] { return ed->flying() ? 1.0 : 0.0; }, "editor in game: out of body (flying)");
+    watch("ed_flying", [ed] { return ed->flying() ? 1.0 : 0.0; }, "editor: the 3D view's camera flies (the fly key)");
+    watch("ed_view", [ed] { return static_cast<double>(ed->view().mode()); }, "editor: the 3D view's camera mode (0 on foot, 1 fly, 2 iso)");
+    watch("ed_cam_x", [ed] { return ed->viewCamera().position.x; }, "editor: the 3D view's camera position, x");
+    watch("ed_cam_y", [ed] { return ed->viewCamera().position.y; }, "editor: the 3D view's camera position, y");
+    watch("ed_cam_z", [ed] { return ed->viewCamera().position.z; }, "editor: the 3D view's camera position, z");
+    watch("ed_cam_yaw", [ed] { return glm::degrees(ed->viewCamera().yaw); }, "editor: the 3D view's camera yaw, degrees");
     watch("ed_sel_scale", [ed] { return static_cast<double>(ed->selectionScale()); }, "editor: selected entity's scale");
     watch("ed_storey", [ed] { return static_cast<double>(ed->storey()); }, "editor: the storey Wall, Floor and the shape tools work on");
     watch("ed_storeys", [ed] { return static_cast<double>(ed->storeyCount()); }, "editor: storeys in the level");
@@ -88,7 +95,7 @@ void registerEditorCommands(Editor& editor) {
                      }
                      else if (what == "grow") ed->grow(static_cast<int>(f(2)), a.size() > 3 ? a[3][0] : 0);
                      else if (what == "start") { // edit start [x z [yaw]]: the player start (no args: below the camera)
-                         const Camera& cam = ed->scene().player->camera();
+                         const Camera& cam = ed->viewCamera();
                          glm::vec3 at = cam.position;
                          if (a.size() > 3) at = {f(2), 0.0f, f(3)};
                          else if (const auto down = ed->castRay(cam.position, {0.0f, -1.0f, 0.0f}, 200.0f)) at = down->point;
@@ -104,7 +111,7 @@ void registerEditorCommands(Editor& editor) {
                          ed->save(a.size() > 2 ? a[2] : "", msg);
                          out += msg + "\n";
                      } else if (what == "aim") {
-                         const Camera& cam = ed->scene().player->camera();
+                         const Camera& cam = ed->viewCamera();
                          const auto hit = ed->castRay(cam.position, cam.forward());
                          out += std::format("entity {} block {}\n", ed->pickEntity(cam.position, cam.forward()),
                                            ed->pickBlock(cam.position, cam.forward()));

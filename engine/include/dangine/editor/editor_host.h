@@ -22,6 +22,10 @@ namespace dangine {
 // and its settings.
 struct EditorLayer {
     unsigned modules = 0; // edmod bits (editor_tools.h); 0: the core only
+    // The 3D viewport's home camera mode (editor_view.h), in game (F4) and in the studio; the fly key
+    // switches to Fly and back. A game with an iso view picks Iso for both.
+    EditorViewMode view = EditorViewMode::Body;
+    EditorViewMode studioView = EditorViewMode::Fly;
     EditorHooks hooks;
     // addEditorSetting / addEditModeOverride calls: run before the editor settings load.
     std::function<void()> addSettings;

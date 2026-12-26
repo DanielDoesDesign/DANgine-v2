@@ -110,7 +110,7 @@ int Editor::gizmoPick(const glm::vec3& origin, const glm::vec3& dir) {
     if (!gizmoShown()) return -1;
     gizmo3d::Handles h;
     h.origin = gizmoAnchor();
-    h.length = gizmoLength(scene_.player->camera());
+    h.length = gizmoLength(viewCamera());
     h.mode = static_cast<gizmo3d::Mode>(gizmo_);
     for (int a = 0; a < 3; ++a) h.axes[a] = gizmoAxis(a);
     for (int a = 0; a < 3; ++a) h.axisOn[a] = gizmoAxisOn(a);
@@ -121,7 +121,7 @@ int Editor::gizmoPick(const glm::vec3& origin, const glm::vec3& dir) {
 void Editor::gizmoBegin(const glm::vec3& origin, const glm::vec3& dir, int handle) {
     json* it = item();
     if (!it) return;
-    gizmoLen_ = gizmoLength(scene_.player->camera());
+    gizmoLen_ = gizmoLength(viewCamera());
     gizmoDrag_ = handle;
     gizmoAnchor_ = gizmoAnchor();
     const int ring = gizmo3d::ringIndex(handle);
@@ -229,7 +229,7 @@ void Editor::drawGizmo(Renderer& r) {
     }
     if (!gizmoShown()) return;
     const glm::vec3 o = gizmoAnchor(); // where the selection is now (it follows a move)
-    const float len = gizmoLength(scene_.player->camera());
+    const float len = gizmoLength(viewCamera());
     const int lit = gizmoDrag_ >= 0 ? gizmoDrag_ : gizmoHover_;
     const glm::vec4 hot(1.0f, 0.96f, 0.55f, 1.0f);
     const glm::vec4 axisColor[3] = {{0.92f, 0.30f, 0.25f, 1.0f}, {0.42f, 0.86f, 0.35f, 1.0f}, {0.32f, 0.52f, 1.0f, 1.0f}};
@@ -286,7 +286,7 @@ glm::vec3 Editor::chipTarget(const Panel& p, glm::vec2 mouse) {
 void Editor::drawPlayerStart(Renderer& r) {
     const std::optional<SpawnPoint> s = playerStart();
     if (!s || !gizmoMeshes_[0]) return;
-    const glm::vec3 eye = scene_.player->camera().position; // standing on it: it would fill the view
+    const glm::vec3 eye = viewCamera().position; // standing on it: it would fill the view
     if (glm::length(glm::vec2(eye.x - s->position.x, eye.z - s->position.z)) < 1.0f) return;
     const glm::vec4 green(0.35f, 0.95f, 0.45f, 0.85f);
     r.drawOverlayMesh(gizmoMeshes_[3], glm::scale(glm::translate(glm::mat4(1.0f), s->position + glm::vec3(0.0f, 0.9f, 0.0f)), glm::vec3(0.12f, 1.8f, 0.12f)), green);

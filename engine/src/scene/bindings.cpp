@@ -29,7 +29,7 @@ const BindingDef kEngine[] = {
     {"bind_gizmo_rotate", "Gizmo: rotate", "Y", true},
     {"bind_gizmo_scale", "Gizmo: scale", "U", true},
     {"bind_gizmo_full", "Hold for the full gizmo (up / down, pitch and roll rings)", "Left Ctrl", true},
-    {"bind_fly", "In game: fly out of body (back to it after)", "F5", true},
+    {"bind_fly", "Editor 3D view: fly, and back to its home camera (iso or on foot)", "F5", true},
 };
 constexpr int kMovement = static_cast<int>(Act::Noclip); // Forward .. Run
 int gameCount = 0;

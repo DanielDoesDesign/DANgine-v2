@@ -18,8 +18,9 @@ glm::mat4 modelMatrix(const Transform& t);
 // Anything with a Body moves, so it is left to sample its light as it goes.
 void lightingSystem(Scene& scene);
 
-// At the start of each tick, before anything moves: every entity with a Body notes where it stands
-// (PrevPose), so frames between ticks draw it part way (frameAlpha). The engine's game host calls it.
+// At the start of each tick, before anything moves: every entity with a Body or a PrevPose (a camera
+// moved in ticks) notes where it stands, so frames between ticks draw it part way (frameAlpha). The
+// engine's game host calls it.
 void poseSnapshotSystem(Scene& scene);
 
 // The Transform as drawn this frame, in the world: blended from its PrevPose by frameAlpha() (unchanged

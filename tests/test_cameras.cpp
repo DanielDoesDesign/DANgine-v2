@@ -1,10 +1,12 @@
-#include <dangine/camera/fly_camera.h>
-#include <dangine/camera/iso_camera.h>
+#include <dangine/camera/active_camera.h>
+#include <dangine/camera/fly_control.h>
+#include <dangine/camera/pivot_control.h>
 #include <dangine/input.h>
+#include <dangine/scene.h>
+#include <dangine/scene_node.h>
 
 #include <doctest/doctest.h>
 #include <glm/geometric.hpp>
-#include <glm/gtc/constants.hpp>
 
 #include <cmath>
 
@@ -12,11 +14,8 @@ using namespace dangine;
 
 namespace {
 constexpr float kTick = 1.0f / 60.0f;
-constexpr float kDeg = glm::pi<float>() / 180.0f;
 
-// No keys, no mouse: the cameras' own moves only.
-class IdleInput final : public Input {
-public:
+struct IdleInput final : Input {
     float wheel = 0.0f;
     bool down(Key) const override { return false; }
     bool pressed(Key) const override { return false; }
@@ -24,99 +23,84 @@ public:
     float mouseWheel() const override { return wheel; }
     bool mouseCaptured() const override { return false; }
     void setMouseCaptured(bool) override {}
-    bool freeCursor() const override { return false; }
+    bool freeCursor() const override { return true; }
     void setFreeCursor(bool) override {}
     glm::vec2 pointer() const override { return glm::vec2(-1.0f); }
     bool pointerClicked() const override { return false; }
     bool pointerDown(int) const override { return false; }
     std::optional<Key> anyPressed() const override { return std::nullopt; }
 };
-
-void run(VirtualCamera& cam, Input& in, float seconds) {
-    for (float t = 0.0f; t < seconds; t += kTick) cam.update(kTick, in);
-}
+bool near(glm::vec3 a, glm::vec3 b, float eps = 1e-3f) { return glm::length(a - b) < eps; }
 } // namespace
 
-TEST_CASE("iso camera: looks at its focus from `distance` along its yaw and pitch") {
-    IsoCamera iso;
-    iso.distance = 10.0f;
-    iso.setPitch(-90.0f * kDeg); // straight down
-    iso.setFocus({3.0f, 0.0f, 4.0f});
-    const Camera& c = iso.camera();
+TEST_CASE("cameras: an iso rig is a pivot with a camera child, distance behind it, looking at it") {
+    Scene s;
+    const IsoRig rig = spawnIsoRig(s, {.focus = {3, 0, 4}, .yawDeg = 0, .pitchDeg = -30, .distance = 10});
+    CHECK(parentOf(s, rig.camera) == rig.pivot);
+    const Camera c = cameraOf(s.registry, rig.camera);
     CHECK(c.ortho);
-    CHECK(c.position.x == doctest::Approx(3.0f).epsilon(1e-4));
-    CHECK(c.position.y == doctest::Approx(10.0f).epsilon(1e-4));
-    CHECK(c.position.z == doctest::Approx(4.0f).epsilon(1e-4));
+    CHECK(glm::length(c.position - glm::vec3(3, 0, 4)) == doctest::Approx(10.0f));
+    CHECK(c.position.y == doctest::Approx(5.0f)); // 30 degrees down: half the distance up
+    CHECK(c.position.z > 4.0f);                    // facing north: behind is south (+Z)
+    CHECK(near(c.position + c.forward() * 10.0f, {3, 0, 4}));
+    // Turning the pivot swings the camera round; destroying it takes the camera too.
+    pivotSetYaw(s, rig.pivot, 90.0f);
+    const Camera turned = cameraOf(s.registry, rig.camera);
+    CHECK(turned.position.x > 3.0f + 8.0f); // looking west: behind is east
+    CHECK(turned.yaw == doctest::Approx(glm::radians(90.0f)));
+    s.registry.destroy(rig.pivot);
+    CHECK_FALSE(s.registry.alive(rig.camera));
 }
 
-TEST_CASE("iso camera: pans across the ground relative to its yaw") {
-    IsoCamera iso;
-    iso.setFocus({0.0f, 0.0f, 0.0f});
-    iso.pan({0.0f, 2.0f}); // up the screen at yaw 0: north (-z)
-    CHECK(iso.focus().z == doctest::Approx(-2.0f));
-    iso.setYaw(-90.0f * kDeg); // facing east
-    iso.pan({0.0f, 1.0f});
-    CHECK(iso.focus().x == doctest::Approx(1.0f));
-    iso.pan({1.0f, 0.0f}); // right of east is south (+z)
-    CHECK(iso.focus().z == doctest::Approx(-1.0f));
-}
-
-TEST_CASE("iso camera: a drag moves the ground with the mouse, a view height per picture height") {
-    IsoCamera iso;
-    iso.orthoHeight = 10.0f;
-    iso.setPitch(-90.0f * kDeg);
-    iso.setFocus({0.0f, 0.0f, 0.0f});
-    iso.panByPixels({100.0f, 0.0f}, 100.0f); // dragged right by the picture's height
-    CHECK(iso.focus().x == doctest::Approx(-10.0f));
-}
-
-TEST_CASE("iso camera: the wheel zooms within its limits; follow snaps on a jump and glides otherwise") {
-    IsoCamera iso;
+TEST_CASE("cameras: the pivot follows (eased, snapping on a jump), turns eased the short way, pans and zooms") {
+    Scene s;
     IdleInput in;
-    iso.panKeys = true;
-    iso.orthoHeight = 10.0f;
-    iso.zoomMin = 5.0f;
-    in.wheel = 50.0f; // far in
-    iso.update(kTick, in);
-    CHECK(iso.orthoHeight == doctest::Approx(5.0f));
-    in.wheel = 0.0f;
-
-    iso.followRate = 2.0f;
-    iso.follow({0.0f, 0.0f, 0.0f}, true);
-    iso.follow({1.0f, 0.0f, 0.0f});
-    iso.update(kTick, in);
-    CHECK(iso.focus().x > 0.0f);
-    CHECK(iso.focus().x < 0.1f); // closing in, not there
-    iso.follow({100.0f, 0.0f, 0.0f}); // a teleport: past snapDistance
-    CHECK(iso.focus().x == doctest::Approx(100.0f));
+    const IsoRig rig = spawnIsoRig(s, {.focus = {0, 0, 0}});
+    PivotControl& c = *s.registry.get<PivotControl>(rig.pivot);
+    c.followRate = 2.0f;
+    pivotFollow(s, rig.pivot, {0, 0, 0}, true);
+    pivotFollow(s, rig.pivot, {2, 0, 0});
+    pivotControlSystem(s, in, kTick);
+    const float x = worldPosition(s, rig.pivot).x;
+    CHECK(x > 0.0f);
+    CHECK(x < 0.2f);
+    pivotFollow(s, rig.pivot, {20, 0, 0}); // farther than snapDistance
+    CHECK(worldPosition(s, rig.pivot).x == doctest::Approx(20.0f));
+    pivotSetYaw(s, rig.pivot, 170.0f, 0.3f);
+    pivotSetYaw(s, rig.pivot, -170.0f, 0.3f); // the short way: through 180
+    CHECK(pivotTurning(s, rig.pivot));
+    CHECK(pivotTargetYaw(s, rig.pivot) == doctest::Approx(-170.0f));
+    for (int i = 0; i < 30; ++i) pivotControlSystem(s, in, kTick);
+    CHECK_FALSE(pivotTurning(s, rig.pivot));
+    pivotStopFollowing(s, rig.pivot);
+    pivotSetYaw(s, rig.pivot, 0.0f);
+    pivotPan(s, rig.pivot, {1.0f, 2.0f}); // facing north: right is +x, up the screen is -z
+    CHECK(near(worldPosition(s, rig.pivot), {21, 0, -2}));
+    c.wheelZoom = true;
+    in.wheel = 1.0f;
+    const float before = s.registry.get<CameraLens>(rig.camera)->orthoHeight;
+    pivotControlSystem(s, in, kTick);
+    CHECK(s.registry.get<CameraLens>(rig.camera)->orthoHeight < before);
 }
 
-TEST_CASE("iso camera: a yaw turn eases the short way; moveYaw is the turn's end throughout") {
-    IsoCamera iso;
+TEST_CASE("cameras: a flying camera glides, looks at a point and flies a curve; the scene draws through it") {
+    Scene s;
     IdleInput in;
-    iso.setYaw(170.0f * kDeg);
-    iso.setYaw(-170.0f * kDeg, 0.3f); // 20 degrees, across south
-    iso.update(kTick, in);
-    CHECK(iso.turning());
-    CHECK(iso.moveYaw() == doctest::Approx(-170.0f * kDeg));
-    CHECK(std::abs(iso.yaw()) > 169.0f * kDeg); // near south, not swinging through north
-    run(iso, in, 0.4f);
-    CHECK_FALSE(iso.turning());
-    CHECK(iso.yaw() == doctest::Approx(-170.0f * kDeg));
-}
-
-TEST_CASE("fly camera: glides, looks at a point, flies a path to its end") {
-    FlyCamera fly;
-    IdleInput in;
-    fly.setPosition({0.0f, 2.0f, 0.0f});
-    fly.glideTo({10.0f, 2.0f, 0.0f}, 1.0f);
-    run(fly, in, 1.1f);
-    CHECK(fly.camera().position.x == doctest::Approx(10.0f));
-    fly.lookAt({10.0f, 2.0f, -5.0f}); // north
-    CHECK(fly.camera().yaw == doctest::Approx(0.0f).epsilon(1e-4));
-    fly.flyThrough({{0.0f, 2.0f, 0.0f}, {0.0f, 2.0f, -10.0f}, {10.0f, 2.0f, -10.0f}}, 20.0f);
-    CHECK(fly.flyingPath());
-    run(fly, in, 2.0f);
-    CHECK_FALSE(fly.flyingPath());
-    CHECK(glm::length(fly.camera().position - glm::vec3(10.0f, 2.0f, -10.0f)) < 0.01f);
+    const EntityId cam = spawnCamera(s, {}, {});
+    s.registry.add<FlyControl>(cam);
+    s.activeCamera = cam;
+    CHECK(std::string(activeCameraKind(s)) == "fly");
+    flyGlideTo(s, cam, {10, 0, 0}, 0.5f);
+    for (int i = 0; i < 40; ++i) flyControlSystem(s, in, kTick);
+    CHECK(near(activeCamera(s).position, {10, 0, 0}));
+    flyLookAt(s, cam, {10, 0, -5});
+    CHECK(near(activeCamera(s).forward(), {0, 0, -1}));
+    flyThrough(s, cam, {{0, 2, 0}, {10, 2, 0}, {20, 2, 0}}, 20.0f);
+    CHECK(flyScripted(s, cam));
+    for (int i = 0; i < 120; ++i) flyControlSystem(s, in, kTick);
+    CHECK_FALSE(flyScripted(s, cam));
+    CHECK(near(activeCamera(s).position, {20, 2, 0}, 0.01f));
+    // Aimed from a tool: the fly camera turns.
+    CHECK(aimActiveCamera(s, 90.0f, -10.0f, 0.0f));
+    CHECK(activeCamera(s).yaw == doctest::Approx(glm::radians(90.0f)));
 }

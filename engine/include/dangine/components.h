@@ -37,6 +37,9 @@ struct Transform {
     float pitchDeg = 0.0f, rollDeg = 0.0f;
 };
 
+// A tool's own entity (the editor's cameras): not part of the level, left out of entity lists.
+struct ToolOnly {};
+
 // Where a moving entity stood at the previous tick. The game runs in fixed ticks and frames fall
 // between them (frameAlpha, app.h): drawing blends this with the Transform. poseSnapshotSystem
 // keeps it for everything with a Body; a teleport that should not glide sets it to the Transform.

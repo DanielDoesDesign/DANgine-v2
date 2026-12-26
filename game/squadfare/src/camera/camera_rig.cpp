@@ -3,6 +3,7 @@
 #include <dangine/components.h>
 #include <dangine/devtools.h>
 #include <dangine/input.h>
+#include <dangine/scene_node.h>
 
 #include <glm/gtc/constants.hpp>
 #include <glm/trigonometric.hpp>
@@ -15,9 +16,18 @@ using namespace dangine;
 namespace {
 constexpr float kSlice = glm::quarter_pi<float>(); // 45 degrees
 // The source camera (ThirdPersonCamera.gd): its size, follow speed and start direction.
-constexpr float kOrthoHeight = 10.129f;
+constexpr float kOrthoHeight = 10.129f; // in play the pixel camera's zoom sizes the view
 constexpr float kFollowRate = 2.0f;
 constexpr int kStartDirection = 7; // north-west
+
+float wrapYaw(float yaw) { return std::remainder(yaw, glm::two_pi<float>()); }
+float yawDegOf(int dir) { return glm::degrees(yawOfDirection(dir)); }
+
+// Faces `dir` (eased, or at once), the short way round.
+void setDirection(Scene& scene, EntityId pivot, CameraRig& rig, int dir, bool instant) {
+    rig.targetDir = dir;
+    pivotSetYaw(scene, pivot, yawDegOf(dir), instant ? 0.0f : rig.turnSeconds);
+}
 } // namespace
 
 int directionFromYaw(float yaw) {
@@ -27,73 +37,78 @@ int directionFromYaw(float yaw) {
 
 float yawOfDirection(int dir) { return wrapYaw(-static_cast<float>(((dir % 8) + 8) % 8) * kSlice); }
 
-void CameraRig::turn(int steps) { setDirection(targetDir + steps); }
-
-void CameraRig::setDirection(int dir, bool instant) {
-    targetDir = dir;
-    iso->setYaw(yawOfDirection(dir), instant ? 0.0f : turnSeconds);
+IsoRig spawnCameraRig(Scene& scene, const glm::vec3& focus) {
+    IsoRigSettings s;
+    s.focus = focus;
+    s.yawDeg = yawDegOf(kStartDirection);
+    s.lens.orthoHeight = kOrthoHeight;
+    s.smooth = true; // moved in game ticks, drawn blended
+    s.kind = "camera_rig";
+    const IsoRig rig = spawnIsoRig(scene, s);
+    scene.registry.get<PivotControl>(rig.pivot)->followRate = kFollowRate;
+    pivotFollow(scene, rig.pivot, focus, true);
+    scene.registry.add<CameraRig>(rig.pivot, {kStartDirection});
+    scene.activeCamera = rig.camera;
+    return rig;
 }
 
-EntityId spawnCameraRig(Scene& scene, const glm::vec3& focus) {
-    const EntityId e = scene.registry.create();
-    scene.registry.add<Name>(e, {"camera_rig"});
-    CameraRig rig;
-    rig.iso = std::make_unique<IsoCamera>();
-    rig.iso->orthoHeight = kOrthoHeight; // in play the pixel camera's zoom sizes the view
-    rig.iso->followRate = kFollowRate;
-    rig.iso->follow(focus, true);
-    rig.setDirection(kStartDirection, true);
-    scene.activeCamera = rig.iso.get();
-    scene.registry.add<CameraRig>(e, std::move(rig));
-    return e;
-}
-
-CameraRig* cameraRig(Scene& scene) {
-    CameraRig* found = nullptr;
-    scene.registry.each<CameraRig>([&](EntityId, CameraRig& r) { found = found ? found : &r; });
+EntityId cameraRig(const Scene& scene) {
+    EntityId found = kNoEntity;
+    const_cast<Registry&>(scene.registry).each<CameraRig>([&](EntityId e, CameraRig&) { found = found ? found : e; });
     return found;
 }
 
+int rigDirection(const Scene& scene) {
+    const Transform* t = scene.registry.get<Transform>(cameraRig(scene));
+    return t ? directionFromYaw(glm::radians(t->yawDeg)) : 0;
+}
+
+int rigHeading(const Scene& scene) {
+    const CameraRig* r = scene.registry.get<CameraRig>(cameraRig(scene));
+    return r ? ((r->targetDir % 8) + 8) % 8 : 0;
+}
+
+void turnRig(Scene& scene, int steps) {
+    const EntityId pivot = cameraRig(scene);
+    if (CameraRig* r = scene.registry.get<CameraRig>(pivot)) setDirection(scene, pivot, *r, r->targetDir + steps, false);
+}
+
 void cameraRigKeys(Scene& scene, Input& in, float dt) {
-    CameraRig* rig = cameraRig(scene);
-    if (!rig) return;
-    if (in.pressed(Key::Q)) rig->turn(-1); // counter-clockwise
-    if (in.pressed(Key::E)) rig->turn(+1); // clockwise
-    if (in.down(Key::Up)) rig->iso->setPitch(rig->iso->pitch() - rig->pitchSpeed * dt);   // steeper
-    if (in.down(Key::Down)) rig->iso->setPitch(rig->iso->pitch() + rig->pitchSpeed * dt); // flatter
+    const EntityId pivot = cameraRig(scene);
+    const Transform* t = scene.registry.get<Transform>(pivot);
+    const CameraRig* r = scene.registry.get<CameraRig>(pivot);
+    if (!t || !r) return;
+    if (in.pressed(Key::Q)) turnRig(scene, -1); // counter-clockwise
+    if (in.pressed(Key::E)) turnRig(scene, +1); // clockwise
+    const float step = glm::degrees(r->pitchSpeed * dt);
+    if (in.down(Key::Up)) pivotSetPitch(scene, pivot, t->pitchDeg - step);   // steeper
+    if (in.down(Key::Down)) pivotSetPitch(scene, pivot, t->pitchDeg + step); // flatter
 }
 
 void cameraRigFollow(Scene& scene, Input& in, const glm::vec3& target, float dt) {
-    CameraRig* rig = cameraRig(scene);
-    if (!rig) return;
-    rig->iso->follow(target);
-    rig->iso->update(dt, in);
-    scene.activeCamera = rig->iso.get();
+    const EntityId pivot = cameraRig(scene);
+    CameraRig* r = scene.registry.get<CameraRig>(pivot);
+    if (!r) return;
+    // Aimed from outside (cam_look, player_look turn the pivot freely): settle on the nearest direction.
+    const float aimed = pivotTargetYaw(scene, pivot);
+    if (std::abs(std::remainder(aimed - yawDegOf(r->targetDir), 360.0f)) > 0.01f)
+        setDirection(scene, pivot, *r, directionFromYaw(glm::radians(aimed)), !pivotTurning(scene, pivot));
+    pivotFollow(scene, pivot, target);
+    pivotControlSystem(scene, in, dt);
+    scene.activeCamera = rigCamera(scene, pivot);
 }
 
 void registerCameraRig(Scene& scene) {
-    Scene* s = &scene;
-    // The rig goes with the level: the scene must not draw through it after.
-    scene.levelHooks.clearing = [prev = std::move(scene.levelHooks.clearing)](Scene& sc) {
-        sc.activeCamera = nullptr;
-        if (prev) prev(sc);
-    };
-    // cam_look and player_look: the nearest direction (eased unless at once), and the pitch.
-    scene.aimCamera = [s](float yawDeg, float pitchDeg, float seconds) {
-        CameraRig* rig = cameraRig(*s);
-        if (!rig) return;
-        rig->setDirection(directionFromYaw(glm::radians(yawDeg)), seconds <= 0.0f);
-        rig->iso->setPitch(glm::radians(pitchDeg));
-    };
-    const auto rig = [s] { return cameraRig(*s); };
-    watch("rig_dir", [rig] { const CameraRig* r = rig(); return r ? r->direction() : 0.0; },
+    const Scene* s = &scene;
+    const auto pose = [s]() -> const Transform* { return s->registry.get<Transform>(cameraRig(*s)); };
+    watch("rig_dir", [s] { return rigDirection(*s); },
           "camera rig: the direction it faces, 0 north (-Z) .. 7, clockwise in 45-degree steps");
-    watch("rig_heading", [rig] { const CameraRig* r = rig(); return r ? r->heading() : 0.0; }, "camera rig: the direction it turns to (steady through a turn)");
-    watch("rig_yaw", [rig] { const CameraRig* r = rig(); return r ? glm::degrees(r->iso->yaw()) : 0.0f; }, "camera rig: yaw, degrees (Camera::yaw: + turns left)");
-    watch("rig_pitch", [rig] { const CameraRig* r = rig(); return r ? glm::degrees(r->iso->pitch()) : 0.0f; }, "camera rig: pitch, degrees (- looks down)");
-    watch("rig_turning", [rig] { const CameraRig* r = rig(); return r && r->iso->turning() ? 1.0 : 0.0; }, "camera rig: 1 during an eased turn");
-    watch("rig_x", [rig] { const CameraRig* r = rig(); return r ? r->iso->focus().x : 0.0f; }, "camera rig: the point it looks at, x");
-    watch("rig_z", [rig] { const CameraRig* r = rig(); return r ? r->iso->focus().z : 0.0f; }, "camera rig: the point it looks at, z");
+    watch("rig_heading", [s] { return rigHeading(*s); }, "camera rig: the direction it turns to (steady through a turn)");
+    watch("rig_yaw", [pose] { const Transform* t = pose(); return t ? t->yawDeg : 0.0f; }, "camera rig: yaw, degrees (Camera::yaw: + turns left)");
+    watch("rig_pitch", [pose] { const Transform* t = pose(); return t ? t->pitchDeg : 0.0f; }, "camera rig: pitch, degrees (- looks down)");
+    watch("rig_turning", [s] { return pivotTurning(*s, cameraRig(*s)) ? 1.0 : 0.0; }, "camera rig: 1 during an eased turn");
+    watch("rig_x", [pose] { const Transform* t = pose(); return t ? t->position.x : 0.0f; }, "camera rig: the point it looks at, x");
+    watch("rig_z", [pose] { const Transform* t = pose(); return t ? t->position.z : 0.0f; }, "camera rig: the point it looks at, z");
 }
 
 } // namespace squadfare

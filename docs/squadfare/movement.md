@@ -76,5 +76,5 @@ backwards when still, refused without stamina), `move_lunge` (1.4 m, 20 stamina)
 
 ## For now
 
-The view in play is the camera rig through the pixel camera (@ref camera_rig, @ref pixelcam); the
+The view in play is the camera rig through the pixel camera (@ref cameras, @ref pixelcam); the
 player is drawn with its 8-direction sprite (@ref sprites). The lunge aims at the free cursor.

@@ -235,7 +235,7 @@ std::string Editor::toolsText() const {
 }
 
 unsigned Editor::underCursor(std::string* label) const {
-    const Camera& cam = scene_.player->camera();
+    const Camera& cam = viewCamera();
     const bool crosshair = input().mouseCaptured() && !looking_;
     if (!crosshair && !cursorRay_) return edtool::Nothing;
     const glm::vec3 o = crosshair ? cam.position : cursorO_, d = crosshair ? cam.forward() : cursorD_;

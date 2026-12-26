@@ -152,9 +152,9 @@ bool Editor::begin(std::string& why) {
     active_ = true;
     rightMode_ = -1; // hold mode frees the cursor on the first update
     wasNoclip_ = scene_.player->noclip();
-    flying_ = false;
     applyEditCheats(true);
-    scene_.player->setNoclip(studio_); // the studio flies its camera; in game you walk (the fly key flies)
+    view_.begin(scene_, studio_ ? homeStudio_ : homeGame_); // the viewport's own cameras (editor_view.h)
+    if (view_.mode() == EditorViewMode::Iso) input().setMouseCaptured(false); // picked with the cursor
     status_ = savedAs_.empty() ? "Generated level: Save as a new name to keep it" : "Editing " + scene_.world.name;
     return true;
 }
@@ -164,7 +164,7 @@ void Editor::end() {
     active_ = false;
     scene_.highlight = scene_.selectedEntity = kNoEntity; // the game draws its marks no more
     scene_.highlightBlock = scene_.selectedBlock = -1;
-    setFlying(false); // back in the body
+    view_.end(scene_);
     aim3D_ = false;
     applyEditCheats(false);
     scene_.player->setNoclip(wasNoclip_);
@@ -220,39 +220,14 @@ void Editor::reload() {
     if (!loadLevel(scene_, scene_.world.name, "start")) status_ = "Rebuild failed: see the log";
     p.teleport(feet);
     p.lookAngles(yaw, pitch);
-    p.setNoclip(studio_ || flying_);
-    rebuildIn_ = -1.0f;
+    rebuildIn_ = -1.0f; // the viewport's cameras are made again where they were (EditorView::ensure)
 }
 
-void Editor::flyFrom(const glm::vec3& eye, float yawDeg, float pitchDeg, const glm::vec3& bodyFeet) {
-    if (studio_) return;
-    Player& p = *scene_.player;
-    setFlying(true);
-    bodyFeet_ = bodyFeet;
-    bodyYaw_ = yawDeg;
-    bodyPitch_ = 0.0f;
-    const PlayerBody& body = p.playerBody();
-    p.teleport(eye - (body.eye() - body.controller().position)); // feet under the eye
-    p.lookAngles(yawDeg, pitchDeg);
-}
-
-// Out of body: the camera flies through walls from where you stand; flying off again puts you
-// back where you stood, looking the way you looked.
-void Editor::setFlying(bool on) {
-    if (on == flying_ || studio_) return;
-    Player& p = *scene_.player;
-    flying_ = on;
-    if (on) {
-        bodyFeet_ = p.body().position;
-        bodyYaw_ = glm::degrees(p.camera().yaw), bodyPitch_ = glm::degrees(p.camera().pitch);
-        p.setNoclip(true);
-        status_ = "Flying (out of body): the fly key returns you";
-        return;
-    }
-    p.setNoclip(false);
-    p.teleport(bodyFeet_);
-    p.lookAngles(bodyYaw_, bodyPitch_);
-    status_ = "Back in the body";
+void Editor::updateView(Input& in, float dt, bool keys) {
+    // Fly: the mouse looks unless a gizmo handle holds it. Iso: the right button held pans (below).
+    const bool mouse = view_.mode() == EditorViewMode::Fly ? !holdsCamera() : false;
+    view_.update(scene_, in, dt, keys, mouse, hover3D_ && !wheelTool());
+    if (view_.mode() == EditorViewMode::Iso && looking_ && in.mouseCaptured()) view_.pan(scene_, in.mouseDelta(), viewHeight_);
 }
 
 // Edit mode's own god mode and frozen monsters (Settings > Edit mode); the game's come back after.
@@ -721,7 +696,7 @@ void Editor::update(const Input& in, float dt) {
         if (toolUsable(keyed[static_cast<std::size_t>(i)])) tool_ = static_cast<Tool>(keyed[static_cast<std::size_t>(i)]);
         else status_ = std::format("{}: select something it works on first", toolTable()[static_cast<std::size_t>(keyed[static_cast<std::size_t>(i)])].label);
     }
-    const Camera& cam = scene_.player->camera();
+    const Camera& cam = viewCamera();
     // Arrows move along the world axis nearest the view, so Up is always "away from me".
     const glm::vec2 f(-std::sin(cam.yaw), -std::cos(cam.yaw));
     const glm::vec2 fwd = std::abs(f.x) > std::abs(f.y) ? glm::vec2(f.x > 0 ? 1 : -1, 0) : glm::vec2(0, f.y > 0 ? 1 : -1);
@@ -753,7 +728,10 @@ void Editor::update(const Input& in, float dt) {
             if (blockSel_ && d.y != 0.0f) (*e)["pos"][1] = std::round(((*e)["pos"][1].get<float>() + d.y * step) * 1000.0f) / 1000.0f, changed();
         }
     }
-    if (!studio_ && hit(in, Act::Fly)) setFlying(!flying_);
+    if (hit(in, Act::Fly) && view_.home() != EditorViewMode::Fly) { // the viewport's other camera mode
+        view_.toggleFly(scene_);
+        status_ = flying() ? "Flying: the fly key goes back" : std::string("Camera: ") + editorViewModeName(view_.mode());
+    }
     // The gizmo's three modes, one key each (side by side on the keyboard; Editor controls rebinds them).
     if (keys && (!studio_ || focus3D_)) {
         if (hit(in, Act::GizmoMove)) gizmo_ = Gizmo::Move;
@@ -801,14 +779,14 @@ void Editor::update(const Input& in, float dt) {
 }
 
 void Editor::act(const glm::vec3& origin, const glm::vec3& dir) {
-    const float yaw = snapTo(glm::degrees(scene_.player->camera().yaw), 15.0f); // placed things face the camera
+    const float yaw = snapTo(glm::degrees(viewCamera().yaw), 15.0f); // placed things face the camera
     const std::optional<Hit> hit = castRay(origin, dir);
     switch (tool_) {
     case Tool::Select:
         if (!select(pickEntity(origin, dir))) selectBlock(pickBlock(origin, dir));
         break;
     case Tool::Block: // on the floor or on top of another block; a ramp faces the way you look
-        if (hit && !hit->wall) placeBlock(hit->point, shape_ == 1 ? snapTo(glm::degrees(scene_.player->camera().yaw), 90.0f) : 0.0f);
+        if (hit && !hit->wall) placeBlock(hit->point, shape_ == 1 ? snapTo(glm::degrees(viewCamera().yaw), 90.0f) : 0.0f);
         break;
     case Tool::Place:
         if (hit && !hit->wall) place(prefabName(), {hit->point.x, hit->point.z}, yaw);
@@ -860,7 +838,7 @@ void Editor::draw(Renderer& r) {
     target_ = {r.targetWidth(), r.targetHeight()};
     frameTexture_ = r.frameTexture();
     renderer_ = &r;
-    r.setCamera(scene_.player->camera()); // the thumbnails may have used their own since the world
+    r.setCamera(viewCamera()); // the thumbnails may have used their own since the world
     static const CVar* wire = cvars().find("ed_wire");
     static const CVar* wireAlpha = cvars().find("ed_wire_alpha");
     static const CVar* wireMode = cvars().find("ed_wire_mode");
@@ -896,7 +874,7 @@ ScreenRect Editor::sceneArea() const {
 // axis, the right button held looks around.
 void Editor::view3D(ImVec2 min, ImVec2 size, bool hovered, ImDrawList* dl) {
     if (target_.x <= 0 || size.x < 2.0f || size.y < 2.0f) return;
-    const Panel p{"3D", 0, 0, target_.x, target_.y, scene_.player->camera()};
+    const Panel p{"3D", 0, 0, target_.x, target_.y, viewCamera()};
     const glm::vec2 t(target_), s(size.x, size.y);
     const ImGuiIO& io = ImGui::GetIO();
     const glm::vec2 mouse = (glm::vec2(io.MousePos.x, io.MousePos.y) - glm::vec2(min.x, min.y)) / s * t;
@@ -919,6 +897,9 @@ void Editor::view3D(ImVec2 min, ImVec2 size, bool hovered, ImDrawList* dl) {
     glm::vec3 rayO, rayD; // the ray under the cursor
     rayAt(p, mouse, rayO, rayD);
     cursorRay_ = hovered, cursorO_ = rayO, cursorD_ = rayD; // the status bar: what the cursor is on
+    viewHeight_ = size.y;
+    if (hovered && !aiming && view_.mode() == EditorViewMode::Iso && ImGui::IsMouseDown(ImGuiMouseButton_Middle))
+        view_.pan(scene_, {io.MouseDelta.x, io.MouseDelta.y}, size.y); // the iso view: a middle drag pans
     if (hovered && !aiming && !chipDrag_) wheelBrush(io.MouseWheel);
     if (gizmoDrag_ < 0 && !aiming) gizmoHover_ = hovered ? gizmoPick(rayO, rayD) : -1;
     if (chipDrag_) { // the block chip from the panel: its ghost follows the cursor
@@ -1019,7 +1000,7 @@ void Editor::orthoView(OrthoView& v) {
             lo = glm::min(lo, q), hi = glm::max(hi, q);
         };
         for (const CadSegment& seg : geometry_) grow(seg.a), grow(seg.b);
-        grow(scene_.player->camera().position);
+        grow(viewCamera().position);
         const glm::vec2 extent = glm::max(hi - lo, glm::vec2(4.0f));
         v.centre = (lo + hi) * 0.5f;
         v.scale = std::clamp(std::min(size.x / extent.x, size.y / extent.y) * 0.9f, 0.5f, 64.0f);
@@ -1220,7 +1201,7 @@ void Editor::imgui() {
             ImGui::SameLine();
             if (ImGui::Button("Controls...")) showControls_ = true;
             if (!status_.empty()) ImGui::TextWrapped("%s", status_.c_str());
-            const std::string fly = keyName(boundKey(Act::Fly)) + (flying_ ? ": back to body" : ": fly");
+            const std::string fly = keyName(boundKey(Act::Fly)) + (flying() ? ": back" : ": fly");
             const char* mouse = rightClickHolds() ? "hold right click: look" : "right click: cursor / aim";
             ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
             ImGui::TextWrapped("%s   %s   %s", fly.c_str(), mouse, fromStudio_ ? "Enter: studio   F4: play" : "F4: game");
@@ -1320,6 +1301,14 @@ void Editor::studioUi() {
             ImGui::EndMenu();
         }
         if (ImGui::BeginMenu("View")) {
+            // The 3D viewport's camera modes: its home mode and flying.
+            const std::string flyKey = keyName(boundKey(Act::Fly));
+            if (view_.home() != EditorViewMode::Fly) {
+                const char* home = view_.home() == EditorViewMode::Iso ? "Camera: iso (pan, zoom)" : "Camera: on foot";
+                if (ImGui::MenuItem(home, nullptr, view_.mode() == view_.home())) view_.setMode(scene_, view_.home());
+                if (ImGui::MenuItem("Camera: fly", flyKey.c_str(), flying())) view_.setMode(scene_, EditorViewMode::Fly);
+                ImGui::Separator();
+            }
             if (has(edmod::Ortho) && ImGui::MenuItem("Four views", nullptr, maximized_.empty())) showOrtho_ = true, setMaximized("");
             if (ImGui::MenuItem("3D only", nullptr, maximized_ == "3D")) setMaximized("3D"); // (each view: Maximise / Restore)
             if (has(edmod::Ortho) && ImGui::MenuItem("Frame selection", "F")) frameViews_ = true;
@@ -1351,7 +1340,7 @@ void Editor::studioUi() {
             if (ImGui::MenuItem("Play from the player start", "F4")) playRequested_ = true;
             if (ImGui::MenuItem("Edit in the full window, on foot", "Enter")) fullWindowRequested_ = true;
             if (ImGui::MenuItem("Set player start at the camera")) {
-                const Camera& cam = scene_.player->camera();
+                const Camera& cam = viewCamera();
                 const std::optional<Hit> down = castRay(cam.position, {0.0f, -1.0f, 0.0f}, 200.0f); // the ground below
                 setPlayerStart(down ? down->point : cam.position, glm::degrees(cam.yaw));
             }
@@ -1491,7 +1480,7 @@ void Editor::studioUi() {
 }
 std::string Editor::hoverText() const {
     // What the mouse points at in the 3D view, else the crosshair.
-    const Camera& cam = scene_.player->camera();
+    const Camera& cam = viewCamera();
     const glm::vec3 o = cursorRay_ ? cursorO_ : cam.position, d = cursorRay_ ? cursorD_ : cam.forward();
     std::string text;
     if (const std::optional<Hit> hit = castRay(o, d)) {

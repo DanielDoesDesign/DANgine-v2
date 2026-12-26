@@ -28,12 +28,12 @@ the loop, the `Scene` and the `Player`. The editor attaches to that host as its 
 - `runGameWithEditor(game, layer, EditorStart::Game, run, argc, argv)`: the game, with F4 a key
   away. F4 pauses the game and opens the in-game edit mode on the **live** level; F4 again hands
   the game back with the player where it stood. Edits go into the document and the live level;
-  Ctrl+S saves the document, never the game's runtime state. A game that views through a camera
-  rig (Squadfare) keeps its view: the editor's camera starts where the game's is, framed alike, and
-  flies; the possessed agent stays where it stands (`Player::suspendPossession`: the Player flies
-  its own body while editing, also in the studio). The edit view is still a perspective camera
-  placed to match; the game's own flat view with cursor picking comes with the per-game layouts
-  (`docs/design/SQUADFARE.md`, step 17).
+  Ctrl+S saves the document, never the game's runtime state. The 3D viewport owns its cameras and
+  switches between its camera modes (iso with pan and zoom, fly, on foot; docs/engine/cameras.md,
+  "In the editor"); the game's editor layer picks the home mode. A game that views through an iso
+  rig (Squadfare) keeps its view: F4 starts the viewport's iso camera at the game's exact view, the
+  cursor free for picking; F5 flies. The possessed agent stays where it stands
+  (`Player::suspendPossession`), and F4 back puts it where it stood, also after a rebuild.
 - `runGameWithEditor(..., EditorStart::Studio, ...)`: the same game opened in the studio. F4 plays
   from the player start and remembers the camera; F4 or Esc comes back, the level rebuilt from the
   document.

@@ -54,7 +54,7 @@ possession; the game possesses again in its `playerArrived` hook. While the edit
 possession is suspended (`Player::suspendPossession`): the Player flies its own body as the editor's
 camera, a `possess` is held until it resumes, and the agent stays where it stands.
 
-The view is separate: a `CameraRig` following the agent (Squadfare), or the Player's own
+The view is separate: a camera entity following the agent (Squadfare's iso rig, cameras.md), or the Player's own
 first-person eye (the sandbox, which keeps using the Player's own body until it moves onto agents).
 
 ## Squadfare

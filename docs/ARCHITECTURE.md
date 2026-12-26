@@ -158,7 +158,8 @@ and up). Prefer text tools (`entity_list`, `map_view`, `player_state`, `watch_ge
 | @ref devtools | the MCP server, tools and scenarios |
 | @ref agents | `Entity` (the class every thing in the world is) and `Agent` (an entity that acts): controller, intent, movement rules, body (character or another system's), body state; possession; the view kept separate |
 | @ref ai | the AI foundation: the Brain slot and brain types, the Navigation slot and the game's navigator |
-| @ref camera_rig | the camera rig (follow, 45° turns, pitch), the active camera, the Player's body and view, the free cursor and its ray |
+| @ref cameras | cameras as entities (lens, iso rig = pivot + camera, flying camera), the active camera, the editor viewport's camera modes, the Player's body and view, the free cursor and its ray |
+| @ref scene_graph | parented entities (v1's SceneNode): attach / detach, the parent owns its children, world transforms, categories and commands |
 | @ref pixelcam | module `dangine_pixelcam`: zoom by internal resolution, texel snap, smooth-pixel upscale, the screen UI layer |
 | @ref tiles | module `dangine_tiles`: the tile level kind, the `.tiles` sidecar, chunk meshing on jobs, `tileHeightAt`, a Jolt mesh per chunk |
 | @ref occupancy | module `dangine_occupancy`: one mover per 0.5 m cell, the probed body (no physics), sleep opt-out (`StayAwake`, `"sleep": false`) |

@@ -3,7 +3,9 @@
 
 #include <dangine/bindings.h>
 #include <dangine/camera/active_camera.h>
-#include <dangine/camera/iso_camera.h>
+#include <dangine/camera/camera_lens.h>
+#include <dangine/camera/pivot_control.h>
+#include <dangine/scene_node.h>
 #include <dangine/cvar.h>
 #include <dangine/editor/editor_commands.h>
 #include <dangine/editor/editor_tools.h>
@@ -30,6 +32,7 @@ public:
         ctx_ = &ctx;
         editor_ = std::make_unique<Editor>(ctx.scene, layer_.hooks);
         editor_->setModules(layer_.modules);
+        editor_->setViewHomes(layer_.view, layer_.studioView);
         if (layer_.modules & edmod::Thumbnails) { // the Place palette's pictures
             thumbs_ = std::make_unique<Thumbnails>();
             editor_->setThumbnails(thumbs_.get());
@@ -67,28 +70,33 @@ public:
         }
         if (editor_->active()) { // hand the game back where it was
             editor_->end();
-            if (ctx_->player.possessionSuspended()) {
-                ctx_->player.suspendPossession(false); // its agent never moved
-            } else if (resume_) {
+            const bool held = ctx_->player.possessionSuspended();
+            if (held) ctx_->player.suspendPossession(false); // its agent again
+            if (resume_) { // where it stood: a rebuild while editing made the level (and the agent) anew
                 ctx_->player.teleport(resume_->feet);
-                ctx_->player.lookAngles(resume_->yawDeg, resume_->pitchDeg);
+                if (!held) ctx_->player.lookAngles(resume_->yawDeg, resume_->pitchDeg);
             }
             resume_.reset();
             return;
         }
         resume_ = here();
-        if (dynamic_cast<const IsoCamera*>(ctx_->scene.activeCamera)) return beginFromGameCamera();
+        if (cameraPivot(ctx_->scene, ctx_->scene.activeCamera) != kNoEntity) return beginFromGameCamera();
         begin();
     }
 
     void update(Input& in, float dt) override {
-        Player& player = ctx_->player;
-        player.setMoveKeys(editor_->cameraKeys() && !held(in, Act::Nudge)); // nudging moves the selection, not the camera
-        // A gizmo handle held at the crosshair (or grabbed this frame): the mouse drags it instead.
-        player.setMouseLook(!editor_->holdsCamera() && !(editor_->aimsAtHandle() && in.pressed(Key::MouseLeft)));
-        player.update(dt, in);
-        player.setMoveKeys(true);
-        player.setMouseLook(true);
+        const bool keys = editor_->cameraKeys() && !held(in, Act::Nudge); // nudging moves the selection, not the camera
+        if (editor_->view().mode() != EditorViewMode::Body) {
+            editor_->updateView(in, dt, keys); // the viewport's own camera (editor_view.h)
+        } else { // on foot: the player's own view
+            Player& player = ctx_->player;
+            player.setMoveKeys(keys);
+            // A gizmo handle held at the crosshair (or grabbed this frame): the mouse drags it instead.
+            player.setMouseLook(!editor_->holdsCamera() && !(editor_->aimsAtHandle() && in.pressed(Key::MouseLeft)));
+            player.update(dt, in);
+            player.setMoveKeys(true);
+            player.setMouseLook(true);
+        }
         editor_->update(in, dt);
         if (editor_->takePlay()) toggle(); // Play from the menu: as F4
         if (const std::string level = editor_->takeOpenLevel(); !level.empty() && enterLevel(ctx_->scene, level, "start")) {
@@ -104,6 +112,10 @@ public:
     }
 
     void imgui() override { editor_->imgui(); }
+    std::optional<Camera> viewCamera() const override {
+        if (editor_->view().mode() == EditorViewMode::Body) return std::nullopt; // the player's, blended
+        return editor_->viewCamera();
+    }
     ScreenRect sceneArea() const override { return editor_->sceneArea(); }
     bool showsFrame() const override { return editor_->showsFrame(); }
     bool wantsMouseCapture() const override { return false; } // the editor captures the mouse itself
@@ -145,20 +157,18 @@ private:
         if (!editor_->begin(why)) log::warn("editor: {}", why);
     }
 
-    // A game that views through a camera rig: the editor's camera starts where the game's is, framed
-    // alike, flying; the possessed agent stays where it stands (the Player flies its own body).
+    // A game that views through an iso rig (pivot_control.h): the viewport's iso camera takes the same
+    // view (focus, angles, lens), so F4 does not move the picture; the possessed agent stays put.
     void beginFromGameCamera() {
-        const Camera game = activeViewCamera(ctx_->scene);
-        const IsoCamera& rig = *dynamic_cast<const IsoCamera*>(ctx_->scene.activeCamera);
-        const glm::vec3 feet = ctx_->player.body().position; // the agent's, before letting go of it
-        const glm::vec3 f = game.forward();
-        const glm::vec3 focus = game.position + f * rig.distance;
-        // A perspective eye that shows about the ortho view's height at the focus.
-        const float fovY = ctx_->player.camera().fovY;
-        const float back = game.ortho ? game.orthoHeight * 0.5f / std::tan(fovY * 0.5f) : rig.distance;
+        Scene& scene = ctx_->scene;
+        const EntityId pivot = cameraPivot(scene, scene.activeCamera);
+        const Transform pose = worldPose(scene.registry, pivot);
+        const float distance = scene.registry.get<PivotControl>(pivot)->distance; // copies: begin() adds to the stores
+        const CameraLens lens = *scene.registry.get<CameraLens>(scene.activeCamera);
         ctx_->player.suspendPossession(true);
         begin();
-        editor_->flyFrom(focus - f * back, glm::degrees(game.yaw), glm::degrees(game.pitch), feet);
+        editor_->view().isoFrom(scene, pose.position, pose.yawDeg, pose.pitchDeg, distance, lens);
+        input().setMouseCaptured(false); // picked with the cursor
     }
 
     // The studio's Play: from the level's player start, the editor's camera kept for the way back.

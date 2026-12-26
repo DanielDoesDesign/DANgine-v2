@@ -1,7 +1,6 @@
 #include <dangine/scene_commands.h>
 
 #include <dangine/camera/active_camera.h>
-#include <dangine/camera/virtual_camera.h>
 #include <dangine/area_entities.h>
 #include <dangine/command_doc.h>
 #include <dangine/components.h>
@@ -188,7 +187,7 @@ void viewCommands(Scene& scene) {
                          return;
                      }
                      const float yaw = std::stof(a[1]), pitch = std::stof(a[2]);
-                     if (s->activeCamera) {
+                     if (s->activeCamera != kNoEntity) {
                          s->player->lookAngles(yaw, 0.0f); // the body faces the yaw
                          aimActiveCamera(*s, yaw, pitch, 0.0f);
                      } else {

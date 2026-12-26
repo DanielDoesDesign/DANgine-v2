@@ -70,11 +70,10 @@ add_library(dangine STATIC
     src/scene/agent.cpp
     src/ai/brain.cpp
     src/camera/active_camera.cpp
-    src/camera/fly_camera.cpp
-    src/camera/iso_camera.cpp
-    src/camera/mounted_camera.cpp
+    src/camera/camera_lens.cpp
+    src/camera/fly_control.cpp
+    src/camera/pivot_control.cpp
     src/camera/view_ray.cpp
-    src/camera/virtual_camera.cpp
     src/ai/navigation.cpp
     src/scene/levels.cpp
     src/scene/area_entities.cpp
@@ -145,6 +144,7 @@ add_library(dangine_editor STATIC
     src/editor/editor_settings.cpp
     src/editor/editor_gizmo.cpp
     src/editor/editor_tools.cpp
+    src/editor/editor_view.cpp
     src/editor/editor.cpp
     src/editor/editor_host.cpp
     src/editor/thumbnails.cpp

@@ -1,4 +1,5 @@
-#include <dangine/camera/iso_camera.h>
+#include <dangine/camera/pivot_control.h>
+#include <dangine/scene.h>
 #include <dangine/camera/view_ray.h>
 #include <dangine/collision.h>
 #include <dangine/grid_map.h>
@@ -37,12 +38,9 @@ bool sameYaw(float a, float b) { return std::abs(std::remainder(a - b, glm::two_
 } // namespace
 
 TEST_CASE("view ray: the cursor ray meets the ground where the picture shows it") {
-    NoInput in;
-    IsoCamera rig;
-    rig.setYaw(0.0f);
-    rig.follow({5.0f, 0.0f, 5.0f}, true);
-    rig.update(kTick, in);
-    const Camera c = rig.camera();
+    Scene scene;
+    const IsoRig rig = spawnIsoRig(scene, {.focus = {5.0f, 0.0f, 5.0f}});
+    const Camera c = cameraOf(scene.registry, rig.camera);
     // The centre of the picture is the target, in ortho and in perspective.
     auto centre = groundPoint(cameraRay(c, {0.5f, 0.5f}, 16.0f / 9.0f), 0.0f);
     REQUIRE(centre);
@@ -58,12 +56,12 @@ TEST_CASE("view ray: the cursor ray meets the ground where the picture shows it"
     const float aspect = 2.0f;
     const auto right = groundPoint(cameraRay(c, {1.0f, 0.5f}, aspect), 0.0f);
     REQUIRE(right);
-    CHECK(right->x == doctest::Approx(5.0f + rig.orthoHeight * 0.5f * aspect));
+    CHECK(right->x == doctest::Approx(5.0f + c.orthoHeight * 0.5f * aspect));
     const auto top = groundPoint(cameraRay(c, {0.5f, 0.0f}, aspect), 0.0f);
     REQUIRE(top);
     CHECK(top->z < 5.0f);
     // Seen 30 degrees down, half the picture's height spans h / sin(30) of ground.
-    CHECK(top->z == doctest::Approx(5.0f - rig.orthoHeight * 0.5f / std::sin(30.0f * kDeg)));
+    CHECK(top->z == doctest::Approx(5.0f - c.orthoHeight * 0.5f / std::sin(30.0f * kDeg)));
     // A level ray never meets the ground; the ground behind the origin does not count.
     CHECK_FALSE(groundPoint({{0, 1, 0}, {1, 0, 0}}, 0.0f));
     CHECK_FALSE(groundPoint({{0, 1, 0}, {0, 1, 0}}, 0.0f));

@@ -21,6 +21,7 @@
 // rotate / scale) drags it. In game the crosshair aims: hold left on a handle to drag it.
 #include <dangine/editor/cad_geometry.h>
 #include <dangine/editor/editor_tools.h>
+#include <dangine/editor/editor_view.h>
 #include <dangine/components.h>
 #include <dangine/editor/entity_props.h>
 #include <dangine/scene.h>
@@ -109,10 +110,15 @@ public:
     void setFromStudio(bool on) { fromStudio_ = on; } // the in-game mode inside the studio's Play (Esc goes back)
     // A gizmo handle grabbed at the crosshair: the mouse drags it, so the camera must not turn or move.
     bool holdsCamera() const { return gizmoDrag_ >= 0 && gizmoAim_; }
-    bool flying() const { return flying_; }
-    // In game: out of body at once, the camera's eye at `eye` looking (yaw, pitch) in degrees; the fly
-    // key later lands it at `bodyFeet` (the game's camera, for games that view through a rig).
-    void flyFrom(const glm::vec3& eye, float yawDeg, float pitchDeg, const glm::vec3& bodyFeet);
+    // The 3D viewport's camera (editor_view.h): its mode, its view, its update.
+    bool flying() const { return view_.mode() == EditorViewMode::Fly; }
+    EditorView& view() { return view_; }
+    const EditorView& view() const { return view_; }
+    Camera viewCamera() const { return view_.camera(scene_); }
+    // The viewport's home camera mode, in game and in the studio (EditorLayer::view / studioView).
+    void setViewHomes(EditorViewMode inGame, EditorViewMode studio) { homeGame_ = inGame, homeStudio_ = studio; }
+    // Each frame in Fly or Iso (the host updates the player in Body): `keys` fly or pan.
+    void updateView(Input& in, float dt, bool keys);
     bool freezesWorld() const; // ed_freeze_world: the game's systems hold still while editing
     // The player start (the level's "start" spawn): Play begins there, never at the camera.
     std::optional<SpawnPoint> playerStart() const;
@@ -416,6 +422,8 @@ private:
     bool camRestValid_ = false;
     bool focus3D_ = false;  // the 3D view was clicked into (keys fly the camera)
     bool hover3D_ = false;  // the cursor is over the 3D view this frame
+    float viewHeight_ = 720.0f; // the 3D view's height in window pixels (an iso drag pans by it)
+    bool wheelTool() const { return tool_ == Tool::Raise || tool_ == Tool::Lower || chipDrag_; } // the wheel is the tool's
     bool showSettings_ = false, settingsDirty_ = false; // Settings > Editor settings
     int settingsCategory_ = 0;
     bool showControls_ = false; // Editor controls window
@@ -427,11 +435,9 @@ private:
     void applyEditCheats(bool editing);
     void drawPlayerStart(Renderer& r);
     bool aim3D_ = false; // the studio 3D view holds the mouse (Esc lets go)
-    // In game the editor walks; the fly key leaves the body (noclip) and comes back to it.
-    bool flying_ = false;
-    glm::vec3 bodyFeet_{0.0f};
-    float bodyYaw_ = 0.0f, bodyPitch_ = 0.0f;
-    void setFlying(bool on);
+    // The 3D viewport's camera: the fly key goes from its home mode to Fly and back.
+    EditorView view_;
+    EditorViewMode homeGame_ = EditorViewMode::Body, homeStudio_ = EditorViewMode::Fly;
     bool nudging_ = false, nudgeRecorded_ = false; // the nudge key held (WASD move the selection)
     float nudgeRepeat_ = 0.0f;
     Gizmo gizmo_ = Gizmo::Move;

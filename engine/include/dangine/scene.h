@@ -157,7 +157,6 @@ struct SleepRules {
 };
 
 struct Scene;
-class VirtualCamera;
 class ChunkStreamer;
 class Player;
 struct Quest;
@@ -216,12 +215,10 @@ struct Scene {
     SleepRules sleepRules;  // the game's additions to the sleep system
     LevelHooks levelHooks;  // the game's part in loading levels and streaming their entities
     Player* player = nullptr;        // placed by loadLevel (player.h)
-    // The camera the scene draws through (camera/virtual_camera.h: fly, mounted, iso), set by the game;
-    // null: the player's first-person camera. Read it through activeCamera / activeViewCamera.
-    VirtualCamera* activeCamera = nullptr;
-    // The game's rule for aiming its camera (cam_look, player_look; degrees, eased over seconds):
-    // Squadfare snaps to 8 directions. Empty: the active camera's own aim.
-    std::function<void(float yawDeg, float pitchDeg, float seconds)> aimCamera;
+    // The camera entity the scene draws through (camera/camera_lens.h; an iso rig's camera, a flying
+    // one), set by the game; kNoEntity: the player's first-person camera. Read it through
+    // activeCamera / activeViewCamera (camera/active_camera.h). A level load clears it.
+    EntityId activeCamera = kNoEntity;
     std::function<void(const std::string&)> say;                  // a line for the player (the game's HUD)
     std::function<bool(const Registry&, EntityId)> flashRed;        // drawn red this frame (the sandbox: just hurt)
     std::function<void()> takeControl;            // a command drives the game now (level, cutscene): close the game's menu

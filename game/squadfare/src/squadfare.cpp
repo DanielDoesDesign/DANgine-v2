@@ -67,7 +67,7 @@ bool Squadfare::init(GameContext& ctx) {
     tiles::registerTileLevels(scene);        // tile maps (dangine_tiles): levels with "tiles": "maps/<name>.tiles"
 
     // The view (ThirdPersonCamera.gd): an ortho rig over the player, 30 degrees down, facing north-west.
-    // A game entity (camera/camera_rig.h), made on every level load; here its watches and aim rule.
+    // A game entity (camera/camera_rig.h), made on every level load; here its watches.
     registerCameraRig(scene);
     watch("cur_on", [this] { return cursorPoint_ ? 1.0 : 0.0; }, "1 when the free cursor points at the world");
     watch("cur_x", [this] { return cursorPoint_ ? cursorPoint_->x : 0.0f; }, "the world point under the free cursor, x");
@@ -190,14 +190,15 @@ void Squadfare::render(FrameContext& frame, const Camera& camera, bool editing) 
         return;
     }
     // The rig follows and turns (blended between ticks); the pixel camera zooms and snaps to texels.
-    const CameraRig* rig = cameraRig(ctx_->scene);
-    if (!rig) return;
-    const glm::vec3 feet = rig->iso->viewFocus();
-    const Camera view = pixelCamera_.view(feet, rig->iso->viewYaw(), rig->iso->pitch());
+    const EntityId rig = cameraRig(ctx_->scene); // the pivot (camera/camera_rig.h), as drawn this frame
+    const Transform* pivot = ctx_->scene.registry.get<Transform>(rig);
+    if (!pivot) return;
+    const Transform shown = shownTransform(ctx_->scene.registry, rig, *pivot);
+    const Camera view = pixelCamera_.view(shown.position, glm::radians(shown.yawDeg), glm::radians(pivot->pitchDeg));
     viewDrawn_ = true;
     drawLevel(ctx_->scene, r, view, time_, cull_, false);
     drawOccupancy(occ_); // occ_draw 1
-    flow_.drawDebug(feet);
+    flow_.drawDebug(shown.position);
     combat_.draw(r, frame.alpha);
     drawHud(r);
 }

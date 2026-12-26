@@ -13,6 +13,7 @@
 #include <dangine/app.h>
 #include <dangine/camera.h>
 
+#include <optional>
 #include <string>
 
 namespace dangine {
@@ -66,6 +67,8 @@ public:
     virtual void render(Renderer& r) = 0;         // after the game drew the world, while active
     virtual void imgui() = 0;                     // every frame (a tool may show a window in play)
     virtual ScreenRect sceneArea() const { return {}; }
+    // The camera the game draws through while the tool is active; none: the player's.
+    virtual std::optional<Camera> viewCamera() const { return std::nullopt; }
     virtual bool showsFrame() const { return false; }
     virtual bool wantsMouseCapture() const { return false; }
     // Escape while active, or while the tool holds the game in a mode of its own: true if taken.

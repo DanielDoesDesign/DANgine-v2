@@ -60,7 +60,8 @@ public:
 
     void onRender(FrameContext& frame) override {
         const bool editing = editing_();
-        game_.render(frame, editing ? player_.viewCamera() : activeViewCamera(scene_), editing);
+        const std::optional<Camera> tool = editing ? tool_->viewCamera() : std::nullopt;
+        game_.render(frame, editing ? tool.value_or(player_.viewCamera()) : activeViewCamera(scene_), editing);
         if (editing) tool_->render(frame.renderer);
     }
 
