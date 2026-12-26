@@ -18,9 +18,15 @@ namespace squadfare {
 dangine::Agent wirePlayer(dangine::Scene& scene, const MoveRules& rules, const std::string& visual);
 
 // A mob of `archetype` standing on the ground at (x, z), on the nearest free occupancy cell: a
-// probed body (cheap, no physics shape), its brain, Navigation towards the player's flow field, its
-// melee weapon, health, the enemy team and its loot. kNoEntity when the grid is full.
-dangine::EntityId spawnMob(dangine::Scene& scene, dangine::Occupancy& occ, const MobArchetype& archetype, glm::vec2 at);
+// probed body (cheap, no physics shape), its brain, Navigation along `field` (the player's flow field,
+// or a spawner's: the allied Command's), its melee weapon, health, the enemy team and its loot; a
+// wave's mob stays awake far from the player. kNoEntity when the grid is full.
+struct MobSpawn {
+    std::string field = "player"; // the flow field it follows when nothing is in reach
+    bool stayAwake = false;
+};
+dangine::EntityId spawnMob(dangine::Scene& scene, dangine::Occupancy& occ, const MobArchetype& archetype, glm::vec2 at,
+                           const MobSpawn& how = {});
 
 // A benchmark mob (the "wander" brain, no sprite); awake: never sleeps. kNoEntity when the grid is full.
 struct Wanderer {};

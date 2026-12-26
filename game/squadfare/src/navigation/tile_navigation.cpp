@@ -1,12 +1,19 @@
 #include "navigation/tile_navigation.h"
 
+#include "buildings/building.h"
+#include "buildings/spawner.h"
+#include "combat.h"
+
 #include <dangine/ai/navigation.h>
 #include <dangine/components.h>
 #include <dangine/flowfield/terrain.h>
 #include <dangine/tiles/tile_level.h>
 
 #include <glm/geometric.hpp>
+#include <algorithm>
+#include <cmath>
 #include <memory>
+#include <vector>
 
 namespace squadfare {
 
@@ -57,6 +64,7 @@ void TileNavigation::attach(Scene& scene, ff::FlowFields& flow, Occupancy& occ) 
         if (prev) prev(s, level);
         flow_->clear();
         hasTarget_ = false;
+        buildings_ = -1;
         const tl::TileMap* map = tl::currentTileMap();
         tiles_ = map != nullptr;
         if (map) flow_->setTerrain(TileTerrain(*map), tl::kTileSize);
@@ -66,6 +74,12 @@ void TileNavigation::attach(Scene& scene, ff::FlowFields& flow, Occupancy& occ) 
 
 void TileNavigation::tick(Scene& scene, float dt) {
     if (!tiles_ || !flow_) return;
+    int standing = 0;
+    scene.registry.each<Building>([&](EntityId, Building&) { ++standing; });
+    if (standing != buildings_) {
+        buildings_ = standing;
+        learnBuildings(scene);
+    }
     sinceRebuild_ += dt;
     const Transform* player = scene.registry.get<Transform>(scene.playerEntity);
     if (!player) return;
@@ -76,6 +90,34 @@ void TileNavigation::tick(Scene& scene, float dt) {
 void TileNavigation::ensureField(Scene& scene) {
     if (!tiles_ || !flow_ || hasTarget_) return;
     if (const Transform* player = scene.registry.get<Transform>(scene.playerEntity)) targetPlayer(player->position);
+}
+
+void TileNavigation::learnBuildings(Scene& scene) {
+    const tl::TileMap* map = tl::currentTileMap();
+    if (!map) return;
+    ff::ModField& closed = flow_->modField(kBuildingsField, true);
+    closed.resize(map->width, map->height);
+    closed.clear();
+    scene.registry.each<Building, Transform>([&](EntityId, Building& b, Transform& t) {
+        const glm::vec2 half = glm::vec2(b.size.x, b.size.z) * 0.5f + 0.25f; // a tile whose middle is (nearly) inside
+        for (int z = static_cast<int>(std::floor(t.position.z - half.y)); z <= static_cast<int>(t.position.z + half.y); ++z)
+            for (int x = static_cast<int>(std::floor(t.position.x - half.x)); x <= static_cast<int>(t.position.x + half.x); ++x)
+                if (std::abs(x + 0.5f - t.position.x) < half.x && std::abs(z + 0.5f - t.position.z) < half.y) closed.set(x, z, 1.0f);
+    });
+    // The waves' field: to a ring just outside the allied Command (its own tiles are closed).
+    const EntityId command = findBuilding(scene, "command", kPlayerTeam);
+    const Transform* t = scene.registry.get<Transform>(command);
+    const Building* b = scene.registry.get<Building>(command);
+    if (t && b) {
+        std::vector<glm::vec3> ring;
+        const glm::vec2 r = glm::vec2(b->size.x, b->size.z) * 0.5f + 0.8f;
+        for (int i = 0; i < 8; ++i) {
+            const float a = static_cast<float>(i) * 0.785398f;
+            ring.push_back(t->position + glm::vec3(std::clamp(std::cos(a) * 1.5f, -1.0f, 1.0f) * r.x, 0.0f, std::clamp(std::sin(a) * 1.5f, -1.0f, 1.0f) * r.y));
+        }
+        flow_->setTargets(kCommandField, std::move(ring));
+    }
+    flow_->rebuild();
 }
 
 void TileNavigation::targetPlayer(const glm::vec3& at) {

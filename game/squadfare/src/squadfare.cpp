@@ -1,5 +1,6 @@
 #include "squadfare.h"
 #include "buildings/building.h"
+#include "buildings/spawner.h"
 #include "camera/camera_rig.h"
 #include "agents/agent_factory.h"
 #include "agents/brain/melee_enemy_brain.h"
@@ -126,6 +127,7 @@ bool Squadfare::init(GameContext& ctx) {
     wakeRadius_ = cvars().add("sf_wake_radius", "60", "metres from the player beyond which mobs sleep (sleep.h)");
     watch("sf_tick_ms", [this] { return tickMs_; }, "Squadfare's update time last tick (ms)");
     registerBuildings(scene, occ_); // the level's buildings (buildings/building.h), before combat's death clean-up
+    registerSpawners(scene, occ_);  // their waves (buildings/spawner.h)
     combat_.init(scene); // weapons, loot, particles (combat.h)
     defineJetPlume(combat_.particles());
     const CVar* start = cvars().find("sf_start_level");
@@ -163,6 +165,7 @@ void Squadfare::update(float dt) {
     jetPlumeSystem(ctx_->scene, combat_.particles());
     combat_.update(ctx_->scene, dt, cursorPoint_ ? &*cursorPoint_ : nullptr); // projectiles, explosions, loot, particles
     meleeAttackSystem(ctx_->scene, dt);
+    spawnerSystem(ctx_->scene, occ_, dt);
     agentVisualSystem(ctx_->scene, dt, activeCamera(ctx_->scene).yaw);
     sleepSystem(ctx_->scene, wakeRadius_->asFloat());
     probedBodySystem(ctx_->scene, occ_, dt); // the mobs' bodies, by their intents (agentSystem ran in updateView)

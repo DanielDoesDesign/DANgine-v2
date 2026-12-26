@@ -1,4 +1,5 @@
 #include "buildings/building.h"
+#include "buildings/spawner.h"
 
 #include <dangine/console.h>
 #include <dangine/combat/damage.h>
@@ -82,6 +83,7 @@ EntityId spawnBuilding(Scene& scene, const Kind& k, const glm::vec3& at, float y
     const glm::vec3 half(k.size.x * 0.5f, 0.0f, k.size.z * 0.5f);
     scene.world.collision.addBox({at - half, at + half + glm::vec3(0.0f, k.size.y, 0.0f)}, tag);
     reg.add<Building>(e, {.kind = k.name, .size = k.size, .colliderTag = tag});
+    if (std::string_view(k.name) == "spawner") reg.add<Spawner>(e); // its props from the level entry (spawner.h)
     return e;
 }
 
@@ -145,6 +147,13 @@ void registerBuildings(Scene& scene, Occupancy& occ) {
         return n;
     };
     watch("sf_buildings", count, "Squadfare: buildings standing");
+    watch("sf_team1_damage", [s] {
+        double lost = 0;
+        s->registry.each<Building, cb::Team, cb::Health>([&](EntityId, Building&, cb::Team& t, cb::Health& h) {
+            if (t.id == 1) lost += h.max - h.value;
+        });
+        return lost;
+    }, "Squadfare: health the allied (team 1) buildings standing have lost");
     for (int team : {1, 2}) {
         watch(std::format("sf_command_hp_{}", team), [s, team] {
             const cb::Health* h = s->registry.get<cb::Health>(findBuilding(*s, "command", team));
@@ -159,6 +168,12 @@ float buildingDistance(const Scene& scene, EntityId building, const glm::vec3& p
     if (!b || !t) return 1e9f;
     const glm::vec2 d = glm::max(glm::abs(glm::vec2(p.x - t->position.x, p.z - t->position.z)) - glm::vec2(b->size.x, b->size.z) * 0.5f, glm::vec2(0.0f));
     return std::sqrt(d.x * d.x + d.y * d.y);
+}
+
+float targetDistance(const Scene& scene, EntityId target, const glm::vec3& p) {
+    if (scene.registry.has<Building>(target)) return buildingDistance(scene, target, p);
+    const Transform* t = scene.registry.get<Transform>(target);
+    return t ? std::hypot(t->position.x - p.x, t->position.z - p.z) : 1e9f;
 }
 
 EntityId findBuilding(const Scene& scene, const std::string& kind, int team) {

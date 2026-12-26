@@ -1,0 +1,18 @@
+{
+  "name": "waves on Riverlands: its buildings load (two Commands, six spawners, one switched off), the spawners let out their start waves from the difficulty table, and a wave near the allied Command goes for it",
+  "steps": [
+    {"exec": "level riverlands"},
+    {"step": 3},
+    {"expect": "sf_buildings", "eq": 10, "note": "2 Commands, 6 spawners, a turret, a generator"},
+    {"expect": "sf_spawners", "eq": 5, "note": "Spawner2 has process_mode 4: off"},
+    {"expect": "sf_command_hp_1", "eq": 2000},
+    {"step": 60},
+    {"expect": "sf_spawn_queue", "eq": 0},
+    {"expect": "sf_spawned", "eq": 11, "note": "spawn_on_start: difficulty 5, 2, 1, 1, 2 -> 5 + 2 + 1 + 1 + 2"},
+    {"exec": "sf_building spawner 72 140 2"},
+    {"exec": "sf_wave zombie_scout 2"},
+    {"step": 30},
+    {"expect": "sf_spawned", "eq": 23, "note": "two scouts from each of the six working spawners"},
+    {"until": {"watch": "sf_team1_damage", "gt": 0}, "max": 1800, "note": "the scouts by the Command, its side of the river, go for the nearest allied building and hit it"}
+  ]
+}

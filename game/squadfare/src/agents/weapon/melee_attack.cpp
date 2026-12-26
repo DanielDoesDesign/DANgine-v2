@@ -1,6 +1,7 @@
 #include "agents/weapon/melee_attack.h"
 
 #include "agents/movement/move_actions.h"
+#include "buildings/building.h"
 
 #include <dangine/agent.h>
 #include <dangine/ai/brain.h>
@@ -31,9 +32,9 @@ void meleeAttackSystem(Scene& scene, float dt) {
         if (!self || !target) return;
         glm::vec3 away = target->position - self->position;
         away.y = 0.0f;
-        const float dist = glm::length(away);
-        if (dist > w.reach) return;
-        away = dist > 1e-4f ? away / dist : glm::vec3(0.0f, 0.0f, 1.0f);
+        if (targetDistance(scene, b.board.target, self->position) > w.reach) return; // a building: to its face
+        const float len = glm::length(away);
+        away = len > 1e-4f ? away / len : glm::vec3(0.0f, 0.0f, 1.0f);
         const cb::Team* team = reg.get<cb::Team>(e);
         cb::HitRequest hit;
         hit.target = b.board.target;

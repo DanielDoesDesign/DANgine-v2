@@ -5,6 +5,7 @@
 #include "agents/weapon/melee_attack.h"
 
 #include <dangine/ai/brain.h>
+#include <dangine/ai/navigation.h>
 #include <dangine/console.h>
 #include <dangine/devtools.h>
 
@@ -95,6 +96,22 @@ void registerBenchmark(Scene* s, Occupancy* o) {
                          });
 }
 
+void registerInspect(Scene* s) {
+    console().addCommand("sf_mobs_near", "sf_mobs_near x z r: the mobs within r of (x, z): position, brain state, target, flow vector",
+                         [s](const Console::Args& a, std::string& out) {
+                             if (a.size() < 4) return void(out += "usage: sf_mobs_near x z r\n");
+                             const glm::vec2 at(std::strtof(a[1].c_str(), nullptr), std::strtof(a[2].c_str(), nullptr));
+                             const float r = std::strtof(a[3].c_str(), nullptr);
+                             s->registry.each<MeleeEnemyTuning, Brain, Transform>([&](EntityId e, MeleeEnemyTuning&, Brain& b, Transform& t) {
+                                 if (glm::length(glm::vec2(t.position.x, t.position.z) - at) > r) return;
+                                 Agent agent(*s, e);
+                                 const glm::vec3 nav = navigate(agent);
+                                 out += std::format("{} ({:.2f}, {:.2f}, {:.2f}) {} target {} nav ({:.2f}, {:.2f})\n", e, t.position.x, t.position.y,
+                                                    t.position.z, b.state, b.board.target, nav.x, nav.z);
+                             });
+                         });
+}
+
 void registerWatches(Scene* s) {
     watch("sf_mobs", [s] { return static_cast<double>(s->registry.count<Wanderer>()); }, "benchmark mobs (sf_mobs)");
     watch("sf_zombies", [s] { return static_cast<double>(s->registry.count<MeleeEnemyTuning>()); }, "mobs (sf_spawn)");
@@ -119,6 +136,7 @@ void registerMobCommands(Scene& scene, Occupancy& occ) {
     registerSpawn(&scene, &occ);
     registerBenchmark(&scene, &occ);
     registerWatches(&scene);
+    registerInspect(&scene);
 }
 
 } // namespace squadfare

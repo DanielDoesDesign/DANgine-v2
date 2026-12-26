@@ -80,7 +80,7 @@ Agent wirePlayer(Scene& scene, const MoveRules& rules, const std::string& visual
     return player;
 }
 
-EntityId spawnMob(Scene& scene, Occupancy& occ, const MobArchetype& m, glm::vec2 at) {
+EntityId spawnMob(Scene& scene, Occupancy& occ, const MobArchetype& m, glm::vec2 at, const MobSpawn& how) {
     Registry& reg = scene.registry;
     const EntityId e = spawnBrainAgent(scene, occ, at, m.id.c_str(), "squadfare_mob");
     MoveRules rules = baseRules();
@@ -94,7 +94,8 @@ EntityId spawnMob(Scene& scene, Occupancy& occ, const MobArchetype& m, glm::vec2
     reg.add<MeleeEnemyTuning>(e, {.aggroRadius = m.aggroRadius, .attackRange = m.attackRange, .forwardWeight = m.forwardWeight,
                                   .strafeWeight = m.strafeWeight, .preferredRange = m.preferredRange,
                                   .strafeFlipInterval = m.strafeFlipInterval});
-    reg.add<Navigation>(e, {kPlayerField});
+    reg.add<Navigation>(e, {how.field});
+    if (how.stayAwake) reg.add<StayAwake>(e);
     // Its weapon, health and side.
     reg.add<MeleeAttack>(e, {.damage = m.damage, .cooldown = m.attackCooldown, .reach = m.attackRange,
                              .knockback = m.knockback, .knockbackUp = m.knockbackUp});

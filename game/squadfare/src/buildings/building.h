@@ -25,6 +25,8 @@ void registerBuildings(dangine::Scene& scene, dangine::Occupancy& occ);
 
 // Metres from `p` to the building's box on the ground (0 inside): reach checks against a building.
 float buildingDistance(const dangine::Scene& scene, dangine::EntityId building, const glm::vec3& p);
+// Metres from `p` to a target on the ground: a building's box, else its position.
+float targetDistance(const dangine::Scene& scene, dangine::EntityId target, const glm::vec3& p);
 // The living building of `kind` on `team`, or kNoEntity.
 dangine::EntityId findBuilding(const dangine::Scene& scene, const std::string& kind, int team);
 
