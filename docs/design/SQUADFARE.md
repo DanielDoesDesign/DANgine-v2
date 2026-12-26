@@ -35,7 +35,7 @@ alone. From step 6 on, up to five agents take one focused task each for the curr
 | 14 | Combat module (projectiles, hitscan, explosions, Health, Team), loot module, sprite particles | |
 | 15 | Vertical slice: minimal brains, spawners and waves, buildings with a dithered ghost, economy, match states, TowerD; buildings and guns in Blockbench. **The user plays it.** | |
 | 16 | Engine UI layout widgets; Squadfare's screens | |
-| 17 | Editor viewports: core viewport kinds with per-game saved layouts (the sandbox keeps 4 panels, Squadfare one gridded 3D view), the `.vox` importer, placing entities on tiles | |
+| 17 | Editor viewports: the in-game mode and the studio become two saved layouts of the same core panels (menu bar, tools, outliner, properties, views; a game's own panels show in both). In-game starts light: menu bar only, panels on demand. Core viewport kinds with per-game saved layouts (the sandbox keeps 4 panels, Squadfare one gridded 3D view), the `.vox` importer, placing entities on tiles | |
 
 Later, as their own plans: tile editing and the generator (in Squadfare's editor layer), audio, height fog,
 fog of war, the AI module, the jetpack, the overworld and loadout.
