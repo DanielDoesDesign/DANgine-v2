@@ -57,6 +57,12 @@ void registerEditorCommands(Editor& editor) {
                      } else if (!ed->active()) {
                          out += "not editing (edit on)\n";
                          return;
+                     } else if (const unsigned m = what == "block" || what == "selblock" || what == "raise" ? edmod::Blocks
+                                                   : what == "paint" || what == "height" || what == "slope" || what == "chamfer" ||
+                                                             what == "storey" || what == "grow" ? edmod::GridTools
+                                                   : what == "sculpt" ? edmod::Sculpt : 0u;
+                                m && !ed->has(m)) {
+                         out += "edit " + what + ": that editor module is not on in this game\n";
                      } else if (what == "tool" && a.size() > 2) {
                          if (!ed->setTool(a[2], &why)) out += why + "\n";
                      } else if (what == "select") ed->select(static_cast<int>(f(2)));

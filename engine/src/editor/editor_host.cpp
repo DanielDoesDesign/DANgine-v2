@@ -26,13 +26,17 @@ public:
     void attach(GameContext& ctx) override {
         ctx_ = &ctx;
         editor_ = std::make_unique<Editor>(ctx.scene, layer_.hooks);
-        thumbs_ = std::make_unique<Thumbnails>();
-        editor_->setThumbnails(thumbs_.get());
+        editor_->setModules(layer_.modules);
+        if (layer_.modules & edmod::Thumbnails) { // the Place palette's pictures
+            thumbs_ = std::make_unique<Thumbnails>();
+            editor_->setThumbnails(thumbs_.get());
+        }
         registerEditorSettings(); // the ed_* cvars
         if (layer_.addSettings) layer_.addSettings();
         registerEditorCommands(*editor_);
         registerEditorTools(*editor_); // ed_tools, ed_tool_<id>, ed_action_<id>
         scripted_ = cvars().find("script_active") && cvars().find("script_active")->asBool();
+        if (studio_) cvars().set("dev_overlay", "0"); // off at start (the studio's saved settings may turn it on)
         if (!scripted_) loadEditorSettings(!studio_); // the studio: all its settings; in game: the ed_* keys
         if (studio_) {
             cvars().set("r_fullscreen", "0"); // a maximized window, not the game's fullscreen
@@ -88,7 +92,7 @@ public:
     }
 
     void render(Renderer& r) override {
-        thumbs_->update(ctx_->scene, r); // the Place palette (a few per frame, then nothing)
+        if (thumbs_) thumbs_->update(ctx_->scene, r); // the Place palette (a few per frame, then nothing)
         editor_->draw(r);                // after the thumbnails: it sets the frame's camera back
     }
 
@@ -114,7 +118,7 @@ public:
     }
 
     float idleWaitSeconds() const override {
-        return editor_->active() && editor_->paused() && thumbs_->ready() && !scripted_ ? 0.1f : 0.0f;
+        return editor_->active() && editor_->paused() && (!thumbs_ || thumbs_->ready()) && !scripted_ ? 0.1f : 0.0f;
     }
     bool devOverlayKey() const override { return !editor_->active(); } // while editing F1 is the help
 

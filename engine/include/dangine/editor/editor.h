@@ -173,6 +173,11 @@ public:
     const EditorTool& currentTool() const;
     bool setTool(std::string_view id, std::string* why = nullptr); // false (why) if unknown or not for this level
     unsigned levelKind() const;      // edtool::Grid / Terrain bits (0: neither)
+    // The opt-in modules on (edmod bits; all by default). Tools, actions, views and windows of the
+    // others are not shown, and their console verbs refuse.
+    void setModules(unsigned modules) { modules_ = modules; }
+    unsigned modules() const { return modules_; }
+    bool has(unsigned module) const { return module == 0 || (modules_ & module) == module; }
     unsigned selectionKind() const;  // edtool::Nothing / Entity / Block
     std::vector<int> visibleTools() const; // indices into toolTable(), in panel order: key 1 is the first
     bool toolUsable(int index) const;      // shown and its selection need is met
@@ -357,6 +362,7 @@ private:
     std::string hover_, hoverShown_; // world coordinates under the cursor in an ortho view (this frame, last frame)
     char saveName_[64] = {};
     bool studio_ = false;
+    unsigned modules_ = edmod::All;
     bool layoutBuilt_ = false;
     bool layoutChecked_ = false; // first studio frame: a layout from editor_layout.ini counts as built
     bool showOrtho_ = true;    // the three ortho views beside the 3D view

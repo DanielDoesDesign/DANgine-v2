@@ -10,7 +10,7 @@ game/<name>/
   CMakeLists.txt          the two libraries, the executables, the scenario tests
   src/                    the game layer (library <name>_game): what the final game plays
     <name>.h / .cpp       the Game (dangine::Game, game.h): init, update, render
-    editor/               the editor layer (library <name>_editor): its EditorLayer (hooks, settings)
+    editor/               the editor layer (library <name>_editor): its EditorLayer (opt-in modules, hooks, settings)
   entry/
     game.cpp              <name>.exe: runGameWithEditor(..., EditorStart::Game) in DANGINE_EDITOR
                           builds, runGame without

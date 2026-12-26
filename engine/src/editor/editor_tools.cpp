@@ -105,6 +105,12 @@ const std::vector<EditorTool>& Editor::toolTable() {
                      .controls = "Left click near a corner: half cut -> full cut -> none",
                      .levels = Grid, .acts = Tile,
                      .use = [](Editor& ed, const EditorHit& h) { ed.chamferAt(h.tile, h.point); }});
+        for (EditorTool& x : t) { // the opt-in modules (edmod)
+            const std::string_view id = x.id;
+            if (id == "wall" || id == "floor" || id == "height" || id == "slope" || id == "chamfer") x.module = edmod::GridTools;
+            else if (id == "raise" || id == "lower") x.module = edmod::Sculpt;
+            else if (id == "block") x.module = edmod::Blocks;
+        }
         return t;
     }();
     return table;
@@ -144,6 +150,11 @@ const std::vector<EditorAction>& Editor::actionTable() {
                      .run = [](Editor& ed) { ed.frameViews_ = true; }, .studioOnly = true});
         a.push_back({.id = "properties", .label = "Properties", .tip = "Its parameters, in the Properties panel",
                      .selection = edtool::Entity, .run = [](Editor&) { ImGui::SetWindowFocus("Properties"); }, .studioOnly = true});
+        for (EditorAction& x : a) { // the opt-in modules (edmod)
+            const std::string_view id = x.id;
+            if (id == "lift" || id == "drop" || id == "shape") x.module = edmod::Blocks;
+            else if (id == "frame") x.module = edmod::Ortho;
+        }
         return a;
     }();
     return table;
@@ -171,6 +182,7 @@ std::vector<int> Editor::visibleTools() const {
     std::vector<int> out;
     for (int i = 0; i < static_cast<int>(t.size()); ++i) {
         const unsigned levels = t[static_cast<std::size_t>(i)].levels;
+        if (!has(t[static_cast<std::size_t>(i)].module)) continue;
         if ((levels & kind) || levels == edtool::AnyLevel) out.push_back(i);
     }
     std::stable_sort(out.begin(), out.end(), [&](int a, int b) {
@@ -187,7 +199,7 @@ bool Editor::toolUsable(int index) const {
 
 bool Editor::actionShown(int index) const {
     const EditorAction& a = actionTable()[static_cast<std::size_t>(index)];
-    return (a.selection & selectionKind()) && (!a.studioOnly || studio_);
+    return (a.selection & selectionKind()) && (!a.studioOnly || studio_) && has(a.module);
 }
 
 bool Editor::setTool(std::string_view id, std::string* why) {

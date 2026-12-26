@@ -39,6 +39,26 @@ the loop, the `Scene` and the `Player`. The editor attaches to that host as its 
 - Squadfare is the example (`game/squadfare/entry/`). The sandbox predates the host: it still owns
   its `Editor` itself, until its own migration step (`docs/design/SQUADFARE.md`).
 
+## Core and opt-in modules
+
+The editor is a core that every game gets, plus opt-in modules a game switches on in its
+`EditorLayer::modules` (`edmod` bits, `editor_tools.h`):
+
+| Part | What |
+|---|---|
+| core (always) | the 3D view, Select and Place, the gizmo, outliner and properties, save and load, undo, the console, debug drawing |
+| `edmod::Ortho` | the studio's Top / Front / Side views and Frame selection |
+| `edmod::GridTools` | grid dungeon painting: wall, floor, height, slope, chamfer, storeys, grow |
+| `edmod::Sculpt` | outdoor terrain: raise, lower |
+| `edmod::Blocks` | blockout boxes and ramps: the tool and its Lift / Lower / Box-ramp actions |
+| `edmod::Thumbnails` | pictures in the Place palette |
+| `edmod::DataTables` | the data tables window |
+
+A module that is off shows none of its tools, actions, views or windows, and its `edit` verbs refuse.
+Squadfare runs the core only (its tile tools will be its own); an `Editor` made directly, as the
+parked sandbox does, has every module. A tool or action belongs to a module through its `module`
+field (`EditorTool`, `EditorAction`).
+
 ## How a game plugs in
 
 The editor knows nothing about any game. It gets everything through the Scene and a few hooks:

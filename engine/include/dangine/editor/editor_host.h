@@ -18,8 +18,10 @@
 
 namespace dangine {
 
-// The game's additions to the editor: its marks and property panels, and its settings.
+// The game's additions to the editor: the opt-in modules it wants, its marks and property panels,
+// and its settings.
 struct EditorLayer {
+    unsigned modules = 0; // edmod bits (editor_tools.h); 0: the core only
     EditorHooks hooks;
     // addEditorSetting / addEditModeOverride calls: run before the editor settings load.
     std::function<void()> addSettings;

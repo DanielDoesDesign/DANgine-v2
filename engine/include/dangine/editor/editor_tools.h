@@ -34,6 +34,21 @@ namespace dangine {
 
 class Editor;
 
+// The editor's opt-in modules (bit flags). The core is always there: the 3D view, Select and Place,
+// the gizmo, the outliner and properties, save and load, undo and the console. A game picks the
+// rest in its EditorLayer (editor_host.h); an Editor made directly has them all.
+namespace edmod {
+enum Module : unsigned {
+    Ortho = 1,       // the studio's Top / Front / Side views (and Frame)
+    GridTools = 2,   // grid dungeon painting: wall, floor, height, slope, chamfer, storeys, grow
+    Sculpt = 4,      // outdoor terrain: raise, lower
+    Blocks = 8,      // blockout boxes and ramps: the tool and its actions
+    Thumbnails = 16, // pictures in the Place palette
+    DataTables = 32, // the data tables window
+    All = 63,
+};
+} // namespace edmod
+
 namespace edtool {
 // The kind of level open (bit flags, for EditorTool::levels).
 enum Level : unsigned { Grid = 1, Terrain = 2, AnyLevel = Grid | Terrain };
@@ -69,6 +84,7 @@ struct EditorTool {
     // New tools: what a click does (the built-in seven are Editor::act / actAt). Optional.
     std::function<void(Editor&, const EditorHit&)> use;
     bool drags = false; // `use` repeats along a held drag (painting, sculpting)
+    unsigned module = 0; // the edmod module it belongs to (0: the core)
 };
 
 // Something to do to the selection: a button in the panel's Selection section.
@@ -81,6 +97,7 @@ struct EditorAction {
     std::function<void(Editor&)> run;
     std::function<bool(const Editor&)> on; // drawn pressed (a mode: Move / Rotate / Scale), optional
     bool studioOnly = false;
+    unsigned module = 0; // the edmod module it belongs to (0: the core)
 };
 
 // The console's ed_tools and the watches ed_tool (the current tool's index), ed_tool_<id>

@@ -1,0 +1,18 @@
+{
+  "name": "Squadfare's editor is the core only: on a grid level the grid paint and block tools are hidden, their console verbs refused; Select and Place stay",
+  "steps": [
+    {"step": 3},
+    {"expect": "ed_active", "eq": 1},
+    {"expect": "ed_tool_select", "ge": 1, "note": "core: shown"},
+    {"expect": "ed_tool_place", "ge": 1},
+    {"expect": "ed_tool_wall", "eq": 0, "note": "GridTools module: off"},
+    {"expect": "ed_tool_height", "eq": 0},
+    {"expect": "ed_tool_block", "eq": 0, "note": "Blocks module: off"},
+    {"exec": "edit paint wall 2 2"},
+    {"expect": "ed_dirty", "eq": 0, "note": "refused: nothing changed"},
+    {"exec": "edit tool wall"},
+    {"expect": "ed_tool_select", "eq": 3, "note": "still on Select"},
+    {"exec": "edit select 0; edit nudge 1 0"},
+    {"expect": "ed_dirty", "eq": 1, "note": "the core edits"}
+  ]
+}

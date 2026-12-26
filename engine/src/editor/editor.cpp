@@ -1204,7 +1204,7 @@ void Editor::imgui() {
                 }
                 if (changed) applyEditCheats(false), applyEditCheats(true), saveEditorSettings(fromStudio_ ? false : true);
             }
-            dataTablesButton();
+            if (has(edmod::DataTables)) dataTablesButton();
             ImGui::SameLine();
             if (ImGui::Button("Controls...")) showControls_ = true;
             if (!status_.empty()) ImGui::TextWrapped("%s", status_.c_str());
@@ -1308,11 +1308,11 @@ void Editor::studioUi() {
             ImGui::EndMenu();
         }
         if (ImGui::BeginMenu("View")) {
-            if (ImGui::MenuItem("Four views", nullptr, maximized_.empty())) showOrtho_ = true, setMaximized("");
+            if (has(edmod::Ortho) && ImGui::MenuItem("Four views", nullptr, maximized_.empty())) showOrtho_ = true, setMaximized("");
             if (ImGui::MenuItem("3D only", nullptr, maximized_ == "3D")) setMaximized("3D"); // (each view: Maximise / Restore)
-            if (ImGui::MenuItem("Frame selection", "F")) frameViews_ = true;
+            if (has(edmod::Ortho) && ImGui::MenuItem("Frame selection", "F")) frameViews_ = true;
             if (ImGui::MenuItem("Reset layout")) layoutBuilt_ = false, maximized_.clear(), splitSizes_.clear(), restoreSplits_ = false;
-            dataTablesMenuItem();
+            if (has(edmod::DataTables)) dataTablesMenuItem();
             CVar* wire = cvars().find("r_wireframe");
             if (wire && ImGui::MenuItem("Wireframe 3D", nullptr, wire->asBool())) cvars().set("r_wireframe", wire->asBool() ? "0" : "1");
             if (ImGui::MenuItem("Animations", nullptr, animate())) cvars().set("ed_animate", animate() ? "0" : "1");
@@ -1434,7 +1434,7 @@ void Editor::studioUi() {
     // The views draw their own title bar (viewTitleBar), so their dock tab bars are hidden.
     ImGuiWindowClass viewClass;
     viewClass.DockNodeFlagsOverrideSet = ImGuiDockNodeFlags_NoTabBar;
-    if (showOrtho_ || !maximized_.empty()) {
+    if (has(edmod::Ortho) && (showOrtho_ || !maximized_.empty())) { // without the module their dock nodes collapse
         for (OrthoView& v : views_) {
             if (!shown(v.name)) continue;
             ImGui::SetNextWindowClass(&viewClass);

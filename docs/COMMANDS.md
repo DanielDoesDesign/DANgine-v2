@@ -41,6 +41,8 @@ Every key is a `bind_*` setting, rebindable in Settings > Controls.
 | `convo` | convo [start <id> [who] \| pick <n> \| next \| end \| list]: run a conversation (assets/dialogue); who: player, an NPC id or kind (default: the NPC named by the id's file) |
 | `cutscene` | cutscene <name> \| stop: play assets/cutscenes/<name>.json, or end the one playing |
 | `cvar_list` | list all cvars |
+| `dbg_clear` | remove every dbg_mark marker |
+| `dbg_mark` | dbg_mark x y z [label]: pin a debug marker in the world (until dbg_clear) |
 | `dev_sleep` | dev_sleep <ms>: stall this frame (forces a hitch, at most 2000 ms) |
 | `doc_commands` | doc_commands [file]: write every command and setting to a Markdown file |
 | `echo` | print the arguments |
@@ -129,6 +131,7 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `r_aniso` | `1` | anisotropic filtering samples (1 = off; blurs everything on some drivers) |
 | `r_brightness` | `1.0` | brightness of the 3D scene (gamma; 1 = as made, higher lifts the shadows) |
 | `r_cull` | `1` | skip level meshes (terrain chunks, dungeon parts, blocks) outside the view; 0 draws them all |
+| `r_debug_draw` | `1` | debug drawing (lines, boxes, arrows, floating text) over the frame; 0 hides it |
 | `r_fit` | `1` | internal width follows the window aspect so the image fills the screen |
 | `r_fov` | `75` | vertical field of view in degrees |
 | `r_fullscreen` | `0` | borderless fullscreen on the current display (F11 / Alt+Enter) |
