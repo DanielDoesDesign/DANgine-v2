@@ -66,6 +66,10 @@ if(DANGINE_BUILD_TESTS)
                  COMMAND ${exe} --no-mcp +r_vsync 0 --script ${scenario} --script-exit --hidden
                  WORKING_DIRECTORY ${squadfare_dir})
         set_tests_properties(squadfare.${scenario_name} PROPERTIES LABELS "squadfare;scenario" TIMEOUT 120)
+        # maps_*.json load the exported maps, which need the tile level kind (step 8, dangine_tiles).
+        if(scenario_name MATCHES "^maps_" AND NOT TARGET DANgine::tiles)
+            set_tests_properties(squadfare.${scenario_name} PROPERTIES DISABLED TRUE)
+        endif()
     endforeach()
     # The map exporter (tools/squadfare/, docs/squadfare/maps.md): sidecar round-trip, the committed
     # maps, and spot checks against the Squadfare source when it is on this machine.

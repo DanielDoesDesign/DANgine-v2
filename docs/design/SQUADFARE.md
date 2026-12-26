@@ -26,11 +26,11 @@ one finishes, the next undone step starts.
 | 4 | Fixed simulation tick (60 Hz, `kTickSeconds`) with interpolated rendering (`frameAlpha`, `PrevPose`, `Player::viewCamera`); input per tick; the sandbox built and checked once (52/52) | done |
 | 5 | The full-res layer: debug drawing (`debug_draw.h`: lines, boxes, arrows, crosses, circles, floating text) on the overlay that already held the gizmos, collision view, chunk outlines and area view. The editor's core / opt-in split: `edmod` modules (Ortho, GridTools, Sculpt, Blocks, Thumbnails, DataTables) chosen in the game's `EditorLayer`; Squadfare runs the core only | done |
 | 6 | `dangine_pixelcam`: allocate-once zoom target, smooth upscale (cvar), texel snap, UI layer after the blit, world-overlay projection. The first agent step | in progress (agent, branch `port-pixelcam`) |
-| 7 | `CameraRig` (45° snaps, pitch, follow); `Player` split into body and view; systems read the active camera; free-cursor input and the cursor ray | |
-| 8 | `dangine_tiles`: the tile kind (sidecar arrays, 8 presets × 4 rotations, atlas), the chunk mesher on jobs, height query, a Jolt mesh per chunk; level metadata | |
-| 9 | Godot exporter (in the reference copy): all nine maps into `game/squadfare/assets/maps/`; Gym seen through the pixel camera | |
-| 10 | Sprites: camera-facing mode, depth offset, flash; `dangine_sprites8`; the packer in `tools/sprites/`; blob shadows | |
-| 11 | Movement: `PlayerInput` extended; knockback, mass and thrust in the controller; run, dodge, lunge and stamina in the game. **The user plays Gym.** | |
+| 7 | `CameraRig` (45° snaps, pitch, follow); `Player` split into body and view; systems read the active camera; free-cursor input and the cursor ray | in progress (agent, `port-camrig`) |
+| 8 | `dangine_tiles`: the tile kind (sidecar arrays, 8 presets × 4 rotations, atlas), the chunk mesher on jobs, height query, a Jolt mesh per chunk; level metadata | in progress (agent, `port-tiles`) |
+| 9 | Map exporter (Python, `tools/squadfare/export_maps.py`, reads the `.tres` text; `--check` compares with the committed files): all nine maps into `game/squadfare/assets/maps/` (JSON + `.tiles` sidecar), `maps_*` scenarios (disabled until `dangine_tiles` exists); guide `docs/squadfare/maps.md`. Gym as the start level comes with step 8's merge | done |
+| 10 | Sprites: camera-facing mode, depth offset, flash; `dangine_sprites8`; the packer in `tools/sprites/`; blob shadows | in progress (agent, `port-sprites`) |
+| 11 | Movement: `PlayerInput` extended; knockback, mass and thrust in the controller; run, dodge, lunge and stamina in the game. **The user plays Gym.** | in progress (agent, `port-move`) |
 | 12 | `dangine_occupancy`, the probed body, sleep opt-out, a 200/500-mob benchmark scenario | |
 | 13 | `dangine_flowfield` | |
 | 14 | Combat module (projectiles, hitscan, explosions, Health, Team), loot module, sprite particles | |

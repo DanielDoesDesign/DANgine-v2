@@ -31,7 +31,10 @@ reviews, merges and does the integration between steps.
   on merge from your report. Write your own guide page (`docs/engine/<module>.md` or `docs/squadfare/<topic>.md`).
 - **Prove it** with unit tests (`engine_tests`: list new files in `tests/CMakeLists.txt` `engine_test_files`)
   and scenarios (`game/squadfare/tests/scenarios/`, a name prefixed with your step, e.g. `tiles_slope.json`).
-  Verify over MCP watches, not screenshots; a few `capture_frame` checks are fine for rendering. Before
+  Verify over MCP watches and commands, not screenshots, **even for rendering work**: add watches for
+  the numbers (resolution, zoom, snap error, projected positions, allocation counters) and read pixels
+  back as numbers (sampled texels, a frame hash) when they matter. At most one `capture_frame` at the
+  very end, for the lead; none while iterating, and never commit captures. Before
   you finish, `ctest --preset engine` and `ctest --preset squadfare` must pass in your worktree.
 - **Finish:** commit on your branch (message ending `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`),
   stop your engine, and report: what you built; the engine core files you changed and why; cvars,
@@ -45,9 +48,9 @@ reviews, merges and does the integration between steps.
 | 6 | pixelcam | 7791 | `engine/modules/pixelcam/`; the blit / after-blit hooks in `gl_backend.cpp`, `blit.frag`, `renderer.h`; Squadfare's camera setup in `squadfare.cpp` |
 | 7 | camrig | 7792 | `player.h/.cpp` (the Player split), new `camera_rig.h/.cpp`, the active camera in `scene.h`, `input.h`, `input.cpp`, `input_impl.h` (free cursor), `scene_tools.cpp`, the systems that read the player's camera |
 | 8 | tiles | 7793 | `engine/modules/tiles/`; level metadata fields and a level-kind hook in `levels.cpp` / `levels.h`; `game/squadfare/assets/maps/tiles_test.*`, `assets/textures/DanTiles-64.png` and the material table |
-| 9 | maps | 7794 | `tools/squadfare/`; `game/squadfare/assets/maps/` (the nine exported maps) |
+| 9 | maps (done, merged) | 7794 | `tools/squadfare/`; `game/squadfare/assets/maps/` (the nine exported maps) |
 | 10 | sprites | 7795 | `SpriteVisual` in `components.h`; `drawSprite`, the sprite batch and the sprite shaders (facing mode, depth offset, flash); `engine/modules/sprites8/`; `tools/sprites/`; `game/squadfare/assets_dev/` (git-ignored); blob shadows |
-| 11 | move (queued: starts when a slot frees) | 7796 | `player_controller.h/.cpp` (`PlayerInput`, `PlayerController`); Squadfare's movement rules (`game/squadfare/src/movement.*`, its CSV in `assets/data/`) |
+| 11 | move (running; took step 9's slot) | 7796 | `player_controller.h/.cpp` (`PlayerInput`, `PlayerController`); Squadfare's movement rules (`game/squadfare/src/movement.*`, its CSV in `assets/data/`) |
 
 Shared and touched by several (keep edits small, the lead resolves): `game/squadfare/CMakeLists.txt`
 (linking your module), `game/squadfare/src/squadfare.cpp` (registering your system), `engine/CMakeLists.txt`,
