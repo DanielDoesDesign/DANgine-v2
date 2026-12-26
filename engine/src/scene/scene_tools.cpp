@@ -4,6 +4,7 @@
 
 #include <dangine/camera/active_camera.h>
 #include <dangine/camera/view_ray.h>
+#include <dangine/scene_node.h>
 #include <dangine/camera/iso_camera.h>
 #include <dangine/components.h>
 #include <dangine/devtools.h>
@@ -107,18 +108,23 @@ void dangine::registerSceneTools(Player& player, Scene& scene, SceneToolHooks ho
     dangine::addTool(ToolSpec{
         "entity_list",
         "Entities in the level with their components: kind, position, tile, distance from the player, "
-        "and when present hp, AI state, pickup item, solid, light. Optional \"kind\" filter. Sorted by distance.",
+        "and when present hp, AI state, pickup item, solid, light. Optional \"kind\" filter. Sorted by distance. \"pos\" is in the world; a parented entity also has \"parent\" and \"local\" (its position relative to the parent).",
         R"json({"type":"object","properties":{"kind":{"type":"string"}}})json", false,
         [p, m, c, hooks](std::string_view text) {
             const std::string kind = parseArgs(text).value("kind", "");
             const glm::vec3 feet = p->body().position;
             json list = json::array();
-            c->registry.each<dangine::Name, dangine::Transform>([&](dangine::EntityId e, dangine::Name& n, dangine::Transform& t) {
+            c->registry.each<dangine::Name, dangine::Transform>([&](dangine::EntityId e, dangine::Name& n, dangine::Transform& local) {
                 if (e == c->playerEntity || (!kind.empty() && n.kind != kind)) return;
-                const glm::ivec2 tile = dangine::gridTileAt(*m, t.position);
-                const float d = std::hypot(t.position.x - feet.x, t.position.z - feet.z);
-                json j = {{"id", e}, {"kind", n.kind}, {"pos", vec(t.position)}, {"tile", {tile.x, tile.y}},
+                const glm::vec3 at = dangine::worldPosition(*c, e); // a child's Transform is local (scene_node.h)
+                const glm::ivec2 tile = dangine::gridTileAt(*m, at);
+                const float d = std::hypot(at.x - feet.x, at.z - feet.z);
+                json j = {{"id", e}, {"kind", n.kind}, {"pos", vec(at)}, {"tile", {tile.x, tile.y}},
                           {"distance", std::round(d * 100.0f) / 100.0f}};
+                if (const dangine::EntityId parent = dangine::parentOf(*c, e); parent != dangine::kNoEntity) {
+                    j["parent"] = parent;
+                    j["local"] = vec(local.position);
+                }
                 if (hooks.describe) hooks.describe(*c, e, j);
                 if (c->registry.has<dangine::Solid>(e)) j["solid"] = true;
                 if (c->registry.has<dangine::LightSource>(e)) j["light"] = true;

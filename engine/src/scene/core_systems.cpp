@@ -12,6 +12,8 @@
 #include <dangine/player.h>
 #include <dangine/rigs.h>
 
+#include <dangine/scene_node.h>
+
 #include <glm/gtc/matrix_transform.hpp>
 
 #include <algorithm>
@@ -73,7 +75,9 @@ void poseSnapshotSystem(Scene& scene) {
     }
 }
 
-Transform shownTransform(const Registry& reg, EntityId e, const Transform& t) {
+namespace {
+// The local Transform blended from its PrevPose.
+Transform shownLocal(const Registry& reg, EntityId e, const Transform& t) {
     const PrevPose* p = reg.get<PrevPose>(e);
     if (!p) return t;
     const float a = frameAlpha();
@@ -82,6 +86,21 @@ Transform shownTransform(const Registry& reg, EntityId e, const Transform& t) {
     const float turn = std::remainder(t.yawDeg - p->yawDeg, 360.0f); // the short way round
     shown.yawDeg = t.yawDeg - turn * (1.0f - a);
     return shown;
+}
+
+// The world matrix as drawn: every level of the parent chain blended (scene_node.h).
+glm::mat4 shownWorld(const Registry& reg, EntityId e) {
+    const Transform* t = reg.get<Transform>(e);
+    const glm::mat4 local = t ? modelMatrix(shownLocal(reg, e, *t)) : glm::mat4(1.0f);
+    const SceneNode* n = reg.get<SceneNode>(e);
+    return n && n->parent != kNoEntity ? shownWorld(reg, n->parent) * local : local;
+}
+} // namespace
+
+Transform shownTransform(const Registry& reg, EntityId e, const Transform& t) {
+    const SceneNode* n = reg.get<SceneNode>(e);
+    if (!n || n->parent == kNoEntity) return shownLocal(reg, e, t);
+    return poseFromMatrix(shownWorld(reg, n->parent) * modelMatrix(shownLocal(reg, e, t)));
 }
 
 void playerSyncSystem(Scene& scene) {
@@ -185,8 +204,8 @@ void renderSystem(Scene& scene, Renderer& r, double time, const AreaCull* cull) 
     { // The lights the haze glows around: the nearest few to the eye.
         const glm::vec3 eye = activeCamera(scene).position;
         std::vector<std::pair<float, ScatterLight>> near;
-        scene.registry.each<LightSource, Transform>([&](EntityId, LightSource& l, Transform& t) {
-            const glm::vec3 p = t.position + glm::vec3(0.0f, l.height, 0.0f);
+        scene.registry.each<LightSource, Transform>([&](EntityId e, LightSource& l, Transform&) {
+            const glm::vec3 p = worldPosition(scene, e) + glm::vec3(0.0f, l.height, 0.0f);
             const float d = glm::length(p - eye);
             if (d < 40.0f) near.push_back({d, {p, l.radius * 0.45f, l.color}});
         });

@@ -1,3 +1,4 @@
+#include <dangine/core_systems.h>
 #include <dangine/entity.h>
 #include <dangine/scene.h>
 #include <dangine/scene_node.h>
@@ -88,4 +89,25 @@ TEST_CASE("scene node: a command reaches every node of a subtree whose category 
     CHECK(g.find("root") != std::string::npos);
     CHECK(g.find("\n  ") != std::string::npos);   // a, indented under root
     CHECK(g.find("\n    ") != std::string::npos); // b, under a
+}
+
+TEST_CASE("scene node: world poses decompose back into yaw, pitch, roll and scale; drawing composes parents") {
+    Transform t{{1, 2, 3}, 30.0f, {2, 2, 2}, -20.0f, 10.0f};
+    const Transform back = poseFromMatrix(modelMatrix(t));
+    CHECK(near(back.position, t.position));
+    CHECK(back.yawDeg == doctest::Approx(30.0f));
+    CHECK(back.pitchDeg == doctest::Approx(-20.0f));
+    CHECK(back.rollDeg == doctest::Approx(10.0f));
+    CHECK(back.scale.x == doctest::Approx(2.0f));
+    Scene s;
+    Entity pivot = make(s, "pivot", {0, 0, 0}, 90.0f);
+    Entity cam = make(s, "camera", {0, 0, 5}, 0.0f); // 5 m behind the pivot
+    cam.transform().pitchDeg = -30.0f;
+    pivot.attachChild(cam);
+    const Transform w = worldPose(s.registry, cam.id());
+    CHECK(near(w.position, {5, 0, 0})); // the pivot turned left: behind it is now +x
+    CHECK(w.yawDeg == doctest::Approx(90.0f));
+    CHECK(w.pitchDeg == doctest::Approx(-30.0f));
+    const Transform shown = shownTransform(s.registry, cam.id(), cam.transform()); // no PrevPose: the world pose
+    CHECK(near(shown.position, w.position));
 }

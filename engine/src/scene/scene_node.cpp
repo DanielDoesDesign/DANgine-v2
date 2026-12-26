@@ -4,6 +4,7 @@
 #include <dangine/scene_node.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 
 namespace dangine {
@@ -63,11 +64,38 @@ std::vector<EntityId> roots(const Scene& scene) {
     return out;
 }
 
-glm::mat4 worldTransform(const Scene& scene, EntityId e) {
+glm::mat4 worldTransform(const Registry& reg, EntityId e) {
     glm::mat4 m(1.0f);
-    for (EntityId node = e; node != kNoEntity; node = parentOf(scene, node))
-        if (const Transform* t = scene.registry.get<Transform>(node)) m = modelMatrix(*t) * m;
+    for (EntityId node = e; node != kNoEntity;) {
+        if (const Transform* t = reg.get<Transform>(node)) m = modelMatrix(*t) * m;
+        const SceneNode* n = reg.get<SceneNode>(node);
+        node = n ? n->parent : kNoEntity;
+    }
     return m;
+}
+
+glm::mat4 worldTransform(const Scene& scene, EntityId e) { return worldTransform(scene.registry, e); }
+
+Transform worldPose(const Registry& reg, EntityId e) {
+    const SceneNode* n = reg.get<SceneNode>(e);
+    if (!n || n->parent == kNoEntity) {
+        const Transform* t = reg.get<Transform>(e);
+        return t ? *t : Transform{};
+    }
+    return poseFromMatrix(worldTransform(reg, e));
+}
+
+Transform poseFromMatrix(const glm::mat4& m) {
+    // modelMatrix is T * Ry(yaw) * Rx(pitch) * Rz(roll) * S: the scale is each column's length, then
+    // R's third column is (sin y cos x, -sin x, cos y cos x) and its second row (cos x sin z, cos x cos z, .).
+    Transform t;
+    t.position = glm::vec3(m[3]);
+    t.scale = {glm::length(glm::vec3(m[0])), glm::length(glm::vec3(m[1])), glm::length(glm::vec3(m[2]))};
+    const glm::vec3 c0 = glm::vec3(m[0]) / t.scale.x, c1 = glm::vec3(m[1]) / t.scale.y, c2 = glm::vec3(m[2]) / t.scale.z;
+    t.pitchDeg = glm::degrees(std::asin(std::clamp(-c2.y, -1.0f, 1.0f)));
+    t.yawDeg = glm::degrees(std::atan2(c2.x, c2.z));
+    t.rollDeg = glm::degrees(std::atan2(c0.y, c1.y));
+    return t;
 }
 
 glm::vec3 worldPosition(const Scene& scene, EntityId e) { return glm::vec3(worldTransform(scene, e)[3]); }

@@ -44,7 +44,13 @@ std::vector<EntityId> roots(const Scene& scene);
 // The local transform (modelMatrix of its Transform; identity without one) times every parent's,
 // up to the root.
 glm::mat4 worldTransform(const Scene& scene, EntityId e);
+glm::mat4 worldTransform(const Registry& reg, EntityId e);
 glm::vec3 worldPosition(const Scene& scene, EntityId e);
+// Its world pose as a Transform (position, yaw / pitch / roll, scale): the Transform itself for a root.
+Transform worldPose(const Registry& reg, EntityId e);
+// A matrix made by modelMatrix (translate, yaw, pitch, roll, scale) back into a Transform. Shears
+// (non-uniform scale under a turned child) are not kept.
+Transform poseFromMatrix(const glm::mat4& m);
 
 unsigned categoryOf(const Scene& scene, EntityId e);
 void setCategory(Scene& scene, EntityId e, unsigned category);

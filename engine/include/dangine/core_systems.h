@@ -22,7 +22,8 @@ void lightingSystem(Scene& scene);
 // (PrevPose), so frames between ticks draw it part way (frameAlpha). The engine's game host calls it.
 void poseSnapshotSystem(Scene& scene);
 
-// The Transform as drawn this frame: blended from its PrevPose by frameAlpha() (unchanged without one).
+// The Transform as drawn this frame, in the world: blended from its PrevPose by frameAlpha() (unchanged
+// without one); for a parented entity (scene_node.h), composed with its parents' shown poses.
 Transform shownTransform(const Registry& reg, EntityId e, const Transform& t);
 
 // Mirrors scene.player into its entity (position, yaw) each update.
