@@ -110,9 +110,10 @@ or an area, viewport renders, and searches of the Python API and the user manual
   Blender Lab extension repository `https://lab.blender.org/`, installed in Blender 5.3) runs the
   bridge; the `blender-mcp` server, which Claude Code starts with `uvx`, talks to it. The server is
   pinned to a commit in `.mcp.json`; to update, read the new commit and change the pin.
-- **Start the bridge:** the add-on starts it with Blender (preference Auto Start, on by default). It
-  needs Blender's **online access** on (Edit > Preferences > System > Network), because it opens a
-  socket. Headless: `tools\Blender\blender.cmd -b --online-mode -c blender_mcp` (add a `.blend`
+- **Start the bridge:** the add-on starts it with Blender (preference Auto Start, on by default),
+  about 10 s after launch. It needs Blender's **online access** (Edit > Preferences > System >
+  Network), because it opens a socket; `tools\Blender\blender.cmd` with no arguments opens Blender
+  with `--online-mode`, which turns it on for that session. Headless: `tools\Blender\blender.cmd -b --online-mode -c blender_mcp` (add a `.blend`
   after `-b` to open one). The port is in the add-on's preferences; the server reads
   `BLENDER_MCP_PORT` (and `BLENDER_MCP_HOST`) if they differ.
 - **Safety:** `execute_blender_code` runs any Python in Blender. Save the `.blend` before letting an
