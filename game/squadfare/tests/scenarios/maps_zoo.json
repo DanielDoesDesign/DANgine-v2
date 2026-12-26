@@ -1,0 +1,14 @@
+{
+  "name": "Step 9 map export: 'level zoo' loads Zoo: 100 x 100 tiles, 19 entities (passes once the tiles loader, step 8, is merged)",
+  "steps": [
+    {"exec": "level zoo"},
+    {"step": 5},
+    {"expect": "map_w", "eq": 100, "note": "tiles across (x)"},
+    {"expect": "map_h", "eq": 100, "note": "tiles down (z)"},
+    {"expect": "ld_entities", "ge": 1, "note": "at least the player start"},
+    {"expect": "pl_x", "ge": 78.18},
+    {"expect": "pl_x", "le": 80.18},
+    {"expect": "pl_z", "ge": 49.65},
+    {"expect": "pl_z", "le": 51.65, "note": "the player starts at the map's spawn point"}
+  ]
+}

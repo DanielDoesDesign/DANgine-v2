@@ -1,0 +1,10 @@
+{
+  "name": "mountain_pass",
+  "title": "Mountain Pass",
+  "description": "NewLevel",
+  "modes": ["free", "war"],
+  "tiles": "maps/mountain_pass.tiles",
+  "entities": [
+    {"type": "player_start", "pos": [167.123, 26.023, 199.021], "yaw": 0.0, "name": "SpawnPoint", "groups": ["spawn_any", "spawn_freeroam"]}
+  ]
+}

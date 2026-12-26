@@ -1,0 +1,12 @@
+{
+  "name": "protoworld",
+  "title": "First Concept",
+  "description": "This was the map that started it all! Highly experimental landscape views. A playground of sorts",
+  "modes": ["free"],
+  "tiles": "maps/protoworld.tiles",
+  "entities": [
+    {"type": "player_start", "pos": [78.553, -0.1, 57.955], "yaw": 0.0, "name": "SpawnPoint", "groups": ["spawn_any", "spawn_freeroam"]},
+    {"type": "spawn_point", "pos": [40.318, -0.1, 70.804], "yaw": 0.0, "name": "SpawnPoint2", "groups": ["spawn_any", "spawn_freeroam"]},
+    {"type": "spawn_point", "pos": [39.321, 3.434, 16.163], "yaw": 0.0, "name": "SpawnPoint3", "groups": ["spawn_any", "spawn_freeroam"]}
+  ]
+}

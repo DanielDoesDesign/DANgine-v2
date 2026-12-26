@@ -1,0 +1,8 @@
+{
+  "name": "Step 9 map export: 'level small_test_arena' loads Small Test Arena: metadata and entities only (its tiles are a binary .res in the source) (passes once the tiles loader, step 8, is merged)",
+  "steps": [
+    {"exec": "level small_test_arena"},
+    {"step": 5},
+    {"expect": "ld_entities", "ge": 1, "note": "at least the player start"}
+  ]
+}
