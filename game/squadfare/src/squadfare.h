@@ -4,6 +4,8 @@
 // Today it boots the test room sf_test with the engine's player, seen through the pixel camera
 // (dangine_pixelcam) from a fixed angle; the camera rig, tiles, sprites, flow fields and the match
 // loop arrive in later steps.
+#include "combat.h"
+
 #include <dangine/area_cull.h>
 #include <dangine/game.h>
 #include <dangine/pixelcam/pixel_camera.h>
@@ -23,6 +25,7 @@ private:
     dangine::GameContext* ctx_ = nullptr;
     dangine::pixelcam::PixelCamera pixelCamera_;
     dangine::AreaCull cull_;
+    Combat combat_; // step 14: weapons, loot, particles
     double time_ = 0.0;
     bool levelOk_ = false;
 };

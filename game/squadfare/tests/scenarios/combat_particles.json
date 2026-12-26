@@ -1,0 +1,17 @@
+{
+  "name": "combat: a particle burst rises from 0, the particles live out their lives, and the count falls back to 0",
+  "steps": [
+    {"step": 5},
+    {"expect": "pt_count", "eq": 0},
+    {"exec": "pt_burst explosion 5 0.5 4 0"},
+    {"expect": "pt_count", "eq": 40},
+    {"step": 1},
+    {"expect": "pt_drawn", "eq": 40, "note": "each drawn as a sprite"},
+    {"step": 15},
+    {"expect": "pt_count", "gt": 0, "note": "0.25 s in: still flying (lives 0.3 to 0.7 s)"},
+    {"until": {"watch": "pt_count", "eq": 0}, "max": 60},
+    {"step": 1},
+    {"expect": "pt_drawn", "eq": 0},
+    {"expect": "pt_spawned", "eq": 40}
+  ]
+}

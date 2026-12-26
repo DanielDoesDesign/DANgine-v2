@@ -61,6 +61,7 @@ bool Squadfare::init(GameContext& ctx) {
     scene.prefabs.spawn = [](std::string_view, const glm::vec3&, float) { return kNoEntity; };
     registerAreaStream([] { return true; }); // small levels: every area at once
     sprites8::registerSprites8(scene);
+    combat_.init(scene); // step 14
     levelOk_ = loadLevel(scene, "sf_test");
     return true;
 }
@@ -72,6 +73,7 @@ void Squadfare::update(float dt) {
     playerSyncSystem(ctx_->scene);
     if (const float wheel = input().mouseWheel(); wheel != 0.0f) pixelCamera_.zoomBy(-0.5f * wheel); // away: zoom in
     pixelCamera_.update(dt);
+    combat_.update(ctx_->scene, dt); // step 14: projectiles, explosions, loot, particles
     playerSprite(ctx_->scene, dt, ctx_->player.camera().yaw); // step 10; the camera rig's yaw after step 7 (the view is the pixel camera's fixed yaw until then)
 }
 
@@ -81,11 +83,13 @@ void Squadfare::render(FrameContext& frame, const Camera& camera, bool editing) 
     if (!levelOk_) return;
     if (editing) { // the editor's camera, as the engine sizes the frame
         drawLevel(ctx_->scene, r, camera, time_, cull_, editing);
+        combat_.draw(r, frame.alpha);
         return;
     }
     const glm::vec3 feet = camera.position - glm::vec3(0.0f, ctx_->player.settings().eyeHeight, 0.0f); // blended between ticks
     const Camera view = pixelCamera_.view(feet, kViewYaw, kViewPitch);
     drawLevel(ctx_->scene, r, view, time_, cull_, false);
+    combat_.draw(r, frame.alpha);
     drawHud(r, feet);
 }
 
@@ -101,6 +105,7 @@ void Squadfare::drawHud(Renderer& r, const glm::vec3& feet) {
         r.drawRect(p.x - 1.0f, p.y - 1.0f, 3.0f, 3.0f, marker);
         r.drawText(p.x - textWidth("you") * 0.5f, p.y - 12.0f, "you", marker);
     }
+    combat_.drawNumbers(pixelCamera_, r);
     pixelCamera_.endScreenUI();
 }
 
