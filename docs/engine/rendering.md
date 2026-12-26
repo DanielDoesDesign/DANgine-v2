@@ -11,12 +11,13 @@ the abstract `Renderer` (`renderer.h`); the only implementation is the OpenGL 4.
 |---|---|---|
 | sky, clear | `Renderer::clear`, `drawSky` (`SkySettings`) | gradient, clouds, sun disc |
 | world meshes | `createMesh(MeshData)`, `drawMesh(mesh, texture, model, ...)` | per-vertex colour is baked light; fog and quantised light bands in the shader |
-| see-through meshes | `drawMeshDithered(mesh, texture, model, tint, coverage)` | `drawMesh` with only `coverage` (0..1) of its pixels drawn, in a 4×4 ordered dither on the screen: no blending or sorting (placement ghosts) |
+| see-through meshes | `drawMeshDithered(mesh, texture, model, tint, coverage)` | `drawMesh` with only `coverage` (0..1) of its pixels drawn, in a 4Ã—4 ordered dither on the screen: no blending or sorting (placement ghosts) |
 | sprites | `drawSprite` (billboards, batched in `sprite_batch.cpp`) | torches, items, slimes |
 | 2D UI canvas | `drawRect`, `drawText`, `drawImage` | chunky pixels, `uiSize()` is the canvas, `textWidth` measures |
 | screen layer | the same calls after `setUILayer(UILayer::Screen)` | drawn after the upscale over the picture, on `setScreenCanvas`'s canvas: a HUD that ignores zoom and blit shifts |
 | overlay | `drawOverlayMesh`, `drawOverlayWire` | full-resolution, not low-res: editor gizmos and wireframes |
-| debug draw | `debug::line`, `box`, `arrow`, `cross`, `circle`, `text` (`debug_draw.h`) | immediate mode, any time in a frame; drawn on the full-res overlay after `onRender`, labels as crisp text; the same in every game (`r_debug_draw`, `dbg_mark`) |
+| drawing with code | `draw::line`, `box`, `arrow`, `cross`, `circle`, `rect`, `capsule`, `screenRect`, `screenText` (`draw.h`, [draw.md](draw.md)) | immediate mode, any time in a frame; world lines drawn after `onRender` by the `draw_backend` (gl: the full-res overlay; blend2d: an anti-aliased canvas on the screen layer); the same in every game |
+| debug overlay | `debug::text` (`debug_draw.h`) | floating labels as crisp text, markers (`dbg_mark`), `r_debug_draw` hides it and the frame's lines |
 | screen helpers | `scene_helpers.h`: parent lines, entity crosses, bounding boxes, names, cameras | drawn on the debug layer every frame, in play and editing; cvars `dbg_parents`, `dbg_origins`, `dbg_bounds`, `dbg_names`, `dbg_cameras` (all on while the port is young), the engine menu's Helpers (F12); watch `dbg_helpers` |
 | ImGui | `App::onImGui` | drawn at window resolution after the upscale |
 

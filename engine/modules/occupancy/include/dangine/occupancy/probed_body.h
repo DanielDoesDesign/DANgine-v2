@@ -17,6 +17,7 @@ namespace dangine {
 struct ProbedBody {
     glm::vec3 velocity{0.0f};
     float radius = 0.2f;     // the marker probes sit this far out on +x, -x, +z and -z
+    float height = 0.4f;     // how tall it stands: its bounding box (dbg_bounds) is radius wide, this high
     float gravity = 20.0f;   // pulls it down while airborne (m/s^2); 0: none
     float stepDown = 0.3f;   // walking off a drop up to this deep keeps it on the ground
     bool grounded = false;   // standing on the height function after the last move

@@ -2,8 +2,9 @@
 
 #include <dangine/console.h>
 #include <dangine/cvar.h>
-#include <dangine/debug_draw.h>
+#include <dangine/debug_draw.h> // labels
 #include <dangine/devtools.h>
+#include <dangine/draw.h>
 #include <dangine/editor/editor.h>
 #include <dangine/math.h>
 #include <dangine/renderer.h>
@@ -14,6 +15,7 @@
 #include <imgui.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <format>
 #include <optional>
@@ -64,7 +66,7 @@ void surfaceLine(const tl::TileMap& map, float x, bool alongZ, const glm::vec4& 
     glm::vec3 prev = at(0.0f);
     for (float s = 0.5f; s <= static_cast<float>(length) + 1e-3f; s += 0.5f) {
         const glm::vec3 p = at(std::min(s, length - e));
-        debug::line(prev, p, colour);
+        draw::line(prev, p, {colour});
         prev = p;
     }
 }
@@ -87,8 +89,10 @@ void drawHovered(const tl::TileMap& map, glm::ivec2 t) {
     const glm::vec4 colour(1.0f, 1.0f, 0.3f, 1.0f);
     const auto c = tl::tileTopCorners(map, t.x, t.y);
     const glm::vec3 up(0.0f, 0.03f, 0.0f);
-    for (int i = 0; i < 4; ++i) debug::line(c[static_cast<std::size_t>(i)] + up, c[static_cast<std::size_t>((i + 1) % 4)] + up, colour);
-    debug::cross(tl::tileTopCentre(map, t.x, t.y) + up, 0.15f, colour);
+    std::array<glm::vec3, 4> corners;
+    for (std::size_t i = 0; i < 4; ++i) corners[i] = c[i] + up;
+    draw::polyline(corners, {colour}, true);
+    draw::cross(tl::tileTopCentre(map, t.x, t.y) + up, 0.15f, {colour});
 }
 } // namespace
 

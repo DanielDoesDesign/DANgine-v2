@@ -1,4 +1,4 @@
-// Debug drawing (debug_draw.h): the shapes through draw.h, the labels as ImGui text over the frame.
+// The debug overlay (debug_draw.h): labels as ImGui text over the frame, markers, r_debug_draw.
 #include <dangine/debug_draw.h>
 
 #include <dangine/app.h>
@@ -36,12 +36,6 @@ State& state() {
 
 } // namespace
 
-void line(const glm::vec3& a, const glm::vec3& b, const glm::vec4& color) { draw::line(a, b, {color}); }
-void box(const glm::vec3& mn, const glm::vec3& mx, const glm::vec4& c) { draw::box(mn, mx, {c}); }
-void arrow(const glm::vec3& from, const glm::vec3& to, const glm::vec4& c) { draw::arrow(from, to, {c}); }
-void cross(const glm::vec3& at, float size, const glm::vec4& c) { draw::cross(at, size, {c}); }
-void circle(const glm::vec3& centre, float radius, const glm::vec4& c) { draw::circle(centre, radius, {c}); }
-
 void text(const glm::vec3& at, std::string_view t, const glm::vec4& color) { state().labels.push_back({at, std::string(t), color}); }
 
 const std::vector<Label>& labels() { return state().labels; }
@@ -53,7 +47,7 @@ void clear() {
 void flush(Renderer& r, const glm::mat4& viewProj) {
     State& s = state();
     for (const Mark& m : s.marks) {
-        cross(m.at, 0.3f, {1.0f, 0.3f, 0.9f, 1.0f});
+        draw::cross(m.at, 0.3f, {{1.0f, 0.3f, 0.9f, 1.0f}});
         if (!m.label.empty()) text(m.at + glm::vec3(0, 0.45f, 0), m.label, {1.0f, 0.6f, 1.0f, 1.0f});
     }
     const bool on = !s.enabled || s.enabled->asBool();

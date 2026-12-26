@@ -1,16 +1,15 @@
 #pragma once
-// Debug drawing: lines, boxes, arrows, crosses, circles (through draw.h, which has more shapes and
-// dashed lines) and floating text in the world, drawn at the
-// window's full resolution on top of the frame (however low-res the game renders), the same in every
-// game. Immediate mode: call the functions any time during a frame (systems, onUpdate, onRender);
-// the engine draws what was queued after the app's onRender, with the camera the renderer was last
-// given, and clears the queue. Lines are depth tested among themselves and always over the world.
+// The debug overlay: floating text in the world (labels) over the frame, markers, and the switch for
+// the frame's shapes. The shapes themselves (lines, boxes, arrows, ...) are draw.h's. Immediate mode:
+// call debug::text any time during a frame; the engine draws the labels after the app's onRender,
+// with the camera the renderer was last given, and clears them.
 //
-//   dangine::debug::arrow(pos, pos + velocity, {1, 1, 0, 1});
+//   dangine::draw::arrow(pos, pos + velocity, {.colour = {1, 1, 0, 1}});
 //   dangine::debug::text(pos + glm::vec3(0, 2, 0), std::format("hp {}", hp));
 //
-// r_debug_draw 0 hides it all. Console: dbg_mark x y z [label] pins a marker that stays until
-// dbg_clear (handy over MCP). Watches dbg_lines and dbg_texts count what the last frame drew.
+// r_debug_draw 0 hides it all (draw.h's world lines and the labels). Console: dbg_mark x y z [label]
+// pins a marker that stays until dbg_clear (handy over MCP). Watches dbg_lines and dbg_texts count
+// what the last frame drew.
 #include <glm/vec3.hpp>
 #include <glm/vec4.hpp>
 #include <glm/mat4x4.hpp>
@@ -25,13 +24,6 @@ class Renderer;
 
 namespace debug {
 
-inline constexpr glm::vec4 kYellow{1.0f, 0.9f, 0.2f, 1.0f};
-
-void line(const glm::vec3& a, const glm::vec3& b, const glm::vec4& color = kYellow);
-void box(const glm::vec3& min, const glm::vec3& max, const glm::vec4& color = kYellow);     // axis-aligned
-void arrow(const glm::vec3& from, const glm::vec3& to, const glm::vec4& color = kYellow);  // a head at `to`
-void cross(const glm::vec3& at, float size = 0.25f, const glm::vec4& color = kYellow);     // three axis lines
-void circle(const glm::vec3& centre, float radius, const glm::vec4& color = kYellow);      // flat, on the ground plane
 void text(const glm::vec3& at, std::string_view text, const glm::vec4& color = glm::vec4(1.0f)); // centred on `at`
 
 // One piece of floating text.

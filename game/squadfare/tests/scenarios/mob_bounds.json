@@ -1,0 +1,11 @@
+{
+  "name": "dbg_bounds: a mob (a probed body, occupancy module) draws its box like the player's",
+  "steps": [
+    {"exec": "dbg_bounds 1"},
+    {"step": 3},
+    {"expect": "dbg_hook_bounds", "eq": 0},
+    {"exec": "sf_spawn zombie_scout 9 5"},
+    {"step": 2},
+    {"expect": "dbg_hook_bounds", "eq": 1}
+  ]
+}

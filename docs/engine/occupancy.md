@@ -42,6 +42,10 @@ body and no collider. `probedMove` does Squadfare's steps:
 Squadfare's own body leaves gravity to its movement controller; here the body does it, since there
 is no controller under it yet.
 
+`radius` and `height` are also its bounding box: `registerOccupancy` adds a bounds hook to the
+screen helpers (`addBoundsHook`, `scene_helpers.h`), so `dbg_bounds` draws a probed body's box like
+a character's. The watch `dbg_hook_bounds` counts these boxes.
+
 ## Joined to a scene
 
 The game owns one `Occupancy` (the grid, the ground) and:
@@ -89,7 +93,7 @@ An `EdgeHold` still holds either way.
 | `occ_moving` | watch | of those, the ones with speed across the ground |
 | `occ_unplaced` | watch | occupants with no cell (the grid full, or none) |
 | `occ_ms` | watch | `probedBodySystem`'s time last tick (ms) |
-| `occ_draw` | cvar | 1: outline the held cells (debug draw, four lines a cell) |
+| `occ_draw` | cvar | 1: outline the held cells (`draw::rect`, one per cell) |
 | `occ_at x z` | command | who holds the cell at (x, z), and the nearest free cell |
 
 ## The benchmark (Squadfare)

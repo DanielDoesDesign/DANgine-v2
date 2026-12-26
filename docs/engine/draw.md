@@ -58,11 +58,9 @@ Draw order is the order of your calls. The library does not sort anything.
 
 ## Debug overlay
 
-`debug_draw.h` is the debug overlay. Its shape calls (`debug::line`, `box`, `arrow`, `cross`,
-`circle`) forward to `draw::`.
-
-The rest of the debug overlay is its own:
-- floating labels, which it draws as ImGui text;
+`debug_draw.h` is the debug overlay. It has no shapes of its own: debug views use `draw::` for
+those. It owns:
+- floating labels (`debug::text`), which it draws as ImGui text;
 - markers (`dbg_mark`);
 - the `r_debug_draw` cvar: at 0 it drops the frame's lines;
 - the `dbg_lines` and `dbg_texts` watches.

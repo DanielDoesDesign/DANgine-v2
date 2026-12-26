@@ -66,6 +66,7 @@ void applyMoveRules(const MoveRules& r, ProbedBody& b) {
     b.runMultiplier = r.runMultiplier;
     b.gravity = r.gravity * r.mass;
     b.radius = std::max(r.radius, 0.1f);
+    b.height = r.height;
 }
 
 } // namespace squadfare

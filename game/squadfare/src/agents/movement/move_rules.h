@@ -41,7 +41,7 @@ bool loadMoveRules(std::string_view id, MoveRules& out, std::string& error, cons
 
 // The engine character body's settings for these rules: direct velocity, speeds, gravity, mass, the capsule.
 void applyMoveRules(const MoveRules& rules, dangine::PlayerMoveSettings& s);
-// A probed body's (a mob's): walk speed, run multiplier, gravity, radius.
+// A probed body's (a mob's): walk speed, run multiplier, gravity, radius, height.
 void applyMoveRules(const MoveRules& rules, dangine::ProbedBody& body);
 
 } // namespace squadfare

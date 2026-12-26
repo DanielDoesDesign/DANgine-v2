@@ -5,8 +5,9 @@
 #include <dangine/components.h>
 #include <dangine/console.h>
 #include <dangine/cvar.h>
-#include <dangine/debug_draw.h>
+#include <dangine/draw.h>
 #include <dangine/devtools.h>
+#include <dangine/scene_helpers.h>
 #include <dangine/sleep.h>
 
 #include <chrono>
@@ -96,6 +97,17 @@ void registerOccupancy(Scene& scene, Occupancy& occ) {
     scene.sleepRules.sleeper = [prev = std::move(scene.sleepRules.sleeper)](const Registry& reg, EntityId e) {
         return reg.has<ProbedBody>(e) || (prev && prev(reg, e));
     };
+    static bool boundsAdded = false; // the helpers' list is the process's: once, however many scenes
+    if (!boundsAdded) {
+        boundsAdded = true;
+        addBoundsHook([](const Registry& reg, EntityId e, const Transform& shown, glm::vec3& mn, glm::vec3& mx) {
+            const ProbedBody* b = reg.get<ProbedBody>(e);
+            if (!b) return false;
+            mn = shown.position - glm::vec3(b->radius, 0.0f, b->radius);
+            mx = shown.position + glm::vec3(b->radius, b->height, b->radius);
+            return true;
+        });
+    }
 
     gDraw = cvars().add("occ_draw", "0", "1: outline the occupancy grid's held cells (dangine_occupancy)");
     console().addCommand("occ_at", "occ_at x z: who holds the occupancy cell at (x, z), and the nearest free cell",
@@ -225,8 +237,7 @@ void drawOccupancy(const Occupancy& occ) {
     occ.grid.eachHeld([&](glm::ivec2 c, EntityId) {
         glm::vec3 m = occ.grid.centre(c);
         m.y = occ.ground.heightAt(m.x, m.z) + 0.03f;
-        const glm::vec3 a = m + glm::vec3(-h, 0, -h), b = m + glm::vec3(h, 0, -h), cc = m + glm::vec3(h, 0, h), d = m + glm::vec3(-h, 0, h);
-        debug::line(a, b, colour), debug::line(b, cc, colour), debug::line(cc, d, colour), debug::line(d, a, colour);
+        draw::rect(m, {h, h}, {colour});
     });
 }
 

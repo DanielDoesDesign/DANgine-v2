@@ -2,7 +2,8 @@
 
 #include <dangine/console.h>
 #include <dangine/cvar.h>
-#include <dangine/debug_draw.h>
+#include <dangine/debug_draw.h> // labels
+#include <dangine/draw.h>
 #include <dangine/devtools.h>
 
 #include <glm/common.hpp>
@@ -243,21 +244,21 @@ void FlowFields::drawDebug(const glm::vec3& around) const {
             const int i = m.index(x, z);
             const glm::vec3 p = m.centre(i) + glm::vec3(0.0f, 0.05f, 0.0f);
             if (!m.passable(i)) {
-                debug::cross(p, 0.15f * m.tileSize, closed);
+                draw::cross(p, 0.15f * m.tileSize, {closed});
                 continue;
             }
             if (!f || f->width != m.width || f->height != m.height) continue;
             const float e = f->effort[static_cast<size_t>(i)];
             if (e == 0.0f) {
-                debug::circle(p, 0.3f * m.tileSize, target);
+                draw::circle(p, 0.3f * m.tileSize, {target});
             } else if (e == kUnreached) {
-                debug::cross(p, 0.08f * m.tileSize, unreached);
+                draw::cross(p, 0.08f * m.tileSize, {unreached});
             } else {
                 const float t = f->highestEffort > 0.0f ? glm::clamp(e / f->highestEffort, 0.0f, 1.0f) : 0.0f;
                 const glm::vec4 col(t, 1.0f - t, 0.2f, 1.0f); // green near the target, red far
                 const glm::vec2 d = f->dir[static_cast<size_t>(i)];
                 const glm::vec3 half = glm::vec3(d.x, 0.0f, d.y) * (0.35f * m.tileSize);
-                debug::arrow(p - half, p + half, col);
+                draw::arrow(p - half, p + half, {col});
                 ++debugArrows_;
             }
             if (text && e < kUnreached) debug::text(p + glm::vec3(0.0f, 0.25f, 0.0f), std::format("{:.1f}", e), glm::vec4(1.0f));

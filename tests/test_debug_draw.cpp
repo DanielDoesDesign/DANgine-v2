@@ -7,35 +7,30 @@
 
 using namespace dangine;
 
-TEST_CASE("debug draw: shapes become draw lines, text becomes labels") {
-    debug::clear();
-    debug::box({0, 0, 0}, {1, 2, 3});
+TEST_CASE("draw: shapes become lines") {
+    draw::clear();
+    draw::box({0, 0, 0}, {1, 2, 3});
     CHECK(draw::lines().size() == 12);
-    debug::clear();
+    draw::clear();
 
-    debug::arrow({0, 0, 0}, {0, 0, -2}, {1, 0, 0, 1});
+    draw::arrow({0, 0, 0}, {0, 0, -2}, {.colour = {1, 0, 0, 1}});
     REQUIRE(draw::lines().size() == 5); // the shaft and a four-line head
     for (std::size_t i = 1; i < 5; ++i) {
         const draw::Line& s = draw::lines()[i];
-        CHECK(s.a == glm::vec3(0, 0, -2));                     // every head line starts at the tip
-        CHECK(glm::length(s.b - s.a) < 0.3f);                  // short
+        CHECK(s.a == glm::vec3(0, 0, -2));    // every head line starts at the tip
+        CHECK(glm::length(s.b - s.a) < 0.3f); // short
         CHECK(s.colour == glm::vec4(1, 0, 0, 1));
     }
-    debug::arrow({1, 1, 1}, {1, 1, 1}); // zero length: the shaft only, no head
+    draw::arrow({1, 1, 1}, {1, 1, 1}); // zero length: the shaft only, no head
     CHECK(draw::lines().size() == 6);
-    debug::clear();
+    draw::clear();
 
-    debug::cross({0, 0, 0});
-    debug::circle({0, 0, 0}, 2.0f);
+    draw::cross({0, 0, 0});
+    draw::circle({0, 0, 0}, 2.0f);
     CHECK(draw::lines().size() == 3 + 24);
     for (std::size_t i = 3; i < draw::lines().size(); ++i) CHECK(glm::length(draw::lines()[i].a) == doctest::Approx(2.0f));
-
-    debug::text({0, 1, 0}, "hello");
-    REQUIRE(debug::labels().size() == 1);
-    CHECK(debug::labels()[0].text == "hello");
-    debug::clear();
+    draw::clear();
     CHECK(draw::lines().empty());
-    CHECK(debug::labels().empty());
 }
 
 TEST_CASE("draw: dashed lines split into dashes, rects close") {
@@ -49,4 +44,15 @@ TEST_CASE("draw: dashed lines split into dashes, rects close") {
     REQUIRE(draw::lines().size() == 4);
     CHECK(draw::lines().back().b == draw::lines().front().a);
     draw::clear();
+}
+
+TEST_CASE("debug overlay: text becomes labels, clear drops lines and labels") {
+    debug::clear();
+    draw::line({0, 0, 0}, {1, 0, 0});
+    debug::text({0, 1, 0}, "hello");
+    REQUIRE(debug::labels().size() == 1);
+    CHECK(debug::labels()[0].text == "hello");
+    debug::clear();
+    CHECK(draw::lines().empty());
+    CHECK(debug::labels().empty());
 }
