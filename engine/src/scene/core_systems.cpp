@@ -28,7 +28,9 @@ glm::mat4 modelMatrix(const Transform& t) {
 void lightingSystem(Scene& scene) {
     auto& reg = scene.registry;
     const glm::vec3 sunDirection = scene.world.lighting.sunDirection, sunColor = scene.world.lighting.sunColor; // set by the level
+    auto lineOfSight = std::move(scene.world.lighting.lineOfSight);                                             // likewise
     scene.world.lighting = {};
+    scene.world.lighting.lineOfSight = std::move(lineOfSight);
     scene.world.lighting.ambient = scene.world.map.ambient;
     scene.world.lighting.sunDirection = sunDirection;
     scene.world.lighting.sunColor = sunColor;

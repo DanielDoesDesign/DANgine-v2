@@ -1,0 +1,31 @@
+{
+  "name": "scene level (a Blender export, cave_test = tests/data/cave_fixture.glb): stand on the cave floor, see hall through the portal only when facing it, walk the tunnel into hall, stop at its far wall",
+  "steps": [
+    {"exec": "level cave_test"},
+    {"step": 5},
+    {"expect": "ld_scene", "eq": 1},
+    {"expect": "ar_total", "eq": 2},
+    {"expect": "ld_colliders", "eq": 2, "note": "one triangle mesh per area"},
+    {"note": "start room: x -3..3, floor y 0; the player starts at its middle facing the tunnel (+x)"},
+    {"expect": "pl_ground", "eq": 1},
+    {"expect": "pl_y", "near": 0.0, "tol": 0.02},
+    {"expect": "ar_area", "eq": 1},
+    {"expect": "ar_visible", "eq": 2, "note": "hall is seen down the tunnel, through the portal"},
+    {"tool": "player_look", "args": {"yaw": 90}},
+    {"step": 3},
+    {"expect": "ar_visible", "eq": 1, "note": "facing the back wall: hall is culled"},
+    {"expect": "ar_statics_hidden", "ge": 1},
+    {"tool": "player_look", "args": {"yaw": -90}},
+    {"step": 3},
+    {"note": "through the tunnel (portal at x 5) into hall (x 7..13), and on into its far wall"},
+    {"hold": ["W"], "frames": 360},
+    {"until": {"watch": "ar_area", "eq": 0}, "max": 300},
+    {"step": 360},
+    {"expect": "ar_area", "eq": 0},
+    {"expect": "pl_ground", "eq": 1},
+    {"expect": "pl_y", "near": 0.0, "tol": 0.02},
+    {"expect": "pl_x", "ge": 12.3, "note": "stopped by hall's far wall (x 13, rough by up to 0.18)"},
+    {"expect": "pl_x", "le": 12.9},
+    {"expect": "pl_speed", "lt": 0.01}
+  ]
+}

@@ -259,7 +259,7 @@ glm::vec3 sampleGridLight(const GridMap& map, const GridLighting& lighting, cons
             if (facing <= 0.0f) continue;
             falloff *= 0.35f + 0.65f * facing; // soft: grazing surfaces still catch some light
         }
-        if (!gridLineOfSight(map, l.position, probe)) continue;
+        if (lighting.lineOfSight ? !lighting.lineOfSight(l.position, probe) : !gridLineOfSight(map, l.position, probe)) continue;
         total += l.color * falloff;
     }
     return glm::min(total, glm::vec3(kMaxLight));

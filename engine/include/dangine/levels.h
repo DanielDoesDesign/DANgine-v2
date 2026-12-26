@@ -1,6 +1,7 @@
 #pragma once
 // Levels: data files in assets/maps/<name>.json. A file with "grid" is a dungeon (tile map);
-// one with "terrain" is an outdoor area (heightfield, sky, scattered props). Loading clears the
+// one with "terrain" is an outdoor area (heightfield, sky, scattered props); one with "scene" is a
+// scene level, its geometry a Blender export ("scene": "levels/<name>.glb", scene_level.h). Loading clears the
 // registry and rebuilds everything for the level. The game takes part through Scene::levelHooks
 // (what carries across, generators, its entity params, the player); an outdoor level needs
 // Scene::chunks.
@@ -36,12 +37,19 @@ Entity spawnMapEntity(Scene& scene, std::size_t index, const nlohmann::json& ent
 // The same as reloading the level with the stroke appended to "sculpt", in a few milliseconds.
 void sculptTerrain(Scene& scene, glm::vec2 centre, float radius, float height);
 
+// Once a frame: when the loaded scene level's .glb has changed on disk (a Blender export), reloads the
+// level, keeping the player where it stands and looks; the entities are rebuilt where the level places
+// them. Checks twice a second; a file that does not read yet (half written) is skipped until it changes
+// again. True when it reloaded.
+bool reloadChangedScene(Scene& scene);
+
 // Phase names loadLevel marks (watches ld_ms_<phase>); a phase a level does not reach stays 0.
 inline constexpr const char* kLoadPhases[] = {"read", "parse", "clear", "generate", "geometry", "terrain", "entities", "scatter",
                                               "walkgrid", "lighting", "meshes", "upload", "edges", "blocks", "player"};
 
 // The scene's watches: the last level load (ld_ms_total, ld_ms_<phase>, ld_ms_assets, ld_asset_loads,
-// ld_entities, ld_colliders, ld_statics), the level (ld_outdoors, ld_texture_squares), the loaded grid
+// ld_entities, ld_colliders, ld_statics), the level (ld_outdoors, ld_texture_squares, ld_scene,
+// ld_scene_reloads), the loaded grid
 // (map_w, map_h, map_origin_c, map_origin_r), sleep (sl_awake, sl_asleep), areas (ar_entities_tracked,
 // ar_player_area), drawing (r_statics_drawn, r_statics_culled) and the mouse (in_captured).
 void registerSceneWatches(const Scene& scene);

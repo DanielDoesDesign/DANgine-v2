@@ -9,8 +9,12 @@ the tool for entities and props.
 The steps are numbered in M15's one list in ENGINE_SPLIT.md, done strictly in order. Done so far:
 `blender.cmd` (step 0), the DANgine Blender extension (0b), Blender 5.3.1 ARM64 (0c), the engine's
 glTF loader (16, `gltf_model.h`, @ref rendering) and Blender Lab's MCP server (15, `blender` in
-`.mcp.json`; how to use it: DEVTOOLS.md "Blender MCP"). Still to come: cave collision (17), scene levels (18), the editor for them (19), cave navigation (20) and the first real
-cave (21).
+`.mcp.json`; how to use it: DEVTOOLS.md "Blender MCP"), cave collision (17) and scene levels (18: a level
+file with `"scene"`, see `docs/engine/levels.md` "Scene levels"; the demo `grotto` cave). Still to come: the
+editor for them (19), cave navigation (20) and the first real cave (21).
+
+Note from the demo: a procedural material (noise into a colour ramp) exports no image, so the cave is drawn
+in its base colour only. Bake the material to an image texture for the look in game.
 
 ## Who owns what
 

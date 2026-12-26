@@ -12,7 +12,10 @@
 #include <dangine/core_systems.h>
 #include <dangine/sleep.h>
 #include <dangine/devtools.h>
+#include <dangine/files.h>
+#include <dangine/gltf_model.h>
 #include <dangine/rigs.h>
+#include <dangine/scene_level.h>
 #include <dangine/terrain_shape.h>
 
 #include <nlohmann/json.hpp>
@@ -21,6 +24,7 @@
 #include <set>
 #include <chrono>
 #include <cmath>
+#include <filesystem>
 
 namespace dangine {
 
@@ -75,6 +79,10 @@ void clearLevel(Scene& scene) {
     scene.world.lighting = {};
     scene.world.biomes = {};
     scene.world.areas = {};
+    for (TextureHandle t : scene.world.sceneTextures) r.destroyTexture(t);
+    scene.world.sceneTextures.clear();
+    scene.world.scene.clear();
+    scene.world.sceneStamp = 0;
 }
 
 // A placed entity's "scale": its model, collision box and light height grow about its base.
@@ -169,6 +177,132 @@ bool loadDungeon(Scene& scene, const std::string& text) {
     scene.world.view.clearColor = scene.world.map.fog.color;
     scene.world.view.viewDistance = 80.0f;
     scene.world.title = scene.world.map.name;
+    return true;
+}
+
+// ---- Scene levels: geometry from a Blender export (scene_level.h) ---------------------------------
+
+// The last write time of a file next to the executable (0 if it cannot be read): hot reload.
+std::int64_t fileStamp(const std::string& relativePath) {
+    std::error_code ec;
+    const auto t = std::filesystem::last_write_time(std::filesystem::path(executableDir()) / relativePath, ec);
+    return ec ? 0 : static_cast<std::int64_t>(t.time_since_epoch().count());
+}
+
+// The floor under `p`: the first collision straight down from 0.5 m above it; p.y if there is none.
+float sceneFloor(const CollisionWorld& collision, const glm::vec3& p) {
+    RayHit hit;
+    return collision.raycast(p + glm::vec3(0.0f, 0.5f, 0.0f), glm::vec3(0.0f, -1.0f, 0.0f), 256.0f, hit) ? hit.point.y : p.y;
+}
+
+// A level file with "scene": "levels/<name>.glb". Blender owns the geometry (areas, portals, collision,
+// see scene_level.h); the file owns what is placed: "entities" ("pos" [x, z] lands on the highest floor
+// there, [x, y, z] on the floor under that point, for passages above each other), "ambient", "fog".
+bool loadScene(Scene& scene, const json& j) {
+    const std::string path = "assets/" + j.value("scene", std::string());
+    GltfModel model;
+    std::string error;
+    if (!loadGltfModel(path, model, error)) {
+        log::error("level: scene '{}': {}", path, error);
+        return false;
+    }
+    scene.world.scene = path;
+    scene.world.sceneStamp = fileStamp(path);
+    const SceneLayout layout = readSceneLayout(model);
+    for (const std::string& w : layout.warnings) log::warn("level: scene '{}': {}", path, w);
+    if (layout.areas.empty()) {
+        log::error("level: scene '{}': no areas (AREA_ collections)", path);
+        return false;
+    }
+    CollisionWorld& collision = scene.world.collision;
+    addSceneCollision(collision, model, layout);
+    collision.optimize(); // placed entities find their floors with rays
+    AreaGraph graph = sceneAreaGraph(layout);
+    graph.locate = [&world = scene.world](const glm::vec3& p) { return sceneAreaAt(world.collision, world.areas, p); };
+    scene.loadStats.mark("geometry");
+
+    // The map holds no tiles here: the level's name, light, fog and placed entities.
+    GridMap& map = scene.world.map;
+    map = {};
+    map.name = j.value("name", scene.world.name);
+    map.ambient = vec3Of(j.value("ambient", json()), glm::vec3(0.35f));
+    const json fog = j.value("fog", json::object());
+    map.fog.color = vec3Of(fog.value("color", json()), glm::vec3(0.02f, 0.02f, 0.03f));
+    map.fog.start = fog.value("start", 8.0f);
+    map.fog.end = fog.value("end", 40.0f);
+    const float top = model.boundsMax.y + 1.0f;
+    for (const json& e : j.value("entities", json::array())) {
+        MapEntity ent;
+        ent.type = e.at("type").get<std::string>();
+        const json& pos = e.at("pos");
+        const bool high = pos.size() == 3;
+        ent.position = {pos.at(0).get<float>(), high ? pos.at(1).get<float>() : top, pos.at(high ? 2 : 1).get<float>()};
+        ent.position.y = sceneFloor(collision, ent.position);
+        ent.yawDeg = e.value("yaw", 0.0f);
+        ent.scale = e.value("scale", 1.0f);
+        map.entities.push_back(std::move(ent));
+    }
+    scene.loadStats.mark("parse");
+    spawnMapEntities(scene, j);
+    const AreaBounds& first = layout.areas.front().bounds; // no player_start: the first area's middle
+    const glm::vec3 middle = (first.min + first.max) * 0.5f;
+    applyPlayerStart(scene, {middle.x, sceneFloor(collision, middle), middle.z});
+    map.spawn = scene.world.spawns["start"].position;
+    if (scene.levelHooks.afterSpawn) scene.levelHooks.afterSpawn(scene);
+    scene.loadStats.mark("entities");
+
+    // Light: ambient and the placed lights, blocked by the collision (the cave's rock, blocks, props).
+    scene.world.lighting.lineOfSight = [&collision](const glm::vec3& from, const glm::vec3& to) {
+        const glm::vec3 d = to - from;
+        const float len = glm::length(d);
+        RayHit hit;
+        return len < 0.05f || !collision.raycast(from, d / len, len - 0.02f, hit);
+    };
+    lightingSystem(scene);
+    scene.loadStats.mark("lighting");
+
+    // The drawn meshes per area, lit into their vertex colours (times the material's and the file's
+    // colours), with the export's images as nearest-filtered textures.
+    Renderer& r = *scene.renderer;
+    std::vector<TextureHandle> images;
+    for (const GltfImage& img : model.images) {
+        images.push_back(img.pixels.valid() ? r.createTexture(img.pixels.width, img.pixels.height, img.pixels.rgba.data()) : 0);
+        if (images.back()) scene.world.sceneTextures.push_back(images.back());
+    }
+    const std::uint8_t whitePixel[4] = {255, 255, 255, 255};
+    const TextureHandle white = r.createTexture(1, 1, whitePixel);
+    scene.world.sceneTextures.push_back(white);
+    scene.loadStats.mark("upload");
+    auto parts = std::make_shared<std::vector<std::vector<AreaPart>>>(layout.areas.size());
+    for (std::size_t k = 0; k < layout.areas.size(); ++k) {
+        for (const int n : layout.areas[k].render) {
+            for (const GltfPart& gp : model.nodes[static_cast<std::size_t>(n)].parts) {
+                AreaPart part;
+                part.surface = AreaPart::Surface::Walls;
+                part.mesh = gp.mesh;
+                const GltfMaterial* mat = gp.material >= 0 ? &model.materials[static_cast<std::size_t>(gp.material)] : nullptr;
+                const glm::vec4 tint = mat ? mat->baseColor : glm::vec4(1.0f);
+                for (Vertex& v : part.mesh.vertices) {
+                    const glm::vec3 nrm = glm::dot(v.normal, v.normal) > 0.0f ? glm::normalize(v.normal) : glm::vec3(0.0f);
+                    v.color = glm::vec4(sampleGridLight(map, scene.world.lighting, v.position, nrm), 1.0f) * v.color * tint;
+                }
+                const int image = mat ? mat->image : -1;
+                part.uploaded = image >= 0 && image < static_cast<int>(images.size()) && images[static_cast<std::size_t>(image)]
+                                    ? images[static_cast<std::size_t>(image)]
+                                    : white;
+                (*parts)[k].push_back(std::move(part));
+            }
+        }
+    }
+    scene.loadStats.mark("meshes");
+    scene.world.view.statics.clear();
+    beginAreaStream(scene, std::move(graph), [parts](int a) {
+        return a >= 0 && a < static_cast<int>(parts->size()) ? (*parts)[static_cast<std::size_t>(a)] : std::vector<AreaPart>{};
+    });
+    scene.world.view.fog = map.fog;
+    scene.world.view.clearColor = map.fog.color;
+    scene.world.view.viewDistance = 80.0f;
+    scene.world.title = map.name;
     return true;
 }
 
@@ -396,7 +530,7 @@ bool loadLevel(Scene& scene, const std::string& name, const std::string& spawn) 
         const bool built = scene.levelHooks.build && scene.levelHooks.build(scene, j);
         scene.world.source = built ? j.dump() : file;
         scene.loadStats.mark("generate");
-        ok = j.contains("terrain") ? loadOutdoors(scene, j) : loadDungeon(scene, built ? j.dump() : file);
+        ok = j.contains("terrain") ? loadOutdoors(scene, j) : j.contains("scene") ? loadScene(scene, j) : loadDungeon(scene, built ? j.dump() : file);
         if (ok) {
             // Volumetric haze over the distance fog ("fog": density, heightBase, heightFalloff,
             // scatter); every level gets a light one unless it says otherwise.
@@ -525,7 +659,48 @@ void sculptTerrain(Scene& scene, glm::vec2 centre, float radius, float height) {
     }
 }
 
+namespace {
+int sceneReloads = 0; // ld_scene_reloads
+} // namespace
+
+bool reloadChangedScene(Scene& scene) {
+    if (scene.world.scene.empty()) return false;
+    static std::chrono::steady_clock::time_point lastCheck;
+    static std::int64_t failedStamp = 0;
+    const auto now = std::chrono::steady_clock::now();
+    if (now - lastCheck < std::chrono::milliseconds(500)) return false;
+    lastCheck = now;
+    const std::int64_t stamp = fileStamp(scene.world.scene);
+    if (stamp == 0 || stamp == scene.world.sceneStamp || stamp == failedStamp) return false;
+    GltfModel probe; // a half-written export must not clear the level: only a file that reads is loaded
+    std::string error;
+    if (!loadGltfModel(scene.world.scene, probe, error)) {
+        log::warn("level: '{}' changed but does not load yet ({})", scene.world.scene, error);
+        failedStamp = stamp;
+        return false;
+    }
+    log::info("level: '{}' changed: reloading", scene.world.scene);
+    Player* p = scene.player;
+    const glm::vec3 feet = p ? p->body().position : glm::vec3(0.0f);
+    const float yaw = p ? glm::degrees(p->camera().yaw) : 0.0f, pitch = p ? glm::degrees(p->camera().pitch) : 0.0f;
+    const bool noclip = p && p->noclip();
+    scene.levelOverride = scene.world.source; // the level as built now: its entities come back where they stand in it
+    if (!loadLevel(scene, scene.world.name, "start")) {
+        failedStamp = stamp;
+        return false;
+    }
+    if (p) {
+        p->teleport(feet);
+        p->lookAngles(yaw, pitch);
+        p->setNoclip(noclip);
+    }
+    ++sceneReloads;
+    return true;
+}
+
 void registerSceneWatches(const Scene& scene) {
+    watch("ld_scene_reloads", [] { return static_cast<double>(sceneReloads); }, "scene levels reloaded because their .glb changed");
+    watch("ld_scene", [&scene] { return scene.world.scene.empty() ? 0.0 : 1.0; }, "1 when the level is a scene level (a Blender export)");
     const Scene* s = &scene;
     watch("ld_ms_total", [s] { return s->loadStats.totalMs; }, "last level load: milliseconds in all");
     for (const char* phase : kLoadPhases) {

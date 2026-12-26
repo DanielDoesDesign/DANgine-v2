@@ -140,6 +140,11 @@ struct World {
     BiomeMap biomes;                          // outdoors: regions (empty in dungeons)
     std::map<std::string, SpawnPoint> spawns; // named arrival points ("start", "crypt_door", ...)
     SurfaceTextures surfaces;                 // grid levels
+    // Scene levels (a Blender export, levels.h): the .glb (relative to the executable), its last write
+    // time when loaded (hot reload), and the textures uploaded from its images (destroyed with the level).
+    std::string scene;
+    std::int64_t sceneStamp = 0;
+    std::vector<TextureHandle> sceneTextures;
 };
 
 // What the sleep system (sleep.h) asks the game. Bodies and Animators always count as sleepers.

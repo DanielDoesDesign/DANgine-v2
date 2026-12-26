@@ -245,6 +245,9 @@ struct GridLighting {
     // Optional directional light (outdoors): no shadows, just facing. Zero colour = none.
     glm::vec3 sunDirection{0.0f, 1.0f, 0.0f}; // toward the sun
     glm::vec3 sunColor{0.0f};
+    // What blocks light (sampleGridLight): true when nothing solid lies between the two points. Empty:
+    // the grid (gridLineOfSight). Scene levels set a collision raycast (levels.cpp).
+    std::function<bool(const glm::vec3& from, const glm::vec3& to)> lineOfSight;
 };
 
 // The three surface meshes of a grid map (one texture each).

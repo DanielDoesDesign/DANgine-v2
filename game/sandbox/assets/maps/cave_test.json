@@ -1,0 +1,11 @@
+{
+  "name": "Cave Test",
+  "scene": "levels/cave_test.glb",
+  "ambient": [0.3, 0.3, 0.35],
+  "fog": { "color": [0.02, 0.02, 0.03], "start": 6.0, "end": 30.0 },
+  "entities": [
+    { "type": "player_start", "pos": [0.0, 0.0], "yaw": 90 },
+    { "type": "torch", "pos": [-2.0, 2.0] },
+    { "type": "torch", "pos": [10.0, -2.0] }
+  ]
+}

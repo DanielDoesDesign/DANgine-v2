@@ -13,7 +13,7 @@ level is rebuilt from it.
 | grid level (dungeon) | `"grid"`: rows of `#` wall, `.` floor, `S` start | `GridMap` (`grid_map.h`), meshes in `grid_mesh.cpp` | tile size, wall height, textures per square; `"tiles"` for heights, slopes and chamfers; `"storeys"` for floors above |
 | outdoor | `"terrain"`, `"biomes"` | `Heightfield` (`heightfield.h`) built in chunks (`terrain_shape.h`), `BiomeMap` (`biomes.h`) | noise terrain shaped per region, flattened plots, paths, `"sculpt"` hills, scattered props |
 | generated | `"generate"` + `"populate"` | `generateDungeon` (`dungeon_gen.h`) | seeded rooms and corridors. A tool to rough out a layout, then save it as a hand-made map; levels are made by hand in the editor |
-| cave (planned, M15) | `"scene": "levels/<name>.glb"` | glTF from Blender | see `docs/design/BLENDER.md` |
+| scene level (cave) | `"scene": "levels/<name>.glb"` | a Blender export: `gltf_model.h`, `scene_level.h` | see "Scene levels" below and `docs/design/BLENDER.md` |
 
 Any level can also carry `"blocks"` (blockout boxes and ramps, `blocks.h`) and `"entities"`
 (`{"type": prefab, "pos": [...], "yaw", ...params}`, spawned through the prefab registry). Each
@@ -35,6 +35,40 @@ carries between levels.
 
 Load phases are timed: watches `ld_ms_total`, `ld_ms_<phase>`, `ld_entities`, `ld_colliders`,
 `ld_statics` (`registerSceneWatches`).
+
+## Scene levels
+
+A level file with `"scene"` takes its geometry from a Blender export (`loadScene` in `levels.cpp`, M15
+step 18). Blender owns the rock, the areas, the portals and the collision; the file owns what is placed:
+
+```json
+{"name": "The Grotto", "scene": "levels/grotto.glb", "ambient": [0.5, 0.48, 0.55],
+ "fog": {"color": [0.015, 0.015, 0.025], "start": 10, "end": 45},
+ "entities": [{"type": "player_start", "pos": [-10, 0], "yaw": 90}, {"type": "torch", "pos": [1.5, 0]}]}
+```
+
+- **Contract:** `readSceneLayout` (`scene_level.h`) reads the export's areas (`dg_area` nodes), portals
+  (`dg_portal` meshes, not drawn) and collision (`dg_collision` `_col` meshes, not drawn; an area without
+  them collides with its drawn meshes less `dg_nocollide`). Warnings (a portal to an unknown area, a mesh
+  in no area) are logged.
+- **Collision:** one triangle mesh per area (`addSceneCollision`, `CollisionWorld::addTriangleMesh`), the
+  area id carried in `RayHit::area`.
+- **Areas:** `sceneAreaGraph` makes one area per export area with no tiles, and the portals between them.
+  Its `AreaGraph::locate` is `sceneAreaAt`: a ray straight down onto the collision names the area (a point
+  over an area's top, say a camera flying above the cave, is in none). Portal culling (`area_cull.h`) and
+  area streaming (`beginAreaStream(scene, graph, builder)`) work on it unchanged.
+- **Entities:** `"pos": [x, z]` lands on the highest floor there; `[x, y, z]` on the floor under that point,
+  for passages above each other. Without a `player_start` the player starts in the first area's middle.
+- **Light:** `"ambient"` plus the placed lights, baked into the vertex colours (times the material's base
+  colour and the file's vertex colours). Light is blocked by the collision: `GridLighting::lineOfSight` is a
+  raycast here instead of the grid's line of sight. The export's images become nearest-filtered textures
+  (`World::sceneTextures`); a part without one is drawn white.
+- **Hot reload:** `reloadChangedScene` (called once a frame by the game) reloads the level when its `.glb`
+  changes on disk, keeping the player where it stands and looks; a file that does not read yet (half
+  written) is skipped. Watches `ld_scene` and `ld_scene_reloads`.
+
+Levels: `grotto` (the demo cave, `assets_src/levels/grotto.blend`) and `cave_test` (a copy of the test
+fixture, `tests/data/cave_fixture.glb`). Tests: `test_scene_level.cpp`, scenario `cave_walk`.
 
 ## Travel
 

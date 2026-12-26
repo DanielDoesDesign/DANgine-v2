@@ -39,9 +39,17 @@ void setAreaHooks(AreaHook loaded, AreaHook unloaded);
 // Whether area `area`'s statics are in the level now (not unloaded, not still being built).
 bool areaStreamLoaded(int area);
 
+struct AreaPart;
+// The meshes of one area (-1: what belongs to no area, always loaded). Runs on a worker while streaming,
+// so it must read only what it owns (a copy of the level taken at load).
+using AreaBuilder = std::function<std::vector<AreaPart>(int area)>;
+
 // The level load (levels.cpp): fills scene.world.areas from scene.world.map and builds the areas' statics,
 // instantly or streamed (see above). scene.world.surfaces and scene.world.lighting must be ready.
 void beginAreaStream(Scene& scene);
+// The same for any area graph (scene levels: areas from a Blender export): `graph` becomes
+// scene.world.areas, and `build` makes each area's meshes.
+void beginAreaStream(Scene& scene, AreaGraph graph, AreaBuilder build);
 // Before a level is cleared: drops queued area jobs and forgets the areas (the statics themselves
 // are destroyed with the rest of the level's).
 void endAreaStream(Scene& scene);
@@ -62,6 +70,7 @@ struct AreaPart {
     enum class Surface { Floor, Ceiling, Walls } surface = Surface::Floor;
     std::string texture; // asset path
     MeshData mesh;
+    TextureHandle uploaded = 0; // drawn with this texture instead (scene levels: the export's images, owned by the World)
 };
 // The meshes of area `area` (the open tiles areaAtCell puts in it, a shaft cut per storey), or
 // with -1 of the open tiles in no area. Empty meshes are left out. Over all areas and -1 together

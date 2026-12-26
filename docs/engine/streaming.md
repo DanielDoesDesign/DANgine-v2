@@ -37,7 +37,9 @@ in the debug overlay show it working.
 - **Streaming** (`area_stream.h`): meshes are built per area and load within N portal hops of the
   player's area, plus the areas in sight. Cvars `ar_stream`, `ar_hops`. Watches `ar_total`,
   `ar_loaded`, `ar_pending`, `ar_area`. The editor, tests and the engine_only app use the instant
-  path, which builds every area at load.
+  path, which builds every area at load. What an area's meshes are comes from an `AreaBuilder`: grid
+  levels build them from a copy of the map; scene levels (Blender exports, @ref levels) hand over the
+  export's meshes, already lit, per area.
 - **Portal culling** (`area_cull.h`): from the camera's area, each portal narrows the screen
   rectangle through which the area behind it can be seen. Only the areas seen are drawn, both
   meshes and entities. `r_portals 0` turns it off. Watches `ar_visible`, `ar_portals_tested`,

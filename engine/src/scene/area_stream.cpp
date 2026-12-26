@@ -21,9 +21,9 @@ using namespace dangine;
 
 namespace {
 
-// What a streamed area's prepare reads: a copy of the level taken at load, shared by its jobs, so
+// What a grid area's meshes are built from: a copy of the level taken at load, shared by its jobs, so
 // a worker never reads a level that is being replaced.
-struct AreaSource {
+struct GridSource {
     GridMap map;
     GridLighting lighting;
     AreaGraph graph;
@@ -48,7 +48,7 @@ struct Stream {
     const CVar* hops = nullptr;    // ar_hops
     bool streaming = false;        // this level streams (else every area is loaded)
     std::uint64_t generation = 0;  // bumped per level: commits of an older one are dropped
-    std::shared_ptr<const AreaSource> source;
+    AreaBuilder build; // the level's area meshes (see AreaBuilder)
     std::vector<Slot> slots; // per area
     int area = -1;           // the player's area (the last one it was in)
     int start = -1;          // the area of the level's start
@@ -88,7 +88,7 @@ void addStatics(Scene& scene, int area, const std::vector<AreaPart>& parts, cons
         LevelView::Static s;
         s.mesh = r.createMesh(p.mesh);
         s.bounds = meshBounds(p.mesh); // frustum culling (main.cpp)
-        s.texture = scene.assets.texture(r, p.texture);
+        s.texture = p.uploaded ? p.uploaded : scene.assets.texture(r, p.texture);
         s.area = area;
         scene.world.view.statics.push_back(s);
     }
@@ -99,7 +99,7 @@ void addStatics(Scene& scene, int area, const std::vector<AreaPart>& parts, cons
 // Builds and uploads area `a` now (with its own edges), and tells the entities.
 void loadNow(Scene& scene, int a, LoadStats* stats) {
     Stream& s = stream();
-    const std::vector<AreaPart> parts = buildAreaParts(scene.world.map, scene.world.lighting, scene.world.areas, scene.world.surfaces, a);
+    const std::vector<AreaPart> parts = s.build(a);
     if (stats) stats->mark("meshes");
     const MeshData edges = edgesOf(parts);
     if (stats) stats->mark("edges");
@@ -129,9 +129,9 @@ void submit(Scene& scene, int a, float priority) {
     slot.state = Slot::State::Pending;
     slot.job = jobs().submit(
         priority,
-        [src = s.source, a] {
+        [build = s.build, a] {
             AreaCpu cpu;
-            cpu.parts = buildAreaParts(src->map, src->lighting, src->graph, src->textures, a);
+            cpu.parts = build(a);
             cpu.edges = edgesOf(cpu.parts);
             return cpu;
         },
@@ -183,9 +183,16 @@ void setAreaHooks(AreaHook loaded, AreaHook unloaded) {
 }
 
 void beginAreaStream(Scene& scene) {
+    AreaGraph graph = buildAreas(scene.world.map);
+    const auto src = std::make_shared<const GridSource>(GridSource{scene.world.map, scene.world.lighting, graph, scene.world.surfaces});
+    beginAreaStream(scene, std::move(graph), [src](int a) { return buildAreaParts(src->map, src->lighting, src->graph, src->textures, a); });
+}
+
+void beginAreaStream(Scene& scene, AreaGraph graph, AreaBuilder build) {
     endAreaStream(scene);
     Stream& s = stream();
-    scene.world.areas = buildAreas(scene.world.map);
+    scene.world.areas = std::move(graph);
+    s.build = std::move(build);
     const int total = static_cast<int>(scene.world.areas.areas.size());
     s.slots.assign(static_cast<std::size_t>(total), {});
     const auto start = scene.world.spawns.find("start");
@@ -193,13 +200,13 @@ void beginAreaStream(Scene& scene) {
     s.streaming = s.enabled && s.enabled->asBool() && !(s.instant && s.instant());
     LoadStats* stats = &scene.loadStats;
 
-    const std::vector<AreaPart> strays = buildAreaParts(scene.world.map, scene.world.lighting, scene.world.areas, scene.world.surfaces, -1);
+    const std::vector<AreaPart> strays = s.build(-1);
     stats->mark("meshes");
     if (!s.streaming) { // every area, with one edges mesh over the whole level
         const std::size_t first = scene.world.view.statics.size();
         MeshData shape;
         for (int a = -1; a < total; ++a) {
-            const std::vector<AreaPart> parts = a < 0 ? strays : buildAreaParts(scene.world.map, scene.world.lighting, scene.world.areas, scene.world.surfaces, a);
+            const std::vector<AreaPart> parts = a < 0 ? strays : s.build(a);
             stats->mark("meshes");
             addStatics(scene, a, parts, nullptr, stats);
             for (const AreaPart& p : parts) append(shape, p.mesh);
@@ -210,7 +217,6 @@ void beginAreaStream(Scene& scene) {
         for (int a = 0; a < total && s.onLoaded; ++a) s.onLoaded(scene, a);
         return;
     }
-    s.source = std::make_shared<const AreaSource>(AreaSource{scene.world.map, scene.world.lighting, scene.world.areas, scene.world.surfaces});
     const MeshData strayEdges = edgesOf(strays);
     stats->mark("edges");
     addStatics(scene, -1, strays, &strayEdges, stats);
@@ -227,7 +233,7 @@ void endAreaStream(Scene& scene) {
         if (slot.job) slot.job.cancel();
     }
     s.slots.clear();
-    s.source.reset();
+    s.build = nullptr;
     s.onLoaded = s.onUnloaded = nullptr;
     ++s.generation;
     s.streaming = false;

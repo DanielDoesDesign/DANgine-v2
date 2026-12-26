@@ -304,6 +304,7 @@ public:
         if (!levelOk_) return;
         // Overworld chunks around the camera being drawn (before anything moves on their ground).
         chunks_.update((dangine::cutsceneActive() && !editor_.active() ? dangine::cutsceneCamera() : player_.camera()).position, dt, dangine::chunkLoadDistance());
+        dangine::reloadChangedScene(ctx_.scene); // a scene level's .glb re-exported from Blender
         dangine::areaStreamUpdate(ctx_.scene, player_.body().position, cull_.seen()); // dungeon areas load and unload around the player; what is in sight stays
         dangine::Input& in = dangine::input();
         if (launcher_ && !launched_) { // +ed_level arrives after onInit: open that level now

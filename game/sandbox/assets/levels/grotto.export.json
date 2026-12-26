@@ -1,0 +1,30 @@
+{
+  "level": "grotto",
+  "ok": true,
+  "source": "C:/softdev/DANgine/game/sandbox/assets_src/levels/grotto.blend",
+  "glb": "grotto.glb",
+  "exported_at": "2026-12-26T06:10:37+00:00",
+  "seconds": 0.494,
+  "blender": "5.3.1",
+  "counts": {
+    "nodes": 2,
+    "meshes": 1,
+    "materials": 1,
+    "images": 0
+  },
+  "triangles": 1650,
+  "areas": [
+    {
+      "id": "grotto",
+      "collection": "AREA_grotto",
+      "objects": 3,
+      "triangles": 1650,
+      "budget": 20000,
+      "collision": "render"
+    }
+  ],
+  "portals": [],
+  "renames": {},
+  "errors": [],
+  "warnings": []
+}
