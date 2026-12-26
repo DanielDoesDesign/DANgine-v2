@@ -449,6 +449,8 @@ The source plan's order (pixel camera first, vertical slice as the judge) still 
 
 ## 10. Questions for the user
 
+Superseded by `port/QUESTIONS.md` (2026-12-26): the full list, with options, written after Jolt landed.
+
 1. Is a second camera style (an ortho pixel rig) and a new tile-world kind welcome in the engine, or
    should Squadfare-specific pieces stay in `game/<name>/`?
 2. Does the port start before M15 steps 13–14 (Jolt), or after?
