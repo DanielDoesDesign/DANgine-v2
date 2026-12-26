@@ -97,7 +97,7 @@ void drawHovered(const tl::TileMap& map, glm::ivec2 t) {
 } // namespace
 
 void addTileView(EditorLayer& layer) {
-    gMesh = cvars().add("sf_ed_tile_mesh", "0", "editor (Squadfare): the tile chunks' wire over the level");
+    gMesh = cvars().add("sf_ed_tile_mesh", "0", "editor (Squadfare): the tiles' crease lines over the level");
     gChunks = cvars().add("sf_ed_chunks", "0", "editor (Squadfare): the 16 x 16 chunk borders on the ground, each chunk's index");
     console().addCommand("sf_ed_pick", "sf_ed_pick <ox> <oy> <oz> <dx> <dy> <dz>: the tile a ray meets, as the editor's mouse picks it (sf_ed_tile_x / _z)",
                          [](const Console::Args& a, std::string& out) {
@@ -114,7 +114,7 @@ void addTileView(EditorLayer& layer) {
         if (prev) prev();
         using K = EditorSetting::Kind;
         addEditorViewControl({"sf_ed_tile_mesh", "Tile mesh", K::Toggle, 0.0f, 1.0f, "%.0f",
-                              "The tile chunks' triangles as lines. With it (or Chunk outlines) on, the mouse highlights a tile."});
+                              "The tiles' creases as lines (a tile's rim, slopes meeting; none across flat ground). With it (or Chunk outlines) on, the mouse highlights a tile."});
         addEditorViewControl({"sf_ed_chunks", "Chunk outlines", K::Toggle, 0.0f, 1.0f, "%.0f",
                               "The 16 x 16 tile chunks' borders on the ground, and each chunk's index (x, z)."});
     };
