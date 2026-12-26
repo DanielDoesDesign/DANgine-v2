@@ -7,9 +7,9 @@ the tool for entities and props.
 ## Status
 
 The steps are numbered in M15's one list in ENGINE_SPLIT.md, done strictly in order. Done so far:
-`blender.cmd` (step 0), the DANgine Blender extension (0b), Blender 5.3.1 ARM64 (0c) and the engine's
-glTF loader (16, `gltf_model.h`, @ref rendering). Still to come: the Blender MCP (step 15), cave
-collision (17), scene levels (18), the editor for them (19), cave navigation (20) and the first real
+`blender.cmd` (step 0), the DANgine Blender extension (0b), Blender 5.3.1 ARM64 (0c), the engine's
+glTF loader (16, `gltf_model.h`, @ref rendering) and Blender Lab's MCP server (15, `blender` in
+`.mcp.json`; how to use it: DEVTOOLS.md "Blender MCP"). Still to come: cave collision (17), scene levels (18), the editor for them (19), cave navigation (20) and the first real
 cave (21).
 
 ## Who owns what

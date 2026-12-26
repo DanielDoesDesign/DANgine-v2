@@ -100,6 +100,28 @@ magnified, mipmapped when far away so they do not shimmer). The 2D overlay draws
 ~200-line canvas (`ui_scale` 0 = auto), so HUD text keeps its retro pixel size. `engine_status`
 reports `frame_hitches` (frames over 1.5x the recent average) for spotting stutter.
 
+## Blender MCP (`blender` in `.mcp.json`)
+
+Blender Lab's official MCP server lets an assistant inspect and edit a running Blender: scene and
+object summaries, running Python inside Blender (`execute_blender_code`), screenshots of the window
+or an area, viewport renders, and searches of the Python API and the user manual (26 tools).
+
+- **Two parts, over a local socket (127.0.0.1:9876).** The **MCP** add-on inside Blender (from the
+  Blender Lab extension repository `https://lab.blender.org/`, installed in Blender 5.3) runs the
+  bridge; the `blender-mcp` server, which Claude Code starts with `uvx`, talks to it. The server is
+  pinned to a commit in `.mcp.json`; to update, read the new commit and change the pin.
+- **Start the bridge:** the add-on starts it with Blender (preference Auto Start, on by default). It
+  needs Blender's **online access** on (Edit > Preferences > System > Network), because it opens a
+  socket. Headless: `tools\Blender\blender.cmd -b --online-mode -c blender_mcp` (add a `.blend`
+  after `-b` to open one). The port is in the add-on's preferences; the server reads
+  `BLENDER_MCP_PORT` (and `BLENDER_MCP_HOST`) if they differ.
+- **Safety:** `execute_blender_code` runs any Python in Blender. Save the `.blend` before letting an
+  assistant change a scene. One Blender per bridge port: parallel agents need their own port.
+- **The DANgine extension over MCP:** it is not installed in Blender by default; code sent through
+  `execute_blender_code` can load it from the repo (`sys.path.insert(0, "C:/softdev/DANgine/tools/Blender")`,
+  `import dangine_blender; dangine_blender.register()`), then run `bpy.ops.dangine.new_cave()` and
+  `bpy.ops.dangine.validate()`.
+
 ## Which tests to run
 
 The tests are split by side, like the code (user, 2026-12-26):
