@@ -3,13 +3,10 @@
   "steps": [
     {"step": 5},
     {"expect": "ld_entities", "eq": 2, "note": "the player start and the player"},
-    {"expect": "pl_ground", "eq": 1},
-    {"tool": "player_look", "args": {"yaw": -90}},
-    {"step": 3},
-    {"hold": ["W"], "frames": 300},
-    {"step": 300},
-    {"expect": "pl_x", "ge": 10.0, "note": "stopped by the east wall (tiles x 11 and up)"},
-    {"expect": "pl_x", "le": 11.0},
-    {"expect": "pl_speed", "lt": 0.01}
+    {"expect": "sf_ground", "eq": 1},
+    {"hold": ["D"], "frames": 600},
+    {"step": 600},
+    {"expect": "sf_x", "near": 10.9, "tol": 0.01, "note": "stopped by the east wall (tiles x 11 and up), the capsule's radius 0.1 short of it"},
+    {"expect": "sf_speed", "lt": 0.01}
   ]
 }

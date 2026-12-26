@@ -1,0 +1,15 @@
+{
+  "name": "movement: the melee key lunges 10 m/s for 0.14 s (1.4 m) the way the player faces and costs 20 stamina",
+  "steps": [
+    {"step": 5},
+    {"expect": "sf_z", "near": 3.0, "tol": 0.001},
+    {"expect": "sf_facing", "near": 0, "tol": 0.01, "note": "facing +z at first"},
+    {"hold": ["F"], "frames": 1},
+    {"step": 1},
+    {"expect": "sf_state", "eq": 4, "note": "lunging"},
+    {"step": 19},
+    {"expect": "sf_state", "eq": 0},
+    {"expect": "sf_z", "near": 4.4, "tol": 0.002},
+    {"expect": "sf_stamina", "near": 80, "tol": 0.01}
+  ]
+}

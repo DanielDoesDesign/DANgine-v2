@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <string>
 #include <dangine/collision.h>
 #include <dangine/grid_map.h>
 #include <dangine/player_controller.h>
@@ -291,4 +292,136 @@ TEST_CASE("character: two characters block each other; handles leave the world")
     w.addBox({{-50, -1, -50}, {50, 0, 50}});
     runCharacter(w, c, p, {}, 0.1f);
     CHECK(w.characterCount() == 1);
+}
+
+// ---- Arcade movement (Squadfare, step 11): direct velocity, thrust, knockback, mass, limits ----
+
+namespace {
+// Squadfare's capsule and numbers.
+PlayerMoveSettings arcade() {
+    PlayerMoveSettings s;
+    s.directVelocity = true;
+    s.walkSpeed = 100.0f / 60.0f;
+    s.runMultiplier = 2.0f;
+    s.gravity = 15.0f;
+    s.terminalXZ = 20.0f;
+    s.terminalDown = 30.0f;
+    s.halfWidth = 0.1f;
+    s.height = 0.4f;
+    return s;
+}
+void ticks(PlayerController& p, const CollisionWorld& w, const PlayerInput& in, int n, const PlayerMoveSettings& s) {
+    for (int i = 0; i < n; ++i) p.update(w, in, 1.0f / 60.0f, s);
+}
+} // namespace
+
+TEST_CASE("player: direct velocity walks at exactly its speed from the first tick and stops at once") {
+    CollisionWorld w = roomWithWall();
+    const PlayerMoveSettings s = arcade();
+    PlayerController p;
+    ticks(p, w, {}, 30, s); // settle on the floor
+    REQUIRE(p.onGround);
+    PlayerInput in;
+    in.move = {0, 1};
+    const float z0 = p.position.z;
+    ticks(p, w, in, 60, s);
+    CHECK(z0 - p.position.z == doctest::Approx(100.0f / 60.0f).epsilon(0.002)); // 1.667 m in 1 s
+    in.run = true;
+    const float z1 = p.position.z;
+    ticks(p, w, in, 60, s);
+    CHECK(z1 - p.position.z == doctest::Approx(200.0f / 60.0f).epsilon(0.002)); // run x2
+    ticks(p, w, {}, 1, s);
+    CHECK(std::hypot(p.velocity.x, p.velocity.z) == doctest::Approx(0.0f));
+}
+
+TEST_CASE("player: a thrust replaces walking; knockback wins over it") {
+    CollisionWorld w = roomWithWall();
+    const PlayerMoveSettings s = arcade();
+    PlayerController p;
+    ticks(p, w, {}, 30, s);
+    PlayerInput in;
+    in.move = {0, 1};      // walking -z...
+    in.thrust = {-12, 0};  // ...but thrust to -x
+    const glm::vec3 a = p.position;
+    ticks(p, w, in, 6, s);
+    CHECK(a.x - p.position.x == doctest::Approx(12.0f * 0.1f).epsilon(0.002));
+    CHECK(p.position.z == doctest::Approx(a.z));
+    p.applyKnockback({0, 0, 8}, 5.0f, s);
+    const glm::vec3 b = p.position;
+    ticks(p, w, in, 1, s);
+    CHECK(p.position.z > b.z); // the shove (+z), not the thrust
+    CHECK(p.position.x == doctest::Approx(b.x));
+}
+
+TEST_CASE("player: knockback falls off with mass, decays and ends") {
+    CollisionWorld w = roomWithWall();
+    const auto slide = [&](float mass) {
+        PlayerMoveSettings s = arcade();
+        s.mass = mass;
+        PlayerController p;
+        p.position = {-20, 0, 0};
+        ticks(p, w, {}, 30, s);
+        const float x0 = p.position.x;
+        p.applyKnockback({10, 0, 0}, 5.0f, s);
+        CHECK(p.knockback.x == doctest::Approx(10.0f / mass));
+        int n = 0;
+        while (p.knockedBack() && n < 600) {
+            ticks(p, w, {}, 1, s);
+            ++n;
+        }
+        CHECK(n < 600); // it ends
+        return p.position.x - x0;
+    };
+    const float light = slide(1.0f), heavy = slide(2.0f);
+    // A geometric series, 10 m/s x (1 - 5/60) each tick until under 0.5 m/s: 1.746 m; mass 2: 0.829 m.
+    CHECK(light == doctest::Approx(1.746f).epsilon(0.01));
+    CHECK(heavy == doctest::Approx(0.829f).epsilon(0.01));
+}
+
+TEST_CASE("player: vertical knockback launches at once, divided by mass; gravity is multiplied by it") {
+    CollisionWorld w = roomWithWall();
+    PlayerMoveSettings s = arcade();
+    s.mass = 2.0f;
+    PlayerController p;
+    ticks(p, w, {}, 30, s);
+    p.applyKnockback({0, 8, 0}, 5.0f, s);
+    CHECK(p.velocity.y == doctest::Approx(4.0f));
+    CHECK_FALSE(p.onGround);
+    ticks(p, w, {}, 1, s);
+    CHECK(p.velocity.y == doctest::Approx(4.0f - 30.0f / 60.0f).epsilon(0.01)); // gravity 15 x mass 2
+    CHECK(p.position.y > 0.0f);
+}
+
+TEST_CASE("player: terminal speeds cap a fall and a shove") {
+    CollisionWorld w;
+    w.addBox({{-500, -1001, -500}, {500, -1000, 500}});
+    const PlayerMoveSettings s = arcade();
+    PlayerController p;
+    ticks(p, w, {}, 240, s); // 4 s of falling: 60 m/s uncapped
+    CHECK(p.velocity.y == doctest::Approx(-30.0f));
+    p.applyKnockback({50, 0, 0}, 0.0f, s);
+    ticks(p, w, {}, 1, s);
+    CHECK(std::hypot(p.velocity.x, p.velocity.z) == doctest::Approx(20.0f).epsilon(0.01));
+}
+
+TEST_CASE("player input: named actions are shared bits; old code keeps its defaults") {
+    const PlayerAction dodge = playerAction("test_dodge");
+    const PlayerAction melee = playerAction("test_melee");
+    CHECK(dodge >= 0);
+    CHECK(melee != dodge);
+    CHECK(playerAction("test_dodge") == dodge);
+    CHECK(std::string(playerActionName(melee)) == "test_melee");
+    CHECK(playerActionName(-1).empty());
+    PlayerInput in;
+    CHECK_FALSE(in.holding(dodge));
+    CHECK_FALSE(in.hasAim);
+    CHECK(in.thrust == glm::vec2(0.0f));
+    in.setAction(dodge, true, true);
+    CHECK(in.holding(dodge));
+    CHECK(in.hit(dodge));
+    CHECK_FALSE(in.hit(melee));
+    in.setAction(dodge, true, false);
+    CHECK(in.holding(dodge));
+    CHECK_FALSE(in.hit(dodge));
+    CHECK_FALSE(in.hit(-1));
 }
