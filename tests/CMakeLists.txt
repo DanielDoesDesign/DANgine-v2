@@ -55,8 +55,9 @@ if(TARGET sandbox)
                  WORKING_DIRECTORY ${CMAKE_RUNTIME_OUTPUT_DIRECTORY})
         set_tests_properties(scenario.${scenario_name} PROPERTIES LABELS "game;scenario" TIMEOUT 120)
     endforeach()
-    # The full level 1-5 run plays ~23k updates (about 90 s): label slow, left out of everyday runs.
-    set_tests_properties(scenario.playthrough PROPERTIES TIMEOUT 400 LABELS "game;scenario;slow")
+    # The full level 1-5 run plays ~23k updates: label release, run only on a release build
+    # (ctest --preset release or --preset playthrough); every debug preset leaves it out.
+    set_tests_properties(scenario.playthrough PROPERTIES TIMEOUT 400 LABELS "game;scenario;release")
 endif()
 
 # The isolation proof: an app with the engine and its editor only (engine_only/CMakeLists.txt).

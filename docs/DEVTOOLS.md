@@ -107,9 +107,15 @@ The tests are split by side, like the code (user, 2026-12-26):
 | Changed | Run | What it runs | Time |
 |---|---|---|---|
 | `engine/` (engine or editor) | `ctest --preset engine` | `engine_tests` (one entry per test file) and `engine_only` | about 1 s |
-| `game/sandbox/` | `ctest --preset game` | `game_tests` and the scenarios, without the slow ones | about 25 s |
+| `game/sandbox/` | `ctest --preset game` | `game_tests` and the scenarios | about 25 s |
 | `tools/Blender/` | `ctest --preset debug -L blender` | the Blender pipeline | about 5 s |
-| a milestone ends, or gameplay rules change | `ctest --preset debug` | everything, `playthrough` (label `slow`, 90 s) included | about 70 s |
+| both sides, or a step that needs everything | `ctest --preset debug` | all of the above | about 30 s |
+| a release build | `ctest --preset release` | everything, the `playthrough` included | |
+
+`scenario.playthrough` plays the whole game, level 1 to 5, with the errand bot. The game changes
+too often for it to be worth the time while debugging, so it has the label `release` and runs only on
+a release build: `ctest --preset release`, or alone with `ctest --preset playthrough` (build the
+release preset first). Every debug preset leaves it out.
 
 A ctest entry is one test file, so one system (`engine.physics`, `engine.areas`, `game.doors`); a
 failure names the case. Run one file's cases directly with `engine_tests -sf=*test_physics.cpp`.

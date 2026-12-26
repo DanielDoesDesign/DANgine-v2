@@ -24,13 +24,19 @@
     { "name": "release", "configurePreset": "release" }
   ],
   "testPresets": [
-    { "name": "debug",   "configurePreset": "debug",   "output": { "outputOnFailure": true } },
+    { "name": "debug",   "displayName": "Everything for a debug build (playthrough excluded: it runs on release)",
+      "configurePreset": "debug", "output": { "outputOnFailure": true }, "execution": { "jobs": 4 },
+      "filter": { "exclude": { "label": "release" } } },
     { "name": "engine",  "displayName": "Engine tests: the engine and its editor (after engine changes)",
       "configurePreset": "debug", "output": { "outputOnFailure": true }, "execution": { "jobs": 4 },
       "filter": { "include": { "label": "engine" } } },
-    { "name": "game",    "displayName": "Game tests: the sandbox's logic and scenarios, without slow (after game changes)",
+    { "name": "game",    "displayName": "Game tests: the sandbox's logic and scenarios, playthrough excluded (after game changes)",
       "configurePreset": "debug", "output": { "outputOnFailure": true }, "execution": { "jobs": 4 },
-      "filter": { "include": { "label": "game" }, "exclude": { "label": "slow" } } },
-    { "name": "release", "configurePreset": "release", "output": { "outputOnFailure": true } }
+      "filter": { "include": { "label": "game" }, "exclude": { "label": "release" } } },
+    { "name": "release", "displayName": "Everything on a release build, the playthrough included",
+      "configurePreset": "release", "output": { "outputOnFailure": true }, "execution": { "jobs": 4 } },
+    { "name": "playthrough", "displayName": "Only the level 1-5 playthrough, on a release build",
+      "configurePreset": "release", "output": { "outputOnFailure": true },
+      "filter": { "include": { "label": "release" } } }
   ]
 }
