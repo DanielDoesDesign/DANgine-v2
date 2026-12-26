@@ -1,4 +1,5 @@
 #include <dangine/combat/projectile.h>
+#include <dangine/math.h>
 
 #include "state.h"
 
@@ -29,7 +30,7 @@ const ProjectileSpec* findProjectile(const std::string& name) {
 
 namespace {
 float yawOf(const glm::vec3& v) { // +z at yaw 0, like every model
-    return (v.x * v.x + v.z * v.z) > 1e-8f ? glm::degrees(std::atan2(v.x, v.z)) : 0.0f;
+    return (v.x * v.x + v.z * v.z) > 1e-8f ? math::headingDeg(v) : 0.0f;
 }
 } // namespace
 

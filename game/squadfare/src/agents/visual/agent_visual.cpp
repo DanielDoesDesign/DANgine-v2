@@ -4,6 +4,7 @@
 
 #include <dangine/agent.h>
 #include <dangine/core_systems.h>
+#include <dangine/math.h>
 #include <dangine/sprites8/sprites8.h>
 
 #include <cmath>
@@ -64,7 +65,7 @@ void agentVisualSystem(Scene& scene, float dt, float cameraYaw) {
         const BodyState* body = reg.get<BodyState>(e);
         if (!body) return;
         const glm::vec3& v = body->velocity;
-        if (std::sqrt(v.x * v.x + v.z * v.z) > kFacingSpeed) s.facingYaw = std::atan2(-v.x, -v.z);
+        if (math::flatLength(v) > kFacingSpeed) s.facingYaw = math::viewYaw(v);
         const Mover* m = reg.get<Mover>(e);
         s.action = actionFor(m ? m->state : MoveState::Idle, body->onGround);
     });

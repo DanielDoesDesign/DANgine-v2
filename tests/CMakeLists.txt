@@ -8,7 +8,7 @@ find_package(SDL3 CONFIG REQUIRED)
 # ctest gets one entry per test file (engine.<file> / game.<file>, a system each); a failure names
 # the failing case. Run one file's cases directly: engine_tests -sf=*test_physics.cpp
 set(engine_test_files
-    test_cvar_console.cpp test_render_util.cpp test_mcp.cpp test_control.cpp test_input.cpp test_ui.cpp
+    test_math.cpp test_cvar_console.cpp test_render_util.cpp test_mcp.cpp test_control.cpp test_input.cpp test_ui.cpp
     test_perf_watch.cpp test_jobs.cpp test_registry.cpp test_camera.cpp test_cameras.cpp test_frustum.cpp test_model.cpp
     test_mesh_edges.cpp test_speech_bubble.cpp test_anim.cpp test_sequence.cpp test_bbmodel.cpp
     test_data_table.cpp test_grid_map.cpp test_grid_mesh.cpp test_physics.cpp test_brushes.cpp

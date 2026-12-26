@@ -3,6 +3,7 @@
 #include <dangine/bindings.h>
 #include <dangine/cvar.h>
 #include <dangine/input.h>
+#include <dangine/math.h>
 #include <dangine/scene.h>
 
 #include <glm/geometric.hpp>
@@ -19,9 +20,9 @@ float smoothstep01(float t) {
     t = std::clamp(t, 0.0f, 1.0f);
     return t * t * (3.0f - 2.0f * t);
 }
-float wrapDeg(float d) { return std::remainder(d, 360.0f); }
-float yawTo(const glm::vec3& d) { return glm::degrees(std::atan2(-d.x, -d.z)); }
-float pitchTo(const glm::vec3& d) { return glm::degrees(std::atan2(d.y, std::hypot(d.x, d.z))); }
+float wrapDeg(float d) { return math::wrapAngleDeg(d); }
+float yawTo(const glm::vec3& d) { return glm::degrees(math::viewYaw(d)); }
+float pitchTo(const glm::vec3& d) { return glm::degrees(math::viewPitch(d)); }
 } // namespace
 
 FpsCamera* spawnFpsCamera(Scene& scene, const Transform& pose, const CameraLens& lens, const char* kind) {

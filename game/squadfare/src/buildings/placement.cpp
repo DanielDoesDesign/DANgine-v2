@@ -46,29 +46,26 @@ void Placement::init(Scene& scene, Occupancy& occ) {
 }
 
 glm::vec3 Placement::snap(float x, float z) const {
-    const glm::vec2 origin = occ_->ground.min; // tiles are 1 m from the level's corner
-    const float sx = origin.x + std::floor(x - origin.x) + 0.5f, sz = origin.y + std::floor(z - origin.y) + 0.5f;
-    return {sx, occ_->ground.heightAt(sx, sz), sz};
+    const glm::vec2 p = math::snapToCell({x, z}, 1.0f, occ_->ground.min); // tiles are 1 m from the level's corner
+    return math::unflat(p, occ_->ground.heightAt(p.x, p.y));
 }
 
 std::string Placement::whyNot(const glm::vec3& at, const glm::vec3& feet) const {
-    const glm::vec3 size = buildingSize(kind_);
-    const glm::vec2 half(size.x * 0.5f, size.z * 0.5f);
+    const glm::vec2 half = math::flat(buildingSize(kind_)) * 0.5f;
+    const math::Rect2 area = math::Rect2::centred(math::flat(at), half);
     const ProbedGround& g = occ_->ground;
-    if (g.bounded() && (at.x - half.x < g.min.x || at.z - half.y < g.min.y || at.x + half.x > g.max.x || at.z + half.y > g.max.y))
-        return "outside the level";
-    if (std::hypot(at.x - feet.x, at.z - feet.z) > kReach) return "too far";
+    if (g.bounded() && !area.inside({g.min, g.max})) return "outside the level";
+    if (math::flatDistance(at, feet) > kReach) return "too far";
     for (const glm::vec2 c : {glm::vec2(-1, -1), glm::vec2(1, -1), glm::vec2(-1, 1), glm::vec2(1, 1)}) {
-        const glm::vec2 p = glm::vec2(at.x, at.z) + c * (half - 0.05f);
+        const glm::vec2 p = area.centre() + c * (half - 0.05f);
         if (std::abs(g.heightAt(p.x, p.y) - at.y) > kFlat) return "not flat";
     }
     std::string why;
     scene_->registry.each<cb::Hurtbox, Transform>([&](EntityId e, cb::Hurtbox& hb, Transform& t) {
         if (!why.empty()) return;
         if (const Building* b = scene_->registry.get<Building>(e)) { // box against box
-            if (std::abs(t.position.x - at.x) < (b->size.x * 0.5f + half.x) && std::abs(t.position.z - at.z) < (b->size.z * 0.5f + half.y))
-                why = "a building is there";
-        } else if (std::abs(t.position.x - at.x) < half.x + hb.radius && std::abs(t.position.z - at.z) < half.y + hb.radius) {
+            if (footprintOf(*b, t.position).overlaps(area)) why = "a building is there";
+        } else if (math::Rect2::centred(math::flat(t.position), glm::vec2(hb.radius)).overlaps(area)) {
             why = "someone is there";
         }
     });

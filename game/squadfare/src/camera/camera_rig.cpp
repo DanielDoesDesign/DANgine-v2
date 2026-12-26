@@ -4,6 +4,7 @@
 #include <dangine/components.h>
 #include <dangine/devtools.h>
 #include <dangine/input.h>
+#include <dangine/math.h>
 #include <dangine/scene_node.h>
 
 #include <glm/gtc/constants.hpp>
@@ -24,16 +25,10 @@ constexpr float kDistance = 50.0f;
 constexpr float kPitch = -30.0f;
 constexpr int kStartDirection = 7; // north-west
 
-float wrapYaw(float yaw) { return std::remainder(yaw, glm::two_pi<float>()); }
-float wrapDeg(float d) { // (-180, 180]
-    const float r = std::remainder(d, 360.0f);
-    return r <= -180.0f ? r + 360.0f : r;
-}
+using math::wrapAngle;
+float wrapDeg(float d) { return math::wrapAngleDeg(d); } // (-180, 180]
 float yawDegOf(int dir) { return glm::degrees(yawOfDirection(dir)); }
-float smoothstep01(float t) {
-    t = std::clamp(t, 0.0f, 1.0f);
-    return t * t * (3.0f - 2.0f * t);
-}
+float smoothstep01(float t) { return glm::smoothstep(0.0f, 1.0f, t); }
 
 // Faces `dir` (eased, or at once), the short way round.
 void setDirection(Transform& t, CameraRig& rig, int dir, bool instant) {
@@ -60,11 +55,11 @@ std::optional<Rig> rig(Scene& scene) {
 } // namespace
 
 int directionFromYaw(float yaw) {
-    const long d = std::lround(-wrapYaw(yaw) / kSlice);
+    const long d = std::lround(-wrapAngle(yaw) / kSlice);
     return static_cast<int>(((d % 8) + 8) % 8);
 }
 
-float yawOfDirection(int dir) { return wrapYaw(-static_cast<float>(((dir % 8) + 8) % 8) * kSlice); }
+float yawOfDirection(int dir) { return wrapAngle(-static_cast<float>(((dir % 8) + 8) % 8) * kSlice); }
 
 EntityId spawnCameraRig(Scene& scene, const glm::vec3& focus) {
     Registry& reg = scene.registry;

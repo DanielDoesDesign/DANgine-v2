@@ -4,6 +4,7 @@
 // prefab with a team, Health and a hurtbox (dangine_combat), a collision box the player walks into,
 // and a footprint the mobs walk round. Placeholders for now: a blockout box tinted by team.
 // When one dies its box and cells go with it.
+#include <dangine/math.h>
 #include <dangine/occupancy/occupancy.h>
 #include <dangine/scene.h>
 
@@ -31,6 +32,8 @@ glm::vec3 buildingSize(std::string_view kind);
 int buildingCost(std::string_view kind);
 glm::vec3 buildingTint(int team);
 
+// The ground rectangle a building of that box covers standing at `at`.
+dangine::math::Rect2 footprintOf(const Building& b, const glm::vec3& at);
 // Metres from `p` to the building's box on the ground (0 inside): reach checks against a building.
 float buildingDistance(const dangine::Scene& scene, dangine::EntityId building, const glm::vec3& p);
 // Metres from `p` to a target on the ground: a building's box, else its position.

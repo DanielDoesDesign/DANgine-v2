@@ -5,6 +5,7 @@
 #include <dangine/debug_draw.h>
 #include <dangine/devtools.h>
 #include <dangine/editor/editor.h>
+#include <dangine/math.h>
 #include <dangine/renderer.h>
 #include <dangine/scene.h>
 #include <dangine/tiles/tile_level.h>
@@ -45,8 +46,7 @@ std::optional<glm::ivec2> pickTile(const tl::TileMap& map, glm::vec3 o, glm::vec
         if (!below(t)) continue;
         float lo = t - kStep, hi = t;
         for (int i = 0; i < 16; ++i) (below((lo + hi) * 0.5f) ? hi : lo) = (lo + hi) * 0.5f;
-        const glm::vec3 p = o + d * hi;
-        return glm::ivec2(static_cast<int>(std::floor(p.x)), static_cast<int>(std::floor(p.z)));
+        return math::cellOf(math::flat(o + d * hi)); // tile (x, z) covers [x, x+1) x [z, z+1)
     }
     return std::nullopt;
 }

@@ -1,4 +1,5 @@
 #include <dangine/portal_math.h>
+#include <dangine/math.h>
 
 #include <glm/gtc/constants.hpp>
 #include <glm/gtc/matrix_transform.hpp>
@@ -51,8 +52,7 @@ glm::vec3 portalPoint(const glm::mat4& portal, const glm::vec3& p) { return glm:
 glm::vec3 portalVector(const glm::mat4& portal, const glm::vec3& v) { return glm::mat3(portal) * v; }
 
 float portalYaw(const glm::mat4& portal, float yaw) {
-    const glm::vec3 f = portalVector(portal, {-std::sin(yaw), 0.0f, -std::cos(yaw)});
-    return std::atan2(-f.x, -f.z);
+    return math::viewYaw(portalVector(portal, math::viewDir(yaw)));
 }
 
 PortalRect portalScreenRect(std::span<const glm::vec3> polygon, const glm::mat4& viewProj) {

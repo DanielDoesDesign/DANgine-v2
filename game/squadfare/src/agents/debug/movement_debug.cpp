@@ -6,6 +6,7 @@
 
 #include <dangine/console.h>
 #include <dangine/devtools.h>
+#include <dangine/math.h>
 #include <dangine/player.h>
 
 #include <glm/trigonometric.hpp>
@@ -96,13 +97,13 @@ void registerWatches(Scene* sc) {
     watch("sf_z", [body] { const PlayerBodyRef b = body(); return b ? b.controller->position.z : 0.0; }, "the player's feet z");
     watch("sf_speed", [body] {
         const PlayerBodyRef b = body();
-        return b ? std::hypot(b.controller->velocity.x, b.controller->velocity.z) : 0.0;
+        return b ? math::flatLength(b.controller->velocity) : 0.0;
     }, "the player's horizontal speed, m/s");
     watch("sf_vy", [body] { const PlayerBodyRef b = body(); return b ? b.controller->velocity.y : 0.0; }, "the player's vertical speed");
     watch("sf_ground", [body] { const PlayerBodyRef b = body(); return b && b.controller->onGround ? 1.0 : 0.0; }, "the player stands on the ground");
     watch("sf_knockback", [body] {
         const PlayerBodyRef b = body();
-        return b ? std::hypot(b.controller->knockback.x, b.controller->knockback.z) : 0.0;
+        return b ? math::flatLength(b.controller->knockback) : 0.0;
     }, "the player's horizontal knockback still to play out, m/s");
     watch("sf_mass", [body] { const PlayerBodyRef b = body(); return b ? b.settings->mass : 0.0; }, "the player's mass");
     watch("sf_state", [mover] { const Mover* m = mover(); return m ? static_cast<double>(m->state) : -1.0; },
@@ -110,7 +111,7 @@ void registerWatches(Scene* sc) {
     watch("sf_dodge_cd", [mover] { const Mover* m = mover(); return m ? m->cooldown : 0.0; }, "seconds until the player can dodge again");
     watch("sf_facing", [mover] {
         const Mover* m = mover();
-        return m ? glm::degrees(std::atan2(m->facing.x, m->facing.y)) : 0.0;
+        return m ? math::headingDeg(m->facing) : 0.0;
     }, "the player's facing, degrees (0 = +z, 90 = +x)");
     watch("sf_stamina", [sc] { const Stamina* s = playerGet<Stamina>(*sc); return s ? s->current : 0.0; }, "the player's stamina");
     watch("sf_fuel", [sc] { const Jetpack* j = playerGet<Jetpack>(*sc); return j ? j->fuel : 0.0; }, "the player's jetpack fuel");

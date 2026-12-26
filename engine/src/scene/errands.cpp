@@ -75,7 +75,6 @@ void addBuiltIns(Scene& scene) {
 
 } // namespace
 
-float flatDistance(const glm::vec3& a, const glm::vec3& b) { return std::hypot(a.x - b.x, a.z - b.z); }
 
 void errandWalkTo(Scene& scene, Errand& errand, const glm::vec3& goal) {
     std::string error;

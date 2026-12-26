@@ -1,6 +1,7 @@
 #include <dangine/player.h>
 
 #include <dangine/bindings.h>
+#include <dangine/math.h>
 
 #include <glm/geometric.hpp>
 #include <glm/gtc/constants.hpp>
@@ -24,13 +25,7 @@ constexpr float kFlySpeed = 6.0f;
 constexpr float kPitchLimit = 1.55f;
 constexpr float kFacingSpeed = 0.2f;       // m/s: walking faster than this turns the body's facing
 
-float wrapAngle(float a) {
-    while (a > glm::pi<float>()) a -= glm::two_pi<float>();
-    while (a < -glm::pi<float>()) a += glm::two_pi<float>();
-    return a;
-}
-
-float horizontalDistance(const glm::vec3& a, const glm::vec3& b) { return std::hypot(a.x - b.x, a.z - b.z); }
+using math::wrapAngle;
 
 float smoothstep01(float t) {
     t = std::clamp(t, 0.0f, 1.0f);
@@ -107,19 +102,19 @@ void PlayerBody::update(float dt, const Drive& drive) {
     airTime_ = body_.onGround ? 0.0f : airTime_ + dt;
     airMax_ = std::max(airMax_, airTime_);
     if (std::hypot(body_.velocity.x, body_.velocity.z) > kFacingSpeed) {
-        facing_ = std::atan2(-body_.velocity.x, -body_.velocity.z);
+        facing_ = math::viewYaw(body_.velocity);
     }
 }
 
 bool PlayerBody::lookAhead(glm::vec3& point) const {
     const glm::vec3 pos = body_.position;
-    if (!goalActive() || waypoints_.empty() || horizontalDistance(pos, goalTarget_) < kViewHoldRadius) return false;
+    if (!goalActive() || waypoints_.empty() || math::flatDistance(pos, goalTarget_) < kViewHoldRadius) return false;
     // A point kLookAhead metres further along the remaining path.
     glm::vec3 from = pos;
     point = waypoints_.back();
     float budget = kLookAhead;
     for (std::size_t i = waypointIndex_; i < waypoints_.size(); ++i) {
-        const float seg = horizontalDistance(from, waypoints_[i]);
+        const float seg = math::flatDistance(from, waypoints_[i]);
         if (seg >= budget) {
             point = from + (waypoints_[i] - from) * (budget / seg);
             break;
@@ -132,7 +127,7 @@ bool PlayerBody::lookAhead(glm::vec3& point) const {
 
 bool PlayerBody::clearLine(const glm::vec3& a, const glm::vec3& b) const {
     const float margin = settings_.halfWidth + 0.05f;
-    const float len = horizontalDistance(a, b);
+    const float len = math::flatDistance(a, b);
     const int samples = std::max(1, static_cast<int>(std::ceil(len / 0.1f)));
     for (int i = 0; i <= samples; ++i) {
         const glm::vec3 p = glm::mix(a, b, static_cast<float>(i) / samples);
@@ -152,7 +147,7 @@ PlayerInput PlayerBody::autopilot(float dt) {
     const glm::vec3 pos = body_.position;
     const bool last = waypointIndex_ + 1 >= waypoints_.size();
     const glm::vec3 target = waypoints_[waypointIndex_];
-    const float dist = horizontalDistance(pos, target);
+    const float dist = math::flatDistance(pos, target);
 
     const float speed = std::hypot(body_.velocity.x, body_.velocity.z);
     if (last && dist < kArriveRadius && speed < kArriveSpeed) {
@@ -166,7 +161,7 @@ PlayerInput PlayerBody::autopilot(float dt) {
     }
 
     // Move straight at the waypoint; a view follows on its own (Player::easeAutopilotView).
-    pin.yaw = std::atan2(-(target.x - pos.x), -(target.z - pos.z));
+    pin.yaw = math::viewYaw(target - pos);
     pin.move.y = 1.0f;
     pin.run = goalRun_;
     if (last) {
@@ -178,7 +173,7 @@ PlayerInput PlayerBody::autopilot(float dt) {
 
     stuckTimer_ += dt;
     if (stuckTimer_ >= kStuckWindow) {
-        if (horizontalDistance(pos, stuckCheckPos_) < kStuckDistance) {
+        if (math::flatDistance(pos, stuckCheckPos_) < kStuckDistance) {
             stop(GoalStatus::Stuck);
             return {};
         }
@@ -224,7 +219,7 @@ void PlayerBody::stop(GoalStatus why) {
 }
 
 float PlayerBody::goalDistance() const {
-    return goalStatus_ == GoalStatus::Idle ? 0.0f : horizontalDistance(body_.position, goalTarget_);
+    return goalStatus_ == GoalStatus::Idle ? 0.0f : math::flatDistance(body_.position, goalTarget_);
 }
 
 void PlayerBody::glideTo(const glm::vec3& feet, float duration, bool ease) {
@@ -341,7 +336,7 @@ void Player::updateBody(float dt, Input& in, float moveYaw, const PlayerInput* r
     body_->update(dt, drive);
     if (tracking_) {
         const glm::vec3 d = track_ - body_->controller().position;
-        if (d.x * d.x + d.z * d.z > 1e-6f) body_->setFacing(std::atan2(-d.x, -d.z));
+        if (d.x * d.x + d.z * d.z > 1e-6f) body_->setFacing(math::viewYaw(d));
     }
     syncCamera();
     camera_.yaw = body_->facing();
@@ -360,7 +355,7 @@ void Player::updatePossessed(float dt, const PlayerInput& intent) {
     body_->update(dt, drive);
     if (tracking_) {
         const glm::vec3 d = track_ - body_->controller().position;
-        if (d.x * d.x + d.z * d.z > 1e-6f) body_->setFacing(std::atan2(-d.x, -d.z));
+        if (d.x * d.x + d.z * d.z > 1e-6f) body_->setFacing(math::viewYaw(d));
     }
     syncCamera();
     camera_.yaw = body_->facing();
@@ -382,8 +377,8 @@ bool Player::updateCameraMoves(float dt) {
         body_->place(camera_.position - glm::vec3(0.0f, eyeHeight, 0.0f));
         const glm::vec3 d = flyPoint(fly_.s + 2.0f) - camera_.position; // look 2 m ahead along the curve
         if (glm::dot(d, d) > 1e-4f) {
-            const float yaw = std::atan2(-d.x, -d.z);
-            const float pitch = std::atan2(d.y, std::hypot(d.x, d.z));
+            const float yaw = math::viewYaw(d);
+            const float pitch = math::viewPitch(d);
             const float k = 1.0f - std::exp(-6.0f * dt); // light smoothing on top of the curve
             camera_.yaw = wrapAngle(camera_.yaw + wrapAngle(yaw - camera_.yaw) * k);
             camera_.pitch += (pitch - camera_.pitch) * k;
@@ -409,7 +404,7 @@ void Player::easeAutopilotView(float dt) {
     glm::vec3 point;
     if (!body_->lookAhead(point)) return;
     const glm::vec3 pos = body_->controller().position;
-    const float desired = std::atan2(-(point.x - pos.x), -(point.z - pos.z));
+    const float desired = math::viewYaw(point - pos);
     const float diff = wrapAngle(desired - camera_.yaw);
     const float step = diff * (1.0f - std::exp(-kViewEase * dt));
     camera_.yaw = wrapAngle(camera_.yaw + std::clamp(step, -kViewMaxRate * dt, kViewMaxRate * dt));
@@ -431,7 +426,7 @@ void Player::lookAngles(float yawDeg, float pitchDeg, float duration) {
 
 void Player::lookAt(const glm::vec3& point, float duration) {
     const glm::vec3 d = point - camera_.position;
-    lookAngles(glm::degrees(std::atan2(-d.x, -d.z)), glm::degrees(std::atan2(d.y, std::hypot(d.x, d.z))),
+    lookAngles(glm::degrees(math::viewYaw(d)), glm::degrees(math::viewPitch(d)),
                duration);
 }
 
@@ -471,7 +466,7 @@ void Player::flyThrough(const std::vector<glm::vec3>& pts, float speed) {
     fly_.s = 0.0f;
     fly_.active = fly_.path.size() > 1;
     const glm::vec3 d = flyPoint(2.0f) - fly_.path.front();
-    camera_.yaw = std::atan2(-d.x, -d.z);
+    camera_.yaw = math::viewYaw(d);
     camera_.pitch = 0.0f;
 }
 

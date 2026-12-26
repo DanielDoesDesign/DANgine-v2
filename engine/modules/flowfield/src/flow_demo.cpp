@@ -1,6 +1,7 @@
 #include <dangine/flowfield/flow_demo.h>
 
 #include <dangine/components.h>
+#include <dangine/math.h>
 #include <dangine/console.h>
 #include <dangine/cvar.h>
 #include <dangine/devtools.h>
@@ -37,8 +38,6 @@ bool allowedMove(const CostMap& m, glm::ivec2 a, glm::ivec2 b, const FieldSettin
     return d >= 0 && moveCost(m, m.index(a.x, a.y), d, s) < kUnreached;
 }
 
-float flatDistance(const glm::vec3& a, const glm::vec3& b) { return glm::length(glm::vec2(a.x - b.x, a.z - b.z)); }
-
 } // namespace
 
 HeightGrid demoTerrain(int size) {
@@ -73,7 +72,7 @@ void FlowDemo::attach(Registry& registry) {
     watch("ff_mover_x", mv([](const Mover& m) { return m.pos.x; }), "the ff_demo mover: x");
     watch("ff_mover_y", mv([](const Mover& m) { return m.pos.y; }), "the ff_demo mover: ground height");
     watch("ff_mover_z", mv([](const Mover& m) { return m.pos.z; }), "the ff_demo mover: z");
-    watch("ff_mover_dist", mv([](const Mover& m) { return m.active ? flatDistance(m.pos, m.goal) : -1.0f; }),
+    watch("ff_mover_dist", mv([](const Mover& m) { return m.active ? math::flatDistance(m.pos, m.goal) : -1.0f; }),
           "the ff_demo mover's distance to its goal, m (-1: no demo)");
     watch("ff_mover_arrived", mv([](const Mover& m) { return m.arrived ? 1 : 0; }), "the ff_demo mover reached its goal");
     watch("ff_mover_ticks", mv([](const Mover& m) { return m.ticks; }), "ticks the ff_demo mover has walked");
@@ -121,7 +120,7 @@ void FlowDemo::tick(float dt) {
     const CostMap* map = flow_->map();
     if (!f || !map || f->width != map->width || f->height != map->height) return; // still building
     const FieldSettings settings; // the demo field's
-    const float dist = flatDistance(m.pos, m.goal);
+    const float dist = math::flatDistance(m.pos, m.goal);
     if (dist < 0.15f) {
         m.arrived = true;
         return;

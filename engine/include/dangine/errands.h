@@ -5,6 +5,7 @@
 //   visit <npc id>   walk up to a person (Npc) and talk to them (quests.h talkTo)
 //   enter <level>    walk into the door (Portal) that leads to that level
 // The game adds its own kinds with addErrandKind (the sandbox: hunt).
+#include <dangine/math.h>
 #include <dangine/registry.h>
 
 #include <glm/glm.hpp>
@@ -43,8 +44,8 @@ void stopErrand(Scene& scene, const std::string& why);
 // Each update: steers the player toward the errand's goal and finishes or fails it.
 void errandSystem(Scene& scene, float dt);
 
-// For errand kinds: distance on the ground plane, and a walk to `goal` (a failed path goes in the result).
-float flatDistance(const glm::vec3& a, const glm::vec3& b);
+// For errand kinds: distance on the ground plane (math.h), and a walk to `goal` (a failed path goes in the result).
+using math::flatDistance;
 void errandWalkTo(Scene& scene, Errand& errand, const glm::vec3& goal);
 
 } // namespace dangine

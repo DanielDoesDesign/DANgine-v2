@@ -5,6 +5,7 @@
 #include "agents/weapon/melee_attack.h"
 
 #include <dangine/ai/brain.h>
+#include <dangine/math.h>
 #include <dangine/ai/navigation.h>
 #include <dangine/console.h>
 #include <dangine/devtools.h>
@@ -103,7 +104,7 @@ void registerInspect(Scene* s) {
                              const glm::vec2 at(std::strtof(a[1].c_str(), nullptr), std::strtof(a[2].c_str(), nullptr));
                              const float r = std::strtof(a[3].c_str(), nullptr);
                              s->registry.each<MeleeEnemyTuning, Brain, Transform>([&](EntityId e, MeleeEnemyTuning&, Brain& b, Transform& t) {
-                                 if (glm::length(glm::vec2(t.position.x, t.position.z) - at) > r) return;
+                                 if (glm::length(math::flat(t.position) - at) > r) return;
                                  Agent agent(*s, e);
                                  const glm::vec3 nav = navigate(agent);
                                  out += std::format("{} ({:.2f}, {:.2f}, {:.2f}) {} target {} nav ({:.2f}, {:.2f})\n", e, t.position.x, t.position.y,
@@ -126,7 +127,7 @@ void registerWatches(Scene* s) {
         const Transform* t = s->registry.get<Transform>(newestZombie(s->registry));
         const Transform* p = s->registry.get<Transform>(s->playerEntity);
         if (!t || !p) return -1.0;
-        return static_cast<double>(glm::length(glm::vec2(t->position.x - p->position.x, t->position.z - p->position.z)));
+        return static_cast<double>(math::flatDistance(t->position, p->position));
     }, "the newest mob's distance to the player, m (-1 none)");
     watch("sf_mob_swings", [s] { const MeleeAttack* w = s->registry.get<MeleeAttack>(newestZombie(s->registry)); return w ? w->swings : 0.0; }, "the newest mob's melee swings");
 }

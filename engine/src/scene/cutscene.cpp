@@ -6,6 +6,7 @@
 
 #include <dangine/files.h>
 #include <dangine/log.h>
+#include <dangine/math.h>
 #include <dangine/sequence.h>
 #include <nlohmann/json.hpp>
 
@@ -63,16 +64,11 @@ void aim(Camera& cam, const glm::vec3& pos, const glm::vec3& look) {
     const glm::vec3 d = look - pos;
     if (glm::length(d) < 1e-4f) return;
     const glm::vec3 f = glm::normalize(d);
-    cam.yaw = std::atan2(-f.x, -f.z);
-    cam.pitch = std::asin(std::clamp(f.y, -1.0f, 1.0f));
+    cam.yaw = math::viewYaw(f);
+    cam.pitch = math::viewPitch(f);
 }
 
-float wrapAngle(float a) { // to (-pi, pi]
-    const float pi = 3.14159265f;
-    while (a > pi) a -= 2.0f * pi;
-    while (a <= -pi) a += 2.0f * pi;
-    return a;
-}
+using math::wrapAngle;
 
 // One verb of a step as an action.
 SeqAction verb(Scene& scene, const std::string& name, const json& v) {
@@ -130,7 +126,7 @@ SeqAction verb(Scene& scene, const std::string& name, const json& v) {
                         *begun = true;
                         *start = {tr->position.x, tr->position.z};
                         const glm::vec2 d = dest - *start;
-                        if (glm::length(d) > 1e-3f) tr->yawDeg = glm::degrees(std::atan2(d.x, d.y));
+                        if (glm::length(d) > 1e-3f) tr->yawDeg = math::headingDeg(d);
                         playClip(scene, e, clip, {.loop = Loop::Loop});
                     }
                     *t += dt;

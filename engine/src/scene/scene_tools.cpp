@@ -1,6 +1,7 @@
 // MCP tools for driving a scene: query the player, walk somewhere, look, jump, probe, and an ASCII
 // top-down map that is far cheaper to read than a screenshot.
 #include <dangine/scene_tools.h>
+#include <dangine/math.h>
 
 #include <dangine/camera/active_camera.h>
 #include <dangine/camera/view_ray.h>
@@ -332,8 +333,8 @@ void dangine::registerSceneTools(Player& player, Scene& scene, SceneToolHooks ho
             if (a.contains("pitch")) pitch = glm::radians(a["pitch"].get<float>());
             if (a.contains("at")) {
                 const glm::vec3 d = v3(a["at"]) - from;
-                yaw = std::atan2(-d.x, -d.z);
-                pitch = std::atan2(d.y, std::hypot(d.x, d.z));
+                yaw = math::viewYaw(d);
+                pitch = math::viewPitch(d);
             }
             const float maxDistance = a.value("max", 60.0f);
             const auto cast = [&](float y) {

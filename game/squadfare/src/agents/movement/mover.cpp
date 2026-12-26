@@ -4,6 +4,7 @@
 #include "agents/movement/move_actions.h"
 #include "agents/stats/stamina.h"
 
+#include <dangine/math.h>
 #include <glm/geometric.hpp>
 #include <glm/trigonometric.hpp>
 #include <algorithm>
@@ -118,7 +119,7 @@ void registerMoverRules() {
         Mover* m = a.get<Mover>();
         if (!m) return;
         mobMoveTick(a.intent(), a.transform().position, *m);
-        a.transform().yawDeg = glm::degrees(std::atan2(m->facing.x, m->facing.y)); // +z at 0
+        a.transform().yawDeg = math::headingDeg(m->facing); // +z at 0
     });
 }
 

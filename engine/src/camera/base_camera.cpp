@@ -1,5 +1,6 @@
 #include <dangine/camera/base_camera.h>
 
+#include <dangine/math.h>
 #include <dangine/scene.h>
 #include <dangine/scene_node.h>
 
@@ -29,7 +30,7 @@ void BaseCamera::lookAngles(float yawDeg, float pitchDeg) {
 void BaseCamera::lookAt(const glm::vec3& point) {
     const glm::vec3 d = point - worldPosition();
     if (glm::dot(d, d) < 1e-8f) return;
-    lookAngles(glm::degrees(std::atan2(-d.x, -d.z)), glm::degrees(std::atan2(d.y, std::hypot(d.x, d.z))));
+    lookAngles(glm::degrees(math::viewYaw(d)), glm::degrees(math::viewPitch(d)));
 }
 
 void BaseCamera::zoom(float notches) {

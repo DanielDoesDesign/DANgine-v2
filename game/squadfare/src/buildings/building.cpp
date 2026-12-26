@@ -187,15 +187,17 @@ glm::vec3 buildingTint(int team) { return teamTint(team); }
 float buildingDistance(const Scene& scene, EntityId building, const glm::vec3& p) {
     const Building* b = scene.registry.get<Building>(building);
     const Transform* t = scene.registry.get<Transform>(building);
-    if (!b || !t) return 1e9f;
-    const glm::vec2 d = glm::max(glm::abs(glm::vec2(p.x - t->position.x, p.z - t->position.z)) - glm::vec2(b->size.x, b->size.z) * 0.5f, glm::vec2(0.0f));
-    return std::sqrt(d.x * d.x + d.y * d.y);
+    return b && t ? footprintOf(*b, t->position).distanceTo(math::flat(p)) : 1e9f;
+}
+
+math::Rect2 footprintOf(const Building& b, const glm::vec3& at) {
+    return math::Rect2::centred(math::flat(at), math::flat(b.size) * 0.5f);
 }
 
 float targetDistance(const Scene& scene, EntityId target, const glm::vec3& p) {
     if (scene.registry.has<Building>(target)) return buildingDistance(scene, target, p);
     const Transform* t = scene.registry.get<Transform>(target);
-    return t ? std::hypot(t->position.x - p.x, t->position.z - p.z) : 1e9f;
+    return t ? math::flatDistance(t->position, p) : 1e9f;
 }
 
 EntityId findBuilding(const Scene& scene, const std::string& kind, int team) {
