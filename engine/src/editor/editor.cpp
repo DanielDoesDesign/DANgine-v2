@@ -224,6 +224,18 @@ void Editor::reload() {
     rebuildIn_ = -1.0f;
 }
 
+void Editor::flyFrom(const glm::vec3& eye, float yawDeg, float pitchDeg, const glm::vec3& bodyFeet) {
+    if (studio_) return;
+    Player& p = *scene_.player;
+    setFlying(true);
+    bodyFeet_ = bodyFeet;
+    bodyYaw_ = yawDeg;
+    bodyPitch_ = 0.0f;
+    const PlayerBody& body = p.playerBody();
+    p.teleport(eye - (body.eye() - body.controller().position)); // feet under the eye
+    p.lookAngles(yawDeg, pitchDeg);
+}
+
 // Out of body: the camera flies through walls from where you stand; flying off again puts you
 // back where you stood, looking the way you looked.
 void Editor::setFlying(bool on) {

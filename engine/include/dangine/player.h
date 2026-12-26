@@ -102,6 +102,10 @@ public:
     // The view, the player tools and the pl_ watches then follow that body. A level load ends it.
     void possess(PlayerBody* body);
     bool possessing() const { return body_ != &ownBody_; }
+    // While suspended (the editor's camera), the Player drives its own body and a possess() is held
+    // until it resumes; resuming drives the possessed body again (its own if none).
+    void suspendPossession(bool on);
+    bool possessionSuspended() const { return suspended_; }
     // One tick of the possessed body by an agent's intent (agentSystem calls it), the view following.
     void updatePossessed(float dt, const PlayerInput& intent);
     // First person: the mouse turns the camera by in_mouse_sens (in_invert_y flips it), the keys walk
@@ -169,6 +173,8 @@ private:
 
     PlayerBody ownBody_;            // its own body, when it possesses no agent
     PlayerBody* body_ = &ownBody_;   // the body it drives: its own, or a possessed agent's (agent.h)
+    bool suspended_ = false;         // suspendPossession
+    PlayerBody* held_ = nullptr;     // the possessed body while suspended
     Camera camera_;
     glm::vec3 prevEye_{0.0f}; // the camera's position at the previous tick (viewCamera)
     bool firstPerson_ = true;

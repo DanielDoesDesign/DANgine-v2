@@ -110,6 +110,9 @@ public:
     // A gizmo handle grabbed at the crosshair: the mouse drags it, so the camera must not turn or move.
     bool holdsCamera() const { return gizmoDrag_ >= 0 && gizmoAim_; }
     bool flying() const { return flying_; }
+    // In game: out of body at once, the camera's eye at `eye` looking (yaw, pitch) in degrees; the fly
+    // key later lands it at `bodyFeet` (the game's camera, for games that view through a rig).
+    void flyFrom(const glm::vec3& eye, float yawDeg, float pitchDeg, const glm::vec3& bodyFeet);
     bool freezesWorld() const; // ed_freeze_world: the game's systems hold still while editing
     // The player start (the level's "start" spawn): Play begins there, never at the camera.
     std::optional<SpawnPoint> playerStart() const;

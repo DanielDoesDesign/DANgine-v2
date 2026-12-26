@@ -2,6 +2,7 @@
 #include <dangine/editor/editor_host.h>
 
 #include <dangine/bindings.h>
+#include <dangine/camera_rig.h>
 #include <dangine/cvar.h>
 #include <dangine/editor/editor_commands.h>
 #include <dangine/editor/editor_tools.h>
@@ -12,6 +13,7 @@
 
 #include <imgui.h>
 
+#include <cmath>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -48,6 +50,7 @@ public:
     void start() override {
         if (!studio_) return;
         editor_->setStudio(true);
+        ctx_->player.suspendPossession(true); // the studio's camera is the Player's own body
         begin();
         input().setMouseCaptured(false);
     }
@@ -63,7 +66,9 @@ public:
         }
         if (editor_->active()) { // hand the game back where it was
             editor_->end();
-            if (resume_) {
+            if (ctx_->player.possessionSuspended()) {
+                ctx_->player.suspendPossession(false); // its agent never moved
+            } else if (resume_) {
                 ctx_->player.teleport(resume_->feet);
                 ctx_->player.lookAngles(resume_->yawDeg, resume_->pitchDeg);
             }
@@ -71,6 +76,7 @@ public:
             return;
         }
         resume_ = here();
+        if (ctx_->scene.cameraRig) return beginFromGameCamera();
         begin();
     }
 
@@ -138,12 +144,29 @@ private:
         if (!editor_->begin(why)) log::warn("editor: {}", why);
     }
 
+    // A game that views through a camera rig: the editor's camera starts where the game's is, framed
+    // alike, flying; the possessed agent stays where it stands (the Player flies its own body).
+    void beginFromGameCamera() {
+        const Camera game = activeViewCamera(ctx_->scene);
+        const CameraRig& rig = *ctx_->scene.cameraRig;
+        const glm::vec3 feet = ctx_->player.body().position; // the agent's, before letting go of it
+        const glm::vec3 f = game.forward();
+        const glm::vec3 focus = game.position + f * rig.distance;
+        // A perspective eye that shows about the ortho view's height at the focus.
+        const float fovY = ctx_->player.camera().fovY;
+        const float back = game.ortho ? game.orthoHeight * 0.5f / std::tan(fovY * 0.5f) : rig.distance;
+        ctx_->player.suspendPossession(true);
+        begin();
+        editor_->flyFrom(focus - f * back, glm::degrees(game.yaw), glm::degrees(game.pitch), feet);
+    }
+
     // The studio's Play: from the level's player start, the editor's camera kept for the way back.
     void play() {
         studioLevel_ = ctx_->scene.world.name;
         resume_ = here();
         const std::optional<SpawnPoint> start = editor_->playerStart();
         editor_->end();
+        ctx_->player.suspendPossession(false); // the game drives its agent again
         if (start) {
             ctx_->player.teleport(start->position);
             ctx_->player.lookAngles(start->yawDeg, 0.0f);
@@ -156,6 +179,7 @@ private:
         playing_ = false;
         editor_->end();
         if (ctx_->scene.world.name != studioLevel_ && !enterLevel(ctx_->scene, studioLevel_, "start")) return;
+        ctx_->player.suspendPossession(true);
         begin();
         if (resume_) {
             ctx_->player.teleport(resume_->feet);

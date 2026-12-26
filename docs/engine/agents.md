@@ -50,7 +50,9 @@ skip both), then the character bodies and their Transforms.
 The local player controls one agent: `possess(scene, agent)` makes it `scene.playerEntity` and the
 engine `Player` drives its body (`Player::possess`). The player tools (`player_goto`,
 `player_teleport`, `player_state`) and the `pl_` watches then follow that agent. A level load ends
-possession; the game possesses again in its `playerArrived` hook.
+possession; the game possesses again in its `playerArrived` hook. While the editor is open the
+possession is suspended (`Player::suspendPossession`): the Player flies its own body as the editor's
+camera, a `possess` is held until it resumes, and the agent stays where it stands.
 
 The view is separate: a `CameraRig` following the agent (Squadfare), or the Player's own
 first-person eye (the sandbox, which keeps using the Player's own body until it moves onto agents).

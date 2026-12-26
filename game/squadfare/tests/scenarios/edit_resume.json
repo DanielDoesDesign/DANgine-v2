@@ -1,5 +1,5 @@
 {
-  "name": "in game, F4 edits the live level and F4 again plays on: the player is back where it stood, the edit kept",
+  "name": "in game, F4 edits the live level from the game camera's view and F4 again plays on: the player is back where it stood, the edit kept",
   "steps": [
     {"step": 5},
     {"expect": "ed_active", "eq": 0},
@@ -13,10 +13,12 @@
     {"step": 3},
     {"expect": "ed_active", "eq": 1},
     {"expect": "ed_entities", "eq": 1, "note": "the player start"},
-    {"note": "walk about while editing, and move the player start"},
-    {"hold": ["S"], "frames": 60},
+    {"expect": "ed_flying", "eq": 1, "note": "the editor's camera starts at the game's camera, flying, not on the player's feet"},
+    {"expect": "pl_y", "gt": 1.0, "note": "up where the game camera looks down from (the feet under its eye; standing they are at 0)"},
+    {"note": "fly about while editing, and move the player start"},
+    {"hold": ["D"], "frames": 60},
     {"step": 80},
-    {"expect": "pl_x", "le": 4.0, "note": "the editor's walk (the engine player's camera) went west"},
+    {"expect": "pl_x", "gt": 5.0, "note": "the editor's camera flew east"},
     {"exec": "edit select 0"},
     {"exec": "edit nudge 1 0"},
     {"expect": "ed_dirty", "eq": 1},

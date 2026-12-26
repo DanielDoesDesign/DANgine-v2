@@ -266,6 +266,7 @@ void PlayerBody::setNoclip(bool on) {
 
 void Player::spawn(const GridMap& map, const CollisionWorld& world) {
     body_ = &ownBody_; // a level load ends any possession (the agent went with the old level)
+    held_ = nullptr;
     body_->spawn(map, world);
     camera_.yaw = 0.0f;
     camera_.pitch = 0.0f;
@@ -530,9 +531,27 @@ void Player::registerWatches() {
 }
 
 void Player::possess(PlayerBody* body) {
+    if (suspended_) {
+        held_ = body;
+        return;
+    }
     body_ = body ? body : &ownBody_;
     prevEye_ = body_->eye();
     syncCamera();
+}
+
+void Player::suspendPossession(bool on) {
+    if (on == suspended_) return;
+    if (on) {
+        held_ = possessing() ? body_ : nullptr;
+        body_ = &ownBody_;
+        suspended_ = true;
+        return;
+    }
+    suspended_ = false;
+    PlayerBody* body = held_;
+    held_ = nullptr;
+    possess(body);
 }
 
 } // namespace dangine
