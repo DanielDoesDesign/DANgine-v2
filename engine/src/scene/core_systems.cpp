@@ -63,21 +63,10 @@ void playerSyncSystem(Scene& scene) {
 }
 
 void bodySystem(Scene& scene, float dt) {
-    const Transform* player = scene.registry.get<Transform>(scene.playerEntity);
     scene.registry.each<Body, Transform>([&](Entity e, Body& body, Transform& t) {
         if (scene.registry.has<Asleep>(e)) return; // far away: it holds still (sleep.h)
         body.controller.update(scene.world.collision, body.input, dt, body.settings);
-        // Bodies are not in the static world, so keep them out of the player's space by hand.
-        if (player && scene.player && !scene.player->noclip()) {
-            const glm::vec3 d = body.controller.position - player->position;
-            const float dist = glm::length(glm::vec2(d.x, d.z));
-            const float minDist = body.settings.halfWidth + scene.player->settings().halfWidth + 0.15f;
-            if (dist < minDist && std::abs(d.y) < 1.5f) {
-                const glm::vec2 dir = dist > 1e-4f ? glm::vec2(d.x, d.z) / dist : glm::vec2(1.0f, 0.0f);
-                const glm::vec3 push(dir.x * (minDist - dist), 0.0f, dir.y * (minDist - dist));
-                body.controller.position += scene.world.collision.move(body.controller.bounds(body.settings), push).moved;
-            }
-        }
+        // Bodies and the player are Jolt characters: they block each other (no push-apart needed).
         t.position = body.controller.position;
         if (const Squash* sq = scene.registry.get<Squash>(e)) {
             const float stretch = std::clamp(1.0f + body.controller.velocity.y * sq->amount, 0.75f, 1.3f);

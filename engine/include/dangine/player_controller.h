@@ -1,9 +1,11 @@
 #pragma once
-// Quake-style first-person movement: ground/air acceleration, friction, gravity, jump,
-// collide-and-slide against a CollisionWorld. Runs in fixed substeps for stable results.
-// Slopes: ground within PlayerMoveSettings' slope limits (solids and terrain apart) is walked up and down at the
-// same horizontal speed, following it down instead of hopping off, and standing on it does not
-// slide; steeper slopes are walls (walked into: slid along; stood on: slid down by gravity).
+// Quake-style first-person movement: ground/air acceleration, friction, gravity, jump. The
+// resulting velocity moves a Jolt character (a capsule, CollisionWorld::moveCharacter), which slides
+// along walls, walks up stairs (stepHeight) and is blocked by other characters. Runs in fixed
+// substeps for stable results. Slopes: ground within PlayerMoveSettings' slope limits (solids and
+// terrain apart) is walked up and down at the same horizontal speed, following it down instead of
+// hopping off, and standing on it does not slide; steeper slopes are walls (walked into: slid
+// along; stood on: slid down by gravity).
 #include <dangine/collision.h>
 
 #include <glm/vec2.hpp>

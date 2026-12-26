@@ -2,9 +2,8 @@
 
 There is no dynamic rigid-body simulation. The world is **static**, and movers collide with it and
 slide along it. The solids live in **Jolt Physics** (M15 step 13), which answers every collision
-query; Jolt only stores and queries here, it simulates nothing. The movement feel (acceleration,
-friction, jumps, step-up) stays in our code. Step 14 (planned, `docs/design/ENGINE_SPLIT.md`) turns
-the player and monsters into Jolt capsules.
+query; nothing is simulated as rigid bodies. The player and monsters are Jolt characters (capsules,
+M15 step 14). The movement feel (acceleration, friction, jumps) stays in our code.
 
 ## CollisionWorld (`collision.h`, `engine/src/physics/collision.cpp`)
 
@@ -31,15 +30,24 @@ the player and monsters into Jolt capsules.
   arrows, monster sight, doors and editor picking.
 - Level loading fills it: grid walls and brushes (`addGridMapColliders`), blocks, model colliders
   from cube lists, and `Solid` entities. Nothing is added per frame.
+- **Characters** (`Character`, `moveCharacter`): a capsule (radius, height, step height, slope
+  limits) moved by Jolt's `CharacterVirtual`: it slides along walls, walks up stairs and follows the
+  floor down while walking, keeps 5 mm off walls, and blocks other characters (the player and
+  monsters cannot overlap). A `Character` handle is made by its first move, leaves the world when
+  destroyed, and is remade after `clear()`; a copy starts empty. Jolt's character has one slope
+  limit, so each move uses the strictest limit (solids or terrain) of the sloped surfaces it last
+  touched. Characters are not solids: `raycast`, `overlaps` and `move` do not see them.
 - **Collision view:** F12 > View > Collision (cvar `r_show_collision`) draws the Jolt shapes within
   20 m of the camera as lines, orange for solids and green for terrain, over the game and the editor
   (`debugTriangles`).
 
 ## PlayerController (`player_controller.h`)
 
-Quake-style movement: ground and air acceleration, friction, gravity, jump, step-up
-(`PlayerMoveSettings::stepHeight`, 0.25 m), and slopes walked at constant horizontal speed, up to
-the settings' slope limits.
+Quake-style movement: ground and air acceleration, friction, gravity, jump, and slopes walked at
+constant horizontal speed, up to the settings' slope limits. The velocity moves the controller's
+Jolt character, which walks up stairs (`PlayerMoveSettings::stepHeight`, 0.25 m); what the move did
+not travel (into a wall, a ceiling, the floor) is taken off the velocity. The capsule's radius is
+`halfWidth` and its height `height`.
 `update(world, PlayerInput, dt, settings)` runs fixed substeps for stable results. The input is a
 plain `PlayerInput` (strafe/forward, yaw, jump, run).
 
