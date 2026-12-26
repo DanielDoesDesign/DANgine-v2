@@ -1,0 +1,346 @@
+#include <dangine/tiles/tile_level.h>
+#include <dangine/tiles/tile_mesh.h>
+
+#include <dangine/collision.h>
+#include <dangine/console.h>
+#include <dangine/core_systems.h>
+#include <dangine/devtools.h>
+#include <dangine/files.h>
+#include <dangine/frustum.h>
+#include <dangine/jobs.h>
+#include <dangine/levels.h>
+#include <dangine/log.h>
+#include <dangine/player.h>
+#include <dangine/scene.h>
+
+#include <glm/geometric.hpp>
+#include <nlohmann/json.hpp>
+
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <limits>
+#include <cmath>
+#include <cstdlib>
+#include <filesystem>
+#include <format>
+#include <fstream>
+#include <memory>
+#include <sstream>
+#include <thread>
+#include <vector>
+
+namespace dangine::tiles {
+
+using nlohmann::json;
+
+namespace {
+
+// The loaded tile level (one scene at a time, like the engine's other loaders).
+struct TileLevelState {
+    TileLevelSettings settings;
+    std::shared_ptr<const TileMap> map; // null: not a tile level
+    std::vector<Job> jobs;               // the chunks still meshing
+    int generation = 0;                  // bumped by every clear: late commits of an old level are dropped
+    int chunks = 0, chunksReady = 0, triangles = 0;
+    std::atomic<int> chunksOnWorker{0};
+    std::thread::id mainThread;
+    Renderer* whiteFor = nullptr; // the renderer `white` was made on
+    TextureHandle white = 0;      // the coloured statics' texture
+};
+
+// A chunk as a job's prepare leaves it: its meshes and its collision shape.
+struct ChunkBuilt {
+    TileChunkMesh mesh;
+    PreparedTriangleMesh shape;
+};
+
+TileLevelState& state() {
+    static TileLevelState s;
+    return s;
+}
+
+glm::vec3 vec3Of(const json& j, glm::vec3 fallback) {
+    return j.is_array() && j.size() == 3 ? glm::vec3(j[0].get<float>(), j[1].get<float>(), j[2].get<float>()) : fallback;
+}
+
+bool readBinaryAsset(const std::string& relativePath, std::string& out) {
+    std::ifstream in(std::filesystem::path(executableDir()) / relativePath, std::ios::binary);
+    if (!in) return false;
+    std::ostringstream ss;
+    ss << in.rdbuf();
+    out = ss.str();
+    return true;
+}
+
+// The materials file's table `name` (its default when empty), and the atlas path. Without a file:
+// identity layers and no atlas.
+TileMaterials loadMaterials(const std::string& file, const std::string& name, std::string& atlas) {
+    bool ok = false;
+    const std::string text = readTextAsset(file, &ok);
+    const json j = ok ? json::parse(text, nullptr, false) : json();
+    if (!j.is_object()) {
+        if (ok) log::warn("tiles: materials file '{}' does not parse", file);
+        atlas.clear();
+        return identityMaterials(8, 9);
+    }
+    TileMaterials m;
+    m.columns = j.value("columns", 8);
+    m.rows = j.value("rows", 9);
+    m.cellPixels = j.value("cell", 64);
+    atlas = j.value("atlas", std::string());
+    const std::string table = name.empty() ? j.value("default", std::string()) : name;
+    const json tables = j.value("tables", json::object());
+    if (tables.contains(table) && tables[table].is_array()) {
+        m.layers = tables[table].get<std::vector<int>>();
+    } else {
+        log::warn("tiles: no material table '{}' in '{}': ids are atlas layers", table, file);
+        m.layers = identityMaterials(m.columns, m.rows).layers;
+    }
+    return m;
+}
+
+TileLook lookOf(const json& level) {
+    TileLook look;
+    look.ambient = vec3Of(level.value("ambient", json()), look.ambient);
+    const json sun = level.value("sun", json::object());
+    const glm::vec3 dir = vec3Of(sun.value("direction", json()), look.toSun);
+    if (glm::dot(dir, dir) > 0.0f) look.toSun = glm::normalize(dir);
+    look.sunColor = vec3Of(sun.value("color", json()), look.sunColor);
+    return look;
+}
+
+// A level with no geometry (metadata and entities only): a flat floor at level 0 reaching kFlatMargin tiles
+// past its farthest entity, at least one chunk.
+constexpr int kFlatMargin = 8;
+TileMap flatMapFor(const json& level) {
+    int w = kChunkTiles, h = kChunkTiles;
+    for (const json& e : level.value("entities", json::array())) {
+        const json pos = e.value("pos", json::array());
+        if (pos.size() < 2) continue;
+        w = std::max(w, static_cast<int>(std::ceil(pos[0].get<float>())) + kFlatMargin);
+        h = std::max(h, static_cast<int>(std::ceil(pos[pos.size() == 3 ? 2 : 1].get<float>())) + kFlatMargin);
+    }
+    return makeTileMap(w, h);
+}
+
+bool noGeometry(const json& level) {
+    for (const char* key : {"tiles", "grid", "terrain", "scene", "generate"}) {
+        if (level.contains(key)) return false;
+    }
+    return true;
+}
+
+void clearTiles(Scene&) {
+    TileLevelState& s = state();
+    for (const Job& j : s.jobs) j.cancel();
+    s.jobs.clear();
+    s.map.reset();
+    ++s.generation;
+}
+
+bool loadTiles(Scene& scene, const json& level) {
+    TileLevelState& s = state();
+    auto map = std::make_shared<TileMap>();
+    if (level.contains("tiles")) {
+        const std::string path = "assets/" + level.value("tiles", std::string());
+        std::string bytes, error;
+        if (!readBinaryAsset(path, bytes)) {
+            log::error("level: tiles '{}': cannot read", path);
+            return false;
+        }
+        if (!decodeTileSidecar(bytes, *map, error)) {
+            log::error("level: tiles '{}': {}", path, error);
+            return false;
+        }
+    } else {
+        *map = flatMapFor(level);
+        log::info("level: no tiles: a flat floor of {} x {} tiles under its entities", map->width, map->height);
+    }
+    std::string atlasPath;
+    const auto materials = std::make_shared<const TileMaterials>(loadMaterials(s.settings.materials, level.value("materials", std::string()), atlasPath));
+    const auto look = std::make_shared<const TileLook>(lookOf(level));
+    s.map = map;
+    s.chunks = map->chunksX() * map->chunksZ();
+    s.chunksReady = s.triangles = 0;
+    s.chunksOnWorker = 0;
+    s.mainThread = std::this_thread::get_id();
+    scene.loadStats.mark("parse");
+
+    // The walk grid the player's goto uses: open everywhere.
+    GridMap& grid = scene.world.map;
+    grid = {};
+    grid.name = level.value("name", scene.world.name);
+    grid.tileSize = kTileSize;
+    grid.rows.assign(static_cast<std::size_t>(map->height), std::string(static_cast<std::size_t>(map->width), '.'));
+    grid.ambient = look->ambient;
+
+    // Invisible walls round the map.
+    CollisionWorld& collision = scene.world.collision;
+    const float w = static_cast<float>(map->width), h = static_cast<float>(map->height), lo = -64.0f, hi = 256.0f;
+    for (const AABB& b : {AABB{{-1, lo, -1}, {0, hi, h + 1}}, AABB{{w, lo, -1}, {w + 1, hi, h + 1}}, AABB{{-1, lo, -1}, {w + 1, hi, 0}},
+                          AABB{{-1, lo, h}, {w + 1, hi, h + 1}}}) {
+        collision.addBox(b);
+    }
+
+    // The chunks: meshed on the job workers, uploaded and given collision on the main thread.
+    Renderer& r = *scene.renderer;
+    if (s.whiteFor != &r) {
+        const std::uint8_t px[4] = {255, 255, 255, 255};
+        s.white = r.createTexture(1, 1, px);
+        s.whiteFor = &r;
+    }
+    const TextureHandle atlas = atlasPath.empty() ? 0 : scene.assets.texture(r, atlasPath);
+    const TextureHandle white = s.white;
+    const int generation = s.generation;
+    std::shared_ptr<const TileMap> shared = map;
+    for (int cz = 0; cz < map->chunksZ(); ++cz) {
+        for (int cx = 0; cx < map->chunksX(); ++cx) {
+            s.jobs.push_back(jobs().submit(
+                static_cast<float>(cz * map->chunksX() + cx),
+                [shared, materials, look, cx, cz] {
+                    if (std::this_thread::get_id() != state().mainThread) ++state().chunksOnWorker;
+                    ChunkBuilt built{buildTileChunk(*shared, *materials, *look, cx, cz), {}};
+                    built.shape = prepareTriangleMesh(built.mesh.collision); // Jolt's shape too: the slow part
+                    return built;
+                },
+                [&scene, atlas, white, generation](ChunkBuilt& chunk) {
+                    TileChunkMesh& c = chunk.mesh;
+                    TileLevelState& st = state();
+                    if (st.generation != generation) return;
+                    Renderer& rr = *scene.renderer;
+                    for (const auto& [mesh, texture] : {std::pair{&c.textured, atlas ? atlas : white}, std::pair{&c.coloured, white}}) {
+                        if (mesh->vertices.empty()) continue;
+                        LevelView::Static st2;
+                        st2.mesh = rr.createMesh(*mesh);
+                        st2.texture = texture;
+                        st2.bounds = meshBounds(*mesh);
+                        scene.world.view.statics.push_back(st2);
+                    }
+                    scene.world.collision.addTriangleMesh(chunk.shape);
+                    st.triangles += static_cast<int>(c.collision.size() / 3);
+                    ++st.chunksReady;
+                }));
+        }
+    }
+    // The whole level now (entities land on it, the player stands on it), meshed on the workers: the main
+    // thread commits and waits rather than helping (jobs().flush() would mesh some here). After a few
+    // seconds without workers, it helps after all.
+    const auto waitStart = std::chrono::steady_clock::now();
+    const auto allDone = [&s] { return std::all_of(s.jobs.begin(), s.jobs.end(), [](const Job& j) { return j.finished(); }); };
+    while (!allDone()) {
+        jobs().pumpCommits(std::numeric_limits<float>::infinity());
+        if (std::chrono::steady_clock::now() - waitStart > std::chrono::seconds(5)) jobs().flush();
+        else std::this_thread::yield();
+    }
+    s.jobs.clear();
+    collision.optimize();
+    scene.loadStats.mark("meshes");
+
+    // Placed entities, on the tile surface under them.
+    const json entries = level.value("entities", json::array());
+    for (const json& e : entries) {
+        MapEntity ent;
+        ent.type = e.value("type", std::string());
+        const json pos = e.value("pos", json::array());
+        const bool xyz = pos.size() == 3;
+        const float x = pos.size() >= 2 ? pos[0].get<float>() : 0.0f, z = pos.size() >= 2 ? pos[xyz ? 2 : 1].get<float>() : 0.0f;
+        ent.position = {x, tileHeightAt(*map, x, z), z};
+        ent.yawDeg = e.value("yaw", 0.0f);
+        ent.scale = e.value("scale", 1.0f);
+        grid.entities.push_back(std::move(ent));
+    }
+    for (std::size_t i = 0; i < grid.entities.size(); ++i) spawnMapEntity(scene, i, entries);
+    // The start: the player_start entity (its front, +z at yaw 0, is the facing), else the map's middle.
+    const float midX = w * 0.5f, midZ = h * 0.5f;
+    SpawnPoint start{{midX, tileHeightAt(*map, midX, midZ), midZ}, 0.0f};
+    scene.registry.each<PlayerStart, Transform>([&](Entity, PlayerStart&, Transform& t) { start = {t.position, t.yawDeg + 180.0f}; });
+    scene.world.spawns["start"] = start;
+    grid.spawn = start.position;
+    if (scene.levelHooks.afterSpawn) scene.levelHooks.afterSpawn(scene);
+    scene.loadStats.mark("entities");
+
+    // Light for the entities: ambient and sun, blocked by the collision.
+    scene.world.lighting.sunDirection = look->toSun;
+    scene.world.lighting.sunColor = look->sunColor;
+    scene.world.lighting.lineOfSight = [&collision](const glm::vec3& from, const glm::vec3& to) {
+        const glm::vec3 d = to - from;
+        const float len = glm::length(d);
+        RayHit hit;
+        return len < 0.05f || !collision.raycast(from, d / len, len - 0.02f, hit);
+    };
+    lightingSystem(scene);
+    scene.loadStats.mark("lighting");
+
+    const json fog = level.value("fog", json::object());
+    FogSettings& f = scene.world.view.fog;
+    f.color = vec3Of(fog.value("color", json()), glm::vec3(0.45f, 0.58f, 0.72f));
+    f.start = fog.value("start", 60.0f);
+    f.end = fog.value("end", 220.0f);
+    scene.world.view.clearColor = f.color;
+    scene.world.view.viewDistance = f.end + 20.0f;
+    return true;
+}
+
+} // namespace
+
+const TileMap* currentTileMap() { return state().map.get(); }
+
+void registerTileLevels(Scene& scene, TileLevelSettings settings) {
+    state().settings = std::move(settings);
+    LevelLoader kind;
+    kind.name = "tiles";
+    kind.matches = [](const json& level) {
+        return level.is_object() && ((level.contains("tiles") && level["tiles"].is_string()) || noGeometry(level));
+    };
+    kind.load = loadTiles;
+    kind.clear = clearTiles;
+    kind.outdoors = true;
+    registerLevelLoader(std::move(kind));
+
+    const Scene* sc = &scene;
+    watch("tl_loaded", [] { return state().map ? 1.0 : 0.0; }, "1 when the level is a tile map (dangine_tiles)");
+    watch("tl_width", [] { return state().map ? static_cast<double>(state().map->width) : 0.0; }, "tile map: width in tiles (x)");
+    watch("tl_height", [] { return state().map ? static_cast<double>(state().map->height) : 0.0; }, "tile map: height in tiles (z)");
+    watch("tl_chunks", [] { return static_cast<double>(state().chunks); }, "tile map: chunks (16 x 16 tiles) in the last load");
+    watch("tl_chunks_ready", [] { return static_cast<double>(state().chunksReady); }, "tile map: chunks meshed, uploaded and given collision");
+    watch("tl_chunks_worker", [] { return static_cast<double>(state().chunksOnWorker.load()); },
+          "tile map: chunks whose mesh was built on a job worker (not the main thread)");
+    watch("tl_triangles", [] { return static_cast<double>(state().triangles); }, "tile map: collision triangles in all chunks");
+    watch("tl_ground_player", [sc] {
+        const TileMap* m = state().map.get();
+        if (!m || !sc->player) return -1000.0;
+        const glm::vec3 p = sc->player->body().position;
+        return static_cast<double>(tileHeightAt(*m, p.x, p.z));
+    }, "tile map: the tile surface height under the player's feet (-1000: no tile level)");
+    watch("tl_player_gap", [sc] {
+        const TileMap* m = state().map.get();
+        if (!m || !sc->player) return 0.0;
+        const glm::vec3 p = sc->player->body().position;
+        return static_cast<double>(p.y - tileHeightAt(*m, p.x, p.z));
+    }, "tile map: the player's feet above the tile surface under them (0 standing on it)");
+
+    console().addCommand("tile_at", "tile_at <x> <z>: the tile there (level, preset, rotation, material) and its surface height",
+                         [](const Console::Args& a, std::string& out) {
+                             const TileMap* m = state().map.get();
+                             if (!m) {
+                                 out += "not a tile level\n";
+                                 return;
+                             }
+                             if (a.size() < 3) {
+                                 out += "usage: tile_at <x> <z>\n";
+                                 return;
+                             }
+                             const float x = std::strtof(a[1].c_str(), nullptr), z = std::strtof(a[2].c_str(), nullptr);
+                             const int tx = static_cast<int>(std::floor(x)), tz = static_cast<int>(std::floor(z));
+                             if (!m->contains(tx, tz)) {
+                                 out += "outside the map\n";
+                                 return;
+                             }
+                             const Tile& t = m->at(tx, tz);
+                             out += std::format("tile ({}, {}): level {} preset {} rotation {} material {}; height at ({}, {}) = {:.4f}\n", tx, tz,
+                                                t.level, t.preset, t.rotation, t.material, x, z, tileHeightAt(*m, x, z));
+                         });
+}
+
+} // namespace dangine::tiles

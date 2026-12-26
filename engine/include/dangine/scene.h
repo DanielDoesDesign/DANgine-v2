@@ -129,6 +129,8 @@ struct TerrainLook {
 struct World {
     std::string name;   // the level's file name (assets/maps/<name>.json)
     std::string title;  // shown on the HUD
+    std::string description;        // the level's "description" (levels.h, LevelMeta)
+    std::vector<std::string> modes; // the game modes it supports ("modes")
     std::string source; // the JSON it was built from (after generation)
     GridMap map;        // dungeons: the tile map; outdoors: the walk grid
     CollisionWorld collision;
