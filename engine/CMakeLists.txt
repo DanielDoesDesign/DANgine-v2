@@ -91,6 +91,7 @@ add_library(dangine STATIC
     src/scene/biomes.cpp
     src/scene/rigs.cpp
     src/scene/scene_commands.cpp
+    src/scene/scene_node.cpp
     src/scene/core_systems.cpp
     src/scene/message_log.cpp
     src/scene/scene_tools.cpp

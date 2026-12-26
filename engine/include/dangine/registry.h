@@ -27,6 +27,15 @@ namespace dangine {
 using EntityId = std::uint32_t;
 inline constexpr EntityId kNoEntity = 0;
 
+// An entity's place in the scene graph (DANgine v1's SceneNode, on entities; the functions are in
+// scene_node.h). The parent owns its children: destroying it destroys them. Its Transform is local
+// to the parent. Kept by attachChild / detachChild only; an entity without one is a root.
+struct SceneNode {
+    EntityId parent = kNoEntity;
+    std::vector<EntityId> children;
+    unsigned category = 0; // bit flags a NodeCommand matches (scene_node.h)
+};
+
 // All entities and their components. Not thread safe; systems run on the main thread.
 class Registry {
 public:
@@ -41,11 +50,20 @@ public:
     bool alive(EntityId e) const { return std::find(alive_.begin(), alive_.end(), e) != alive_.end(); }
     const std::vector<EntityId>& entities() const { return alive_; }
 
-    // Destroys now, or after the current each() if one is running.
+    // Destroys now, or after the current each() if one is running; its scene-graph children with it.
     void destroy(EntityId e) {
         if (iterating_ > 0) {
             pendingDestroy_.push_back(e);
             return;
+        }
+        if (SceneNode* node = get<SceneNode>(e)) { // the parent owns its children
+            const std::vector<EntityId> children = std::move(node->children);
+            if (SceneNode* parent = node->parent != kNoEntity ? get<SceneNode>(node->parent) : nullptr)
+                std::erase(parent->children, e);
+            for (EntityId c : children) {
+                if (SceneNode* child = get<SceneNode>(c)) child->parent = kNoEntity;
+                destroy(c);
+            }
         }
         for (auto& [type, store] : stores_) store->remove(e);
         std::erase(alive_, e);

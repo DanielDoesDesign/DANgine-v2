@@ -6,6 +6,7 @@
 #include <dangine/components.h>
 #include <dangine/registry.h>
 #include <dangine/scene.h>
+#include <dangine/scene_node.h>
 
 namespace dangine {
 
@@ -28,7 +29,18 @@ public:
     template <class T> T& add(T component = {}) { return scene_->registry.add<T>(id_, std::move(component)); }
     template <class T> void remove() { scene_->registry.remove<T>(id_); }
 
+    // Destroys it and its children (scene_node.h).
     void destroy() { scene_->registry.destroy(id_); }
+
+    // Its place in the scene graph (scene_node.h, v1's SceneNode).
+    bool attachChild(Entity child) { return dangine::attachChild(*scene_, id_, child.id_); }
+    Entity detachChild(Entity child) { return {*scene_, dangine::detachChild(*scene_, id_, child.id_)}; }
+    Entity parent() const { return {*scene_, parentOf(*scene_, id_)}; }
+    const std::vector<EntityId>& children() const { return childrenOf(*scene_, id_); }
+    glm::mat4 worldTransform() const { return dangine::worldTransform(*scene_, id_); }
+    glm::vec3 worldPosition() const { return dangine::worldPosition(*scene_, id_); }
+    unsigned category() const { return categoryOf(*scene_, id_); }
+    void setCategory(unsigned category) { dangine::setCategory(*scene_, id_, category); }
 
     bool operator==(const Entity& o) const { return id_ == o.id_ && scene_ == o.scene_; }
 

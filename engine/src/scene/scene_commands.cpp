@@ -17,6 +17,7 @@
 #include <dangine/quests.h>
 #include <dangine/rigs.h>
 #include <dangine/scene.h>
+#include <dangine/scene_node.h>
 #include <dangine/heightfield.h>
 
 #include <glm/geometric.hpp>
@@ -77,6 +78,8 @@ void levelCommands(Scene& scene) {
                      takeControl(*s);
                      out += enterLevel(*s, a[1], a.size() > 2 ? a[2] : "start") ? "ok\n" : "failed (see log)\n";
                  });
+    c.addCommand("scene_graph", "scene_graph: the entities as a tree (children under their parent): id, kind, category, local position",
+                 [s](const Console::Args&, std::string& out) { out += printSceneGraph(*s); });
     c.addCommand("respawn", "restart the current level: player to its start, items and monsters back",
                  [s](const Console::Args&, std::string& out) {
                      if (s->levelHooks.respawn) s->levelHooks.respawn(*s); // a fresh start: nothing carries over
