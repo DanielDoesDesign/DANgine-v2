@@ -39,3 +39,25 @@ back. The editor uses these for the prefab thumbnails (`dangine/editor/thumbnail
 
 Models: `obj_model.cpp` loads OBJ (`model.h`); `mesh_edges.h` extracts feature edges for the
 editor's edges-only wireframe. Rigged Blockbench models are drawn per bone (@ref animation).
+
+## glTF scenes
+
+`gltf_model.cpp` (`gltf_model.h`, on cgltf) loads the `.glb` files Blender exports for cave levels
+(docs/design/BLENDER.md) into CPU data, like the OBJ loader: no GL, so it can run in a job's prepare on a
+worker, and the caller uploads the parts and images on the main thread. A `GltfModel` holds:
+
+- **nodes** in file order: name, parent and children, local and world matrices, the glTF mesh index, and
+  the node's extras as JSON (an empty object when there are none). That is where the Blender contract
+  lives: an `AREA_<id>` node carries `{"dg_area": "<id>", ...}`, a portal `{"dg_portal": [a, b]}`, a
+  collision mesh `{"dg_collision": true}`.
+- each mesh node's **parts**, one `MeshData` per material, already in scene space (the node's world
+  transform is applied to positions and normals), because level building, collision and culling all work
+  in scene space. Vertex colours (`COLOR_0`) go into `Vertex::color`, white without them. UVs are not
+  flipped: glTF and the engine both put v = 0 at the image's top row.
+- **materials** (name, base-colour factor, base-colour image) and **images**, decoded to RGBA with
+  stb_image (PNG, TGA or BMP; the images must be embedded, as in a `.glb`).
+
+Skins, animations, cameras and lights are ignored: Blockbench stays the rig path and the level editor owns
+lights. A file that requires an extension (Draco compression, say) fails with the extension's name, and a
+file that is not glTF fails with "not a glTF file". The tests load the Blender fixture
+`tests/data/cave_fixture.glb` (`tests/test_gltf_model.cpp`).
