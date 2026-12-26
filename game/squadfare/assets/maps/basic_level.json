@@ -1,0 +1,10 @@
+{
+  "name": "basic_level",
+  "title": "BasicLevel",
+  "description": "Level that was meant to contain some flat playing field. Corrupted itself somehow!",
+  "modes": ["free"],
+  "tiles": "maps/basic_level.tiles",
+  "entities": [
+    {"type": "player_start", "pos": [57.75, 0.681, 129.669], "yaw": 0.0, "name": "Node3D", "groups": ["spawn_any", "spawn_freeroam"]}
+  ]
+}

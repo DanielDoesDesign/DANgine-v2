@@ -1,0 +1,11 @@
+{
+  "name": "overworld",
+  "title": "Overworld1",
+  "description": "Overworld1",
+  "modes": ["free", "war"],
+  "tiles": "maps/overworld.tiles",
+  "entities": [
+    {"type": "player_start", "pos": [51.465, 9.333, 51.29], "yaw": 0.0, "name": "SpawnPoint", "groups": ["spawn_any", "spawn_freeroam"]},
+    {"type": "portal", "pos": [54.401, 6.603, 51.162], "yaw": 0.0, "name": "PortalObject"}
+  ]
+}

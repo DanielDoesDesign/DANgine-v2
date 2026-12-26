@@ -1,0 +1,14 @@
+{
+  "name": "Step 9 map export: 'level protoworld' loads First Concept: 100 x 100 tiles, 3 entities (passes once the tiles loader, step 8, is merged)",
+  "steps": [
+    {"exec": "level protoworld"},
+    {"step": 5},
+    {"expect": "map_w", "eq": 100, "note": "tiles across (x)"},
+    {"expect": "map_h", "eq": 100, "note": "tiles down (z)"},
+    {"expect": "ld_entities", "ge": 1, "note": "at least the player start"},
+    {"expect": "pl_x", "ge": 77.55},
+    {"expect": "pl_x", "le": 79.55},
+    {"expect": "pl_z", "ge": 56.95},
+    {"expect": "pl_z", "le": 58.95, "note": "the player starts at the map's spawn point"}
+  ]
+}

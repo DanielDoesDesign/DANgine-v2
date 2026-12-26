@@ -67,4 +67,12 @@ if(DANGINE_BUILD_TESTS)
                  WORKING_DIRECTORY ${squadfare_dir})
         set_tests_properties(squadfare.${scenario_name} PROPERTIES LABELS "squadfare;scenario" TIMEOUT 120)
     endforeach()
+    # The map exporter (tools/squadfare/, docs/squadfare/maps.md): sidecar round-trip, the committed
+    # maps, and spot checks against the Squadfare source when it is on this machine.
+    find_package(Python3 COMPONENTS Interpreter QUIET)
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME squadfare.maps_exporter
+                 COMMAND Python3::Interpreter -m unittest discover -s ${CMAKE_SOURCE_DIR}/tools/squadfare -p "test_*.py")
+        set_tests_properties(squadfare.maps_exporter PROPERTIES LABELS "squadfare" TIMEOUT 120)
+    endif()
 endif()

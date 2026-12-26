@@ -1,0 +1,28 @@
+{
+  "name": "zoo",
+  "title": "Zoo",
+  "description": "Level to display assests",
+  "modes": ["free"],
+  "tiles": "maps/zoo.tiles",
+  "entities": [
+    {"type": "player_start", "pos": [79.177, 5.455, 50.645], "yaw": 0.0, "name": "SpawnPoint", "groups": ["spawn_any", "spawn_freeroam"]},
+    {"type": "sprite", "texture": "res://Assets/sprites/foliage/bamboo01.png", "pos": [5.569, 2.911, 66.397], "yaw": 0.0, "name": "Sprite3D"},
+    {"type": "sprite", "texture": "res://Assets/sprites/foliage/bamboo02.png", "pos": [11.244, 3.074, 66.397], "yaw": 0.0, "name": "Sprite3D2"},
+    {"type": "sprite", "texture": "res://Assets/sprites/foliage/bamboo03.png", "pos": [15.8, 2.911, 66.397], "yaw": 0.0, "name": "Sprite3D3"},
+    {"type": "sprite", "texture": "res://Assets/sprites/foliage/bamboo04.png", "pos": [20.555, 2.138, 66.397], "yaw": 0.0, "name": "Sprite3D4"},
+    {"type": "sprite", "texture": "res://Assets/sprites/foliage/bamboo05.png", "pos": [23.837, 2.649, 66.397], "yaw": 0.0, "name": "Sprite3D5"},
+    {"type": "sprite", "texture": "res://Assets/sprites/foliage/bamboo06.png", "pos": [28.078, 2.093, 66.397], "yaw": 0.0, "name": "Sprite3D6"},
+    {"type": "sprite", "texture": "res://Assets/sprites/foliage/bush01.png", "pos": [5.569, 2.453, 78.12], "yaw": 0.0, "name": "Sprite3D"},
+    {"type": "sprite", "texture": "res://Assets/sprites/foliage/bush02.png", "pos": [10.198, 0.949, 78.12], "yaw": 0.0, "name": "Sprite3D2"},
+    {"type": "sprite", "texture": "res://Assets/sprites/foliage/bush03.png", "pos": [14.753, 1.015, 78.12], "yaw": 0.0, "name": "Sprite3D3"},
+    {"type": "sprite", "texture": "res://Assets/sprites/foliage/bush04.png", "pos": [19.509, 0.831, 78.12], "yaw": 0.0, "name": "Sprite3D4"},
+    {"type": "sprite", "texture": "res://Assets/sprites/foliage/bush05.png", "pos": [25.406, 2.486, 78.12], "yaw": 0.0, "name": "Sprite3D5"},
+    {"type": "sprite", "texture": "res://Assets/sprites/foliage/cactus01.png", "pos": [5.569, 2.453, 83.866], "yaw": 0.0, "name": "Sprite3D"},
+    {"type": "sprite", "texture": "res://Assets/sprites/foliage/cactus02.png", "pos": [10.198, 2.093, 83.866], "yaw": 0.0, "name": "Sprite3D2"},
+    {"type": "sprite", "texture": "res://Assets/sprites/foliage/cactus03.png", "pos": [14.753, 2.42, 83.866], "yaw": 0.0, "name": "Sprite3D3"},
+    {"type": "sprite", "texture": "res://Assets/sprites/foliage/cactus04.png", "pos": [19.509, 2.727, 83.866], "yaw": 0.0, "name": "Sprite3D4"},
+    {"type": "sprite", "texture": "res://Assets/sprites/foliage/bigtree01.png", "pos": [5.569, 4.84, 72.183], "yaw": 0.0, "name": "Sprite3D"},
+    {"type": "sprite", "texture": "res://Assets/sprites/foliage/bigtree02.png", "pos": [11.244, 5.003, 72.183], "yaw": 0.0, "name": "Sprite3D2"},
+    {"type": "sprite", "texture": "res://Assets/sprites/foliage/bigtree03.png", "pos": [15.8, 4.84, 72.183], "yaw": 0.0, "name": "Sprite3D3"}
+  ]
+}

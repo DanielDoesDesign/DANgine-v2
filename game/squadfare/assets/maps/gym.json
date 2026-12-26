@@ -1,0 +1,10 @@
+{
+  "name": "gym",
+  "title": "Gym",
+  "description": "Level to test movement and physics",
+  "modes": ["free"],
+  "tiles": "maps/gym.tiles",
+  "entities": [
+    {"type": "player_start", "pos": [79.177, 5.455, 50.645], "yaw": 0.0, "name": "SpawnPoint", "groups": ["spawn_any", "spawn_freeroam"]}
+  ]
+}

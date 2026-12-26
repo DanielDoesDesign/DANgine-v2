@@ -1,0 +1,14 @@
+{
+  "name": "Step 9 map export: 'level flatland' loads Flatland: 100 x 100 tiles, 20 entities (passes once the tiles loader, step 8, is merged)",
+  "steps": [
+    {"exec": "level flatland"},
+    {"step": 5},
+    {"expect": "map_w", "eq": 100, "note": "tiles across (x)"},
+    {"expect": "map_h", "eq": 100, "note": "tiles down (z)"},
+    {"expect": "ld_entities", "ge": 1, "note": "at least the player start"},
+    {"expect": "pl_x", "ge": 56.53},
+    {"expect": "pl_x", "le": 58.53},
+    {"expect": "pl_z", "ge": 51.48},
+    {"expect": "pl_z", "le": 53.48, "note": "the player starts at the map's spawn point"}
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "name": "Step 9 map export: 'level basic_level' loads BasicLevel: 50 x 100 tiles, 1 entities (passes once the tiles loader, step 8, is merged)",
+  "steps": [
+    {"exec": "level basic_level"},
+    {"step": 5},
+    {"expect": "map_w", "eq": 50, "note": "tiles across (x)"},
+    {"expect": "map_h", "eq": 100, "note": "tiles down (z)"},
+    {"expect": "ld_entities", "ge": 1, "note": "at least the player start"}
+  ]
+}

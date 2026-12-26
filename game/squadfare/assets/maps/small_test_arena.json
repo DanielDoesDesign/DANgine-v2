@@ -1,0 +1,9 @@
+{
+  "name": "small_test_arena",
+  "title": "Small Test Arena",
+  "description": "Use to quickly test weapon projectiles and physics",
+  "modes": ["free"],
+  "entities": [
+    {"type": "player_start", "pos": [19.587, -0.1, 23.806], "yaw": 0.0, "name": "SpawnPoint", "groups": ["spawn_any", "spawn_freeroam"]}
+  ]
+}
