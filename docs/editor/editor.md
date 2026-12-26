@@ -86,9 +86,19 @@ The editor knows nothing about any game. It gets everything through the Scene an
 - **`EditorHooks`** (`editor.h`), in the game's `EditorLayer` (a game on the host) or passed to the
   `Editor` constructor (the sandbox): how the ortho views mark an
   entity (plain, monster, pickup), and an extra properties panel with the keys it owns (the
-  sandbox's chest loot table).
-- **Settings**: in the `EditorLayer`'s `addSettings`, `addEditorSetting` adds rows to Settings > Editor settings, and
-  `addEditModeOverride` swaps a game cvar while editing (the sandbox: god mode and frozen AI).
+  sandbox's chest loot table). Also the game's editor tools:
+  - `pointer`: the world ray under the mouse in the 3D view each frame (studio and F4; null off the view);
+  - `draw`: drawing while editing, with the editor's camera;
+  - `tools`: ImGui under "Game tools" in the Tools section.
+  
+  Squadfare's tile view (`game/squadfare/src/editor/tile_view.cpp`) uses all three.
+- **Settings**: in the `EditorLayer`'s `addSettings`:
+  - `addEditorSetting` adds rows to Settings > Editor settings;
+  - `addEditorViewControl` adds live controls to the edit mode panel's View and the studio's View menu;
+  - `addEditorToolControl` adds them under Game tools;
+  - `addEditModeOverride` swaps a game cvar while editing (the sandbox: god mode and frozen AI).
+  
+  A game's options are drawn in the game colour (`editorGameColour`, amber), so they read apart from the editor's own.
 - **Data tables**: `registerDataTablesCommands(DataTableSource)` (`data_tables_window.h`) gives the
   Data tables window the game's tables, how to save and reload them, and the choices for a column
   (the weapons' attack clips).

@@ -1,0 +1,20 @@
+{
+  "name": "edit tile view (F4): Chunk outlines draw on a tile level; a ray picks the tile it meets on the surface (straight down, slanted, none)",
+  "steps": [
+    {"step": 3},
+    {"exec": "level riverlands"},
+    {"exec": "edit on"},
+    {"step": 3},
+    {"exec": "sf_ed_chunks 1"},
+    {"step": 3},
+    {"expect": "dbg_lines", "gt": 1000, "note": "the chunk borders follow the ground"},
+    {"exec": "sf_ed_pick 30.5 60 40.5 0 -1 0"},
+    {"expect": "sf_ed_tile_x", "eq": 30},
+    {"expect": "sf_ed_tile_z", "eq": 40},
+    {"exec": "sf_ed_pick 20.5 60 40.5 1 -2 0", "note": "slanted: meets the ground east of where it starts"},
+    {"expect": "sf_ed_tile_x", "gt": 40},
+    {"expect": "sf_ed_tile_z", "eq": 40},
+    {"exec": "sf_ed_pick 30 60 40 0 1 0", "note": "up: no tile"},
+    {"expect": "sf_ed_tile_x", "eq": -1}
+  ]
+}

@@ -77,6 +77,7 @@ void addEditorSetting(const char* category, const EditorSetting& setting) {
     auto it = std::find_if(cats.begin(), cats.end(), [&](const Category& c) { return std::strcmp(c.name, category) == 0; });
     if (it == cats.end()) it = cats.insert(cats.end(), Category{category, {}});
     it->options.push_back(setting);
+    it->options.back().game = true;
 }
 
 std::vector<std::pair<std::string, std::string>>& editModeOverridesList() {
@@ -97,9 +98,22 @@ std::vector<EditorSetting>& viewControls() {
     static std::vector<EditorSetting> list;
     return list;
 }
+std::vector<EditorSetting>& toolControls() {
+    static std::vector<EditorSetting> list;
+    return list;
+}
 } // namespace
-void addEditorViewControl(const EditorSetting& setting) { viewControls().push_back(setting); }
+void addEditorViewControl(const EditorSetting& setting) {
+    viewControls().push_back(setting);
+    viewControls().back().game = true;
+}
 const std::vector<EditorSetting>& editorViewControls() { return viewControls(); }
+void addEditorToolControl(const EditorSetting& setting) {
+    toolControls().push_back(setting);
+    toolControls().back().game = true;
+}
+const std::vector<EditorSetting>& editorToolControls() { return toolControls(); }
+ImVec4 editorGameColour() { return editorTheme() == 1 ? ImVec4(0.7f, 0.38f, 0.0f, 1.0f) : ImVec4(1.0f, 0.72f, 0.3f, 1.0f); }
 
 const char* simStateName(SimState state) {
     switch (state) {
@@ -114,6 +128,7 @@ bool editorSettingWidget(const EditorSetting& o) {
     if (!v) return false;
     bool changed = false;
     ImGui::PushID(o.cvar);
+    if (o.game) ImGui::PushStyleColor(ImGuiCol_Text, editorGameColour());
     ImGui::TextUnformatted(o.label);
     ImGui::SetNextItemWidth(-FLT_MIN);
     switch (o.kind) {
@@ -141,6 +156,7 @@ bool editorSettingWidget(const EditorSetting& o) {
         break;
     }
     }
+    if (o.game) ImGui::PopStyleColor();
     if (*o.help && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", o.help);
     ImGui::PopID();
     return changed;

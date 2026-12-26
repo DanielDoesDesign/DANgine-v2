@@ -54,6 +54,7 @@ struct EditorSetting {
     const char* format = "%.2f";
     const char* help = "";
     const char* choices = ""; // Choice: the labels, '\0' separated, ending in "\0\0"
+    bool game = false;        // a game's option (addEditorSetting, ...ViewControl, ...ToolControl): drawn in the game colour
 };
 void registerEditorSettings();
 // The game's options in the Editor settings window ("Editor", "Edit mode", "Display" or a new
@@ -67,6 +68,12 @@ void addEditModeOverride(const char* cvar, const char* editCvar, bool on, const 
 // not saved with the editor's settings.
 void addEditorViewControl(const EditorSetting& setting);
 const std::vector<EditorSetting>& editorViewControls();
+// The game's tool controls: under "Game tools" in the Tools section (the studio and the edit mode
+// panel), below the tool's own options. Live cvars, not saved.
+void addEditorToolControl(const EditorSetting& setting);
+const std::vector<EditorSetting>& editorToolControls();
+// The text colour of a game's own options (warm amber), so they read apart from the editor's.
+ImVec4 editorGameColour();
 // One setting's widget (label, slider / checkbox / radio buttons); true when it changed the cvar.
 bool editorSettingWidget(const EditorSetting& setting);
 // What the game's simulation is doing, shown as a small square (green, yellow, red) in the studio's
@@ -88,6 +95,16 @@ struct EditorHooks {
     // entry. The keys it edits are left out of the params list.
     std::function<bool(nlohmann::ordered_json& entry, const EditContext& scene)> properties;
     std::vector<std::string> propertyKeys;
+    // The mouse in the 3D view, each frame it is shown (studio and edit mode): the world ray under
+    // the cursor, or null when the cursor is off the view (or looking). The game picks with it.
+    struct Ray {
+        glm::vec3 origin, dir;
+    };
+    std::function<void(Scene&, const Ray*)> pointer;
+    // Drawing while editing, with the editor's camera (debug_draw.h, Renderer overlay meshes).
+    std::function<void(Scene&, Renderer&)> draw;
+    // ImGui under "Game tools" in the Tools section, after the game's tool controls.
+    std::function<void(Scene&)> tools;
 };
 
 class Editor {

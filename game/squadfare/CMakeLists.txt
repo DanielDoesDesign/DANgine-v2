@@ -50,6 +50,7 @@ set(squadfare_exes squadfare)
 if(DANGINE_EDITOR)
     add_library(squadfare_editor STATIC
         src/editor/squadfare_editor.cpp
+        src/editor/tile_view.cpp
     )
     # The editor saves levels to the source tree too, so edits survive the next build's asset copy.
     target_compile_definitions(squadfare_editor PRIVATE SQUADFARE_SOURCE_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/assets")

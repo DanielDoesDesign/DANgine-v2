@@ -352,6 +352,13 @@ void Editor::toolsUi() {
     ImGui::PopTextWrapPos();
     if (cur.options) cur.options(*this);
     if (cur.levels == edtool::Grid) storeyUi(); // painting and shaping: which storey
+    if (!editorToolControls().empty() || hooks_.tools) { // the game's own, in its colour
+        ImGui::PushStyleColor(ImGuiCol_Text, editorGameColour());
+        ImGui::SeparatorText("Game tools");
+        ImGui::PopStyleColor();
+        for (const EditorSetting& o : editorToolControls()) editorSettingWidget(o);
+        if (hooks_.tools) hooks_.tools(scene_);
+    }
     // The selection's actions.
     const unsigned sel = selectionKind();
     if (sel == edtool::Nothing) {

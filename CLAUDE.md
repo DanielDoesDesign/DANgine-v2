@@ -40,6 +40,12 @@ C++20, Clang, CMake + vcpkg, SDL3, OpenGL 4.6 / GLSL, Dear ImGui, GLM, doctest. 
 No sub agents that burn tokens.  Rules will get added as we go.  Verify work over the engine's MCP server (`docs/DEVTOOLS.md`) rather than with screenshots.
 
 
+## File editing & Bash rules
+
+- Always use the built-in Write or Edit tools rather than shell redirection.
+- Never use `cat << EOF` with an unquoted delimiter to write code files.
+- Always quote the heredoc delimiter (`cat << 'EOF'`) so bash treats all backslashes and `$` signs literally, or use the dedicated `Write` / `Edit` tools instead of bash heredocs.
+
 ## Subagents and the MCP server
 
 Every running engine opens its own MCP server, so parallel agents must never share one.

@@ -848,6 +848,7 @@ void Editor::draw(Renderer& r) {
             else r.drawOverlayWire(s.mesh, glm::mat4(1.0f), s.edges ? white : glm::vec4(0.0f), s.edges); // (still hides what is behind)
         }
     }
+    if (hooks_.draw) hooks_.draw(scene_, r); // the game's (its editor layer)
     drawPlayerStart(r);
     drawGizmo(r);
     drawChipGhost(r);
@@ -890,6 +891,10 @@ void Editor::view3D(ImVec2 min, ImVec2 size, bool hovered, ImDrawList* dl) {
     glm::vec3 rayO, rayD; // the ray under the cursor
     rayAt(p, mouse, rayO, rayD);
     cursorRay_ = hovered, cursorO_ = rayO, cursorD_ = rayD; // the status bar: what the cursor is on
+    if (hooks_.pointer) { // the game's pick (its editor tools)
+        const EditorHooks::Ray ray{rayO, rayD};
+        hooks_.pointer(scene_, hovered && !aiming ? &ray : nullptr);
+    }
     viewHeight_ = size.y;
     if (hovered && !aiming && isoView() && ImGui::IsMouseDown(ImGuiMouseButton_Middle)) { // the iso view: a middle drag
         if (view_.freeRotation()) view_.rotate(scene_, {io.MouseDelta.x, io.MouseDelta.y}); // turns it (free rotation)
@@ -1355,7 +1360,10 @@ void Editor::studioUi() {
                 CVar* v = cvars().find(o.cvar);
                 if (!v) continue;
                 if (o.kind == EditorSetting::Kind::Toggle) {
-                    if (ImGui::MenuItem(o.label, nullptr, v->asBool())) cvars().set(o.cvar, v->asBool() ? "0" : "1");
+                    ImGui::PushStyleColor(ImGuiCol_Text, editorGameColour());
+                    const bool clicked = ImGui::MenuItem(o.label, nullptr, v->asBool());
+                    ImGui::PopStyleColor();
+                    if (clicked) cvars().set(o.cvar, v->asBool() ? "0" : "1");
                     if (*o.help && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", o.help);
                 } else {
                     editorSettingWidget(o);

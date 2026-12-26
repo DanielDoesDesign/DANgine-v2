@@ -1,4 +1,5 @@
 #include "editor/squadfare_editor.h"
+#include "editor/tile_view.h"
 
 #include <dangine/files.h>
 
@@ -22,6 +23,7 @@ dangine::EditorLayer editorLayer() {
         dangine::addEditorViewControl({"ff_debug", "Flow field", K::Toggle, 0.0f, 1.0f, "%.0f",
                                        "The mobs' flow field: arrows (green near the target, red far), closed tiles, targets."});
     };
+    addTileView(layer); // View > Tile mesh, Chunk outlines; the hovered tile (editor/tile_view.h)
     return layer;
 }
 
