@@ -8,6 +8,8 @@
 #include <glm/vec3.hpp>
 
 #include <functional>
+#include <string>
+#include <unordered_map>
 #include <memory>
 #include <span>
 #include <string_view>
@@ -23,6 +25,7 @@ enum class ParamKind {
     Spawn, // a spawn point name
     Flag,  // a game flag (quest:<id>:accepted, a dungeon's "clears" flag...)
     Text,  // a message shown to the player
+    Choice, // one of a named list the game fills (registerParamChoices): the editor shows a dropdown
 };
 
 // One param a prefab reads from its level-file entry ({"type", "pos", "yaw", ...params}).
@@ -31,7 +34,22 @@ struct ParamSpec {
     ParamKind kind;
     const char* fallback; // the value the game uses when the key is absent
     const char* help;
+    const char* list = nullptr; // Choice: the list's name (paramChoices)
 };
+
+// Named lists of choices for Choice params, filled by the game (its data: characters, weapons...),
+// read by the editor's Properties dropdowns. `fn` is called each time the list is shown.
+inline std::unordered_map<std::string, std::function<std::vector<std::string>()>>& paramChoiceLists() {
+    static std::unordered_map<std::string, std::function<std::vector<std::string>()>> lists;
+    return lists;
+}
+inline void registerParamChoices(const std::string& list, std::function<std::vector<std::string>()> fn) {
+    paramChoiceLists()[list] = std::move(fn);
+}
+inline std::vector<std::string> paramChoices(std::string_view list) {
+    const auto it = paramChoiceLists().find(std::string(list));
+    return it == paramChoiceLists().end() ? std::vector<std::string>{} : it->second();
+}
 
 struct PrefabRegistry {
     // Every prefab name, in the game's order (the editor's palette).

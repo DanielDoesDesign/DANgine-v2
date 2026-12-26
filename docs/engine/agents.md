@@ -25,6 +25,7 @@ Kinds of entity that act or matter derive from it (is-a), and keep their data in
 | Controller | `Controller { kind }` | who drives it: a registered function writes the intent each tick. The engine has `"player"` (the movement binds relative to the view) and `"none"`; games register their own (`registerController`) |
 | Intent | `Intent` (a `PlayerInput`) | what it wants this tick: move, yaw, run, jump, thrust, aim, named actions |
 | Movement | `Movement { rules }` | optional rules that shape the intent: a game's run, dodge, jetpack (`registerMovementRules`) |
+| Visual | `Visual { id }` | optional: what it looks like, an id the game resolves (Squadfare: `characters.json`) |
 | Body | `AgentBody` (a `PlayerBody`: Jolt character, goals, teleport) | moves by the intent |
 
 `makeAgent(scene, entity, spec)` gives an entity the slots; `spawnAgent(scene, feet, spec)` makes a new
@@ -46,3 +47,12 @@ first-person eye (the sandbox, which keeps using the Player's own body until it 
 The player is an agent with the `squadfare_player` controller (the keys, the dodge and melee actions,
 the cursor's ground point as the aim) and the `squadfare` movement rules (`docs/squadfare/movement.md`),
 made and possessed in `playerArrived`.
+
+## Picking a look in the editor
+
+A prefab param of kind `ParamKind::Choice` names a list (`ParamSpec::list`); the game fills the list
+(`registerParamChoices(name, fn)`, `prefabs.h`) and the editor's Properties shows it as a dropdown.
+Squadfare declares `visual` on `player_start` with the list `characters` (every id in
+`assets/data/characters.json`, then `random`): picking one sets the player's `Visual` at once, and
+it is saved with the level. From the console: `sf_visual_set <id>` (now) or `set sf_visual <id>` (the
+default when the level names none).

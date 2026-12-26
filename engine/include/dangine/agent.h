@@ -6,6 +6,7 @@
 //               keys; a game may register its own), an AI (later), "none".
 //   Intent:     what it wants this tick (PlayerInput: move, yaw, run, jump, thrust, aim, actions).
 //   Movement:   optional rules that shape the Intent (a game's run, dodge, jetpack...).
+//   Visual:     optional: what it looks like (an id the game resolves to its sprites).
 //   Body:       a character body (PlayerBody: Jolt CharacterVirtual, goals, teleport) that moves by it.
 //
 // Possession: the local player controls one agent (scene.playerEntity); the engine Player then drives
@@ -33,6 +34,12 @@ struct Movement {
     std::string rules;
 };
 
+// What it looks like: an id the game resolves (Squadfare: a character in characters.json, or
+// "random"). The editor picks it from a Choice dropdown.
+struct Visual {
+    std::string id;
+};
+
 // The body on the heap, so the Player can drive it while the Registry moves its store.
 struct AgentBody {
     std::unique_ptr<PlayerBody> body;
@@ -51,6 +58,7 @@ public:
     Controller& controller() { return *get<Controller>(); }
     PlayerBody& body() { return *get<AgentBody>()->body; }
     Movement* movement() { return get<Movement>(); }
+    Visual* visual() { return get<Visual>(); }
     bool possessed() const { return valid() && scene_->playerEntity == id_; }
 };
 

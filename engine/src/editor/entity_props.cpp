@@ -110,6 +110,23 @@ bool rawField(const EditContext& ctx, ojson& value) {
 bool knownField(const EditContext& ctx, const ParamSpec& spec, ojson& value, const ojson& entry) {
     if (!value.is_string()) return rawField(ctx, value); // not the shape the game reads: show it as it is
     std::string s = value.get<std::string>();
+    if (spec.kind == ParamKind::Choice) { // a dropdown of the game's list
+        const std::vector<std::string> options = spec.list ? paramChoices(spec.list) : std::vector<std::string>{};
+        bool changed = false;
+        ImGui::SetNextItemWidth(-1.0f);
+        if (ImGui::BeginCombo("##choice", s.empty() ? "(default)" : s.c_str())) {
+            for (const std::string& o : options) {
+                if (ImGui::Selectable(o.c_str(), o == s) && o != s) {
+                    oneShot(ctx);
+                    s = o;
+                    changed = true;
+                }
+            }
+            ImGui::EndCombo();
+        }
+        if (changed) value = s;
+        return changed;
+    }
     static const std::vector<std::string> kNone;
     const std::vector<std::string>* choices = &kNone;
     if (spec.kind == ParamKind::Level) choices = &ctx.levels;

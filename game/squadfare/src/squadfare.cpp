@@ -5,7 +5,9 @@
 #include <dangine/area_stream.h>
 #include <dangine/core_systems.h>
 #include <dangine/dangine.h>
+#include <dangine/console.h>
 #include <dangine/levels.h>
+#include <dangine/prefabs.h>
 #include <dangine/log.h>
 #include <dangine/player.h>
 #include <dangine/scene.h>
@@ -35,13 +37,29 @@ namespace {
 // in as a parameter (the camera rig's eased yaw).
 // Squadfare's characters (assets/data/characters.json, the source's AgentVisualDatabase): a visual id
 // names sheets tried in order (the dev-only Premium sheets first), then the committed placeholder.
-const sprites8::Sheet* characterSheet(Renderer& r, const std::string& id) {
-    static nlohmann::json db = [] {
+const nlohmann::json& characterDb() {
+    static const nlohmann::json db = [] {
         std::ifstream f("assets/data/characters.json");
         nlohmann::json j = nlohmann::json::parse(f, nullptr, false);
         if (j.is_discarded()) log::warn("squadfare: assets/data/characters.json does not parse");
         return j;
     }();
+    return db;
+}
+
+// The ids the editor offers (the Choice list "characters"): every character, then "random".
+std::vector<std::string> characterIds() {
+    std::vector<std::string> ids;
+    const nlohmann::json& db = characterDb();
+    if (db.is_object() && db.contains("characters")) {
+        for (const auto& [id, sheets] : db["characters"].items()) ids.push_back(id);
+    }
+    ids.push_back("random");
+    return ids;
+}
+
+const sprites8::Sheet* characterSheet(Renderer& r, const std::string& id) {
+    const nlohmann::json& db = characterDb();
     std::vector<std::string> paths;
     if (db.is_object() && db.contains("characters")) {
         const nlohmann::json& chars = db["characters"];
@@ -78,9 +96,9 @@ void playerSprite(Scene& scene, float dt, float cameraYaw) {
     const EntityId e = scene.playerEntity;
     if (!reg.has<Transform>(e) || !scene.renderer) return;
     static std::string shown;
-    const CVar* visual = cvars().find("sf_visual");
-    const std::string want = visual ? visual->value : "Male";
-    if (!reg.has<sprites8::Sprite8>(e) || want != shown) {
+    const Visual* visual = reg.get<Visual>(e); // the agent's Visual slot (the editor's dropdown, sf_visual)
+    const std::string want = visual && !visual->id.empty() ? visual->id : "Male";
+    if (!reg.has<sprites8::Sprite8>(e) || want != shown || !reg.get<sprites8::Sprite8>(e)->sheet) {
         const sprites8::Sheet* sheet = characterSheet(*scene.renderer, want);
         if (!sheet) return;
         shown = want;
@@ -153,7 +171,32 @@ bool Squadfare::init(GameContext& ctx) {
         const Agent player = makeAgent(s, s.playerEntity, {.controller = "squadfare_player", .movement = "squadfare"});
         possess(s, player);
         addPlayerMover(s, playerRules_); // the capsule, mass and speeds on its body; Mover, Stamina
+        // What it looks like: the level's player_start "visual", else sf_visual.
+        const CVar* v = cvars().find("sf_visual");
+        s.registry.add<Visual>(s.playerEntity, {startVisual_.empty() ? (v ? v->value : "Male") : startVisual_});
     };
+    // The editor's Properties: a player_start picks the player's character from a dropdown.
+    registerParamChoices("characters", characterIds);
+    static const ParamSpec kStartParams[] = {
+        {"visual", ParamKind::Choice, "", "the player's character (assets/data/characters.json; random picks one)", "characters"},
+    };
+    scene.prefabs.params = [](std::string_view kind) -> std::span<const ParamSpec> {
+        if (kind == "player_start") return kStartParams;
+        return {};
+    };
+    scene.levelHooks.entityParams = [this](Scene& s, EntityId, const nlohmann::json& entry, int) {
+        if (entry.value("type", "") != "player_start") return;
+        startVisual_ = entry.value("visual", std::string());
+        if (Visual* v = s.registry.get<Visual>(s.playerEntity); v && !startVisual_.empty()) v->id = startVisual_; // live from the editor
+    };
+    // sf_visual: the player's character from the console.
+    console().addCommand("sf_visual_set", "sf_visual_set <id>: the player's character now (characters.json id or random)",
+                         [this](const Console::Args& a, std::string& out) {
+                             Visual* v = ctx_->scene.registry.get<Visual>(ctx_->scene.playerEntity);
+                             if (!v || a.size() < 2) return void(out += "usage: sf_visual_set <id>\n");
+                             v->id = a[1];
+                             out += "visual " + a[1] + "\n";
+                         });
 
     registerOccupancy(scene, occ_); // before the first load: it resets the grid on every load
     registerMobs(scene, occ_);

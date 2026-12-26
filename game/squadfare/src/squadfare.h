@@ -18,6 +18,7 @@
 
 #include <glm/vec3.hpp>
 #include <optional>
+#include <string>
 
 namespace squadfare {
 
@@ -46,6 +47,7 @@ private:
     Combat combat_; // step 14: weapons, loot, particles
     double time_ = 0.0;
     bool levelOk_ = false;
+    std::string startVisual_; // the level's player_start "visual" (empty: sf_visual)
     bool viewDrawn_ = false; // the pixel camera has drawn a frame (its unsnapped camera aims the cursor)
     dangine::Occupancy occ_; // many movers (dangine_occupancy): the grid and the probed bodies' ground
     double tickMs_ = 0.0;    // update's time last tick (watch sf_tick_ms)
