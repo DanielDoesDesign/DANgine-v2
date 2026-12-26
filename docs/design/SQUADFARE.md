@@ -36,6 +36,7 @@ one finishes, the next undone step starts.
 | 14 | Combat module (projectiles, hitscan, explosions, Health, Team), loot module, sprite particles. Built: `engine/modules/combat/`, `loot/`, `particles/`; Squadfare's weapons and loot as CSV; left mouse fires at the cursor; hits knock back through the controller; guide docs/engine/combat.md | done |
 | 15 | Vertical slice: minimal brains, spawners and waves, buildings with a dithered ghost, economy, match states, TowerD; buildings and guns in Blockbench. **The user plays it.** | |
 | 16 | Engine UI layout widgets; Squadfare's screens | |
+| — | **Paused 2026-12-27 for the scene graph** (docs/design/SCENE_GRAPH.md): parented entities and cameras as entities come first, then the cameras plan kept there, then the steps below resume. | |
 | 17 | Editor viewports: the in-game mode and the studio become two saved layouts of the same core panels (menu bar, tools, outliner, properties, views; a game's own panels show in both). In-game starts light: menu bar only, panels on demand. Core viewport kinds with per-game saved layouts (the sandbox keeps 4 panels, Squadfare one gridded 3D view), the `.vox` importer, placing entities on tiles  In edit mode a camera-rig game keeps its own flat camera, with cursor picking, key pan and wheel zoom (the user, 2026-12-27; until then F4 starts a matching perspective camera).| |
 
 Later, as their own plans: tile editing and the generator (in Squadfare's editor layer), audio, height fog,

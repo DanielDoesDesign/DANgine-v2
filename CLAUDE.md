@@ -14,6 +14,7 @@ simple graphics, but craftly made. Old school vibes.
 - `docs/HISTORY.md`: what each milestone built, how it was proven, and the decisions that still hold.
 - `docs/design/`: plans still being built, each with a status per step:
   - `SQUADFARE.md`: the port of the Godot game Squadfare (`game/squadfare/`, branch `port`); decisions in `port/DECISIONS.md`.
+  - `SCENE_GRAPH.md`: parented entities and cameras as entities (before the port resumes); it also holds the paused cameras plan.
   - `ENGINE_SPLIT.md`: M15, the editor and every generic system move into the engine; then Jolt physics (done to step 18; 19–21 abandoned for now).
   - `BLENDER.md`: M15, the Blender cave-level pipeline.
   - `STREAMING.md`: linked portals between worlds, and authoring.
