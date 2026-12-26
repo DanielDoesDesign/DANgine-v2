@@ -8,7 +8,7 @@ add_library(squadfare_game STATIC
     src/squadfare.cpp
 )
 target_include_directories(squadfare_game PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
-target_link_libraries(squadfare_game PUBLIC DANgine::engine)
+target_link_libraries(squadfare_game PUBLIC DANgine::engine DANgine::sprites8)
 
 # The game layer includes no editor header (checked on every build).
 add_custom_target(squadfare_layer_check ALL
@@ -42,6 +42,9 @@ set_target_properties(${squadfare_exes} PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${sq
 add_custom_target(squadfare_assets ALL
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${DANGINE_SHADER_OUT_DIR} ${squadfare_dir}/shaders
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/assets ${squadfare_dir}/assets
+    # Dev-only third-party sheets (git-ignored, tools/sprites/pack_sprites.py), when packed.
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_SOURCE_DIR}/assets_dev
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/assets_dev ${squadfare_dir}/assets_dev
     COMMENT "Copying Squadfare shaders and assets")
 add_dependencies(squadfare_assets dangine_shaders)
 foreach(exe IN LISTS squadfare_exes)

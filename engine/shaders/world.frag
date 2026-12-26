@@ -16,6 +16,7 @@ layout(std140, binding = 2) uniform WorldFS { // per camera / fog change
     vec4 uFogParams; // x = start, y = end, z = light levels (0 = smooth), w = brightness (gamma)
 };
 layout(location = 1) uniform vec4 uTint; // per draw: light/colour for dynamic objects
+layout(location = 2) uniform float uFlash; // per draw: 0..1 towards white (a sprite's hit flash)
 
 layout(std140, binding = 5) uniform Volume {
     vec4 uCamera;  // xyz, w = time
@@ -34,7 +35,7 @@ void main() {
     if (tex.a < 0.5) {
         discard; // cut-out transparency
     }
-    vec3 color = tex.rgb * vColor.rgb * uTint.rgb;
+    vec3 color = mix(tex.rgb * vColor.rgb * uTint.rgb, vec3(1.0), uFlash);
     float levels = uFogParams.z;
 
     vec3 ray = vWorld - uCamera.xyz;

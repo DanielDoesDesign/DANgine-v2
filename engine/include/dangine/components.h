@@ -56,6 +56,25 @@ struct SpriteVisual {
     float phase = 0.0f; // desync identical props
     float minLight = 0.0f; // never darker than this (glinting pickups)
     bool fullbright = false; // ignores lighting (flames)
+    SpriteFacing facing = SpriteFacing::Upright; // or fully camera-facing (renderer.h SpriteStyle)
+    float depthOffset = 0.0f; // metres toward the camera in depth only (SpriteStyle::depthOffset)
+    // A frame a system picks (dangine_sprites8): drawn instead of the strip when it has a width.
+    glm::vec4 uvRect{0.0f};
+    // A second layer drawn over the first on the same quad (a torso over the legs): 0 for none.
+    TextureHandle overlay = 0;
+    glm::vec4 overlayUv{0.0f, 0.0f, 1.0f, 1.0f};
+};
+
+// Drawn white for `time` more seconds (the hit flash; flashSystem counts it down, flash() starts it).
+struct Flash {
+    float time = 0.0f;
+};
+
+// A dark disc on the ground under the entity (no shadow maps): found by a ray straight down the
+// collision world, up to `drop` metres below the feet; none when nothing is there.
+struct BlobShadow {
+    float radius = 0.3f;
+    float drop = 4.0f;
 };
 
 // A model drawn at the transform. Static models get per-instance baked lighting; moving ones
