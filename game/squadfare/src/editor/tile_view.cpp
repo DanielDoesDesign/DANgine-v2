@@ -131,8 +131,10 @@ void addTileView(EditorLayer& layer) {
         if (prev) prev(s, r);
         const tl::TileMap* map = tl::currentTileMap();
         if (!map) return;
-        if (gMesh->asBool())
-            for (const LevelView::Static& st : s.world.view.statics) r.drawOverlayWire(st.mesh, glm::mat4(1.0f), {0.4f, 0.9f, 1.0f, 0.35f});
+        if (gMesh->asBool()) { // the creases only: a tile's rim, slopes meeting; no lines across flat ground
+            for (const LevelView::Static& st : s.world.view.statics) r.drawOverlayWire(st.mesh, glm::mat4(1.0f), glm::vec4(0.0f)); // hides lines behind hills
+            if (const MeshHandle edges = tl::tileEdges(r)) r.drawOverlayWire(edges, glm::mat4(1.0f), {0.4f, 0.9f, 1.0f, 0.6f}, edges);
+        }
         if (gChunks->asBool()) drawChunks(*map);
         if (viewOn())
             if (const auto t = hovered()) drawHovered(*map, *t);

@@ -10,6 +10,7 @@
 #include <dangine/jobs.h>
 #include <dangine/levels.h>
 #include <dangine/log.h>
+#include <dangine/mesh_edges.h>
 #include <dangine/player.h>
 #include <dangine/scene.h>
 
@@ -47,6 +48,11 @@ struct TileLevelState {
     std::thread::id mainThread;
     Renderer* whiteFor = nullptr; // the renderer `white` was made on
     TextureHandle white = 0;      // the coloured statics' texture
+    std::shared_ptr<const TileMaterials> materials; // the level's, for meshing again (tileEdges)
+    std::shared_ptr<const TileLook> look;
+    MeshHandle edges = 0;         // tileEdges: the level's crease lines, made on first ask
+    Renderer* edgesFor = nullptr;
+    int edgesGeneration = -1;
 };
 
 // A chunk as a job's prepare leaves it: its meshes and its collision shape.
@@ -136,6 +142,8 @@ void clearTiles(Scene&) {
     for (const Job& j : s.jobs) j.cancel();
     s.jobs.clear();
     s.map.reset();
+    if (s.edges && s.edgesFor) s.edgesFor->destroyMesh(s.edges);
+    s.edges = 0;
     ++s.generation;
 }
 
@@ -161,6 +169,8 @@ bool loadTiles(Scene& scene, const json& level) {
     const auto materials = std::make_shared<const TileMaterials>(loadMaterials(s.settings.materials, level.value("materials", std::string()), atlasPath));
     const auto look = std::make_shared<const TileLook>(lookOf(level));
     s.map = map;
+    s.materials = materials;
+    s.look = look;
     s.chunks = map->chunksX() * map->chunksZ();
     s.chunksReady = s.triangles = 0;
     s.chunksOnWorker = 0;
@@ -286,6 +296,31 @@ bool loadTiles(Scene& scene, const json& level) {
 } // namespace
 
 const TileMap* currentTileMap() { return state().map.get(); }
+
+MeshHandle tileEdges(Renderer& r) {
+    TileLevelState& s = state();
+    if (!s.map || !s.materials || !s.look) return 0;
+    if (s.edges && s.edgesFor == &r && s.edgesGeneration == s.generation) return s.edges;
+    if (s.edges && s.edgesFor == &r) r.destroyMesh(s.edges);
+    // The whole map as one surface (chunks welded), so flat ground across a chunk border shows no line.
+    const auto t0 = std::chrono::steady_clock::now();
+    MeshData all;
+    for (int cz = 0; cz < s.map->chunksZ(); ++cz)
+        for (int cx = 0; cx < s.map->chunksX(); ++cx)
+            for (const glm::vec3& p : buildTileChunk(*s.map, *s.materials, *s.look, cx, cz).collision) {
+                Vertex v{};
+                v.position = p;
+                all.indices.push_back(static_cast<std::uint32_t>(all.vertices.size()));
+                all.vertices.push_back(v);
+            }
+    const MeshData lines = featureEdges(all);
+    s.edges = lines.indices.empty() ? 0 : r.createMesh(lines);
+    s.edgesFor = &r;
+    s.edgesGeneration = s.generation;
+    log::info("tiles: crease lines {} ({:.0f} ms)", lines.indices.size() / 2,
+              std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
+    return s.edges;
+}
 
 void registerTileLevels(Scene& scene, TileLevelSettings settings) {
     state().settings = std::move(settings);

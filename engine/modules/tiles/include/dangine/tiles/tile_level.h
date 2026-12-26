@@ -17,6 +17,7 @@
 // when loadLevel returns.
 //
 // A game links DANgine::tiles and calls registerTileLevels(scene) in its init.
+#include <dangine/renderer.h>
 #include <dangine/tiles/tile_map.h>
 
 #include <string>
@@ -41,5 +42,11 @@ void registerTileLevels(Scene& scene, TileLevelSettings settings = {});
 
 // The loaded tile level's map; null when the current level is not a tile level.
 const TileMap* currentTileMap();
+
+// The loaded tile level's shape as lines (a line mesh for Renderer::drawOverlayWire's `edges`):
+// only where the ground folds (a tile's rim against a wall, a slope meeting flat) and the map's
+// border; flat and evenly sloped ground shows no lines inside it. Made on first ask (meshes the
+// level again, on this thread) and kept until the level changes; 0 when not a tile level.
+MeshHandle tileEdges(Renderer& r);
 
 } // namespace dangine::tiles
