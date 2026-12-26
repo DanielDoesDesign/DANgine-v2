@@ -12,6 +12,7 @@
 #include <dangine/files.h>
 #include <dangine/levels.h>
 #include <dangine/player.h>
+#include <dangine/scene_node.h>
 
 #include <imgui.h>
 #include <imgui_internal.h> // DockBuilder: the default layout
@@ -180,12 +181,6 @@ json* Editor::entry(int index) {
     return &doc_["entities"][static_cast<std::size_t>(index)];
 }
 
-glm::vec2 Editor::entryPos(const json& e) const {
-    if (e.contains("pos") && e["pos"].size() == 3) return {e["pos"][0].get<float>(), e["pos"][2].get<float>()}; // a block
-    if (e.contains("pos")) return {e["pos"][0].get<float>(), e["pos"][1].get<float>()};
-    return glm::vec2(0.0f);
-}
-
 EntityId Editor::entityFor(int index) const {
     EntityId found = kNoEntity;
     scene_.registry.each<LevelRef>([&](EntityId e, LevelRef& ref) {
@@ -347,6 +342,7 @@ void Editor::rotate(float degrees) {
 void Editor::remove() {
     if (!item()) return;
     edit(false);
+    if (!blockSel_) unparentRemoved(selected_);
     doc_[blockSel_ ? "blocks" : "entities"].erase(static_cast<std::size_t>(selected_));
     if (blockSel_) changed();
     else rebuildIn_ = 0.0f;
@@ -598,8 +594,8 @@ int Editor::pickEntity(const glm::vec3& origin, const glm::vec3& dir) const {
     const float limit = wall ? glm::length(wall->point - origin) + 0.6f : 80.0f;
     int best = -1;
     float bestT = limit;
-    scene_.registry.each<LevelRef, Transform>([&](EntityId, LevelRef& ref, Transform& t) {
-        const glm::vec3 centre = t.position + glm::vec3(0.0f, 0.5f, 0.0f);
+    scene_.registry.each<LevelRef, Transform>([&](EntityId e, LevelRef& ref, Transform&) {
+        const glm::vec3 centre = worldPosition(scene_, e) + glm::vec3(0.0f, 0.5f, 0.0f);
         const float along = glm::dot(centre - origin, dir);
         if (along < 0.3f || along > bestT) return;
         if (glm::length(centre - (origin + dir * along)) < 0.6f) best = ref.index, bestT = along;
@@ -612,7 +608,7 @@ glm::vec3 Editor::focus() const {
         return {(*b)["pos"][0].get<float>(), (*b)["pos"][1].get<float>(), (*b)["pos"][2].get<float>()};
     }
     const EntityId e = entityFor(selected_);
-    if (const Transform* t = e == kNoEntity ? nullptr : scene_.registry.get<Transform>(e)) return t->position;
+    if (e != kNoEntity && scene_.registry.has<Transform>(e)) return worldPosition(scene_, e);
     return scene_.player->body().position;
 }
 
@@ -624,6 +620,14 @@ void Editor::setPos(glm::vec2 p) {
         (*e)["pos"][0] = std::round(p.x * 1000.0f) / 1000.0f;
         (*e)["pos"][2] = std::round(p.y * 1000.0f) / 1000.0f;
         changed();
+        return;
+    }
+    if (const int parent = parentIndex(selected_); parent >= 0) { // a child: the place local to its parent
+        const DocPose up = docPose(parent);
+        const float c = std::cos(glm::radians(up.yawDeg)), s = std::sin(glm::radians(up.yawDeg));
+        const glm::vec2 d = p - up.xz, local(d.x * c - d.y * s, d.x * s + d.y * c);
+        (*e)["pos"] = {std::round(local.x * 1000.0f) / 1000.0f, std::round(local.y * 1000.0f) / 1000.0f};
+        if (Transform* t = scene_.registry.get<Transform>(entityFor(selected_))) t->position.x = local.x, t->position.z = local.y;
         return;
     }
     (*e)["pos"] = {std::round(p.x * 1000.0f) / 1000.0f, std::round(p.y * 1000.0f) / 1000.0f};
@@ -1575,6 +1579,9 @@ void Editor::selectionUi() {
         if (ImGui::IsItemHovered()) ImGui::SetTooltip("Above the ground (the full gizmo's up / down arrow: hold %s)", keyName(boundKey(Act::GizmoFull)).c_str());
         if (lifted) setLift(lift);
         tiltFields(*e);
+        parentField();
+        e = entry(selected_); // a reparent rewrote it
+        if (!e) return;
         float scale = e->value("scale", 1.0f);
         const bool scaled = ImGui::DragFloat("Scale", &scale, 0.01f, 0.1f, 20.0f, "%.2f");
         if (ImGui::IsItemActivated()) dragRecorded_ = false; // one undo step per drag
@@ -1630,15 +1637,23 @@ void Editor::outlinerUi() {
         folders[static_cast<std::size_t>(f)].push_back(std::move(row));
     };
     const auto matches = [&](const std::string& s) { return !outlinerFilter_[0] || s.find(outlinerFilter_) != std::string::npos; };
-    int i = 0;
-    for (const json& e : doc_.value("entities", json::array())) {
+    // Children under their parent, indented, in the parent's folder (a filter lists every match flat).
+    const int count = entityCount();
+    std::vector<std::vector<int>> kids(static_cast<std::size_t>(count));
+    for (int k = 0; k < count; ++k)
+        if (const int p = parentIndex(k); p >= 0 && !descends(p, k)) kids[static_cast<std::size_t>(p)].push_back(k);
+    const auto rowOf = [&](int k, int depth, std::string_view group, auto&& self) -> void {
+        const json& e = *entry(k);
         const glm::vec2 p = entryPos(e);
         const std::string type = e.value("type", "?");
-        std::string label = std::format("{}  #{}  ({:.1f}, {:.1f})", type, i, p.x, p.y);
-        if (matches(label)) add(scene_.prefabs.groupOf(type), {std::move(label), false, i});
-        ++i;
-    }
-    i = 0;
+        std::string label = std::format("{}{}  #{}  ({:.1f}, {:.1f})", std::string(static_cast<std::size_t>(depth) * 3, ' '), type, k, p.x, p.y);
+        if (matches(label)) add(group, {std::move(label), false, k});
+        if (outlinerFilter_[0]) return;
+        for (const int c : kids[static_cast<std::size_t>(k)]) self(c, depth + 1, group, self);
+    };
+    for (int k = 0; k < count; ++k)
+        if (outlinerFilter_[0] || parentIndex(k) < 0) rowOf(k, 0, scene_.prefabs.groupOf(entry(k)->value("type", "?")), rowOf);
+    int i = 0;
     for (const json& b : doc_.value("blocks", json::array())) {
         std::string label = std::format("[{}]  block {}", b.value("shape", "box"), i);
         if (matches(label)) add("Level", {std::move(label), true, i});

@@ -52,7 +52,7 @@ void registerEditorCommands(Editor& editor) {
         return ed->scene().world.terrain ? static_cast<double>(ed->scene().world.terrain->heightAt(p.x, p.z)) : 0.0;
     }, "terrain height under the player (m; 0 underground)");
     console().addCommand("edit",
-                 "edit [on|off|tool <name>|select <i>|nudge <dx> <dz>|rotate <deg>|delete|dup|place <prefab> <x> <z> [yaw]|"
+                 "edit [on|off|tool <name>|select <i>|nudge <dx> <dz>|parent [<i>]|rotate <deg>|delete|dup|place <prefab> <x> <z> [yaw]|"
                  "paint wall|floor <col> <row>|sculpt <x> <z> <h>|block <x> <y> <z> [yaw]|selblock <i>|raise <dy>|grow <n> [n|s|e|w]|storey [n|add [height]]|bounds|undo|redo|save [name]|aim]: "
                  "the level editor",
                  [ed](const Console::Args& a, std::string& out) {
@@ -79,6 +79,7 @@ void registerEditorCommands(Editor& editor) {
                      else if (what == "block" && a.size() > 4) ed->placeBlock({f(2), f(3), f(4)}, f(5));
                      else if (what == "raise") ed->raise(f(2));
                      else if (what == "nudge") ed->nudge({f(2), f(3)});
+                     else if (what == "parent") ed->parentSelection(a.size() > 2 ? static_cast<int>(f(2)) : -1);
                      else if (what == "rotate") ed->rotate(f(2));
                      else if (what == "delete") ed->remove();
                      else if (what == "dup") ed->duplicate();

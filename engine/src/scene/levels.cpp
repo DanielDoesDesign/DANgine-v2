@@ -1,6 +1,8 @@
 #include <dangine/levels.h>
 
 #include <dangine/camera/active_camera.h>
+#include <dangine/camera/camera_lens.h>
+#include <dangine/scene_node.h>
 #include <dangine/camera/view_ray.h>
 #include <dangine/player.h>
 
@@ -25,6 +27,7 @@
 
 #include <algorithm>
 #include <set>
+#include <unordered_map>
 #include <chrono>
 #include <cmath>
 #include <filesystem>
@@ -130,6 +133,7 @@ void applyPlayerStart(Scene& scene, glm::vec3 fallback) {
 void spawnMapEntities(Scene& scene, const json& doc) {
     const json entries = doc.is_object() ? doc.value("entities", json::array()) : json::array(); // their params
     for (std::size_t i = 0; i < scene.world.map.entities.size(); ++i) spawnMapEntity(scene, i, entries);
+    linkLevelParents(scene, entries);
 }
 
 // What colours the terrain, copied once the level is built so chunk workers can read it while the
@@ -361,6 +365,7 @@ bool loadOutdoors(Scene& scene, const json& j) {
     // plots, the path and each other.
     int index = 0;
     for (const json& e : j.value("entities", json::array())) spawnOutdoorEntity(scene, e, index++);
+    linkLevelParents(scene, j.value("entities", json::array()));
     applyPlayerStart(scene, map.spawn);
     scene.loadStats.mark("entities");
     // Scattered ones: every chunk's share, the same as when chunks stream in one by one.
@@ -528,6 +533,27 @@ EntityId spawnMapEntity(Scene& scene, std::size_t i, const json& entries) {
         applyPose(scene, e, entries[i]);
     }
     return e;
+}
+
+void linkLevelParents(Scene& scene, const json& entries) {
+    if (!entries.is_array()) return;
+    std::unordered_map<int, EntityId> byIndex;
+    scene.registry.each<LevelRef>([&](EntityId e, LevelRef& r) { byIndex[r.index] = e; });
+    for (const auto& [i, e] : byIndex) {
+        if (i < 0 || i >= static_cast<int>(entries.size())) continue;
+        const json& entry = entries[static_cast<std::size_t>(i)];
+        if (!entry.is_object() || !entry.contains("parent") || !entry["parent"].is_number_integer()) continue;
+        const auto parent = byIndex.find(entry["parent"].get<int>());
+        Transform* t = scene.registry.get<Transform>(e);
+        if (parent == byIndex.end() || !t || scene.registry.has<Body>(e)) continue;
+        const json pos = entry.value("pos", json::array());
+        const bool xyz = pos.size() == 3;
+        if (pos.size() >= 2)
+            t->position = {pos[0].get<float>(), xyz ? pos[1].get<float>() : entryLift(entry), pos[xyz ? 2 : 1].get<float>()};
+        t->yawDeg = entry.value("yaw", 0.0f);
+        if (attachChild(scene, parent->second, e)) snapPose(scene, e);
+        else log::warn("level: entity {} cannot hang under {}", i, entry["parent"].get<int>());
+    }
 }
 
 bool enterLevel(Scene& scene, const std::string& name, const std::string& spawn) {

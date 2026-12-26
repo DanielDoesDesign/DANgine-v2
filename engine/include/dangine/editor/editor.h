@@ -214,6 +214,7 @@ public:
     void raise(float dy);                          // a block, up or down
     int selected() const { return selected_; }
     void nudge(glm::vec2 deltaXZ);
+    void parentSelection(int parent) { setParent(selected_, parent); } // -1: none; keeps its place
     void rotate(float degrees);
     void remove();
     void duplicate();
@@ -360,7 +361,16 @@ private:
     void reload(); // rebuild the level from the document, keeping the camera
     EntityId entityFor(int index) const;
     nlohmann::ordered_json* entry(int index);
-    glm::vec2 entryPos(const nlohmann::ordered_json& e) const;
+    glm::vec2 entryPos(const nlohmann::ordered_json& e) const; // on the ground, world (a child's from its parents)
+    // Parents in the document ("parent": index; the child's pos and yaw local to it).
+    struct DocPose { glm::vec2 xz{0.0f}; float yawDeg = 0.0f; };
+    DocPose docPose(int index, int depth = 0) const; // world, from the document's parent chain
+    int parentIndex(int index) const;                // -1: none
+    bool descends(int index, int ancestor) const;    // index is ancestor or under it
+    void setParent(int index, int parent);           // keeps its place in the world
+    int indexOf(const nlohmann::ordered_json& e) const; // an entity entry's index, -1 if not one
+    void parentField();                // the selection's Parent combo (Properties)
+    void unparentRemoved(int removed); // before entry `removed` goes: indices and orphans fixed
     std::string prefabName() const;
 
     Scene& scene_;

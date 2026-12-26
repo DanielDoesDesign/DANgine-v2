@@ -61,6 +61,11 @@ EntityId spawnOutdoorEntity(Scene& scene, const nlohmann::json& entry, int index
 // (the level file's "entities"): scale, LevelRef, rig params, the game's params, tilt. Loading does this for
 // every entry; area streaming (area_entities.h) for one area's. kNoEntity for an unknown type.
 EntityId spawnMapEntity(Scene& scene, std::size_t index, const nlohmann::json& entries);
+// Parents in level files: an entry with "parent": <index of another entry> hangs under that entity
+// (scene_node.h), its "pos" ([x, z] with "lift" as y, or [x, y, z]) and angles local to the parent.
+// Loaders call it after spawning; a parent not spawned (another area) leaves the child where it is.
+// Bodies do not follow a parent (physics owns their poses): parent visuals, lights, markers.
+void linkLevelParents(Scene& scene, const nlohmann::json& entries);
 
 // Adds one editor "sculpt" stroke ({pos, radius, height}) to the live outdoor terrain: its heights,
 // its mesh (same colours as on load), and whatever stands on the ground moves up or down with it.

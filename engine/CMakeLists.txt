@@ -145,6 +145,7 @@ add_library(dangine_editor STATIC
     src/editor/editor_vertical.cpp
     src/editor/editor_settings.cpp
     src/editor/editor_gizmo.cpp
+    src/editor/editor_parents.cpp
     src/editor/editor_tools.cpp
     src/editor/editor_view.cpp
     src/editor/editor.cpp

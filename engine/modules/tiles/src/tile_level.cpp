@@ -251,6 +251,7 @@ bool loadTiles(Scene& scene, const json& level) {
         grid.entities.push_back(std::move(ent));
     }
     for (std::size_t i = 0; i < grid.entities.size(); ++i) spawnMapEntity(scene, i, entries);
+    linkLevelParents(scene, entries);
     // The start: the player_start entity (its front, +z at yaw 0, is the facing), else the map's middle.
     const float midX = w * 0.5f, midZ = h * 0.5f;
     SpawnPoint start{{midX, tileHeightAt(*map, midX, midZ), midZ}, 0.0f};

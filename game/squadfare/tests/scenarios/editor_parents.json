@@ -1,0 +1,22 @@
+{
+  "name": "parents in level files: an entity set under another (the Parent field; console edit parent) keeps its place, is rebuilt hanging under it, and moves with it",
+  "steps": [
+    {"step": 3},
+    {"expect": "ed_active", "eq": 1},
+    {"expect": "lvl_parented", "eq": 0},
+    {"exec": "edit select 0; edit dup", "note": "a copy of the player start (x 3), 1 m east"},
+    {"step": 30},
+    {"expect": "ed_entities", "eq": 2},
+    {"exec": "edit select 1; edit parent 0"},
+    {"step": 30, "note": "rebuilt from the document: entity 1 under entity 0, its pos now local"},
+    {"expect": "lvl_parented", "eq": 1},
+    {"expect": "lvl_child_x", "near": 4.0, "tol": 0.01, "note": "where it was"},
+    {"exec": "edit select 0; edit nudge 1 0"},
+    {"step": 30},
+    {"expect": "lvl_child_x", "near": 5.0, "tol": 0.01, "note": "moved with its parent"},
+    {"exec": "edit select 0; edit delete"},
+    {"step": 30},
+    {"expect": "ed_entities", "eq": 1},
+    {"expect": "lvl_parented", "eq": 0, "note": "its parent deleted: it stays, free"}
+  ]
+}

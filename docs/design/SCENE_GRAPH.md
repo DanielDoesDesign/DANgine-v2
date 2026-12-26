@@ -1,6 +1,6 @@
 # Scene graph: parented entities, cameras as entities
 
-Status: **steps 1–4 done 2026-12-27; step 5 and the cameras plan's rest open.** Branch `port`. The model is DANgine v1's `SceneNode`
+Status: **steps 1–5 done 2026-12-27; the cameras plan's rest open.** Branch `port`. The model is DANgine v1's `SceneNode`
 (`C:/gamedev/DANgine/00_DANgine/include/DANgine/scene/SceneNode.h`): its semantics and API, built on v2's
 entities and components (the user agreed: "yes do what you said"). Not copied: per-node virtual
 update and draw, tree-walk collision, `removeWrecks`, `World`.
@@ -28,7 +28,7 @@ composition-over-inheritance rule (components plus systems, no subclassing).
 | 2 | **Readers use the world pose.** `shownTransform` composes a parented entity with its parents' shown poses (every level blended), so every draw path (sprites, models, rigs, shadows) places children right; `poseFromMatrix` / `worldPose`; lights glow at their world position; `entity_list` reports `pos` (world), `parent` and `local`. Picking, sleep and occupancy stay on roots: bodies and movers are not parented (decision log) | done (942061b) |
 | 3 | **Cameras as entities (engine).** `CameraLens` (`camera/camera_lens.h`: `cameraOf`, `shownCameraOf`, `spawnCamera`, `snapPose`); `FlyControl` (`fly_control.h`: keys, mouse, glide, look-at, track, orbit, fly-through); the iso rig = a pivot with `PivotControl` and a camera child (`pivot_control.h`: follow, eased turn, pitch limits, pan keys, drag pan, wheel zoom); `Scene::activeCamera` an entity id (a level load resets it); `active_camera.h`: `activeCameraKind`, `aimActiveCamera` turns a pivot or a flying camera. `VirtualCamera`, `FlyCamera`, `IsoCamera`, `MountedCamera`, `aim()` and `Scene::aimCamera` removed. Guide docs/engine/cameras.md; tests test_cameras.cpp, test_view_ray.cpp. First person stays the `Player`'s until cameras plan step 4 | done |
 | 4 | **Squadfare's rig as a hierarchy (game).** Pivot "camera_rig" (PivotControl + Squadfare's `CameraRig`: 8 directions, Q/E, pitch keys) with a "camera" child; aimed from outside, it settles on the nearest direction itself (no hook); the pixel camera draws from the pivot's blended pose. All Squadfare scenarios green (the entity counts now include the pivot and its camera) | done |
-| 5 | **Levels and the editor.** The parent is saved and loaded in level files; the outliner shows the hierarchy (drag to reparent, or a Parent field in Properties); gizmos move the local transform; the editor's own cameras are entities marked as tool-only (not saved, not in the outliner by default). | |
+| 5 | **Levels and the editor.** The parent is saved and loaded in level files; the outliner shows the hierarchy (drag to reparent, or a Parent field in Properties); gizmos move the local transform; the editor's own cameras are entities marked as tool-only (not saved, not in the outliner by default). | done: `"parent"` in entries, `linkLevelParents`, the outliner nests, a Parent field (no drag to reparent), scenario `editor_parents` |
 | 6 | **Resume the paused cameras plan** (below), on top of camera entities. Its step 3's camera part is done with this work (the editor viewport's camera modes); what is left of it: per-game viewport **layouts** | in progress |
 
 Settled: rotation stays yaw / pitch / roll in degrees in `Transform` (the editor and level files use it),

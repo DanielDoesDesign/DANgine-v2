@@ -79,6 +79,20 @@ void levelCommands(Scene& scene) {
                  });
     c.addCommand("scene_graph", "scene_graph: the entities as a tree (children under their parent): id, kind, category, local position",
                  [s](const Console::Args&, std::string& out) { out += printSceneGraph(*s); });
+    const auto firstChild = [s] {
+        EntityId found = kNoEntity;
+        s->registry.each<LevelRef>([&](EntityId e, LevelRef&) { found = found ? found : (parentOf(*s, e) != kNoEntity ? e : kNoEntity); });
+        return found;
+    };
+    watch("lvl_parented", [s] {
+        double n = 0;
+        s->registry.each<LevelRef>([&](EntityId e, LevelRef&) { n += parentOf(*s, e) != kNoEntity; });
+        return n;
+    }, "placed entities hanging under another (a level file's \"parent\")");
+    watch("lvl_child_x", [s, firstChild] { const EntityId e = firstChild(); return e ? worldPosition(*s, e).x : 0.0; },
+          "the first such child's world position, x");
+    watch("lvl_child_z", [s, firstChild] { const EntityId e = firstChild(); return e ? worldPosition(*s, e).z : 0.0; },
+          "the first such child's world position, z");
     c.addCommand("respawn", "restart the current level: player to its start, items and monsters back",
                  [s](const Console::Args&, std::string& out) {
                      if (s->levelHooks.respawn) s->levelHooks.respawn(*s); // a fresh start: nothing carries over

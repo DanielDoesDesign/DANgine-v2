@@ -15,7 +15,7 @@ namespace {
 
 using ojson = nlohmann::ordered_json;
 
-constexpr std::string_view kCallerKeys[] = {"type", "pos", "yaw", "scale"};
+constexpr std::string_view kCallerKeys[] = {"type", "pos", "yaw", "scale", "parent"};
 
 ImGuiID g_gesture = 0; // the continuous widget whose edit already reported onBeforeChange
 ImGuiID g_rawId = 0;   // the raw JSON field being typed into

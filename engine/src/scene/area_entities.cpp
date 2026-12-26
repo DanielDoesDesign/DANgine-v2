@@ -60,6 +60,7 @@ void onAreaLoaded(Scene& scene, int area, const nlohmann::json& entries) {
         if (placedArea(scene, i) != area || live.contains(i) || scene.flags.contains(goneFlag(scene, i))) continue;
         if (const EntityId e = spawnMapEntity(scene, static_cast<std::size_t>(i), entries); e != kNoEntity) spawned.push_back(e);
     }
+    linkLevelParents(scene, entries); // those whose parent is here too
     for (EntityId e : spawned) { // sprites standing still take one light sample (lightingSystem does it on load)
         const SpriteVisual* s = scene.registry.get<SpriteVisual>(e);
         const Transform* t = scene.registry.get<Transform>(e);

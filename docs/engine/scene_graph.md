@@ -30,6 +30,17 @@ pivot.destroy();                // destroys its children too
 - **Seeing the tree:** the console command `scene_graph` (also over MCP's console tool) prints it,
   indented, with id, kind, category and local position.
 
+## In level files
+
+An entry of a level's `"entities"` can name another entry as its parent: `"parent": <index>`. Its
+`"pos"` (`[x, z]` with `"lift"` as the height, or `[x, y, z]`) and angles are then local to the
+parent. Every loader calls `linkLevelParents` (`levels.h`) after spawning; area streaming links the
+ones whose parent is loaded too. Entities with a physics body are not hung (Jolt owns their poses):
+parent visuals, lights and markers. In the editor, the outliner nests children under their parent,
+Properties has a Parent field (console `edit parent <i>`, none without an index), reparenting keeps
+the entity where it is, moving a parent carries its children, and deleting one leaves its children
+in place, free. Watches: `lvl_parented`, `lvl_child_x`, `lvl_child_z`.
+
 ## Not from v1
 
 Per-node `updateCurrent` / `drawCurrent`: v2's systems loop over components instead. Tree-walk
