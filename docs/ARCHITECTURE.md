@@ -156,6 +156,7 @@ and up). Prefer text tools (`entity_list`, `map_view`, `player_state`, `watch_ge
 | @ref animation | clips, Blockbench rigs and their rules, sequences, cutscenes |
 | @ref story | dialogue, conversations, quests, errands |
 | @ref devtools | the MCP server, tools and scenarios |
+| @ref agents | `Entity` (the class every thing in the world is) and `Agent` (an entity that acts): controller, intent, movement rules, body; possession; the view kept separate |
 | @ref camera_rig | the camera rig (follow, 45° turns, pitch), the active camera, the Player's body and view, the free cursor and its ray |
 | @ref pixelcam | module `dangine_pixelcam`: zoom by internal resolution, texel snap, smooth-pixel upscale, the screen UI layer |
 | @ref tiles | module `dangine_tiles`: the tile level kind, the `.tiles` sidecar, chunk meshing on jobs, `tileHeightAt`, a Jolt mesh per chunk |

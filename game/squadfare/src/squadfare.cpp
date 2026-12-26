@@ -1,6 +1,7 @@
 #include "squadfare.h"
 #include "mobs.h"
 
+#include <dangine/agent.h>
 #include <dangine/area_stream.h>
 #include <dangine/core_systems.h>
 #include <dangine/dangine.h>
@@ -135,7 +136,24 @@ bool Squadfare::init(GameContext& ctx) {
     std::string error;
     if (!loadMoveRules("player", playerRules_, error)) log::warn("{}", error);
     registerMovement(scene);
-    scene.levelHooks.playerArrived = [this](Scene& s) { addPlayerMover(s, playerRules_); };
+    // The player is an agent (agent.h): Squadfare's controller and movement rules, possessed.
+    registerController("squadfare_player", [this](Agent& a, float) {
+        Intent i;
+        static_cast<PlayerInput&>(i) = playerIntent(input(), yawOfDirection(rig_.heading()));
+        if (cursorPoint_) {
+            i.aim = *cursorPoint_; // the lunge and the weapons aim at the cursor's ground point
+            i.hasAim = true;
+        }
+        a.intent() = i;
+    });
+    registerMovementRules("squadfare", [](Agent& a, float dt) {
+        if (Mover* m = a.get<Mover>()) moveTick(a.intent(), a.body().controller(), *m, a.get<Stamina>(), dt);
+    });
+    scene.levelHooks.playerArrived = [this](Scene& s) {
+        const Agent player = makeAgent(s, s.playerEntity, {.controller = "squadfare_player", .movement = "squadfare"});
+        possess(s, player);
+        addPlayerMover(s, playerRules_); // the capsule, mass and speeds on its body; Mover, Stamina
+    };
 
     registerOccupancy(scene, occ_); // before the first load: it resets the grid on every load
     registerMobs(scene, occ_);
@@ -161,21 +179,12 @@ void Squadfare::updateView(float dt) {
     if (const auto ray = cursorRay(viewDrawn_ ? pixelCamera_.unsnapped() : rig_.camera(), ctx_->renderer)) {
         cursorPoint_ = groundPoint(*ray, playerFeet().y); // the floor the player stands on
     }
-    // Squadfare's movement rules shape the tick's input: WASD relative to the way the camera faces (the
-    // direction it turns to, steady mid-turn), the cursor's ground point as the aim (the lunge). The
-    // engine Player's body moves by it, so the player tools and pl_ watches see Squadfare's player.
+    // The agents (agent.h): the player is an agent the local player possesses. Its controller turns the
+    // keys and the cursor into its intent, Squadfare's movement rules shape it, its body moves by it.
     Scene& scene = ctx_->scene;
-    const float moveYaw = yawOfDirection(rig_.heading());
-    PlayerInput pin = playerIntent(in, moveYaw);
-    if (cursorPoint_) {
-        pin.aim = *cursorPoint_;
-        pin.hasAim = true;
-    }
-    playerMoveTick(scene, pin, dt);
-    ctx_->player.updateBody(dt, in, moveYaw, &pin);
-    playerSyncSystem(scene);
-    movementSystem(scene, dt); // other movers (none yet)
+    agentSystem(scene, dt);
     staminaSystem(scene, dt);
+    movementSystem(scene, dt); // movers with a plain Body (none yet)
     bodySystem(scene, dt);
     rig_.setTarget(playerFeet());
     rig_.update(dt);

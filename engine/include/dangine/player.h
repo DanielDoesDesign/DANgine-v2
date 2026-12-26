@@ -98,6 +98,12 @@ public:
     using GoalStatus = PlayerBody::GoalStatus;
 
     void spawn(const GridMap& map, const CollisionWorld& world);
+    // Drive an agent's body (possession, agent.h) instead of its own; nullptr goes back to its own.
+    // The view, the player tools and the pl_ watches then follow that body. A level load ends it.
+    void possess(PlayerBody* body);
+    bool possessing() const { return body_ != &ownBody_; }
+    // One tick of the possessed body by an agent's intent (agentSystem calls it), the view following.
+    void updatePossessed(float dt, const PlayerInput& intent);
     // First person: the mouse turns the camera by in_mouse_sens (in_invert_y flips it), the keys walk
     // the way it looks; the view angle is r_fov.
     void update(float dt, Input& input);
@@ -111,8 +117,8 @@ public:
     void setMouseLook(bool on) { mouseLook_ = on; } // off: the mouse does not turn the camera
 
     // Autopilot / scripted control (MCP tools)
-    bool goTo(const glm::vec3& target, bool run, std::string& error) { return body_.goTo(target, run, error); }
-    void stop(GoalStatus why = GoalStatus::Cancelled) { body_.stop(why); }
+    bool goTo(const glm::vec3& target, bool run, std::string& error) { return body_->goTo(target, run, error); }
+    void stop(GoalStatus why = GoalStatus::Cancelled) { body_->stop(why); }
     // Camera moves run per frame inside the game, so they are smooth at any frame rate. The body
     // faces the new yaw too (at once).
     void lookAngles(float yawDeg, float pitchDeg, float duration = 0.0f); // eased turn when duration > 0
@@ -120,7 +126,7 @@ public:
     void track(const glm::vec3& point) { track_ = point; tracking_ = true; } // keep looking at a point
     void stopTracking() { tracking_ = false; }
     bool tracking() const { return tracking_; }
-    void requestJump() { body_.requestJump(); }
+    void requestJump() { body_->requestJump(); }
     void teleport(const glm::vec3& feet);
     void glideTo(const glm::vec3& feet, float duration, bool ease); // smooth teleport over time
     // Fly an ellipse around a centre at a height, looking at the centre, computed every frame.
@@ -139,17 +145,17 @@ public:
     // (app.h), so it glides between fixed ticks. The look angles are the current ones: the mouse
     // turns the view with no tick of lag. Teleports do not glide.
     Camera viewCamera() const;
-    const PlayerController& body() const { return body_.controller(); } // the controller: position, velocity
-    PlayerBody& playerBody() { return body_; }
-    const PlayerBody& playerBody() const { return body_; }
-    const PlayerMoveSettings& settings() const { return body_.settings(); }
-    bool noclip() const { return body_.noclip(); }
-    GoalStatus goalStatus() const { return body_.goalStatus(); }
-    bool goalActive() const { return body_.goalActive(); }
-    float goalDistance() const { return body_.goalDistance(); }
-    const glm::vec3& goalTarget() const { return body_.goalTarget(); }
-    const std::vector<glm::vec3>& waypoints() const { return body_.waypoints(); }
-    std::size_t waypointIndex() const { return body_.waypointIndex(); }
+    const PlayerController& body() const { return body_->controller(); } // the controller: position, velocity
+    PlayerBody& playerBody() { return *body_; }
+    const PlayerBody& playerBody() const { return *body_; }
+    const PlayerMoveSettings& settings() const { return body_->settings(); }
+    bool noclip() const { return body_->noclip(); }
+    GoalStatus goalStatus() const { return body_->goalStatus(); }
+    bool goalActive() const { return body_->goalActive(); }
+    float goalDistance() const { return body_->goalDistance(); }
+    const glm::vec3& goalTarget() const { return body_->goalTarget(); }
+    const std::vector<glm::vec3>& waypoints() const { return body_->waypoints(); }
+    std::size_t waypointIndex() const { return body_->waypointIndex(); }
 
     static const char* statusName(GoalStatus s) { return PlayerBody::statusName(s); }
     void registerWatches();
@@ -158,10 +164,11 @@ private:
     void easeAutopilotView(float dt);
     bool updateCameraMoves(float dt); // look tween, fly-through, orbit; true while a flight owns the position
     glm::vec2 moveKeys(Input& in) const;
-    void syncCamera() { camera_.position = body_.eye(); }
+    void syncCamera() { camera_.position = body_->eye(); }
     void applyFov(); // r_fov
 
-    PlayerBody body_;
+    PlayerBody ownBody_;            // its own body, when it possesses no agent
+    PlayerBody* body_ = &ownBody_;   // the body it drives: its own, or a possessed agent's (agent.h)
     Camera camera_;
     glm::vec3 prevEye_{0.0f}; // the camera's position at the previous tick (viewCamera)
     bool firstPerson_ = true;

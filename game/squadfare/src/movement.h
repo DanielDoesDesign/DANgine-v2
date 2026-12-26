@@ -104,8 +104,6 @@ dangine::PlayerInput playerIntent(const dangine::Input& in, float yaw);
 // One tick of the rules on an input: snaps to 8 ways, runs on stamina, dodges and lunges as thrust,
 // stops for knockback. `body` is read only (ground, knockback, position for the aim).
 void moveTick(dangine::PlayerInput& in, const dangine::PlayerController& body, Mover& m, Stamina* st, float dt);
-// The rules on the player's input this tick; then Player::updateBody(dt, keys, yaw, &in) moves it.
-void playerMoveTick(dangine::Scene& scene, dangine::PlayerInput& in, float dt);
 // The rules on every other entity with a Body and a Mover (mobs); then the engine's bodySystem.
 void movementSystem(dangine::Scene& scene, float dt);
 void staminaSystem(dangine::Scene& scene, float dt);

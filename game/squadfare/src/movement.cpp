@@ -255,13 +255,6 @@ void movementSystem(Scene& scene, float dt) {
     });
 }
 
-void playerMoveTick(Scene& scene, PlayerInput& in, float dt) {
-    PlayerBodyRef b = playerBody(scene);
-    Mover* m = playerGet<Mover>(scene);
-    if (!b || !m) return;
-    moveTick(in, *b.controller, *m, playerGet<Stamina>(scene), dt);
-}
-
 void staminaSystem(Scene& scene, float dt) {
     scene.registry.each<Stamina>([&](EntityId, Stamina& s) {
         if (s.delay > 0.0f) { // stamina.gd: the tick that counts the delay down does not regenerate

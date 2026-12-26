@@ -265,7 +265,8 @@ void PlayerBody::setNoclip(bool on) {
 // ---- The first-person view over the body ----
 
 void Player::spawn(const GridMap& map, const CollisionWorld& world) {
-    body_.spawn(map, world);
+    body_ = &ownBody_; // a level load ends any possession (the agent went with the old level)
+    body_->spawn(map, world);
     camera_.yaw = 0.0f;
     camera_.pitch = 0.0f;
     syncCamera();
@@ -321,12 +322,12 @@ void Player::update(float dt, Input& in) {
 
     const glm::vec2 keys = moveKeys(in);
     if (!updateCameraMoves(dt)) {
-        body_.update(dt, keyDrive(in, keys, camera_.yaw, camera_.pitch, body_.noclip(), moveKeys_));
-        if (body_.goalActive() && !tracking_ && !look_.active) easeAutopilotView(dt);
+        body_->update(dt, keyDrive(in, keys, camera_.yaw, camera_.pitch, body_->noclip(), moveKeys_));
+        if (body_->goalActive() && !tracking_ && !look_.active) easeAutopilotView(dt);
         syncCamera();
         if (tracking_) lookAt(track_);
     }
-    body_.setFacing(camera_.yaw); // first person: the body faces the way the view looks
+    body_->setFacing(camera_.yaw); // first person: the body faces the way the view looks
 }
 
 void Player::updateBody(float dt, Input& in, float moveYaw, const PlayerInput* rules) {
@@ -334,15 +335,34 @@ void Player::updateBody(float dt, Input& in, float moveYaw, const PlayerInput* r
     prevEye_ = camera_.position;
     applyFov();
     look_.active = orbit_.active = fly_.active = false; // the first-person camera's own moves mean nothing here
-    PlayerBody::Drive drive = keyDrive(in, moveKeys(in), moveYaw, 0.0f, body_.noclip(), moveKeys_);
+    PlayerBody::Drive drive = keyDrive(in, moveKeys(in), moveYaw, 0.0f, body_->noclip(), moveKeys_);
     drive.input = rules;
-    body_.update(dt, drive);
+    body_->update(dt, drive);
     if (tracking_) {
-        const glm::vec3 d = track_ - body_.controller().position;
-        if (d.x * d.x + d.z * d.z > 1e-6f) body_.setFacing(std::atan2(-d.x, -d.z));
+        const glm::vec3 d = track_ - body_->controller().position;
+        if (d.x * d.x + d.z * d.z > 1e-6f) body_->setFacing(std::atan2(-d.x, -d.z));
     }
     syncCamera();
-    camera_.yaw = body_.facing();
+    camera_.yaw = body_->facing();
+    camera_.pitch = 0.0f;
+}
+
+void Player::updatePossessed(float dt, const PlayerInput& intent) {
+    firstPerson_ = false;
+    prevEye_ = camera_.position;
+    applyFov();
+    look_.active = orbit_.active = fly_.active = false;
+    PlayerBody::Drive drive;
+    drive.move = intent.move; // moving cancels a goal (player_goto), as the keys do
+    drive.yaw = intent.yaw;
+    drive.input = &intent;
+    body_->update(dt, drive);
+    if (tracking_) {
+        const glm::vec3 d = track_ - body_->controller().position;
+        if (d.x * d.x + d.z * d.z > 1e-6f) body_->setFacing(std::atan2(-d.x, -d.z));
+    }
+    syncCamera();
+    camera_.yaw = body_->facing();
     camera_.pitch = 0.0f;
 }
 
@@ -354,11 +374,11 @@ bool Player::updateCameraMoves(float dt) {
         camera_.pitch = look_.fromPitch + (look_.toPitch - look_.fromPitch) * k;
         if (look_.t >= look_.duration) look_.active = false;
     }
-    const float eyeHeight = body_.settings().eyeHeight;
+    const float eyeHeight = body_->settings().eyeHeight;
     if (fly_.active) {
         fly_.s = std::min(fly_.s + fly_.speed * dt, fly_.dist.back());
         camera_.position = flyPoint(fly_.s);
-        body_.place(camera_.position - glm::vec3(0.0f, eyeHeight, 0.0f));
+        body_->place(camera_.position - glm::vec3(0.0f, eyeHeight, 0.0f));
         const glm::vec3 d = flyPoint(fly_.s + 2.0f) - camera_.position; // look 2 m ahead along the curve
         if (glm::dot(d, d) > 1e-4f) {
             const float yaw = std::atan2(-d.x, -d.z);
@@ -374,7 +394,7 @@ bool Player::updateCameraMoves(float dt) {
         orbit_.t += dt;
         const float total = orbit_.lapSeconds * orbit_.laps;
         const float a = glm::two_pi<float>() * std::min(orbit_.t, total) / orbit_.lapSeconds;
-        body_.place(orbit_.centre + glm::vec3(orbit_.radius.x * std::sin(a), orbit_.height - eyeHeight,
+        body_->place(orbit_.centre + glm::vec3(orbit_.radius.x * std::sin(a), orbit_.height - eyeHeight,
                                               orbit_.radius.y * std::cos(a)));
         if (orbit_.t >= total) orbit_.active = false;
         syncCamera();
@@ -386,8 +406,8 @@ bool Player::updateCameraMoves(float dt) {
 
 void Player::easeAutopilotView(float dt) {
     glm::vec3 point;
-    if (!body_.lookAhead(point)) return;
-    const glm::vec3 pos = body_.controller().position;
+    if (!body_->lookAhead(point)) return;
+    const glm::vec3 pos = body_->controller().position;
     const float desired = std::atan2(-(point.x - pos.x), -(point.z - pos.z));
     const float diff = wrapAngle(desired - camera_.yaw);
     const float step = diff * (1.0f - std::exp(-kViewEase * dt));
@@ -398,7 +418,7 @@ void Player::easeAutopilotView(float dt) {
 void Player::lookAngles(float yawDeg, float pitchDeg, float duration) {
     const float yaw = wrapAngle(glm::radians(yawDeg));
     const float pitch = std::clamp(glm::radians(pitchDeg), -kPitchLimit, kPitchLimit);
-    body_.setFacing(yaw);
+    body_->setFacing(yaw);
     if (duration > 0.0f) {
         look_ = {camera_.yaw, camera_.pitch, yaw, pitch, 0.0f, duration, true};
     } else {
@@ -416,19 +436,19 @@ void Player::lookAt(const glm::vec3& point, float duration) {
 
 void Player::glideTo(const glm::vec3& feet, float duration, bool ease) {
     orbit_.active = false;
-    body_.glideTo(feet, duration, ease);
+    body_->glideTo(feet, duration, ease);
 }
 
 void Player::orbit(const glm::vec3& centre, glm::vec2 radius, float height, float lapSeconds, float laps) {
-    body_.stop(GoalStatus::Cancelled);
-    body_.place(body_.controller().position); // ends a glide
+    body_->stop(GoalStatus::Cancelled);
+    body_->place(body_->controller().position); // ends a glide
     tracking_ = false;
     orbit_ = {centre, radius, height, std::max(lapSeconds, 0.5f), std::max(laps, 0.01f), 0.0f, true};
 }
 
 void Player::flyThrough(const std::vector<glm::vec3>& pts, float speed) {
-    body_.stop(GoalStatus::Cancelled);
-    body_.place(body_.controller().position); // ends a glide
+    body_->stop(GoalStatus::Cancelled);
+    body_->place(body_->controller().position); // ends a glide
     orbit_.active = look_.active = tracking_ = false;
     // Sample a Catmull-Rom spline densely; arc length makes the speed constant.
     fly_ = {};
@@ -465,14 +485,14 @@ glm::vec3 Player::flyPoint(float s) const {
 void Player::teleport(const glm::vec3& feet) {
     fly_.active = false;
     orbit_.active = false;
-    body_.teleport(feet);
+    body_->teleport(feet);
     syncCamera();
     prevEye_ = camera_.position; // no glide from where it was
 }
 
 void Player::setNoclip(bool on) {
-    const bool was = body_.noclip();
-    body_.setNoclip(on);
+    const bool was = body_->noclip();
+    body_->setNoclip(on);
     if (was && !on) { // standing again where it flew to
         syncCamera();
         prevEye_ = camera_.position;
@@ -486,28 +506,33 @@ Camera Player::viewCamera() const {
 }
 
 void Player::registerWatches() {
-    const PlayerController& b = body_.controller();
-    watch("pl_x", [&b] { return b.position.x; }, "player feet x");
-    watch("pl_y", [&b] { return b.position.y; }, "player feet y (0 = floor)");
-    watch("pl_z", [&b] { return b.position.z; }, "player feet z");
-    watch("pl_vx", [&b] { return b.velocity.x; }, "velocity x");
-    watch("pl_vy", [&b] { return b.velocity.y; }, "velocity y");
-    watch("pl_vz", [&b] { return b.velocity.z; }, "velocity z");
-    watch("pl_speed", [&b] { return std::hypot(b.velocity.x, b.velocity.z); }, "horizontal speed");
-    watch("pl_ground", [&b] { return b.onGround ? 1.0 : 0.0; }, "1 when standing on ground");
-    watch("pl_air_max", [this] { return body_.airMax(); }, "longest time off the ground since the last teleport, seconds");
+    watch("pl_x", [this] { const PlayerController& b = body_->controller(); return b.position.x; }, "player feet x");
+    watch("pl_y", [this] { const PlayerController& b = body_->controller(); return b.position.y; }, "player feet y (0 = floor)");
+    watch("pl_z", [this] { const PlayerController& b = body_->controller(); return b.position.z; }, "player feet z");
+    watch("pl_vx", [this] { const PlayerController& b = body_->controller(); return b.velocity.x; }, "velocity x");
+    watch("pl_vy", [this] { const PlayerController& b = body_->controller(); return b.velocity.y; }, "velocity y");
+    watch("pl_vz", [this] { const PlayerController& b = body_->controller(); return b.velocity.z; }, "velocity z");
+    watch("pl_speed", [this] { const PlayerController& b = body_->controller(); return std::hypot(b.velocity.x, b.velocity.z); }, "horizontal speed");
+    watch("pl_ground", [this] { const PlayerController& b = body_->controller(); return b.onGround ? 1.0 : 0.0; }, "1 when standing on ground");
+    watch("pl_air_max", [this] { return body_->airMax(); }, "longest time off the ground since the last teleport, seconds");
     watch("pl_yaw", [this] { return glm::degrees(camera_.yaw); },
           "view yaw, degrees (0 = -Z/north, 90 = -X/west); under a game's own view, the way the body faces");
     watch("pl_pitch", [this] { return glm::degrees(camera_.pitch); }, "view pitch, degrees");
     watch("pl_first_person", [this] { return firstPerson_ ? 1.0 : 0.0; },
           "1 when the first-person view drives the player, 0 under a game's own view (a camera rig)");
-    watch("pl_flying", [this] { return fly_.active || orbit_.active || body_.gliding() ? 1.0 : 0.0; },
+    watch("pl_flying", [this] { return fly_.active || orbit_.active || body_->gliding() ? 1.0 : 0.0; },
           "1 during a fly-through, orbit or glide");
-    watch("pl_noclip", [this] { return body_.noclip() ? 1.0 : 0.0; }, "1 when flying through walls");
-    watch("pl_goal_active", [this] { return body_.goalActive() ? 1.0 : 0.0; }, "1 while the autopilot is moving");
-    watch("pl_goal_arrived", [this] { return body_.goalStatus() == GoalStatus::Arrived ? 1.0 : 0.0; },
+    watch("pl_noclip", [this] { return body_->noclip() ? 1.0 : 0.0; }, "1 when flying through walls");
+    watch("pl_goal_active", [this] { return body_->goalActive() ? 1.0 : 0.0; }, "1 while the autopilot is moving");
+    watch("pl_goal_arrived", [this] { return body_->goalStatus() == GoalStatus::Arrived ? 1.0 : 0.0; },
           "1 when the last goto arrived");
-    watch("pl_goal_dist", [this] { return body_.goalDistance(); }, "horizontal distance to the goto target");
+    watch("pl_goal_dist", [this] { return body_->goalDistance(); }, "horizontal distance to the goto target");
+}
+
+void Player::possess(PlayerBody* body) {
+    body_ = body ? body : &ownBody_;
+    prevEye_ = body_->eye();
+    syncCamera();
 }
 
 } // namespace dangine
