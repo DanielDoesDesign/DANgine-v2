@@ -1,4 +1,4 @@
-# Agent briefs: steps 7–11
+# Agent briefs: steps 7–14
 
 One agent per step, **all running at the same time** (port/DECISIONS.md). Each brief is the core of
 that agent's prompt; the standing rules, file ownership and the contracts between steps are in
@@ -9,9 +9,12 @@ that agent's prompt; the standing rules, file ownership and the contracts betwee
 | 6 | `dangine_pixelcam` (running) | `DANgine-pixelcam` / `port-pixelcam` | 7791 |
 | 7 | camera rig, Player body/view split, free cursor | `DANgine-camrig` / `port-camrig` | 7792 |
 | 8 | `dangine_tiles` | `DANgine-tiles` / `port-tiles` | 7793 |
-| 9 | the map exporter and Gym in game | `DANgine-maps` / `port-maps` | 7794 |
+| 9 | the map exporter (done, merged) | `DANgine-maps` / `port-maps` | 7794 |
 | 10 | sprites: engine modes, `dangine_sprites8`, the packer, blob shadows | `DANgine-sprites` / `port-sprites` | 7795 |
 | 11 | movement and the Gym feel milestone | `DANgine-move` / `port-move` | 7796 |
+| 12 | occupancy, the probed body, sleep opt-out, benchmark | `DANgine-occupancy` / `port-occupancy` | 7797 |
+| 13 | `dangine_flowfield` | `DANgine-flowfield` / `port-flowfield` | 7798 |
+| 14 | combat, loot, sprite particles | `DANgine-combat` / `port-combat` | 7799 |
 
 ---
 
@@ -164,6 +167,102 @@ dodge 25, melee 20), `Game/Globals/G_playerInput.gd`, the capsule (radius 0.1, h
 **Prove.** Scenarios with the numbers: walk speed 1.667 m/s, run 3.33, a dodge covers 12 × 0.18 m,
 stamina drains and regenerates on time, knockback falls off with mass. **The sandbox is built and its
 suite run** (the controller and `PlayerInput` change). Then the user plays Gym.
+
+---
+
+## Step 12: many movers (occupancy, the probed body, sleep opt-out, a benchmark)
+
+Worktree `DANgine-occupancy` / `port-occupancy`, MCP 7797.
+
+**Goal.** Hundreds of mobs move without a physics body each, and never stack on one spot.
+
+**Decided.** Q31 the occupancy grid is an engine module. Q29 the probed body is engine (a `Body`
+variant or module). Q34 sleep gets an opt-out per level or entity.
+
+**Source.** `WorldGen/ResourceObjects/WorldData.gd` (`get_occupied_at`, `find_closest_free_occ`,
+`occ_tile_to_world_center`; `OCC_SCALE = 2`, so 0.5 m cells), `DynamicTileData.gd` (one occupant per
+cell, `register` / `unregister`, breadth-first search for the nearest free cell),
+`gameplay/agents/subsystems/body/probed_body_system` (no collider: a tile height probe, 4 marker
+probes, clamped to the world's bounds).
+
+**Build.**
+- `engine/modules/occupancy/` (`dangine_occupancy`): a grid of 0.5 m cells over the level's bounds,
+  one occupant entity per cell, register / move / unregister, nearest free cell by breadth-first
+  search, a debug-draw view (cvar) of occupied cells.
+- The probed body: a component and system that moves an entity by its velocity, follows a height
+  function (a hook the level provides: step 8's `heightAt` once merged; a flat or test function until
+  then) and clamps to the bounds. No Jolt body.
+- Sleep opt-out: a level field and a per-entity flag that keep entities awake (`engine/src/scene/sleep.cpp`).
+- A benchmark scenario: 200 and 500 probed mobs wander on Squadfare's test level, with watches for the tick
+  time and the occupancy count. Debug numbers are recorded, not asserted tightly.
+
+**Prove.** Unit tests: register / unregister, two entities never share a cell, the nearest-free search
+order, the probed body follows a slope function and stops at the bounds. Scenarios: the benchmark
+(both counts), and sleep opt-out keeps a far entity ticking.
+
+---
+
+## Step 13: `dangine_flowfield`
+
+Worktree `DANgine-flowfield` / `port-flowfield`, MCP 7798.
+
+**Goal.** Mobs find their way to a target over the tiles, around cliffs, with one field shared by all.
+
+**Decided.** Q32 an engine module (`dangine_flowfield`), worth it for future tile games.
+
+**Source.** `WorldGen/VectorFlowSystem/` (`VFNMap.gd`, `VFNField.gd`, `VFNModField.gd`, `VFNNode.gd`)
+and `Game/Globals/G_FlowFieldManager.gd`: the map from WorldData (`initialize_from_world`), a field per
+target (`add_target_from_world`), modifier fields with weights, `calculate_threaded`,
+`get_vector_world` / `get_vector_smooth_world`; climb and drop limits in `VFNMap.init` (around line
+333). Port the behaviour, not the GDScript structure.
+
+**Build.**
+- `engine/modules/flowfield/`: a cost grid built from a generic height / passability source (an
+  interface; step 8's tiles feed it after merge, a test grid until then), climb and drop costs, an
+  effort (integration) field per target, modifier fields with weights, built on `jobs.h` off the
+  main thread, `vectorAt(x, z)` and a smoothed variant.
+- A debug-draw view (cvar) of the field's arrows and costs; watches for build time and field count.
+
+**Prove.** Unit tests: the path goes around a wall, a climb above the limit is blocked, a drop is
+allowed one way only, a modifier field changes the route, the smoothed vector is continuous.
+Scenarios: a field builds on a worker (no main-thread stall in `eng_ticks`), and a probed or simple
+mover reaches the target on the test level.
+
+---
+
+## Step 14: combat, loot and sprite particles
+
+Worktree `DANgine-combat` / `port-combat`, MCP 7799.
+
+**Goal.** Things can be shot, blown up and killed, and drop loot, with generic engine parts and
+Squadfare's weapons as data.
+
+**Decided.** Q35 projectiles, hitscan, explosions, health and damage events in an engine combat
+module; weapons and rules in the game. Q36 teams and friendly fire in the combat module. Q37 loot
+tables and pickups an engine module. Q16 sprite particles an engine module.
+
+**Source.** `gameplay/guns/Projectiles/` (Disc: speed 10, 8 direct damage, knockback 10; Grenade: 5
+direct, knockback 8, fuse 10 s; Bullet: speed 10), `common/explosion.gd`, `explosion2.gd`,
+`hitbox.gd`, `hurtbox.gd`, `health.gd`, `team.gd` (friendly fire NONE / KNOCKBACK_ONLY / FULL,
+`resolve_hit`; knockback damping per damage type: grenade 1, disc 1, bullet 20, melee 3),
+`gameplay/items/` (loot tables → dropped items → pickup area), `common/hit_flash*.gd`,
+`floating_numbers.gd`.
+
+**Build.**
+- `engine/modules/combat/`: `Health`, `Team` with the friendly-fire modes, `Projectile` (speed,
+  lifetime, direct damage, knockback), hitscan (a ray), radial explosions (falloff), damage events a
+  game subscribes to. Knockback goes through step 11's controller input once merged (a damage event
+  carries the impulse until then).
+- `engine/modules/loot/`: loot tables (CSV data tables), drops, pickups by radius.
+- `engine/modules/particles/`: sprite particles (burst, lifetime, velocity, gravity, fade) for hits and
+  explosions.
+- Squadfare: the disc, grenade and bullet as data rows; floating damage numbers on the debug-draw text
+  or the UI layer.
+
+**Prove.** Unit tests: friendly fire per mode, explosion falloff, a loot table's roll with a fixed
+seed. Scenarios: a disc hits a target and takes 8 health, a grenade explodes after its fuse and
+damages in radius, a kill drops loot and walking over it picks it up, the particle count rises and
+falls back to 0.
 
 ---
 
