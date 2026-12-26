@@ -160,6 +160,7 @@ and up). Prefer text tools (`entity_list`, `map_view`, `player_state`, `watch_ge
 | @ref pixelcam | module `dangine_pixelcam`: zoom by internal resolution, texel snap, smooth-pixel upscale, the screen UI layer |
 | @ref tiles | module `dangine_tiles`: the tile level kind, the `.tiles` sidecar, chunk meshing on jobs, `tileHeightAt`, a Jolt mesh per chunk |
 | @ref occupancy | module `dangine_occupancy`: one mover per 0.5 m cell, the probed body (no physics), sleep opt-out (`StayAwake`, `"sleep": false`) |
+| @ref flowfield | module `dangine_flowfield`: cost map from a terrain source, Dijkstra fields per target on workers, modifier fields, `smoothAt` headings |
 | @ref sprites | sprite facing modes, depth offset, hit flash, blob shadows; module `dangine_sprites8` (8-direction sheets) |
 | **Editor** | |
 | @ref editor | the level editor and how a game plugs into it |

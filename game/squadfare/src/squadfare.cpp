@@ -54,6 +54,8 @@ void playerSprite(Scene& scene, float dt, float cameraYaw) {
 bool Squadfare::init(GameContext& ctx) {
     ctx_ = &ctx;
     pixelCamera_.attach(ctx.renderer);
+    flow_.attach();
+    flowDemo_.attach(ctx.scene.registry);
     Scene& scene = ctx.scene;
     scene.prefabs.names = []() -> const std::vector<std::string_view>& {
         static const std::vector<std::string_view> none;
@@ -139,6 +141,8 @@ void Squadfare::update(float dt) {
     sleepSystem(ctx_->scene, wakeRadius_->asFloat());
     wanderSystem(ctx_->scene, dt);
     probedBodySystem(ctx_->scene, occ_, dt);
+    flow_.tick();
+    flowDemo_.tick(dt);
     tickMs_ = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
 }
 
@@ -157,6 +161,7 @@ void Squadfare::render(FrameContext& frame, const Camera& camera, bool editing) 
     viewDrawn_ = true;
     drawLevel(ctx_->scene, r, view, time_, cull_, false);
     drawOccupancy(occ_); // occ_draw 1
+    flow_.drawDebug(feet);
     drawHud(r, feet);
 }
 

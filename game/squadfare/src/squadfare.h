@@ -9,6 +9,8 @@
 #include <dangine/area_cull.h>
 #include <dangine/camera_rig.h>
 #include <dangine/cvar.h>
+#include <dangine/flowfield/flow_demo.h>
+#include <dangine/flowfield/flow_fields.h>
 #include <dangine/game.h>
 #include <dangine/occupancy/occupancy.h>
 #include <dangine/pixelcam/pixel_camera.h>
@@ -35,6 +37,8 @@ private:
     dangine::GameContext* ctx_ = nullptr;
     dangine::pixelcam::PixelCamera pixelCamera_;
     MoveRules playerRules_; // assets/data/movement.csv, row "player"
+    dangine::flowfield::FlowFields flow_;                 // flow fields (dangine_flowfield); terrain from the tiles after step 8
+    dangine::flowfield::FlowDemo flowDemo_{flow_};        // ff_demo: a demo terrain and mover (tests, MCP)
     dangine::AreaCull cull_;
     dangine::CameraRig rig_;                // the view: follows the player, 8 directions
     std::optional<glm::vec3> cursorPoint_;  // where the free cursor points in the world (this tick)
