@@ -70,9 +70,17 @@ void TileNavigation::tick(Scene& scene, float dt) {
     const Transform* player = scene.registry.get<Transform>(scene.playerEntity);
     if (!player) return;
     const bool moved = !hasTarget_ || glm::distance(player->position, lastTarget_) >= kRebuildMoved;
-    if (!moved || sinceRebuild_ < kRebuildEvery) return;
-    flow_->setTarget(kPlayerField, player->position);
-    lastTarget_ = player->position;
+    if (moved && sinceRebuild_ >= kRebuildEvery) targetPlayer(player->position);
+}
+
+void TileNavigation::ensureField(Scene& scene) {
+    if (!tiles_ || !flow_ || hasTarget_) return;
+    if (const Transform* player = scene.registry.get<Transform>(scene.playerEntity)) targetPlayer(player->position);
+}
+
+void TileNavigation::targetPlayer(const glm::vec3& at) {
+    flow_->setTarget(kPlayerField, at);
+    lastTarget_ = at;
     hasTarget_ = true;
     sinceRebuild_ = 0.0f;
 }

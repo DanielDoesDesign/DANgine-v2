@@ -21,8 +21,12 @@ class TileNavigation {
 public:
     void attach(dangine::Scene& scene, dangine::flowfield::FlowFields& flow, dangine::Occupancy& occ);
     void tick(dangine::Scene& scene, float dt);
+    // The field "player" now if the level has none yet (the editor: the game does not tick there).
+    void ensureField(dangine::Scene& scene);
 
 private:
+    void targetPlayer(const glm::vec3& at);
+
     dangine::flowfield::FlowFields* flow_ = nullptr;
     bool tiles_ = false;     // the level is a tile level (it has a terrain)
     glm::vec3 lastTarget_{0.0f};

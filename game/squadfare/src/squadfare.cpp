@@ -38,6 +38,16 @@ namespace squadfare {
 
 using namespace dangine;
 
+namespace {
+// Where a camera's view centre meets the ground plane at `height` (its own spot when it looks up or level).
+glm::vec3 groundLookPoint(const Camera& camera, float height) {
+    const glm::vec3 f = camera.forward();
+    if (f.y > -0.01f) return camera.position;
+    const float t = (height - camera.position.y) / f.y;
+    return t > 0.0f ? camera.position + f * t : camera.position;
+}
+} // namespace
+
 bool Squadfare::init(GameContext& ctx) {
     ctx_ = &ctx;
     pixelCamera_.attach(ctx.renderer);
@@ -178,6 +188,9 @@ void Squadfare::render(FrameContext& frame, const Camera& camera, bool editing) 
     if (editing) { // the editor's camera, as the engine sizes the frame
         drawLevel(ctx_->scene, r, camera, time_, cull_, editing);
         drawOccupancy(occ_); // occ_draw 1
+        // ff_debug 1: the flow field's arrows on the debug layer, around where the editor camera looks.
+        nav_.ensureField(ctx_->scene);
+        flow_.drawDebug(groundLookPoint(camera, playerFeet().y));
         combat_.draw(r, frame.alpha);
         return;
     }
