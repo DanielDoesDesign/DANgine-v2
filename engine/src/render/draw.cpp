@@ -1,6 +1,8 @@
 // Drawing with code (draw.h): the shapes as lines, queued for the backend; screen shapes straight to it.
 #include <dangine/draw.h>
 
+#include <dangine/cvar.h>
+
 #include <glm/geometric.hpp>
 #include <glm/gtc/constants.hpp>
 
@@ -12,7 +14,8 @@ namespace {
 
 struct State {
     std::vector<Line> lines;
-    Backend* backend = nullptr; // nullptr: rendererBackend()
+    Backend* backend = nullptr;     // setBackend; nullptr: the cvar's
+    const CVar* choice = nullptr;   // draw_backend
 };
 
 State& state() {
@@ -105,7 +108,9 @@ void clear() { state().lines.clear(); }
 
 std::size_t flush(Renderer& r) {
     State& s = state();
-    backend().lines(r, s.lines); // an empty frame too: the backend lets go of the last one
+    Backend& b = backend();
+    b.lines(r, s.lines); // an empty frame too: the backend lets go of the last one
+    if (&b != &rendererBackend()) rendererBackend().lines(r, {}); // swapped away: it frees its meshes
     const std::size_t n = s.lines.size();
     s.lines.clear();
     return n;
@@ -123,6 +128,16 @@ void screenFrame(Renderer& r, float x, float y, float w, float h, const glm::vec
 void screenText(Renderer& r, float x, float y, std::string_view text, const glm::vec4& colour) { backend().text(r, x, y, text, colour); }
 
 void setBackend(Backend* b) { state().backend = b; }
-Backend& backend() { return state().backend ? *state().backend : rendererBackend(); }
+
+Backend& backend() {
+    const State& s = state();
+    if (s.backend) return *s.backend;
+    if (s.choice && s.choice->value == "blend2d") return blend2dBackend();
+    return rendererBackend();
+}
+
+void registerDraw() {
+    state().choice = cvars().add("draw_backend", "gl", "what draws draw.h's shapes: gl (the renderer's overlay lines and 2D canvas) or blend2d (anti-aliased, on a Blend2D canvas)");
+}
 
 } // namespace dangine::draw

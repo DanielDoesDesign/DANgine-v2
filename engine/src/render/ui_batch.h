@@ -21,13 +21,15 @@ struct UIRange {
     TextureHandle texture = 0;
     int first = 0;
     int count = 0;
+    bool blended = false; // the texture's alpha blends (anti-aliased edges) instead of cutting out
 };
 
 class UIBatch {
 public:
     void rect(float x, float y, float w, float h, const glm::vec4& color);
     void text(float x, float y, std::string_view text, const glm::vec4& color);
-    void image(TextureHandle texture, float x, float y, float w, float h, const glm::vec4& uv, const glm::vec4& tint);
+    void image(TextureHandle texture, float x, float y, float w, float h, const glm::vec4& uv, const glm::vec4& tint,
+               bool blended = false);
     void clear();
 
     const std::vector<UIVertex>& vertices() const { return vertices_; }
@@ -35,7 +37,7 @@ public:
     const std::vector<UITextItem>& texts() const { return texts_; }
 
 private:
-    void push(TextureHandle texture, std::initializer_list<UIVertex> verts);
+    void push(TextureHandle texture, std::initializer_list<UIVertex> verts, bool blended = false);
 
     std::vector<UIVertex> vertices_;
     std::vector<UIRange> ranges_;

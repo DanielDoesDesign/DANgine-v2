@@ -301,6 +301,12 @@ public:
     virtual void drawImage(TextureHandle texture, float x, float y, float w, float h,
                            const glm::vec4& uvRect = {0.0f, 0.0f, 1.0f, 1.0f},
                            const glm::vec4& tint = glm::vec4(1.0f)) = 0;
+    // drawImage with the texture's alpha blended (straight alpha) instead of cut out: anti-aliased
+    // pictures such as a Blend2D canvas (draw.h's Blend2D backend).
+    virtual void drawImageBlended(TextureHandle texture, float x, float y, float w, float h,
+                                  const glm::vec4& uvRect = {0.0f, 0.0f, 1.0f, 1.0f}, const glm::vec4& tint = glm::vec4(1.0f)) {
+        drawImage(texture, x, y, w, h, uvRect, tint);
+    }
 
     virtual RenderStats lastFrameStats() const = 0;
     virtual ResourceStats resourceStats() const = 0;

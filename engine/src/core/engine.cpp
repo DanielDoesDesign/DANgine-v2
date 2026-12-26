@@ -7,6 +7,7 @@
 #include "devtools/mcp_server.h"
 #include "devtools/perf_watch.h"
 #include <dangine/debug_draw.h>
+#include <dangine/draw.h>
 #include <dangine/devtools.h>
 #include "devtools/script.h"
 #include "devtools/tools.h"
@@ -190,6 +191,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
     EngineCVars cv = registerEngineCVars();
     registerEngineCommands(e);
     registerHitchWatches(e);
+    draw::registerDraw();
     debug::registerDebugDraw();
     watch("eng_ticks", [&e] { return static_cast<double>(e.ticksLastFrame); }, "game updates (ticks of 1/60 s) the last frame ran");
     watch("eng_alpha", [&e] { return static_cast<double>(e.alpha); }, "how far the last frame was between ticks (0..1; 1 paused)");

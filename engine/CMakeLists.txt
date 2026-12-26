@@ -8,6 +8,7 @@ find_package(nlohmann_json CONFIG REQUIRED)
 find_package(httplib CONFIG REQUIRED)
 find_package(Stb REQUIRED)
 find_package(Jolt CONFIG REQUIRED) # collision (CollisionWorld, physics.md)
+find_package(blend2d CONFIG REQUIRED) # vector drawing: draw.h's Blend2D backend, the editor's ortho views (vector_canvas.h)
 find_path(CGLTF_INCLUDE_DIR cgltf.h REQUIRED) # header-only: Blender .glb levels (gltf_model.h)
 
 add_library(dangine STATIC
@@ -22,6 +23,8 @@ add_library(dangine STATIC
     src/render/debug_draw.cpp
     src/render/draw.cpp
     src/render/draw_renderer.cpp
+    src/render/draw_blend2d.cpp
+    src/render/vector_canvas.cpp
     src/render/portal_math.cpp
     src/render/texture_loader.cpp
     src/world/grid_map.cpp
@@ -113,6 +116,7 @@ target_compile_definitions(dangine PRIVATE DANGINE_VERSION="${PROJECT_VERSION}" 
 target_compile_definitions(dangine PRIVATE "$<$<CONFIG:Debug>:JPH_DEBUG;JPH_ENABLE_ASSERTS>")
 target_link_libraries(dangine
     PUBLIC  glm::glm imgui::imgui nlohmann_json::nlohmann_json # level JSON is part of the API
+            blend2d::blend2d # vector_canvas.h
     PRIVATE SDL3::SDL3 glad::glad httplib::httplib Jolt::Jolt
 )
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
@@ -139,7 +143,6 @@ add_dependencies(dangine dangine_include_check)
 # ---- Editor ---------------------------------------------------------------
 # The level editor and its tools: a second library. Tools that edit levels link it; a shipping
 # game links only dangine.
-find_package(blend2d CONFIG REQUIRED) # the ortho views: vector drawing
 add_library(dangine_editor STATIC
     # sources
     src/editor/editor_commands.cpp
@@ -159,13 +162,12 @@ add_library(dangine_editor STATIC
     src/editor/data_tables_window.cpp
     src/editor/entity_props.cpp
     src/editor/level_files.cpp
-    src/editor/vector_canvas.cpp
     src/editor/cad_geometry.cpp
     src/editor/gizmo3d.cpp
 )
 add_library(DANgine::editor ALIAS dangine_editor)
 target_include_directories(dangine_editor PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
-target_link_libraries(dangine_editor PUBLIC dangine blend2d::blend2d)
+target_link_libraries(dangine_editor PUBLIC dangine)
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
     # Tool and option tables leave fields at their defaults on purpose (designated initializers).
     target_compile_options(dangine_editor PRIVATE -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -Wno-missing-designated-field-initializers)

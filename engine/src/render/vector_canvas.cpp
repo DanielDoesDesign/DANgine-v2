@@ -1,4 +1,4 @@
-#include <dangine/editor/vector_canvas.h>
+#include <dangine/vector_canvas.h>
 
 #include <algorithm>
 #include <cstring>

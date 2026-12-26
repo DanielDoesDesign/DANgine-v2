@@ -71,8 +71,15 @@ public:
     virtual void rect(Renderer& r, float x, float y, float w, float h, const glm::vec4& colour) = 0;
     virtual void text(Renderer& r, float x, float y, std::string_view text, const glm::vec4& colour) = 0;
 };
-Backend& rendererBackend(); // the default (draw_renderer.cpp): the renderer's overlay lines and 2D canvas
-void setBackend(Backend* backend); // nullptr: back to the default
+Backend& rendererBackend(); // draw_renderer.cpp: the renderer's overlay lines and 2D canvas (the default)
+// draw_blend2d.cpp: anti-aliased lines, rects and text on a Blend2D canvas the size of the shown
+// picture, put on the screen layer once a frame at the flush (so its screen shapes use the screen
+// canvas's units and go over everything else on that layer).
+Backend& blend2dBackend();
+// The cvar draw_backend picks one: gl (the renderer) or blend2d. setBackend puts your own in its
+// place; nullptr goes back to the cvar's.
+void setBackend(Backend* backend);
 Backend& backend();
+void registerDraw(); // engine: the cvar draw_backend
 
 } // namespace dangine::draw

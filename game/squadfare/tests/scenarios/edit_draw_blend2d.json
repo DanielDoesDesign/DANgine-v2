@@ -1,0 +1,15 @@
+{
+  "name": "draw backend blend2d: the chunk outlines (F4) draw through the Blend2D canvas, then back to gl",
+  "steps": [
+    {"step": 3},
+    {"exec": "level riverlands"},
+    {"exec": "edit on"},
+    {"exec": "draw_backend blend2d"},
+    {"exec": "sf_ed_chunks 1"},
+    {"step": 3},
+    {"expect": "dbg_lines", "gt": 1000},
+    {"exec": "draw_backend gl"},
+    {"step": 3},
+    {"expect": "dbg_lines", "gt": 1000}
+  ]
+}

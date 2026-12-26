@@ -33,9 +33,9 @@ float textHeight(std::string_view text) {
     return static_cast<float>(stb_easy_font_height(s.data()));
 }
 
-void UIBatch::push(TextureHandle texture, std::initializer_list<UIVertex> verts) {
-    if (ranges_.empty() || ranges_.back().texture != texture) {
-        ranges_.push_back({texture, static_cast<int>(vertices_.size()), 0});
+void UIBatch::push(TextureHandle texture, std::initializer_list<UIVertex> verts, bool blended) {
+    if (ranges_.empty() || ranges_.back().texture != texture || ranges_.back().blended != blended) {
+        ranges_.push_back({texture, static_cast<int>(vertices_.size()), 0, blended});
     }
     vertices_.insert(vertices_.end(), verts);
     ranges_.back().count += static_cast<int>(verts.size());
@@ -48,10 +48,10 @@ void UIBatch::rect(float x, float y, float w, float h, const glm::vec4& c) {
 }
 
 void UIBatch::image(TextureHandle texture, float x, float y, float w, float h, const glm::vec4& uv,
-                    const glm::vec4& c) {
+                    const glm::vec4& c, bool blended) {
     const UIVertex a{x, y, c.r, c.g, c.b, c.a, uv.x, uv.y}, b{x + w, y, c.r, c.g, c.b, c.a, uv.z, uv.y};
     const UIVertex d{x, y + h, c.r, c.g, c.b, c.a, uv.x, uv.w}, e{x + w, y + h, c.r, c.g, c.b, c.a, uv.z, uv.w};
-    push(texture, {a, d, b, b, d, e});
+    push(texture, {a, d, b, b, d, e}, blended);
 }
 
 void UIBatch::text(float x, float y, std::string_view text, const glm::vec4& color) {

@@ -26,7 +26,7 @@
 #include <dangine/editor/entity_props.h>
 #include <dangine/scene.h>
 #include <dangine/editor/level_files.h>
-#include <dangine/editor/vector_canvas.h>
+#include <dangine/vector_canvas.h>
 
 #include <dangine/dangine.h>
 

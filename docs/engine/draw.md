@@ -39,10 +39,20 @@ These are drawn straight away, in call order, on the renderer's current UI layer
 ## Backends
 
 A `draw::Backend` draws the shapes. It handles three things: a frame's world lines, rects and text.
-- The default backend is `rendererBackend()`. It draws world lines with the renderer's overlay wire
-  lines, one line mesh per colour. These lines are depth tested against each other and always drawn
-  over the world. Rects and text go to `drawRect` and `drawText`.
-- `setBackend(&mine)` swaps in another backend; `setBackend(nullptr)` goes back to the default.
+The cvar `draw_backend` picks one of the two that come with the engine:
+
+| `draw_backend` | Backend | What you get |
+|---|---|---|
+| `gl` (default) | `rendererBackend()` | world lines as the renderer's overlay wire lines (1 px, one line mesh per colour, depth tested among themselves, over the world); rects and text through `drawRect` / `drawText` |
+| `blend2d` | `blend2dBackend()` | anti-aliased lines, rects and text on a Blend2D canvas (`vector_canvas.h`) the size of the shown picture, put on the screen layer once a frame with `drawImageBlended` |
+
+With `blend2d`:
+- there is no depth test, so lines show in call order;
+- screen shapes are in the screen canvas's units;
+- the shapes all go over the rest of the screen layer.
+
+`setBackend(&mine)` puts your own backend in place of the cvar's choice; `setBackend(nullptr)` goes
+back to the cvar's.
 
 Draw order is the order of your calls. The library does not sort anything.
 

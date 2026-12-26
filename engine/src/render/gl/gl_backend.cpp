@@ -601,6 +601,10 @@ public:
                    const glm::vec4& tint) override {
         if (texture) ui().image(texture, x, y, w, h, uvRect, tint);
     }
+    void drawImageBlended(TextureHandle texture, float x, float y, float w, float h, const glm::vec4& uvRect,
+                          const glm::vec4& tint) override {
+        if (texture) ui().image(texture, x, y, w, h, uvRect, tint, true);
+    }
     void setUILayer(UILayer layer) override { uiLayer_ = layer; }
     void setScreenCanvas(glm::vec2 size) override { screenCanvas_ = glm::max(size, glm::vec2(0.0f)); }
     glm::vec2 screenCanvas() const override { return screenCanvas_; }
@@ -999,7 +1003,7 @@ private:
         glBindVertexArray(uiVao_);
         for (const UIRange& range : batch.ranges()) {
             const GLuint* tex = range.texture ? textures_.get(range.texture) : nullptr;
-            const float target[4] = {canvas.x, canvas.y, tex ? 1.0f : 0.0f, 0.0f};
+            const float target[4] = {canvas.x, canvas.y, tex ? 1.0f : 0.0f, range.blended ? 1.0f : 0.0f};
             glNamedBufferSubData(uiUbo_, 0, sizeof(target), target);
             glBindTextureUnit(0, tex ? *tex : 0);
             glDrawArrays(GL_TRIANGLES, range.first, range.count);

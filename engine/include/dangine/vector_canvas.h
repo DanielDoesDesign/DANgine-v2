@@ -1,6 +1,7 @@
 #pragma once
-// A picture drawn with Blend2D (anti-aliased vector lines, shapes and text on the CPU) and shown
-// in ImGui as a texture: the editor's ortho views. Redraw it only when what it shows changes.
+// A picture drawn with Blend2D (anti-aliased vector lines, shapes and text on the CPU) uploaded as a
+// renderer texture: the editor's ortho views (shown in ImGui) and draw.h's Blend2D backend (shown
+// with Renderer::drawImageBlended).
 #include <dangine/renderer.h>
 
 #include <blend2d.h>
@@ -23,6 +24,8 @@ public:
     void end(Renderer& r, bool straightAlpha = false);
     // The ImGui texture id to show it with (0 before the first end()).
     std::uintptr_t texture(const Renderer& r) const { return tex_ ? r.imguiTexture(tex_) : 0; }
+    // The renderer texture (drawImage, drawImageBlended); 0 before the first end().
+    TextureHandle handle() const { return tex_; }
     // Frees the texture (before the renderer goes away or the canvas is dropped).
     void release(Renderer& r);
     int width() const { return w_; }
