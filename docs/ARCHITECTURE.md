@@ -46,10 +46,14 @@ dialogue, quests, cutscenes, devtools", style=filled, fillcolor="#fff0d8"];
 | `sandbox_game` (parked) | `game/sandbox/src/` | the game: its components, prefab recipes, combat, weapons, progression, loot, town, doors, dungeon gates, biome danger, gallery, HUD, data-table contents | `dangine`, `dangine_editor` |
 
 - `dangine.exe` (`engine/app/`) runs the engine without any game, with the engine menu open.
-- Each game has two front doors, the game and its editor, in one library (`docs/GAME_LAYOUT.md`):
-  `squadfare.exe` and `squadfare-editor.exe`; for the parked sandbox, `sandbox.exe` and
-  `dangine-editor.exe` (built with `-DDANGINE_BUILD_SANDBOX=ON`).
-- A shipping game links `dangine` only; a game's editor build links `dangine_editor` as well.
+- A game is a **game layer** on the engine's host (`runGame`, `game.h`), and the editor attaches to
+  that host as a tool in debug builds (`runGameWithEditor`, `editor_host.h`). A game has two
+  libraries, its game layer (`game/<name>/src/`, never linked to the editor) and its editor layer
+  (`src/editor/`), and two entry points that start in play (F4: edit the live level) or in the
+  studio (`docs/GAME_LAYOUT.md`). The parked sandbox predates this: `sandbox.exe` and
+  `dangine-editor.exe` (built with `-DDANGINE_BUILD_SANDBOX=ON`) own their editor.
+- A shipping game links `dangine` only: the release preset sets `DANGINE_EDITOR` off, and
+  `engine/check_game_layer.cmake` keeps editor headers out of a game layer.
 - `tests/engine_only/` proves the split: an app with two prefabs, no game code, that opens, edits,
   saves and plays a level.
 
@@ -62,6 +66,8 @@ which registers it through hooks:
 
 | Hook | The game says |
 |---|---|
+| `Game` (`game.h`) | the game layer itself: init, update, render, escape, on the engine's host |
+| `EditorLayer` (`editor_host.h`) | its additions to the editor: hooks and settings |
 | `PrefabRegistry` (`scene.prefabs`) | its prefabs: names, spawning, level-file params, editor folders |
 | `LevelHooks` | generators, its params on level entities, fix-ups after loading, what the player carries across, its level greeting, what respawn takes |
 | `SleepRules`, `StoryHooks`, `Scene::say`, `Scene::flashRed`, `Scene::takeControl`, `Scene::lookText` | its sleepers; quest rewards and items; its HUD lines; hurt flashes; its menu giving way to commands; what the crosshair is on |

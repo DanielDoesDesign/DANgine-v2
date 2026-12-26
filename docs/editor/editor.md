@@ -6,13 +6,38 @@ It edits **levels** (@ref levels) in place, and it comes in two faces.
 
 | | In-game edit mode | Studio (`dangine-editor.exe`) |
 |---|---|---|
-| Open | F4, or F12 > Edit > Level editor; the game freezes and the camera flies | the whole program; `+ed_level name` |
+| Open | F4, or F12 > Edit > Level editor; the game freezes and the camera flies | the whole program (`<game>-editor.exe`); `+ed_level name` |
 | UI | the game's window as the 3D view, plus one small tool window | dockable ImGui windows: tools, outliner, properties, 3D view, Top / Front / Side ortho views |
 | Flag | `Editor::studio_` false | `setStudio(true)`; `App::showsFrame()` true, so the frame is an ImGui texture |
-| Play | n/a | Enter / Play starts the game at the player start; Esc goes back |
+| Play | F4 again: the game carries on where you left it | F4 / Play starts the game at the player start; F4 or Esc goes back |
 
-Both faces use the same game, systems and renderer. The sandbox's studio is
-`runSandbox(argc, argv, true)`.
+Both faces use the same game, systems and renderer.
+
+## The editor host: how a game gets the editor
+
+The engine runs a game as a **game layer** (`Game`, `game.h`) on its host (`runGame`): the host owns
+the loop, the `Scene` and the `Player`. The editor attaches to that host as its **tool**
+(`GameTool`), so the game itself never holds or calls an `Editor`:
+
+| Part | Where | In a release build? |
+|---|---|---|
+| Editor core: the `Editor`, its tools and views, and the editor host (`editor_host.h`) | `dangine_editor` | no |
+| The game layer: what the final game plays | `game/<name>/src/`, library `<name>_game` | yes |
+| The game's editor layer (`EditorLayer`: hooks, settings) | `game/<name>/src/editor/`, library `<name>_editor` | no |
+
+- `runGameWithEditor(game, layer, EditorStart::Game, run, argc, argv)`: the game, with F4 a key
+  away. F4 pauses the game and opens the in-game edit mode on the **live** level; F4 again hands
+  the game back with the player where it stood. Edits go into the document and the live level;
+  Ctrl+S saves the document, never the game's runtime state.
+- `runGameWithEditor(..., EditorStart::Studio, ...)`: the same game opened in the studio. F4 plays
+  from the player start and remembers the camera; F4 or Esc comes back, the level rebuilt from the
+  document.
+- A release build calls `runGame` with no tool: no editor code is linked. CMake decides with
+  `DANGINE_EDITOR` (on in debug, off in the release preset); the game's entry point picks the call
+  with `#ifdef DANGINE_EDITOR`. A build check (`engine/check_game_layer.cmake`) fails if the game
+  layer includes an editor header.
+- Squadfare is the example (`game/squadfare/entry/`). The sandbox predates the host: it still owns
+  its `Editor` itself, until its own migration step (`docs/design/SQUADFARE.md`).
 
 ## How a game plugs in
 
@@ -21,10 +46,11 @@ The editor knows nothing about any game. It gets everything through the Scene an
 - **Prefabs** (`scene.prefabs`, see @ref scene): the Place palette, the outliner's folders
   (`groups`, `group`), each prefab's editable params (`params`, as `ParamSpec`s), and a scratch
   scene for thumbnails.
-- **`EditorHooks`** (`editor.h`), passed to the `Editor` constructor: how the ortho views mark an
+- **`EditorHooks`** (`editor.h`), in the game's `EditorLayer` (a game on the host) or passed to the
+  `Editor` constructor (the sandbox): how the ortho views mark an
   entity (plain, monster, pickup), and an extra properties panel with the keys it owns (the
   sandbox's chest loot table).
-- **Settings**: `addEditorSetting` adds rows to Settings > Editor settings, and
+- **Settings**: in the `EditorLayer`'s `addSettings`, `addEditorSetting` adds rows to Settings > Editor settings, and
   `addEditModeOverride` swaps a game cvar while editing (the sandbox: god mode and frozen AI).
 - **Data tables**: `registerDataTablesCommands(DataTableSource)` (`data_tables_window.h`) gives the
   Data tables window the game's tables, how to save and reload them, and the choices for a column

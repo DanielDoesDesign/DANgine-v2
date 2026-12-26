@@ -54,6 +54,7 @@ add_library(dangine STATIC
     src/ui/control_indicator.cpp
     src/ui/speech_bubble.cpp
     src/scene/assets.cpp
+    src/scene/game_host.cpp
     src/scene/conversation.cpp
     src/scene/quests.cpp
     src/scene/errands.cpp
@@ -134,6 +135,7 @@ add_library(dangine_editor STATIC
     src/editor/editor_gizmo.cpp
     src/editor/editor_tools.cpp
     src/editor/editor.cpp
+    src/editor/editor_host.cpp
     src/editor/thumbnails.cpp
     src/editor/chunk_view.cpp
     src/editor/area_view.cpp

@@ -1,8 +1,8 @@
 # Squadfare port {#squadfare}
 
-**Work in progress (branch `port`).** The editor split (step 5) comes before agents join (user,
+**Work in progress (branch `port`).** The editor host (step 3) and the editor's core / opt-in split (step 5) come before agents join (user,
 2026-12-26: the game-specific editor parts moving into the game folders is significant; done early so
-no agent's step collides with it). The user's Godot game Squadfare moves onto DANgine as a second game,
+no agent's step collides with it). Moving the sandbox onto the host is a later step of its own. The user's Godot game Squadfare moves onto DANgine as a second game,
 `game/squadfare/`. It is an orthographic pixel-art game on a tile world, with 8-direction sprites and a
 tower-defence match loop. The decisions are in `port/DECISIONS.md`, the facts about the source in
 `port/SOURCE_INDEX.md` (reference copy `C:\softdev\reference\squadfare` at `963f4e2`), and the background
@@ -21,9 +21,9 @@ alone. From step 6 on, up to five agents take one focused task each for the curr
 |---|---|---|
 | 1 | Bookkeeping: the reference clone, DECISIONS.md, SOURCE_INDEX.md, this file, memory | done |
 | 2 | Skeleton: build options (sandbox off, squadfare on), the module pattern, `docs/GAME_LAYOUT.md`, `game/squadfare/` booting a test level, its ctest preset and first scenarios | done |
-| 3 | Fixed simulation tick (60 Hz) with interpolated rendering; the sandbox built and checked once | |
-| 4 | Engine core: a full-res layer after the upscale; debug drawing (lines, boxes, arrows, text) moves onto it | |
-| 5 | Editor split: a core editor and opt-in editor modules (ortho views, sculpt, blocks, thumbnails, data tables); each game's editor layer in `game/<name>/src/editor/`, the sandbox's moved there; undo in the core | |
+| 3 | Editor host (user, 2026-12-26: option A): games are a `Game` layer on the engine's host (`runGame`); the editor attaches as its tool (`runGameWithEditor`): F4 edits the live level and resumes, or the studio start. Squadfare split into its game layer, editor layer and entry points; `DANGINE_EDITOR` (off in release) and the layer check | done |
+| 4 | Fixed simulation tick (60 Hz) with interpolated rendering, on the host (work in progress stashed: input per tick, the accumulator); the sandbox built and checked once | |
+| 5 | Engine core: a full-res layer after the upscale; debug drawing (lines, boxes, arrows, text) moves onto it. Then the editor's core / opt-in split (ortho views, sculpt, blocks, thumbnails, data tables) | |
 | 6 | `dangine_pixelcam`: allocate-once zoom target, smooth upscale (cvar), texel snap, UI layer after the blit, world-overlay projection. Agents start here | |
 | 7 | `CameraRig` (45° snaps, pitch, follow); `Player` split into body and view; systems read the active camera; free-cursor input and the cursor ray | |
 | 8 | `dangine_tiles`: the tile kind (sidecar arrays, 8 presets × 4 rotations, atlas), the chunk mesher on jobs, height query, a Jolt mesh per chunk; level metadata | |

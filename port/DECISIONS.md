@@ -92,8 +92,8 @@ From the interview on 2026-12-26 (questions in `port/QUESTIONS.md`; the plan is 
 
 ## Process
 
-- **Steps 1–4** (bookkeeping, skeleton, fixed tick, debug-draw and after-blit layers) are done by the lead
-  alone. Agents start at step 5 (`dangine_pixelcam`), joining one step at a time, once the engine core is
+- **Steps 1–5** (bookkeeping, skeleton, editor host, fixed tick, debug-draw and after-blit layers, the editor's
+  core / opt-in split) are done by the lead alone. Agents start at step 6 (`dangine_pixelcam`), joining one step at a time, once the engine core is
   solid and their tasks cannot conflict.
 - **Up to five agents, one focused task each:**
   - each serves the current step, and the lead hands out the next task when one finishes;
@@ -110,4 +110,5 @@ From the interview on 2026-12-26 (questions in `port/QUESTIONS.md`; the plan is 
 
 | Topic | Answer |
 |---|---|
-| Editor split timing (2026-12-26) | The user left it to me: done early, as step 5, before agents join; per-game viewport layouts stay at the end (step 17). |
+| Editor split timing (2026-12-26) | The user left it to me: done early, before agents join; per-game viewport layouts stay at the end (step 17). |
+| Who hosts the editor (2026-12-26) | **Option A**: the engine owns the loop and runs a game as a layer (`Game`, `runGame`); the editor attaches to that host as a tool. Each game has a game layer (`src/`, what the final game plays, never linked to the editor) and an editor layer (`src/editor/`). Debug builds keep today's feel: play, F4, edit the live level, F4, carry on; the studio is the same exe code started in edit mode. Release builds link no editor (CMake `DANGINE_EDITOR`). Executables are just entry points. Squadfare sets the standard now; the sandbox moves later. |

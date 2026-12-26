@@ -3,7 +3,6 @@
   "steps": [
     {"step": 5},
     {"expect": "ld_entities", "eq": 2, "note": "the player start and the player"},
-    {"expect": "ed_active", "eq": 0},
     {"expect": "pl_ground", "eq": 1},
     {"tool": "player_look", "args": {"yaw": -90}},
     {"step": 3},

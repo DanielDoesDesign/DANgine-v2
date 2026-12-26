@@ -17,7 +17,7 @@
       }
     },
     { "name": "debug",   "inherits": "base", "displayName": "Debug (Clang, Ninja)",   "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" } },
-    { "name": "release", "inherits": "base", "displayName": "Release (Clang, Ninja)", "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" } }
+    { "name": "release", "inherits": "base", "displayName": "Release (Clang, Ninja): games without the editor", "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "DANGINE_EDITOR": "OFF" } }
   ],
   "buildPresets": [
     { "name": "debug",   "configurePreset": "debug" },

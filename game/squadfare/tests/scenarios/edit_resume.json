@@ -1,0 +1,33 @@
+{
+  "name": "in game, F4 edits the live level and F4 again plays on: the player is back where it stood, the edit kept",
+  "steps": [
+    {"step": 5},
+    {"expect": "ed_active", "eq": 0},
+    {"tool": "player_look", "args": {"yaw": -90}},
+    {"step": 30},
+    {"hold": ["W"], "frames": 60},
+    {"step": 80},
+    {"expect": "pl_x", "ge": 7.0, "note": "walked east from x 3 (to about 7.8)"},
+    {"note": "F4: the editor takes over the live level"},
+    {"hold": ["F4"], "frames": 1},
+    {"step": 3},
+    {"expect": "ed_active", "eq": 1},
+    {"expect": "ed_entities", "eq": 1, "note": "the player start"},
+    {"note": "walk about while editing, and move the player start"},
+    {"hold": ["S"], "frames": 60},
+    {"step": 80},
+    {"expect": "pl_x", "le": 4.0, "note": "walked back west while editing"},
+    {"exec": "edit select 0"},
+    {"exec": "edit nudge 1 0"},
+    {"expect": "ed_dirty", "eq": 1},
+    {"note": "F4 again: the game plays on from where the player stood before editing"},
+    {"hold": ["F4"], "frames": 1},
+    {"step": 3},
+    {"expect": "ed_active", "eq": 0},
+    {"expect": "pl_x", "ge": 7.0, "note": "back where it stood (about 7.8), not where editing left it"},
+    {"expect": "ed_dirty", "eq": 1, "note": "the edit is kept in the document (Ctrl+S would save it)"},
+    {"hold": ["W"], "frames": 60},
+    {"step": 20},
+    {"expect": "pl_speed", "gt": 0.0, "note": "the game has the controls again"}
+  ]
+}

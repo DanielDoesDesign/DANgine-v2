@@ -72,8 +72,13 @@ levels, streaming, devtools", style=filled, fillcolor="#fff0d8"];
 
 - `dangine.exe` (`engine/app/main.cpp`) is the engine running without a game: a dark screen, the
   F12 menu open, devtools on. It proves the engine stands on its own.
-- `sandbox.exe` and `dangine-editor.exe` are both `runSandbox(argc, argv, editor)` from
-  `sandbox_game`.
+- A game is a **game layer** (`Game`, `game.h`) on the engine's host: `runGame(game, run, argc,
+  argv)` owns the `App`, the `Scene` and the `Player`, and calls the game's `init`, `update`,
+  `render`. A tool (`GameTool`) can switch in over it: the editor in debug builds
+  (`runGameWithEditor`, @ref editor). `squadfare.exe` and `squadfare-editor.exe` are the same game
+  through that host, starting in play or in the studio (`docs/GAME_LAYOUT.md`).
+- `sandbox.exe` and `dangine-editor.exe` (parked, built with `-DDANGINE_BUILD_SANDBOX=ON`) are
+  both `runSandbox(argc, argv, editor)` from `sandbox_game`, an `App` of its own from before the host.
 - `engine_only` (`tests/engine_only/`) is a test app that links only the engine and the editor,
   with two trivial prefabs. It opens a level, edits it, saves it and plays it.
 
@@ -82,7 +87,8 @@ build if it does.
 
 ## Where to look
 
-- `App` hooks (`app.h`): `onInit`, `onUpdate`, `onRender`, `onShutdown`, `onEscape`,
+- `Game` and `GameTool` (`game.h`): the game layer and the tool slot, the way a game should plug in.
+- `App` hooks (`app.h`), what the host implements (an app can still derive from `App` directly): `onInit`, `onUpdate`, `onRender`, `onShutdown`, `onEscape`,
   `wantsMouseCapture`, `onImGui`, `sceneArea`, `showsFrame`, `onDebugOverlay`. `sceneArea` and
   `showsFrame` let a tool (the editor) put ImGui panels around the game's picture.
 - `AppConfig`: window title and size, maximized, ImGui layout file, `engineMenuOpen`.

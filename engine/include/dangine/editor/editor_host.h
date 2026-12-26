@@ -1,0 +1,34 @@
+#pragma once
+// The level editor as the engine's tool over a running game (game.h). A game's debug executables
+// run through runGameWithEditor instead of runGame: the same game, with the editor a key away.
+//
+//   In game (EditorStart::Game): F4 pauses the game and opens the in-game edit mode on the live
+//   level (one small window, the crosshair aims); F4 again hands the game back where you left it,
+//   the player where it stood. Edits go into the level document (Ctrl+S saves it, never the game's
+//   runtime state) and into the live level.
+//   The studio (EditorStart::Studio): the panelled editor (tools, outliner, properties, views).
+//   F4 plays the level from its player start; F4 or Esc in play goes back to the studio, the
+//   camera where it was and the level rebuilt from the document.
+//
+// The game's own part in the editor is its EditorLayer, built in its game/<name>/src/editor/.
+#include <dangine/editor/editor.h>
+#include <dangine/game.h>
+
+#include <functional>
+
+namespace dangine {
+
+// The game's additions to the editor: its marks and property panels, and its settings.
+struct EditorLayer {
+    EditorHooks hooks;
+    // addEditorSetting / addEditModeOverride calls: run before the editor settings load.
+    std::function<void()> addSettings;
+};
+
+enum class EditorStart { Game, Studio };
+
+// Runs `game` with the editor as its tool (the command line as dangine::run). The studio opens
+// maximized with its own ImGui layout file unless `run.app` says otherwise.
+int runGameWithEditor(Game& game, EditorLayer layer, EditorStart start, GameRun run, int argc, char** argv);
+
+} // namespace dangine

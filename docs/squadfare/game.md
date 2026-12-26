@@ -6,15 +6,17 @@ world. The plan and its status are in `docs/design/SQUADFARE.md`; the decisions 
 ## Running it
 
 - `build/debug/squadfare/squadfare.exe`: the game. Today it opens the test room `sf_test` with the
-  engine's first-person player; the pixel camera, tiles and sprites replace that in later steps.
-- `build/debug/squadfare/squadfare-editor.exe`: the same game opened in the level editor.
+  engine's first-person player; the pixel camera, tiles and sprites replace that in later steps. In
+  debug builds F4 edits the live level and F4 again plays on.
+- `build/debug/squadfare/squadfare-editor.exe` (debug only): the same game opened in the studio.
 - Tests: `ctest --preset squadfare` (scenarios in `game/squadfare/tests/scenarios/`).
 
 ## Code
 
 | File | What |
 |---|---|
-| `src/main.cpp` | the App: registers the engine's commands, tools and watches, loads `sf_test`, runs the player and the editor |
-| `src/entry_game.cpp`, `src/entry_editor.cpp` | the two executables |
+| `src/squadfare.h`, `.cpp` | the game layer (`dangine::Game`): loads `sf_test`, runs the player, draws the level |
+| `src/editor/squadfare_editor.*` | the editor layer (`EditorLayer`): empty so far, and the source assets folder for saving |
+| `entry/game.cpp`, `entry/editor.cpp` | the two executables: the game (F4 to edit in debug) and the studio |
 
 The folder follows `docs/GAME_LAYOUT.md`.
