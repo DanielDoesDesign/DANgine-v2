@@ -57,7 +57,6 @@
 #include <nlohmann/json.hpp>
 
 #include <cctype>
-#include <chrono>
 #include <format>
 
 namespace {
@@ -196,6 +195,7 @@ public:
         dangine::registerEditorCommands(editor_); // edit, the ed_* watches
         dangine::registerChunkEntityCommands(ctx_.scene); // chunk_load / chunk_unload / chunk_reload, ce_* watches
         editor_.setThumbnails(&thumbs_);
+        dangine::registerThumbnailCommands(thumbs_); // thumbs_test
         // The loot popup's icons: the item's prefab thumbnail, built the first time it is shown.
         hud_.setIconSource([this](const std::string& item) { return thumbs_.ensure(ctx_.scene, *ctx_.scene.renderer, itemPrefab(item)); });
         watch("hud_loot", [this] { return static_cast<double>(hud_.lootShown()); }, "entries on the loot popup (a chest's haul, right side)");
@@ -439,16 +439,7 @@ public:
             hud_.draw(r, player_, time_, h ? h->hp : 0.0f, h && h->hurtFlash > 0.0f);
             dangine::drawConversation(ctx_.scene, r);
         }
-        if (!thumbsSheet_.empty()) { // thumbs_test: after the scene, so the frame's state must survive it
-            const auto t0 = std::chrono::steady_clock::now();
-            thumbs_.reset(r); // from scratch every time: the timing covers them all
-            thumbs_.update(ctx_.scene, r, 1e9f);
-            const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
-            const bool ok = thumbs_.saveContactSheet(r, thumbsSheet_);
-            dangine::log::info("thumbs_test: {} prefabs in {:.1f} ms; contact sheet {} {}", prefabNames().size(), ms,
-                               thumbsSheet_, ok ? "written" : "FAILED");
-            thumbsSheet_.clear();
-        }
+        thumbs_.finishFrame(ctx_.scene, r); // thumbs_test
     }
 
 private:
@@ -627,11 +618,6 @@ private:
     void registerCommands() {
         using namespace dangine;
         Console& c = console();
-        c.addCommand("thumbs_test", "thumbs_test [path=thumbs.png]: build every prefab thumbnail and write a contact sheet",
-                     [this](const Console::Args& a, std::string& out) {
-                         thumbsSheet_ = a.size() > 1 ? a[1] : "thumbs.png";
-                         out += "queued for the next frame (see the log)\n";
-                     });
         c.addCommand("give", "give <item> [count]: gem, arrows, potion, shells, spikes, rockets or weapon:<id> (dagger sword axe bow hammer shotgun rocket_launcher...)",
                      [this](const Console::Args& a, std::string& out) {
                          if (a.size() < 2) {
@@ -759,7 +745,6 @@ private:
     dangine::CVar* showFps_ = nullptr;
     dangine::Editor editor_{ctx_.scene, sandboxEditorHooks()};
     dangine::Thumbnails thumbs_;
-    std::string thumbsSheet_; // thumbs_test: contact sheet to write next frame
     std::string gameFullscreen_ = "0"; // the game's r_fullscreen, kept for its settings file (editor exe)
     bool launcher_ = false;            // dangine-editor: opens in the editor
     bool launched_ = false;

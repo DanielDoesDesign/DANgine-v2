@@ -249,4 +249,24 @@ bool prefabPalette(const Thumbnails& thumbs, int& selected, const char* filter, 
     return clicked;
 }
 
+void Thumbnails::finishFrame(Scene& scene, Renderer& r) {
+    if (pendingSheet_.empty()) return;
+    const auto t0 = std::chrono::steady_clock::now();
+    reset(r); // from scratch every time: the timing covers them all
+    update(scene, r, 1e9f);
+    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+    const bool ok = saveContactSheet(r, pendingSheet_);
+    log::info("thumbs_test: {} prefabs in {:.1f} ms; contact sheet {} {}", prefabNames_.size(), ms, pendingSheet_, ok ? "written" : "FAILED");
+    pendingSheet_.clear();
+}
+
+void registerThumbnailCommands(Thumbnails& thumbs) {
+    Thumbnails* t = &thumbs;
+    console().addCommand("thumbs_test", "thumbs_test [path=thumbs.png]: build every prefab thumbnail and write a contact sheet",
+                         [t](const Console::Args& a, std::string& out) {
+                             t->requestContactSheet(a.size() > 1 ? a[1] : "thumbs.png");
+                             out += "queued for the next frame (see the log)\n";
+                         });
+}
+
 } // namespace dangine

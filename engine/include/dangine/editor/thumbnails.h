@@ -40,6 +40,11 @@ public:
     const std::vector<std::string_view>& names() const { return prefabNames_; }
     // Writes every thumbnail into one PNG grid in names() order (row-major). Needs them ready.
     bool saveContactSheet(Renderer& r, const std::string& path, int columns = 8) const;
+    // The thumbs_test command: at the next finishFrame, rebuild every thumbnail (timed) and write a
+    // contact sheet to `path`.
+    void requestContactSheet(std::string path) { pendingSheet_ = std::move(path); }
+    // Call at the end of onRender (after the scene, so the frame's state survives it).
+    void finishFrame(Scene& scene, Renderer& r);
 
 private:
     void build(Scene& scene, Renderer& r, std::size_t index);
@@ -51,6 +56,7 @@ private:
     std::vector<std::uintptr_t> imguiIds_;
     std::size_t built_ = 0;
     bool loaded_ = false;
+    std::string pendingSheet_; // requestContactSheet
     struct Scratch;
     std::unique_ptr<Scratch> scratch_; // the throwaway world prefabs are spawned into
 };
@@ -59,5 +65,8 @@ private:
 // null or "" shows all). `selected` is an index into thumbs.names(); a click sets it and returns
 // true. Thumbnails still building show as blank buttons.
 bool prefabPalette(const Thumbnails& thumbs, int& selected, const char* filter = nullptr, float cell = 64.0f);
+
+// The thumbs_test console command on `thumbs` (requestContactSheet).
+void registerThumbnailCommands(Thumbnails& thumbs);
 
 } // namespace dangine
