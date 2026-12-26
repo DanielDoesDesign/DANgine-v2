@@ -11,3 +11,6 @@ tools/blockbench/downloads/
 tools/blockbench/plugins/
 tools/blockbench/userdata/
 __pycache__/
+
+# Blender backups (written on every re-save)
+*.blend1
