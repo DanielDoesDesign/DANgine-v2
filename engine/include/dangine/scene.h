@@ -189,6 +189,11 @@ struct LevelHooks {
     // The player has arrived: scene.playerEntity (Name "player", Transform) is new; add the game's
     // components to it (what it carried across, say).
     std::function<void(Scene&)> playerArrived;
+    // The player went to a level (enterLevel): the game's greeting (a title card, say).
+    std::function<void(Scene&)> entered;
+    // The `respawn` command: the player starts over; drop what the game keeps on scene.playerEntity
+    // (it carries nothing across). The engine then clears the world flags and enters the level again.
+    std::function<void(Scene&)> respawn;
     // Scattered prefabs that keep their own spacing (chunk_scatter.h: roaming creatures).
     std::function<bool(const Registry&, Entity)> roamer;
 };
@@ -204,6 +209,8 @@ struct Scene {
     Player* player = nullptr;        // placed by loadLevel (player.h); the view follows its camera
     std::function<void(const std::string&)> say;                  // a line for the player (the game's HUD)
     std::function<bool(const Registry&, Entity)> flashRed;        // drawn red this frame (the sandbox: just hurt)
+    std::function<void()> takeControl;            // a command drives the game now (level, cutscene): close the game's menu
+    std::function<std::string(Scene&)> lookText;  // what the crosshair is on (the `look` command); empty: nothing
     const QuestBook* quests = nullptr;               // quests.h, loaded once by the game
     const ConversationBook* conversations = nullptr; // conversation.h, loaded once by the game
     StoryHooks story;                                // the game's part in quests and conversations

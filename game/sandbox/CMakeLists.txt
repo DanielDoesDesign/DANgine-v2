@@ -5,7 +5,6 @@ find_package(nlohmann_json CONFIG REQUIRED)
 
 add_library(sandbox_game STATIC
     src/assets.cpp
-    src/rigs.cpp
     src/biomes.cpp
     src/dungeons.cpp
     src/entity_params.cpp

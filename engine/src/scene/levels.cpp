@@ -350,6 +350,12 @@ Entity spawnMapEntity(Scene& scene, std::size_t i, const json& entries) {
     return e;
 }
 
+bool enterLevel(Scene& scene, const std::string& name, const std::string& spawn) {
+    if (!loadLevel(scene, name, spawn)) return false;
+    if (scene.levelHooks.entered) scene.levelHooks.entered(scene);
+    return true;
+}
+
 bool loadLevel(Scene& scene, const std::string& name, const std::string& spawn) {
     scene.loadStats.begin(name);
     const double diskMs0 = scene.assets.diskMs;

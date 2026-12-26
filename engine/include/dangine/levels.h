@@ -18,6 +18,9 @@ namespace dangine {
 // False (logged) on failure: a missing or unparsable file leaves the old level; one that fails while
 // building leaves it cleared.
 bool loadLevel(Scene& scene, const std::string& name, const std::string& spawn = "start");
+// The player goes to a level (a door, a portal, the `level` command): loadLevel, then levelHooks.entered
+// (the game's greeting). The editor's reloads call loadLevel alone.
+bool enterLevel(Scene& scene, const std::string& name, const std::string& spawn = "start");
 
 // One entry of an outdoor level's "entities" (its `index` in the list) spawned on the terrain, with its
 // pose, scale, LevelRef, rig params and the game's (levelHooks.entityParams); kNoEntity (logged) for an unknown type.

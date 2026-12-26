@@ -1,0 +1,276 @@
+#include <dangine/scene_commands.h>
+
+#include <dangine/area_entities.h>
+#include <dangine/command_doc.h>
+#include <dangine/components.h>
+#include <dangine/console.h>
+#include <dangine/cutscene.h>
+#include <dangine/cvar.h>
+#include <dangine/devtools.h>
+#include <dangine/errands.h>
+#include <dangine/grid_map.h>
+#include <dangine/levels.h>
+#include <dangine/player.h>
+#include <dangine/quests.h>
+#include <dangine/rigs.h>
+#include <dangine/scene.h>
+#include <dangine/heightfield.h>
+
+#include <glm/geometric.hpp>
+#include <glm/trigonometric.hpp>
+#include <nlohmann/json.hpp>
+
+#include <format>
+#include <string>
+
+namespace dangine {
+
+namespace {
+
+std::string joined(const Console::Args& a, std::size_t from) {
+    std::string text;
+    for (std::size_t i = from; i < a.size(); ++i) text += (i > from ? " " : "") + a[i];
+    return text;
+}
+
+void takeControl(Scene& scene) {
+    if (scene.takeControl) scene.takeControl(); // tests and MCP drive the game directly
+}
+
+// On the ground `distance` metres in front of the player.
+glm::vec3 inFront(const Scene& scene, float distance) {
+    const glm::vec3 f = scene.player->camera().forward();
+    glm::vec3 at = scene.player->body().position + glm::normalize(glm::vec3(f.x, 0.0f, f.z)) * distance;
+    if (scene.world.terrain) at.y = scene.world.terrain->heightAt(at.x, at.z);
+    return at;
+}
+
+Entity nearestRig(Scene& scene) {
+    const glm::vec3 at = scene.player->body().position;
+    Entity best = kNoEntity;
+    float bestD = 1e30f;
+    scene.registry.each<RigVisual, Transform>([&](Entity e, RigVisual&, Transform& t) {
+        const float d = glm::length(t.position - at);
+        if (d < bestD) bestD = d, best = e;
+    });
+    return best;
+}
+
+std::string clipList(const Scene& scene, Entity e) {
+    std::string out;
+    for (const Clip& clip : scene.registry.get<RigVisual>(e)->rig->rig.clips.clips) out += " " + clip.name;
+    return out;
+}
+
+void levelCommands(Scene& scene) {
+    Scene* s = &scene;
+    Console& c = console();
+    c.addCommand("level", "level [name] [spawn]: show or change the level (overworld, test_room)",
+                 [s](const Console::Args& a, std::string& out) {
+                     if (a.size() < 2) {
+                         out += std::format("{} ({})\n", s->world.name, s->world.title);
+                         return;
+                     }
+                     takeControl(*s);
+                     out += enterLevel(*s, a[1], a.size() > 2 ? a[2] : "start") ? "ok\n" : "failed (see log)\n";
+                 });
+    c.addCommand("respawn", "restart the current level: player to its start, items and monsters back",
+                 [s](const Console::Args&, std::string& out) {
+                     if (s->levelHooks.respawn) s->levelHooks.respawn(*s); // a fresh start: nothing carries over
+                     s->flags.clear();                                       // quests, cleared dungeons: the world forgets
+                     enterLevel(*s, s->world.name, "start");
+                     out += "ok\n";
+                 });
+    c.addCommand("spawn", "spawn <prefab> [distance=2]: create a prefab in front of the player",
+                 [s](const Console::Args& a, std::string& out) {
+                     if (a.size() < 2) {
+                         out += "usage: spawn <prefab> [distance]\n";
+                         return;
+                     }
+                     if (!s->player) return;
+                     const glm::vec3 at = inFront(*s, a.size() > 2 ? std::stof(a[2]) : 2.0f);
+                     const Entity e = s->prefabs.create(a[1], at);
+                     if (e == kNoEntity) {
+                         out += "unknown prefab; try:";
+                         for (auto n : s->prefabs.list()) out += std::format(" {}", n);
+                         out += "\n";
+                         return;
+                     }
+                     if (s->levelHooks.afterSpawn) s->levelHooks.afterSpawn(*s);
+                     if (s->registry.has<SpriteVisual>(e)) {
+                         s->registry.add<LitTint>(e, {sampleGridLight(s->world.map, s->world.lighting, at + glm::vec3(0, 0.5f, 0))});
+                     }
+                     out += std::format("spawned {} #{} at ({:.1f}, {:.1f})\n", a[1], e, at.x, at.z);
+                 });
+    c.addCommand("flag", "flag [name]: list world flags, or set one (e.g. cleared:crypt)",
+                 [s](const Console::Args& a, std::string& out) {
+                     if (a.size() > 1) s->flags.insert(a[1]);
+                     for (const std::string& f : s->flags) out += f + "\n";
+                 });
+    c.addCommand("area_stream", "area_stream load|unload [area]: run the area streaming hooks (area_entities.h) on an area, the player's by default",
+                 [s](const Console::Args& a, std::string& out) {
+                     const InArea* here = s->registry.get<InArea>(s->playerEntity);
+                     const int area = a.size() > 2 ? std::stoi(a[2]) : here ? here->area : -1;
+                     if (a.size() < 2 || area < 0 || area >= static_cast<int>(s->world.areas.areas.size())) {
+                         out += std::format("{} areas; player in area {}\n", s->world.areas.areas.size(), here ? here->area : -1);
+                         return;
+                     }
+                     if (a[1] == "unload") onAreaUnloaded(*s, area);
+                     else {
+                         const nlohmann::json doc = nlohmann::json::parse(s->world.source, nullptr, false);
+                         onAreaLoaded(*s, area, doc.is_object() ? doc.value("entities", nlohmann::json::array()) : nlohmann::json::array());
+                     }
+                     out += std::format("area {}: {}\n", area, a[1]);
+                 });
+}
+
+void storyCommands(Scene& scene) {
+    Scene* s = &scene;
+    Console& c = console();
+    c.addCommand("cutscene", "cutscene <name> | stop: play assets/cutscenes/<name>.json, or end the one playing",
+                 [s](const Console::Args& a, std::string& out) {
+                     if (a.size() < 2) {
+                         out += cutsceneActive() ? std::format("{} (step {})\n", cutsceneName(), cutsceneStep()) : "none\n";
+                         return;
+                     }
+                     if (a[1] == "stop") {
+                         stopCutscene(*s);
+                         out += "ok\n";
+                         return;
+                     }
+                     if (!s->player) return;
+                     takeControl(*s);
+                     std::string why;
+                     out += playCutscene(*s, a[1], s->player->camera(), why) ? "ok\n" : why + "\n";
+                 });
+    c.addCommand("errand", "errand <kind> <what> | stop: let the bot do it (built in: visit <npc>, enter <level>; the game adds its own)",
+                 [s](const Console::Args& a, std::string& out) {
+                     if (a.size() == 2 && a[1] == "stop") {
+                         stopErrand(*s, "stopped");
+                         out += "stopped\n";
+                         return;
+                     }
+                     if (a.size() < 3) {
+                         out += std::format("{} {} {}: {}\n", s->errand.active ? "active" : "idle", s->errand.kind, s->errand.what, s->errand.result);
+                         return;
+                     }
+                     std::string error;
+                     out += startErrand(*s, a[1], a[2], error) ? "started\n" : error + "\n";
+                 });
+    c.addCommand("quests", "show the quest journal", [s](const Console::Args&, std::string& out) {
+        out += s->quests ? questJournal(*s, *s->quests) : "no quests loaded\n";
+    });
+    c.addCommand("say", "say <text>: print a line in the HUD message log", [s](const Console::Args& a, std::string& out) {
+        if (s->say) s->say(joined(a, 1));
+        out += "ok\n";
+    });
+}
+
+void viewCommands(Scene& scene) {
+    Scene* s = &scene;
+    Console& c = console();
+    c.addCommand("noclip", "toggle flying through walls (N)", [s](const Console::Args&, std::string& out) {
+        if (!s->player) return;
+        s->player->setNoclip(!s->player->noclip());
+        out += s->player->noclip() ? "noclip on\n" : "noclip off\n";
+    });
+    c.addCommand("cam_look", "cam_look yaw pitch (degrees; yaw 0 = north/-Z, 90 = west/-X)",
+                 [s](const Console::Args& a, std::string& out) {
+                     if (a.size() < 3 || !s->player) {
+                         out += "usage: cam_look yaw pitch\n";
+                         return;
+                     }
+                     s->player->lookAngles(std::stof(a[1]), std::stof(a[2]));
+                     out += "ok\n";
+                 });
+    c.addCommand("look", "what the crosshair is on (the game says: an exhibit's label, a use prompt)",
+                 [s](const Console::Args&, std::string& out) {
+                     const std::string t = s->lookText ? s->lookText(*s) : std::string();
+                     out += t.empty() ? "nothing" : t;
+                 });
+    c.addCommand("wireframe", "toggle drawing the world as lines (F12 > View > Wireframe)", [](const Console::Args&, std::string& out) {
+        CVar* v = cvars().find("r_wireframe");
+        if (!v) return;
+        cvars().set("r_wireframe", v->asBool() ? "0" : "1");
+        out += std::format("wireframe {}\n", v->asBool() ? "ON" : "OFF");
+    });
+}
+
+void rigCommands(Scene& scene) {
+    Scene* s = &scene;
+    Console& c = console();
+    c.addCommand("rig_spawn", "rig_spawn <model.bbmodel> [clip]: an animated model 3 m in front of the player (clip loops)",
+                 [s](const Console::Args& a, std::string& out) {
+                     if (a.size() < 2 || !s->player) {
+                         out += "usage: rig_spawn <model.bbmodel> [clip]\n";
+                         return;
+                     }
+                     const glm::vec3 at = inFront(*s, 3.0f);
+                     const float yaw = glm::degrees(s->player->camera().yaw) + 180.0f; // facing the player
+                     const Entity e = s->registry.create();
+                     s->registry.add<Name>(e, {"rig"});
+                     s->registry.add<Transform>(e, {at, yaw});
+                     if (!setRig(*s, e, a[1])) {
+                         s->registry.destroy(e);
+                         out += std::format("cannot load {} (see the log)\n", a[1]);
+                         return;
+                     }
+                     setLastRig(e);
+                     if (a.size() > 2 && !playClip(*s, e, a[2], {.loop = Loop::Loop, .fade = 0.0f})) out += std::format("no clip '{}'\n", a[2]);
+                     out += std::format("spawned rig #{} at ({:.1f}, {:.1f}, {:.1f}) clips:{}\n", e, at.x, at.y, at.z, clipList(*s, e));
+                 });
+    c.addCommand("rig_play", "rig_play <clip> [once|loop|hold] [speed]: play a clip on the nearest rig ('stop' stops it)",
+                 [s](const Console::Args& a, std::string& out) {
+                     const Entity e = s->player ? nearestRig(*s) : kNoEntity;
+                     if (e == kNoEntity) {
+                         out += "no rig in the level\n";
+                         return;
+                     }
+                     if (a.size() < 2) {
+                         const Animator* an = s->registry.get<Animator>(e);
+                         out += std::format("rig #{}: {} t={:.2f}\n", e, an && !an->clip.empty() ? an->clip : "(none)", an ? an->player.time() : 0.0f);
+                         return;
+                     }
+                     if (a[1] == "stop") {
+                         stopClip(*s, e);
+                         out += "stopped\n";
+                         return;
+                     }
+                     ClipOptions o;
+                     if (a.size() > 2) {
+                         if (a[2] == "once") o.loop = Loop::Once;
+                         else if (a[2] == "loop") o.loop = Loop::Loop;
+                         else if (a[2] == "hold") o.loop = Loop::Hold;
+                     }
+                     if (a.size() > 3) o.speed = std::stof(a[3]);
+                     if (!playClip(*s, e, a[1], o)) {
+                         out += std::format("rig #{} has no clip '{}'; clips:{}\n", e, a[1], clipList(*s, e));
+                         return;
+                     }
+                     setLastRig(e);
+                     out += std::format("rig #{} plays {}\n", e, a[1]);
+                 });
+    watch("rig_count", [s] { return static_cast<double>(s->registry.count<RigVisual>()); }, "animated models (rigs) in the level");
+    watch("rig_time", [s] {
+        const Animator* a = s->registry.get<Animator>(lastRig());
+        return a && a->player.clip() ? static_cast<double>(a->player.time()) : -1.0;
+    }, "clip time (s) of the rig last spawned or played on (-1 none)");
+    watch("rig_finished", [s] { return clipFinished(*s, lastRig()) ? 1.0 : 0.0; }, "1 when the rig last played on has no clip running");
+    watch("rig_events", [] { return static_cast<double>(rigEventsFired()); }, "clip events fired since start (all animators)");
+}
+
+} // namespace
+
+void registerSceneCommands(Scene& scene, std::string_view gameDocIntro) {
+    levelCommands(scene);
+    storyCommands(scene);
+    viewCommands(scene);
+    rigCommands(scene);
+    console().addCommand("doc_commands", "doc_commands [file]: write every command and setting to a Markdown file",
+                         [intro = std::string(gameDocIntro)](const Console::Args& a, std::string& out) {
+                             const std::string path = a.size() > 1 ? a[1] : "COMMANDS.md";
+                             out += writeCommandDoc(path, intro) ? std::format("wrote {}\n", path) : std::format("cannot write {}\n", path);
+                         });
+}
+
+} // namespace dangine

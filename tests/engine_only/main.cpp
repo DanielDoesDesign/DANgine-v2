@@ -13,6 +13,7 @@
 #include <dangine/levels.h>
 #include <dangine/player.h>
 #include <dangine/scene.h>
+#include <dangine/scene_commands.h>
 
 #include <format>
 #include <string>
@@ -47,14 +48,10 @@ public:
         registerSceneWatches(scene_);
         player_.registerWatches();
         watch("eo_lamps", [this] { return static_cast<double>(scene_.registry.count<LightSource>()); }, "engine-only: lamps in the level");
-        console().addCommand("level", "level [name]: show or load a level", [this](const Console::Args& a, std::string& out) {
-            if (a.size() < 2) {
-                out += scene_.world.name + "\n";
-                return;
-            }
+        registerSceneCommands(scene_, "# Engine-only test app\n"); // level, spawn, flag, noclip... with no game
+        scene_.takeControl = [this] { // `level` while editing: play
             if (editor_.active()) editor_.end();
-            out += loadLevel(scene_, a[1]) ? "ok\n" : "failed (see log)\n";
-        });
+        };
         levelOk_ = loadLevel(scene_, "eo_room");
         return true;
     }

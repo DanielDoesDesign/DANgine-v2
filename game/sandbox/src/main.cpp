@@ -38,6 +38,7 @@
 #include <dangine/engine_menu.h>
 #include <dangine/files.h>
 #include <dangine/levels.h>
+#include <dangine/scene_commands.h>
 #include <dangine/player.h>
 #include "prefabs.h"
 #include "progression.h"
@@ -193,7 +194,6 @@ public:
         watch("sb_weapon_damage", [this] { return static_cast<double>(equippedWeapon(ctx_).damage); }, "equipped weapon: damage per hit (weapons.csv)");
         dangine::registerEditorTools(editor_); // ed_tools, ed_tool_<id>, ed_action_<id>
         dangine::registerEditorCommands(editor_); // edit, the ed_* watches
-        registerRigCommands(ctx_);
         dangine::registerChunkEntityCommands(ctx_.scene); // chunk_load / chunk_unload / chunk_reload, ce_* watches
         editor_.setThumbnails(&thumbs_);
         // The loot popup's icons: the item's prefab thumbnail, built the first time it is shown.
@@ -622,13 +622,7 @@ private:
         if (!editor_.begin(why)) hud_.message("Cannot edit: " + why + ".");
     }
 
-    bool enter(const std::string& level, const std::string& spawn) {
-        if (!dangine::loadLevel(ctx_.scene, level, spawn)) return false;
-        hud_.setTitle(ctx_.scene.world.title);
-        hud_.fadeIn(0.8);
-        hud_.message(std::format("{}.", ctx_.scene.world.title));
-        return true;
-    }
+    bool enter(const std::string& level, const std::string& spawn) { return dangine::enterLevel(ctx_.scene, level, spawn); }
 
     void registerCommands() {
         using namespace dangine;
@@ -637,63 +631,6 @@ private:
                      [this](const Console::Args& a, std::string& out) {
                          thumbsSheet_ = a.size() > 1 ? a[1] : "thumbs.png";
                          out += "queued for the next frame (see the log)\n";
-                     });
-        c.addCommand("respawn", "restart the current level: player to its start, items and monsters back",
-                     [this](const Console::Args&, std::string& out) {
-                         ctx_.scene.registry.remove<Health>(ctx_.scene.playerEntity); // a fresh start, not a level change:
-                         ctx_.scene.registry.remove<Inventory>(ctx_.scene.playerEntity); // nothing carries over
-                         ctx_.scene.registry.remove<Armory>(ctx_.scene.playerEntity);
-                         ctx_.scene.registry.remove<Experience>(ctx_.scene.playerEntity);
-                         ctx_.scene.flags.clear(); // quests, cleared dungeons: the world forgets
-                         enter(ctx_.scene.world.name, "start");
-                         out += "ok\n";
-                     });
-        c.addCommand("level", "level [name] [spawn]: show or change the level (overworld, test_room)",
-                     [this](const Console::Args& a, std::string& out) {
-                         if (a.size() < 2) {
-                             out += std::format("{} ({})\n", ctx_.scene.world.name, ctx_.scene.world.title);
-                             return;
-                         }
-                         if (menu_.isOpen()) menu_.close(), started_ = true; // tests and MCP drive the game directly
-                         out += enter(a[1], a.size() > 2 ? a[2] : "start") ? "ok\n" : "failed (see log)\n";
-                     });
-        c.addCommand("cutscene", "cutscene <name> | stop: play assets/cutscenes/<name>.json, or end the one playing",
-                     [this](const Console::Args& a, std::string& out) {
-                         if (a.size() < 2) {
-                             out += dangine::cutsceneActive() ? std::format("{} (step {})\n", dangine::cutsceneName(), dangine::cutsceneStep()) : "none\n";
-                             return;
-                         }
-                         if (a[1] == "stop") {
-                             dangine::stopCutscene(ctx_.scene);
-                             out += "ok\n";
-                             return;
-                         }
-                         if (menu_.isOpen()) menu_.close(), started_ = true;
-                         std::string why;
-                         out += dangine::playCutscene(ctx_.scene, a[1], player_.camera(), why) ? "ok\n" : why + "\n";
-                     });
-        c.addCommand("spawn", "spawn <prefab> [distance=2]: create a prefab in front of the player",
-                     [this](const Console::Args& a, std::string& out) {
-                         if (a.size() < 2) {
-                             out += "usage: spawn <prefab> [distance]\n";
-                             return;
-                         }
-                         const float dist = a.size() > 2 ? std::stof(a[2]) : 2.0f;
-                         const glm::vec3 f = player_.camera().forward();
-                         glm::vec3 at = player_.body().position + glm::normalize(glm::vec3(f.x, 0.0f, f.z)) * dist;
-                         if (ctx_.scene.world.terrain) at.y = ctx_.scene.world.terrain->heightAt(at.x, at.z);
-                         const Entity e = spawnPrefab(ctx_, a[1], at);
-                         if (e == kNoEntity) {
-                             out += "unknown prefab; try:";
-                             for (auto n : prefabNames()) out += std::format(" {}", n);
-                             out += "\n";
-                             return;
-                         }
-                         levelMonsters(ctx_);
-                         if (ctx_.scene.registry.has<dangine::SpriteVisual>(e)) {
-                             ctx_.scene.registry.add<dangine::LitTint>(e, {sampleGridLight(ctx_.scene.world.map, ctx_.scene.world.lighting, at + glm::vec3(0, 0.5f, 0))});
-                         }
-                         out += std::format("spawned {} #{} at ({:.1f}, {:.1f})\n", a[1], e, at.x, at.z);
                      });
         c.addCommand("give", "give <item> [count]: gem, arrows, potion, shells, spikes, rockets or weapon:<id> (dagger sword axe bow hammer shotgun rocket_launcher...)",
                      [this](const Console::Args& a, std::string& out) {
@@ -732,46 +669,6 @@ private:
                          out += x ? std::format("level {} xp {}", x->level, x->xp) : std::string("no player");
                          out += "\n";
                      });
-        c.addCommand("errand", "errand hunt <boss|nearest|kind> | visit <npc> | enter <level> | stop: let the bot do it",
-                     [this](const Console::Args& a, std::string& out) {
-                         if (a.size() == 2 && a[1] == "stop") {
-                             dangine::stopErrand(ctx_.scene, "stopped");
-                             out += "stopped\n";
-                             return;
-                         }
-                         if (a.size() < 3) {
-                             out += std::format("{} {} {}: {}\n", ctx_.scene.errand.active ? "active" : "idle", ctx_.scene.errand.kind,
-                                                ctx_.scene.errand.what, ctx_.scene.errand.result);
-                             return;
-                         }
-                         std::string error;
-                         out += dangine::startErrand(ctx_.scene, a[1], a[2], error) ? "started\n" : error + "\n";
-                     });
-        c.addCommand("area_stream", "area_stream load|unload [area]: run the area streaming hooks (area_entities.h) on an area, the player's by default",
-                     [this](const Console::Args& a, std::string& out) {
-                         const dangine::InArea* here = ctx_.scene.registry.get<dangine::InArea>(ctx_.scene.playerEntity);
-                         const int area = a.size() > 2 ? std::stoi(a[2]) : here ? here->area : -1;
-                         if (a.size() < 2 || area < 0 || area >= static_cast<int>(ctx_.scene.world.areas.areas.size())) {
-                             out += std::format("{} areas; player in area {}\n", ctx_.scene.world.areas.areas.size(), here ? here->area : -1);
-                             return;
-                         }
-                         if (a[1] == "unload") dangine::onAreaUnloaded(ctx_.scene, area);
-                         else {
-                             const nlohmann::json doc = nlohmann::json::parse(ctx_.scene.world.source, nullptr, false);
-                             dangine::onAreaLoaded(ctx_.scene, area, doc.is_object() ? doc.value("entities", nlohmann::json::array()) : nlohmann::json::array());
-                         }
-                         out += std::format("area {}: {}\n", area, a[1]);
-                     });
-        c.addCommand("flag", "flag [name]: list world flags, or set one (e.g. cleared:crypt)",
-                     [this](const Console::Args& a, std::string& out) {
-                         if (a.size() > 1) ctx_.scene.flags.insert(a[1]);
-                         for (const std::string& f : ctx_.scene.flags) out += f + "\n";
-                     });
-        c.addCommand("look", "what the crosshair is on (exhibit label and use prompt)",
-                     [this](const Console::Args&, std::string& out) {
-                         const std::string t = lookText(ctx_);
-                         out += t.empty() ? "nothing" : t;
-                     });
         c.addCommand("menu", "menu [open|close|settings|debug|choose <item>]: the title/pause menu",
                      [this](const Console::Args& a, std::string& out) {
                          const std::string what = a.size() > 1 ? a[1] : "open";
@@ -802,10 +699,6 @@ private:
                          toggle("sb_freeze_ai");
                          out += std::format("monsters frozen {}\n", onOff(dangine::cvars().find("sb_freeze_ai")->asBool()));
                      });
-        c.addCommand("wireframe", "toggle drawing the world as lines", [](const Console::Args&, std::string& out) {
-            toggle("r_wireframe");
-            out += std::format("wireframe {}\n", onOff(dangine::cvars().find("r_wireframe")->asBool()));
-        });
         c.addCommand("giveall", "every weapon (past the 3 slots: a cheat), 99 arrows, 50 shells, 200 spikes, 30 rockets, 5 potions and 50 gems", [this](const Console::Args&, std::string& out) {
             for (const WeaponDef& w : weaponDefs()) giveWeapon(ctx_, w.id, true);
             giveItem(ctx_, "arrows", 99);
@@ -832,14 +725,6 @@ private:
                          ctx_.scene.registry.each<Brain, Health>([&](dangine::Entity, Brain&, Health& h) { h.hp = 0.0f; ++n; });
                          out += std::format("{} monsters slain\n", n);
                      });
-        c.addCommand("doc_commands", "doc_commands [file]: write every command and setting to a Markdown file",
-                     [](const Console::Args& a, std::string& out) {
-                         const std::string path = a.size() > 1 ? a[1] : "COMMANDS.md";
-                         out += dangine::writeCommandDoc(path, kCommandsIntro) ? std::format("wrote {}\n", path) : std::format("cannot write {}\n", path);
-                     });
-        c.addCommand("quests", "show the quest journal", [this](const Console::Args&, std::string& out) {
-            out += dangine::questJournal(ctx_.scene, quests_);
-        });
         c.addCommand("hurt", "hurt <hp>: take damage (testing the well and potions)",
                      [this](const Console::Args& a, std::string& out) {
                          Health* h = ctx_.scene.registry.get<Health>(ctx_.scene.playerEntity);
@@ -850,27 +735,11 @@ private:
         c.addCommand("drink","drink a healing potion (Q)", [this](const Console::Args&, std::string& out) {
             out += drinkPotion(ctx_) ? "drank\n" : "no\n";
         });
-        c.addCommand("say", "say <text>: print a line in the HUD message log",
-                     [this](const Console::Args& a, std::string& out) {
-                         std::string text;
-                         for (std::size_t i = 1; i < a.size(); ++i) text += (i > 1 ? " " : "") + a[i];
-                         hud_.message(text);
-                         out += "ok\n";
-                     });
         dangine::addDialogueCommands(ctx_.scene);
-        c.addCommand("noclip", "toggle flying through walls (N)", [this](const Console::Args&, std::string& out) {
-            player_.setNoclip(!player_.noclip());
-            out += player_.noclip() ? "noclip on\n" : "noclip off\n";
-        });
-        c.addCommand("cam_look", "cam_look yaw pitch (degrees; yaw 0 = north/-Z, 90 = west/-X)",
-                     [this](const Console::Args& a, std::string& out) {
-                         if (a.size() < 3) {
-                             out += "usage: cam_look yaw pitch\n";
-                             return;
-                         }
-                         player_.lookAngles(std::stof(a[1]), std::stof(a[2]));
-                         out += "ok\n";
-                     });
+        dangine::registerSceneCommands(ctx_.scene, kCommandsIntro); // level, spawn, cutscene, noclip, rig_spawn...
+        ctx_.scene.takeControl = [this] { // a command drives the game: the title menu gets out of the way
+            if (menu_.isOpen()) menu_.close(), started_ = true;
+        };
     }
 
     dangine::ChunkStreamer chunks_; // the overworld terrain chunks (ctx_.chunks)

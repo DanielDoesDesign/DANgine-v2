@@ -66,6 +66,20 @@ GameContext::GameContext() {
     scene.say = [this](const std::string& text) {
         if (hud) hud->message(text);
     };
+    scene.lookText = [this](dangine::Scene&) { return ::lookText(*this); }; // the gallery's exhibit labels
+    // Entering a level: its title card. Respawning: the player carries nothing over.
+    scene.levelHooks.entered = [this](dangine::Scene& s) {
+        if (!hud) return;
+        hud->setTitle(s.world.title);
+        hud->fadeIn(0.8);
+        hud->message(std::format("{}.", s.world.title));
+    };
+    scene.levelHooks.respawn = [](dangine::Scene& s) {
+        s.registry.remove<Health>(s.playerEntity);
+        s.registry.remove<Inventory>(s.playerEntity);
+        s.registry.remove<Armory>(s.playerEntity);
+        s.registry.remove<Experience>(s.playerEntity);
+    };
     scene.flashRed = [](const dangine::Registry& reg, dangine::Entity e) {
         const Health* h = reg.get<Health>(e);
         return h && h->hurtFlash > 0.0f;
