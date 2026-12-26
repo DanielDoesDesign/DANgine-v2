@@ -1,0 +1,297 @@
+{
+  "name": "Q/E turn the camera rig in 45-degree eased steps: E goes 7 -> 0 -> 1 ... -> 7 round again, Q back",
+  "steps": [
+    {
+      "step": 5
+    },
+    {
+      "expect": "rig_dir",
+      "eq": 7,
+      "note": "the source's start: facing north-west, 30 degrees down"
+    },
+    {
+      "expect": "rig_pitch",
+      "near": -30,
+      "tol": 0.01
+    },
+    {
+      "expect": "pl_first_person",
+      "eq": 0,
+      "note": "the body under the rig, not the first-person view"
+    },
+    {
+      "hold": [
+        "E"
+      ],
+      "frames": 1
+    },
+    {
+      "step": 3
+    },
+    {
+      "expect": "rig_turning",
+      "eq": 1
+    },
+    {
+      "step": 25
+    },
+    {
+      "expect": "rig_turning",
+      "eq": 0
+    },
+    {
+      "expect": "rig_dir",
+      "eq": 0
+    },
+    {
+      "expect": "rig_yaw",
+      "near": 0,
+      "tol": 0.05
+    },
+    {
+      "hold": [
+        "E"
+      ],
+      "frames": 1
+    },
+    {
+      "step": 3
+    },
+    {
+      "expect": "rig_turning",
+      "eq": 1
+    },
+    {
+      "step": 25
+    },
+    {
+      "expect": "rig_turning",
+      "eq": 0
+    },
+    {
+      "expect": "rig_dir",
+      "eq": 1
+    },
+    {
+      "expect": "rig_yaw",
+      "near": -45,
+      "tol": 0.05
+    },
+    {
+      "hold": [
+        "E"
+      ],
+      "frames": 1
+    },
+    {
+      "step": 3
+    },
+    {
+      "expect": "rig_turning",
+      "eq": 1
+    },
+    {
+      "step": 25
+    },
+    {
+      "expect": "rig_turning",
+      "eq": 0
+    },
+    {
+      "expect": "rig_dir",
+      "eq": 2
+    },
+    {
+      "expect": "rig_yaw",
+      "near": -90,
+      "tol": 0.05
+    },
+    {
+      "hold": [
+        "E"
+      ],
+      "frames": 1
+    },
+    {
+      "step": 3
+    },
+    {
+      "expect": "rig_turning",
+      "eq": 1
+    },
+    {
+      "step": 25
+    },
+    {
+      "expect": "rig_turning",
+      "eq": 0
+    },
+    {
+      "expect": "rig_dir",
+      "eq": 3
+    },
+    {
+      "expect": "rig_yaw",
+      "near": -135,
+      "tol": 0.05
+    },
+    {
+      "hold": [
+        "E"
+      ],
+      "frames": 1
+    },
+    {
+      "step": 3
+    },
+    {
+      "expect": "rig_turning",
+      "eq": 1
+    },
+    {
+      "step": 25
+    },
+    {
+      "expect": "rig_turning",
+      "eq": 0
+    },
+    {
+      "expect": "rig_dir",
+      "eq": 4
+    },
+    {
+      "expect": "rig_yaw",
+      "near": 180,
+      "tol": 0.05
+    },
+    {
+      "hold": [
+        "E"
+      ],
+      "frames": 1
+    },
+    {
+      "step": 3
+    },
+    {
+      "expect": "rig_turning",
+      "eq": 1
+    },
+    {
+      "step": 25
+    },
+    {
+      "expect": "rig_turning",
+      "eq": 0
+    },
+    {
+      "expect": "rig_dir",
+      "eq": 5
+    },
+    {
+      "expect": "rig_yaw",
+      "near": 135,
+      "tol": 0.05
+    },
+    {
+      "hold": [
+        "E"
+      ],
+      "frames": 1
+    },
+    {
+      "step": 3
+    },
+    {
+      "expect": "rig_turning",
+      "eq": 1
+    },
+    {
+      "step": 25
+    },
+    {
+      "expect": "rig_turning",
+      "eq": 0
+    },
+    {
+      "expect": "rig_dir",
+      "eq": 6
+    },
+    {
+      "expect": "rig_yaw",
+      "near": 90,
+      "tol": 0.05
+    },
+    {
+      "hold": [
+        "E"
+      ],
+      "frames": 1
+    },
+    {
+      "step": 3
+    },
+    {
+      "expect": "rig_turning",
+      "eq": 1
+    },
+    {
+      "step": 25
+    },
+    {
+      "expect": "rig_turning",
+      "eq": 0
+    },
+    {
+      "expect": "rig_dir",
+      "eq": 7
+    },
+    {
+      "expect": "rig_yaw",
+      "near": 45,
+      "tol": 0.05,
+      "note": "round again: 45 degrees, north-west"
+    },
+    {
+      "note": "Q turns back the short way"
+    },
+    {
+      "hold": [
+        "Q"
+      ],
+      "frames": 1
+    },
+    {
+      "step": 30
+    },
+    {
+      "expect": "rig_dir",
+      "eq": 6
+    },
+    {
+      "expect": "rig_yaw",
+      "near": 90,
+      "tol": 0.05
+    },
+    {
+      "exec": "cam_look -90 -45",
+      "note": "cam_look sets the rig at once: east, 45 degrees down"
+    },
+    {
+      "step": 1
+    },
+    {
+      "expect": "rig_dir",
+      "eq": 2
+    },
+    {
+      "expect": "rig_turning",
+      "eq": 0
+    },
+    {
+      "expect": "rig_pitch",
+      "near": -45,
+      "tol": 0.01
+    }
+  ]
+}

@@ -67,6 +67,7 @@ add_library(dangine STATIC
     src/scene/settings.cpp
     src/scene/bindings.cpp
     src/scene/player.cpp
+    src/scene/camera_rig.cpp
     src/scene/levels.cpp
     src/scene/area_entities.cpp
     src/scene/area_stream.cpp

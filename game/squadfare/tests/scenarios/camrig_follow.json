@@ -1,0 +1,121 @@
+{
+  "name": "the camera rig follows the walking player (eased), WASD walks relative to its direction, a teleport snaps it",
+  "steps": [
+    {
+      "step": 5
+    },
+    {
+      "tool": "player_look",
+      "args": {
+        "yaw": -90
+      },
+      "note": "the rig to direction 2: east"
+    },
+    {
+      "step": 2
+    },
+    {
+      "expect": "rig_dir",
+      "eq": 2
+    },
+    {
+      "expect": "rig_x",
+      "near": 3,
+      "tol": 0.01
+    },
+    {
+      "hold": [
+        "W"
+      ],
+      "frames": 60
+    },
+    {
+      "step": 30
+    },
+    {
+      "expect": "pl_x",
+      "gt": 4.5,
+      "note": "W walks the way the camera faces: east"
+    },
+    {
+      "expect": "pl_z",
+      "near": 3,
+      "tol": 0.05
+    },
+    {
+      "expect": "rig_x",
+      "gt": 3.5,
+      "note": "the rig follows..."
+    },
+    {
+      "step": 30
+    },
+    {
+      "step": 120
+    },
+    {
+      "expect": "rig_x",
+      "near": 7.8,
+      "tol": 0.3,
+      "note": "...and settles on the player once it stops"
+    },
+    {
+      "hold": [
+        "E"
+      ],
+      "frames": 1
+    },
+    {
+      "step": 2
+    },
+    {
+      "hold": [
+        "E"
+      ],
+      "frames": 1
+    },
+    {
+      "step": 40
+    },
+    {
+      "expect": "rig_dir",
+      "eq": 4,
+      "note": "two turns: facing south"
+    },
+    {
+      "hold": [
+        "W"
+      ],
+      "frames": 30
+    },
+    {
+      "step": 60
+    },
+    {
+      "expect": "pl_z",
+      "gt": 4.5,
+      "note": "W now walks south (+Z)"
+    },
+    {
+      "tool": "player_teleport",
+      "args": {
+        "x": 2,
+        "z": 5
+      }
+    },
+    {
+      "step": 1
+    },
+    {
+      "expect": "rig_x",
+      "near": 2,
+      "tol": 0.01,
+      "note": "a teleport snaps the rig, no slow glide"
+    },
+    {
+      "expect": "rig_z",
+      "near": 5,
+      "tol": 0.01
+    }
+  ]
+}

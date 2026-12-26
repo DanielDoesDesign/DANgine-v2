@@ -154,6 +154,7 @@ struct SleepRules {
 };
 
 struct Scene;
+class CameraRig;
 class ChunkStreamer;
 class Player;
 struct Quest;
@@ -211,7 +212,10 @@ struct Scene {
     PrefabRegistry prefabs; // the game's recipes, by name
     SleepRules sleepRules;  // the game's additions to the sleep system
     LevelHooks levelHooks;  // the game's part in loading levels and streaming their entities
-    Player* player = nullptr;        // placed by loadLevel (player.h); the view follows its camera
+    Player* player = nullptr;        // placed by loadLevel (player.h)
+    // The game's own view (camera_rig.h): set, the systems and the host draw from it; null, from the
+    // player's first-person camera. Read it through activeCamera / activeViewCamera.
+    CameraRig* cameraRig = nullptr;
     std::function<void(const std::string&)> say;                  // a line for the player (the game's HUD)
     std::function<bool(const Registry&, Entity)> flashRed;        // drawn red this frame (the sandbox: just hurt)
     std::function<void()> takeControl;            // a command drives the game now (level, cutscene): close the game's menu

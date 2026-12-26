@@ -30,6 +30,8 @@ public:
     float mouseWheel() const override { return wheel_ + injectedWheel_; }
     bool mouseCaptured() const override { return captured_; }
     void setMouseCaptured(bool captured) override;
+    bool freeCursor() const override { return freeCursor_; }
+    void setFreeCursor(bool on) override;
     glm::vec2 pointer() const override {
         return captured_ ? glm::vec2(-1.0f) : pointerFrames_ > 0 ? injectedPointer_ : pointer_;
     }
@@ -77,10 +79,12 @@ private:
     glm::vec2 injectedMouse_{0.0f};
     float wheel_ = 0.0f;
     bool captured_ = false;
+    bool freeCursor_ = false;
+    bool buttonsAreKeys() const { return captured_ || freeCursor_; } // Key::MouseLeft... from held_
     glm::vec2 pointer_{-1.0f};
     bool clicked_ = false;
-    // Mouse buttons held, from our own down/up events: only presses that begin while captured
-    // count, and capture changes clear them (a release lost across a relative-mode switch must
+    // Mouse buttons held, from our own down/up events: only presses that begin while captured (or
+    // over the picture in free-cursor play) count, and capture changes clear them (a release lost across a relative-mode switch must
     // not leave a button stuck down).
     std::uint32_t held_ = 0;
     glm::vec2 injectedPointer_{-1.0f};

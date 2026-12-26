@@ -1,0 +1,99 @@
+{
+  "name": "the free cursor's ray meets the floor where the picture shows it (ortho rig, facing north)",
+  "steps": [
+    {
+      "exec": "set r_fit 0; set r_width 640; set r_height 400"
+    },
+    {
+      "step": 180,
+      "note": "the rig settles on the player (it lands from its spawn height)"
+    },
+    {
+      "tool": "player_look",
+      "args": {
+        "yaw": 0
+      },
+      "note": "facing north, 30 degrees down"
+    },
+    {
+      "step": 2
+    },
+    {
+      "tool": "input_inject",
+      "args": {
+        "pointer": [
+          320,
+          200
+        ],
+        "frames": 100000
+      }
+    },
+    {
+      "step": 2
+    },
+    {
+      "expect": "cur_on",
+      "eq": 1
+    },
+    {
+      "expect": "cur_x",
+      "near": 3,
+      "tol": 0.02,
+      "note": "the middle of the picture is the player's feet (the rig's target)"
+    },
+    {
+      "expect": "cur_z",
+      "near": 3,
+      "tol": 0.02
+    },
+    {
+      "tool": "input_inject",
+      "args": {
+        "pointer": [
+          640,
+          200
+        ],
+        "frames": 100000
+      }
+    },
+    {
+      "step": 2
+    },
+    {
+      "expect": "cur_x",
+      "near": 11.1032,
+      "tol": 0.02,
+      "note": "the right edge: half the ortho width (10.129 / 2 * 640/400) east"
+    },
+    {
+      "expect": "cur_z",
+      "near": 3,
+      "tol": 0.02
+    },
+    {
+      "tool": "input_inject",
+      "args": {
+        "pointer": [
+          320,
+          0
+        ],
+        "frames": 100000
+      }
+    },
+    {
+      "step": 2
+    },
+    {
+      "expect": "cur_z",
+      "near": -7.129,
+      "tol": 0.02,
+      "note": "the top edge: 10.129 / 2 / sin 30 north"
+    },
+    {
+      "tool": "probe",
+      "args": {
+        "cursor": true
+      }
+    }
+  ]
+}

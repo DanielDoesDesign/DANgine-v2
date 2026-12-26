@@ -1,6 +1,7 @@
 // The engine's host for a game (game.h): owns the scene and the player, runs the game layer, and
 // switches to the tool (the editor) on the edit key.
 #include <dangine/bindings.h>
+#include <dangine/camera_rig.h>
 #include <dangine/core_systems.h>
 #include <dangine/dangine.h>
 #include <dangine/game.h>
@@ -47,6 +48,7 @@ public:
             tool_->update(in, dt);
         }
         const bool editing = editing_();
+        in.setFreeCursor(!editing && game_.freeCursor()); // the tool has the plain cursor
         if (wasEditing_ && !editing) in.setMouseCaptured(game_.wantsMouseCapture()); // the game has the mouse again
         wasEditing_ = editing;
         if (!editing) {
@@ -57,7 +59,7 @@ public:
 
     void onRender(FrameContext& frame) override {
         const bool editing = editing_();
-        game_.render(frame, player_.viewCamera(), editing);
+        game_.render(frame, editing ? player_.viewCamera() : activeViewCamera(scene_), editing);
         if (editing) tool_->render(frame.renderer);
     }
 

@@ -16,6 +16,11 @@ void InputImpl::consumeEdges() {
 
 void InputImpl::refresh() {
     for (std::size_t i = 0; i < kKeys; ++i) current_[i] = real_[i] || injected_[i] > 0;
+    if (freeCursor_ && !captured_) { // free-cursor play: injected pointer buttons are the mouse keys too
+        for (std::size_t b = 0; b < buttonFrames_.size(); ++b) {
+            if (buttonFrames_[b] > 0) current_[static_cast<std::size_t>(Key::MouseLeft) + b] = true;
+        }
+    }
 }
 
 void InputImpl::discardFrame() { consumeEdges(); }
@@ -26,8 +31,13 @@ void InputImpl::handleEvent(const SDL_Event& e) {
     } else if (e.type == SDL_EVENT_MOUSE_WHEEL) { // also over the free cursor (editor zoom)
         wheel_ += e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -e.wheel.y : e.wheel.y;
     } else if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
-        if (captured_) held_ |= SDL_BUTTON_MASK(e.button.button);
-        else if (e.button.button == SDL_BUTTON_LEFT) clicked_ = true;
+        if (captured_) {
+            held_ |= SDL_BUTTON_MASK(e.button.button);
+        } else {
+            if (e.button.button == SDL_BUTTON_LEFT) clicked_ = true;
+            const bool overUi = ImGui::GetCurrentContext() && ImGui::GetIO().WantCaptureMouse;
+            if (freeCursor_ && pointer_.x >= 0.0f && !overUi) held_ |= SDL_BUTTON_MASK(e.button.button); // aimed at the game
+        }
     } else if (e.type == SDL_EVENT_MOUSE_BUTTON_UP) {
         held_ &= ~SDL_BUTTON_MASK(e.button.button);
     } else if (e.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
@@ -39,7 +49,7 @@ void InputImpl::endEvents(bool keyboardBlocked) {
     int count = 0;
     const bool* state = SDL_GetKeyboardState(&count);
     for (std::size_t i = 0; i < kKeys; ++i) real_[i] = !keyboardBlocked && static_cast<int>(i) < count && state[i];
-    const std::uint32_t buttons = captured_ ? held_ : 0;
+    const std::uint32_t buttons = buttonsAreKeys() ? held_ : 0;
     real_[static_cast<std::size_t>(Key::MouseLeft)] = (buttons & SDL_BUTTON_LMASK) != 0;
     real_[static_cast<std::size_t>(Key::MouseRight)] = (buttons & SDL_BUTTON_RMASK) != 0;
     real_[static_cast<std::size_t>(Key::MouseMiddle)] = (buttons & SDL_BUTTON_MMASK) != 0;
@@ -51,12 +61,12 @@ void InputImpl::afterUpdate() {
     for (int& frames : injected_) {
         if (frames > 0) --frames;
     }
-    refresh(); // a second update in the same frame sees the injected keys that are left
-    injectedMouse_ = glm::vec2(0.0f);
     if (pointerFrames_ > 0) --pointerFrames_;
     for (int& frames : buttonFrames_) {
         if (frames > 0) --frames;
     }
+    refresh(); // a second update in the same frame sees the injected keys (and buttons) that are left
+    injectedMouse_ = glm::vec2(0.0f);
     injectedClick_ = false;
     injectedWheel_ = 0.0f;
 }
@@ -125,6 +135,13 @@ void InputImpl::setMouseCaptured(bool captured) {
     captured_ = captured;
 }
 
+void InputImpl::setFreeCursor(bool on) {
+    if (on == freeCursor_) return;
+    freeCursor_ = on;
+    if (!captured_) held_ = 0; // no button left down across the switch
+    if (on) setMouseCaptured(false);
+}
+
 void InputImpl::setCaptureArea(const SDL_Rect& area) {
     if (area.x == captureArea_.x && area.y == captureArea_.y && area.w == captureArea_.w && area.h == captureArea_.h) return;
     captureArea_ = area;
@@ -156,6 +173,7 @@ void InputImpl::injectPointer(std::optional<glm::vec2> pointer, std::optional<un
     if (buttons) {
         if ((*buttons & 1u) && buttonFrames_[0] == 0) injectedClick_ = true; // a fresh left press
         for (std::size_t b = 0; b < buttonFrames_.size(); ++b) buttonFrames_[b] = (*buttons >> b) & 1u ? frames : 0;
+        refresh(); // free-cursor play: visible to the next update even if it runs this frame
     }
     injectedWheel_ += wheel;
 }

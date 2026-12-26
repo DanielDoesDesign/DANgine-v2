@@ -1,4 +1,6 @@
 #include <dangine/dialogue.h>
+
+#include <dangine/camera_rig.h>
 #include <dangine/components.h>
 
 #include <dangine/player.h>
@@ -125,7 +127,7 @@ bool advanceSpeech(Scene& scene, Entity entity) {
 
 void dialogueSystem(Scene& scene, float dt) {
     std::vector<Entity> done;
-    const glm::vec3 eye = scene.player ? scene.player->camera().position : glm::vec3(0.0f);
+    const glm::vec3 eye = activeCamera(scene).position;
     scene.registry.each<Speech>([&](Entity e, Speech& s) {
         const Transform* t = scene.registry.get<Transform>(e);
         const bool isPlayer = e == scene.playerEntity;
@@ -216,7 +218,7 @@ Entity findSpeaker(Scene& scene, const std::string& who) {
         const Entity e = static_cast<Entity>(std::stoul(who));
         return scene.registry.alive(e) ? e : kNoEntity;
     }
-    const glm::vec3 eye = scene.player ? scene.player->camera().position : glm::vec3(0.0f);
+    const glm::vec3 eye = activeCamera(scene).position;
     Entity best = kNoEntity;
     float bestDist = 1e30f;
     for (Entity e : scene.registry.entities()) {

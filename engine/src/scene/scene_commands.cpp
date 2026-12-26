@@ -1,5 +1,6 @@
 #include <dangine/scene_commands.h>
 
+#include <dangine/camera_rig.h>
 #include <dangine/area_entities.h>
 #include <dangine/command_doc.h>
 #include <dangine/components.h>
@@ -141,7 +142,7 @@ void storyCommands(Scene& scene) {
                      if (!s->player) return;
                      takeControl(*s);
                      std::string why;
-                     out += playCutscene(*s, a[1], s->player->camera(), why) ? "ok\n" : why + "\n";
+                     out += playCutscene(*s, a[1], activeCamera(*s), why) ? "ok\n" : why + "\n";
                  });
     c.addCommand("errand", "errand <kind> <what> | stop: let the bot do it (built in: visit <npc>, enter <level>; the game adds its own)",
                  [s](const Console::Args& a, std::string& out) {
@@ -174,13 +175,21 @@ void viewCommands(Scene& scene) {
         s->player->setNoclip(!s->player->noclip());
         out += s->player->noclip() ? "noclip on\n" : "noclip off\n";
     });
-    c.addCommand("cam_look", "cam_look yaw pitch (degrees; yaw 0 = north/-Z, 90 = west/-X)",
+    c.addCommand("cam_look", "cam_look yaw pitch (degrees; yaw 0 = north/-Z, 90 = west/-X); under a game's camera rig: "
+                             "its nearest of 8 directions, at once, and its pitch (the body faces the yaw)",
                  [s](const Console::Args& a, std::string& out) {
                      if (a.size() < 3 || !s->player) {
                          out += "usage: cam_look yaw pitch\n";
                          return;
                      }
-                     s->player->lookAngles(std::stof(a[1]), std::stof(a[2]));
+                     const float yaw = std::stof(a[1]), pitch = std::stof(a[2]);
+                     if (CameraRig* rig = s->cameraRig) {
+                         s->player->lookAngles(yaw, 0.0f);
+                         rig->setDirection(directionFromYaw(glm::radians(yaw)), true);
+                         rig->setPitch(glm::radians(pitch));
+                     } else {
+                         s->player->lookAngles(yaw, pitch);
+                     }
                      out += "ok\n";
                  });
     c.addCommand("look", "what the crosshair is on (the game says: an exhibit's label, a use prompt)",
