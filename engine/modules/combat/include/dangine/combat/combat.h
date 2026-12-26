@@ -25,7 +25,7 @@ struct CombatStats {
     int fired = 0;           // projectiles launched
     int explosions = 0;      // explosions started
     int lastDamage = 0;      // the last landed hit's dealt points
-    Entity lastTarget = kNoEntity;
+    EntityId lastTarget = kNoEntity;
 };
 CombatStats& stats();
 

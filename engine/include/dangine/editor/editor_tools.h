@@ -53,7 +53,7 @@ namespace edtool {
 // The kind of level open (bit flags, for EditorTool::levels).
 enum Level : unsigned { Grid = 1, Terrain = 2, AnyLevel = Grid | Terrain };
 // What is selected or under the cursor (bit flags).
-enum Target : unsigned { Nothing = 1, Entity = 2, Block = 4, Tile = 8, Ground = 16, AnyTarget = 0xffu };
+enum Target : unsigned { Nothing = 1, EntityId = 2, Block = 4, Tile = 8, Ground = 16, AnyTarget = 0xffu };
 const char* targetName(unsigned target); // "entity", "block"... (one bit)
 } // namespace edtool
 
@@ -93,7 +93,7 @@ struct EditorAction {
     const char* label = "";
     const char* key = ""; // its shortcut, shown on the button ("" none)
     const char* tip = "";
-    unsigned selection = edtool::Entity | edtool::Block; // shown for these selections
+    unsigned selection = edtool::EntityId | edtool::Block; // shown for these selections
     std::function<void(Editor&)> run;
     std::function<bool(const Editor&)> on; // drawn pressed (a mode: Move / Rotate / Scale), optional
     bool studioOnly = false;

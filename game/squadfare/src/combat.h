@@ -37,9 +37,9 @@ public:
     void drawNumbers(dangine::pixelcam::PixelCamera& camera, dangine::Renderer& r) const;
 
     // Launches a weapon from the player towards `target` (or along the view without one).
-    dangine::Entity fireFromPlayer(dangine::Scene& scene, const std::string& weapon, const glm::vec3* target);
+    dangine::EntityId fireFromPlayer(dangine::Scene& scene, const std::string& weapon, const glm::vec3* target);
     // A training dummy (enemy team 2 by default) standing on the floor at (x, z).
-    dangine::Entity spawnTarget(dangine::Scene& scene, float x, float z, int health, int team, const std::string& loot);
+    dangine::EntityId spawnTarget(dangine::Scene& scene, float x, float z, int health, int team, const std::string& loot);
 
 private:
     struct Number {
@@ -52,7 +52,7 @@ private:
     dangine::Scene* scene_ = nullptr;
     dangine::particles::ParticleSystem particles_;
     std::vector<Number> numbers_;
-    std::vector<dangine::Entity> targets_; // in spawn order (watches sf_target_hp_*)
+    std::vector<dangine::EntityId> targets_; // in spawn order (watches sf_target_hp_*)
     std::map<std::string, int> items_;     // collected by the player
     std::map<std::string, glm::vec3> colours_; // projectile and item sprite colours
     std::map<int, dangine::TextureHandle> dots_;

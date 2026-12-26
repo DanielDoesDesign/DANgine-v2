@@ -13,7 +13,7 @@
 #include <fstream>
 #include <random>
 
-using dangine::Entity;
+using dangine::EntityId;
 using nlohmann::json;
 
 namespace {
@@ -48,7 +48,7 @@ std::string settingText(const DungeonGate& g, int setting) {
 }
 
 // Prompts and the lamp follow the gate's settings.
-void refresh(GameContext& ctx, Entity gate) {
+void refresh(GameContext& ctx, EntityId gate) {
     const DungeonGate* g = ctx.scene.registry.get<DungeonGate>(gate);
     if (!g) return;
     if (dangine::Interactable* it = ctx.scene.registry.get<dangine::Interactable>(gate)) {
@@ -58,16 +58,16 @@ void refresh(GameContext& ctx, Entity gate) {
                                        kMonsters[static_cast<std::size_t>(g->monsters)], g->fresh ? ", new layout" : "")
                          : std::format("Enter {} (danger {})", g->title, kRoman[static_cast<std::size_t>(g->danger - 1)]);
     }
-    ctx.scene.registry.each<GateControl, dangine::Interactable>([&](Entity, GateControl& c, dangine::Interactable& it) {
+    ctx.scene.registry.each<GateControl, dangine::Interactable>([&](EntityId, GateControl& c, dangine::Interactable& it) {
         if (c.gate == gate) it.prompt = settingText(*g, c.setting) + " - change";
     });
-    ctx.scene.registry.each<GateLamp, dangine::ModelVisual>([&](Entity, GateLamp& l, dangine::ModelVisual& m) {
+    ctx.scene.registry.each<GateLamp, dangine::ModelVisual>([&](EntityId, GateLamp& l, dangine::ModelVisual& m) {
         if (l.gate == gate) m.tint = kDangerColour[static_cast<std::size_t>(g->danger - 1)];
     });
 }
 
-Entity spawnModel(GameContext& ctx, const char* model, const glm::vec3& at) {
-    const Entity e = ctx.scene.registry.create();
+EntityId spawnModel(GameContext& ctx, const char* model, const glm::vec3& at) {
+    const EntityId e = ctx.scene.registry.create();
     ctx.scene.registry.add<dangine::Name>(e, {model});
     ctx.scene.registry.add<dangine::Transform>(e, {at, 180.0f}); // front (+z) toward -z: out of a south wall
     ctx.scene.registry.add<dangine::ModelVisual>(e, {ctx.scene.assets.model(*ctx.scene.renderer, blockbenchModelPath(model))});
@@ -104,12 +104,12 @@ void spawnDungeonGate(GameContext& ctx, const std::string& level, float x, float
     g.rooms = gen.value("rooms", 8);
     g.count = pop.value("count", 6);
 
-    const Entity gate = spawnModel(ctx, "dungeon_gate", {x, 0.0f, wallZ});
+    const EntityId gate = spawnModel(ctx, "dungeon_gate", {x, 0.0f, wallZ});
     if (const dangine::ModelVisual* m = ctx.scene.registry.get<dangine::ModelVisual>(gate); m && m->model) addModelCollidersTo(ctx, gate, *m->model);
     ctx.scene.registry.add<DungeonGate>(gate, g);
     ctx.scene.registry.add<dangine::Interactable>(gate, {"", "gate_enter", 3.2f});
     for (float side : {-1.19f, 1.19f}) { // the sconces' flames
-        const Entity light = ctx.scene.registry.create();
+        const EntityId light = ctx.scene.registry.create();
         ctx.scene.registry.add<dangine::Transform>(light, {{x + side, 0.0f, wallZ - 0.69f}});
         ctx.scene.registry.add<dangine::LightSource>(light, {.color = {1.15f, 0.7f, 0.35f}, .radius = 5.0f, .height = 2.05f});
     }
@@ -120,17 +120,17 @@ void spawnDungeonGate(GameContext& ctx, const std::string& level, float x, float
     constexpr float kButtonX[] = {-4.5f, -1.5f, 1.5f, 4.5f};
     for (int i = 0; i < (g.generated ? 4 : 1); ++i) {
         const glm::vec3 at(px - kButtonX[i] / 16.0f, 20.0f / 16.0f, wallZ - 3.0f / 16.0f);
-        const Entity b = spawnModel(ctx, "gate_button", at);
+        const EntityId b = spawnModel(ctx, "gate_button", at);
         ctx.scene.registry.add<GateControl>(b, {gate, i, 0.0f, at});
         ctx.scene.registry.add<dangine::Interactable>(b, {"", "gate_set", 2.4f, 0.085f});
     }
-    const Entity lamp = spawnModel(ctx, "gate_lamp", {px, 33.0f / 16.0f, wallZ});
+    const EntityId lamp = spawnModel(ctx, "gate_lamp", {px, 33.0f / 16.0f, wallZ});
     ctx.scene.registry.add<GateLamp>(lamp, {gate});
     ctx.scene.world.spawns["gate_" + level] = {{x, 0.0f, wallZ - 3.0f}, 180.0f}; // facing the gate
     refresh(ctx, gate);
 }
 
-std::string useGate(GameContext& ctx, Entity focus) {
+std::string useGate(GameContext& ctx, EntityId focus) {
     if (GateControl* c = ctx.scene.registry.get<GateControl>(focus)) {
         DungeonGate* g = ctx.scene.registry.get<DungeonGate>(c->gate);
         if (!g) return "nothing happens";
@@ -155,7 +155,7 @@ std::string useGate(GameContext& ctx, Entity focus) {
 }
 
 void gateSystem(GameContext& ctx, float dt) {
-    ctx.scene.registry.each<GateControl, dangine::Transform>([&](Entity, GateControl& c, dangine::Transform& t) {
+    ctx.scene.registry.each<GateControl, dangine::Transform>([&](EntityId, GateControl& c, dangine::Transform& t) {
         if (c.pressed <= 0.0f) return;
         c.pressed = std::max(0.0f, c.pressed - dt);
         const float k = std::sin(c.pressed / kPressTime * 3.14159265f);

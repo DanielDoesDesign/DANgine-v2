@@ -7,17 +7,17 @@
 
 #include <format>
 
-using dangine::Entity;
+using dangine::EntityId;
 
 namespace {
 
 constexpr float kRepath = 0.5f; // seconds between path updates toward a moving target
 
-Entity pickTarget(GameContext& ctx, const std::string& what) {
+EntityId pickTarget(GameContext& ctx, const std::string& what) {
     const glm::vec3 me = ctx.scene.player->body().position;
-    Entity best = dangine::kNoEntity;
+    EntityId best = dangine::kNoEntity;
     float bestDist = 1e30f;
-    ctx.scene.registry.each<Brain, dangine::Transform>([&](Entity e, Brain&, dangine::Transform& t) {
+    ctx.scene.registry.each<Brain, dangine::Transform>([&](EntityId e, Brain&, dangine::Transform& t) {
         const dangine::Name* n = ctx.scene.registry.get<dangine::Name>(e);
         const bool match = what == "nearest" || what == "all" || (what == "boss" && ctx.scene.registry.has<Boss>(e)) || (n && n->kind == what);
         const float d = dangine::flatDistance(me, t.position);

@@ -168,7 +168,7 @@ void Combat::init(Scene& scene) {
         spec.direction = normal;
         particles_.burst(spec, at + normal * 0.02f);
     });
-    lt::onCollected([this](Scene& s, Entity collector, const std::string& item, int count) {
+    lt::onCollected([this](Scene& s, EntityId collector, const std::string& item, int count) {
         if (collector != s.playerEntity) return;
         items_[item] += count;
         if (const Transform* t = s.registry.get<Transform>(collector)) particles_.burst("pickup", t->position + glm::vec3(0.0f, 0.3f, 0.0f));
@@ -178,7 +178,7 @@ void Combat::init(Scene& scene) {
     watch("sf_player_hp", [sc] { const cb::Health* h = sc->registry.get<cb::Health>(sc->playerEntity); return h ? h->value : -1.0; },
           "the player's health (-1: none yet)");
     watch("sf_targets", [this] {
-        return static_cast<double>(std::count_if(targets_.begin(), targets_.end(), [this](Entity e) { return scene_->registry.has<cb::Health>(e); }));
+        return static_cast<double>(std::count_if(targets_.begin(), targets_.end(), [this](EntityId e) { return scene_->registry.has<cb::Health>(e); }));
     }, "training targets alive (sf_target)");
     const auto targetHp = [this](std::size_t i) { // a destroyed (killed) target reads 0; never spawned, -1
         if (i >= targets_.size()) return -1.0;
@@ -197,7 +197,7 @@ void Combat::init(Scene& scene) {
                        float x = 0.0f, z = 0.0f, hp = 100.0f, team = kEnemyTeam;
                        if (a.size() < 3 || !number(a[1], x) || !number(a[2], z) || (a.size() > 3 && !number(a[3], hp)) || (a.size() > 4 && !number(a[4], team)))
                            return void(out += "usage: sf_target <x> <z> [health] [team] [loot]\n");
-                       const Entity e = spawnTarget(*sc, x, z, static_cast<int>(hp), static_cast<int>(team), a.size() > 5 ? a[5] : "basic_enemy");
+                       const EntityId e = spawnTarget(*sc, x, z, static_cast<int>(hp), static_cast<int>(team), a.size() > 5 ? a[5] : "basic_enemy");
                        out += std::format("entity {}\n", e);
                    });
     con.addCommand("sf_fire", "sf_fire [weapon] [x z]: fire a weapon (disc, grenade, bullet) from the player, towards (x, z) or along the view",
@@ -205,7 +205,7 @@ void Combat::init(Scene& scene) {
                        const std::string weapon = a.size() > 1 ? a[1] : weapon_;
                        glm::vec3 target(0.0f);
                        const bool aimed = a.size() > 3 && number(a[2], target.x) && number(a[3], target.z);
-                       const Entity e = fireFromPlayer(*sc, weapon, aimed ? &target : nullptr);
+                       const EntityId e = fireFromPlayer(*sc, weapon, aimed ? &target : nullptr);
                        out += e ? std::format("entity {}\n", e) : std::format("can't fire '{}' (cb_list)\n", weapon);
                    });
     con.addCommand("sf_weapon", "sf_weapon [name]: the weapon the left mouse button fires (disc, grenade, bullet)",
@@ -218,9 +218,9 @@ void Combat::init(Scene& scene) {
                    });
 }
 
-Entity Combat::spawnTarget(Scene& scene, float x, float z, int health, int team, const std::string& loot) {
+EntityId Combat::spawnTarget(Scene& scene, float x, float z, int health, int team, const std::string& loot) {
     Registry& reg = scene.registry;
-    const Entity e = reg.create();
+    const EntityId e = reg.create();
     const Transform* player = reg.get<Transform>(scene.playerEntity); // the floor at the player's level (not a roof above)
     const float y = player ? player->position.y : 0.0f;
     const glm::vec3 feet(x, groundBelow(scene, {x, y + 0.5f, z}), z);
@@ -243,7 +243,7 @@ Entity Combat::spawnTarget(Scene& scene, float x, float z, int health, int team,
     return e;
 }
 
-Entity Combat::fireFromPlayer(Scene& scene, const std::string& weapon, const glm::vec3* target) {
+EntityId Combat::fireFromPlayer(Scene& scene, const std::string& weapon, const glm::vec3* target) {
     const Transform* t = scene.registry.get<Transform>(scene.playerEntity);
     if (!t || !cb::findProjectile(weapon)) return kNoEntity;
     glm::vec3 dir;
@@ -264,7 +264,7 @@ Entity Combat::fireFromPlayer(Scene& scene, const std::string& weapon, const glm
 
 void Combat::update(Scene& scene, float dt, const glm::vec3* aim) {
     Registry& reg = scene.registry;
-    const Entity player = scene.playerEntity;
+    const EntityId player = scene.playerEntity;
     if (reg.has<Transform>(player) && !reg.has<cb::Health>(player)) { // a new player entity (a level load)
         targets_.clear(); // they went with the old level
         numbers_.clear();
@@ -288,11 +288,11 @@ void Combat::update(Scene& scene, float dt, const glm::vec3* aim) {
         auto it = colours_.find(what);
         return it == colours_.end() ? glm::vec3(1.0f) : it->second;
     };
-    std::vector<std::pair<Entity, glm::vec3>> dress; // added after the loops (a new store would move under them)
-    reg.each<cb::Projectile>([&](Entity e, cb::Projectile& p) {
+    std::vector<std::pair<EntityId, glm::vec3>> dress; // added after the loops (a new store would move under them)
+    reg.each<cb::Projectile>([&](EntityId e, cb::Projectile& p) {
         if (!reg.has<SpriteVisual>(e)) dress.emplace_back(e, colour(p.spec.name));
     });
-    reg.each<lt::Pickup>([&](Entity e, lt::Pickup& p) {
+    reg.each<lt::Pickup>([&](EntityId e, lt::Pickup& p) {
         if (!reg.has<SpriteVisual>(e)) dress.emplace_back(e, colour(p.item));
     });
     for (const auto& [e, rgb] : dress) {

@@ -20,7 +20,7 @@ using json = nlohmann::ordered_json;
 const char* edtool::targetName(unsigned target) {
     switch (target) {
     case Nothing: return "nothing";
-    case Entity: return "entity";
+    case EntityId: return "entity";
     case Block: return "block";
     case Tile: return "tile";
     case Ground: return "terrain";
@@ -44,7 +44,7 @@ const std::vector<EditorTool>& Editor::toolTable() {
                      .controls = "Left click: select\nLeft drag on a handle: move / rotate / scale\nT / Y / U: move / rotate / scale gizmo\n"
                                  "Hold Left Ctrl: the full gizmo (up / down arrow, pitch and roll rings)\n"
                                  "Arrows: nudge   R: rotate   Del: delete   Ctrl+D: duplicate",
-                     .acts = edtool::Entity | Block,
+                     .acts = edtool::EntityId | Block,
                      .options = [](Editor& ed) { ImGui::SliderFloat("Snap", &ed.snap_, 0.05f, 2.0f, "%.2f m"); }});
         t.push_back({.id = "place", .label = "Place prefab", .glyph = "+", .group = ToolGroup::Place,
                      .summary = "Drop the chosen prefab (monster, item, light...) on the floor",
@@ -149,7 +149,7 @@ const std::vector<EditorAction>& Editor::actionTable() {
         a.push_back({.id = "frame", .label = "Frame", .key = "F", .tip = "Centre the ortho views on it",
                      .run = [](Editor& ed) { ed.frameViews_ = true; }, .studioOnly = true});
         a.push_back({.id = "properties", .label = "Properties", .tip = "Its parameters, in the Properties panel",
-                     .selection = edtool::Entity, .run = [](Editor&) { ImGui::SetWindowFocus("Properties"); }, .studioOnly = true});
+                     .selection = edtool::EntityId, .run = [](Editor&) { ImGui::SetWindowFocus("Properties"); }, .studioOnly = true});
         for (EditorAction& x : a) { // the opt-in modules (edmod)
             const std::string_view id = x.id;
             if (id == "lift" || id == "drop" || id == "shape") x.module = edmod::Blocks;
@@ -173,7 +173,7 @@ unsigned Editor::levelKind() const {
 
 unsigned Editor::selectionKind() const {
     if (!const_cast<Editor*>(this)->item()) return edtool::Nothing;
-    return blockSel_ ? edtool::Block : edtool::Entity;
+    return blockSel_ ? edtool::Block : edtool::EntityId;
 }
 
 std::vector<int> Editor::visibleTools() const {
@@ -245,7 +245,7 @@ unsigned Editor::underCursor(std::string* label) const {
     if (const int e = pickEntity(o, d); e >= 0) {
         const json* j = const_cast<Editor*>(this)->entry(e);
         say(std::format("{} #{}", j ? j->value("type", "entity") : "entity", e));
-        return edtool::Entity;
+        return edtool::EntityId;
     }
     const std::optional<Hit> hit = castRay(o, d);
     if (const int b = pickBlock(o, d); b >= 0) {

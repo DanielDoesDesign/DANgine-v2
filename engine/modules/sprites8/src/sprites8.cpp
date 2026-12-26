@@ -36,7 +36,7 @@ Pick pickFrame(const Sheet& sheet, std::string_view action, float clock, float f
 
 void sprites8System(Scene& scene, float dt, float cameraYaw) {
     Registry& reg = scene.registry;
-    reg.each<Sprite8>([&](Entity e, Sprite8& s) {
+    reg.each<Sprite8>([&](EntityId e, Sprite8& s) {
         if (!s.sheet) return;
         if (s.playing != s.action) s.playing = s.action, s.clock = 0.0f;
         else s.clock += dt;
@@ -71,7 +71,7 @@ void registerSprites8(Scene& scene) {
     watch("sp8_finished", [player] { const Sprite8* s = player(); return s && s->finished ? 1.0 : 0.0; },
           "1 when the player's one-shot sprite action (death) is on its last frame");
     const auto target = [sc](const Console::Args& a, std::size_t at) -> Sprite8* {
-        const Entity e = a.size() > at ? static_cast<Entity>(std::stoul(a[at])) : sc->playerEntity;
+        const EntityId e = a.size() > at ? static_cast<EntityId>(std::stoul(a[at])) : sc->playerEntity;
         return sc->registry.get<Sprite8>(e);
     };
     console().addCommand("sp8_action", "sp8_action <name> [entity]: play a sprite action (idle, walk, run, death) on the player or an entity",

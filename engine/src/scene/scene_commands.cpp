@@ -47,18 +47,18 @@ glm::vec3 inFront(const Scene& scene, float distance) {
     return at;
 }
 
-Entity nearestRig(Scene& scene) {
+EntityId nearestRig(Scene& scene) {
     const glm::vec3 at = scene.player->body().position;
-    Entity best = kNoEntity;
+    EntityId best = kNoEntity;
     float bestD = 1e30f;
-    scene.registry.each<RigVisual, Transform>([&](Entity e, RigVisual&, Transform& t) {
+    scene.registry.each<RigVisual, Transform>([&](EntityId e, RigVisual&, Transform& t) {
         const float d = glm::length(t.position - at);
         if (d < bestD) bestD = d, best = e;
     });
     return best;
 }
 
-std::string clipList(const Scene& scene, Entity e) {
+std::string clipList(const Scene& scene, EntityId e) {
     std::string out;
     for (const Clip& clip : scene.registry.get<RigVisual>(e)->rig->rig.clips.clips) out += " " + clip.name;
     return out;
@@ -91,7 +91,7 @@ void levelCommands(Scene& scene) {
                      }
                      if (!s->player) return;
                      const glm::vec3 at = inFront(*s, a.size() > 2 ? std::stof(a[2]) : 2.0f);
-                     const Entity e = s->prefabs.create(a[1], at);
+                     const EntityId e = s->prefabs.create(a[1], at);
                      if (e == kNoEntity) {
                          out += "unknown prefab; try:";
                          for (auto n : s->prefabs.list()) out += std::format(" {}", n);
@@ -200,7 +200,7 @@ void viewCommands(Scene& scene) {
                  });
     c.addCommand("flash", "flash [entity|player] [seconds=0.15]: draw an entity's sprite white for a while (the hit flash)",
                  [s](const Console::Args& a, std::string& out) {
-                     const Entity e = (a.size() < 2 || a[1] == "player") ? s->playerEntity : static_cast<Entity>(std::stoul(a[1]));
+                     const EntityId e = (a.size() < 2 || a[1] == "player") ? s->playerEntity : static_cast<EntityId>(std::stoul(a[1]));
                      if (!s->registry.has<Transform>(e)) {
                          out += "no such entity\n";
                          return;
@@ -233,7 +233,7 @@ void rigCommands(Scene& scene) {
                      }
                      const glm::vec3 at = inFront(*s, 3.0f);
                      const float yaw = glm::degrees(s->player->camera().yaw) + 180.0f; // facing the player
-                     const Entity e = s->registry.create();
+                     const EntityId e = s->registry.create();
                      s->registry.add<Name>(e, {"rig"});
                      s->registry.add<Transform>(e, {at, yaw});
                      if (!setRig(*s, e, a[1])) {
@@ -247,7 +247,7 @@ void rigCommands(Scene& scene) {
                  });
     c.addCommand("rig_play", "rig_play <clip> [once|loop|hold] [speed]: play a clip on the nearest rig ('stop' stops it)",
                  [s](const Console::Args& a, std::string& out) {
-                     const Entity e = s->player ? nearestRig(*s) : kNoEntity;
+                     const EntityId e = s->player ? nearestRig(*s) : kNoEntity;
                      if (e == kNoEntity) {
                          out += "no rig in the level\n";
                          return;

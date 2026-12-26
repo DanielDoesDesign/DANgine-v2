@@ -83,7 +83,7 @@ TEST_CASE("conversation: runner speaks, offers choices, applies effects and ends
     REQUIRE_MESSAGE(dangine::parseConversations(book, "hermit", kSample, error), error);
     GameContext ctx;
     ctx.scene.conversations = &book;
-    const dangine::Entity hermit = ctx.scene.registry.create();
+    const dangine::EntityId hermit = ctx.scene.registry.create();
     ctx.scene.registry.add<dangine::Npc>(hermit, {"hermit", "Tobin"});
 
     CHECK_FALSE(dangine::startConversation(ctx.scene, hermit, "hermit/missing"));
@@ -139,7 +139,7 @@ TEST_CASE("conversation: talking to an NPC runs its quest step") {
     ]})", error));
     GameContext ctx;
     ctx.scene.conversations = &book;
-    const dangine::Entity elder = ctx.scene.registry.create();
+    const dangine::EntityId elder = ctx.scene.registry.create();
     ctx.scene.registry.add<dangine::Npc>(elder, {"elder", "Maren"});
 
     CHECK(dangine::talkTo(ctx.scene, quests, elder) == "offered crypt");
@@ -161,7 +161,7 @@ TEST_CASE("conversation: talking to an NPC runs its quest step") {
 
     SUBCASE("an NPC without a talk file says its quest lines, else its idle line") {
         quests.idle.push_back("hermit|Leave me.");
-        const dangine::Entity hermit = ctx.scene.registry.create();
+        const dangine::EntityId hermit = ctx.scene.registry.create();
         ctx.scene.registry.add<dangine::Npc>(hermit, {"hermit", "Tobin"});
         CHECK(dangine::talkTo(ctx.scene, quests, hermit) == "idle");
         CHECK(dangine::conversationActive(ctx.scene));

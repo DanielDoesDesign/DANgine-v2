@@ -44,16 +44,16 @@ struct SayOptions {
 };
 
 // Starts `entity` saying `lines` (replacing, or queued after, what it is saying). Empty lines are skipped.
-void say(Scene& scene, Entity entity, const std::vector<std::string>& lines, const SayOptions& options = {});
+void say(Scene& scene, EntityId entity, const std::vector<std::string>& lines, const SayOptions& options = {});
 // One line, held `seconds` once typed (0: from its length).
-void sayLine(Scene& scene, Entity entity, const std::string& text, float seconds = 0.0f);
+void sayLine(Scene& scene, EntityId entity, const std::string& text, float seconds = 0.0f);
 // True while `entity` has a line on show or queued.
-bool isSpeaking(const Scene& scene, Entity entity);
+bool isSpeaking(const Scene& scene, EntityId entity);
 // Ends whatever `entity` is saying (the bubble disappears).
-void stopSpeaking(Scene& scene, Entity entity);
+void stopSpeaking(Scene& scene, EntityId entity);
 // The player's "next" (E, click): finishes typing the current line, or moves on to the next line
 // (ending the speech after the last). False if `entity` is not speaking.
-bool advanceSpeech(Scene& scene, Entity entity);
+bool advanceSpeech(Scene& scene, EntityId entity);
 // Seconds a finished line stays up before auto-advancing, from its length.
 float speechHoldSeconds(const std::string& line);
 
@@ -66,7 +66,7 @@ int drawDialogue(Scene& scene, Renderer& renderer, const Camera& camera);
 
 // The entity a console argument names: "player", an entity number, or the nearest entity whose
 // dangine::Npc id or prefab kind matches. kNoEntity if none.
-Entity findSpeaker(Scene& scene, const std::string& who);
+EntityId findSpeaker(Scene& scene, const std::string& who);
 // Console: `speak <who> [text]` (no text: stop) and `speak_next [who]` (like E on a speaker).
 void addDialogueCommands(Scene& scene);
 

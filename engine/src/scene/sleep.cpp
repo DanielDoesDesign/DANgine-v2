@@ -7,13 +7,13 @@ namespace dangine {
 
 
 namespace {
-bool isSleeper(const Scene& scene, Entity e) {
+bool isSleeper(const Scene& scene, EntityId e) {
     const auto& reg = scene.registry;
     return reg.has<Body>(e) || reg.has<Animator>(e) || (scene.sleepRules.sleeper && scene.sleepRules.sleeper(reg, e));
 }
 
 // Chasing or attacking the player, or just hurt (the game's rule): it stays awake whatever the distance.
-bool fighting(const Scene& scene, Entity e) {
+bool fighting(const Scene& scene, EntityId e) {
     return scene.sleepRules.fighting && scene.sleepRules.fighting(scene.registry, e);
 }
 } // namespace
@@ -29,7 +29,7 @@ void sleepSystem(Scene& scene, float wakeRadius, float margin, int wakeHops) {
     auto& reg = scene.registry;
     const Transform* pt = reg.get<Transform>(scene.playerEntity);
     const glm::vec3 player = pt ? pt->position : glm::vec3(0.0f);
-    const auto areaOf = [&](Entity e) { // -1: none, or not in this graph
+    const auto areaOf = [&](EntityId e) { // -1: none, or not in this graph
         const InArea* in = reg.get<InArea>(e);
         return in && in->area < static_cast<int>(scene.world.areas.areas.size()) ? in->area : -1;
     };
@@ -41,7 +41,7 @@ void sleepSystem(Scene& scene, float wakeRadius, float margin, int wakeHops) {
         if (h < 0 || h > wakeHops) h = wakeHops;
     };
     if (playerArea >= 0) {
-        for (Entity e : reg.entities()) {
+        for (EntityId e : reg.entities()) {
             const int a = areaOf(e);
             if (a < 0 || e == scene.playerEntity || !isSleeper(scene, e) || !fighting(scene, e)) continue;
             nearer(a);
@@ -52,8 +52,8 @@ void sleepSystem(Scene& scene, float wakeRadius, float margin, int wakeHops) {
             }
         }
     }
-    const std::vector<Entity> entities = reg.entities(); // a copy: tags are added and removed below
-    for (Entity e : entities) {
+    const std::vector<EntityId> entities = reg.entities(); // a copy: tags are added and removed below
+    for (EntityId e : entities) {
         if (!isSleeper(scene, e)) continue;
         const bool asleep = reg.has<Asleep>(e);
         if (reg.has<EdgeHold>(e)) {
@@ -75,7 +75,7 @@ void sleepSystem(Scene& scene, float wakeRadius, float margin, int wakeHops) {
 
 SleepCounts sleepCounts(const Scene& scene) {
     SleepCounts c;
-    for (Entity e : scene.registry.entities()) {
+    for (EntityId e : scene.registry.entities()) {
         if (!isSleeper(scene, e)) continue;
         (scene.registry.has<Asleep>(e) ? c.asleep : c.awake) += 1;
     }

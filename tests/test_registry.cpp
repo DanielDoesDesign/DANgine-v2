@@ -4,7 +4,7 @@
 
 #include <string>
 
-using dangine::Entity;
+using dangine::EntityId;
 using dangine::Registry;
 
 namespace {
@@ -15,7 +15,7 @@ struct Name { std::string value; };
 
 TEST_CASE("registry: add, get, has, remove") {
     Registry r;
-    const Entity a = r.create(), b = r.create();
+    const EntityId a = r.create(), b = r.create();
     CHECK(a != b);
     r.add<Position>(a, {1, 2});
     r.add<Name>(a, {"a"});
@@ -32,13 +32,13 @@ TEST_CASE("registry: add, get, has, remove") {
 
 TEST_CASE("registry: each visits only entities with every listed component") {
     Registry r;
-    const Entity moving = r.create(), still = r.create(), ghost = r.create();
+    const EntityId moving = r.create(), still = r.create(), ghost = r.create();
     r.add<Position>(moving, {0, 0});
     r.add<Velocity>(moving, {1, 2});
     r.add<Position>(still, {5, 5});
     r.add<Velocity>(ghost, {9, 9});
     int visited = 0;
-    r.each<Position, Velocity>([&](Entity e, Position& p, Velocity& v) {
+    r.each<Position, Velocity>([&](EntityId e, Position& p, Velocity& v) {
         CHECK(e == moving);
         p.x += v.dx;
         p.y += v.dy;
@@ -47,19 +47,19 @@ TEST_CASE("registry: each visits only entities with every listed component") {
     CHECK(visited == 1);
     CHECK(r.get<Position>(moving)->y == 2);
     int positions = 0;
-    r.each<Position>([&](Entity, Position&) { ++positions; });
+    r.each<Position>([&](EntityId, Position&) { ++positions; });
     CHECK(positions == 2);
 }
 
 TEST_CASE("registry: destroying during each is deferred and complete") {
     Registry r;
     for (int i = 0; i < 5; ++i) {
-        const Entity e = r.create();
+        const EntityId e = r.create();
         r.add<Position>(e, {static_cast<float>(i), 0});
         r.add<Name>(e, {"n"});
     }
     int seen = 0;
-    r.each<Position>([&](Entity e, Position& p) {
+    r.each<Position>([&](EntityId e, Position& p) {
         ++seen;
         if (static_cast<int>(p.x) % 2 == 0) r.destroy(e);
     });

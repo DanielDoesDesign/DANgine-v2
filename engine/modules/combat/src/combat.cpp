@@ -69,7 +69,7 @@ void registerCombat(Scene& scene) {
                    [sc](const Console::Args& a, std::string& out) {
                        glm::vec3 at, dir;
                        if (a.size() < 8 || !vec3At(a, 2, at) || !vec3At(a, 5, dir)) return void(out += "usage: cb_fire <projectile> x y z dx dy dz\n");
-                       const Entity e = fire(*sc, a[1], at, dir);
+                       const EntityId e = fire(*sc, a[1], at, dir);
                        out += e ? std::format("entity {}\n", e) : std::format("no projectile '{}' (cb_list)\n", a[1]);
                    });
     con.addCommand("cb_drop", "cb_drop <projectile> x y z: put a defined projectile at a point, at rest (a grenade to wait out its fuse)",
@@ -94,7 +94,7 @@ void registerCombat(Scene& scene) {
                        if (a.size() < 3 || !number(a[2], damage) || (a.size() > 4 && !number(a[4], team)))
                            return void(out += "usage: cb_hit <entity|player> <damage> [type] [team]\n");
                        float id = 0.0f;
-                       const Entity target = a[1] == "player" ? sc->playerEntity : number(a[1], id) ? static_cast<Entity>(id) : kNoEntity;
+                       const EntityId target = a[1] == "player" ? sc->playerEntity : number(a[1], id) ? static_cast<EntityId>(id) : kNoEntity;
                        const Hit h = applyHit(*sc, {.target = target, .sourceTeam = static_cast<int>(team), .damage = damage,
                                                     .type = a.size() > 3 ? a[3] : "command"});
                        out += std::format("{}: dealt {}, health {}{}\n", hitResultName(h.result), h.dealt, h.healthAfter, h.killed ? " (killed)" : "");

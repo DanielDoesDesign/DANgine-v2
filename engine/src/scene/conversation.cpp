@@ -68,35 +68,35 @@ std::string checkEffect(const std::string& effect) {
     return "unknown effect '" + verb + "' (" + known + ")";
 }
 
-Entity findActive(const Scene& scene) {
-    for (Entity e : scene.registry.entities()) {
+EntityId findActive(const Scene& scene) {
+    for (EntityId e : scene.registry.entities()) {
         if (scene.registry.has<Conversation>(e)) return e;
     }
     return kNoEntity;
 }
 
-Conversation* active(Scene& scene, Entity* self = nullptr) {
-    const Entity e = findActive(scene);
+Conversation* active(Scene& scene, EntityId* self = nullptr) {
+    const EntityId e = findActive(scene);
     if (self) *self = e;
     return e ? scene.registry.get<Conversation>(e) : nullptr;
 }
 
 // Who `speaker` names: self, the player, an NPC by id, else the first entity of that kind.
-Entity resolveSpeaker(Scene& scene, Entity self, const std::string& speaker) {
+EntityId resolveSpeaker(Scene& scene, EntityId self, const std::string& speaker) {
     if (speaker.empty() || speaker == "self") return self;
     if (speaker == "player") return scene.playerEntity;
-    Entity found = kNoEntity;
-    scene.registry.each<Npc>([&](Entity e, Npc& n) {
+    EntityId found = kNoEntity;
+    scene.registry.each<Npc>([&](EntityId e, Npc& n) {
         if (!found && n.id == speaker) found = e;
     });
     if (found) return found;
-    scene.registry.each<Name>([&](Entity e, Name& n) {
+    scene.registry.each<Name>([&](EntityId e, Name& n) {
         if (!found && n.kind == speaker) found = e;
     });
     return found;
 }
 
-std::string displayName(const Scene& scene, Entity e, const std::string& speaker) {
+std::string displayName(const Scene& scene, EntityId e, const std::string& speaker) {
     if (e == scene.playerEntity && e) return "You";
     if (const Npc* n = scene.registry.get<Npc>(e)) return n->name;
     return speaker.empty() || speaker == "self" ? "" : speaker;
@@ -147,7 +147,7 @@ void holdQuestion(Scene& scene, const Conversation& c) {
 
 // --- running
 
-void applyEffect(Scene& scene, Entity self, Conversation& c, const std::string& effect) {
+void applyEffect(Scene& scene, EntityId self, Conversation& c, const std::string& effect) {
     const std::vector<std::string> w = words(effect);
     if (w.empty()) return;
     const std::string& verb = w[0];
@@ -174,7 +174,7 @@ void applyEffect(Scene& scene, Entity self, Conversation& c, const std::string& 
 }
 
 // Enters node `i` (or the first after it whose conditions hold). False when that runs off the end.
-bool enterNode(Scene& scene, Entity self, Conversation& c, int i) {
+bool enterNode(Scene& scene, EntityId self, Conversation& c, int i) {
     const int n = static_cast<int>(c.def.nodes.size());
     while (i >= 0 && i < n && !conditionsMet(c.def.nodes[static_cast<std::size_t>(i)].conditions, scene.flags, c.local)) ++i;
     if (i < 0 || i >= n) return false;
@@ -191,14 +191,14 @@ bool enterNode(Scene& scene, Entity self, Conversation& c, int i) {
 }
 
 // Goes to `target` ("end", "" = the node after `from`, or a node id). False when the conversation ends.
-bool goTo(Scene& scene, Entity self, Conversation& c, const std::string& target, int from) {
+bool goTo(Scene& scene, EntityId self, Conversation& c, const std::string& target, int from) {
     if (target == "end") return false;
     const int i = target.empty() ? from + 1 : c.def.find(target);
     return enterNode(scene, self, c, i);
 }
 
 // Runs until something must be waited for. False when the conversation is over.
-bool step(Scene& scene, Entity self, Conversation& c) {
+bool step(Scene& scene, EntityId self, Conversation& c) {
     for (int guard = 0; guard < 256; ++guard) { // a goto loop without lines must not hang the game
         if (c.speaking) {
             if (stillSpeaking(scene, c)) return true;
@@ -229,13 +229,13 @@ bool step(Scene& scene, Entity self, Conversation& c) {
     return false;
 }
 
-void finish(Scene& scene, Entity self) {
+void finish(Scene& scene, EntityId self) {
     if (Conversation* c = scene.registry.get<Conversation>(self)) silence(scene, *c);
     scene.registry.remove<Conversation>(self);
 }
 
 // Starts `def` on `self`; the quest outcome is copied out before a conversation that ends at once is gone.
-bool begin(Scene& scene, Entity self, ConversationDef def, const QuestBook* quests, float leash, std::string* questResult) {
+bool begin(Scene& scene, EntityId self, ConversationDef def, const QuestBook* quests, float leash, std::string* questResult) {
     if (!self || !scene.registry.alive(self)) {
         log::warn("conversation {}: no speaker entity", def.id);
         return false;
@@ -372,7 +372,7 @@ bool conditionsMet(const std::vector<std::string>& conditions, const std::set<st
     return true;
 }
 
-bool startConversation(Scene& scene, Entity self, const std::string& id) {
+bool startConversation(Scene& scene, EntityId self, const std::string& id) {
     const ConversationDef* def = scene.conversations ? scene.conversations->find(id) : nullptr;
     if (!def) {
         log::warn("conversation {}: unknown", id);
@@ -381,21 +381,21 @@ bool startConversation(Scene& scene, Entity self, const std::string& id) {
     return begin(scene, self, *def, nullptr, 0.0f, nullptr);
 }
 
-bool startConversation(Scene& scene, Entity self, ConversationDef def) {
+bool startConversation(Scene& scene, EntityId self, ConversationDef def) {
     return begin(scene, self, std::move(def), nullptr, 0.0f, nullptr);
 }
 
 bool conversationActive(const Scene& scene) { return scene.registry.count<Conversation>() > 0; }
 
 void endConversation(Scene& scene) {
-    std::vector<Entity> talking;
-    for (Entity e : scene.registry.entities()) {
+    std::vector<EntityId> talking;
+    for (EntityId e : scene.registry.entities()) {
         if (scene.registry.has<Conversation>(e)) talking.push_back(e);
     }
-    for (Entity e : talking) finish(scene, e);
+    for (EntityId e : talking) finish(scene, e);
 }
 
-std::string talkConversation(Scene& scene, Entity npc, const QuestBook& book) {
+std::string talkConversation(Scene& scene, EntityId npc, const QuestBook& book) {
     const Npc* n = scene.registry.get<Npc>(npc);
     const std::string id = n ? n->id : "";
     ConversationDef def;
@@ -420,7 +420,7 @@ std::string talkConversation(Scene& scene, Entity npc, const QuestBook& book) {
 }
 
 bool pickChoice(Scene& scene, int index) {
-    Entity self = kNoEntity;
+    EntityId self = kNoEntity;
     Conversation* c = active(scene, &self);
     if (!c || index < 0 || index >= static_cast<int>(c->choices.size())) return false;
     const ConvoNode& node = c->def.nodes[static_cast<std::size_t>(c->node)];
@@ -454,13 +454,13 @@ std::string conversationUse(Scene& scene) {
 }
 
 int conversationChoices(const Scene& scene) {
-    const Entity e = findActive(scene);
+    const EntityId e = findActive(scene);
     const Conversation* c = e ? scene.registry.get<Conversation>(e) : nullptr;
     return c ? static_cast<int>(c->choices.size()) : 0;
 }
 
 void conversationSystem(Scene& scene, float dt) {
-    Entity self = kNoEntity;
+    EntityId self = kNoEntity;
     Conversation* c = active(scene, &self);
     if (!c) return;
     c->wait -= dt;
@@ -475,7 +475,7 @@ void conversationSystem(Scene& scene, float dt) {
 }
 
 void drawConversation(const Scene& scene, Renderer& r) {
-    const Entity self = findActive(scene);
+    const EntityId self = findActive(scene);
     const Conversation* c = self ? scene.registry.get<Conversation>(self) : nullptr;
     if (!c || c->choices.empty()) return;
     const ConvoNode& node = c->def.nodes[static_cast<std::size_t>(c->node)];
@@ -502,7 +502,7 @@ void drawConversation(const Scene& scene, Renderer& r) {
 void registerConversationCommands(Scene& scene) {
     Scene* g = &scene;
     watch("sb_convo_node", [g] {
-        const Entity e = findActive(*g);
+        const EntityId e = findActive(*g);
         const Conversation* c = e ? g->registry.get<Conversation>(e) : nullptr;
         return c ? static_cast<double>(c->node) : -1.0;
     }, "conversation: node being spoken (-1 none)");
@@ -523,7 +523,7 @@ void registerConversationCommands(Scene& scene) {
             if (verb == "start" && a.size() > 2) {
                 const std::string& id = a[2];
                 const std::string who = a.size() > 3 ? a[3] : id.substr(0, id.find('/'));
-                Entity self = resolveSpeaker(*g, kNoEntity, who);
+                EntityId self = resolveSpeaker(*g, kNoEntity, who);
                 if (!self) self = g->playerEntity;
                 out += startConversation(*g, self, id) ? "started\n" : "unknown conversation (convo list)\n";
                 return;
@@ -541,7 +541,7 @@ void registerConversationCommands(Scene& scene) {
                 out += "ended\n";
                 return;
             }
-            const Entity e = findActive(*g);
+            const EntityId e = findActive(*g);
             const Conversation* c = e ? g->registry.get<Conversation>(e) : nullptr;
             if (!c) {
                 out += "no conversation\n";

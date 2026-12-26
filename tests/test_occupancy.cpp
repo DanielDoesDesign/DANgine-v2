@@ -21,7 +21,7 @@ TEST_CASE("occupancy grid: cells cover the bounds, register and unregister") {
     CHECK(g.centre({1, 2}).x == doctest::Approx(0.75f));
     CHECK(g.centre({1, 2}).z == doctest::Approx(1.25f));
 
-    const Entity a = 1, b = 2;
+    const EntityId a = 1, b = 2;
     CHECK(g.claim({3, 3}, a));
     CHECK(g.occupant({3, 3}) == a);
     CHECK(g.count() == 1);
@@ -137,8 +137,8 @@ struct Mobs {
     Mobs() {
         occ.reset({0.0f, 0.0f}, {4.0f, 4.0f}); // 8 x 8 cells
     }
-    Entity add(glm::vec3 at, glm::vec3 velocity) {
-        const Entity e = scene.registry.create();
+    EntityId add(glm::vec3 at, glm::vec3 velocity) {
+        const EntityId e = scene.registry.create();
         scene.registry.add<Transform>(e, {.position = at});
         scene.registry.add<ProbedBody>(e, {.velocity = velocity});
         scene.registry.add<Occupant>(e);
@@ -148,7 +148,7 @@ struct Mobs {
     bool consistent() {
         std::set<std::pair<int, int>> seen;
         bool ok = true;
-        scene.registry.each<Occupant, Transform>([&](Entity e, Occupant& o, Transform& t) {
+        scene.registry.each<Occupant, Transform>([&](EntityId e, Occupant& o, Transform& t) {
             if (!o.placed) return;
             ok = ok && occ.grid.occupant(o.cell) == e && occ.grid.cellAt(t.position) == o.cell;
             ok = ok && seen.insert({o.cell.x, o.cell.y}).second;
@@ -161,8 +161,8 @@ struct Mobs {
 TEST_CASE("occupancy system: two entities never share a cell") {
     Mobs m;
     // Two spawned on the same spot: the second takes the nearest free cell.
-    const Entity a = m.add({1.1f, 0.0f, 1.1f}, {0, 0, 0});
-    const Entity b = m.add({1.1f, 0.0f, 1.1f}, {0, 0, 0});
+    const EntityId a = m.add({1.1f, 0.0f, 1.1f}, {0, 0, 0});
+    const EntityId b = m.add({1.1f, 0.0f, 1.1f}, {0, 0, 0});
     probedBodySystem(m.scene, m.occ, 1.0f / 60.0f);
     CHECK(m.occ.grid.count() == 2);
     CHECK(m.scene.registry.get<Occupant>(a)->cell == glm::ivec2(2, 2));
@@ -171,8 +171,8 @@ TEST_CASE("occupancy system: two entities never share a cell") {
 
     // c walks east into a's cell: stopped at the edge of its own, every tick consistent.
     Mobs w;
-    const Entity holder = w.add({1.25f, 0.0f, 1.25f}, {0, 0, 0});    // cell (2, 2)
-    const Entity walker = w.add({0.75f, 0.0f, 1.25f}, {2.0f, 0, 0}); // cell (1, 2), heading east
+    const EntityId holder = w.add({1.25f, 0.0f, 1.25f}, {0, 0, 0});    // cell (2, 2)
+    const EntityId walker = w.add({0.75f, 0.0f, 1.25f}, {2.0f, 0, 0}); // cell (1, 2), heading east
     for (int i = 0; i < 60; ++i) {
         probedBodySystem(w.scene, w.occ, 1.0f / 60.0f);
         REQUIRE(w.consistent());
@@ -195,7 +195,7 @@ TEST_CASE("occupancy system: two entities never share a cell") {
     CHECK(crowd.occ.unplaced == 0);
 
     // A destroyed occupant's cell is swept free on the next tick.
-    const Entity gone = crowd.scene.registry.entities().front();
+    const EntityId gone = crowd.scene.registry.entities().front();
     crowd.scene.registry.destroy(gone);
     probedBodySystem(crowd.scene, crowd.occ, 1.0f / 60.0f);
     CHECK(crowd.occ.grid.count() == 39);
@@ -204,7 +204,7 @@ TEST_CASE("occupancy system: two entities never share a cell") {
 
 TEST_CASE("occupancy system: asleep bodies hold still; placeOccupant and releaseOccupant") {
     Mobs m;
-    const Entity e = m.add({1.0f, 0.0f, 1.0f}, {1.0f, 0.0f, 0.0f});
+    const EntityId e = m.add({1.0f, 0.0f, 1.0f}, {1.0f, 0.0f, 0.0f});
     m.scene.registry.add<Asleep>(e);
     probedBodySystem(m.scene, m.occ, 1.0f / 60.0f);
     CHECK(m.occ.stepped == 0);
@@ -214,7 +214,7 @@ TEST_CASE("occupancy system: asleep bodies hold still; placeOccupant and release
     CHECK(m.occ.stepped == 1);
     CHECK(m.scene.registry.get<Transform>(e)->position.x > 1.0f);
 
-    const Entity f = m.scene.registry.create();
+    const EntityId f = m.scene.registry.create();
     m.scene.registry.add<Transform>(f, {.position = m.scene.registry.get<Transform>(e)->position});
     REQUIRE(placeOccupant(m.scene, m.occ, f)); // e's cell is taken: moved to the nearest free one
     CHECK(m.scene.registry.get<Occupant>(f)->cell != m.scene.registry.get<Occupant>(e)->cell);
@@ -226,18 +226,18 @@ TEST_CASE("occupancy system: asleep bodies hold still; placeOccupant and release
 
 TEST_CASE("sleep opt-out: StayAwake keeps a far entity awake; a level with sleep off keeps all awake") {
     Scene scene;
-    const Entity player = scene.registry.create();
+    const EntityId player = scene.registry.create();
     scene.registry.add<Transform>(player, {.position = {0.0f, 0.0f, 0.0f}});
     scene.playerEntity = player;
-    scene.sleepRules.sleeper = [](const Registry& reg, Entity e) { return reg.has<ProbedBody>(e); };
+    scene.sleepRules.sleeper = [](const Registry& reg, EntityId e) { return reg.has<ProbedBody>(e); };
     const auto far = [&](bool stayAwake) {
-        const Entity e = scene.registry.create();
+        const EntityId e = scene.registry.create();
         scene.registry.add<Transform>(e, {.position = {100.0f, 0.0f, 0.0f}});
         scene.registry.add<ProbedBody>(e);
         if (stayAwake) scene.registry.add<StayAwake>(e);
         return e;
     };
-    const Entity sleeper = far(false), keeper = far(true);
+    const EntityId sleeper = far(false), keeper = far(true);
     sleepSystem(scene, 20.0f, 8.0f);
     CHECK(scene.registry.has<Asleep>(sleeper));
     CHECK_FALSE(scene.registry.has<Asleep>(keeper));

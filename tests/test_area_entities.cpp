@@ -42,8 +42,8 @@ struct World {
         ctx.scene.playerEntity = ctx.scene.registry.create();
         ctx.scene.registry.add<dangine::Transform>(ctx.scene.playerEntity, {.position = tile(2, 2)});
     }
-    dangine::Entity slime(glm::vec3 at) {
-        const dangine::Entity e = ctx.scene.registry.create();
+    dangine::EntityId slime(glm::vec3 at) {
+        const dangine::EntityId e = ctx.scene.registry.create();
         ctx.scene.registry.add<dangine::Transform>(e, {.position = at});
         ctx.scene.registry.add<Brain>(e);
         return e;
@@ -53,7 +53,7 @@ struct World {
         dangine::areaTrackSystem(ctx.scene);
         dangine::sleepSystem(ctx.scene, 60.0f, 8.0f, wakeHops);
     }
-    bool asleep(dangine::Entity e) const { return ctx.scene.registry.has<dangine::Asleep>(e); }
+    bool asleep(dangine::EntityId e) const { return ctx.scene.registry.has<dangine::Asleep>(e); }
 };
 
 } // namespace
@@ -75,7 +75,7 @@ TEST_CASE("area entities: portal hops count doorways, and a closed-off area is u
 
 TEST_CASE("area entities: InArea follows entities that move; nothing is tracked without areas") {
     World w;
-    const dangine::Entity s = w.slime(tile(6, 1));
+    const dangine::EntityId s = w.slime(tile(6, 1));
     dangine::areaTrackSystem(w.ctx.scene);
     REQUIRE(w.ctx.scene.registry.has<dangine::InArea>(s));
     CHECK(w.ctx.scene.registry.get<dangine::InArea>(s)->area == w.middle);
@@ -90,7 +90,7 @@ TEST_CASE("area entities: InArea follows entities that move; nothing is tracked 
     CHECK(w.ctx.scene.registry.get<dangine::InArea>(s)->area == -1);
 
     GameContext outdoors;
-    const dangine::Entity e = outdoors.scene.registry.create();
+    const dangine::EntityId e = outdoors.scene.registry.create();
     outdoors.scene.registry.add<dangine::Transform>(e);
     dangine::areaTrackSystem(outdoors.scene);
     CHECK_FALSE(outdoors.scene.registry.has<dangine::InArea>(e));
@@ -116,9 +116,9 @@ TEST_CASE("sleep: the rule by distance and portal hops") {
 
 TEST_CASE("sleep: in dungeons, sleepers sleep by portal hops from the player's area") {
     World w;
-    const dangine::Entity near = w.slime(tile(6, 2));  // 1 hop
-    const dangine::Entity far = w.slime(tile(10, 2));  // 2 hops, but well inside the radius
-    const dangine::Entity shut = w.slime(tile(1, 5));  // unreachable
+    const dangine::EntityId near = w.slime(tile(6, 2));  // 1 hop
+    const dangine::EntityId far = w.slime(tile(10, 2));  // 2 hops, but well inside the radius
+    const dangine::EntityId shut = w.slime(tile(1, 5));  // unreachable
     w.update(0);
     CHECK_FALSE(w.asleep(near)); // 1 hop: within wakeHops + 1, so it keeps its (awake) state
     CHECK(w.asleep(far));
@@ -143,8 +143,8 @@ TEST_CASE("sleep: in dungeons, sleepers sleep by portal hops from the player's a
 
 TEST_CASE("sleep: a chase across a portal finds the next area awake") {
     World w;
-    const dangine::Entity chaser = w.slime(tile(6, 2));
-    const dangine::Entity pack = w.slime(tile(10, 2));
+    const dangine::EntityId chaser = w.slime(tile(6, 2));
+    const dangine::EntityId pack = w.slime(tile(10, 2));
     w.update(0);
     REQUIRE(w.asleep(pack));
     w.ctx.scene.registry.get<Brain>(chaser)->state = Brain::State::Chase;

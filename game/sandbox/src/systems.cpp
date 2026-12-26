@@ -17,7 +17,7 @@
 #include <cmath>
 #include <format>
 
-using dangine::Entity;
+using dangine::EntityId;
 
 namespace {
 constexpr float kHurtFlash = 0.25f;
@@ -61,11 +61,11 @@ void lightingSystem(GameContext& ctx) {
     ctx.scene.world.lighting.ambient = ctx.scene.world.map.ambient;
     ctx.scene.world.lighting.sunDirection = sunDirection;
     ctx.scene.world.lighting.sunColor = sunColor;
-    reg.each<dangine::LightSource, dangine::Transform>([&](Entity, dangine::LightSource& l, dangine::Transform& t) {
+    reg.each<dangine::LightSource, dangine::Transform>([&](EntityId, dangine::LightSource& l, dangine::Transform& t) {
         ctx.scene.world.lighting.lights.push_back({t.position + glm::vec3(0.0f, l.height, 0.0f), l.color, l.radius});
     });
     // Static sprites: one light sample each.
-    reg.each<dangine::SpriteVisual, dangine::Transform>([&](Entity e, dangine::SpriteVisual& s, dangine::Transform& t) {
+    reg.each<dangine::SpriteVisual, dangine::Transform>([&](EntityId e, dangine::SpriteVisual& s, dangine::Transform& t) {
         if (reg.has<dangine::Body>(e)) return;
         const glm::vec3 light = s.fullbright ? glm::vec3(1.0f)
                                              : dangine::sampleGridLight(ctx.scene.world.map, ctx.scene.world.lighting,
@@ -73,7 +73,7 @@ void lightingSystem(GameContext& ctx) {
         reg.add<dangine::LitTint>(e, {light});
     });
     // Static models: bake a lit copy per instance.
-    reg.each<dangine::ModelVisual, dangine::Transform>([&](Entity e, dangine::ModelVisual& m, dangine::Transform& t) {
+    reg.each<dangine::ModelVisual, dangine::Transform>([&](EntityId e, dangine::ModelVisual& m, dangine::Transform& t) {
         if (reg.has<dangine::Body>(e) || !m.model) return;
         for (dangine::MeshHandle h : m.baked) ctx.scene.renderer->destroyMesh(h);
         m.baked.clear();
@@ -91,8 +91,8 @@ void pickupSystem(GameContext& ctx) {
     const dangine::Transform* pt = reg.get<dangine::Transform>(ctx.scene.playerEntity);
     if (!inv || !pt) return;
     int gemsLeft = 0;
-    reg.each<Pickup>([&](Entity, Pickup& p) { gemsLeft += p.item == "gem" ? p.count : 0; });
-    reg.each<Pickup, dangine::Transform>([&](Entity e, Pickup& p, dangine::Transform& t) {
+    reg.each<Pickup>([&](EntityId, Pickup& p) { gemsLeft += p.item == "gem" ? p.count : 0; });
+    reg.each<Pickup, dangine::Transform>([&](EntityId e, Pickup& p, dangine::Transform& t) {
         if (horizontal(pt->position, t.position) >= p.radius || std::abs(pt->position.y - t.position.y) > 1.2f) return;
         if (p.item.starts_with("weapon:") && armoryFull(ctx)) return; // hands full: E swaps (town.cpp "take")
         if (!giveItem(ctx, p.item, p.count)) return; // e.g. a weapon already carried: leave it lying
@@ -110,14 +110,14 @@ void pickupSystem(GameContext& ctx) {
 void brainSystem(GameContext& ctx, float dt) {
     auto& reg = ctx.scene.registry;
     if (ctx.cheats.freezeAI()) { // frozen: stand still, never attack
-        reg.each<Brain, dangine::Body>([](Entity, Brain& brain, dangine::Body& body) {
+        reg.each<Brain, dangine::Body>([](EntityId, Brain& brain, dangine::Body& body) {
             brain.state = Brain::State::Wander;
             body.input = {};
         });
         return;
     }
     const dangine::Transform* target = reg.get<dangine::Transform>(ctx.scene.playerEntity);
-    reg.each<Brain, dangine::Body, dangine::Transform>([&](Entity e, Brain& brain, dangine::Body& body, dangine::Transform& t) {
+    reg.each<Brain, dangine::Body, dangine::Transform>([&](EntityId e, Brain& brain, dangine::Body& body, dangine::Transform& t) {
         if (reg.has<dangine::Asleep>(e)) return; // far away: it does not think (sleep.h)
         const glm::vec3 pos = body.controller.position;
         body.input = {};
@@ -187,9 +187,9 @@ void combatSystem(GameContext& ctx, float dt) {
     auto& reg = ctx.scene.registry;
     Health* playerHp = reg.get<Health>(ctx.scene.playerEntity);
     const dangine::Transform* pt = reg.get<dangine::Transform>(ctx.scene.playerEntity);
-    reg.each<Health>([&](Entity, Health& h) { h.hurtFlash = std::max(0.0f, h.hurtFlash - dt); });
+    reg.each<Health>([&](EntityId, Health& h) { h.hurtFlash = std::max(0.0f, h.hurtFlash - dt); });
 
-    reg.each<Attacker, dangine::Transform>([&](Entity e, Attacker& a, dangine::Transform& t) {
+    reg.each<Attacker, dangine::Transform>([&](EntityId e, Attacker& a, dangine::Transform& t) {
         if (reg.has<dangine::Asleep>(e)) return; // far away: cannot reach the player anyway (sleep.h)
         a.timer = std::max(0.0f, a.timer - dt);
         const Brain* brain = reg.get<Brain>(e);
@@ -202,7 +202,7 @@ void combatSystem(GameContext& ctx, float dt) {
     });
 
     // Deaths: monsters drop loot and vanish; the player wakes at the entrance.
-    reg.each<Health, dangine::Transform>([&](Entity e, Health& h, dangine::Transform& t) {
+    reg.each<Health, dangine::Transform>([&](EntityId e, Health& h, dangine::Transform& t) {
         if (h.hp > 0.0f) return;
         if (e == ctx.scene.playerEntity) {
             ctx.hud->message("You collapse... and wake at the entrance.");
@@ -220,7 +220,7 @@ void combatSystem(GameContext& ctx, float dt) {
             const int count = loot->count;
             const glm::vec3 at = t.position;
             reg.destroy(e);
-            const Entity drop = spawnPrefab(ctx, prefab, at);
+            const EntityId drop = spawnPrefab(ctx, prefab, at);
             if (drop != dangine::kNoEntity) {
                 if (Pickup* p = reg.get<Pickup>(drop)) p->count = count;
                 reg.add<dangine::LitTint>(drop, {dangine::sampleGridLight(ctx.scene.world.map, ctx.scene.world.lighting, at + glm::vec3(0, 0.5f, 0))});

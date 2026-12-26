@@ -78,7 +78,7 @@ int Editor::orthoGizmoMode(const OrthoView& v) {
     return static_cast<int>(gizmo_);
 }
 
-bool Editor::entityBox(Entity e, std::array<glm::vec3, 8>& corners) const {
+bool Editor::entityBox(EntityId e, std::array<glm::vec3, 8>& corners) const {
     const Transform* t = scene_.registry.get<Transform>(e);
     if (!t) return false;
     glm::vec3 lo(1e30f), hi(-1e30f); // model space: scaled, before yaw
@@ -119,7 +119,7 @@ bool Editor::entityBox(Entity e, std::array<glm::vec3, 8>& corners) const {
 // Blocks: the middle of the box; entities: the middle of theirs (or their dot).
 glm::vec3 Editor::orthoAnchor() {
     if (json* b = blockSel_ ? item() : nullptr) return vec3Of((*b)["pos"]) + glm::vec3(0.0f, (*b)["size"][1].get<float>() * 0.5f, 0.0f);
-    const Entity e = entityFor(selected_);
+    const EntityId e = entityFor(selected_);
     if (std::array<glm::vec3, 8> box; e != kNoEntity && entityBox(e, box)) return (box[0] + box[7]) * 0.5f;
     if (const Transform* t = e == kNoEntity ? nullptr : scene_.registry.get<Transform>(e)) return t->position + glm::vec3(0.0f, 0.4f, 0.0f);
     const glm::vec2 xz = item() ? entryPos(*item()) : glm::vec2(0.0f);
@@ -387,7 +387,7 @@ void Editor::paintOrtho(OrthoView& v, int w, int h, float k) {
     // of what they are, or a dot as wide as the box when that is too small to read (3 px at least).
     // Biggest first, so small things stay on top; named when zoomed in; the selected one in gold.
     struct Mark {
-        Entity e;
+        EntityId e;
         int index;
         BLPoint shape[4]; // n == 0: a dot
         int n = 0;
@@ -398,7 +398,7 @@ void Editor::paintOrtho(OrthoView& v, int w, int h, float k) {
     const auto pf = [&](const glm::vec3& p) { return BLPoint(mx + (glm::dot(p, v.u) - v.centre.x) * s, my + (glm::dot(p, v.v) - v.centre.y) * s); };
     const bool top = isTop(v.v);
     const double minDot = 3.0 * k, minShape = 7.0 * k;
-    scene_.registry.each<LevelRef, Transform>([&](Entity e, LevelRef& ref, Transform& tr) {
+    scene_.registry.each<LevelRef, Transform>([&](EntityId e, LevelRef& ref, Transform& tr) {
         Mark m{e, ref.index};
         std::array<glm::vec3, 8> box;
         if (entityBox(e, box)) {

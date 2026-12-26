@@ -15,7 +15,7 @@ namespace dangine {
 namespace {
 
 int g_eventsFired = 0;               // every clip event since start (watch rig_events)
-Entity g_lastRig = kNoEntity; // the rig last spawned or played on (watch rig_time)
+EntityId g_lastRig = kNoEntity; // the rig last spawned or played on (watch rig_time)
 
 // The pose sampler of one Animator: its clip, crossfaded from the old pose.
 BoneTRS sampleFaded(const Animator& a, std::string_view bone) {
@@ -88,7 +88,7 @@ void rigBounds(const RigAsset& rig, glm::vec3& lo, glm::vec3& hi) {
     hi = rig.rig.boundsMax;
 }
 
-const Clip* findClip(Scene& scene, Entity e, std::string_view name) {
+const Clip* findClip(Scene& scene, EntityId e, std::string_view name) {
     if (const RigVisual* v = scene.registry.get<RigVisual>(e); v && v->rig) {
         if (const Clip* c = v->rig->rig.clips.find(name)) return c;
     }
@@ -96,7 +96,7 @@ const Clip* findClip(Scene& scene, Entity e, std::string_view name) {
     return nullptr;
 }
 
-bool playClip(Scene& scene, Entity e, std::string_view name, const ClipOptions& options) {
+bool playClip(Scene& scene, EntityId e, std::string_view name, const ClipOptions& options) {
     const Clip* clip = findClip(scene, e, name);
     if (!clip) return false;
     if (!scene.registry.has<Animator>(e)) scene.registry.add<Animator>(e);
@@ -122,7 +122,7 @@ bool playClip(Scene& scene, Entity e, std::string_view name, const ClipOptions& 
     return true;
 }
 
-void stopClip(Scene& scene, Entity e) {
+void stopClip(Scene& scene, EntityId e) {
     if (Animator* a = scene.registry.get<Animator>(e)) {
         a->player.stop();
         a->clip.clear();
@@ -132,12 +132,12 @@ void stopClip(Scene& scene, Entity e) {
     }
 }
 
-bool clipFinished(Scene& scene, Entity e) {
+bool clipFinished(Scene& scene, EntityId e) {
     const Animator* a = scene.registry.get<Animator>(e);
     return !a || !a->player.clip() || a->player.finished();
 }
 
-bool clipEvent(Scene& scene, Entity e, std::string_view name) {
+bool clipEvent(Scene& scene, EntityId e, std::string_view name) {
     const Animator* a = scene.registry.get<Animator>(e);
     return a && std::any_of(a->events.begin(), a->events.end(), [&](const ClipEvent& ev) { return ev.name == name; });
 }
@@ -145,7 +145,7 @@ bool clipEvent(Scene& scene, Entity e, std::string_view name) {
 BoneTRS animatorSample(const Animator& a, std::string_view bone) { return sampleFaded(a, bone); }
 
 void animatorSystem(Scene& scene, float dt) {
-    scene.registry.each<Animator>([&](Entity e, Animator& a) {
+    scene.registry.each<Animator>([&](EntityId e, Animator& a) {
         a.events.clear();
         if (scene.registry.has<Asleep>(e)) return; // far away: its clip pauses (sleep.h)
         if (a.fadeTime > 0.0f) a.fade = std::min(a.fade + dt, a.fadeTime);
@@ -157,7 +157,7 @@ void animatorSystem(Scene& scene, float dt) {
     });
 }
 
-bool setRig(Scene& scene, Entity e, const std::string& path) {
+bool setRig(Scene& scene, EntityId e, const std::string& path) {
     const RigAsset* rig = loadRig(scene, path);
     if (!rig) return false;
     stopClip(scene, e);
@@ -168,10 +168,10 @@ bool setRig(Scene& scene, Entity e, const std::string& path) {
 }
 
 int rigEventsFired() { return g_eventsFired; }
-Entity lastRig() { return g_lastRig; }
-void setLastRig(Entity e) { g_lastRig = e; }
+EntityId lastRig() { return g_lastRig; }
+void setLastRig(EntityId e) { g_lastRig = e; }
 
-void applyRigParams(Scene& scene, Entity e, const nlohmann::json& params) {
+void applyRigParams(Scene& scene, EntityId e, const nlohmann::json& params) {
     if (!scene.registry.has<RigVisual>(e) || !params.is_object()) return;
     if (params.contains("model") && params["model"].is_string()) setRig(scene, e, params["model"].get<std::string>());
     if (params.contains("clip") && params["clip"].is_string()) {

@@ -28,9 +28,9 @@ ExplosionEffect explosionEffect(const ExplosionSpec& spec, const glm::vec3& cent
     return fx;
 }
 
-Entity explode(Scene& scene, const ExplosionSpec& spec, const glm::vec3& at, Entity source, int team) {
+EntityId explode(Scene& scene, const ExplosionSpec& spec, const glm::vec3& at, EntityId source, int team) {
     Registry& reg = scene.registry;
-    const Entity e = reg.create();
+    const EntityId e = reg.create();
     reg.add<Transform>(e, {.position = at});
     reg.add<Explosion>(e, {.spec = spec, .source = source, .team = team});
     detail::State& st = detail::state();
@@ -52,12 +52,12 @@ void onExplode(ExplodeFn fn) { detail::state().exploded.push_back(std::move(fn))
 void explosionSystem(Scene& scene, float dt) {
     Registry& reg = scene.registry;
     std::vector<HitRequest> hits; // applied after the loops: subscribers may add entities
-    reg.each<Explosion, Transform>([&](Entity e, Explosion& x, Transform& xt) {
+    reg.each<Explosion, Transform>([&](EntityId e, Explosion& x, Transform& xt) {
         x.age += dt;
         const float k = x.spec.expandTime > 0.0f ? std::min(x.age / x.spec.expandTime, 1.0f) : 1.0f;
         x.currentRadius = 0.05f + (x.spec.radius - 0.05f) * k;
         const glm::vec3 centre = xt.position;
-        reg.each<Health, Hurtbox, Transform>([&](Entity target, Health& hp, Hurtbox& hb, Transform& tt) {
+        reg.each<Health, Hurtbox, Transform>([&](EntityId target, Health& hp, Hurtbox& hb, Transform& tt) {
             if (hp.dead || std::find(x.hit.begin(), x.hit.end(), target) != x.hit.end()) return;
             if (hurtboxDistance(tt, hb, centre) > x.currentRadius) return;
             x.hit.push_back(target);

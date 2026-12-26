@@ -41,9 +41,9 @@ glm::vec3 OccupancyGrid::centre(glm::ivec2 c, float y) const {
     return {min_.x + (static_cast<float>(c.x) + 0.5f) * cell_, y, min_.y + (static_cast<float>(c.y) + 0.5f) * cell_};
 }
 
-bool OccupancyGrid::claim(glm::ivec2 c, Entity e) {
+bool OccupancyGrid::claim(glm::ivec2 c, EntityId e) {
     if (!inside(c) || e == kNoEntity) return false;
-    Entity& slot = cells_[index(c)];
+    EntityId& slot = cells_[index(c)];
     if (slot == e) return true;
     if (slot != kNoEntity) return false;
     slot = e;
@@ -51,9 +51,9 @@ bool OccupancyGrid::claim(glm::ivec2 c, Entity e) {
     return true;
 }
 
-void OccupancyGrid::release(glm::ivec2 c, Entity e) {
+void OccupancyGrid::release(glm::ivec2 c, EntityId e) {
     if (!inside(c)) return;
-    Entity& slot = cells_[index(c)];
+    EntityId& slot = cells_[index(c)];
     if (slot != e || e == kNoEntity) return;
     slot = kNoEntity;
     --count_;

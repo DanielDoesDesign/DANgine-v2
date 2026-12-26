@@ -37,16 +37,16 @@ LootStats& lootStats() { return state().stats; }
 void onDropped(DroppedFn fn) { state().dropped.push_back(std::move(fn)); }
 void onCollected(CollectedFn fn) { state().collected.push_back(std::move(fn)); }
 
-std::vector<Entity> dropItems(Scene& scene, const std::vector<Drop>& drops, const glm::vec3& at) {
+std::vector<EntityId> dropItems(Scene& scene, const std::vector<Drop>& drops, const glm::vec3& at) {
     State& st = state();
     Registry& reg = scene.registry;
-    std::vector<Entity> out;
+    std::vector<EntityId> out;
     const std::size_t n = drops.size();
     for (std::size_t i = 0; i < n; ++i) {
         // Evenly round a circle, starting west (the source: Vector3.LEFT turned about up).
         const float angle = 2.0f * kPi * static_cast<float>(i) / static_cast<float>(n);
         const glm::vec3 out2(-std::cos(angle), 0.0f, std::sin(angle));
-        const Entity e = reg.create();
+        const EntityId e = reg.create();
         reg.add<Transform>(e, {.position = at + glm::vec3(0.0f, st.rng.unit() * 0.3f, 0.0f)});
         const Pickup& p = reg.add<Pickup>(e, {.item = drops[i].item, .count = drops[i].count,
                                               .velocity = glm::vec3(0.0f, st.settings.upSpeed, 0.0f) + out2 * st.settings.outSpeed,
@@ -59,7 +59,7 @@ std::vector<Entity> dropItems(Scene& scene, const std::vector<Drop>& drops, cons
     return out;
 }
 
-std::vector<Entity> dropLoot(Scene& scene, const std::string& table, const glm::vec3& at) {
+std::vector<EntityId> dropLoot(Scene& scene, const std::string& table, const glm::vec3& at) {
     const LootTable* t = findLootTable(table);
     if (!t) return {};
     return dropItems(scene, roll(*t, state().rng), at);
@@ -69,13 +69,13 @@ void lootSystem(Scene& scene, float dt) {
     State& st = state();
     const PickupSettings& cfg = st.settings;
     Registry& reg = scene.registry;
-    struct Near { Entity e; glm::vec3 at; float radius; };
+    struct Near { EntityId e; glm::vec3 at; float radius; };
     std::vector<Near> collectors;
-    reg.each<Collector, Transform>([&](Entity e, Collector& c, Transform& t) { collectors.push_back({e, t.position, c.radius}); });
-    struct Got { Entity collector; std::string item; int count; };
+    reg.each<Collector, Transform>([&](EntityId e, Collector& c, Transform& t) { collectors.push_back({e, t.position, c.radius}); });
+    struct Got { EntityId collector; std::string item; int count; };
     std::vector<Got> got; // told after the loop: subscribers may add entities
 
-    reg.each<Pickup, Transform>([&](Entity e, Pickup& p, Transform& t) {
+    reg.each<Pickup, Transform>([&](EntityId e, Pickup& p, Transform& t) {
         if (p.target != kNoEntity) {
             const Transform* to = reg.get<Transform>(p.target);
             if (!to) { // the collector went away: fall again

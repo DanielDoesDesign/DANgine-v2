@@ -18,7 +18,7 @@
 #include <map>
 #include <set>
 
-using dangine::Entity;
+using dangine::EntityId;
 using nlohmann::json;
 
 namespace {
@@ -156,7 +156,7 @@ void finishGallery(GameContext& ctx, const json& level) {
     for (const json& x : level.value("_exhibits", json::array())) {
         const std::string type = x["type"];
         const glm::vec3 p(x["pos"][0].get<float>(), 0.0f, x["pos"][1].get<float>());
-        const Entity e = spawnPrefab(ctx, type, p, x.value("yaw", 180.0f)); // main hall: facing the lobby
+        const EntityId e = spawnPrefab(ctx, type, p, x.value("yaw", 180.0f)); // main hall: facing the lobby
         if (e == dangine::kNoEntity) continue;
         // Still life: no chasing, no biting, no doors to fall through, nothing to pocket.
         ctx.scene.registry.remove<Brain>(e);
@@ -180,13 +180,13 @@ void finishGallery(GameContext& ctx, const json& level) {
     dangine::lightingSystem(ctx.scene); // light the exhibits that arrived after the level's lighting pass
 }
 
-Entity exhibitInView(GameContext& ctx) {
+EntityId exhibitInView(GameContext& ctx) {
     const dangine::Camera& cam = ctx.scene.player->camera();
     const glm::vec2 eye(cam.position.x, cam.position.z);
     const glm::vec2 fwd = glm::normalize(glm::vec2(cam.forward().x, cam.forward().z));
-    Entity best = dangine::kNoEntity;
+    EntityId best = dangine::kNoEntity;
     float bestAlong = 14.0f; // the nearest exhibit under the crosshair
-    ctx.scene.registry.each<Exhibit, dangine::Transform>([&](Entity e, Exhibit&, dangine::Transform& t) {
+    ctx.scene.registry.each<Exhibit, dangine::Transform>([&](EntityId e, Exhibit&, dangine::Transform& t) {
         const glm::vec2 to = glm::vec2(t.position.x, t.position.z) - eye;
         const float along = glm::dot(to, fwd);
         const float lateral = std::abs(to.x * fwd.y - to.y * fwd.x);
@@ -198,8 +198,8 @@ Entity exhibitInView(GameContext& ctx) {
 }
 
 std::string lookText(GameContext& ctx) {
-    const Entity e = ctx.scene.registry.count<Exhibit>() ? exhibitInView(ctx) : dangine::kNoEntity;
-    const Entity focus = interactFocus(ctx);
+    const EntityId e = ctx.scene.registry.count<Exhibit>() ? exhibitInView(ctx) : dangine::kNoEntity;
+    const EntityId focus = interactFocus(ctx);
     const dangine::Interactable* it = focus ? ctx.scene.registry.get<dangine::Interactable>(focus) : nullptr;
     if (!e) return it ? "E: " + it->prompt : "";
     const std::string label = std::format("[{}]", ctx.scene.registry.get<Exhibit>(e)->label);

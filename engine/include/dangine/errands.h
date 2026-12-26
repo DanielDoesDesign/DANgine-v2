@@ -20,7 +20,7 @@ struct Scene;
 struct Errand {
     bool active = false;
     std::string kind, what;
-    Entity target = kNoEntity;
+    EntityId target = kNoEntity;
     std::string level; // where it started
     float time = 0.0f, repath = 0.0f;
     std::string result; // when finished: "done", "sealed", "completed crypt", ...

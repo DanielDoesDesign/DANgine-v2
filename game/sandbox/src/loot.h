@@ -34,9 +34,9 @@ std::vector<std::string> lootItems();
 std::string itemPrefab(std::string_view item);
 
 // Called for a level entity after it spawns: a chest takes its table from the entry.
-void setupChest(GameContext& ctx, dangine::Entity e, const nlohmann::json& entry, int index);
+void setupChest(GameContext& ctx, dangine::EntityId e, const nlohmann::json& entry, int index);
 // After a level loads (ctx.scene.world.name set): the chests opened before show open.
 void restoreChests(GameContext& ctx);
 // Opens the chest: rolls its table, gives what came up (a weapon already carried is left lying
 // in front of it), shows each on the HUD's loot popup and swaps in the open model. Returns what happened.
-std::string openChest(GameContext& ctx, dangine::Entity e);
+std::string openChest(GameContext& ctx, dangine::EntityId e);

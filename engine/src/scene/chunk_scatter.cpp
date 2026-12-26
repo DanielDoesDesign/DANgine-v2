@@ -219,18 +219,18 @@ std::vector<ScatterItem> scatterLevel(const ScatterRules& rules, const BiomeMap&
     return out;
 }
 
-std::vector<Entity> spawnScatter(Scene& scene, const std::vector<ScatterItem>& items) {
-    std::vector<Entity> spawned;
+std::vector<EntityId> spawnScatter(Scene& scene, const std::vector<ScatterItem>& items) {
+    std::vector<EntityId> spawned;
     spawned.reserve(items.size());
     for (const ScatterItem& it : items) {
-        if (const Entity e = scene.prefabs.create(it.type, it.position, it.yawDeg); e != kNoEntity) spawned.push_back(e);
+        if (const EntityId e = scene.prefabs.create(it.type, it.position, it.yawDeg); e != kNoEntity) spawned.push_back(e);
     }
     if (scene.levelHooks.afterSpawn) scene.levelHooks.afterSpawn(scene); // e.g. monster levels by where they stand
     return spawned;
 }
 
-void despawnScatter(Scene& scene, const std::vector<Entity>& spawned) {
-    for (const Entity e : spawned) {
+void despawnScatter(Scene& scene, const std::vector<EntityId>& spawned) {
+    for (const EntityId e : spawned) {
         if (!scene.registry.alive(e)) continue;
         if (const ModelVisual* m = scene.registry.get<ModelVisual>(e)) {
             for (const MeshHandle h : m->baked) scene.renderer->destroyMesh(h);

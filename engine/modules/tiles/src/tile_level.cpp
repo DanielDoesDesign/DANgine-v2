@@ -254,7 +254,7 @@ bool loadTiles(Scene& scene, const json& level) {
     // The start: the player_start entity (its front, +z at yaw 0, is the facing), else the map's middle.
     const float midX = w * 0.5f, midZ = h * 0.5f;
     SpawnPoint start{{midX, tileHeightAt(*map, midX, midZ), midZ}, 0.0f};
-    scene.registry.each<PlayerStart, Transform>([&](Entity, PlayerStart&, Transform& t) { start = {t.position, t.yawDeg + 180.0f}; });
+    scene.registry.each<PlayerStart, Transform>([&](EntityId, PlayerStart&, Transform& t) { start = {t.position, t.yawDeg + 180.0f}; });
     scene.world.spawns["start"] = start;
     grid.spawn = start.position;
     if (scene.levelHooks.afterSpawn) scene.levelHooks.afterSpawn(scene);

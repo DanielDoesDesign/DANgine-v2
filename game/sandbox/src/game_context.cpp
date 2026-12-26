@@ -44,8 +44,8 @@ GameContext::GameContext() {
         return std::shared_ptr<dangine::Scene>(scratch, &scratch->scene);
     };
     // Monsters sleep too, and stay awake while they chase, attack or have just been hurt.
-    scene.sleepRules.sleeper = [](const dangine::Registry& reg, dangine::Entity e) { return reg.has<Brain>(e); };
-    scene.sleepRules.fighting = [](const dangine::Registry& reg, dangine::Entity e) {
+    scene.sleepRules.sleeper = [](const dangine::Registry& reg, dangine::EntityId e) { return reg.has<Brain>(e); };
+    scene.sleepRules.fighting = [](const dangine::Registry& reg, dangine::EntityId e) {
         if (const Brain* b = reg.get<Brain>(e); b && b->state != Brain::State::Wander) return true;
         const Health* h = reg.get<Health>(e);
         return h && h->hurtFlash > 0.0f;
@@ -57,7 +57,7 @@ GameContext::GameContext() {
         levelMonsters(*this);
         restoreChests(*this);
     };
-    scene.levelHooks.unloadable = [](const dangine::Registry& reg, dangine::Entity e) {
+    scene.levelHooks.unloadable = [](const dangine::Registry& reg, dangine::EntityId e) {
         if (!(reg.has<Brain>(e) || reg.has<dangine::Body>(e) || reg.has<Pickup>(e)) || reg.has<Boss>(e) || reg.has<dangine::Solid>(e)) return false;
         const Brain* b = reg.get<Brain>(e);
         return !b || b->state == Brain::State::Wander;
@@ -80,7 +80,7 @@ GameContext::GameContext() {
         s.registry.remove<Armory>(s.playerEntity);
         s.registry.remove<Experience>(s.playerEntity);
     };
-    scene.flashRed = [](const dangine::Registry& reg, dangine::Entity e) {
+    scene.flashRed = [](const dangine::Registry& reg, dangine::EntityId e) {
         const Health* h = reg.get<Health>(e);
         return h && h->hurtFlash > 0.0f;
     };
@@ -104,7 +104,7 @@ GameContext::GameContext() {
         return giveItem(*this, item, count) ? itemLabel(item, count) : std::string();
     };
     dangine::addConversationEffect("shop", 1);
-    scene.story.effect = [this](dangine::Scene&, dangine::Entity self, const std::vector<std::string>& w) {
+    scene.story.effect = [this](dangine::Scene&, dangine::EntityId self, const std::vector<std::string>& w) {
         if (w[0] == "shop" && scene.registry.has<Shop>(self)) openShop = self;
     };
     registerLevelRules();
@@ -145,7 +145,7 @@ void GameContext::registerLevelRules() {
         if (j.contains("terrain")) biomeDanger = parseBiomeDanger(j.value("biomes", nlohmann::json::array()));
         return built;
     };
-    hooks.entityParams = [this](dangine::Scene&, dangine::Entity e, const nlohmann::json& entry, int index) {
+    hooks.entityParams = [this](dangine::Scene&, dangine::EntityId e, const nlohmann::json& entry, int index) {
         if (scene.world.terrain) applyEntityParams(*this, e, entry); // outdoor entries: portals' "to", "door", "requires"
         setupChest(*this, e, entry, index);
     };
@@ -162,5 +162,5 @@ void GameContext::registerLevelRules() {
         reg.add<Experience>(scene.playerEntity, carried->experience);
         reg.add<PlayerTag>(scene.playerEntity);
     };
-    hooks.roamer = [](const dangine::Registry& reg, dangine::Entity e) { return reg.has<Brain>(e); }; // monsters
+    hooks.roamer = [](const dangine::Registry& reg, dangine::EntityId e) { return reg.has<Brain>(e); }; // monsters
 }

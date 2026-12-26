@@ -74,7 +74,7 @@ const char* actionFor(MoveState state, bool onGround) {
 // --- The player's sprite (dangine_sprites8) and blob shadow: the character sf_visual names. ---------
 void playerSprite(Scene& scene, float dt, float cameraYaw) {
     Registry& reg = scene.registry;
-    const Entity e = scene.playerEntity;
+    const EntityId e = scene.playerEntity;
     if (!reg.has<Transform>(e) || !scene.renderer) return;
     static std::string shown;
     const CVar* visual = cvars().find("sf_visual");

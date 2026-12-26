@@ -35,7 +35,7 @@ public:
         };
         scene_.prefabs.spawn = [this](std::string_view kind, const glm::vec3& position, float yawDeg) {
             if (kind != "lamp" && kind != "marker") return kNoEntity;
-            const Entity e = scene_.registry.create();
+            const EntityId e = scene_.registry.create();
             scene_.registry.add<Name>(e, {std::string(kind)});
             scene_.registry.add<Transform>(e, {position, yawDeg});
             if (kind == "lamp") scene_.registry.add<LightSource>(e, {});

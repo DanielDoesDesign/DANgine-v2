@@ -34,7 +34,7 @@ public:
     struct Mover {
         bool active = false, arrived = false;
         glm::vec3 pos{0.0f}, goal{0.0f};
-        Entity entity = kNoEntity;
+        EntityId entity = kNoEntity;
         int ticks = 0;        // ticks spent moving
         int blockedTicks = 0; // ticks it stood in an impassable tile (0 expected)
         int badMoves = 0;     // tile changes the field would not allow (0 expected)

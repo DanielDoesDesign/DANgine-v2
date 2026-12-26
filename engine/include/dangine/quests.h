@@ -34,12 +34,12 @@ bool loadQuests(QuestBook& book, const std::string& path);
 // assets/dialogue, else its quest lines or idle line), whose `quest` effect offers, progresses or
 // completes the NPC's current quest at once. Returns that state change ("offered <id>",
 // "completed <id>", "progress <id>", "idle").
-std::string talkTo(Scene& scene, const QuestBook& book, Entity npc);
+std::string talkTo(Scene& scene, const QuestBook& book, EntityId npc);
 
 // One quest step for an NPC without speaking (the conversation effect `quest`): the first quest it
 // gives that is available and not yet done is offered, reported on, or handed in (flags, banner and
 // rewards applied now). Appends what the giver says to `lines`. Returns as talkTo does.
-std::string questStep(Scene& scene, const QuestBook& book, Entity npc, std::vector<std::string>& lines);
+std::string questStep(Scene& scene, const QuestBook& book, EntityId npc, std::vector<std::string>& lines);
 // The NPC's line when it has nothing for the player (quests.json "idle"), or "".
 std::string idleLine(const QuestBook& book, const std::string& npcId);
 // Conversation effects `start <id>` / `finish <id>`: accept a quest (banner), or mark it done and

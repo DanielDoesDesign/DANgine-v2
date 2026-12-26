@@ -172,7 +172,7 @@ glm::vec2 worldDirection(glm::vec2 move, float yaw) {
     return forward * move.y + right * move.x;
 }
 
-void addMover(Scene& scene, Entity e, const MoveRules& rules) {
+void addMover(Scene& scene, EntityId e, const MoveRules& rules) {
     const Transform* t = scene.registry.get<Transform>(e);
     Body body;
     if (t) body.controller.position = t->position;
@@ -247,7 +247,7 @@ void moveTick(PlayerInput& in, const PlayerController& body, Mover& m, Stamina* 
 }
 
 void movementSystem(Scene& scene, float dt) {
-    scene.registry.each<Body, Mover>([&](Entity e, Body& b, Mover& m) {
+    scene.registry.each<Body, Mover>([&](EntityId e, Body& b, Mover& m) {
         if (scene.registry.has<Asleep>(e)) return;
         moveTick(b.input, b.controller, m, scene.registry.get<Stamina>(e), dt);
         // The body turns to face where it last moved (Transform yaw: +z at 0).
@@ -263,7 +263,7 @@ void playerMoveTick(Scene& scene, PlayerInput& in, float dt) {
 }
 
 void staminaSystem(Scene& scene, float dt) {
-    scene.registry.each<Stamina>([&](Entity, Stamina& s) {
+    scene.registry.each<Stamina>([&](EntityId, Stamina& s) {
         if (s.delay > 0.0f) { // stamina.gd: the tick that counts the delay down does not regenerate
             s.delay -= dt;
             return;

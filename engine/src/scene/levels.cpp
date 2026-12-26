@@ -43,9 +43,9 @@ std::vector<LevelLoader>& levelLoaders() {
 
 // A level entry's entity: the game's prefab, else the engine's own "player_start" (the editor's
 // spawn point object). kNoEntity for a type neither knows.
-Entity createLevelEntity(Scene& scene, std::string_view type, const glm::vec3& position, float yawDeg) {
-    if (const Entity e = scene.prefabs.create(type, position, yawDeg); e != kNoEntity || type != "player_start") return e;
-    const Entity e = scene.registry.create();
+EntityId createLevelEntity(Scene& scene, std::string_view type, const glm::vec3& position, float yawDeg) {
+    if (const EntityId e = scene.prefabs.create(type, position, yawDeg); e != kNoEntity || type != "player_start") return e;
+    const EntityId e = scene.registry.create();
     scene.registry.add<Name>(e, {std::string(type)});
     scene.registry.add<Transform>(e, {position, yawDeg});
     scene.registry.add<PlayerStart>(e);
@@ -60,7 +60,7 @@ glm::vec3 vec3Of(const json& j, glm::vec3 fallback) {
 bool roamerPrefab(Scene& scene, const std::string& type) {
     const auto& roamer = scene.levelHooks.roamer;
     if (!roamer) return false;
-    const Entity probe = scene.prefabs.create(type, glm::vec3(0.0f));
+    const EntityId probe = scene.prefabs.create(type, glm::vec3(0.0f));
     if (probe == kNoEntity) return false;
     const bool roams = roamer(scene.registry, probe);
     scene.registry.destroy(probe);
@@ -78,7 +78,7 @@ void clearLevel(Scene& scene) {
         r.destroyMesh(s.mesh);
         if (s.edges) r.destroyMesh(s.edges);
     }
-    scene.registry.each<ModelVisual>([&](Entity, ModelVisual& m) {
+    scene.registry.each<ModelVisual>([&](EntityId, ModelVisual& m) {
         for (MeshHandle h : m.baked) r.destroyMesh(h);
     });
     scene.registry.clear();
@@ -97,7 +97,7 @@ void clearLevel(Scene& scene) {
 }
 
 // A placed entity's "scale": its model, collision box and light height grow about its base.
-void scaleEntity(Scene& scene, Entity e, float s) {
+void scaleEntity(Scene& scene, EntityId e, float s) {
     if (std::abs(s - 1.0f) < 1e-4f || s <= 0.0f) return;
     Transform* t = scene.registry.get<Transform>(e);
     if (!t) return;
@@ -108,7 +108,7 @@ void scaleEntity(Scene& scene, Entity e, float s) {
 
 // A placed entity's tilt (params "pitch" / "roll", degrees; the editor's full gizmo). Its "lift"
 // (metres above the ground) goes into the spawn position, so its colliders and lights rise too.
-void applyPose(Scene& scene, Entity e, const json& entry) {
+void applyPose(Scene& scene, EntityId e, const json& entry) {
     if (!entry.is_object()) return;
     if (Transform* t = scene.registry.get<Transform>(e)) {
         t->pitchDeg = entry.value("pitch", 0.0f);
@@ -121,7 +121,7 @@ float entryLift(const json& entry) { return entry.is_object() ? entry.value("lif
 // its front (+z at yaw 0) as the facing; the player's yaw 0 looks along -z, hence + 180.
 void applyPlayerStart(Scene& scene, glm::vec3 fallback) {
     SpawnPoint start{fallback, 0.0f};
-    scene.registry.each<PlayerStart, Transform>([&](Entity, PlayerStart&, Transform& t) { start = {t.position, t.yawDeg + 180.0f}; });
+    scene.registry.each<PlayerStart, Transform>([&](EntityId, PlayerStart&, Transform& t) { start = {t.position, t.yawDeg + 180.0f}; });
     scene.world.spawns["start"] = start;
 }
 
@@ -367,7 +367,7 @@ bool loadOutdoors(Scene& scene, const json& j) {
     scene.loadStats.mark("scatter");
 
     // Large solids (buildings) block the walk grid.
-    scene.registry.each<Solid>([&](Entity, Solid& s) {
+    scene.registry.each<Solid>([&](EntityId, Solid& s) {
         if (s.box.max.x - s.box.min.x < 1.5f && s.box.max.z - s.box.min.z < 1.5f) return; // trees, rocks: steer around
         for (int r = 0; r < tiles; ++r) {
             for (int c = 0; c < tiles; ++c) {
@@ -379,7 +379,7 @@ bool loadOutdoors(Scene& scene, const json& j) {
         }
     });
     // ...but a doorway stays reachable: open the tiles from each portal trigger out to its approach.
-    scene.registry.each<Portal>([&](Entity, Portal& p) {
+    scene.registry.each<Portal>([&](EntityId, Portal& p) {
         const glm::vec3 from = (p.trigger.min + p.trigger.max) * 0.5f, to = p.approach.value_or(from);
         const int steps = 1 + static_cast<int>(glm::length(to - from) / 0.5f);
         for (int i = 0; i <= steps; ++i) {
@@ -495,10 +495,10 @@ const LevelLoader* findLevelLoader(const json& level) {
     return nullptr;
 }
 
-Entity spawnOutdoorEntity(Scene& scene, const json& e, int index) {
+EntityId spawnOutdoorEntity(Scene& scene, const json& e, int index) {
     const glm::vec2 p(e["pos"][0].get<float>(), e["pos"][1].get<float>());
     const float ground = scene.world.terrain ? scene.world.terrain->heightAt(p.x, p.y) : 0.0f;
-    const Entity spawned = createLevelEntity(scene, e["type"].get<std::string>(), {p.x, ground + entryLift(e), p.y}, e.value("yaw", 0.0f));
+    const EntityId spawned = createLevelEntity(scene, e["type"].get<std::string>(), {p.x, ground + entryLift(e), p.y}, e.value("yaw", 0.0f));
     if (spawned == kNoEntity) {
         log::warn("level: unknown entity type '{}'", e["type"].get<std::string>());
         return spawned;
@@ -509,12 +509,12 @@ Entity spawnOutdoorEntity(Scene& scene, const json& e, int index) {
     return spawned;
 }
 
-Entity spawnMapEntity(Scene& scene, std::size_t i, const json& entries) {
+EntityId spawnMapEntity(Scene& scene, std::size_t i, const json& entries) {
     const MapEntity& me = scene.world.map.entities[i];
     glm::vec3 p = me.position;
     if (scene.world.terrain) p.y = scene.world.terrain->heightAt(p.x, p.z);
     if (i < entries.size()) p.y += entryLift(entries[i]);
-    const Entity e = createLevelEntity(scene, me.type, p, me.yawDeg);
+    const EntityId e = createLevelEntity(scene, me.type, p, me.yawDeg);
     if (e == kNoEntity) {
         log::warn("level: unknown entity type '{}'", me.type);
         return e;
@@ -670,7 +670,7 @@ void sculptTerrain(Scene& scene, glm::vec2 centre, float radius, float height) {
     };
     std::vector<Moved> solids;
     const float reach = radius + 2.0f;
-    scene.registry.each<Transform>([&](Entity e, Transform& t) {
+    scene.registry.each<Transform>([&](EntityId e, Transform& t) {
         if (e == scene.playerEntity || glm::length(glm::vec2(t.position.x, t.position.z) - centre) > reach) return;
         const float was = before.heightAt(t.position.x, t.position.z), now = ground.heightAt(t.position.x, t.position.z);
         if (std::abs(t.position.y - was) > 0.05f || std::abs(now - was) < 1e-5f) return; // not standing on it

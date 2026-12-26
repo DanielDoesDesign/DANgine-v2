@@ -186,9 +186,9 @@ glm::vec2 Editor::entryPos(const json& e) const {
     return glm::vec2(0.0f);
 }
 
-Entity Editor::entityFor(int index) const {
-    Entity found = kNoEntity;
-    scene_.registry.each<LevelRef>([&](Entity e, LevelRef& ref) {
+EntityId Editor::entityFor(int index) const {
+    EntityId found = kNoEntity;
+    scene_.registry.each<LevelRef>([&](EntityId e, LevelRef& ref) {
         if (ref.index == index) found = e;
     });
     return found;
@@ -616,7 +616,7 @@ int Editor::pickEntity(const glm::vec3& origin, const glm::vec3& dir) const {
     const float limit = wall ? glm::length(wall->point - origin) + 0.6f : 80.0f;
     int best = -1;
     float bestT = limit;
-    scene_.registry.each<LevelRef, Transform>([&](Entity, LevelRef& ref, Transform& t) {
+    scene_.registry.each<LevelRef, Transform>([&](EntityId, LevelRef& ref, Transform& t) {
         const glm::vec3 centre = t.position + glm::vec3(0.0f, 0.5f, 0.0f);
         const float along = glm::dot(centre - origin, dir);
         if (along < 0.3f || along > bestT) return;
@@ -629,7 +629,7 @@ glm::vec3 Editor::focus() const {
     if (const json* b = blockSel_ ? const_cast<Editor*>(this)->item() : nullptr) {
         return {(*b)["pos"][0].get<float>(), (*b)["pos"][1].get<float>(), (*b)["pos"][2].get<float>()};
     }
-    const Entity e = entityFor(selected_);
+    const EntityId e = entityFor(selected_);
     if (const Transform* t = e == kNoEntity ? nullptr : scene_.registry.get<Transform>(e)) return t->position;
     return scene_.player->body().position;
 }
@@ -1094,7 +1094,7 @@ void Editor::orthoView(OrthoView& v) {
     // cursor, else a block under the cursor; then drag it.
     int best = -1;
     float bestArea = 1e30f;
-    scene_.registry.each<LevelRef, Transform>([&](Entity e, LevelRef& ref, Transform& tr) {
+    scene_.registry.each<LevelRef, Transform>([&](EntityId e, LevelRef& ref, Transform& tr) {
         ImVec2 lo(1e30f, 1e30f), hi(-1e30f, -1e30f);
         if (std::array<glm::vec3, 8> box; entityBox(e, box)) {
             for (const glm::vec3& corner : box) {

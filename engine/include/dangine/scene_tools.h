@@ -13,9 +13,9 @@
 namespace dangine {
 
 struct SceneToolHooks {
-    std::function<void(const Scene&, Entity, nlohmann::json&)> describe; // entity_list: the game's fields for one entity
+    std::function<void(const Scene&, EntityId, nlohmann::json&)> describe; // entity_list: the game's fields for one entity
     std::function<void(const Scene&, nlohmann::json&)> player;           // entity_list: the game's fields for the player
-    std::function<void(const Scene&, Entity, nlohmann::json&)> probed;   // probe: the game's fields for an entity hit
+    std::function<void(const Scene&, EntityId, nlohmann::json&)> probed;   // probe: the game's fields for an entity hit
 };
 
 // Registers the tools once at start-up; `player` and `scene` outlive them.

@@ -16,7 +16,7 @@ namespace {
 constexpr float kTimeout = 240.0f; // give up after this long (game seconds)
 
 bool startVisit(Scene& scene, Errand& e, std::string& error) {
-    scene.registry.each<Npc>([&](Entity n, Npc& npc) {
+    scene.registry.each<Npc>([&](EntityId n, Npc& npc) {
         if (npc.id == e.what) e.target = n;
     });
     if (!e.target) error = std::format("no '{}' here", e.what);
@@ -45,7 +45,7 @@ void updateVisit(Scene& scene, Errand& e, float) {
 }
 
 bool startEnter(Scene& scene, Errand& e, std::string& error) {
-    scene.registry.each<Portal>([&](Entity p, Portal& portal) {
+    scene.registry.each<Portal>([&](EntityId p, Portal& portal) {
         if (portal.level == e.what) e.target = p;
     });
     if (!e.target) error = std::format("no door to '{}' here", e.what);

@@ -27,9 +27,9 @@ float unit(std::uint32_t& s) { return static_cast<float>(next(s) >> 8) / static_
 
 // A mob at `at` (x / z; it stands on the ground and takes the nearest free cell). kNoEntity when the
 // grid is full.
-Entity spawnMob(Scene& scene, Occupancy& occ, glm::vec2 at, bool awake) {
+EntityId spawnMob(Scene& scene, Occupancy& occ, glm::vec2 at, bool awake) {
     auto& reg = scene.registry;
-    const Entity e = reg.create();
+    const EntityId e = reg.create();
     const glm::vec3 p(at.x, occ.ground.heightAt(at.x, at.y), at.y);
     reg.add<Name>(e, {"sf_mob"});
     reg.add<Transform>(e, {.position = p});
@@ -44,9 +44,9 @@ Entity spawnMob(Scene& scene, Occupancy& occ, glm::vec2 at, bool awake) {
     return e;
 }
 
-std::vector<Entity> mobs(Registry& reg) {
-    std::vector<Entity> out;
-    reg.each<Wander>([&](Entity e, Wander&) { out.push_back(e); });
+std::vector<EntityId> mobs(Registry& reg) {
+    std::vector<EntityId> out;
+    reg.each<Wander>([&](EntityId e, Wander&) { out.push_back(e); });
     return out;
 }
 } // namespace
@@ -61,7 +61,7 @@ void registerMobs(Scene& scene, Occupancy& occ) {
                                  return;
                              }
                              if (a[1] == "clear") {
-                                 for (const Entity e : mobs(s->registry)) releaseOccupant(*s, *o, e), s->registry.destroy(e);
+                                 for (const EntityId e : mobs(s->registry)) releaseOccupant(*s, *o, e), s->registry.destroy(e);
                                  out += "mobs cleared\n";
                                  return;
                              }
@@ -84,7 +84,7 @@ void registerMobs(Scene& scene, Occupancy& occ) {
                                  return;
                              }
                              const glm::vec2 at(std::strtof(a[1].c_str(), nullptr), std::strtof(a[2].c_str(), nullptr));
-                             const Entity e = spawnMob(*s, *o, at, a.size() > 3 && a[3] == "awake");
+                             const EntityId e = spawnMob(*s, *o, at, a.size() > 3 && a[3] == "awake");
                              out += e == kNoEntity ? std::string("no free cell\n") : std::format("mob {}\n", e);
                          });
     watch("sf_mobs", [s] { return static_cast<double>(s->registry.count<Wander>()); }, "benchmark mobs (sf_mobs)");
@@ -92,7 +92,7 @@ void registerMobs(Scene& scene, Occupancy& occ) {
 
 void wanderSystem(Scene& scene, float dt) {
     auto& reg = scene.registry;
-    reg.each<Wander, ProbedBody>([&](Entity e, Wander& w, ProbedBody& b) {
+    reg.each<Wander, ProbedBody>([&](EntityId e, Wander& w, ProbedBody& b) {
         if (reg.has<Asleep>(e)) return;
         w.timer -= dt;
         if (w.timer > 0.0f) return;

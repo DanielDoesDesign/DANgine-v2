@@ -23,7 +23,7 @@ void lightingSystem(Scene& scene);
 void poseSnapshotSystem(Scene& scene);
 
 // The Transform as drawn this frame: blended from its PrevPose by frameAlpha() (unchanged without one).
-Transform shownTransform(const Registry& reg, Entity e, const Transform& t);
+Transform shownTransform(const Registry& reg, EntityId e, const Transform& t);
 
 // Mirrors scene.player into its entity (position, yaw) each update.
 void playerSyncSystem(Scene& scene);
@@ -37,7 +37,7 @@ void bodySystem(Scene& scene, float dt);
 void portalSystem(Scene& scene, float dt);
 
 // Starts a hit flash on `e`: drawn white for `seconds` (adds a Flash, or restarts it).
-void flash(Scene& scene, Entity e, float seconds = 0.15f);
+void flash(Scene& scene, EntityId e, float seconds = 0.15f);
 // Counts every Flash down; a finished one stays at 0 (drawn normally).
 void flashSystem(Scene& scene, float dt);
 

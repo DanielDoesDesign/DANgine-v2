@@ -24,7 +24,7 @@ struct Playing { // the cutscene playing
     std::string name;
     Sequence seq;
     Camera camera;
-    std::map<std::string, Entity> actors; // spawned by the scene (removed when it ends)
+    std::map<std::string, EntityId> actors; // spawned by the scene (removed when it ends)
     float fade = 0.0f;                    // 1 = black
     bool letterbox = true;
     std::string title, sub;
@@ -52,7 +52,7 @@ float groundAt(Scene& scene, float x, float z) {
     return 0.0f;
 }
 
-Entity who(Scene& scene, const std::string& id) {
+EntityId who(Scene& scene, const std::string& id) {
     if (const auto it = g.actors.find(id); it != g.actors.end()) return it->second;
     return findSpeaker(scene, id);
 }
@@ -97,7 +97,7 @@ SeqAction verb(Scene& scene, const std::string& name, const json& v) {
             const json at = v.value("at", json::array({0, 0}));
             const float x = at[0].get<float>(), z = at[1].get<float>();
             const float y = v.contains("y") ? v["y"].get<float>() : groundAt(scene, x, z);
-            const Entity e = scene.registry.create(); // an actor: a rig and its animator (setRig)
+            const EntityId e = scene.registry.create(); // an actor: a rig and its animator (setRig)
             scene.registry.add<Name>(e, {"rig"});
             scene.registry.add<Transform>(e, {{x, y, z}, v.value("yaw", 0.0f)});
             setRig(scene, e, v.value("model", std::string("assets/models/bb/actor.bbmodel")));
@@ -115,7 +115,7 @@ SeqAction verb(Scene& scene, const std::string& name, const json& v) {
         auto begun = std::make_shared<bool>(false);
         auto t = std::make_shared<float>(0.0f);
         const auto place = [&scene, id, dest, start, then](float k, bool end) {
-            const Entity e = who(scene, id);
+            const EntityId e = who(scene, id);
             Transform* tr = e ? scene.registry.get<Transform>(e) : nullptr;
             if (!tr) return;
             const glm::vec2 p = *start + (dest - *start) * k;
@@ -123,7 +123,7 @@ SeqAction verb(Scene& scene, const std::string& name, const json& v) {
             if (end && !then.empty()) playClip(scene, e, then, {.loop = Loop::Loop});
         };
         return {[&scene, id, dest, time, clip, start, begun, t, place](float dt) {
-                    const Entity e = who(scene, id);
+                    const EntityId e = who(scene, id);
                     Transform* tr = e ? scene.registry.get<Transform>(e) : nullptr;
                     if (!tr) return true;
                     if (!*begun) {
@@ -140,7 +140,7 @@ SeqAction verb(Scene& scene, const std::string& name, const json& v) {
                 },
                 [&scene, id, start, begun, place] {
                     if (!*begun) {
-                        const Entity e = who(scene, id);
+                        const EntityId e = who(scene, id);
                         if (const Transform* tr = e ? scene.registry.get<Transform>(e) : nullptr) *start = {tr->position.x, tr->position.z};
                     }
                     place(1.0f, true);
@@ -164,7 +164,7 @@ SeqAction verb(Scene& scene, const std::string& name, const json& v) {
         const bool loop = v.value("loop", false), wait = v.value("wait", false);
         auto begun = std::make_shared<bool>(false);
         return {[&scene, id, clip, loop, wait, begun](float) {
-                    const Entity e = who(scene, id);
+                    const EntityId e = who(scene, id);
                     if (!*begun) {
                         *begun = true;
                         playClip(scene, e, clip, {.loop = loop ? Loop::Loop : Loop::Once});
@@ -182,7 +182,7 @@ SeqAction verb(Scene& scene, const std::string& name, const json& v) {
         opt.name = v.value("name", std::string());
         auto begun = std::make_shared<bool>(false);
         return {[&scene, id, lines, opt, begun](float) {
-                    const Entity e = who(scene, id);
+                    const EntityId e = who(scene, id);
                     if (!e) return true;
                     if (!*begun) {
                         *begun = true;
@@ -195,7 +195,7 @@ SeqAction verb(Scene& scene, const std::string& name, const json& v) {
                     return true;
                 },
                 [&scene, id] {
-                    if (const Entity e = who(scene, id)) stopSpeaking(scene, e);
+                    if (const EntityId e = who(scene, id)) stopSpeaking(scene, e);
                 },
                 "say " + id};
     }

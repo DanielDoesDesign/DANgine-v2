@@ -17,7 +17,7 @@ std::string goneFlag(const Scene& scene, int index) { return std::format("gone:{
 // The placed entries (LevelRef indices) live right now.
 std::set<int> liveEntries(const Scene& scene) {
     std::set<int> live;
-    for (Entity e : scene.registry.entities()) {
+    for (EntityId e : scene.registry.entities()) {
         if (const LevelRef* ref = scene.registry.get<LevelRef>(e)) live.insert(ref->index);
     }
     return live;
@@ -27,8 +27,8 @@ std::set<int> liveEntries(const Scene& scene) {
 void areaTrackSystem(Scene& scene) {
     if (scene.world.areas.areas.empty()) return;
     auto& reg = scene.registry;
-    std::vector<Entity> fresh; // first seen: they get their components after the loop
-    reg.each<Transform>([&](Entity e, Transform& t) {
+    std::vector<EntityId> fresh; // first seen: they get their components after the loop
+    reg.each<Transform>([&](EntityId e, Transform& t) {
         AreaTracked* tracked = reg.get<AreaTracked>(e);
         if (!tracked) {
             fresh.push_back(e);
@@ -38,7 +38,7 @@ void areaTrackSystem(Scene& scene) {
         tracked->at = t.position;
         if (InArea* in = reg.get<InArea>(e)) in->area = areaAt(scene.world.areas, t.position);
     });
-    for (Entity e : fresh) {
+    for (EntityId e : fresh) {
         const glm::vec3 at = reg.get<Transform>(e)->position;
         reg.add<AreaTracked>(e, {at});
         reg.add<InArea>(e, {areaAt(scene.world.areas, at)});
@@ -55,12 +55,12 @@ int placedArea(const Scene& scene, int index) {
 void onAreaLoaded(Scene& scene, int area, const nlohmann::json& entries) {
     if (area < 0) return;
     const std::set<int> live = liveEntries(scene);
-    std::vector<Entity> spawned;
+    std::vector<EntityId> spawned;
     for (int i = 0; i < static_cast<int>(scene.world.map.entities.size()); ++i) {
         if (placedArea(scene, i) != area || live.contains(i) || scene.flags.contains(goneFlag(scene, i))) continue;
-        if (const Entity e = spawnMapEntity(scene, static_cast<std::size_t>(i), entries); e != kNoEntity) spawned.push_back(e);
+        if (const EntityId e = spawnMapEntity(scene, static_cast<std::size_t>(i), entries); e != kNoEntity) spawned.push_back(e);
     }
-    for (Entity e : spawned) { // sprites standing still take one light sample (lightingSystem does it on load)
+    for (EntityId e : spawned) { // sprites standing still take one light sample (lightingSystem does it on load)
         const SpriteVisual* s = scene.registry.get<SpriteVisual>(e);
         const Transform* t = scene.registry.get<Transform>(e);
         if (!s || !t || scene.registry.has<Body>(e)) continue;
@@ -78,15 +78,15 @@ void onAreaUnloaded(Scene& scene, int area) {
     for (int i = 0; i < static_cast<int>(scene.world.map.entities.size()); ++i) {
         if (placedArea(scene, i) == area && !live.contains(i)) scene.flags.insert(goneFlag(scene, i));
     }
-    std::vector<Entity> leaving;
-    for (Entity e : reg.entities()) {
+    std::vector<EntityId> leaving;
+    for (EntityId e : reg.entities()) {
         const LevelRef* ref = reg.get<LevelRef>(e);
         if (!ref || placedArea(scene, ref->index) != area || e == scene.playerEntity) continue;
         const auto& unloadable = scene.levelHooks.unloadable;
         if (!(unloadable ? unloadable(reg, e) : reg.has<Body>(e) && !reg.has<Solid>(e))) continue;
         leaving.push_back(e);
     }
-    for (Entity e : leaving) {
+    for (EntityId e : leaving) {
         if (const ModelVisual* m = reg.get<ModelVisual>(e); m && scene.renderer) {
             for (const MeshHandle h : m->baked) scene.renderer->destroyMesh(h);
         }

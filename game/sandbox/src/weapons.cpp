@@ -18,7 +18,7 @@
 
 namespace {
 
-using dangine::Entity;
+using dangine::EntityId;
 
 constexpr float kHurtFlash = 0.25f;
 constexpr float kArrowHitRadius = 0.55f;
@@ -69,13 +69,13 @@ const std::vector<WeaponDef>& weaponTable() {
 
 Armory* armoryOf(GameContext& ctx) { return ctx.scene.registry.get<Armory>(ctx.scene.playerEntity); }
 
-glm::vec3 bodyCentre(GameContext& ctx, Entity e) {
+glm::vec3 bodyCentre(GameContext& ctx, EntityId e) {
     return ctx.scene.registry.get<dangine::Transform>(e)->position + glm::vec3(0.0f, 0.35f, 0.0f);
 }
 
 // A flash that only fades: an explosion's fireball (a flame sprite and a light) or a pellet's puff.
 void spawnFlash(GameContext& ctx, const glm::vec3& at, float size, float life, bool light) {
-    const Entity e = ctx.scene.registry.create();
+    const EntityId e = ctx.scene.registry.create();
     ctx.scene.registry.add<dangine::Name>(e, {"flash"});
     ctx.scene.registry.add<dangine::Transform>(e, {at - glm::vec3(0.0f, size * 0.5f, 0.0f), 0.0f});
     ctx.scene.registry.add<dangine::SpriteVisual>(e, {.texture = ctx.assets.torch, .size = {size, size}, .frames = 4, .fps = 4.0f / life, .fullbright = true});
@@ -85,10 +85,10 @@ void spawnFlash(GameContext& ctx, const glm::vec3& at, float size, float life, b
 
 // A burst: everything damageable within `radius` is hurt, less towards the edge (the player too,
 // at half, unless god mode: stand clear of your own rockets).
-void explode(GameContext& ctx, const glm::vec3& at, float radius, float damage, float knockback, Entity owner) {
+void explode(GameContext& ctx, const glm::vec3& at, float radius, float damage, float knockback, EntityId owner) {
     spawnFlash(ctx, at, std::max(1.2f, radius * 0.8f), 0.35f, true);
-    std::vector<std::pair<Entity, float>> hurt;
-    ctx.scene.registry.each<Health, dangine::Transform>([&](Entity e, Health&, dangine::Transform&) {
+    std::vector<std::pair<EntityId, float>> hurt;
+    ctx.scene.registry.each<Health, dangine::Transform>([&](EntityId e, Health&, dangine::Transform&) {
         const float d = glm::length(bodyCentre(ctx, e) - at);
         if (d >= radius) return;
         float amount = damage * (1.0f - 0.7f * d / radius);
@@ -108,7 +108,7 @@ void fireProjectile(GameContext& ctx, const WeaponDef& w, float damage) {
     const dangine::Camera& cam = ctx.scene.player->camera();
     const glm::vec3 start = cam.position + cam.forward() * 0.4f - glm::vec3(0.0f, 0.15f, 0.0f);
     const std::string& kind = w.projectile;
-    const Entity e = ctx.scene.registry.create();
+    const EntityId e = ctx.scene.registry.create();
     ctx.scene.registry.add<dangine::Name>(e, {kind});
     ctx.scene.registry.add<dangine::Transform>(e, {start, glm::degrees(cam.yaw)}); // the model flies tip first along its -z
     ctx.scene.registry.add<dangine::ModelVisual>(e, {ctx.scene.assets.model(*ctx.scene.renderer, blockbenchModelPath(kind == "arrow" ? "arrow" : kind))});
@@ -125,21 +125,21 @@ void fireProjectile(GameContext& ctx, const WeaponDef& w, float damage) {
 
 // A hitscan gun: `pellets` rays in a cone of `spread` degrees, each stopping at the first body or
 // wall; a body takes `damage` per pellet. A puff where each pellet hits. Returns the body hit hardest.
-Entity firePellets(GameContext& ctx, const WeaponDef& w, float damage) {
+EntityId firePellets(GameContext& ctx, const WeaponDef& w, float damage) {
     static std::uint32_t seed = 0x9e3779b9u;
     const auto rnd = [] { seed ^= seed << 13, seed ^= seed >> 17, seed ^= seed << 5; return static_cast<float>(seed & 0xffffff) / 16777215.0f; };
     const dangine::Camera& cam = ctx.scene.player->camera();
     const glm::vec3 eye = cam.position, fwd = cam.forward(), right = cam.right(), up = cam.up();
     const float cone = std::tan(glm::radians(w.spread * 0.5f));
-    std::vector<std::pair<Entity, int>> hits;
+    std::vector<std::pair<EntityId, int>> hits;
     for (int i = 0; i < std::max(1, w.pellets); ++i) {
         const float a = rnd() * glm::two_pi<float>(), r = std::sqrt(rnd()) * cone;
         const glm::vec3 dir = glm::normalize(fwd + right * (std::cos(a) * r) + up * (std::sin(a) * r));
         float reach = 60.0f;
         dangine::RayHit wall;
         if (ctx.scene.world.collision.raycast(eye, dir, reach, wall)) reach = wall.distance;
-        Entity victim = dangine::kNoEntity;
-        ctx.scene.registry.each<Health, dangine::Transform>([&](Entity e, Health&, dangine::Transform&) {
+        EntityId victim = dangine::kNoEntity;
+        ctx.scene.registry.each<Health, dangine::Transform>([&](EntityId e, Health&, dangine::Transform&) {
             if (e == ctx.scene.playerEntity) return;
             const glm::vec3 c = bodyCentre(ctx, e);
             const float t = glm::dot(c - eye, dir);
@@ -153,7 +153,7 @@ Entity firePellets(GameContext& ctx, const WeaponDef& w, float damage) {
         }
         if (reach < 60.0f) spawnFlash(ctx, eye + dir * (reach - 0.05f), 0.25f, 0.15f, false);
     }
-    Entity hardest = dangine::kNoEntity;
+    EntityId hardest = dangine::kNoEntity;
     int most = 0;
     for (const auto& [e, n] : hits) {
         hurtEntity(ctx, e, damage * static_cast<float>(n), eye, w.knockback * std::min(1.0f, static_cast<float>(n) / 3.0f));
@@ -180,7 +180,7 @@ const WeaponDef& equippedWeapon(const GameContext& ctx) {
     return w ? *w : weaponTable()[0];
 }
 
-void hurtEntity(GameContext& ctx, Entity target, float damage, const glm::vec3& from, float knockback) {
+void hurtEntity(GameContext& ctx, EntityId target, float damage, const glm::vec3& from, float knockback) {
     Health* h = ctx.scene.registry.get<Health>(target);
     if (!h) return;
     h->hp -= damage;
@@ -213,7 +213,7 @@ namespace {
 
 // The blow itself: pellets, a projectile, or every damageable thing in the cone. `power`: the
 // blow's charge (0..1), up to chargeDamage times the damage.
-Entity resolveAttack(GameContext& ctx, const WeaponDef& w, int which, float power = 0.0f) {
+EntityId resolveAttack(GameContext& ctx, const WeaponDef& w, int which, float power = 0.0f) {
     const float damageScale = (which == 1 ? w.attack2Damage : 1.0f) * (1.0f + std::clamp(power, 0.0f, 1.0f) * (w.chargeDamage - 1.0f));
     if (w.pellets > 0) return firePellets(ctx, w, w.damage * damageScale * playerDamageScale(ctx));
     if (w.arrowSpeed > 0.0f) {
@@ -224,8 +224,8 @@ Entity resolveAttack(GameContext& ctx, const WeaponDef& w, int which, float powe
     const glm::vec3 eye = ctx.scene.player->camera().position;
     const glm::vec3 fwd = ctx.scene.player->camera().forward();
     const glm::vec2 fwd2 = glm::normalize(glm::vec2(fwd.x, fwd.z));
-    std::vector<std::pair<float, Entity>> inReach;
-    ctx.scene.registry.each<Health, dangine::Transform>([&](Entity e, Health&, dangine::Transform& t) {
+    std::vector<std::pair<float, EntityId>> inReach;
+    ctx.scene.registry.each<Health, dangine::Transform>([&](EntityId e, Health&, dangine::Transform& t) {
         if (e == ctx.scene.playerEntity) return;
         const glm::vec3 to = t.position + glm::vec3(0, 0.3f, 0) - eye;
         const float d = glm::length(glm::vec2(to.x, to.z));
@@ -244,7 +244,7 @@ Entity resolveAttack(GameContext& ctx, const WeaponDef& w, int which, float powe
 
 } // namespace
 
-Entity playerAttack(GameContext& ctx, int which, bool immediate) {
+EntityId playerAttack(GameContext& ctx, int which, bool immediate) {
     Armory* armory = armoryOf(ctx);
     if (armory && (armory->cooldown > 0.0f || armory->hitAt >= 0.0f)) return dangine::kNoEntity;
     const WeaponDef& w = equippedWeapon(ctx);
@@ -376,8 +376,8 @@ void armorySystem(GameContext& ctx, float dt) {
 
 void projectileSystem(GameContext& ctx, float dt) {
     auto& reg = ctx.scene.registry;
-    std::vector<std::pair<Entity, glm::vec3>> bursts; // (explode after the loop: it adds entities)
-    reg.each<Projectile, dangine::Transform>([&](Entity e, Projectile& p, dangine::Transform& t) {
+    std::vector<std::pair<EntityId, glm::vec3>> bursts; // (explode after the loop: it adds entities)
+    reg.each<Projectile, dangine::Transform>([&](EntityId e, Projectile& p, dangine::Transform& t) {
         p.life -= dt;
         if (p.life <= 0.0f) {
             if (p.bounce && !p.flash) bursts.emplace_back(e, t.position); // a grenade's fuse
@@ -389,9 +389,9 @@ void projectileSystem(GameContext& ctx, float dt) {
         const glm::vec3 delta = p.velocity * dt;
 
         // Anything damageable near the segment travelled this step? (closest point on segment)
-        Entity victim = dangine::kNoEntity;
+        EntityId victim = dangine::kNoEntity;
         float best = kArrowHitRadius;
-        reg.each<Health, dangine::Transform>([&](Entity other, Health&, dangine::Transform&) {
+        reg.each<Health, dangine::Transform>([&](EntityId other, Health&, dangine::Transform&) {
             if (other == p.owner) return;
             const glm::vec3 c = bodyCentre(ctx, other);
             const float len2 = glm::dot(delta, delta);

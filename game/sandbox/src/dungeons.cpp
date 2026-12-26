@@ -7,7 +7,7 @@
 #include <cmath>
 #include <optional>
 
-using dangine::Entity;
+using dangine::EntityId;
 using nlohmann::json;
 
 namespace {
@@ -131,7 +131,7 @@ json buildGeneratedDungeon(const json& level) {
     return out;
 }
 
-void makeBoss(GameContext& ctx, Entity e, const std::string& flag, const std::string& title) {
+void makeBoss(GameContext& ctx, EntityId e, const std::string& flag, const std::string& title) {
     auto& reg = ctx.scene.registry;
     reg.add<Boss>(e, {flag, title});
     if (Health* h = reg.get<Health>(e)) h->max = h->hp = h->max * kBossHp;
@@ -154,16 +154,16 @@ void makeBoss(GameContext& ctx, Entity e, const std::string& flag, const std::st
 
 void finishDungeon(GameContext& ctx, const json& level) {
     if (const json& exit = level.value("exit", json()); exit.is_object()) {
-        ctx.scene.registry.each<dangine::Portal>([&](Entity, dangine::Portal& p) {
+        ctx.scene.registry.each<dangine::Portal>([&](EntityId, dangine::Portal& p) {
             p.level = exit.value("level", p.level);
             p.spawn = exit.value("spawn", p.spawn);
         });
     }
     if (level.value("door", json()) != json(true)) { // exit doors stand open unless the level asks for doors
-        std::vector<Entity> doors;
-        ctx.scene.registry.each<DoorLeaf>([&](Entity e, DoorLeaf&) { doors.push_back(e); });
-        for (const Entity e : doors) {
-            const Entity leaf = ctx.scene.registry.get<DoorLeaf>(e)->leaf;
+        std::vector<EntityId> doors;
+        ctx.scene.registry.each<DoorLeaf>([&](EntityId e, DoorLeaf&) { doors.push_back(e); });
+        for (const EntityId e : doors) {
+            const EntityId leaf = ctx.scene.registry.get<DoorLeaf>(e)->leaf;
             if (const dangine::ModelVisual* m = ctx.scene.registry.get<dangine::ModelVisual>(leaf)) {
                 for (const dangine::MeshHandle h : m->baked) ctx.scene.renderer->destroyMesh(h);
             }
@@ -173,8 +173,8 @@ void finishDungeon(GameContext& ctx, const json& level) {
     }
     // The boss: the entity whose entry carries "boss": {"title": ...}.
     const json& entries = level.value("entities", json::array());
-    std::vector<std::pair<Entity, std::string>> bosses;
-    ctx.scene.registry.each<dangine::LevelRef>([&](Entity e, dangine::LevelRef& ref) {
+    std::vector<std::pair<EntityId, std::string>> bosses;
+    ctx.scene.registry.each<dangine::LevelRef>([&](EntityId e, dangine::LevelRef& ref) {
         if (ref.index < 0 || ref.index >= static_cast<int>(entries.size())) return;
         const json& b = entries[static_cast<std::size_t>(ref.index)].value("boss", json());
         if (b.is_object()) bosses.emplace_back(e, b.value("title", "The Master"));
@@ -185,7 +185,7 @@ void finishDungeon(GameContext& ctx, const json& level) {
     }
 }
 
-void applyEntityParams(GameContext& ctx, Entity e, const json& params) {
+void applyEntityParams(GameContext& ctx, EntityId e, const json& params) {
     if (dangine::Portal* p = ctx.scene.registry.get<dangine::Portal>(e)) {
         p->level = params.value("to", p->level);
         if (auto it = ctx.scene.world.spawns.find("_door"); it != ctx.scene.world.spawns.end()) { // the entrance's arrival point

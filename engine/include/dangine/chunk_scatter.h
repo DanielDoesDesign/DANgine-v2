@@ -71,9 +71,9 @@ std::vector<ScatterItem> scatterLevel(const ScatterRules& rules, const BiomeMap&
 
 // Spawns the items (a chunk loading), then runs the game's levelHooks.afterSpawn. They are
 // unlit until the lighting bakes them. Returns what was spawned, for despawnScatter.
-std::vector<Entity> spawnScatter(Scene& scene, const std::vector<ScatterItem>& items);
+std::vector<EntityId> spawnScatter(Scene& scene, const std::vector<ScatterItem>& items);
 // Removes what spawnScatter made (a chunk unloading), with its baked meshes; already gone ones (a slain
 // monster) are skipped.
-void despawnScatter(Scene& scene, const std::vector<Entity>& spawned);
+void despawnScatter(Scene& scene, const std::vector<EntityId>& spawned);
 
 } // namespace dangine

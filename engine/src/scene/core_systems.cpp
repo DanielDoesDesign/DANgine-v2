@@ -36,18 +36,18 @@ void lightingSystem(Scene& scene) {
     scene.world.lighting.ambient = scene.world.map.ambient;
     scene.world.lighting.sunDirection = sunDirection;
     scene.world.lighting.sunColor = sunColor;
-    reg.each<LightSource, Transform>([&](Entity, LightSource& l, Transform& t) {
+    reg.each<LightSource, Transform>([&](EntityId, LightSource& l, Transform& t) {
         scene.world.lighting.lights.push_back({t.position + glm::vec3(0.0f, l.height, 0.0f), l.color, l.radius});
     });
     // Static sprites: one light sample each.
-    reg.each<SpriteVisual, Transform>([&](Entity e, SpriteVisual& s, Transform& t) {
+    reg.each<SpriteVisual, Transform>([&](EntityId e, SpriteVisual& s, Transform& t) {
         if (reg.has<Body>(e)) return;
         const glm::vec3 light =
             s.fullbright ? glm::vec3(1.0f) : sampleGridLight(scene.world.map, scene.world.lighting, t.position + glm::vec3(0, 0.5f, 0));
         reg.add<LitTint>(e, {light});
     });
     // Static models: bake a lit copy per instance.
-    reg.each<ModelVisual, Transform>([&](Entity e, ModelVisual& m, Transform& t) {
+    reg.each<ModelVisual, Transform>([&](EntityId e, ModelVisual& m, Transform& t) {
         if (reg.has<Body>(e) || !m.model) return;
         for (MeshHandle h : m.baked) scene.renderer->destroyMesh(h);
         m.baked.clear();
@@ -61,18 +61,18 @@ void lightingSystem(Scene& scene) {
 
 void poseSnapshotSystem(Scene& scene) {
     Registry& reg = scene.registry;
-    std::vector<Entity> fresh;
-    reg.each<Body, Transform>([&](Entity e, Body&, Transform& t) {
+    std::vector<EntityId> fresh;
+    reg.each<Body, Transform>([&](EntityId e, Body&, Transform& t) {
         if (PrevPose* p = reg.get<PrevPose>(e)) *p = {t.position, t.yawDeg};
         else fresh.push_back(e);
     });
-    for (const Entity e : fresh) { // not inside each(): adding a component may move the storage
+    for (const EntityId e : fresh) { // not inside each(): adding a component may move the storage
         const Transform& t = *reg.get<Transform>(e);
         reg.add<PrevPose>(e, {t.position, t.yawDeg});
     }
 }
 
-Transform shownTransform(const Registry& reg, Entity e, const Transform& t) {
+Transform shownTransform(const Registry& reg, EntityId e, const Transform& t) {
     const PrevPose* p = reg.get<PrevPose>(e);
     if (!p) return t;
     const float a = frameAlpha();
@@ -91,7 +91,7 @@ void playerSyncSystem(Scene& scene) {
 }
 
 void bodySystem(Scene& scene, float dt) {
-    scene.registry.each<Body, Transform>([&](Entity e, Body& body, Transform& t) {
+    scene.registry.each<Body, Transform>([&](EntityId e, Body& body, Transform& t) {
         if (scene.registry.has<Asleep>(e)) return; // far away: it holds still (sleep.h)
         body.controller.update(scene.world.collision, body.input, dt, body.settings);
         // Bodies and the player are Jolt characters: they block each other (no push-apart needed).
@@ -107,8 +107,8 @@ void portalSystem(Scene& scene, float dt) {
     const Transform* pt = scene.registry.get<Transform>(scene.playerEntity);
     if (!pt || scene.travel || (scene.player && scene.player->noclip())) return;
     const glm::vec3 feet = pt->position + glm::vec3(0.0f, 0.1f, 0.0f);
-    scene.registry.each<Sealed>([&](Entity, Sealed& s) { s.cooldown = std::max(0.0f, s.cooldown - dt); });
-    scene.registry.each<Portal>([&](Entity e, Portal& p) {
+    scene.registry.each<Sealed>([&](EntityId, Sealed& s) { s.cooldown = std::max(0.0f, s.cooldown - dt); });
+    scene.registry.each<Portal>([&](EntityId e, Portal& p) {
         if (scene.travel) return;
         const auto& b = p.trigger;
         if (feet.x > b.min.x && feet.x < b.max.x && feet.y > b.min.y && feet.y < b.max.y && feet.z > b.min.z &&
@@ -123,13 +123,13 @@ void portalSystem(Scene& scene, float dt) {
     });
 }
 
-void flash(Scene& scene, Entity e, float seconds) {
+void flash(Scene& scene, EntityId e, float seconds) {
     if (Flash* f = scene.registry.get<Flash>(e)) f->time = seconds;
     else scene.registry.add<Flash>(e, {seconds});
 }
 
 void flashSystem(Scene& scene, float dt) {
-    scene.registry.each<Flash>([&](Entity, Flash& f) { f.time = std::max(0.0f, f.time - dt); });
+    scene.registry.each<Flash>([&](EntityId, Flash& f) { f.time = std::max(0.0f, f.time - dt); });
 }
 
 namespace {
@@ -161,7 +161,7 @@ TextureHandle blobShadowTexture(Renderer& r) {
 template <typename Culled>
 static void drawBlobShadowsImpl(Scene& scene, Renderer& r, const Culled& culled) {
     TextureHandle texture = 0;
-    scene.registry.each<BlobShadow, Transform>([&](Entity e, BlobShadow& b, Transform& now) {
+    scene.registry.each<BlobShadow, Transform>([&](EntityId e, BlobShadow& b, Transform& now) {
         if (culled(e)) return;
         const Transform t = shownTransform(scene.registry, e, now);
         RayHit hit;
@@ -184,7 +184,7 @@ void renderSystem(Scene& scene, Renderer& r, double time, const AreaCull* cull) 
     { // The lights the haze glows around: the nearest few to the eye.
         const glm::vec3 eye = activeCamera(scene).position;
         std::vector<std::pair<float, ScatterLight>> near;
-        scene.registry.each<LightSource, Transform>([&](Entity, LightSource& l, Transform& t) {
+        scene.registry.each<LightSource, Transform>([&](EntityId, LightSource& l, Transform& t) {
             const glm::vec3 p = t.position + glm::vec3(0.0f, l.height, 0.0f);
             const float d = glm::length(p - eye);
             if (d < 40.0f) near.push_back({d, {p, l.radius * 0.45f, l.color}});
@@ -198,16 +198,16 @@ void renderSystem(Scene& scene, Renderer& r, double time, const AreaCull* cull) 
         r.setScatterLights(lights);
     }
     auto& reg = scene.registry;
-    const auto hurt = [&](Entity e, glm::vec3 c) {
+    const auto hurt = [&](EntityId e, glm::vec3 c) {
         if (const Tint* tint = reg.get<Tint>(e)) c *= tint->color;
         return (scene.flashRed && scene.flashRed(reg, e)) ? glm::vec3(1.6f, 0.4f, 0.4f) : c;
     };
-    const auto mark = [&](Entity e, glm::vec3 c) { return markTint(c, e == scene.selectedEntity, e == scene.highlight, time); };
-    const auto culled = [&](Entity e) { // in an area the camera cannot see (area_cull.h)
+    const auto mark = [&](EntityId e, glm::vec3 c) { return markTint(c, e == scene.selectedEntity, e == scene.highlight, time); };
+    const auto culled = [&](EntityId e) { // in an area the camera cannot see (area_cull.h)
         const InArea* in = cull ? reg.get<InArea>(e) : nullptr;
         return in && !cull->shows(in->area);
     };
-    reg.each<SpriteVisual, Transform>([&](Entity e, SpriteVisual& s, Transform& now) {
+    reg.each<SpriteVisual, Transform>([&](EntityId e, SpriteVisual& s, Transform& now) {
         if (culled(e)) return;
         const Transform t = shownTransform(reg, e, now);
         const LitTint* lit = reg.get<LitTint>(e);
@@ -227,7 +227,7 @@ void renderSystem(Scene& scene, Renderer& r, double time, const AreaCull* cull) 
         }
     });
     drawBlobShadowsImpl(scene, r, culled);
-    reg.each<ModelVisual, Transform>([&](Entity e, ModelVisual& m, Transform& now) {
+    reg.each<ModelVisual, Transform>([&](EntityId e, ModelVisual& m, Transform& now) {
         if (!m.model || culled(e)) return;
         const Transform t = shownTransform(reg, e, now);
         Transform shown = t;
@@ -250,7 +250,7 @@ void renderSystem(Scene& scene, Renderer& r, double time, const AreaCull* cull) 
             r.drawMesh(m.model->meshes[i], m.model->textures[i], mm, tint);
         }
     });    // Rigs (rigs.h): posed by their Animator, lit like moving models.
-    reg.each<RigVisual, Transform>([&](Entity e, RigVisual& v, Transform& now) {
+    reg.each<RigVisual, Transform>([&](EntityId e, RigVisual& v, Transform& now) {
         if (!v.rig || culled(e)) return;
         const Transform t = shownTransform(reg, e, now);
         const glm::vec3 light = sampleGridLight(scene.world.map, scene.world.lighting, t.position + glm::vec3(0, 0.5f, 0));

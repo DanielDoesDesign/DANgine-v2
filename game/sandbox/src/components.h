@@ -48,7 +48,7 @@ struct Projectile {
     float knockback = 3.0f;
     float life = 4.0f; // seconds left (then removed)
     bool stuck = false;
-    dangine::Entity owner = dangine::kNoEntity;
+    dangine::EntityId owner = dangine::kNoEntity;
     float gravity = 0.3f;  // times g (arrows arc gently; spikes and rockets fly straight)
     float splash = 0.0f;   // > 0: bursts (hurting everything within this radius) instead of a plain hit
     bool bounce = false;   // grenades: off walls and floors, bursting when the fuse (life) runs out
@@ -72,7 +72,7 @@ struct DungeonGate {
 
 // A button on a gate's wall panel: which setting it changes; pressed in for a moment.
 struct GateControl {
-    dangine::Entity gate = 0;
+    dangine::EntityId gate = 0;
     int setting = 0; // 0 danger, 1 size, 2 monsters, 3 layout
     float pressed = 0.0f;
     glm::vec3 rest{0.0f};
@@ -80,7 +80,7 @@ struct GateControl {
 
 // The lamp on a gate's panel: its colour tells the danger.
 struct GateLamp {
-    dangine::Entity gate = 0;
+    dangine::EntityId gate = 0;
 };
 
 // What a merchant sells. `item` uses Pickup's names; weapons carry their price in weaponDefs().
@@ -145,7 +145,7 @@ struct Level {
 
 // An exit door's shut leaf, its own model entity ("door": false removes it, dungeons.h).
 struct DoorLeaf {
-    dangine::Entity leaf = dangine::kNoEntity;
+    dangine::EntityId leaf = dangine::kNoEntity;
 };
 
 // A dungeon's master: when it dies the world flag is set (completing quests, opening doors).

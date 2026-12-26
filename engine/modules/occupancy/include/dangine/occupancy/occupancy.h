@@ -56,10 +56,10 @@ void resetOccupancy(const Scene& scene, Occupancy& occ);
 
 // Places an Occupant now: claims the cell it stands in, else the nearest free cell, and moves the
 // entity to that cell's centre on the ground. False when the grid is full (it stays unplaced).
-bool placeOccupant(Scene& scene, Occupancy& occ, Entity e);
+bool placeOccupant(Scene& scene, Occupancy& occ, EntityId e);
 // Frees the entity's cell (call before destroying an occupant; the system also sweeps up after
 // destroyed ones).
-void releaseOccupant(Scene& scene, Occupancy& occ, Entity e);
+void releaseOccupant(Scene& scene, Occupancy& occ, EntityId e);
 
 // One tick: every awake ProbedBody moves (probedMove), occupants keep to free cells. Bodies with a
 // PrevPose get it set first, for drawing between ticks.

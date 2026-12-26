@@ -66,7 +66,7 @@ const WeaponDef& equippedWeapon(const GameContext& ctx);
 // Attack with the equipped weapon (respects its cooldown): `which` 0 = primary, 1 = secondary.
 // With an attack clip the blow lands at the clip's "hit" event (arrows leave at "release"), applied
 // by armorySystem; `immediate` resolves it now instead (tools). Returns the first entity hit now, or kNoEntity.
-dangine::Entity playerAttack(GameContext& ctx, int which = 0, bool immediate = false);
+dangine::EntityId playerAttack(GameContext& ctx, int which = 0, bool immediate = false);
 // The attack buttons this frame (main.cpp): guns and plain weapons attack while held; a weapon
 // that charges winds up while held and strikes when let go (sb_charge 0: never charges).
 void playerAttackInput(GameContext& ctx, bool primary, bool secondary);
@@ -83,7 +83,7 @@ void cycleWeapon(GameContext& ctx, int step);
 bool giveWeapon(GameContext& ctx, std::string_view id, bool ignoreSlots = false); // ignoreSlots: the giveall cheat
 
 // Damage + knockback + hurt flash on one entity; `from` is where the blow came from.
-void hurtEntity(GameContext& ctx, dangine::Entity target, float damage, const glm::vec3& from, float knockback);
+void hurtEntity(GameContext& ctx, dangine::EntityId target, float damage, const glm::vec3& from, float knockback);
 
 // Arrows fly, fall a little, stick in walls and ground, and hurt what they hit.
 void projectileSystem(GameContext& ctx, float dt);

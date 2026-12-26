@@ -94,14 +94,14 @@ void Thumbnails::build(Scene& scene, Renderer& r, std::size_t index) {
 
     // Bounds of everything it made.
     glm::vec3 lo(1e30f), hi(-1e30f);
-    sc.registry.each<ModelVisual, Transform>([&](Entity, ModelVisual& m, Transform& t) {
+    sc.registry.each<ModelVisual, Transform>([&](EntityId, ModelVisual& m, Transform& t) {
         if (m.model) grow(lo, hi, placed(t, m.lift), m.model->obj.boundsMin, m.model->obj.boundsMax);
     });
-    sc.registry.each<SpriteVisual, Transform>([&](Entity, SpriteVisual& s, Transform& t) {
+    sc.registry.each<SpriteVisual, Transform>([&](EntityId, SpriteVisual& s, Transform& t) {
         const float hw = s.size.x * 0.5f;
         grow(lo, hi, placed(t, s.lift), {-hw, 0.0f, -hw}, {hw, s.size.y, hw});
     });
-    sc.registry.each<RigVisual, Transform>([&](Entity, RigVisual& v, Transform& t) {
+    sc.registry.each<RigVisual, Transform>([&](EntityId, RigVisual& v, Transform& t) {
         glm::vec3 a, b;
         if (v.rig) rigBounds(*v.rig, a, b), grow(lo, hi, placed(t, 0.0f), a, b);
     });
@@ -134,7 +134,7 @@ void Thumbnails::build(Scene& scene, Renderer& r, std::size_t index) {
     if (tex && r.beginOffscreen(tex, kBackground)) {
         r.setCamera(cam);
         r.setFog({});
-        sc.registry.each<ModelVisual, Transform>([&](Entity e, ModelVisual& m, Transform& t) {
+        sc.registry.each<ModelVisual, Transform>([&](EntityId e, ModelVisual& m, Transform& t) {
             if (!m.model) return;
             glm::vec3 tint = m.tint;
             if (const Tint* t2 = sc.registry.get<Tint>(e)) tint *= t2->color;
@@ -143,10 +143,10 @@ void Thumbnails::build(Scene& scene, Renderer& r, std::size_t index) {
                 r.drawMesh(m.model->meshes[i], m.model->textures[i], mm, glm::vec4(tint, 1.0f));
             }
         });
-        sc.registry.each<RigVisual, Transform>([&](Entity, RigVisual& v, Transform& t) {
+        sc.registry.each<RigVisual, Transform>([&](EntityId, RigVisual& v, Transform& t) {
             if (v.rig) drawRig(r, *v.rig, nullptr, placed(t, 0.0f), glm::vec4(v.tint, 1.0f)); // rest pose
         });
-        sc.registry.each<SpriteVisual, Transform>([&](Entity e, SpriteVisual& s, Transform& t) {
+        sc.registry.each<SpriteVisual, Transform>([&](EntityId e, SpriteVisual& s, Transform& t) {
             const Tint* t2 = sc.registry.get<Tint>(e);
             r.drawSprite(s.texture, t.position + glm::vec3(0.0f, s.lift, 0.0f), s.size, spriteFrame(0, s.frames),
                          glm::vec4(t2 ? t2->color : glm::vec3(1.0f), 1.0f));
@@ -156,8 +156,8 @@ void Thumbnails::build(Scene& scene, Renderer& r, std::size_t index) {
     imguiIds_[index] = r.imguiTexture(tex);
     ++built_;
 
-    const std::vector<Entity> made = sc.registry.entities();
-    for (Entity e : made) sc.registry.destroy(e);
+    const std::vector<EntityId> made = sc.registry.entities();
+    for (EntityId e : made) sc.registry.destroy(e);
     sc.world.collision.clear();
     sc.world.spawns.clear();
 }

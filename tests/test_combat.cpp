@@ -13,9 +13,9 @@ using namespace dangine::combat;
 
 namespace {
 
-Entity dummy(Scene& scene, glm::vec3 at, int health = 100, int team = kNoTeam) {
+EntityId dummy(Scene& scene, glm::vec3 at, int health = 100, int team = kNoTeam) {
     Registry& reg = scene.registry;
-    const Entity e = reg.create();
+    const EntityId e = reg.create();
     reg.add<Transform>(e, {.position = at});
     reg.add<Health>(e, {.value = health, .max = health});
     reg.add<Hurtbox>(e, {});
@@ -52,7 +52,7 @@ TEST_CASE("friendly fire: applyHit follows cb_friendly_fire") {
     resetCombat();
     Scene scene;
     registerCombat(scene);
-    const Entity ally = dummy(scene, {0, 0, 0}, 100, 1);
+    const EntityId ally = dummy(scene, {0, 0, 0}, 100, 1);
     int events = 0;
     onHit([&](Scene&, const Hit&) { ++events; });
     console().exec("cb_friendly_fire 0");
@@ -119,7 +119,7 @@ TEST_CASE("applyHit: health, death once, events in order") {
     resetCombat();
     Scene scene;
     registerCombat(scene);
-    const Entity e = dummy(scene, {0, 0, 0}, 12);
+    const EntityId e = dummy(scene, {0, 0, 0}, 12);
     std::vector<std::string> heard;
     onHit([&](Scene&, const Hit& h) { heard.push_back("hit " + std::to_string(h.dealt)); });
     onDeath([&](Scene&, const Hit& h) { heard.push_back("death " + std::to_string(h.target)); });
@@ -144,8 +144,8 @@ TEST_CASE("projectile: a disc hits for its direct damage, then its explosion rea
     defineExplosion({.name = "disc_explosion", .radius = 2.0f, .expandTime = 0.3f, .maxDamage = 10.0f, .knockback = 25.0f,
                      .damagePower = 0.5f, .knockbackPower = 0.5f});
     defineProjectile({.name = "disc", .speed = 10.0f, .damage = 8, .knockback = 10.0f, .hitType = "disc_direct", .explosion = "disc_explosion"});
-    const Entity shooter = dummy(scene, {0, 0, 0});
-    const Entity target = dummy(scene, {3, 0, 0});
+    const EntityId shooter = dummy(scene, {0, 0, 0});
+    const EntityId target = dummy(scene, {3, 0, 0});
     std::vector<Hit> hits;
     onHit([&](Scene&, const Hit& h) { hits.push_back(h); });
     REQUIRE(fire(scene, "disc", {0.3f, 0.2f, 0}, {1, 0, 0}, shooter) != kNoEntity);
@@ -175,10 +175,10 @@ TEST_CASE("projectile: a grenade bounces, comes to rest, and explodes when its f
     defineExplosion({.name = "grenade_explosion", .radius = 3.0f, .expandTime = 0.2f, .maxDamage = 125.0f, .damagePower = 0.1f});
     defineProjectile({.name = "grenade", .lifetime = 2.0f, .radius = 0.08f, .gravity = 3.92f, .bounce = 0.5f, .damage = 5,
                       .explosion = "grenade_explosion", .onHit = OnContact::Pass, .onWorld = OnContact::Bounce, .onExpire = OnContact::Explode});
-    const Entity near = dummy(scene, {1, 0, 0}, 500);
-    const Entity mid = dummy(scene, {2, 0, 0}, 500);
-    const Entity far = dummy(scene, {5, 0, 0}, 500);
-    const Entity g = fire(scene, *findProjectile("grenade"), {0, 0.5f, 0}, glm::vec3(0.0f));
+    const EntityId near = dummy(scene, {1, 0, 0}, 500);
+    const EntityId mid = dummy(scene, {2, 0, 0}, 500);
+    const EntityId far = dummy(scene, {5, 0, 0}, 500);
+    const EntityId g = fire(scene, *findProjectile("grenade"), {0, 0.5f, 0}, glm::vec3(0.0f));
     step(scene, 110);
     REQUIRE(scene.registry.has<Projectile>(g));
     CHECK(scene.registry.get<Projectile>(g)->resting);
@@ -198,8 +198,8 @@ TEST_CASE("projectile: a grenade bounces, comes to rest, and explodes when its f
 TEST_CASE("hitscan: the nearest hurtbox, unless a wall comes first; the ignored one is skipped") {
     resetCombat();
     Scene scene;
-    const Entity shooter = dummy(scene, {0, 0, 0});
-    const Entity a = dummy(scene, {4, 0, 0});
+    const EntityId shooter = dummy(scene, {0, 0, 0});
+    const EntityId a = dummy(scene, {4, 0, 0});
     dummy(scene, {6, 0, 0});
     ScanHit h = hitscan(scene, {0, 0.2f, 0}, {1, 0, 0}, 20.0f, shooter);
     CHECK(h.entity == a);

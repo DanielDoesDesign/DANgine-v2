@@ -43,8 +43,8 @@ bool rayHurtbox(const Transform& t, const Hurtbox& h, const glm::vec3& origin, c
 
 // A hit as a damage dealer sends it.
 struct HitRequest {
-    Entity target = kNoEntity;
-    Entity source = kNoEntity;     // who dealt it (the shooter), if anyone
+    EntityId target = kNoEntity;
+    EntityId source = kNoEntity;     // who dealt it (the shooter), if anyone
     int sourceTeam = kNoTeam;      // the dealer's team id (kNoTeam: none, always a full hit)
     float damage = 0.0f;
     glm::vec3 knockback{0.0f};     // the impulse (m/s) for whoever moves the target

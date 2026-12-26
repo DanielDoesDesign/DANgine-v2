@@ -11,6 +11,6 @@
 // on the wall at z = wallZ, facing -z (north), centred at x. Spawn "gate_<level>" is in front.
 void spawnDungeonGate(GameContext& ctx, const std::string& level, float x, float wallZ);
 // Interact with a gate button or gate (actions "gate_set" / "gate_enter"); returns what happened.
-std::string useGate(GameContext& ctx, dangine::Entity focus);
+std::string useGate(GameContext& ctx, dangine::EntityId focus);
 // Buttons spring back after a press.
 void gateSystem(GameContext& ctx, float dt);

@@ -152,8 +152,8 @@ struct World {
 
 // What the sleep system (sleep.h) asks the game. Bodies and Animators always count as sleepers.
 struct SleepRules {
-    std::function<bool(const Registry&, Entity)> sleeper;  // also a sleeper (e.g. an AI); may be empty
-    std::function<bool(const Registry&, Entity)> fighting; // stays awake whatever the distance; may be empty
+    std::function<bool(const Registry&, EntityId)> sleeper;  // also a sleeper (e.g. an AI); may be empty
+    std::function<bool(const Registry&, EntityId)> fighting; // stays awake whatever the distance; may be empty
 };
 
 struct Scene;
@@ -175,7 +175,7 @@ struct StoryHooks {
     std::function<void(const std::string& title, const std::string& subtitle)> banner;
     // Runs one of the game's own conversation effects (declared with addConversationEffect, the
     // sandbox's "shop"): `words` is the effect split on spaces, the verb first.
-    std::function<void(Scene&, Entity self, const std::vector<std::string>& words)> effect;
+    std::function<void(Scene&, EntityId self, const std::vector<std::string>& words)> effect;
 };
 
 // What level loading (levels.h) and streaming (chunk_entities.h outdoors, area_entities.h underground)
@@ -185,14 +185,14 @@ struct LevelHooks {
     std::function<void(Scene&)> afterSpawn;
     // May an unloading area take this placed entity with it (it respawns when the area loads again)?
     // Empty: anything with a Body that is not Solid.
-    std::function<bool(const Registry&, Entity)> unloadable;
+    std::function<bool(const Registry&, EntityId)> unloadable;
 
     // Loading. clearing: the level is about to be cleared (the registry still holds it).
     std::function<void(Scene&)> clearing;
     // Rewrite the parsed level before it is built (a generator, say); true when it did.
     std::function<bool(Scene&, nlohmann::json& level)> build;
     // The game's params on a spawned level entity (`entry`, its `index` in the level's "entities").
-    std::function<void(Scene&, Entity, const nlohmann::json& entry, int index)> entityParams;
+    std::function<void(Scene&, EntityId, const nlohmann::json& entry, int index)> entityParams;
     // After the geometry and the entities, before the blocks.
     std::function<void(Scene&, const nlohmann::json& level)> finish;
     // The player has arrived: scene.playerEntity (Name "player", Transform) is new; add the game's
@@ -204,7 +204,7 @@ struct LevelHooks {
     // (it carries nothing across). The engine then clears the world flags and enters the level again.
     std::function<void(Scene&)> respawn;
     // Scattered prefabs that keep their own spacing (chunk_scatter.h: roaming creatures).
-    std::function<bool(const Registry&, Entity)> roamer;
+    std::function<bool(const Registry&, EntityId)> roamer;
 };
 
 // The session around the active World.
@@ -220,7 +220,7 @@ struct Scene {
     // player's first-person camera. Read it through activeCamera / activeViewCamera.
     CameraRig* cameraRig = nullptr;
     std::function<void(const std::string&)> say;                  // a line for the player (the game's HUD)
-    std::function<bool(const Registry&, Entity)> flashRed;        // drawn red this frame (the sandbox: just hurt)
+    std::function<bool(const Registry&, EntityId)> flashRed;        // drawn red this frame (the sandbox: just hurt)
     std::function<void()> takeControl;            // a command drives the game now (level, cutscene): close the game's menu
     std::function<std::string(Scene&)> lookText;  // what the crosshair is on (the `look` command); empty: nothing
     const QuestBook* quests = nullptr;               // quests.h, loaded once by the game
@@ -230,7 +230,7 @@ struct Scene {
     std::map<std::string, ErrandKind> errandKinds;   // built in: visit, enter; the game adds its own
     ChunkStreamer* chunks = nullptr; // the overworld's terrain chunks (chunk_stream.h); outdoor levels need one
     Renderer* renderer = nullptr;
-    Entity playerEntity = kNoEntity;
+    EntityId playerEntity = kNoEntity;
     LoadStats loadStats;       // the last level load
     int staticsDrawn = 0, staticsCulled = 0; // level meshes the last drawLevel drew, and skipped outside the view
     std::string levelOverride; // level JSON to load instead of the file, once (the editor's reload)
@@ -239,8 +239,8 @@ struct Scene {
     std::set<std::string> flags; // world facts: "cleared:crypt", "quest:crypt:done", ...
     // Editor marks, drawn by the game's rendering: what the cursor / crosshair is on is drawn
     // brighter, the selection gold. Entities, or blocks by their index in the level's "blocks".
-    Entity highlight = kNoEntity;
-    Entity selectedEntity = kNoEntity;
+    EntityId highlight = kNoEntity;
+    EntityId selectedEntity = kNoEntity;
     int highlightBlock = -1;
     int selectedBlock = -1;
 };

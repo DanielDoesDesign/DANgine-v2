@@ -82,7 +82,7 @@ struct Footprint {
 
 // A placed entity in the world: its entities (itself first) and the collider tags they carry.
 struct Spawned {
-    std::vector<Entity> entities;
+    std::vector<EntityId> entities;
     std::vector<int> tags;
 };
 
@@ -96,16 +96,16 @@ struct ChunkEntityState {
 
 ChunkEntityState* findState(Scene& scene) {
     ChunkEntityState* found = nullptr;
-    scene.registry.each<ChunkEntityState>([&](Entity, ChunkEntityState& s) { found = &s; });
+    scene.registry.each<ChunkEntityState>([&](EntityId, ChunkEntityState& s) { found = &s; });
     return found;
 }
 
 float cellSize(const Scene& scene) { return scene.world.terrain ? scene.world.terrain->cellSize : 2.0f; }
 
 // The CollisionWorld tag of a placed entity's colliders (doors use 0x40000000 | entity).
-int ownTag(Entity e) { return static_cast<int>(0x20000000u | e); }
+int ownTag(EntityId e) { return static_cast<int>(0x20000000u | e); }
 
-bool alive(const Scene& scene, Entity e) { return scene.registry.has<Transform>(e); } // every prefab has one; ids are never reused
+bool alive(const Scene& scene, EntityId e) { return scene.registry.has<Transform>(e); } // every prefab has one; ids are never reused
 
 glm::vec2 turned(glm::vec2 v, float yawDeg) { // (x, z) turned about +y, as glm::rotate does
     const float c = std::cos(glm::radians(yawDeg)), s = std::sin(glm::radians(yawDeg));
@@ -136,11 +136,11 @@ Footprint probeFootprint(Scene& scene, const std::string& type) {
     const ColliderId b0 = scene.world.collision.nextId();
     const bool hadDoor = scene.world.spawns.contains("_door"); // a crypt names its arrival point
     Footprint f;
-    const Entity probe = scene.prefabs.create(type, glm::vec3(0.0f));
+    const EntityId probe = scene.prefabs.create(type, glm::vec3(0.0f));
     if (probe == kNoEntity) return f;
-    const std::vector<Entity> made(reg.entities().begin() + static_cast<std::ptrdiff_t>(n0), reg.entities().end());
+    const std::vector<EntityId> made(reg.entities().begin() + static_cast<std::ptrdiff_t>(n0), reg.entities().end());
     f.entities = made.size();
-    for (const Entity e : made) {
+    for (const EntityId e : made) {
         const Transform* t = reg.get<Transform>(e);
         if (!t) continue;
         grow(f.lo, f.hi, {t->position.x, t->position.z});
@@ -153,7 +153,7 @@ Footprint probeFootprint(Scene& scene, const std::string& type) {
             }
         }
     }
-    for (const Entity e : made) reg.destroy(e);
+    for (const EntityId e : made) reg.destroy(e);
     for (const int tag : claimColliders(scene, b0, ownTag(probe))) scene.world.collision.removeTagged(tag);
     if (!hadDoor) scene.world.spawns.erase("_door");
     return f;
@@ -191,9 +191,9 @@ glm::mat4 modelMatrix(const Transform& t) { // as renderSystem places it
 }
 
 // Lights new static sprites and models with the level's lighting, as lightingSystem does on load.
-void lightSpawned(Scene& scene, const std::vector<Entity>& made) {
+void lightSpawned(Scene& scene, const std::vector<EntityId>& made) {
     auto& reg = scene.registry;
-    for (const Entity e : made) {
+    for (const EntityId e : made) {
         const Transform* t = reg.get<Transform>(e);
         if (!t || reg.has<Body>(e)) continue;
         if (const SpriteVisual* s = reg.get<SpriteVisual>(e)) {
@@ -215,7 +215,7 @@ Spawned spawnEntry(Scene& scene, const json& entry, int index) {
     const std::size_t n0 = reg.entities().size();
     const ColliderId b0 = scene.world.collision.nextId();
     Spawned sp;
-    const Entity e = spawnOutdoorEntity(scene, entry, index);
+    const EntityId e = spawnOutdoorEntity(scene, entry, index);
     if (e == kNoEntity) return sp;
     sp.entities.assign(reg.entities().begin() + static_cast<std::ptrdiff_t>(n0), reg.entities().end());
     sp.tags = claimColliders(scene, b0, ownTag(e));
@@ -227,7 +227,7 @@ void despawn(Scene& scene, const Spawned& sp, int index) {
     auto& reg = scene.registry;
     if (sp.entities.empty()) return;
     if (!alive(scene, sp.entities.front())) scene.flags.insert(goneFlag(scene.world.name, index)); // killed, picked up
-    for (const Entity e : sp.entities) {
+    for (const EntityId e : sp.entities) {
         if (!alive(scene, e)) continue;
         if (const ModelVisual* m = reg.get<ModelVisual>(e); m && scene.renderer) {
             for (const MeshHandle h : m->baked) scene.renderer->destroyMesh(h);
@@ -277,7 +277,7 @@ void adoptChunkEntities(Scene& scene, const json& level) {
     for (const ChunkKey k : chunks) s.index.load(k);
 
     // Each placed entity, and what it brought along: the entities created right after it.
-    const std::vector<Entity> order = reg.entities();
+    const std::vector<EntityId> order = reg.entities();
     std::map<int, std::size_t> at; // entry index -> position in creation order
     for (std::size_t p = 0; p < order.size(); ++p) {
         if (const LevelRef* r = reg.get<LevelRef>(order[p]); r && r->index >= 0) at.emplace(r->index, p);
@@ -297,7 +297,7 @@ void adoptChunkEntities(Scene& scene, const json& level) {
             sp.entities.push_back(order[p]);
         }
         float volume = 1e30f;
-        for (const Entity e : sp.entities) {
+        for (const EntityId e : sp.entities) {
             if (const Solid* solid = reg.get<Solid>(e)) {
                 const glm::vec3 d = solid->box.max - solid->box.min;
                 volume = std::min(volume, d.x * d.y * d.z);
@@ -310,7 +310,7 @@ void adoptChunkEntities(Scene& scene, const json& level) {
     for (const auto& [volume, i] : bySize) {
         Spawned& sp = s.spawned[i];
         const int tag = ownTag(sp.entities.front());
-        for (const Entity e : sp.entities) {
+        for (const EntityId e : sp.entities) {
             const Solid* solid = reg.get<Solid>(e);
             if (!solid) continue;
             const glm::vec3 lo = solid->box.min - 0.01f, hi = solid->box.max + 0.01f;
@@ -327,14 +327,14 @@ void chunkEdgeSystem(Scene& scene) {
     ChunkEntityState* s = findState(scene);
     if (!s) return;
     auto& reg = scene.registry;
-    std::vector<Entity> released;
-    reg.each<EdgeHold>([&](Entity e, EdgeHold& h) {
+    std::vector<EntityId> released;
+    reg.each<EdgeHold>([&](EntityId e, EdgeHold& h) {
         if (s->index.loaded(h.into)) released.push_back(e);
     });
-    for (const Entity e : released) reg.remove<EdgeHold>(e); // sleepSystem wakes it by distance as usual
+    for (const EntityId e : released) reg.remove<EdgeHold>(e); // sleepSystem wakes it by distance as usual
     const float cell = cellSize(scene);
-    std::vector<std::pair<Entity, ChunkKey>> held;
-    reg.each<Body>([&](Entity e, Body& b) {
+    std::vector<std::pair<EntityId, ChunkKey>> held;
+    reg.each<Body>([&](EntityId e, Body& b) {
         if (e == scene.playerEntity || reg.has<EdgeHold>(e)) return;
         const glm::vec2 at(b.controller.position.x, b.controller.position.z), v(b.controller.velocity.x, b.controller.velocity.z);
         const float speed = glm::length(v);

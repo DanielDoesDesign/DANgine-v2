@@ -123,7 +123,7 @@ TEST_CASE("sprites: flashing sprites get a range of their own with the flash set
 
 TEST_CASE("flash: flash() starts it, flashSystem counts it down to zero") {
     Scene scene;
-    const Entity e = scene.registry.create();
+    const EntityId e = scene.registry.create();
     scene.registry.add<Transform>(e);
     flash(scene, e, 0.2f);
     REQUIRE(scene.registry.has<Flash>(e));

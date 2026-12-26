@@ -46,13 +46,13 @@ struct Explosion {
     ExplosionSpec spec;
     float age = 0.0f;
     float currentRadius = 0.05f;
-    Entity source = kNoEntity;
+    EntityId source = kNoEntity;
     int team = kNoTeam;
-    std::vector<Entity> hit; // reached already
+    std::vector<EntityId> hit; // reached already
 };
 
 // Starts an explosion at `at`; tells the onExplode subscribers. Returns its entity.
-Entity explode(Scene& scene, const ExplosionSpec& spec, const glm::vec3& at, Entity source = kNoEntity, int team = kNoTeam);
+EntityId explode(Scene& scene, const ExplosionSpec& spec, const glm::vec3& at, EntityId source = kNoEntity, int team = kNoTeam);
 
 // The game's named explosions (by ExplosionSpec::name; defining one again replaces it).
 void defineExplosion(const ExplosionSpec& spec);

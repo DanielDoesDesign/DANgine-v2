@@ -56,11 +56,11 @@ bool enterLevel(Scene& scene, const std::string& name, const std::string& spawn 
 // One entry of an outdoor level's "entities" (its `index` in the list) spawned on the terrain, with its
 // pose, scale, LevelRef, rig params and the game's (levelHooks.entityParams); kNoEntity (logged) for an unknown type.
 // Entities a prefab brings along (a crypt's torches) are created right after it.
-Entity spawnOutdoorEntity(Scene& scene, const nlohmann::json& entry, int index);
+EntityId spawnOutdoorEntity(Scene& scene, const nlohmann::json& entry, int index);
 // Spawns the loaded map's placed entity `index` (scene.world.map.entities) with its params from `entries`
 // (the level file's "entities"): scale, LevelRef, rig params, the game's params, tilt. Loading does this for
 // every entry; area streaming (area_entities.h) for one area's. kNoEntity for an unknown type.
-Entity spawnMapEntity(Scene& scene, std::size_t index, const nlohmann::json& entries);
+EntityId spawnMapEntity(Scene& scene, std::size_t index, const nlohmann::json& entries);
 
 // Adds one editor "sculpt" stroke ({pos, radius, height}) to the live outdoor terrain: its heights,
 // its mesh (same colours as on load), and whatever stands on the ground moves up or down with it.

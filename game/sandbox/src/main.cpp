@@ -124,14 +124,14 @@ public:
         }, "arrows carried");
         const auto stuckArrow = [this](int axis) { // the newest arrow stuck in the world (most life left)
             float life = -1.0f, at = 0.0f;
-            ctx_.scene.registry.each<Projectile, dangine::Transform>([&](Entity, Projectile& p, dangine::Transform& t) {
+            ctx_.scene.registry.each<Projectile, dangine::Transform>([&](EntityId, Projectile& p, dangine::Transform& t) {
                 if (p.stuck && p.life > life) life = p.life, at = t.position[axis];
             });
             return static_cast<double>(at);
         };
         watch("sb_stuck", [this] {
             int n = 0;
-            ctx_.scene.registry.each<Projectile>([&](Entity, Projectile& p) { n += p.stuck ? 1 : 0; });
+            ctx_.scene.registry.each<Projectile>([&](EntityId, Projectile& p) { n += p.stuck ? 1 : 0; });
             return static_cast<double>(n);
         }, "arrows stuck in the world");
         watch("sb_stuck_x", [stuckArrow] { return stuckArrow(0); }, "x of the newest stuck arrow");
@@ -171,7 +171,7 @@ public:
         watch("sb_region", [this] { return static_cast<double>(ctx_.region); }, "biome index (-1 underground)");
         watch("sb_level_max", [this] {
             int m = 0;
-            ctx_.scene.registry.each<Level>([&](dangine::Entity, Level& l) { m = std::max(m, l.value); });
+            ctx_.scene.registry.each<Level>([&](dangine::EntityId, Level& l) { m = std::max(m, l.value); });
             return static_cast<double>(m);
         }, "highest monster level in the level");
         watch("sb_exhibits_missing", [this] {
@@ -201,7 +201,7 @@ public:
         watch("hud_loot", [this] { return static_cast<double>(hud_.lootShown()); }, "entries on the loot popup (a chest's haul, right side)");
         watch("sb_chests_open", [this] {
             int n = 0;
-            ctx_.scene.registry.each<Chest>([&](dangine::Entity, Chest& c) { n += c.opened ? 1 : 0; });
+            ctx_.scene.registry.each<Chest>([&](dangine::EntityId, Chest& c) { n += c.opened ? 1 : 0; });
             return static_cast<double>(n);
         }, "chests in the level that are open");
         // Player settings, and the title menu (not for test runs: they drive the game directly).
@@ -709,7 +709,7 @@ private:
         c.addCommand("killall", "every monster in the level dies (bounties and drops as usual)",
                      [this](const Console::Args&, std::string& out) {
                          int n = 0;
-                         ctx_.scene.registry.each<Brain, Health>([&](dangine::Entity, Brain&, Health& h) { h.hp = 0.0f; ++n; });
+                         ctx_.scene.registry.each<Brain, Health>([&](dangine::EntityId, Brain&, Health& h) { h.hp = 0.0f; ++n; });
                          out += std::format("{} monsters slain\n", n);
                      });
         c.addCommand("hurt", "hurt <hp>: take damage (testing the well and potions)",

@@ -24,25 +24,25 @@
 namespace dangine {
 
 // An entity is just an id; 0 is never a live entity.
-using Entity = std::uint32_t;
-inline constexpr Entity kNoEntity = 0;
+using EntityId = std::uint32_t;
+inline constexpr EntityId kNoEntity = 0;
 
 // All entities and their components. Not thread safe; systems run on the main thread.
 class Registry {
 public:
     // A new entity with no components.
-    Entity create() {
-        const Entity e = nextId_++;
+    EntityId create() {
+        const EntityId e = nextId_++;
         alive_.push_back(e);
         return e;
     }
 
     // Linear in the entity count: for checks and tools, not inner loops.
-    bool alive(Entity e) const { return std::find(alive_.begin(), alive_.end(), e) != alive_.end(); }
-    const std::vector<Entity>& entities() const { return alive_; }
+    bool alive(EntityId e) const { return std::find(alive_.begin(), alive_.end(), e) != alive_.end(); }
+    const std::vector<EntityId>& entities() const { return alive_; }
 
     // Destroys now, or after the current each() if one is running.
-    void destroy(Entity e) {
+    void destroy(EntityId e) {
         if (iterating_ > 0) {
             pendingDestroy_.push_back(e);
             return;
@@ -52,27 +52,27 @@ public:
     }
 
     // Adds (or replaces) component T on e and returns it.
-    template <class T> T& add(Entity e, T component = {}) { return store<T>().add(e, std::move(component)); }
+    template <class T> T& add(EntityId e, T component = {}) { return store<T>().add(e, std::move(component)); }
     // True if e has a T.
-    template <class T> bool has(Entity e) const {
+    template <class T> bool has(EntityId e) const {
         const Store<T>* s = findStore<T>();
         return s && s->index.contains(e);
     }
     // The entity's T, or nullptr. The pointer is valid until the next add/remove of a T.
-    template <class T> T* get(Entity e) {
+    template <class T> T* get(EntityId e) {
         Store<T>* s = findStoreMut<T>();
         if (!s) return nullptr;
         auto it = s->index.find(e);
         return it == s->index.end() ? nullptr : &s->items[it->second];
     }
-    template <class T> const T* get(Entity e) const {
+    template <class T> const T* get(EntityId e) const {
         const Store<T>* s = findStore<T>();
         if (!s) return nullptr;
         auto it = s->index.find(e);
         return it == s->index.end() ? nullptr : &s->items[it->second];
     }
     // Removes component T from e (applied after the loop during each()).
-    template <class T> void remove(Entity e) {
+    template <class T> void remove(EntityId e) {
         if (iterating_ > 0) {
             pendingRemove_.push_back([this, e] { store<T>().remove(e); });
             return;
@@ -91,7 +91,7 @@ public:
         if (!first) return;
         ++iterating_;
         for (std::size_t i = 0; i < first->items.size(); ++i) {
-            const Entity e = first->owners[i];
+            const EntityId e = first->owners[i];
             if constexpr (sizeof...(Rest) == 0) {
                 fn(e, first->items[i]);
             } else {
@@ -112,21 +112,21 @@ public:
 private:
     struct StoreBase {
         virtual ~StoreBase() = default; // type erasure for the store map only
-        virtual void remove(Entity e) = 0;
+        virtual void remove(EntityId e) = 0;
     };
     template <class T> struct Store final : StoreBase {
         std::vector<T> items;
-        std::vector<Entity> owners;
-        std::unordered_map<Entity, std::size_t> index;
+        std::vector<EntityId> owners;
+        std::unordered_map<EntityId, std::size_t> index;
 
-        T& add(Entity e, T&& c) {
+        T& add(EntityId e, T&& c) {
             if (auto it = index.find(e); it != index.end()) return items[it->second] = std::move(c);
             index[e] = items.size();
             items.push_back(std::move(c));
             owners.push_back(e);
             return items.back();
         }
-        void remove(Entity e) override { // swap-and-pop keeps the store dense
+        void remove(EntityId e) override { // swap-and-pop keeps the store dense
             auto it = index.find(e);
             if (it == index.end()) return;
             const std::size_t i = it->second, last = items.size() - 1;
@@ -158,14 +158,14 @@ private:
         auto removes = std::move(pendingRemove_);
         for (auto& r : removes) r();
         auto destroys = std::move(pendingDestroy_);
-        for (Entity e : destroys) destroy(e);
+        for (EntityId e : destroys) destroy(e);
     }
 
     std::unordered_map<std::type_index, std::unique_ptr<StoreBase>> stores_;
-    std::vector<Entity> alive_;
-    std::vector<Entity> pendingDestroy_;
+    std::vector<EntityId> alive_;
+    std::vector<EntityId> pendingDestroy_;
     std::vector<std::function<void()>> pendingRemove_;
-    Entity nextId_ = 1;
+    EntityId nextId_ = 1;
     int iterating_ = 0;
 };
 

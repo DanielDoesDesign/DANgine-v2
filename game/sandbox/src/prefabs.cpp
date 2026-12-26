@@ -17,7 +17,7 @@
 
 namespace {
 
-using dangine::Entity;
+using dangine::EntityId;
 
 // Collider of a model's bounds placed at the transform (rotation in 90 degree steps is exact).
 dangine::AABB placedBounds(const dangine::ObjModel& model, const dangine::Transform& t) {
@@ -42,14 +42,14 @@ dangine::AABB boxAround(const glm::vec3& base, float halfWidth, float height) {
     return {base + glm::vec3(-halfWidth, 0.0f, -halfWidth), base + glm::vec3(halfWidth, height, halfWidth)};
 }
 
-void addSolid(GameContext& ctx, Entity e, const dangine::AABB& box) {
+void addSolid(GameContext& ctx, EntityId e, const dangine::AABB& box) {
     ctx.scene.registry.add<dangine::Solid>(e, {box});
     ctx.scene.world.collision.addBox(box);
 }
 
 // A Blockbench building: every cube taller than a step is a collider (walk over floor slabs);
 // the whole footprint blocks the walk grid.
-void addModelColliders(GameContext& ctx, Entity e, const dangine::ModelAsset& model) {
+void addModelColliders(GameContext& ctx, EntityId e, const dangine::ModelAsset& model) {
     const dangine::Transform t = *ctx.scene.registry.get<dangine::Transform>(e);
     for (const dangine::ObjObject& o : model.obj.objects) {
         if (o.boundsMax.y - o.boundsMin.y < 0.25f) continue;
@@ -67,25 +67,25 @@ void addModelColliders(GameContext& ctx, Entity e, const dangine::ModelAsset& mo
 
 // Blockbench props (tools/blockbench/scripts/assets.js, models/bb/<name>.obj): one art style,
 // 16 texels per metre. Returns the model, or nullptr if the file is missing (logged once).
-const dangine::ModelAsset* addBbModel(GameContext& ctx, Entity e, std::string_view name) {
+const dangine::ModelAsset* addBbModel(GameContext& ctx, EntityId e, std::string_view name) {
     const dangine::ModelAsset* m = ctx.scene.assets.model(*ctx.scene.renderer, blockbenchModelPath(name));
     ctx.scene.registry.add<dangine::ModelVisual>(e, {m});
     return m;
 }
 
 // A prop with one box collider round its foot (trunks, posts, stones): what the billboard had.
-void addBbProp(GameContext& ctx, Entity e, std::string_view name, float halfWidth, float height) {
+void addBbProp(GameContext& ctx, EntityId e, std::string_view name, float halfWidth, float height) {
     addBbModel(ctx, e, name);
     if (halfWidth > 0.0f) addSolid(ctx, e, boxAround(ctx.scene.registry.get<dangine::Transform>(e)->position, halfWidth, height));
 }
 
 // A world piece: its cubes are the colliders.
-void addBbPiece(GameContext& ctx, Entity e, std::string_view name) {
+void addBbPiece(GameContext& ctx, EntityId e, std::string_view name) {
     if (const dangine::ModelAsset* m = addBbModel(ctx, e, name)) addModelColliders(ctx, e, *m);
 }
 
 // Something to take, turning slowly just off the ground.
-void addBbPickup(GameContext& ctx, Entity e, std::string_view name, std::string item, int count = 1) {
+void addBbPickup(GameContext& ctx, EntityId e, std::string_view name, std::string item, int count = 1) {
     addBbModel(ctx, e, name);
     dangine::ModelVisual& v = *ctx.scene.registry.get<dangine::ModelVisual>(e);
     v.lift = 0.12f;
@@ -129,7 +129,7 @@ int dataRow(std::string_view table, std::string_view id) {
 }
 
 // A billboard from a table row's sprite columns.
-void addSpriteFromRow(GameContext& ctx, Entity e, const dangine::DataTable& t, int row, const std::string& sprite) {
+void addSpriteFromRow(GameContext& ctx, EntityId e, const dangine::DataTable& t, int row, const std::string& sprite) {
     ctx.scene.registry.add<dangine::SpriteVisual>(e, {.texture = tex(ctx, sprite.c_str()),
                                        .size = {t.getFloat(row, "sprite_w", 1.1f), t.getFloat(row, "sprite_h", 2.2f)},
                                        .frames = t.getInt(row, "frames", 2),
@@ -142,7 +142,7 @@ void addSpriteFromRow(GameContext& ctx, Entity e, const dangine::DataTable& t, i
 // What makes a monster (a row of enemies.csv): a body that walks with character physics, a
 // brain, health, a bite, loot and a bounty. Level scaling (biomes.cpp) multiplies these once the
 // monster is placed. A missing row or cell gives the defaults below.
-void addMonster(GameContext& ctx, Entity e, std::string_view kind) {
+void addMonster(GameContext& ctx, EntityId e, std::string_view kind) {
     const dangine::DataTable& t = *gameTable("enemies");
     const int row = dataRow("enemies", kind);
     const std::string model = t.getString(row, "model"), sprite = t.getString(row, "sprite");
@@ -194,7 +194,7 @@ std::vector<Shop::Offer> parseOffers(const std::string& text) {
 
 // A person (a row of npcs.csv): a breathing sprite you can talk to (quests name them by id) or
 // trade with (a shop), maybe a solid body and a lantern.
-void addNpc(GameContext& ctx, Entity e, std::string_view id) {
+void addNpc(GameContext& ctx, EntityId e, std::string_view id) {
     const dangine::DataTable& t = *gameTable("npcs");
     const int row = dataRow("npcs", id);
     const std::string name = t.getString(row, "name", id);
@@ -217,32 +217,32 @@ void addNpc(GameContext& ctx, Entity e, std::string_view id) {
         addSolid(ctx, e, boxAround(ctx.scene.registry.get<dangine::Transform>(e)->position, w, t.getFloat(row, "solid_height", 1.8f)));
 }
 
-using Recipe = std::function<void(GameContext&, Entity)>;
+using Recipe = std::function<void(GameContext&, EntityId)>;
 
 const std::map<std::string_view, Recipe>& recipes() {
     static const std::map<std::string_view, Recipe> table = [] {
     std::map<std::string_view, Recipe> t = {
         {"torch",
-         [](GameContext& ctx, Entity e) {
+         [](GameContext& ctx, EntityId e) {
              ctx.scene.registry.add<dangine::SpriteVisual>(e, {.texture = ctx.assets.torch, .size = {0.8f, 1.6f}, .frames = 4,
                                                 .fps = 8.0f, .fullbright = true});
              ctx.scene.registry.add<dangine::LightSource>(e);
          }},
-        {"barrel", [](GameContext& ctx, Entity e) { addBbProp(ctx, e, "barrel", 0.45f, 1.1f); }},
-        {"player_start", [](GameContext& ctx, Entity e) { ctx.scene.registry.add<dangine::PlayerStart>(e); }}, // the spawn point object
-        {"door", [](GameContext& ctx, Entity e) { addBbModel(ctx, e, "crate"); setupDoor(ctx, e); }}, // doors.h
-        {"gem", [](GameContext& ctx, Entity e) { addBbPickup(ctx, e, "gem", "gem"); }},
+        {"barrel", [](GameContext& ctx, EntityId e) { addBbProp(ctx, e, "barrel", 0.45f, 1.1f); }},
+        {"player_start", [](GameContext& ctx, EntityId e) { ctx.scene.registry.add<dangine::PlayerStart>(e); }}, // the spawn point object
+        {"door", [](GameContext& ctx, EntityId e) { addBbModel(ctx, e, "crate"); setupDoor(ctx, e); }}, // doors.h
+        {"gem", [](GameContext& ctx, EntityId e) { addBbPickup(ctx, e, "gem", "gem"); }},
         {"chest",
-         [](GameContext& ctx, Entity e) {
+         [](GameContext& ctx, EntityId e) {
              ctx.scene.registry.add<dangine::ModelVisual>(e, {&ctx.assets.chest});
              addSolid(ctx, e, placedBounds(ctx.assets.chest.obj, *ctx.scene.registry.get<dangine::Transform>(e)));
              ctx.scene.registry.add<Chest>(e, {defaultChestLoot()}); // a level's "loot" param replaces it (setupChest)
              ctx.scene.registry.add<dangine::Interactable>(e, {"Open the chest", "open_chest", 1.8f});
          }},
-        {"tree", [](GameContext& ctx, Entity e) { addBbProp(ctx, e, "tree", 0.3f, 3.0f); }},
-        {"rock", [](GameContext& ctx, Entity e) { addBbProp(ctx, e, "rock", 0.6f, 1.0f); }},
+        {"tree", [](GameContext& ctx, EntityId e) { addBbProp(ctx, e, "tree", 0.3f, 3.0f); }},
+        {"rock", [](GameContext& ctx, EntityId e) { addBbProp(ctx, e, "rock", 0.6f, 1.0f); }},
         {"crypt",
-         [](GameContext& ctx, Entity e) {
+         [](GameContext& ctx, EntityId e) {
              // A Blockbench model: every cube taller than a step is a collider; the doorway is a
              // portal down to the dungeon; torches flank the door; arrivals from below appear outside.
              const dangine::Transform t = *ctx.scene.registry.get<dangine::Transform>(e);
@@ -256,7 +256,7 @@ const std::map<std::string_view, Recipe>& recipes() {
              for (float side : {-1.7f, 1.7f}) spawnPrefab(ctx, "torch", local(t, {side, 0.0f, 4.0f}));
          }},
         {"exit",
-         [](GameContext& ctx, Entity e) {
+         [](GameContext& ctx, EntityId e) {
              // Stairs back up to daylight (dungeon side of the crypt).
              const glm::vec3 p = ctx.scene.registry.get<dangine::Transform>(e)->position;
              ctx.scene.registry.add<dangine::SpriteVisual>(e, {.texture = ctx.assets.stairsUp, .size = {1.8f, 2.2f}, .fullbright = true});
@@ -264,7 +264,7 @@ const std::map<std::string_view, Recipe>& recipes() {
                                           "You climb the stairs back into daylight."});
          }},
         {"exit_door",
-         [](GameContext& ctx, Entity e) {
+         [](GameContext& ctx, EntityId e) {
              // The way out set into a dungeon wall: the entity stands on the recess tile (carved out
              // of the wall), the room toward +z. Walking into the recess teleports like "exit";
              // a shut door leaf stands at its back unless the level says "door": false.
@@ -273,61 +273,61 @@ const std::map<std::string_view, Recipe>& recipes() {
              const glm::vec3 a = local(t, {-0.8f, 0.0f, -0.95f}), b = local(t, {0.8f, 2.5f, 0.4f});
              ctx.scene.registry.add<dangine::Portal>(e, {"overworld", "crypt_door", {glm::min(a, b), glm::max(a, b)},
                                           "You climb the stairs back into daylight.", local(t, {0.0f, 0.0f, 1.8f})});
-             const Entity leaf = ctx.scene.registry.create();
+             const EntityId leaf = ctx.scene.registry.create();
              ctx.scene.registry.add<dangine::Name>(leaf, {"exit_door_leaf"});
              ctx.scene.registry.add<dangine::Transform>(leaf, t);
              addBbModel(ctx, leaf, "exit_door_leaf");
              ctx.scene.registry.add<DoorLeaf>(e, {leaf});
          }},
         {"house",
-         [](GameContext& ctx, Entity e) {
+         [](GameContext& ctx, EntityId e) {
              ctx.scene.registry.add<dangine::ModelVisual>(e, {&ctx.assets.house});
              addModelColliders(ctx, e, ctx.assets.house);
          }},
         {"well",
-         [](GameContext& ctx, Entity e) {
+         [](GameContext& ctx, EntityId e) {
              ctx.scene.registry.add<dangine::ModelVisual>(e, {&ctx.assets.well});
              addModelColliders(ctx, e, ctx.assets.well);
              ctx.scene.registry.add<dangine::Interactable>(e, {"Drink from the well", "heal", 2.4f});
          }},
         {"stall",
-         [](GameContext& ctx, Entity e) {
+         [](GameContext& ctx, EntityId e) {
              // The counter faces +Z; its merchant stands behind it.
              const dangine::Transform t = *ctx.scene.registry.get<dangine::Transform>(e);
              ctx.scene.registry.add<dangine::ModelVisual>(e, {&ctx.assets.stall});
              addModelColliders(ctx, e, ctx.assets.stall);
              spawnPrefab(ctx, "merchant", local(t, {0.0f, 0.0f, -0.25f}), t.yawDeg);
          }},
-        {"quiver", [](GameContext& ctx, Entity e) { addBbPickup(ctx, e, "quiver", "arrows", 10); }},
-        {"potion", [](GameContext& ctx, Entity e) { addBbPickup(ctx, e, "potion", "potion"); }},
-        {"shells", [](GameContext& ctx, Entity e) { addBbPickup(ctx, e, "shells", "shells", 8); }},
-        {"spikes", [](GameContext& ctx, Entity e) { addBbPickup(ctx, e, "spikes", "spikes", 30); }},
-        {"rockets", [](GameContext& ctx, Entity e) { addBbPickup(ctx, e, "rockets", "rockets", 4); }},
-        {"dead_tree", [](GameContext& ctx, Entity e) { addBbProp(ctx, e, "dead_tree", 0.25f, 3.0f); }},
-        {"reeds", [](GameContext& ctx, Entity e) { addBbProp(ctx, e, "reeds", 0.0f, 0.0f); }},
-        {"grave", [](GameContext& ctx, Entity e) { addBbProp(ctx, e, "grave", 0.45f, 1.2f); }},
-        {"pillar", [](GameContext& ctx, Entity e) { addBbProp(ctx, e, "pillar", 0.45f, 2.5f); }},
+        {"quiver", [](GameContext& ctx, EntityId e) { addBbPickup(ctx, e, "quiver", "arrows", 10); }},
+        {"potion", [](GameContext& ctx, EntityId e) { addBbPickup(ctx, e, "potion", "potion"); }},
+        {"shells", [](GameContext& ctx, EntityId e) { addBbPickup(ctx, e, "shells", "shells", 8); }},
+        {"spikes", [](GameContext& ctx, EntityId e) { addBbPickup(ctx, e, "spikes", "spikes", 30); }},
+        {"rockets", [](GameContext& ctx, EntityId e) { addBbPickup(ctx, e, "rockets", "rockets", 4); }},
+        {"dead_tree", [](GameContext& ctx, EntityId e) { addBbProp(ctx, e, "dead_tree", 0.25f, 3.0f); }},
+        {"reeds", [](GameContext& ctx, EntityId e) { addBbProp(ctx, e, "reeds", 0.0f, 0.0f); }},
+        {"grave", [](GameContext& ctx, EntityId e) { addBbProp(ctx, e, "grave", 0.45f, 1.2f); }},
+        {"pillar", [](GameContext& ctx, EntityId e) { addBbProp(ctx, e, "pillar", 0.45f, 2.5f); }},
         {"lamppost",
-         [](GameContext& ctx, Entity e) {
+         [](GameContext& ctx, EntityId e) {
              addBbPiece(ctx, e, "lamppost");
              ctx.scene.registry.add<dangine::LightSource>(e, {.color = {1.3f, 0.95f, 0.55f}, .radius = 7.0f, .height = 2.1f});
          }},
         {"rig", // an animated Blockbench model; params "model" and "clip" (applyRigParams)
-         [](GameContext& ctx, Entity e) {
+         [](GameContext& ctx, EntityId e) {
              if (setRig(ctx.scene, e, kDefaultRig)) playClip(ctx.scene, e, "idle", {.fade = 0.0f});
          }},
         {"campfire",
-         [](GameContext& ctx, Entity e) {
+         [](GameContext& ctx, EntityId e) {
              addBbPiece(ctx, e, "campfire");
              ctx.scene.registry.add<dangine::LightSource>(e, {.color = {1.6f, 0.8f, 0.35f}, .radius = 7.5f, .height = 0.6f});
          }},
     };
-    for (std::string_view name : kBbPieces) t[name] = [name](GameContext& ctx, Entity e) { addBbPiece(ctx, e, name); };
+    for (std::string_view name : kBbPieces) t[name] = [name](GameContext& ctx, EntityId e) { addBbPiece(ctx, e, name); };
     // One pickup per weapon (its id is the prefab name), straight from the weapons table.
     for (const WeaponDef& w : weaponDefs()) {
         if (w.model.empty()) continue;
         const std::string_view id = stableName(w.id);
-        t[id] = [id](GameContext& ctx, Entity e) {
+        t[id] = [id](GameContext& ctx, EntityId e) {
             const WeaponDef* def = findWeapon(id);
             addBbPickup(ctx, e, def && !def->model.empty() ? def->model : id, "weapon:" + std::string(id));
             // With every slot full, walking over it does nothing: E swaps it for the weapon in hand.
@@ -341,8 +341,8 @@ const std::map<std::string_view, Recipe>& recipes() {
         for (int r = 0; r < d.rowCount(); ++r) {
             const std::string_view id = stableName(d.id(r));
             if (id.empty() || t.contains(id)) continue;
-            t[id] = monster ? Recipe([id](GameContext& ctx, Entity e) { addMonster(ctx, e, id); })
-                            : Recipe([id](GameContext& ctx, Entity e) { addNpc(ctx, e, id); });
+            t[id] = monster ? Recipe([id](GameContext& ctx, EntityId e) { addMonster(ctx, e, id); })
+                            : Recipe([id](GameContext& ctx, EntityId e) { addNpc(ctx, e, id); });
         }
     }
     return t;
@@ -352,7 +352,7 @@ const std::map<std::string_view, Recipe>& recipes() {
 
 } // namespace
 
-void addModelCollidersTo(GameContext& ctx, dangine::Entity e, const dangine::ModelAsset& model) { addModelColliders(ctx, e, model); }
+void addModelCollidersTo(GameContext& ctx, dangine::EntityId e, const dangine::ModelAsset& model) { addModelColliders(ctx, e, model); }
 
 std::string blockbenchModelPath(std::string_view prefab) { return std::format("assets/models/bb/{}.obj", prefab); }
 
@@ -387,13 +387,13 @@ PrefabGroup prefabGroup(std::string_view kind) {
     return PrefabGroup::Level;
 }
 
-dangine::Entity spawnPrefab(GameContext& ctx, std::string_view kind, const glm::vec3& position, float yawDeg) {
+dangine::EntityId spawnPrefab(GameContext& ctx, std::string_view kind, const glm::vec3& position, float yawDeg) {
     const auto it = recipes().find(kind);
     // A row added to enemies.csv / npcs.csv since start is a prefab too.
     const bool enemyRow = it == recipes().end() && gameTable("enemies")->findRow(kind) >= 0;
     const bool npcRow = it == recipes().end() && !enemyRow && gameTable("npcs")->findRow(kind) >= 0;
     if (it == recipes().end() && !enemyRow && !npcRow) return dangine::kNoEntity;
-    const Entity e = ctx.scene.registry.create();
+    const EntityId e = ctx.scene.registry.create();
     ctx.scene.registry.add<dangine::Name>(e, {std::string(kind)});
     ctx.scene.registry.add<dangine::Transform>(e, {position, yawDeg});
     if (enemyRow) addMonster(ctx, e, kind);

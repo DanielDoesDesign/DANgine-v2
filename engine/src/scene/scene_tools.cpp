@@ -113,7 +113,7 @@ void dangine::registerSceneTools(Player& player, Scene& scene, SceneToolHooks ho
             const std::string kind = parseArgs(text).value("kind", "");
             const glm::vec3 feet = p->body().position;
             json list = json::array();
-            c->registry.each<dangine::Name, dangine::Transform>([&](dangine::Entity e, dangine::Name& n, dangine::Transform& t) {
+            c->registry.each<dangine::Name, dangine::Transform>([&](dangine::EntityId e, dangine::Name& n, dangine::Transform& t) {
                 if (e == c->playerEntity || (!kind.empty() && n.kind != kind)) return;
                 const glm::ivec2 tile = dangine::gridTileAt(*m, t.position);
                 const float d = std::hypot(t.position.x - feet.x, t.position.z - feet.z);
@@ -315,7 +315,7 @@ void dangine::registerSceneTools(Player& player, Scene& scene, SceneToolHooks ho
                 const auto ray = c->renderer ? dangine::cursorRay(dangine::activeCamera(*c), *c->renderer) : std::nullopt;
                 if (!ray) return err("no free cursor over the picture (captured, or off the picture)");
                 json hit = dangine::probeRay(*c, ray->origin, ray->dir, a.value("max", 500.0f));
-                if (hit.contains("id") && hooks.probed) hooks.probed(*c, hit["id"].get<dangine::Entity>(), hit);
+                if (hit.contains("id") && hooks.probed) hooks.probed(*c, hit["id"].get<dangine::EntityId>(), hit);
                 hit["from"] = vec(ray->origin);
                 hit["dir"] = vec(ray->dir);
                 // Where it meets the floor the player stands on (a view from outside the level may hit its shell first).
@@ -336,7 +336,7 @@ void dangine::registerSceneTools(Player& player, Scene& scene, SceneToolHooks ho
             const auto cast = [&](float y) {
                 const glm::vec3 dir(-std::sin(y) * std::cos(pitch), std::sin(pitch), -std::cos(y) * std::cos(pitch));
                 json hit = dangine::probeRay(*c, from, dir, maxDistance);
-                if (hit.contains("id") && hooks.probed) hooks.probed(*c, hit["id"].get<dangine::Entity>(), hit);
+                if (hit.contains("id") && hooks.probed) hooks.probed(*c, hit["id"].get<dangine::EntityId>(), hit);
                 hit["yaw"] = std::round(glm::degrees(y) * 10.0f) / 10.0f;
                 return hit;
             };
@@ -377,11 +377,11 @@ void dangine::registerSceneTools(Player& player, Scene& scene, SceneToolHooks ho
             if (parseArgs(text).value("entities", true)) {
                 static constexpr std::string_view kGlyphs = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWYZ";
                 std::set<std::string> kinds;
-                ctx->registry.each<dangine::Name, dangine::Transform>([&](dangine::Entity e, dangine::Name& n, dangine::Transform&) {
+                ctx->registry.each<dangine::Name, dangine::Transform>([&](dangine::EntityId e, dangine::Name& n, dangine::Transform&) {
                     if (e != ctx->playerEntity) kinds.insert(n.kind);
                 });
                 for (const std::string& k : kinds) letters[k] = letters.size() < kGlyphs.size() ? kGlyphs[letters.size()] : '?';
-                ctx->registry.each<dangine::Name, dangine::Transform>([&](dangine::Entity e, dangine::Name& n, dangine::Transform& t) {
+                ctx->registry.each<dangine::Name, dangine::Transform>([&](dangine::EntityId e, dangine::Name& n, dangine::Transform& t) {
                     if (e != ctx->playerEntity) plot(dangine::gridTileAt(*m, t.position), letters[n.kind]);
                 });
             }

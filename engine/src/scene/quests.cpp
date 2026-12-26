@@ -83,7 +83,7 @@ void reward(Scene& scene, const Quest& q) {
 
 } // namespace
 
-std::string questStep(Scene& scene, const QuestBook& book, Entity npcEntity, std::vector<std::string>& said) {
+std::string questStep(Scene& scene, const QuestBook& book, EntityId npcEntity, std::vector<std::string>& said) {
     const Npc* npc = scene.registry.get<Npc>(npcEntity);
     if (!npc) return "idle";
     // The NPC's first quest that is available and not yet rewarded drives the conversation.
@@ -132,7 +132,7 @@ bool finishQuest(Scene& scene, const QuestBook& book, const std::string& id) {
     return true;
 }
 
-std::string talkTo(Scene& scene, const QuestBook& book, Entity npcEntity) {
+std::string talkTo(Scene& scene, const QuestBook& book, EntityId npcEntity) {
     const Npc* npc = scene.registry.get<Npc>(npcEntity);
     if (!npc) return "idle";
     return talkConversation(scene, npcEntity, book);

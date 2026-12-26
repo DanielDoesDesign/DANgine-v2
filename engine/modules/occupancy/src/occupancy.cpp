@@ -18,15 +18,15 @@ namespace {
 CVar* gDraw = nullptr;
 
 // The cell an occupant really holds (its record may be stale after a level reset).
-bool holds(const Occupancy& occ, Entity e, const Occupant& o) {
+bool holds(const Occupancy& occ, EntityId e, const Occupant& o) {
     return o.placed && occ.grid.occupant(o.cell) == e;
 }
 
 // Frees cells whose holder is gone or no longer an occupant of them (destroyed entities).
 void sweep(Scene& scene, Occupancy& occ) {
     auto& reg = scene.registry;
-    std::vector<std::pair<glm::ivec2, Entity>> stale;
-    occ.grid.eachHeld([&](glm::ivec2 c, Entity e) {
+    std::vector<std::pair<glm::ivec2, EntityId>> stale;
+    occ.grid.eachHeld([&](glm::ivec2 c, EntityId e) {
         const Occupant* o = reg.get<Occupant>(e);
         if (!o || !o->placed || o->cell != c) stale.emplace_back(c, e);
     });
@@ -34,7 +34,7 @@ void sweep(Scene& scene, Occupancy& occ) {
 }
 
 // Takes the cell under `pos`, else the nearest free one; the cell, or kNoCell when the grid is full.
-glm::ivec2 claimNear(Occupancy& occ, Entity e, const glm::vec3& pos) {
+glm::ivec2 claimNear(Occupancy& occ, EntityId e, const glm::vec3& pos) {
     const glm::ivec2 here = occ.grid.cellAt(pos);
     if (occ.grid.claim(here, e)) return here;
     const auto free = occ.grid.nearestFree(here);
@@ -90,7 +90,7 @@ void registerOccupancy(Scene& scene, Occupancy& occ) {
         resetOccupancy(s, *o);
         if (prev) prev(s, level);
     };
-    scene.sleepRules.sleeper = [prev = std::move(scene.sleepRules.sleeper)](const Registry& reg, Entity e) {
+    scene.sleepRules.sleeper = [prev = std::move(scene.sleepRules.sleeper)](const Registry& reg, EntityId e) {
         return reg.has<ProbedBody>(e) || (prev && prev(reg, e));
     };
 
@@ -103,7 +103,7 @@ void registerOccupancy(Scene& scene, Occupancy& occ) {
                              }
                              const glm::vec3 p(std::strtof(a[1].c_str(), nullptr), 0.0f, std::strtof(a[2].c_str(), nullptr));
                              const glm::ivec2 c = o->grid.cellAt(p);
-                             const Entity e = o->grid.occupant(c);
+                             const EntityId e = o->grid.occupant(c);
                              out += std::format("cell {} {}: {}", c.x, c.y,
                                                 !o->grid.inside(c) ? std::string("outside the grid")
                                                 : e == kNoEntity   ? std::string("free")
@@ -124,7 +124,7 @@ void registerOccupancy(Scene& scene, Occupancy& occ) {
     watch("occ_ms", [o] { return o->ms; }, "probedBodySystem's time last tick (ms)");
 }
 
-bool placeOccupant(Scene& scene, Occupancy& occ, Entity e) {
+bool placeOccupant(Scene& scene, Occupancy& occ, EntityId e) {
     auto& reg = scene.registry;
     Transform* t = reg.get<Transform>(e);
     if (!t) return false;
@@ -143,7 +143,7 @@ bool placeOccupant(Scene& scene, Occupancy& occ, Entity e) {
     return true;
 }
 
-void releaseOccupant(Scene& scene, Occupancy& occ, Entity e) {
+void releaseOccupant(Scene& scene, Occupancy& occ, EntityId e) {
     if (Occupant* o = scene.registry.get<Occupant>(e)) {
         if (holds(occ, e, *o)) occ.grid.release(o->cell, e);
         o->placed = false;
@@ -158,14 +158,14 @@ void probedBodySystem(Scene& scene, Occupancy& occ, float dt) {
     // Destroyed occupants leave their cells behind: sweep when the grid holds more than the live ones.
     std::size_t live = 0;
     int unplaced = 0;
-    reg.each<Occupant>([&](Entity e, Occupant& o) {
+    reg.each<Occupant>([&](EntityId e, Occupant& o) {
         if (holds(occ, e, o)) ++live;
         else ++unplaced;
     });
     if (live < occ.grid.count()) sweep(scene, occ);
 
     int stepped = 0, moving = 0;
-    reg.each<ProbedBody, Transform>([&](Entity e, ProbedBody& body, Transform& t) {
+    reg.each<ProbedBody, Transform>([&](EntityId e, ProbedBody& body, Transform& t) {
         if (reg.has<Asleep>(e)) return;
         ++stepped;
         if (PrevPose* pp = reg.get<PrevPose>(e)) pp->position = t.position, pp->yawDeg = t.yawDeg;
@@ -213,7 +213,7 @@ void drawOccupancy(const Occupancy& occ) {
     if (!gDraw || !gDraw->asBool()) return;
     const float h = occ.grid.cellSize() * 0.5f - 0.03f;
     const glm::vec4 colour{0.3f, 0.9f, 1.0f, 1.0f};
-    occ.grid.eachHeld([&](glm::ivec2 c, Entity) {
+    occ.grid.eachHeld([&](glm::ivec2 c, EntityId) {
         glm::vec3 m = occ.grid.centre(c);
         m.y = occ.ground.heightAt(m.x, m.z) + 0.03f;
         const glm::vec3 a = m + glm::vec3(-h, 0, -h), b = m + glm::vec3(h, 0, -h), cc = m + glm::vec3(h, 0, h), d = m + glm::vec3(-h, 0, h);

@@ -47,14 +47,14 @@ public:
     bool inside(glm::ivec2 c) const { return c.x >= 0 && c.y >= 0 && c.x < size_.x && c.y < size_.y; }
 
     // Who holds a cell (kNoEntity: free, or outside the grid).
-    Entity occupant(glm::ivec2 c) const { return inside(c) ? cells_[index(c)] : kNoEntity; }
+    EntityId occupant(glm::ivec2 c) const { return inside(c) ? cells_[index(c)] : kNoEntity; }
     // Inside the grid and held by no one.
     bool isFree(glm::ivec2 c) const { return inside(c) && cells_[index(c)] == kNoEntity; }
     // Register: e holds the cell. False when it is outside or another entity holds it; true (no
     // change) when e holds it already.
-    bool claim(glm::ivec2 c, Entity e);
+    bool claim(glm::ivec2 c, EntityId e);
     // Unregister: frees the cell if e holds it (another holder is left alone).
-    void release(glm::ivec2 c, Entity e);
+    void release(glm::ivec2 c, EntityId e);
 
     // The nearest free cell to `start` (clamped into the grid) by breadth-first search over the 8
     // neighbours, as Squadfare's find_closest_free_occ: `start` itself if free, else the first free
@@ -68,7 +68,7 @@ public:
     template <class Fn> void eachHeld(Fn&& fn) const {
         for (int z = 0; z < size_.y; ++z)
             for (int x = 0; x < size_.x; ++x)
-                if (const Entity e = cells_[index({x, z})]; e != kNoEntity) fn(glm::ivec2(x, z), e);
+                if (const EntityId e = cells_[index({x, z})]; e != kNoEntity) fn(glm::ivec2(x, z), e);
     }
 
 private:
@@ -77,7 +77,7 @@ private:
     glm::vec2 min_{0.0f};
     glm::ivec2 size_{0};
     float cell_ = kOccCellSize;
-    std::vector<Entity> cells_;
+    std::vector<EntityId> cells_;
     std::size_t count_ = 0;
     // Scratch for nearestFree (no allocation per search once grown).
     mutable std::vector<std::uint32_t> seen_;

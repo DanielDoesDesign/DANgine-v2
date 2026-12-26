@@ -5,7 +5,7 @@
 
 dangine::EditorHooks sandboxEditorHooks() {
     dangine::EditorHooks hooks;
-    hooks.mark = [](const dangine::Registry& reg, dangine::Entity e) {
+    hooks.mark = [](const dangine::Registry& reg, dangine::EntityId e) {
         if (reg.has<Brain>(e)) return dangine::EditorHooks::Mark::Monster;
         if (reg.has<Pickup>(e)) return dangine::EditorHooks::Mark::Pickup;
         return dangine::EditorHooks::Mark::Plain;

@@ -49,9 +49,9 @@ struct Projectile {
     ProjectileSpec spec;
     glm::vec3 velocity{0.0f};
     float age = 0.0f;
-    Entity owner = kNoEntity;   // never hit by it
+    EntityId owner = kNoEntity;   // never hit by it
     int team = kNoTeam;         // the hits' source team
-    std::vector<Entity> passed; // hit already (OnContact::Pass)
+    std::vector<EntityId> passed; // hit already (OnContact::Pass)
     bool resting = false;       // came to rest after bouncing (gravity no longer pulls it)
 };
 
@@ -61,19 +61,19 @@ const ProjectileSpec* findProjectile(const std::string& name);
 
 // Launches a projectile from `origin` along `dir` (normalised here) at its speed. kNoEntity when the
 // name is unknown.
-Entity fire(Scene& scene, const std::string& name, const glm::vec3& origin, const glm::vec3& dir,
-            Entity owner = kNoEntity, int team = kNoTeam);
-Entity fire(Scene& scene, const ProjectileSpec& spec, const glm::vec3& origin, const glm::vec3& velocity,
-            Entity owner = kNoEntity, int team = kNoTeam);
+EntityId fire(Scene& scene, const std::string& name, const glm::vec3& origin, const glm::vec3& dir,
+            EntityId owner = kNoEntity, int team = kNoTeam);
+EntityId fire(Scene& scene, const ProjectileSpec& spec, const glm::vec3& origin, const glm::vec3& velocity,
+            EntityId owner = kNoEntity, int team = kNoTeam);
 
 // The first thing along a ray (dir unit length): a Health + Hurtbox entity, or the level.
 struct ScanHit {
-    Entity entity = kNoEntity; // kNoEntity: nothing, or the level (see `world`)
+    EntityId entity = kNoEntity; // kNoEntity: nothing, or the level (see `world`)
     bool world = false;        // a wall or floor came first
     glm::vec3 point{0.0f};
     float distance = 0.0f;
 };
-ScanHit hitscan(Scene& scene, const glm::vec3& origin, const glm::vec3& dir, float range, Entity ignore = kNoEntity);
+ScanHit hitscan(Scene& scene, const glm::vec3& origin, const glm::vec3& dir, float range, EntityId ignore = kNoEntity);
 
 // A projectile met the level (a wall, the floor): where, the surface normal, and what it did.
 using ImpactFn = std::function<void(Scene&, const ProjectileSpec&, const glm::vec3& at, const glm::vec3& normal)>;

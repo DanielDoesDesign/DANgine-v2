@@ -37,7 +37,7 @@ struct PrefabRegistry {
     // Every prefab name, in the game's order (the editor's palette).
     std::function<const std::vector<std::string_view>&()> names;
     // Creates `kind` at `position` (feet) facing `yawDeg`; kNoEntity for an unknown kind.
-    std::function<Entity(std::string_view kind, const glm::vec3& position, float yawDeg)> spawn;
+    std::function<EntityId(std::string_view kind, const glm::vec3& position, float yawDeg)> spawn;
     // Optional, for the editor: the params `kind` reads from its level entry, and the outliner
     // folder it goes in ("" or unset: "Level").
     std::function<std::span<const ParamSpec>(std::string_view kind)> params;
@@ -54,7 +54,7 @@ struct PrefabRegistry {
     }
 
     // spawn, or kNoEntity when no game has registered.
-    Entity create(std::string_view kind, const glm::vec3& position, float yawDeg = 0.0f) const {
+    EntityId create(std::string_view kind, const glm::vec3& position, float yawDeg = 0.0f) const {
         return spawn ? spawn(kind, position, yawDeg) : kNoEntity;
     }
     // names, or an empty list when no game has registered.

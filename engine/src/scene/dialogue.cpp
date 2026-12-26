@@ -41,7 +41,7 @@ bool clearView(const Scene& scene, const glm::vec3& eye, const glm::vec3& head, 
 }
 
 // Bubble anchor height from what the entity looks like.
-float defaultHeight(const Scene& scene, Entity e) {
+float defaultHeight(const Scene& scene, EntityId e) {
     if (const SpriteVisual* s = scene.registry.get<SpriteVisual>(e)) return s->lift + s->size.y + 0.1f;
     return 2.1f;
 }
@@ -79,7 +79,7 @@ float speechHoldSeconds(const std::string& line) {
     return std::clamp(1.4f + 0.05f * static_cast<float>(line.size()), 1.8f, 6.0f);
 }
 
-void say(Scene& scene, Entity entity, const std::vector<std::string>& lines, const SayOptions& options) {
+void say(Scene& scene, EntityId entity, const std::vector<std::string>& lines, const SayOptions& options) {
     if (entity == kNoEntity || !scene.registry.alive(entity)) return;
     std::vector<std::string> todo;
     for (const std::string& l : lines) {
@@ -106,15 +106,15 @@ void say(Scene& scene, Entity entity, const std::vector<std::string>& lines, con
     scene.registry.add<Speech>(entity, std::move(s));
 }
 
-void sayLine(Scene& scene, Entity entity, const std::string& text, float seconds) {
+void sayLine(Scene& scene, EntityId entity, const std::string& text, float seconds) {
     say(scene, entity, {text}, {.seconds = seconds});
 }
 
-bool isSpeaking(const Scene& scene, Entity entity) { return scene.registry.has<Speech>(entity); }
+bool isSpeaking(const Scene& scene, EntityId entity) { return scene.registry.has<Speech>(entity); }
 
-void stopSpeaking(Scene& scene, Entity entity) { scene.registry.remove<Speech>(entity); }
+void stopSpeaking(Scene& scene, EntityId entity) { scene.registry.remove<Speech>(entity); }
 
-bool advanceSpeech(Scene& scene, Entity entity) {
+bool advanceSpeech(Scene& scene, EntityId entity) {
     Speech* s = scene.registry.get<Speech>(entity);
     if (!s) return false;
     if (s->typed < static_cast<float>(s->line.size())) {
@@ -126,9 +126,9 @@ bool advanceSpeech(Scene& scene, Entity entity) {
 }
 
 void dialogueSystem(Scene& scene, float dt) {
-    std::vector<Entity> done;
+    std::vector<EntityId> done;
     const glm::vec3 eye = activeCamera(scene).position;
-    scene.registry.each<Speech>([&](Entity e, Speech& s) {
+    scene.registry.each<Speech>([&](EntityId e, Speech& s) {
         const Transform* t = scene.registry.get<Transform>(e);
         const bool isPlayer = e == scene.playerEntity;
         if (!t && !isPlayer) { // nothing to stand over
@@ -154,7 +154,7 @@ void dialogueSystem(Scene& scene, float dt) {
         const float step = kFadeRate * dt;
         s.visibility = s.visibility < target ? std::min(target, s.visibility + step) : std::max(target, s.visibility - step);
     });
-    for (Entity e : done) scene.registry.remove<Speech>(e);
+    for (EntityId e : done) scene.registry.remove<Speech>(e);
 }
 
 int drawDialogue(Scene& scene, Renderer& r, const Camera& camera) {
@@ -168,7 +168,7 @@ int drawDialogue(Scene& scene, Renderer& r, const Camera& camera) {
     };
     std::vector<Item> items;
     const Speech* mine = nullptr;
-    scene.registry.each<Speech>([&](Entity e, Speech& s) {
+    scene.registry.each<Speech>([&](EntityId e, Speech& s) {
         if (e == scene.playerEntity) {
             mine = &s;
             return;
@@ -212,16 +212,16 @@ int drawDialogue(Scene& scene, Renderer& r, const Camera& camera) {
     return static_cast<int>(items.size()) + (mine ? 1 : 0);
 }
 
-Entity findSpeaker(Scene& scene, const std::string& who) {
+EntityId findSpeaker(Scene& scene, const std::string& who) {
     if (who == "player" || who == "me") return scene.playerEntity;
     if (!who.empty() && std::all_of(who.begin(), who.end(), [](char c) { return c >= '0' && c <= '9'; })) {
-        const Entity e = static_cast<Entity>(std::stoul(who));
+        const EntityId e = static_cast<EntityId>(std::stoul(who));
         return scene.registry.alive(e) ? e : kNoEntity;
     }
     const glm::vec3 eye = activeCamera(scene).position;
-    Entity best = kNoEntity;
+    EntityId best = kNoEntity;
     float bestDist = 1e30f;
-    for (Entity e : scene.registry.entities()) {
+    for (EntityId e : scene.registry.entities()) {
         const Npc* npc = scene.registry.get<Npc>(e);
         const Name* name = scene.registry.get<Name>(e);
         const Transform* t = scene.registry.get<Transform>(e);
@@ -239,13 +239,13 @@ void addDialogueCommands(Scene& scene) {
                  "(no text: stop; no args: list speakers); '|' separates lines",
         [c](const Console::Args& a, std::string& out) {
             if (a.size() < 2) {
-                c->registry.each<Speech>([&](Entity e, Speech& s) {
+                c->registry.each<Speech>([&](EntityId e, Speech& s) {
                     out += std::format("#{} {}: \"{}\" ({} queued)\n", e, s.name, s.line, s.queue.size());
                 });
                 if (out.empty()) out += "nobody is speaking\n";
                 return;
             }
-            const Entity e = findSpeaker(*c, a[1]);
+            const EntityId e = findSpeaker(*c, a[1]);
             if (e == kNoEntity) {
                 out += "no such speaker\n";
                 return;
@@ -272,9 +272,9 @@ void addDialogueCommands(Scene& scene) {
         });
     console().addCommand("speak_next", "speak_next [who]: finish the line being typed, or go to the next (like E)",
                                   [c](const Console::Args& a, std::string& out) {
-                                      Entity e = a.size() > 1 ? findSpeaker(*c, a[1]) : kNoEntity;
+                                      EntityId e = a.size() > 1 ? findSpeaker(*c, a[1]) : kNoEntity;
                                       if (a.size() < 2) { // the nearest speaker
-                                          c->registry.each<Speech>([&](Entity s, Speech&) {
+                                          c->registry.each<Speech>([&](EntityId s, Speech&) {
                                               if (e == kNoEntity || s != c->playerEntity) e = s;
                                           });
                                       }

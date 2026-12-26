@@ -10,7 +10,7 @@
 #include <cmath>
 #include <format>
 
-using dangine::Entity;
+using dangine::EntityId;
 using nlohmann::json;
 
 namespace {
@@ -41,11 +41,11 @@ int dangerAt(const GameContext& ctx, const glm::vec3& position) {
 }
 
 void levelMonsters(GameContext& ctx) {
-    std::vector<Entity> fresh;
-    ctx.scene.registry.each<Brain, dangine::Transform>([&](Entity e, Brain&, dangine::Transform&) {
+    std::vector<EntityId> fresh;
+    ctx.scene.registry.each<Brain, dangine::Transform>([&](EntityId e, Brain&, dangine::Transform&) {
         if (!ctx.scene.registry.has<Level>(e)) fresh.push_back(e);
     });
-    for (Entity e : fresh) {
+    for (EntityId e : fresh) {
         const int level = std::max(1, dangerAt(ctx, ctx.scene.registry.get<dangine::Transform>(e)->position));
         ctx.scene.registry.add<Level>(e, {level});
         const float up = static_cast<float>(level - 1);

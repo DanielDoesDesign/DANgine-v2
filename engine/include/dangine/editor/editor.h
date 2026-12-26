@@ -72,7 +72,7 @@ std::vector<EditorSetting> editModeSettings(); // the Edit mode category's optio
 struct EditorHooks {
     // How the ortho views mark an entity (lights the editor tells apart itself).
     enum class Mark { Plain, Monster, Pickup };
-    std::function<Mark(const Registry&, Entity)> mark;
+    std::function<Mark(const Registry&, EntityId)> mark;
     // A panel under an entity's params (the sandbox: a chest's loot table); true when it changed the
     // entry. The keys it edits are left out of the params list.
     std::function<bool(nlohmann::ordered_json& entry, const EditContext& scene)> properties;
@@ -273,7 +273,7 @@ private:
     glm::vec3 orthoAnchor();
     // An entity's box in world space (corner i: bit 0 max x, bit 1 max y, bit 2 max z, before yaw),
     // from its model, rig, sprite or body (else its collider); false if it has none.
-    bool entityBox(Entity e, std::array<glm::vec3, 8>& corners) const;
+    bool entityBox(EntityId e, std::array<glm::vec3, 8>& corners) const;
     int orthoGizmoPick(const OrthoView& v, glm::vec2 mouse); // mouse: pixels from the view's centre
     int orthoScaleAxis(const OrthoView& v, int handle);      // the block size index a scale handle changes
     bool orthoGizmo(OrthoView& v, ImVec2 mid, bool hovered); // hover / drag; true: it has the mouse
@@ -336,7 +336,7 @@ private:
     void changed();                 // after changing the selection: blocks rebuild now, entities soon
     nlohmann::ordered_json* item(); // the selected entity or block entry
     void reload(); // rebuild the level from the document, keeping the camera
-    Entity entityFor(int index) const;
+    EntityId entityFor(int index) const;
     nlohmann::ordered_json* entry(int index);
     glm::vec2 entryPos(const nlohmann::ordered_json& e) const;
     std::string prefabName() const;

@@ -155,7 +155,7 @@ TEST_CASE("sprites8: frames by action and time; one-shots hold the last frame") 
 TEST_CASE("sprites8: the system turns the sprite with the camera and fills the SpriteVisual") {
     const Sheet body = sheet();
     Scene scene;
-    const Entity e = scene.registry.create();
+    const EntityId e = scene.registry.create();
     scene.registry.add<Transform>(e);
     scene.registry.add<Sprite8>(e, {.sheet = &body, .overlay = &body, .facingYaw = deg(180)});
     sprites8System(scene, 0.0f, cameraYawFromDir(0));

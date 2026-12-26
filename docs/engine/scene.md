@@ -16,7 +16,7 @@ components, behaviour is systems, recipes are prefabs.**
 | systems | free functions over a `Scene` (`core_systems.h`) or the game's context | `lightingSystem`, `bodySystem`, `portalSystem`, `renderSystem`; the game's `combatSystem`... |
 | prefabs | `PrefabRegistry` (`prefabs.h`), filled by the game | `scene.prefabs.spawn("slime", pos, yaw)` assembles components |
 
-Iteration is `registry.each<A, B>([](Entity e, A& a, B& b) {...})`. It walks A's store and skips
+Iteration is `registry.each<A, B>([](EntityId e, A& a, B& b) {...})`. It walks A's store and skips
 entities without B. Adding or removing components, or destroying entities, inside `each` is safe:
 the changes are applied after the loop.
 
@@ -67,7 +67,7 @@ struct Poison { float dps = 5.0f; float radius = 1.5f; float life = 4.0f; };
 ```
 void poisonSystem(GameContext& ctx, float dt) {
     auto& reg = ctx.scene.registry;
-    reg.each<dangine::Transform, Poison>([&](dangine::Entity e, dangine::Transform& t, Poison& p) {
+    reg.each<dangine::Transform, Poison>([&](dangine::EntityId e, dangine::Transform& t, Poison& p) {
         // hurt the player if within p.radius, then p.life -= dt; destroy(e) when <= 0
     });
 }

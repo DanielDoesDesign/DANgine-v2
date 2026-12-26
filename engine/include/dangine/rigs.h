@@ -33,19 +33,19 @@ const RigAsset* loadRig(Scene& scene, const std::string& path);
 const ClipLibrary* loadAnimLibrary(Scene& scene, const std::string& path);
 
 // Gives `e` a RigVisual of `path` and an Animator (kept if it has one). False if the rig fails to load.
-bool setRig(Scene& scene, Entity e, const std::string& path);
+bool setRig(Scene& scene, EntityId e, const std::string& path);
 // A level entity's rig params: "model" (a .bbmodel path) and "clip" (played looping). Only on a RigVisual.
-void applyRigParams(Scene& scene, Entity e, const nlohmann::json& params);
+void applyRigParams(Scene& scene, EntityId e, const nlohmann::json& params);
 // Finds `name` among the entity's clips (rig, then its Animator's library). nullptr if none.
-const Clip* findClip(Scene& scene, Entity e, std::string_view name);
+const Clip* findClip(Scene& scene, EntityId e, std::string_view name);
 // Starts clip `name` on `e` (adds an Animator if missing). False if no such clip (nothing changes).
-bool playClip(Scene& scene, Entity e, std::string_view name, const ClipOptions& options = {});
+bool playClip(Scene& scene, EntityId e, std::string_view name, const ClipOptions& options = {});
 // Stops whatever plays (the rig returns to its rest pose).
-void stopClip(Scene& scene, Entity e);
+void stopClip(Scene& scene, EntityId e);
 // True when nothing plays on `e`: no Animator, no clip, or a Once clip reached its end.
-bool clipFinished(Scene& scene, Entity e);
+bool clipFinished(Scene& scene, EntityId e);
 // True if an event named `name` fired on `e` during the last animatorSystem step.
-bool clipEvent(Scene& scene, Entity e, std::string_view name);
+bool clipEvent(Scene& scene, EntityId e, std::string_view name);
 // A bone's offset from rest right now (clip sample, crossfaded). Identity without an Animator.
 BoneTRS animatorSample(const Animator& a, std::string_view bone);
 
@@ -61,7 +61,7 @@ void rigBounds(const RigAsset& rig, glm::vec3& lo, glm::vec3& hi);
 // Clip events fired since start, over all animators (watch rig_events).
 int rigEventsFired();
 // The rig a clip was last played on (or set with setLastRig): the console's and watches' "current rig".
-Entity lastRig();
-void setLastRig(Entity e);
+EntityId lastRig();
+void setLastRig(EntityId e);
 
 } // namespace dangine

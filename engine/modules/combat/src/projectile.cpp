@@ -33,23 +33,23 @@ float yawOf(const glm::vec3& v) { // +z at yaw 0, like every model
 }
 } // namespace
 
-Entity fire(Scene& scene, const ProjectileSpec& spec, const glm::vec3& origin, const glm::vec3& velocity, Entity owner, int team) {
+EntityId fire(Scene& scene, const ProjectileSpec& spec, const glm::vec3& origin, const glm::vec3& velocity, EntityId owner, int team) {
     Registry& reg = scene.registry;
-    const Entity e = reg.create();
+    const EntityId e = reg.create();
     reg.add<Transform>(e, {.position = origin, .yawDeg = yawOf(velocity)});
     reg.add<Projectile>(e, {.spec = spec, .velocity = velocity, .owner = owner, .team = team});
     ++detail::state().stats.fired;
     return e;
 }
 
-Entity fire(Scene& scene, const std::string& name, const glm::vec3& origin, const glm::vec3& dir, Entity owner, int team) {
+EntityId fire(Scene& scene, const std::string& name, const glm::vec3& origin, const glm::vec3& dir, EntityId owner, int team) {
     const ProjectileSpec* spec = findProjectile(name);
     const float len = glm::length(dir);
     if (!spec || len < 1e-6f) return kNoEntity;
     return fire(scene, *spec, origin, dir / len * spec->speed, owner, team);
 }
 
-ScanHit hitscan(Scene& scene, const glm::vec3& origin, const glm::vec3& dir, float range, Entity ignore) {
+ScanHit hitscan(Scene& scene, const glm::vec3& origin, const glm::vec3& dir, float range, EntityId ignore) {
     ScanHit out;
     float limit = range;
     RayHit wh;
@@ -57,7 +57,7 @@ ScanHit hitscan(Scene& scene, const glm::vec3& origin, const glm::vec3& dir, flo
         limit = wh.distance;
         out.world = true, out.point = wh.point, out.distance = wh.distance;
     }
-    scene.registry.each<Health, Hurtbox, Transform>([&](Entity e, Health& hp, Hurtbox& hb, Transform& t) {
+    scene.registry.each<Health, Hurtbox, Transform>([&](EntityId e, Health& hp, Hurtbox& hb, Transform& t) {
         float s = 0.0f;
         if (e == ignore || hp.dead || !rayHurtbox(t, hb, origin, dir, limit, s)) return;
         limit = s;
@@ -70,15 +70,15 @@ void onImpact(ImpactFn fn) { detail::state().impact.push_back(std::move(fn)); }
 
 void projectileSystem(Scene& scene, float dt) {
     Registry& reg = scene.registry;
-    struct Blast { ExplosionSpec spec; glm::vec3 at; Entity source; int team; };
+    struct Blast { ExplosionSpec spec; glm::vec3 at; EntityId source; int team; };
     struct Impact { ProjectileSpec spec; glm::vec3 at, normal; };
     std::vector<HitRequest> hits; // applied after the loop: subscribers may add entities
     std::vector<Blast> blasts;
     std::vector<Impact> impacts;
-    struct Candidate { float s; Entity e; glm::vec3 centre; };
+    struct Candidate { float s; EntityId e; glm::vec3 centre; };
     std::vector<Candidate> along;
 
-    reg.each<Projectile, Transform>([&](Entity e, Projectile& p, Transform& t) {
+    reg.each<Projectile, Transform>([&](EntityId e, Projectile& p, Transform& t) {
         const ProjectileSpec& spec = p.spec;
         bool gone = false;
         const auto finish = [&](OnContact what, const glm::vec3& at) {
@@ -100,7 +100,7 @@ void projectileSystem(Scene& scene, float dt) {
             const float limit = wall ? wh.distance : len;
             // Hurtboxes along this tick's path, nearest first (each grown by the projectile's radius).
             along.clear();
-            reg.each<Health, Hurtbox, Transform>([&](Entity target, Health& hp, Hurtbox& hb, Transform& tt) {
+            reg.each<Health, Hurtbox, Transform>([&](EntityId target, Health& hp, Hurtbox& hb, Transform& tt) {
                 if (target == p.owner || hp.dead || std::find(p.passed.begin(), p.passed.end(), target) != p.passed.end()) return;
                 float s = 0.0f;
                 Transform low = tt;

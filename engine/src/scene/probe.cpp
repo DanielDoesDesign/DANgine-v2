@@ -43,7 +43,7 @@ float rayBox(const glm::vec3& o, const glm::vec3& d, const AABB& b) {
 
 } // namespace
 
-bool entityBounds(Scene& scene, Entity e, AABB& out) {
+bool entityBounds(Scene& scene, EntityId e, AABB& out) {
     const Transform* t = scene.registry.get<Transform>(e);
     if (!t) return false;
     bool any = false;
@@ -68,12 +68,12 @@ bool entityBounds(Scene& scene, Entity e, AABB& out) {
     return any;
 }
 
-json probeRay(Scene& scene, const glm::vec3& origin, const glm::vec3& dir, float maxDistance, Entity ignore) {
+json probeRay(Scene& scene, const glm::vec3& origin, const glm::vec3& dir, float maxDistance, EntityId ignore) {
     // Nearest entity.
     float bestT = maxDistance;
-    Entity best = kNoEntity;
+    EntityId best = kNoEntity;
     AABB bestBox;
-    scene.registry.each<Transform>([&](Entity e, Transform&) {
+    scene.registry.each<Transform>([&](EntityId e, Transform&) {
         if (e == ignore || e == scene.playerEntity) return;
         AABB box;
         if (!entityBounds(scene, e, box)) return;

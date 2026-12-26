@@ -93,8 +93,8 @@ TEST_CASE("pickups: a drop lands on the floor, a collector in range draws it in 
     registerLoot(scene, 1);
     defineLootTable({.name = "one", .guaranteed = {{"coin", 1.0f, 1, 1}}, .rolls = 0});
     std::vector<std::string> got;
-    onCollected([&](Scene&, Entity, const std::string& item, int count) { got.push_back(item + " x" + std::to_string(count)); });
-    const std::vector<Entity> drops = dropLoot(scene, "one", {0, 0.5f, 0});
+    onCollected([&](Scene&, EntityId, const std::string& item, int count) { got.push_back(item + " x" + std::to_string(count)); });
+    const std::vector<EntityId> drops = dropLoot(scene, "one", {0, 0.5f, 0});
     REQUIRE(drops.size() == 1);
     CHECK(lootStats().dropped == 1);
     for (int i = 0; i < 120; ++i) lootSystem(scene, 1.0f / 60.0f);
@@ -105,7 +105,7 @@ TEST_CASE("pickups: a drop lands on the floor, a collector in range draws it in 
     CHECK(lay.y == doctest::Approx(0.0f).epsilon(0.01));
     CHECK(glm::length(glm::vec2(lay.x, lay.z)) > 0.2f); // thrown out of the drop point
 
-    const Entity player = scene.registry.create();
+    const EntityId player = scene.registry.create();
     scene.registry.add<Transform>(player, {.position = lay + glm::vec3(3, 0, 0)});
     scene.registry.add<Collector>(player, {.radius = 1.2f});
     for (int i = 0; i < 10; ++i) lootSystem(scene, 1.0f / 60.0f);

@@ -92,7 +92,7 @@ glm::vec2 snap8(glm::vec2 dir);
 glm::vec2 worldDirection(glm::vec2 move, float yaw);
 
 // Gives an entity with a Transform a Body under `rules`, a Mover and a Stamina.
-void addMover(dangine::Scene& scene, dangine::Entity e, const MoveRules& rules);
+void addMover(dangine::Scene& scene, dangine::EntityId e, const MoveRules& rules);
 
 // The player: the engine Player's body under `rules` (its settings), with a Mover and a Stamina on
 // scene.playerEntity. Call from the level's playerArrived hook.

@@ -15,9 +15,9 @@ nlohmann::json buildGeneratedDungeon(const nlohmann::json& level);
 void finishDungeon(GameContext& ctx, const nlohmann::json& level);
 
 // Turns a monster into a dungeon master: bigger, tougher, richer; its death sets `flag`.
-void makeBoss(GameContext& ctx, dangine::Entity e, const std::string& flag, const std::string& title);
+void makeBoss(GameContext& ctx, dangine::EntityId e, const std::string& flag, const std::string& title);
 
 // Per-entity options from a level file (outdoors): "to" (portal level), "door" (name for the
 // arrival spawn an entrance prefab registers as "_door", when a string; default "crypt_door"), "requires" +
 // "sealed" (a dangine::Sealed portal and what it says).
-void applyEntityParams(GameContext& ctx, dangine::Entity e, const nlohmann::json& params);
+void applyEntityParams(GameContext& ctx, dangine::EntityId e, const nlohmann::json& params);

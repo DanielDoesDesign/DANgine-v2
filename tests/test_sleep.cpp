@@ -12,7 +12,7 @@ namespace {
 
 struct World {
     GameContext ctx;
-    dangine::Entity player, slime;
+    dangine::EntityId player, slime;
     World(glm::vec3 slimeAt) {
         player = ctx.scene.registry.create();
         ctx.scene.registry.add<PlayerTag>(player);

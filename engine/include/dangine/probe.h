@@ -13,8 +13,8 @@ namespace dangine {
 //   {"hit": "floor" | "ceiling", "tile", "texture", ...} (grid levels)
 //   {"hit": "terrain", "biome", ...} (outdoors)   {"hit": "nothing"}
 nlohmann::json probeRay(Scene& scene, const glm::vec3& origin, const glm::vec3& dir, float maxDistance = 60.0f,
-                        Entity ignore = kNoEntity);
+                        EntityId ignore = kNoEntity);
 // World bounds of an entity's visible/solid shape (solid box, model, sprite); false if none.
-bool entityBounds(Scene& scene, Entity e, AABB& out);
+bool entityBounds(Scene& scene, EntityId e, AABB& out);
 
 } // namespace dangine

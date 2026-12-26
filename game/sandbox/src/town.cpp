@@ -17,7 +17,7 @@
 
 namespace {
 
-using dangine::Entity;
+using dangine::EntityId;
 
 constexpr float kPotionHeal = 40.0f;
 
@@ -65,14 +65,14 @@ std::string itemLabel(std::string_view item, int count) {
     return std::string(item);
 }
 
-Entity interactFocus(GameContext& ctx) {
+EntityId interactFocus(GameContext& ctx) {
     const glm::vec3 eye = ctx.scene.player->camera().position;
     const glm::vec3 fwd = ctx.scene.player->camera().forward();
     const glm::vec2 fwd2 = glm::normalize(glm::vec2(fwd.x, fwd.z));
-    Entity best = dangine::kNoEntity;
+    EntityId best = dangine::kNoEntity;
     // Small targets first: the one the view ray passes closest to (relative to distance).
     float bestAim = 1e9f;
-    ctx.scene.registry.each<dangine::Interactable, dangine::Transform>([&](Entity e, dangine::Interactable& it, dangine::Transform& t) {
+    ctx.scene.registry.each<dangine::Interactable, dangine::Transform>([&](EntityId e, dangine::Interactable& it, dangine::Transform& t) {
         if (it.aim <= 0.0f) return;
         const glm::vec3 to = t.position - eye;
         const float along = glm::dot(to, fwd);
@@ -84,7 +84,7 @@ Entity interactFocus(GameContext& ctx) {
     });
     if (best != dangine::kNoEntity) return best;
     float bestDist = 1e9f;
-    ctx.scene.registry.each<dangine::Interactable, dangine::Transform>([&](Entity e, dangine::Interactable& it, dangine::Transform& t) {
+    ctx.scene.registry.each<dangine::Interactable, dangine::Transform>([&](EntityId e, dangine::Interactable& it, dangine::Transform& t) {
         if (it.aim > 0.0f) return;
         const float d = horizontalDistance(eye, t.position);
         if (d > it.radius || d >= bestDist) return;
@@ -103,7 +103,7 @@ std::string interact(GameContext& ctx) {
         ctx.hud->message("\"Safe roads, traveller.\"");
         return "closed shop";
     }
-    const Entity focus = interactFocus(ctx);
+    const EntityId focus = interactFocus(ctx);
     const dangine::Interactable* it = focus ? ctx.scene.registry.get<dangine::Interactable>(focus) : nullptr;
     if (!it) return dangine::advanceSpeech(ctx.scene, ctx.scene.playerEntity) ? "next line" : "nothing to use";
     if (it->action == "heal") {
@@ -201,7 +201,7 @@ void townSystem(GameContext& ctx) {
         panel.push_back(std::format("you have {} gem{}    E: leave", inv ? inv->gems : 0, inv && inv->gems == 1 ? "" : "s"));
         ctx.hud->setPrompt("");
     } else {
-        const Entity focus = interactFocus(ctx);
+        const EntityId focus = interactFocus(ctx);
         const dangine::Interactable* it = focus ? ctx.scene.registry.get<dangine::Interactable>(focus) : nullptr;
         ctx.hud->setPrompt(it && !dangine::conversationActive(ctx.scene) ? "E: " + it->prompt : "");
     }

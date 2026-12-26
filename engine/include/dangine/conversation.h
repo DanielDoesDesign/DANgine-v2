@@ -102,7 +102,7 @@ struct Conversation {
     ConversationDef def;
     int node = -1;                       // node being spoken (index into def.nodes)
     std::vector<std::string> pending;    // its lines, until they are handed to the speaker
-    Entity speaker = kNoEntity; // who says the node's lines
+    EntityId speaker = kNoEntity; // who says the node's lines
     std::string speakerName;
     std::string lastLine;                // the node's last line: held up while the player chooses
     bool speaking = false;               // the node's lines are on show (waiting for them to finish)
@@ -117,9 +117,9 @@ struct Conversation {
 
 // Starts conversation `id` on `self` (ending any other). Runs it up to its first line or choice at
 // once. False (and logged) if the id is unknown or `self` is not an entity.
-bool startConversation(Scene& scene, Entity self, const std::string& id);
+bool startConversation(Scene& scene, EntityId self, const std::string& id);
 // Starts an already built conversation (talkTo's default when an NPC has no "talk" file).
-bool startConversation(Scene& scene, Entity self, ConversationDef def);
+bool startConversation(Scene& scene, EntityId self, ConversationDef def);
 // True while any conversation runs (cutscenes wait on this).
 bool conversationActive(const Scene& scene);
 // Ends the running conversation (bubbles stop). Effects already applied stay.
@@ -127,7 +127,7 @@ void endConversation(Scene& scene);
 
 // Talking to an NPC (talkTo): starts "<npc id>/talk" if there is one, else speaks its quest lines
 // or idle line; ends when the player walks away. Returns the quest outcome (questStep's result).
-std::string talkConversation(Scene& scene, Entity npc, const QuestBook& book);
+std::string talkConversation(Scene& scene, EntityId npc, const QuestBook& book);
 
 // Player input while a conversation runs. pickChoice: number key `index` (0-based); false if no
 // such choice is on show. moveChoice: mouse wheel (+1 down, -1 up). conversationUse: E picks the

@@ -13,7 +13,7 @@
 #include <format>
 #include <random>
 
-using dangine::Entity;
+using dangine::EntityId;
 using json = nlohmann::json;
 
 std::vector<LootRow> defaultChestLoot() {
@@ -52,7 +52,7 @@ std::string itemPrefab(std::string_view item) {
 
 namespace {
 
-void showOpen(GameContext& ctx, Entity e, Chest& c) {
+void showOpen(GameContext& ctx, EntityId e, Chest& c) {
     c.opened = true;
     if (dangine::ModelVisual* m = ctx.scene.registry.get<dangine::ModelVisual>(e)) m->model = &ctx.assets.chestOpen;
     ctx.scene.registry.remove<dangine::Interactable>(e);
@@ -62,7 +62,7 @@ void showOpen(GameContext& ctx, Entity e, Chest& c) {
 
 static std::string openedFlag(const GameContext& ctx, const Chest& c) { return std::format("opened:{}:{}", ctx.scene.world.name, c.index); }
 
-void setupChest(GameContext& ctx, Entity e, const json& entry, int index) {
+void setupChest(GameContext& ctx, EntityId e, const json& entry, int index) {
     Chest* c = ctx.scene.registry.get<Chest>(e);
     if (!c) return;
     if (entry.is_object() && entry.contains("loot")) c->table = lootFromJson(entry["loot"]);
@@ -70,14 +70,14 @@ void setupChest(GameContext& ctx, Entity e, const json& entry, int index) {
 }
 
 void restoreChests(GameContext& ctx) {
-    std::vector<Entity> open;
-    ctx.scene.registry.each<Chest>([&](Entity e, Chest& c) {
+    std::vector<EntityId> open;
+    ctx.scene.registry.each<Chest>([&](EntityId e, Chest& c) {
         if (c.index >= 0 && !c.opened && ctx.scene.flags.contains(openedFlag(ctx, c))) open.push_back(e);
     });
-    for (Entity e : open) showOpen(ctx, e, *ctx.scene.registry.get<Chest>(e)); // (removes a component: not while iterating)
+    for (EntityId e : open) showOpen(ctx, e, *ctx.scene.registry.get<Chest>(e)); // (removes a component: not while iterating)
 }
 
-std::string openChest(GameContext& ctx, Entity e) {
+std::string openChest(GameContext& ctx, EntityId e) {
     Chest* c = ctx.scene.registry.get<Chest>(e);
     if (!c || c->opened) return "";
     static std::mt19937 rng(static_cast<unsigned>(std::chrono::steady_clock::now().time_since_epoch().count()));

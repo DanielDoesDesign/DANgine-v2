@@ -10,11 +10,11 @@
 #include <algorithm>
 #include <cmath>
 
-using dangine::Entity;
+using dangine::EntityId;
 
 namespace {
 
-int colliderTag(Entity e) { return static_cast<int>(0x40000000u | e); } // one CollisionWorld tag per door
+int colliderTag(EntityId e) { return static_cast<int>(0x40000000u | e); } // one CollisionWorld tag per door
 
 glm::vec3 rotY(float yawDeg, const glm::vec3& v) {
     return glm::vec3(glm::rotate(glm::mat4(1.0f), glm::radians(yawDeg), {0, 1, 0}) * glm::vec4(v, 0.0f));
@@ -38,7 +38,7 @@ bool sameBox(const dangine::AABB& a, const dangine::AABB& b) {
            glm::all(glm::lessThan(glm::abs(a.max - b.max), glm::vec3(1e-4f)));
 }
 
-void dropCollider(GameContext& ctx, Entity e, Door& d) {
+void dropCollider(GameContext& ctx, EntityId e, Door& d) {
     if (!d.collider) return;
     ctx.scene.world.collision.removeTagged(colliderTag(e));
     d.collider = false;
@@ -83,14 +83,14 @@ float doorAngle(const Door& d) {
     return d.swing * a * a * (3.0f - 2.0f * a); // smoothstep: eases out of the frame and into the stop
 }
 
-void setupDoor(GameContext& ctx, Entity e) {
+void setupDoor(GameContext& ctx, EntityId e) {
     if (dangine::Transform* t = ctx.scene.registry.get<dangine::Transform>(e)) t->scale = {1.37f, 2.4f, 0.17f}; // a crate, made a 1.2 x 2.1 m leaf
     ctx.scene.registry.add<Door>(e, {});
     ctx.scene.registry.add<dangine::Interactable>(e, {"Open the door", "door", 2.4f});
     // The collider (and Solid) comes on the first doorSystem tick, after any level scale.
 }
 
-std::string useDoor(GameContext& ctx, Entity e) {
+std::string useDoor(GameContext& ctx, EntityId e) {
     Door* d = ctx.scene.registry.get<Door>(e);
     if (!d) return "nothing happens";
     switch (doorUse(*d, ctx.scene.flags)) {
@@ -106,7 +106,7 @@ std::string useDoor(GameContext& ctx, Entity e) {
 
 void doorSystem(GameContext& ctx, float dt) {
     const dangine::Transform* pt = ctx.scene.registry.get<dangine::Transform>(ctx.scene.playerEntity);
-    ctx.scene.registry.each<Door, dangine::Transform>([&](Entity e, Door& d, dangine::Transform& t) {
+    ctx.scene.registry.each<Door, dangine::Transform>([&](EntityId e, Door& d, dangine::Transform& t) {
         const dangine::ModelVisual* mv = ctx.scene.registry.get<dangine::ModelVisual>(e);
         if (!mv || !mv->model) return;
         // Shut and still: the Transform is the truth (the editor may have moved it).
@@ -148,6 +148,6 @@ void doorSystem(GameContext& ctx, float dt) {
 
 int doorsOpen(GameContext& ctx) {
     int n = 0;
-    ctx.scene.registry.each<Door>([&](Entity, Door& d) { n += d.state == Door::State::Open || d.state == Door::State::Opening; });
+    ctx.scene.registry.each<Door>([&](EntityId, Door& d) { n += d.state == Door::State::Open || d.state == Door::State::Opening; });
     return n;
 }

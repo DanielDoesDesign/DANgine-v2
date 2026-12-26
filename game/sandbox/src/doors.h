@@ -40,9 +40,9 @@ float doorAngle(const Door& d);
 const char* doorStateName(Door::State s);
 
 // The "door" prefab's components on an entity that already has a Transform and ModelVisual.
-void setupDoor(GameContext& ctx, dangine::Entity e);
+void setupDoor(GameContext& ctx, dangine::EntityId e);
 // E on a door (the Interactable action "door"): returns what happened, for the script log.
-std::string useDoor(GameContext& ctx, dangine::Entity e);
+std::string useDoor(GameContext& ctx, dangine::EntityId e);
 // Animates every door's leaf and adds / removes its collider.
 void doorSystem(GameContext& ctx, float dt);
 // Doors open or opening (a watch).
