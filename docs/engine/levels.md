@@ -14,6 +14,7 @@ level is rebuilt from it.
 | outdoor | `"terrain"`, `"biomes"` | `Heightfield` (`heightfield.h`) built in chunks (`terrain_shape.h`), `BiomeMap` (`biomes.h`) | noise terrain shaped per region, flattened plots, paths, `"sculpt"` hills, scattered props |
 | generated | `"generate"` + `"populate"` | `generateDungeon` (`dungeon_gen.h`) | seeded rooms and corridors. A tool to rough out a layout, then save it as a hand-made map; levels are made by hand in the editor |
 | scene level (cave) | `"scene": "levels/<name>.glb"` | a Blender export: `gltf_model.h`, `scene_level.h` | see "Scene levels" below and `docs/design/BLENDER.md` |
+| tile map (module) | `"tiles": "maps/<name>.tiles"` (a string; the grid level's `"tiles"` is an array), optional `"materials"` | `dangine_tiles` (`engine/modules/tiles/`), registered by the game with `tiles::registerTileLevels` through the `LevelLoader` hook | 1 m tiles in 0.5 m levels, 16×16 chunks meshed on jobs, a Jolt mesh per chunk; `docs/engine/tiles.md` |
 
 Any level can also carry `"blocks"` (blockout boxes and ramps, `blocks.h`) and `"entities"`
 (`{"type": prefab, "pos": [...], "yaw", ...params}`, spawned through the prefab registry). Each

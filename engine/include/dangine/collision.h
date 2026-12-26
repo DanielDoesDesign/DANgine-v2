@@ -100,6 +100,17 @@ struct ColliderInfo {
     bool mesh = false; // a triangle mesh (addTriangleMesh)
 };
 
+// A static triangle mesh's Jolt shape built ahead of time: prepareTriangleMesh (the slow part, safe on any
+// thread, e.g. a job's prepare), then CollisionWorld::addTriangleMesh(prepared) on the world's thread.
+struct PreparedTriangleMesh {
+    std::shared_ptr<const void> shape; // the Jolt shape (collision.cpp); null: no triangles, or the shape failed (logged)
+    AABB bounds;
+    glm::vec3 centre{0.0f}; // the body's origin
+};
+// The shape addTriangleMesh(corners) would build (same rules: three corners per triangle, world space, front
+// faces collide).
+PreparedTriangleMesh prepareTriangleMesh(const std::vector<glm::vec3>& corners);
+
 // A character: a capsule that walks through a CollisionWorld on Jolt's character controller
 // (CharacterVirtual), which handles stairs, sticking to the floor, ground detection and other
 // characters in the way. Characters are not solids: raycast, overlaps and move() do not see them.
@@ -171,6 +182,8 @@ public:
     // scene level's area of these triangles; -1 none); `tag` as for boxes. Fewer than one triangle
     // adds nothing (and returns 0).
     ColliderId addTriangleMesh(const std::vector<glm::vec3>& corners, int area = -1, int tag = 0);
+    // The same, from a shape built ahead (prepareTriangleMesh): only the body is made here. 0 for an empty one.
+    ColliderId addTriangleMesh(const PreparedTriangleMesh& mesh, int area = -1, int tag = 0);
     void removeTagged(int tag); // every solid with this (non-zero) tag
     // Every solid: boxes, brushes, then meshes, each kind in the order added.
     std::vector<ColliderInfo> colliders() const;

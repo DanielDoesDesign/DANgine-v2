@@ -1,0 +1,25 @@
+{
+  "name": "Step 8: the tile test map loads as a tile level (dangine_tiles): 32 x 24 tiles in 4 chunks, each meshed on a job worker and given collision, the player on its start",
+  "steps": [
+    {"exec": "level tiles_test"},
+    {"step": 3},
+    {"expect": "tl_loaded", "eq": 1},
+    {"expect": "tl_width", "eq": 32},
+    {"expect": "tl_height", "eq": 24},
+    {"expect": "tl_chunks", "eq": 4},
+    {"expect": "tl_chunks_ready", "eq": 4, "note": "every chunk uploaded and given its triangle mesh before the level starts"},
+    {"expect": "tl_chunks_worker", "eq": 4, "note": "every chunk meshed off the main thread (jobs.h)"},
+    {"expect": "tl_triangles", "gt": 1536, "note": "more than the flat tops of 32 x 24 tiles (two collision triangles each): slopes, skirts and walls"},
+    {"expect": "ld_statics", "eq": 7, "note": "per chunk the coloured mesh, plus the textured one in the three chunks with materials"},
+    {"expect": "ld_entities", "eq": 2, "note": "the player start and the player; the unknown 'command' entity is skipped"},
+    {"expect": "pl_x", "near": 3.5, "tol": 0.01},
+    {"expect": "pl_z", "near": 5.5, "tol": 0.01},
+    {"step": 30},
+    {"expect": "pl_ground", "eq": 1},
+    {"expect": "pl_y", "near": 0.0, "tol": 0.02},
+    {"exec": "level sf_test"},
+    {"step": 3},
+    {"expect": "tl_loaded", "eq": 0, "note": "a grid level after it: the tile state is cleared"},
+    {"expect": "tl_chunks_ready", "eq": 4}
+  ]
+}

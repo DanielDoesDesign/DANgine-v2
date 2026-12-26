@@ -1,7 +1,8 @@
 #pragma once
 // Levels: data files in assets/maps/<name>.json. A file with "grid" is a dungeon (tile map);
 // one with "terrain" is an outdoor area (heightfield, sky, scattered props); one with "scene" is a
-// scene level, its geometry a Blender export ("scene": "levels/<name>.glb", scene_level.h). Loading clears the
+// scene level, its geometry a Blender export ("scene": "levels/<name>.glb", scene_level.h); modules add
+// their own kinds (registerLevelLoader: dangine_tiles' "tiles": "maps/<name>.tiles"). Loading clears the
 // registry and rebuilds everything for the level. The game takes part through Scene::levelHooks
 // (what carries across, generators, its entity params, the player); an outdoor level needs
 // Scene::chunks.
@@ -12,8 +13,37 @@
 
 #include <cstddef>
 #include <string>
+#include <vector>
 
 namespace dangine {
+
+// A level's metadata, from its JSON: "title" (shown on the HUD; the "name" field without one, else the
+// file name), "description" and "modes" (the game modes it supports, the game's own names). Every kind of
+// level may carry them; loadLevel copies them into World (title, description, modes).
+struct LevelMeta {
+    std::string title;
+    std::string description;
+    std::vector<std::string> modes;
+};
+// Reads the metadata from a parsed level; `fileName` is the title of last resort. Missing or mistyped
+// fields stay empty.
+LevelMeta readLevelMeta(const nlohmann::json& level, const std::string& fileName);
+
+// The loader of a level kind an engine module adds (dangine_tiles: tile maps): loadLevel builds a level whose JSON the
+// kind `matches` with its `load`, instead of a grid, terrain or scene level. `load` runs after the old level
+// is cleared and LevelHooks::build; it fills the World (collision, view.statics, map, spawns via a
+// "player_start" entity...) and returns false (logged) on failure, as the built-in kinds do. `clear` runs
+// whenever any level is cleared (drop the kind's own state; World is cleared by the engine).
+struct LevelLoader {
+    std::string name; // replaces a kind registered under the same name
+    std::function<bool(const nlohmann::json& level)> matches;
+    std::function<bool(Scene&, const nlohmann::json& level)> load;
+    std::function<void(Scene&)> clear;
+    bool outdoors = false; // its default haze is the terrain's (light, high) rather than a dungeon's
+};
+void registerLevelLoader(LevelLoader kind);
+// The registered kind matching `level`, or null (a grid, terrain or scene level).
+const LevelLoader* findLevelLoader(const nlohmann::json& level);
 
 // Loads `name` and places the player (levelHooks.placePlayer) at spawn point `spawn` ("start" if unknown).
 // False (logged) on failure: a missing or unparsable file leaves the old level; one that fails while

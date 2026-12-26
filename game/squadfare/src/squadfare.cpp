@@ -7,6 +7,7 @@
 #include <dangine/player.h>
 #include <dangine/scene.h>
 #include <dangine/sprites8/sprites8.h>
+#include <dangine/tiles/tile_level.h>
 
 #include <cmath>
 #include <format>
@@ -61,6 +62,7 @@ bool Squadfare::init(GameContext& ctx) {
     scene.prefabs.spawn = [](std::string_view, const glm::vec3&, float) { return kNoEntity; };
     registerAreaStream([] { return true; }); // small levels: every area at once
     sprites8::registerSprites8(scene);
+    tiles::registerTileLevels(scene);        // tile maps (dangine_tiles): levels with "tiles": "maps/<name>.tiles"
     levelOk_ = loadLevel(scene, "sf_test");
     return true;
 }

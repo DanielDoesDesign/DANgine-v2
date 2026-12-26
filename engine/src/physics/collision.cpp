@@ -24,6 +24,8 @@
 #include <Jolt/RegisterTypes.h>
 
 #include <algorithm>
+#include <cstring>
+#include <unordered_map>
 #include <cmath>
 #include <glm/geometric.hpp>
 #include <mutex>
@@ -156,7 +158,10 @@ struct CollisionWorld::Jolt {
             log::warn("collision: shape skipped ({})", shape.GetError().c_str());
             return kNoBody;
         }
-        JPH::BodyCreationSettings body(shape.Get(), JPH::RVec3(at.x, at.y, at.z), JPH::Quat::sIdentity(), JPH::EMotionType::Static, layer);
+        return add(shape.Get(), at, layer, user);
+    }
+    std::uint32_t add(const JPH::RefConst<JPH::Shape>& shape, const glm::vec3& at, JPH::ObjectLayer layer, std::uint64_t user) {
+        JPH::BodyCreationSettings body(shape, JPH::RVec3(at.x, at.y, at.z), JPH::Quat::sIdentity(), JPH::EMotionType::Static, layer);
         body.mUserData = user;
         const JPH::BodyID id = bodies().CreateAndAddBody(body, JPH::EActivation::DontActivate);
         if (id.IsInvalid()) {
@@ -227,18 +232,61 @@ ColliderId CollisionWorld::addBrush(const Brush& brush, int tag) {
     return nextId_++;
 }
 
-ColliderId CollisionWorld::addTriangleMesh(const std::vector<glm::vec3>& corners, int area, int tag) {
-    if (corners.size() < 3) return 0;
-    Jolt& j = jolt(); // first: Jolt's containers need its allocator
+namespace {
+struct CornerHash {
+    std::size_t operator()(const glm::vec3& p) const {
+        std::uint32_t u[3];
+        std::memcpy(u, &p, sizeof(u));
+        return (u[0] * 73856093u) ^ (u[1] * 19349663u) ^ (u[2] * 83492791u);
+    }
+};
+} // namespace
+
+PreparedTriangleMesh prepareTriangleMesh(const std::vector<glm::vec3>& corners) {
+    PreparedTriangleMesh out;
+    if (corners.size() < 3) return out;
+    startJolt(); // first: Jolt's containers need its allocator
     AABB bounds{corners.front(), corners.front()};
     for (const glm::vec3& c : corners) bounds.min = glm::min(bounds.min, c), bounds.max = glm::max(bounds.max, c);
     const glm::vec3 centre = (bounds.min + bounds.max) * 0.5f; // the body's origin: vertices stay small floats
-    JPH::TriangleList tris;
+    // Shared corners welded here (exact matches), so Jolt gets an indexed mesh and skips its own indexing.
+    JPH::VertexList verts;
+    JPH::IndexedTriangleList tris;
     tris.reserve(corners.size() / 3);
-    const auto local = [&](const glm::vec3& p) { return JPH::Float3(p.x - centre.x, p.y - centre.y, p.z - centre.z); };
-    for (std::size_t i = 0; i + 2 < corners.size(); i += 3) tris.push_back(JPH::Triangle(local(corners[i]), local(corners[i + 1]), local(corners[i + 2])));
-    const std::uint32_t body = j.add(JPH::MeshShapeSettings(tris), centre, kSolidLayer, nextId_);
-    meshes_.push_back({nextId_, bounds, area, tag, body});
+    std::unordered_map<glm::vec3, JPH::uint32, CornerHash> index;
+    index.reserve(corners.size());
+    const auto vertex = [&](const glm::vec3& p) {
+        const auto [it, added] = index.try_emplace(p, static_cast<JPH::uint32>(verts.size()));
+        if (added) verts.push_back(JPH::Float3(p.x - centre.x, p.y - centre.y, p.z - centre.z));
+        return it->second;
+    };
+    for (std::size_t i = 0; i + 2 < corners.size(); i += 3) tris.push_back(JPH::IndexedTriangle(vertex(corners[i]), vertex(corners[i + 1]), vertex(corners[i + 2])));
+    out.bounds = bounds;
+    out.centre = centre;
+    const JPH::ShapeSettings::ShapeResult shape = JPH::MeshShapeSettings(std::move(verts), std::move(tris)).Create();
+    if (shape.HasError()) {
+        log::warn("collision: triangle mesh skipped ({})", shape.GetError().c_str());
+        return out;
+    }
+    out.shape = std::make_shared<const JPH::RefConst<JPH::Shape>>(shape.Get());
+    return out;
+}
+
+ColliderId CollisionWorld::addTriangleMesh(const std::vector<glm::vec3>& corners, int area, int tag) {
+    if (corners.size() < 3) return 0;
+    const PreparedTriangleMesh mesh = prepareTriangleMesh(corners);
+    if (!mesh.shape) { // as before: the solid is listed, with no body
+        meshes_.push_back({nextId_, mesh.bounds, area, tag, kNoBody});
+        return nextId_++;
+    }
+    return addTriangleMesh(mesh, area, tag);
+}
+
+ColliderId CollisionWorld::addTriangleMesh(const PreparedTriangleMesh& mesh, int area, int tag) {
+    if (!mesh.shape) return 0;
+    const auto& shape = *static_cast<const JPH::RefConst<JPH::Shape>*>(mesh.shape.get());
+    const std::uint32_t body = jolt().add(shape, mesh.centre, kSolidLayer, nextId_);
+    meshes_.push_back({nextId_, mesh.bounds, area, tag, body});
     return nextId_++;
 }
 

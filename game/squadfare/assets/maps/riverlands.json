@@ -4,6 +4,7 @@
   "description": "A river seperates the war factions. Who will survive?",
   "modes": ["free", "war"],
   "tiles": "maps/riverlands.tiles",
+  "materials": "test",
   "entities": [
     {"type": "sprite", "texture": "res://Assets/sprites/foliage/bush01.png", "pos": [69.402, 1.911, 171.733], "yaw": 0.0, "name": "Sprite3D"},
     {"type": "sprite", "texture": "res://Assets/sprites/foliage/cactus01.png", "pos": [82.812, 2.655, 163.763], "yaw": 0.0, "name": "Sprite3D2"},

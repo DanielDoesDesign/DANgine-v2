@@ -227,6 +227,10 @@ def export_map(source, name):
              "modes": [MODES[m] for m in meta.get("supported_modes", []) if 0 <= m < len(MODES)]}
     if out.grid is not None:
         level["tiles"] = f"maps/{name}.tiles"
+        # The material table the scene's Terrain uses (dangine_tiles: "all" is the default).
+        with open(os.path.join(map_dir, map_scene + ".tscn"), encoding="utf-8") as f:
+            if "TestDatabase" in f.read():
+                level["materials"] = "test"
     level["entities"] = export_entities(scene, terrain, out.problems)
     if out.grid is not None:
         for e in level["entities"]:

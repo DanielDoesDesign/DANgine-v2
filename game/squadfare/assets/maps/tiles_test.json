@@ -1,0 +1,11 @@
+{
+  "name": "tiles_test",
+  "title": "Tile test",
+  "description": "dangine_tiles' test map: a slope up to a plateau, a cliff, every preset in every rotation.",
+  "modes": ["free"],
+  "tiles": "maps/tiles_test.tiles",
+  "entities": [
+    {"type": "player_start", "pos": [3.5, 0, 5.5], "yaw": 90},
+    {"type": "command", "pos": [25.5, 0, 20.5]}
+  ]
+}

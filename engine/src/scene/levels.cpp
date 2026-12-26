@@ -33,6 +33,12 @@ using namespace dangine;
 
 namespace {
 
+// The level kinds modules registered (registerLevelLoader), in order.
+std::vector<LevelLoader>& levelLoaders() {
+    static std::vector<LevelLoader> kinds;
+    return kinds;
+}
+
 // A level entry's entity: the game's prefab, else the engine's own "player_start" (the editor's
 // spawn point object). kNoEntity for a type neither knows.
 Entity createLevelEntity(Scene& scene, std::string_view type, const glm::vec3& position, float yawDeg) {
@@ -61,6 +67,9 @@ bool roamerPrefab(Scene& scene, const std::string& type) {
 
 void clearLevel(Scene& scene) {
     if (scene.chunks) scene.chunks->clear(); // its jobs stop; its statics and tiles go with the rest below
+    for (const LevelLoader& kind : levelLoaders()) {
+        if (kind.clear) kind.clear(scene); // a module's own state (its statics go with the rest below)
+    }
     endAreaStream(scene); // queued area jobs dropped, scene.world.areas emptied
     Renderer& r = *scene.renderer;
     for (const LevelView::Static& s : scene.world.view.statics) {
@@ -451,6 +460,39 @@ bool loadOutdoors(Scene& scene, const json& j) {
 
 } // namespace
 
+LevelMeta readLevelMeta(const json& level, const std::string& fileName) {
+    LevelMeta meta;
+    if (!level.is_object()) return meta;
+    const auto text = [&](const char* key) {
+        const auto it = level.find(key);
+        return it != level.end() && it->is_string() ? it->get<std::string>() : std::string();
+    };
+    meta.title = text("title");
+    if (meta.title.empty()) meta.title = text("name");
+    if (meta.title.empty()) meta.title = fileName;
+    meta.description = text("description");
+    if (const auto it = level.find("modes"); it != level.end() && it->is_array()) {
+        for (const json& m : *it) {
+            if (m.is_string()) meta.modes.push_back(m.get<std::string>());
+        }
+    }
+    return meta;
+}
+
+void registerLevelLoader(LevelLoader kind) {
+    std::vector<LevelLoader>& kinds = levelLoaders();
+    const auto it = std::find_if(kinds.begin(), kinds.end(), [&](const LevelLoader& k) { return k.name == kind.name; });
+    if (it != kinds.end()) *it = std::move(kind);
+    else kinds.push_back(std::move(kind));
+}
+
+const LevelLoader* findLevelLoader(const json& level) {
+    for (const LevelLoader& kind : levelLoaders()) {
+        if (kind.matches && kind.load && kind.matches(level)) return &kind;
+    }
+    return nullptr;
+}
+
 Entity spawnOutdoorEntity(Scene& scene, const json& e, int index) {
     const glm::vec2 p(e["pos"][0].get<float>(), e["pos"][1].get<float>());
     const float ground = scene.world.terrain ? scene.world.terrain->heightAt(p.x, p.y) : 0.0f;
@@ -530,12 +572,20 @@ bool loadLevel(Scene& scene, const std::string& name, const std::string& spawn) 
         const bool built = scene.levelHooks.build && scene.levelHooks.build(scene, j);
         scene.world.source = built ? j.dump() : file;
         scene.loadStats.mark("generate");
-        ok = j.contains("terrain") ? loadOutdoors(scene, j) : j.contains("scene") ? loadScene(scene, j) : loadDungeon(scene, built ? j.dump() : file);
+        const LevelLoader* kind = findLevelLoader(j);
+        ok = kind                   ? kind->load(scene, j)
+             : j.contains("terrain") ? loadOutdoors(scene, j)
+             : j.contains("scene")   ? loadScene(scene, j)
+                                     : loadDungeon(scene, built ? j.dump() : file);
         if (ok) {
+            LevelMeta meta = readLevelMeta(j, name); // title, description, modes: any kind of level
+            scene.world.title = std::move(meta.title);
+            scene.world.description = std::move(meta.description);
+            scene.world.modes = std::move(meta.modes);
             // Volumetric haze over the distance fog ("fog": density, heightBase, heightFalloff,
             // scatter); every level gets a light one unless it says otherwise.
             const json fj = j.value("fog", json::object());
-            const bool outdoors = j.contains("terrain");
+            const bool outdoors = j.contains("terrain") || (kind && kind->outdoors);
             scene.world.view.fog.density = fj.value("density", outdoors ? 0.006f : 0.035f);
             scene.world.view.fog.heightBase = fj.value("heightBase", 0.0f);
             scene.world.view.fog.heightFalloff = fj.value("heightFalloff", outdoors ? 0.12f : 0.45f);

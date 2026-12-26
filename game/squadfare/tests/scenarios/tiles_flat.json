@@ -1,0 +1,16 @@
+{
+  "name": "Step 8: a level with no geometry (no tiles, metadata and entities only) loads as a flat tile floor reaching 8 tiles past its farthest entity; the player stands on it",
+  "steps": [
+    {"exec": "level tiles_test_flat"},
+    {"step": 30},
+    {"expect": "tl_loaded", "eq": 1},
+    {"expect": "tl_width", "eq": 28},
+    {"expect": "tl_height", "eq": 32},
+    {"expect": "map_w", "eq": 28},
+    {"expect": "map_h", "eq": 32},
+    {"expect": "pl_x", "near": 19.5, "tol": 0.01},
+    {"expect": "pl_z", "near": 23.75, "tol": 0.01},
+    {"expect": "pl_y", "near": 0.0, "tol": 0.02},
+    {"expect": "pl_ground", "eq": 1}
+  ]
+}

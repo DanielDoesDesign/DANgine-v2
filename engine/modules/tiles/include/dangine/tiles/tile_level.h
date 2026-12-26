@@ -1,0 +1,45 @@
+#pragma once
+// The tile level kind (dangine_tiles, docs/engine/tiles.md): a level JSON naming a tile sidecar loads as a
+// tile map, meshed and given collision chunk by chunk on the job system.
+//
+//   { "name": "gym", "title": "Testing Gym", "description": "...", "modes": ["free"],
+//     "tiles": "maps/gym.tiles",            the sidecar (tile_map.h), relative to assets/
+//     "materials": "test",                  optional: a table in the materials file (default: its "default")
+//     "ambient": [r, g, b], "sun": {"direction": [x, y, z], "color": [r, g, b]}, "fog": {...},   optional
+//     "entities": [ { "type": "player_start", "pos": [x, y, z], "yaw": 0 }, ... ] }
+//
+// A level with no geometry at all (no "tiles", "grid", "terrain", "scene" or "generate": metadata and entities
+// only) loads as a flat floor at level 0 reaching 8 tiles past its farthest entity (at least 16 x 16).
+// Entities stand on the tile surface under their x, z ("pos" [x, y, z] or [x, z]); types the game has no
+// prefab for are logged and skipped. The map's edges get invisible walls. Each chunk is a Jolt triangle
+// mesh (CollisionWorld::addTriangleMesh) and up to two level statics (atlas-textured tops, and the
+// vertex-coloured tops and walls). Loading waits for every chunk (jobs().flush()), so the level is whole
+// when loadLevel returns.
+//
+// A game links DANgine::tiles and calls registerTileLevels(scene) in its init.
+#include <dangine/tiles/tile_map.h>
+
+#include <string>
+
+namespace dangine {
+struct Scene;
+}
+
+namespace dangine::tiles {
+
+struct TileLevelSettings {
+    // The material tables (relative to the executable): {"atlas": "assets/textures/<atlas>.png",
+    // "columns": 8, "rows": 9, "cell": 64, "default": "<table>", "tables": {"<table>": [layer per material id]}}.
+    // Missing: every material id is its own atlas layer, with no atlas (tops drawn in their vertex colour).
+    std::string materials = "assets/data/tile_materials.json";
+};
+
+// Registers the tile level kind (levels.h registerLevelLoader) for levels whose "tiles" is a string (or that
+// have no geometry), and the
+// module's watches (tl_*) and console command (tile_at). Call once, in the game's init.
+void registerTileLevels(Scene& scene, TileLevelSettings settings = {});
+
+// The loaded tile level's map; null when the current level is not a tile level.
+const TileMap* currentTileMap();
+
+} // namespace dangine::tiles

@@ -79,3 +79,5 @@ check its size (`map_w`, `map_h`), `ld_entities` and where the player starts.
 | `tools/squadfare/godot_text.py` | readers for the Godot text formats (WorldData tiles, scene nodes, transforms, metadata) |
 | `tools/squadfare/tiles_format.py` | the `.tiles` sidecar: `TileGrid`, `write` / `read`, `to_bytes` / `from_bytes` |
 | `tools/squadfare/test_export_maps.py` | the tests |
+
+Material tables: a map whose scene uses the source's `TestDatabase` gets `"materials": "test"` (Gym, Overworld, ProtoWorld, Riverlands); the rest use the default table `all` (`assets/data/tile_materials.json`, `docs/engine/tiles.md`).
