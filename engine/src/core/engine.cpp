@@ -6,6 +6,7 @@
 #include "devtools/control.h"
 #include "devtools/mcp_server.h"
 #include "devtools/perf_watch.h"
+#include <dangine/debug_draw.h>
 #include <dangine/devtools.h>
 #include "devtools/script.h"
 #include "devtools/tools.h"
@@ -186,6 +187,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
     EngineCVars cv = registerEngineCVars();
     registerEngineCommands(e);
     registerHitchWatches(e);
+    debug::registerDebugDraw();
     watch("eng_ticks", [&e] { return static_cast<double>(e.ticksLastFrame); }, "game updates (ticks of 1/60 s) the last frame ran");
     watch("eng_alpha", [&e] { return static_cast<double>(e.alpha); }, "how far the last frame was between ticks (0..1; 1 paused)");
     const CommandLine cmdLine = parseCommandLine(argc, argv);
@@ -491,6 +493,8 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         e.renderer->setBrightness(brightness->asFloat());
         FrameContext frame{e.gameTime, dt, *e.renderer, e.alpha};
         app.onRender(frame);
+        e.renderer->resetViewport();
+        debug::flush(*e.renderer, e.renderer->viewProjection()); // debug_draw.h: over the frame, full res
 
         { // A captured mouse belongs to the game: ImGui gets no pointer (nothing hovers or clicks)
             // and the cursor is held in the scene area, let go at its centre.
@@ -515,6 +519,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         }
         drawEngineMenu(e); // before the app's windows: a menu bar of the app's (the editor studio's) goes below it
         app.onImGui();
+        debug::drawLabels(); // the debug-draw texts, crisp over the frame
         drawControlIndicator(e); // always visible, even with the overlay hidden
         consoleView().draw(static_cast<float>(realDt));
         ImGui::Render();

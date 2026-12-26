@@ -14,11 +14,21 @@ the abstract `Renderer` (`renderer.h`); the only implementation is the OpenGL 4.
 | sprites | `drawSprite` (billboards, batched in `sprite_batch.cpp`) | torches, items, slimes |
 | 2D UI canvas | `drawRect`, `drawText`, `drawImage` | chunky pixels, `uiSize()` is the canvas, `textWidth` measures |
 | overlay | `drawOverlayMesh`, `drawOverlayWire` | full-resolution, not low-res: editor gizmos and wireframes |
+| debug draw | `debug::line`, `box`, `arrow`, `cross`, `circle`, `text` (`debug_draw.h`) | immediate mode, any time in a frame; drawn on the full-res overlay after `onRender`, labels as crisp text; the same in every game (`r_debug_draw`, `dbg_mark`) |
 | ImGui | `App::onImGui` | drawn at window resolution after the upscale |
 
 Frame order inside the engine: `beginFrame` -> game draws -> `endFrame`. Camera and fog are state
 (`setCamera`, `setFog`); `Camera` (`camera.h`) is position, yaw, pitch, fov. Light is mostly baked
 into vertex colours (`GridLighting` in `grid_map.h`); `setLightLevels` quantises it.
+
+## The full-resolution layer
+
+The game's picture is low-res, but tools and debugging need to be crisp. Everything drawn through
+`drawOverlayMesh` / `drawOverlayWire`, debug drawing and ImGui goes on top of the upscaled frame at
+the window's resolution, lined up with the world by the camera used when it was queued: editor
+gizmos, the collision view (`r_show_collision`), chunk outlines, the area view, and any game's
+`debug::` shapes and labels. A game that wants a debug picture (a path, a flow field, a hit box)
+calls `debug::` and needs no meshes of its own.
 
 ## Offscreen targets
 

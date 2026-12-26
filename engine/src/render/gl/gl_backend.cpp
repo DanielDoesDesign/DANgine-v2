@@ -548,6 +548,8 @@ public:
         stats_.triangles += static_cast<std::uint32_t>(mesh->indexCount / 3);
     }
 
+    glm::mat4 viewProjection() const override { return cameraProjection(camera_, viewAspect()) * camera_.view(); }
+
     void drawOverlayMesh(MeshHandle mesh, const glm::mat4& model, const glm::vec4& color) override {
         if (offscreen_.texture || !meshes_.get(mesh)) return; // offscreen: ignored (documented)
         OverlayItem it;

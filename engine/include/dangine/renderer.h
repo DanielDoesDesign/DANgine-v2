@@ -109,6 +109,8 @@ public:
 
     // 3D drawing (into the low-res target, depth tested).
     virtual void setCamera(const Camera& camera) = 0;
+    // The current camera's projection x view, with the current viewport's aspect (as the world is drawn).
+    virtual glm::mat4 viewProjection() const { return glm::mat4(1.0f); }
     virtual void setFog(const FogSettings& fog) = 0;
     // Light is quantised to this many levels for a banded, old-school look (0 = smooth).
     virtual void setLightLevels(int levels) = 0;

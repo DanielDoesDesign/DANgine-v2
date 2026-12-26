@@ -14,7 +14,7 @@ set(engine_test_files
     test_data_table.cpp test_grid_map.cpp test_grid_mesh.cpp test_physics.cpp test_brushes.cpp
     test_collision_tiles.cpp test_portal_math.cpp test_areas.cpp test_area_lighting.cpp test_area_stream.cpp
     test_area_cull.cpp test_heightfield_chunks.cpp test_chunk_stream.cpp test_chunk_render.cpp
-    test_chunk_scatter.cpp test_chunk_lighting.cpp test_gltf_model.cpp test_scene_level.cpp
+    test_chunk_scatter.cpp test_chunk_lighting.cpp test_gltf_model.cpp test_scene_level.cpp test_debug_draw.cpp
     # the editor library
     test_level_files.cpp test_gizmo3d.cpp test_cad_geometry.cpp test_area_view.cpp test_chunk_view.cpp)
 set(game_test_files

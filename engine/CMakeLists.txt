@@ -19,6 +19,7 @@ add_library(dangine STATIC
     src/core/input.cpp
     src/core/jobs.cpp
     src/render/camera.cpp
+    src/render/debug_draw.cpp
     src/render/portal_math.cpp
     src/render/texture_loader.cpp
     src/world/grid_map.cpp
