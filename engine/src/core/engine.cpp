@@ -342,6 +342,10 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         return a;
     };
     std::uint64_t last = SDL_GetPerformanceCounter();
+    // Esc and F12 handled from their key events: their presses stay in the input until a tick
+    // uses them, so a frame without a tick carries them over; the ticks must not take them then
+    // for injected keys and act twice (the menu opened and closed again).
+    bool escapeEvent = false, engineMenuKey = false;
     while (!e.quit) {
         // An idle app (nothing moving): sleep until input arrives or the wait runs out. Not while
         // a script runs or the game is stepped (tests and MCP drive those frame by frame).
@@ -351,7 +355,6 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         const double realDt = static_cast<double>(now - last) / static_cast<double>(freq);
         last = now;
 
-        bool escapeEvent = false;
         const auto escape = [&] {
             if (consoleView().open()) {
                 consoleView().close();
@@ -363,7 +366,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
                 e.quit = true;
             }
         };
-        bool engineMenuKey = false; // F12 (works even while ImGui has the keyboard)
+        // F12 works even while ImGui has the keyboard.
         const auto toggleEngineMenu = [&] {
             if (!engineMenuAvailable()) return;
             setEngineMenuOpen(!engineMenuOpen());
@@ -483,6 +486,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
             scripts.afterUpdate(e);
         }
         if (ticks == 0 && e.paused) in.discardFrame(); // nothing gathers up while paused
+        if (ticks > 0 || e.paused) escapeEvent = engineMenuKey = false; // the presses are used up
         e.ticksLastFrame = ticks;
         g_alpha = e.alpha;
         const float dt = ticks * kTickSeconds;
