@@ -13,6 +13,7 @@ the abstract `Renderer` (`renderer.h`); the only implementation is the OpenGL 4.
 | world meshes | `createMesh(MeshData)`, `drawMesh(mesh, texture, model, ...)` | per-vertex colour is baked light; fog and quantised light bands in the shader |
 | sprites | `drawSprite` (billboards, batched in `sprite_batch.cpp`) | torches, items, slimes |
 | 2D UI canvas | `drawRect`, `drawText`, `drawImage` | chunky pixels, `uiSize()` is the canvas, `textWidth` measures |
+| screen layer | the same calls after `setUILayer(UILayer::Screen)` | drawn after the upscale over the picture, on `setScreenCanvas`'s canvas: a HUD that ignores zoom and blit shifts |
 | overlay | `drawOverlayMesh`, `drawOverlayWire` | full-resolution, not low-res: editor gizmos and wireframes |
 | debug draw | `debug::line`, `box`, `arrow`, `cross`, `circle`, `text` (`debug_draw.h`) | immediate mode, any time in a frame; drawn on the full-res overlay after `onRender`, labels as crisp text; the same in every game (`r_debug_draw`, `dbg_mark`) |
 | ImGui | `App::onImGui` | drawn at window resolution after the upscale |
@@ -29,6 +30,18 @@ the window's resolution, lined up with the world by the camera used when it was 
 gizmos, the collision view (`r_show_collision`), chunk outlines, the area view, and any game's
 `debug::` shapes and labels. A game that wants a debug picture (a path, a flow field, a hit box)
 calls `debug::` and needs no meshes of its own.
+
+## How the frame is shown
+
+`endFrame` scales the frame up into the window, letterboxed. By default it shows the whole frame,
+nearest. `setBlit` (`BlitSettings`, reset every frame) can show a sub-rectangle of it with fractional
+edges (a sub-pixel shift) and filter it with `BlitFilter::SmoothPixel` (hard texels, edges blended
+over one screen pixel). `reserveTarget` keeps the target's storage at a fixed size so a frame whose
+size changes every frame (a zoom) never reallocates; the frame then fills the storage's bottom-left
+corner (`frameTextureExtent` for ImGui). `setFrameSizeHook` (`app.h`) lets a module choose the frame's
+size instead of `r_width` / `r_height` / `r_fit`. The overlay (debug drawing, gizmos) and the free
+cursor follow the blit's source, so they stay lined up with the world. The pixel camera module
+(@ref pixelcam) drives all of these.
 
 ## Offscreen targets
 

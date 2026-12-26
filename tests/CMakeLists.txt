@@ -15,6 +15,8 @@ set(engine_test_files
     test_collision_tiles.cpp test_portal_math.cpp test_areas.cpp test_area_lighting.cpp test_area_stream.cpp
     test_area_cull.cpp test_heightfield_chunks.cpp test_chunk_stream.cpp test_chunk_render.cpp
     test_chunk_scatter.cpp test_chunk_lighting.cpp test_gltf_model.cpp test_scene_level.cpp test_debug_draw.cpp
+    # engine modules
+    test_pixelcam.cpp
     # the editor library
     test_level_files.cpp test_gizmo3d.cpp test_cad_geometry.cpp test_area_view.cpp test_chunk_view.cpp)
 set(game_test_files
@@ -26,7 +28,7 @@ function(dangine_unit_tests exe label)
     target_compile_definitions(${exe} PRIVATE DANGINE_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
     # Tests may reach into engine internals (src/) for pure-logic units.
     target_include_directories(${exe} PRIVATE ${PROJECT_SOURCE_DIR}/engine/src)
-    target_link_libraries(${exe} PRIVATE DANgine::engine DANgine::editor doctest::doctest nlohmann_json::nlohmann_json SDL3::SDL3)
+    target_link_libraries(${exe} PRIVATE DANgine::engine DANgine::editor DANgine::pixelcam doctest::doctest nlohmann_json::nlohmann_json SDL3::SDL3)
     foreach(file IN LISTS ARGN)
         get_filename_component(stem ${file} NAME_WE)
         string(REGEX REPLACE "^test_" "" stem ${stem})

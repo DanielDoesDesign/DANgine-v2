@@ -1453,7 +1453,8 @@ void Editor::studioUi() {
         const glm::vec2 fb(io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
         area_ = {min.x * fb.x, min.y * fb.y, std::max(size.x, 1.0f) * fb.x, std::max(size.y, 1.0f) * fb.y}; // shapes the frame
         if (frameTexture_ && size.x > 1.0f && size.y > 1.0f) {
-            ImGui::Image(static_cast<ImTextureID>(frameTexture_), size, ImVec2(0, 1), ImVec2(1, 0));
+            const glm::vec2 ext = renderer_ ? renderer_->frameTextureExtent() : glm::vec2(1.0f); // the frame's corner of the texture
+            ImGui::Image(static_cast<ImTextureID>(frameTexture_), size, ImVec2(0, ext.y), ImVec2(ext.x, 0));
             // Overlay meshes (gizmos), rendered at window resolution over the same rectangle.
             if (const std::uintptr_t ov = renderer_ ? renderer_->overlayTexture() : 0)
                 ImGui::GetWindowDrawList()->AddImage(static_cast<ImTextureID>(ov), min, ImVec2(min.x + size.x, min.y + size.y), ImVec2(0, 1), ImVec2(1, 0));

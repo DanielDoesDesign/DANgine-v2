@@ -1,0 +1,75 @@
+#pragma once
+// The pixel camera's maths (docs/engine/pixelcam.md): pure functions, unit tested
+// (tests/test_pixelcam.cpp). PixelCamera (pixel_camera.h) puts them together each frame.
+//
+// The picture is drawn at a small internal resolution and scaled up. Zoom changes that resolution
+// (more texels show more world, each texel stays 1/64 m), not the scale. To keep static things from
+// shimmering as the camera moves, the camera is snapped to whole texels in its own plane, and the
+// part of a texel it was moved by is given back at the blit as a sub-pixel shift of the picture.
+#include <dangine/camera.h>
+
+#include <glm/glm.hpp>
+
+namespace dangine::pixelcam {
+
+// The sizes the zoom works with (Squadfare's values by default).
+struct ZoomConfig {
+    float baseHeight = 270.0f;    // internal height at zoom 0 (1080 / 4)
+    float maxHeight = 1080.0f;    // internal height never goes above this (and the target is allocated at it)
+    float minHeight = 20.0f;      // ... nor below this
+    float texelsPerMetre = 64.0f; // world scale: the ortho height is the internal height / this
+    float zoomMin = -2.0f;        // zoom levels: each one doubles or halves the internal height
+    float zoomMax = 2.0f;
+};
+
+// What a zoom level gives.
+struct ZoomSize {
+    glm::ivec2 internal{0}; // the frame's size in texels (width from the aspect)
+    float orthoHeight = 0.0f; // metres shown vertically (from the height before clamping, as the source does)
+};
+
+// Internal height = baseHeight x 2^zoom, clamped to [minHeight, maxHeight], whole texels; width =
+// height x aspect. zoom is clamped to [zoomMin, zoomMax] first.
+ZoomSize zoomSize(float zoom, float aspect, const ZoomConfig& config = {});
+
+// The storage the frame needs at the largest zoom-out: maxHeight lines at `aspect`.
+glm::ivec2 zoomCapacity(float aspect, const ZoomConfig& config = {});
+
+// The plane the camera is snapped in: the camera's frame (origin and axes) when its rotation last
+// changed. Snapping in a fixed plane keeps the texel grid fixed to the world while the camera moves.
+struct SnapSpace {
+    glm::vec3 origin{0.0f};
+    glm::vec3 right{1.0f, 0.0f, 0.0f};
+    glm::vec3 up{0.0f, 1.0f, 0.0f};
+    float yaw = 0.0f, pitch = 0.0f;
+    bool valid = false; // false: the next snap starts a new space
+};
+
+// One snap.
+struct Snap {
+    glm::vec3 position{0.0f}; // the camera's position, moved onto the texel grid
+    glm::vec2 error{0.0f};    // how far it moved, in metres along the camera's right and up
+    glm::vec2 texelError{0.0f}; // the same in screen texels, x right, y down: within [-0.5, 0.5]
+    bool reset = false;       // the space was (re)started this time (the camera turned)
+};
+
+// Snaps `camera`'s position to whole texels (of `texelSize` metres) in `space`'s plane, restarting
+// the space first when the camera's yaw or pitch differs from it. Along the view axis it is not moved.
+Snap snapToTexels(SnapSpace& space, const Camera& camera, float texelSize);
+
+// The part of an `internal`-sized frame the blit shows: a `border`-texel margin cropped on each side
+// (so a shift never shows an edge), moved by `texelError` (Snap::texelError) so that a picture drawn
+// from the snapped camera appears where the unsnapped camera would have drawn it. BlitSettings::source.
+glm::vec4 blitSource(glm::ivec2 internal, glm::vec2 texelError, int border = 1);
+
+// The screen layer's canvas for an `internal` frame shown with `border`: `height` UI pixels tall,
+// as wide as the shown part's aspect.
+glm::vec2 screenCanvasFor(glm::ivec2 internal, int border, float height);
+
+// Projects a world point onto that canvas through the unsnapped camera, so a marker over a moving
+// thing glides with it instead of stepping a texel at a time. As projectToCanvas (speech_bubble.h):
+// true when in front of the camera.
+bool projectToScreen(const Camera& unsnapped, glm::ivec2 internal, int border, glm::vec2 canvas,
+                     const glm::vec3& world, glm::vec2& out);
+
+} // namespace dangine::pixelcam

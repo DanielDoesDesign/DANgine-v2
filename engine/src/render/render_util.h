@@ -1,5 +1,6 @@
 #pragma once
 // Backend-independent helpers (pure functions, unit tested).
+#include <glm/vec4.hpp>
 #include <string>
 
 namespace dangine {
@@ -11,6 +12,15 @@ struct Viewport {
 // Fits a low-res target into a window, preserving aspect ratio and centring it.
 // With integerScale, uses the largest whole-number scale that fits (if >= 1).
 Viewport computeLetterbox(int targetW, int targetH, int windowW, int windowH, bool integerScale);
+
+// Where the blit puts the frame in an area of the window when it shows only `source` of it (x, y
+// from the top, w, h in frame pixels, fractions allowed; w or h <= 0: the whole frame), letterboxed.
+struct BlitPlacement {
+    Viewport picture;      // the shown part, in area pixels, origin bottom-left (as GL)
+    glm::vec4 frame{0.0f}; // the whole frame mapped the same way (x, y bottom-left, w, h): may reach
+                           // past `picture` (the overlay and the UI canvas line up with it)
+};
+BlitPlacement placeBlit(int frameW, int frameH, glm::vec4 source, int areaW, int areaH, bool integerScale);
 
 // Reads a file next to the executable (e.g. "shaders/blit.frag"). Empty on failure.
 std::string readAssetFile(const std::string& relativePath, bool* ok = nullptr);

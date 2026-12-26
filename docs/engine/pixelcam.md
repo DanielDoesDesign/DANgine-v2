@@ -1,0 +1,117 @@
+# The pixel camera {#pixelcam}
+
+`dangine_pixelcam` (`engine/modules/pixelcam/`) is the opt-in engine module for an orthographic
+pixel-art look (Squadfare's, ported from its Godot `TexelatedCamera`). A game that links it gets a
+camera that zooms by internal resolution, never shimmers, moves smoothly, is scaled up with the
+smooth-pixel filter, and has a HUD layer that does not care about any of that. Games that do not link it
+look exactly as before: the engine's defaults (whole frame, nearest, no screen layer) are unchanged.
+
+| Header | What |
+|---|---|
+| `dangine/pixelcam/pixel_camera.h` | `PixelCamera`: attach, update, view, the screen layer, `toScreen` |
+| `dangine/pixelcam/pixel_math.h` | the pure maths, unit tested (`tests/test_pixelcam.cpp`) |
+
+## How it works
+
+**Zoom by internal resolution.** The frame is `270 x 2^zoom` lines tall (zoom −2…2, clamped to
+20…1080 lines, whole texels), as wide as the window's aspect, and the orthographic camera shows
+`lines / 64` metres: a texel is always 1/64 m, and zooming out shows more texels rather than smaller
+ones. The low-res target is allocated **once**, at 1080 lines (`Renderer::reserveTarget`); each frame
+uses its bottom-left corner at the zoom's size, so zooming never reallocates. The zoom moves toward
+`pc_zoom` at `pc_zoom_speed` levels a second (the game binds the wheel to `zoomBy`).
+
+**Texel snap.** Before drawing, the camera's position is snapped to whole texels in its own plane
+(the snap space: the camera's frame when its rotation last changed, so the grid stays fixed to the
+world while the camera moves, and restarts when it turns). Static things then land on the same texels
+every frame and never shimmer. The snap moved the camera by part of a texel (`texelError`, within
+±0.5 texels); the blit gives it back by showing the frame shifted by that much (`BlitSettings::source`),
+with a 1-texel border cropped on each side so the shift never shows an edge. The picture moves
+smoothly, by fractions of a texel, though everything in it was drawn on whole texels. No snapping while
+zooming (the texel size changes every frame), or with `pc_snap 0`.
+
+**Smooth-pixel upscale.** `pc_upscale 1` (the module's default) scales the frame up with
+`BlitFilter::SmoothPixel`, after t3ssel8r: texels stay hard, but each texel edge is blended over one
+screen pixel. At fractional scales no texel comes out a pixel wider than its neighbour, and the
+sub-pixel shift above is visible as smooth motion instead of a jump. `pc_upscale 0` is nearest.
+
+**The screen layer (Q10).** Between `beginScreenUI` and `endScreenUI`, `drawRect` / `drawText` /
+`drawImage` go to `UILayer::Screen`: drawn after the upscale over the picture, on a canvas
+`pc_ui_height` lines tall (360) at the picture's aspect (`screenCanvas()`). A HUD there keeps its
+size and place at every zoom level and does not slide with the snap. The low-res UI canvas still
+works as before (it zooms and shifts with the picture).
+
+**World-anchored overlays (Q43).** `toScreen(world, out)` projects a world point onto the screen
+canvas through the **unsnapped** camera, so a health bar or damage number over a moving thing glides
+with it rather than stepping a texel at a time. It lines up with the picture because the blit's shift
+puts the snapped picture where the unsnapped camera would have drawn it.
+
+## Using it
+
+```cpp
+#include <dangine/pixelcam/pixel_camera.h>
+
+// init
+pixelCamera_.attach(ctx.renderer);
+// update (per tick)
+pixelCamera_.update(dt);
+// render, in play
+const Camera cam = pixelCamera_.view(target, yaw, pitch); // sets the blit and the screen canvas
+drawLevel(scene, r, cam, ...);
+pixelCamera_.beginScreenUI();
+r.drawText(6, 6, "HUD", white);
+if (glm::vec2 p; pixelCamera_.toScreen(enemyHead, p)) drawHealthBar(r, p);
+pixelCamera_.endScreenUI();
+```
+
+The module sizes the frame through `setFrameSizeHook` (`app.h`), but only after a frame that called
+`view()`: frames drawn without it (the editor's, F4) get the engine's own size, the nearest blit and no
+shift, inside the same reserved storage.
+
+## Settings and watches
+
+| Cvar | Default | What |
+|---|---|---|
+| `pc_zoom` | 0 | the zoom level, −2…2 (the camera moves toward it) |
+| `pc_zoom_speed` | 2 | zoom levels a second |
+| `pc_snap` | 1 | snap to texels and shift the blit |
+| `pc_upscale` | 1 | 0 nearest, 1 smooth pixel |
+| `pc_ui_height` | 360 | the screen layer's canvas height |
+
+Commands: `pc_peak_reset` (resets `pc_texel_err_peak`); `pc_project x y z` (the world point
+`pc_proj_*` follow); `pc_probe` (reads the next presented frame back and counts colours in the lower
+middle of the picture: numbers from pixels, no image).
+
+| Watch | What |
+|---|---|
+| `pc_active` | the module sized this frame (in play) |
+| `pc_zoom` | the zoom level now (moves toward `pc_zoom`) |
+| `pc_internal_w`, `pc_internal_h` | the frame's internal resolution |
+| `pc_ortho_h` | metres shown vertically |
+| `pc_src_x`, `pc_src_y`, `pc_src_w`, `pc_src_h` | the blit's source: the sub-rectangle of the frame shown |
+| `pc_texel_err_x`, `pc_texel_err_y`, `pc_texel_err_peak` | the snap's texel error (screen texels), its peak since `pc_peak_reset` |
+| `pc_snap` | snapped this frame |
+| `pc_upscale` | the filter the frame on screen used (0 nearest, 1 smooth pixel) |
+| `pc_capacity_w`, `pc_capacity_h` | the target's storage |
+| `pc_target_allocs` | target allocations since the module reserved it: 1, whatever the zoom |
+| `pc_canvas_w`, `pc_canvas_h` | the screen layer's canvas |
+| `pc_target_sx`, `pc_target_sy` | the camera's target on the canvas (its centre: the projection is unsnapped) |
+| `pc_proj_x`, `pc_proj_y`, `pc_proj_ok` | `pc_project`'s point on the canvas, and whether it is in front |
+| `pc_probe_colours`, `pc_probe_hash` | the last `pc_probe`: distinct colours (nearest: the texture's few, smooth: many) and an FNV-1a hash, to compare before and after a change |
+
+## What the engine core provides
+
+The module drives generic renderer mechanisms (`renderer.h`, @ref rendering), each usable without it:
+`reserveTarget` / `targetCapacity` / `targetAllocations` / `frameTextureExtent`, `setBlit`
+(`BlitSettings`: a source rectangle with fractions, `BlitFilter`), `setUILayer` / `setScreenCanvas`
+(the screen layer), `requestWindowRead` / `takeWindowRead` (the presented window as numbers, for
+probes), and `setFrameSizeHook` (`app.h`). The debug-draw overlay and the free cursor follow
+the blit's source, so they stay lined up with the world.
+
+## Tests
+
+- Unit: `tests/test_pixelcam.cpp` (zoom sizes, capacity, snapping and its remainder, the space reset,
+  the blit source, the projection); `tests/test_render_util.cpp` (`placeBlit`).
+- Scenarios (Squadfare): `pixelcam_zoom.json` (sizes, blit source and canvas per zoom level, one
+  allocation, no snap while zooming, known points projected), `pixelcam_walk.json` (the texel error
+  stays within half a texel and the target stays at the canvas centre while walking, at zoom 0 and
+  −1.3), `pixelcam_upscale.json` (the cvar switches the filter, read back from the window by `pc_probe`).
