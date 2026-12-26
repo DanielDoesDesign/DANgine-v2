@@ -1,4 +1,5 @@
 #include <dangine/debug_draw.h>
+#include <dangine/draw.h>
 
 #include <doctest/doctest.h>
 
@@ -6,33 +7,46 @@
 
 using namespace dangine;
 
-TEST_CASE("debug draw: shapes become line segments, text becomes labels") {
+TEST_CASE("debug draw: shapes become draw lines, text becomes labels") {
     debug::clear();
     debug::box({0, 0, 0}, {1, 2, 3});
-    CHECK(debug::segments().size() == 12);
+    CHECK(draw::lines().size() == 12);
     debug::clear();
 
     debug::arrow({0, 0, 0}, {0, 0, -2}, {1, 0, 0, 1});
-    REQUIRE(debug::segments().size() == 5); // the shaft and a four-line head
+    REQUIRE(draw::lines().size() == 5); // the shaft and a four-line head
     for (std::size_t i = 1; i < 5; ++i) {
-        const debug::Segment& s = debug::segments()[i];
+        const draw::Line& s = draw::lines()[i];
         CHECK(s.a == glm::vec3(0, 0, -2));                     // every head line starts at the tip
         CHECK(glm::length(s.b - s.a) < 0.3f);                  // short
-        CHECK(s.color == glm::vec4(1, 0, 0, 1));
+        CHECK(s.colour == glm::vec4(1, 0, 0, 1));
     }
     debug::arrow({1, 1, 1}, {1, 1, 1}); // zero length: the shaft only, no head
-    CHECK(debug::segments().size() == 6);
+    CHECK(draw::lines().size() == 6);
     debug::clear();
 
     debug::cross({0, 0, 0});
     debug::circle({0, 0, 0}, 2.0f);
-    CHECK(debug::segments().size() == 3 + 24);
-    for (std::size_t i = 3; i < debug::segments().size(); ++i) CHECK(glm::length(debug::segments()[i].a) == doctest::Approx(2.0f));
+    CHECK(draw::lines().size() == 3 + 24);
+    for (std::size_t i = 3; i < draw::lines().size(); ++i) CHECK(glm::length(draw::lines()[i].a) == doctest::Approx(2.0f));
 
     debug::text({0, 1, 0}, "hello");
     REQUIRE(debug::labels().size() == 1);
     CHECK(debug::labels()[0].text == "hello");
     debug::clear();
-    CHECK(debug::segments().empty());
+    CHECK(draw::lines().empty());
     CHECK(debug::labels().empty());
+}
+
+TEST_CASE("draw: dashed lines split into dashes, rects close") {
+    draw::clear();
+    draw::line({0, 0, 0}, {1, 0, 0}, {.dashed = true}); // 0.2 on, 0.12 off: dashes at 0, 0.32, 0.64, 0.96
+    REQUIRE(draw::lines().size() == 4);
+    CHECK(draw::lines().back().b.x == doctest::Approx(1.0f)); // the last dash stops at the end
+    draw::clear();
+
+    draw::rect({0, 0, 0}, {1, 2});
+    REQUIRE(draw::lines().size() == 4);
+    CHECK(draw::lines().back().b == draw::lines().front().a);
+    draw::clear();
 }

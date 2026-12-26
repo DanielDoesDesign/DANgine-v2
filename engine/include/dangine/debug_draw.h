@@ -1,5 +1,6 @@
 #pragma once
-// Debug drawing: lines, boxes, arrows, crosses, circles and floating text in the world, drawn at the
+// Debug drawing: lines, boxes, arrows, crosses, circles (through draw.h, which has more shapes and
+// dashed lines) and floating text in the world, drawn at the
 // window's full resolution on top of the frame (however low-res the game renders), the same in every
 // game. Immediate mode: call the functions any time during a frame (systems, onUpdate, onRender);
 // the engine draws what was queued after the app's onRender, with the camera the renderer was last
@@ -33,25 +34,19 @@ void cross(const glm::vec3& at, float size = 0.25f, const glm::vec4& color = kYe
 void circle(const glm::vec3& centre, float radius, const glm::vec4& color = kYellow);      // flat, on the ground plane
 void text(const glm::vec3& at, std::string_view text, const glm::vec4& color = glm::vec4(1.0f)); // centred on `at`
 
-// One queued line segment, and one piece of floating text.
-struct Segment {
-    glm::vec3 a, b;
-    glm::vec4 color;
-};
+// One piece of floating text.
 struct Label {
     glm::vec3 at;
     std::string text;
     glm::vec4 color;
 };
 
-// This frame's queue so far, the shapes as segments (tests, tools).
-const std::vector<Segment>& segments();
+// This frame's labels so far (tests, tools); the shapes are in draw::lines().
 const std::vector<Label>& labels();
-void clear(); // drops this frame's queue (flush does it too)
+void clear(); // drops this frame's lines and labels (flush does it too)
 
-// Engine, after the app's onRender: the segments to the renderer's full-res overlay (one line mesh
-// per colour) and the labels kept for drawLabels, projected with `viewProj` (the renderer's camera);
-// then the queue is cleared. The meshes of the frame before are freed here.
+// Engine, after the app's onRender: the markers, then draw::flush (the lines, unless r_debug_draw
+// is 0), and the labels kept for drawLabels, projected with `viewProj` (the renderer's camera).
 void flush(Renderer& r, const glm::mat4& viewProj);
 // Engine, inside the ImGui frame: the flushed labels as crisp text over the frame's place in the window.
 void drawLabels();
