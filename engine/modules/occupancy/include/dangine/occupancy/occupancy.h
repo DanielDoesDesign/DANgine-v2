@@ -32,6 +32,8 @@ struct Occupancy {
     // levelGround's on each load; empty: levelGround's.
     std::function<float(float x, float z)> heightHook;
     std::function<bool(const glm::vec3& from, const glm::vec3& to)> blockedHook;
+    // The level's own bounds on x / z (a tile level's map), set over levelGround's; empty: levelGround's.
+    std::function<void(glm::vec2& min, glm::vec2& max)> boundsHook;
     // Last tick, for the watches.
     int stepped = 0;
     int moving = 0; // stepped with some speed across the ground after the move

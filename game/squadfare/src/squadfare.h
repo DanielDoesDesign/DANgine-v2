@@ -1,11 +1,11 @@
 #pragma once
 // Squadfare's game layer (docs/design/SQUADFARE.md): everything the final game plays, and nothing of
 // the editor (src/editor/ adds that in debug builds; the build checks that no file here includes it).
-// Today it boots the test room sf_test: the player moves by Squadfare's rules (movement.h) under
+// The player is an agent (agents/agent_factory.h) moving by Squadfare's rules (agents/movement/) under
 // the camera rig (Q/E turn, Up/Down pitch, the mouse a free cursor), seen through the pixel camera
 // (dangine_pixelcam); combat (combat.h); the match loop arrives in later steps.
 #include "combat.h"
-#include "movement.h"
+#include "agents/movement/move_rules.h"
 
 #include <dangine/area_cull.h>
 #include <dangine/camera_rig.h>

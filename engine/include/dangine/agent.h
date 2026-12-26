@@ -7,7 +7,11 @@
 //   Intent:     what it wants this tick (PlayerInput: move, yaw, run, jump, thrust, aim, actions).
 //   Movement:   optional rules that shape the Intent (a game's run, dodge, jetpack...).
 //   Visual:     optional: what it looks like (an id the game resolves to its sprites).
-//   Body:       a character body (PlayerBody: Jolt CharacterVirtual, goals, teleport) that moves by it.
+//   Body:       what moves by the intent. Either the engine's character body (AgentBody: a PlayerBody,
+//               Jolt CharacterVirtual), for the player and allies; or a body another system moves (the
+//               occupancy module's ProbedBody: cheap, no physics shape), for mobs in numbers. Every
+//               body writes BodyState, so rules and visuals read one thing whatever moves it.
+//   Brain:      the AI foundation (ai/brain.h): the controller "brain" runs the agent's registered brain.
 //
 // Possession: the local player controls one agent (scene.playerEntity); the engine Player then drives
 // that agent's body, and its view, the player tools and the pl_ watches follow it. The view stays
@@ -40,9 +44,16 @@ struct Visual {
     std::string id;
 };
 
-// The body on the heap, so the Player can drive it while the Registry moves its store.
+// The character body on the heap, so the Player can drive it while the Registry moves its store.
 struct AgentBody {
     std::unique_ptr<PlayerBody> body;
+};
+
+// How the body moved last tick, whichever body it is (written by the body's system).
+struct BodyState {
+    glm::vec3 velocity{0.0f};
+    bool onGround = false;
+    bool knockedBack = false;
 };
 
 class Agent : public Entity {
@@ -51,12 +62,17 @@ public:
     Agent(Scene& scene, EntityId id) : Entity(scene, id) {}
     explicit Agent(const Entity& e) : Entity(e) {}
 
-    // True when it has the slots every agent has (an intent, a controller and a body).
-    bool isAgent() const { return valid() && has<Intent>() && has<Controller>() && has<AgentBody>(); }
+    // True when it has the slots every agent has (an intent, a controller and a body state).
+    bool isAgent() const { return valid() && has<Intent>() && has<Controller>() && has<BodyState>(); }
 
     Intent& intent() { return *get<Intent>(); }
     Controller& controller() { return *get<Controller>(); }
-    PlayerBody& body() { return *get<AgentBody>()->body; }
+    BodyState& bodyState() { return *get<BodyState>(); }
+    // The engine's character body; null when another system moves it (a probed body).
+    PlayerBody* character() {
+        AgentBody* b = get<AgentBody>();
+        return b ? b->body.get() : nullptr;
+    }
     Movement* movement() { return get<Movement>(); }
     Visual* visual() { return get<Visual>(); }
     bool possessed() const { return valid() && scene_->playerEntity == id_; }
@@ -66,7 +82,10 @@ public:
 struct AgentSpec {
     std::string controller = "none";
     std::string movement;          // empty: no rules, the intent goes to the body as it is
-    PlayerMoveSettings settings{}; // the body: capsule, speeds, mass
+    PlayerMoveSettings settings{}; // the character body: capsule, speeds, mass
+    // true: the engine's character body (AgentBody). false: none here; the game gives it a body another
+    // system moves by the intent (the occupancy module's ProbedBody).
+    bool characterBody = true;
 };
 
 // Gives an entity the agent's slots (it keeps what it has); the body stands at its Transform.
@@ -74,7 +93,8 @@ Agent makeAgent(Scene& scene, EntityId e, const AgentSpec& spec);
 // A new entity at `feet`, made an agent.
 Agent spawnAgent(Scene& scene, const glm::vec3& feet, const AgentSpec& spec);
 
-// The local player controls `agent`: it becomes scene.playerEntity and the Player drives its body.
+// The local player controls `agent` (one with a character body): it becomes scene.playerEntity and
+// the Player drives its body.
 void possess(Scene& scene, Agent agent);
 // The agent the local player controls (invalid when none).
 Agent controlledAgent(Scene& scene);
@@ -86,7 +106,8 @@ void registerController(const std::string& kind, ControllerFn fn);
 using MovementRulesFn = std::function<void(Agent& agent, float dt)>;
 void registerMovementRules(const std::string& name, MovementRulesFn fn);
 
-// The fixed tick for every agent: controllers, movement rules, bodies, transforms.
+// The fixed tick for every agent: controllers and movement rules (asleep agents skip both), then the
+// character bodies and their transforms. Other bodies move in their own systems.
 void agentSystem(Scene& scene, float dt);
 
 } // namespace dangine

@@ -3,5 +3,6 @@
 dangine_module(occupancy
     src/grid.cpp
     src/probed_body.cpp
+    src/probed_agent.cpp
     src/occupancy.cpp
 )

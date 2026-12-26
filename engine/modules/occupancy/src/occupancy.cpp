@@ -1,5 +1,7 @@
 #include <dangine/occupancy/occupancy.h>
+#include <dangine/occupancy/probed_agent.h>
 
+#include <dangine/agent.h>
 #include <dangine/components.h>
 #include <dangine/console.h>
 #include <dangine/cvar.h>
@@ -74,6 +76,7 @@ ProbedGround levelGround(const World& world) {
 
 void resetOccupancy(const Scene& scene, Occupancy& occ) {
     occ.ground = levelGround(scene.world);
+    if (occ.boundsHook) occ.boundsHook(occ.ground.min, occ.ground.max);
     if (occ.heightHook) occ.ground.height = occ.heightHook;
     if (occ.blockedHook) occ.ground.blocked = occ.blockedHook;
     occ.grid.reset(occ.ground.min, occ.ground.max, occ.grid.cellSize());
@@ -182,6 +185,11 @@ void probedBodySystem(Scene& scene, Occupancy& occ, float dt) {
                 }
             }
         }
+        if (const Intent* in = reg.get<Intent>(e)) { // an agent's body: the intent sets the velocity
+            const glm::vec3 v = intentVelocity(*in, body);
+            body.velocity.x = v.x;
+            body.velocity.z = v.z;
+        }
         const bool holding = o && o->placed;
         if (holding) { // the hard block: no stepping into a cell another holds
             const glm::vec3 next = t.position + glm::vec3(body.velocity.x, 0.0f, body.velocity.z) * dt;
@@ -191,6 +199,7 @@ void probedBodySystem(Scene& scene, Occupancy& occ, float dt) {
         const glm::vec3 before = t.position;
         t.position = probedMove(body, t.position, occ.ground, dt);
         moving += body.velocity.x != 0.0f || body.velocity.z != 0.0f;
+        if (BodyState* st = reg.get<BodyState>(e)) *st = {body.velocity, body.grounded, false};
         if (!holding) return;
         const glm::ivec2 c = occ.grid.clampCell(occ.grid.cellAt(t.position));
         if (c == o->cell) return;

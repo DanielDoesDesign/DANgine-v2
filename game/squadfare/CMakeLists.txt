@@ -6,9 +6,18 @@
 # Both executables build into a folder of their own (build/<preset>/squadfare/) with the shaders and assets.
 add_library(squadfare_game STATIC
     src/squadfare.cpp
-    src/movement.cpp
-    src/mobs.cpp
     src/combat.cpp
+    src/mobs.cpp
+    src/agents/agent_factory.cpp
+    src/agents/debug/movement_debug.cpp
+    src/agents/input/player_intent.cpp
+    src/agents/movement/jetpack.cpp
+    src/agents/movement/move_actions.cpp
+    src/agents/movement/move_rules.cpp
+    src/agents/movement/mover.cpp
+    src/agents/stats/stamina.cpp
+    src/agents/visual/agent_visual.cpp
+    src/agents/visual/characters.cpp
 )
 target_include_directories(squadfare_game PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(squadfare_game PUBLIC DANgine::engine DANgine::pixelcam DANgine::sprites8 DANgine::tiles DANgine::occupancy DANgine::flowfield

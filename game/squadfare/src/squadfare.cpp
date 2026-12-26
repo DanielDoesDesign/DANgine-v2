@@ -1,4 +1,12 @@
 #include "squadfare.h"
+#include "agents/agent_factory.h"
+#include "agents/debug/movement_debug.h"
+#include "agents/input/player_intent.h"
+#include "agents/movement/jetpack.h"
+#include "agents/movement/mover.h"
+#include "agents/stats/stamina.h"
+#include "agents/visual/agent_visual.h"
+#include "agents/visual/characters.h"
 #include "mobs.h"
 
 #include <dangine/agent.h>
@@ -11,17 +19,14 @@
 #include <dangine/log.h>
 #include <dangine/player.h>
 #include <dangine/scene.h>
-#include <dangine/sprites8/sprites8.h>
 #include <dangine/sleep.h>
+#include <dangine/sprites8/sprites8.h>
 #include <dangine/tiles/tile_level.h>
 
 #include <nlohmann/json.hpp>
 
 #include <chrono>
 #include <cmath>
-#include <cstdlib>
-#include <fstream>
-#include <iterator>
 #include <format>
 #include <string_view>
 #include <vector>
@@ -29,99 +34,6 @@
 namespace squadfare {
 
 using namespace dangine;
-
-namespace {
-// --- Step 10: the player's sprite (dangine_sprites8) and blob shadow. ---------------------------------
-// The Male adventurer when the dev-only sheets are packed (tools/sprites/pack_sprites.py), else the
-// committed placeholder. Facing follows movement (as the source's SpriteManager); the camera yaw comes
-// in as a parameter (the camera rig's eased yaw).
-// Squadfare's characters (assets/data/characters.json, the source's AgentVisualDatabase): a visual id
-// names sheets tried in order (the dev-only Premium sheets first), then the committed placeholder.
-const nlohmann::json& characterDb() {
-    static const nlohmann::json db = [] {
-        std::ifstream f("assets/data/characters.json");
-        nlohmann::json j = nlohmann::json::parse(f, nullptr, false);
-        if (j.is_discarded()) log::warn("squadfare: assets/data/characters.json does not parse");
-        return j;
-    }();
-    return db;
-}
-
-// The ids the editor offers (the Choice list "characters"): every character, then "random".
-std::vector<std::string> characterIds() {
-    std::vector<std::string> ids;
-    const nlohmann::json& db = characterDb();
-    if (db.is_object() && db.contains("characters")) {
-        for (const auto& [id, sheets] : db["characters"].items()) ids.push_back(id);
-    }
-    ids.push_back("random");
-    return ids;
-}
-
-const sprites8::Sheet* characterSheet(Renderer& r, const std::string& id) {
-    const nlohmann::json& db = characterDb();
-    std::vector<std::string> paths;
-    if (db.is_object() && db.contains("characters")) {
-        const nlohmann::json& chars = db["characters"];
-        std::string pick = id;
-        if (pick == "random" && !chars.empty()) {
-            auto it = chars.begin();
-            std::advance(it, std::rand() % static_cast<int>(chars.size()));
-            pick = it.key();
-        }
-        if (chars.contains(pick)) paths = chars[pick].get<std::vector<std::string>>();
-        else log::warn("squadfare: no character '{}' in characters.json", id);
-        paths.push_back(db.value("fallback", std::string("assets/sprites/test/placeholder.json")));
-    } else {
-        paths.push_back("assets/sprites/test/placeholder.json");
-    }
-    return sprites8::loadFirstSheet(r, paths);
-}
-
-// The sheet action for the movement state (dash for the dodge, attack for the lunge, jump in the air).
-const char* actionFor(MoveState state, bool onGround) {
-    if (!onGround && state != MoveState::Dodge) return "jump";
-    switch (state) {
-    case MoveState::Walking: return "walk";
-    case MoveState::Running: return "run";
-    case MoveState::Dodge: return "dash";
-    case MoveState::Lunge: return "attack";
-    default: return "idle";
-    }
-}
-
-// --- The player's sprite (dangine_sprites8) and blob shadow: the character sf_visual names. ---------
-void playerSprite(Scene& scene, float dt, float cameraYaw) {
-    Registry& reg = scene.registry;
-    const EntityId e = scene.playerEntity;
-    if (!reg.has<Transform>(e) || !scene.renderer) return;
-    static std::string shown;
-    const Visual* visual = reg.get<Visual>(e); // the agent's Visual slot (the editor's dropdown, sf_visual)
-    const std::string want = visual && !visual->id.empty() ? visual->id : "Male";
-    if (!reg.has<sprites8::Sprite8>(e) || want != shown || !reg.get<sprites8::Sprite8>(e)->sheet) {
-        const sprites8::Sheet* sheet = characterSheet(*scene.renderer, want);
-        if (!sheet) return;
-        shown = want;
-        if (sprites8::Sprite8* s = reg.get<sprites8::Sprite8>(e)) {
-            s->sheet = sheet;
-            s->playing.clear();
-        } else {
-            reg.add<sprites8::Sprite8>(e, {.sheet = sheet, .facingYaw = 3.14159265f}); // facing south, at the camera
-            reg.add<SpriteVisual>(e, {.facing = SpriteFacing::Camera, .depthOffset = 0.3f});
-            reg.add<BlobShadow>(e, {.radius = 0.12f});
-        }
-    }
-    sprites8::Sprite8& s = *reg.get<sprites8::Sprite8>(e);
-    if (scene.player) {
-        const glm::vec3 v = scene.player->body().velocity;
-        if (std::sqrt(v.x * v.x + v.z * v.z) > 0.2f) s.facingYaw = std::atan2(-v.x, -v.z);
-        const Mover* m = reg.get<Mover>(e);
-        s.action = actionFor(m ? m->state : MoveState::Idle, scene.player->body().onGround);
-    }
-    flashSystem(scene, dt);
-    sprites8::sprites8System(scene, dt, cameraYaw);
-}
-} // namespace
 
 bool Squadfare::init(GameContext& ctx) {
     ctx_ = &ctx;
@@ -153,7 +65,9 @@ bool Squadfare::init(GameContext& ctx) {
     // stamina) on the engine Player's body.
     std::string error;
     if (!loadMoveRules("player", playerRules_, error)) log::warn("{}", error);
-    registerMovement(scene);
+    registerPlayerKeys();
+    registerMovementDebug(scene);
+    registerMoverRules(); // "squadfare" (the player's), "squadfare_mob"
     // The player is an agent (agent.h): Squadfare's controller and movement rules, possessed.
     registerController("squadfare_player", [this](Agent& a, float) {
         Intent i;
@@ -164,17 +78,10 @@ bool Squadfare::init(GameContext& ctx) {
         }
         a.intent() = i;
     });
-    registerMovementRules("squadfare", [](Agent& a, float dt) {
-        if (Mover* m = a.get<Mover>()) moveTick(a.intent(), a.body().controller(), *m, a.get<Stamina>(), dt);
-        if (Jetpack* j = a.get<Jetpack>()) jetTick(a.intent(), *j, dt);
-    });
     scene.levelHooks.playerArrived = [this](Scene& s) {
-        const Agent player = makeAgent(s, s.playerEntity, {.controller = "squadfare_player", .movement = "squadfare"});
-        possess(s, player);
-        addPlayerMover(s, playerRules_); // the capsule, mass and speeds on its body; Mover, Stamina
         // What it looks like: the level's player_start "visual", else sf_visual.
         const CVar* v = cvars().find("sf_visual");
-        s.registry.add<Visual>(s.playerEntity, {startVisual_.empty() ? (v ? v->value : "Male") : startVisual_});
+        wirePlayer(s, playerRules_, startVisual_.empty() ? (v ? v->value : "Male") : startVisual_);
     };
     // The editor's Properties: a player_start picks the player's character from a dropdown.
     registerParamChoices("characters", characterIds);
@@ -204,11 +111,7 @@ bool Squadfare::init(GameContext& ctx) {
     wakeRadius_ = cvars().add("sf_wake_radius", "60", "metres from the player beyond which mobs sleep (sleep.h)");
     watch("sf_tick_ms", [this] { return tickMs_; }, "Squadfare's update time last tick (ms)");
     combat_.init(scene); // weapons, loot, particles (combat.h)
-    // The jetpack's plume: a few hot puffs a tick, thrown down from the back.
-    combat_.particles().define({.name = "jet", .count = 2, .speedMin = 1.5f, .speedMax = 3.0f, .lifeMin = 0.15f,
-                                .lifeMax = 0.3f, .sizeStart = 0.06f, .sizeEnd = 0.02f, .colorStart = {1.0f, 0.9f, 0.4f, 1.0f},
-                                .colorEnd = {0.8f, 0.25f, 0.05f, 1.0f}, .gravity = 0.0f, .drag = 2.0f,
-                                .direction = {0.0f, -1.0f, 0.0f}, .spread = 15.0f});
+    defineJetPlume(combat_.particles());
     const CVar* start = cvars().find("sf_start_level");
     levelOk_ = loadLevel(scene, start ? start->value : "riverlands");
     rig_.setTarget(playerFeet(), true);
@@ -233,7 +136,6 @@ void Squadfare::updateView(float dt) {
     Scene& scene = ctx_->scene;
     agentSystem(scene, dt);
     staminaSystem(scene, dt);
-    movementSystem(scene, dt); // movers with a plain Body (none yet)
     bodySystem(scene, dt);
     rig_.setTarget(playerFeet());
     rig_.update(dt);
@@ -250,10 +152,9 @@ void Squadfare::update(float dt) {
     updateView(dt);
     if (const float wheel = input().mouseWheel(); wheel != 0.0f) pixelCamera_.zoomBy(-0.5f * wheel); // away: zoom in
     pixelCamera_.update(dt);
-    if (const Jetpack* jet = ctx_->scene.registry.get<Jetpack>(ctx_->scene.playerEntity); jet && jet->jetting)
-        combat_.particles().burst("jet", playerFeet() + glm::vec3(0.0f, 0.25f, 0.0f), groundBelow(ctx_->scene, playerFeet()));
+    jetPlumeSystem(ctx_->scene, combat_.particles());
     combat_.update(ctx_->scene, dt, cursorPoint_ ? &*cursorPoint_ : nullptr); // projectiles, explosions, loot, particles
-    playerSprite(ctx_->scene, dt, rig_.yaw());
+    agentVisualSystem(ctx_->scene, dt, rig_.yaw());
     sleepSystem(ctx_->scene, wakeRadius_->asFloat());
     wanderSystem(ctx_->scene, dt);
     probedBodySystem(ctx_->scene, occ_, dt);

@@ -1,0 +1,75 @@
+#include "agents/visual/agent_visual.h"
+
+#include "agents/visual/characters.h"
+
+#include <dangine/agent.h>
+#include <dangine/core_systems.h>
+#include <dangine/sprites8/sprites8.h>
+
+#include <cmath>
+#include <utility>
+#include <vector>
+
+namespace squadfare {
+
+using namespace dangine;
+
+namespace {
+constexpr float kFacingSpeed = 0.2f; // m/s: slower than this keeps the last facing
+
+// Gives `e` the sheet for `id` (or swaps it). False when no sheet loads.
+bool dress(Scene& scene, EntityId e, const std::string& id) {
+    Registry& reg = scene.registry;
+    const sprites8::Sheet* sheet = characterSheet(*scene.renderer, id);
+    if (!sheet) return false;
+    if (sprites8::Sprite8* s = reg.get<sprites8::Sprite8>(e)) {
+        s->sheet = sheet;
+        s->playing.clear();
+    } else {
+        reg.add<sprites8::Sprite8>(e, {.sheet = sheet, .facingYaw = 3.14159265f}); // facing south, at the camera
+        reg.add<SpriteVisual>(e, {.facing = SpriteFacing::Camera, .depthOffset = 0.3f});
+        reg.add<BlobShadow>(e, {.radius = 0.12f});
+    }
+    return true;
+}
+} // namespace
+
+const char* actionFor(MoveState state, bool onGround) {
+    if (!onGround && state != MoveState::Dodge) return "jump";
+    switch (state) {
+    case MoveState::Walking: return "walk";
+    case MoveState::Running: return "run";
+    case MoveState::Dodge: return "dash";
+    case MoveState::Lunge: return "attack";
+    default: return "idle";
+    }
+}
+
+void agentVisualSystem(Scene& scene, float dt, float cameraYaw) {
+    if (!scene.renderer) return;
+    Registry& reg = scene.registry;
+    // New or changed visuals first (adding components would move the stores under a loop).
+    std::vector<std::pair<EntityId, std::string>> changed;
+    reg.each<Visual>([&](EntityId e, Visual& v) {
+        const std::string want = v.id.empty() ? "Male" : v.id;
+        const ShownVisual* shown = reg.get<ShownVisual>(e);
+        if (!shown || shown->id != want || !reg.has<sprites8::Sprite8>(e)) changed.emplace_back(e, want);
+    });
+    for (const auto& [e, id] : changed) {
+        if (!dress(scene, e, id)) continue;
+        if (ShownVisual* s = reg.get<ShownVisual>(e)) s->id = id;
+        else reg.add<ShownVisual>(e, {id});
+    }
+    reg.each<Visual, sprites8::Sprite8>([&](EntityId e, Visual&, sprites8::Sprite8& s) {
+        const BodyState* body = reg.get<BodyState>(e);
+        if (!body) return;
+        const glm::vec3& v = body->velocity;
+        if (std::sqrt(v.x * v.x + v.z * v.z) > kFacingSpeed) s.facingYaw = std::atan2(-v.x, -v.z);
+        const Mover* m = reg.get<Mover>(e);
+        s.action = actionFor(m ? m->state : MoveState::Idle, body->onGround);
+    });
+    flashSystem(scene, dt);
+    sprites8::sprites8System(scene, dt, cameraYaw);
+}
+
+} // namespace squadfare

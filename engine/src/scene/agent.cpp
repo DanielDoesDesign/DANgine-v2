@@ -1,6 +1,7 @@
 #include <dangine/agent.h>
 
 #include <dangine/bindings.h>
+#include <dangine/components.h>
 #include <dangine/camera_rig.h>
 #include <dangine/input.h>
 #include <dangine/log.h>
@@ -55,11 +56,14 @@ Agent makeAgent(Scene& scene, EntityId e, const AgentSpec& spec) {
     if (!a.has<Intent>()) a.add<Intent>();
     a.add<Controller>({spec.controller});
     if (!spec.movement.empty()) a.add<Movement>({spec.movement});
-    AgentBody body{std::make_unique<PlayerBody>()};
-    body.body->spawn(scene.world.map, scene.world.collision);
-    body.body->settings() = spec.settings;
-    body.body->teleport(feet);
-    a.add<AgentBody>(std::move(body));
+    if (!a.has<BodyState>()) a.add<BodyState>();
+    if (spec.characterBody) {
+        AgentBody body{std::make_unique<PlayerBody>()};
+        body.body->spawn(scene.world.map, scene.world.collision);
+        body.body->settings() = spec.settings;
+        body.body->teleport(feet);
+        a.add<AgentBody>(std::move(body));
+    }
     return a;
 }
 
@@ -70,9 +74,9 @@ Agent spawnAgent(Scene& scene, const glm::vec3& feet, const AgentSpec& spec) {
 }
 
 void possess(Scene& scene, Agent agent) {
-    if (!agent.isAgent()) return;
+    if (!agent.isAgent() || !agent.character()) return;
     scene.playerEntity = agent.id();
-    if (scene.player) scene.player->possess(&agent.body());
+    if (scene.player) scene.player->possess(agent.character());
 }
 
 Agent controlledAgent(Scene& scene) {
@@ -82,24 +86,29 @@ Agent controlledAgent(Scene& scene) {
 
 void agentSystem(Scene& scene, float dt) {
     std::vector<EntityId> agents;
-    scene.registry.each<AgentBody>([&](EntityId e, AgentBody&) { agents.push_back(e); });
+    scene.registry.each<Controller>([&](EntityId e, Controller&) { agents.push_back(e); });
     for (const EntityId e : agents) { // controllers
         Agent a(scene, e);
-        if (!a.isAgent()) continue;
+        if (!a.isAgent() || a.has<Asleep>()) continue;
         const auto it = controllers().find(a.controller().kind);
         if (it != controllers().end()) it->second(a, dt);
         else log::warn("agent: no controller '{}'", a.controller().kind);
     }
     for (const EntityId e : agents) { // movement rules
         Agent a(scene, e);
-        const Movement* m = a.isAgent() ? a.movement() : nullptr;
+        const Movement* m = a.isAgent() && !a.has<Asleep>() ? a.movement() : nullptr;
         if (!m) continue;
+        if (const PlayerBody* body = a.character()) { // as it is now (a knockback since its last move)
+            const PlayerController& c = body->controller();
+            a.bodyState() = {c.velocity, c.onGround, c.knockedBack()};
+        }
         const auto it = movementRules().find(m->rules);
         if (it != movementRules().end()) it->second(a, dt);
     }
-    for (const EntityId e : agents) { // bodies, then where they are
+    for (const EntityId e : agents) { // character bodies, then where they are
         Agent a(scene, e);
-        if (!a.isAgent()) continue;
+        PlayerBody* body = a.isAgent() ? a.character() : nullptr;
+        if (!body) continue;
         if (a.possessed() && scene.player) {
             scene.player->updatePossessed(dt, a.intent()); // the Player's view follows the body
         } else {
@@ -107,11 +116,13 @@ void agentSystem(Scene& scene, float dt) {
             drive.move = a.intent().move;
             drive.yaw = a.intent().yaw;
             drive.input = &a.intent();
-            a.body().update(dt, drive);
+            body->update(dt, drive);
         }
+        const PlayerController& c = body->controller();
+        a.bodyState() = {c.velocity, c.onGround, c.knockedBack()};
         Transform& t = a.transform();
-        t.position = a.body().controller().position;
-        t.yawDeg = glm::degrees(a.body().facing());
+        t.position = c.position;
+        t.yawDeg = glm::degrees(body->facing());
     }
 }
 

@@ -20,6 +20,9 @@ struct ProbedBody {
     float gravity = 20.0f;   // pulls it down while airborne (m/s^2); 0: none
     float stepDown = 0.3f;   // walking off a drop up to this deep keeps it on the ground
     bool grounded = false;   // standing on the height function after the last move
+    // Driven by an agent's intent (probed_agent.h): m/s at a full push, and while running.
+    float walkSpeed = 1.5f;
+    float runMultiplier = 2.0f;
 };
 
 // Where probed bodies move: the level's part.
