@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <dangine/collision.h>
 #include <dangine/grid_map.h>
 #include <dangine/player_controller.h>
@@ -199,6 +200,24 @@ TEST_CASE("collision: removeTagged drops only that tag; ids, tags and moves") {
     CHECK(left[0].bounds.min.y == doctest::Approx(1.0f));
     w.removeTagged(9);
     CHECK(w.colliderCount() == 1);
+}
+
+TEST_CASE("collision: debugTriangles lists the Jolt shapes in a region, terrain flagged") {
+    CollisionWorld w;
+    w.addBox(unitBox({0, 0, 0}));
+    w.addBox(unitBox({50, 0, 0})); // outside the region
+    dangine::Heightfield hf;
+    hf.cols = hf.rows = 2;
+    hf.cellSize = 4.0f;
+    hf.heights = {0, 0, 0, 0};
+    w.setTerrain(&hf);
+    std::vector<glm::vec3> corners;
+    std::vector<bool> terrain;
+    w.debugTriangles({{-5, -5, -5}, {5, 5, 5}}, corners, terrain);
+    REQUIRE(corners.size() == terrain.size() * 3);
+    const auto ground = static_cast<std::size_t>(std::count(terrain.begin(), terrain.end(), true));
+    CHECK(terrain.size() - ground == 12); // one box: 6 faces, 2 triangles each
+    CHECK(ground == 2);                   // one terrain cell
 }
 
 TEST_CASE("player: walks up a ledge no higher than a step, not a taller one") {

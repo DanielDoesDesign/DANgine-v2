@@ -94,6 +94,7 @@ void registerEngineMenu(EngineState& engine) {
     addEngineMenuItem({.menu = "View", .label = "Console", .run = [] { consoleView().toggle(); }, .checked = [] { return consoleView().open(); }, .shortcut = "`"});
     addEngineMenuItem({.menu = "View", .label = "Debug overlay", .run = [] { toggleCvar("dev_overlay"); }, .checked = [] { return cvarOn("dev_overlay"); }, .shortcut = "F1"});
     addEngineMenuItem({.menu = "View", .label = "Wireframe", .run = [] { toggleCvar("r_wireframe"); }, .checked = [] { return cvarOn("r_wireframe"); }});
+    addEngineMenuItem({.menu = "View", .label = "Collision", .run = [] { toggleCvar("r_show_collision"); }, .checked = [] { return cvarOn("r_show_collision"); }});
     addEngineMenuItem({.menu = "View", .label = "Fullscreen", .run = [] { toggleCvar("r_fullscreen"); }, .checked = [] { return cvarOn("r_fullscreen"); }, .shortcut = "F11"});
     addEngineMenuItem({.menu = "About", .label = "About DANgine", .run = [] { state().about = true; }});
     console().addCommand("engine_menu", "engine_menu [open|close|toggle]: the engine menu (F12; debug builds); lists its menus",

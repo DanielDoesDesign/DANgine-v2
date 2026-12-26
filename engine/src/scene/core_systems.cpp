@@ -3,6 +3,7 @@
 #include <dangine/components.h>
 #include <dangine/cvar.h>
 #include <dangine/area_cull.h>
+#include <dangine/collision.h>
 #include <dangine/frustum.h>
 #include <dangine/grid_map.h>
 #include <dangine/player.h>
@@ -178,6 +179,62 @@ void renderSystem(Scene& scene, Renderer& r, double time, const AreaCull* cull) 
     });
 }
 
+namespace {
+
+// r_show_collision: the Jolt shapes within kCollisionReach of the camera, as lines. Rebuilt when the
+// camera has moved a metre, the colliders change, or now and then (terrain tiles stream in and out).
+struct CollisionLines {
+    Renderer* renderer = nullptr;
+    const CollisionWorld* world = nullptr;
+    glm::vec3 centre{0.0f};
+    std::size_t colliders = 0;
+    int age = 0;
+    MeshHandle solid{}, ground{};
+    bool hasSolid = false, hasGround = false;
+};
+constexpr float kCollisionReach = 20.0f;
+constexpr int kCollisionRefreshFrames = 30;
+
+void drawCollisionView(Scene& scene, Renderer& r, const Camera& camera) {
+    static CollisionLines m;
+    const CollisionWorld& world = scene.world.collision;
+    const glm::vec3 eye = camera.position;
+    const bool stale = m.renderer != &r || m.world != &world || world.colliderCount() != m.colliders ||
+                       glm::distance(eye, m.centre) > 1.0f || ++m.age >= kCollisionRefreshFrames;
+    if (stale) {
+        if (m.renderer == &r) {
+            if (m.hasSolid) r.destroyMesh(m.solid);
+            if (m.hasGround) r.destroyMesh(m.ground);
+        }
+        m.hasSolid = m.hasGround = false;
+        std::vector<glm::vec3> corners;
+        std::vector<bool> terrain;
+        world.debugTriangles({eye - glm::vec3(kCollisionReach), eye + glm::vec3(kCollisionReach)}, corners, terrain);
+        MeshData data[2];
+        for (std::size_t t = 0; t < terrain.size(); ++t) {
+            MeshData& d = data[terrain[t] ? 1 : 0];
+            for (int e = 0; e < 3; ++e) {
+                for (const glm::vec3& p : {corners[t * 3 + e], corners[t * 3 + (e + 1) % 3]}) {
+                    d.indices.push_back(static_cast<std::uint32_t>(d.vertices.size()));
+                    d.vertices.push_back({p, glm::vec3(0.0f, 1.0f, 0.0f), glm::vec2(0.0f)});
+                }
+            }
+        }
+        data[0].lines = data[1].lines = true;
+        if (!data[0].vertices.empty()) { m.solid = r.createMesh(data[0]); m.hasSolid = true; }
+        if (!data[1].vertices.empty()) { m.ground = r.createMesh(data[1]); m.hasGround = true; }
+        m.renderer = &r;
+        m.world = &world;
+        m.centre = eye;
+        m.colliders = world.colliderCount();
+        m.age = 0;
+    }
+    if (m.hasSolid) r.drawOverlayWire(m.solid, glm::mat4(1.0f), glm::vec4(1.0f, 0.55f, 0.1f, 0.9f), m.solid);
+    if (m.hasGround) r.drawOverlayWire(m.ground, glm::mat4(1.0f), glm::vec4(0.3f, 0.9f, 0.35f, 0.6f), m.ground);
+}
+
+} // namespace
+
 LevelDrawStats drawLevel(Scene& scene, Renderer& r, const Camera& camera, double time, AreaCull& cull, bool editing) {
     const LevelView& view = scene.world.view;
     const auto on = [](const char* name) { const CVar* v = cvars().find(name); return !v || v->asBool(); };
@@ -214,6 +271,7 @@ LevelDrawStats drawLevel(Scene& scene, Renderer& r, const Camera& camera, double
     renderSystem(scene, r, time, &cull);
     scene.staticsDrawn = stats.drawn;
     scene.staticsCulled = stats.culled;
+    if (on("r_show_collision") && cvars().find("r_show_collision")) drawCollisionView(scene, r, camera);
     return stats;
 }
 

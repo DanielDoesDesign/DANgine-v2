@@ -185,6 +185,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
     registerHitchWatches(e);
     const CommandLine cmdLine = parseCommandLine(argc, argv);
     cvars().add("r_wireframe", "0", "draw the world as lines (debug)");
+    cvars().add("r_show_collision", "0", "debug: draw the collision shapes near the camera as lines (orange solids, green terrain)");
     const CVar* lightBands = cvars().add("r_light_bands", "8", "light and fog bands (0 = smooth)");
     const CVar* brightness = cvars().add("r_brightness", "1.0", "brightness of the 3D scene (gamma; 1 = as made, higher lifts the shadows)");
     cvars().add("r_haze", "1", "0 = no height haze or light scattering (distance fog stays)");

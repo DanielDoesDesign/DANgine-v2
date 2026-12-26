@@ -489,6 +489,24 @@ MoveResult CollisionWorld::move(const AABB& box, const glm::vec3& delta, bool wa
     return result;
 }
 
+void CollisionWorld::debugTriangles(const AABB& region, std::vector<glm::vec3>& corners, std::vector<bool>& terrain) const {
+    if (!jolt_) return;
+    const JPH::AABox box(toJolt(region.min), toJolt(region.max));
+    JPH::AllHitCollisionCollector<JPH::TransformedShapeCollector> shapes;
+    jolt_->system.GetNarrowPhaseQueryNoLock().CollectTransformedShapes(box, shapes);
+    constexpr int kBatch = JPH::Shape::cGetTrianglesMinTrianglesRequested;
+    JPH::Float3 verts[kBatch * 3];
+    for (const JPH::TransformedShape& shape : shapes.mHits) {
+        const bool ground = jolt_->bodies().GetObjectLayer(shape.mBodyID) == kTerrainLayer;
+        JPH::Shape::GetTrianglesContext context;
+        shape.GetTrianglesStart(context, box, JPH::RVec3::sZero());
+        for (int n; (n = shape.GetTrianglesNext(context, kBatch, verts)) > 0;) {
+            for (int k = 0; k < n * 3; ++k) corners.push_back({verts[k].x, verts[k].y, verts[k].z});
+            terrain.insert(terrain.end(), static_cast<std::size_t>(n), ground);
+        }
+    }
+}
+
 namespace {
 
 // The heightfield's triangles (split as Heightfield::heightAt and its mesh), relative to its origin.

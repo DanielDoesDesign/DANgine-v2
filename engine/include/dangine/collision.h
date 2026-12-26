@@ -143,6 +143,9 @@ public:
     // First solid (box, brush or terrain) along the ray origin + t * dir, t in [0, maxDist]; `dir`
     // unit length. Solids the origin is inside are skipped. False when nothing is hit.
     bool raycast(const glm::vec3& origin, const glm::vec3& dir, float maxDist, RayHit& hit) const;
+    // The triangles of the Jolt shapes inside `region` (r_show_collision): three corners each, in
+    // world space; `terrain` gets one flag per triangle (true: a terrain tile's).
+    void debugTriangles(const AABB& region, std::vector<glm::vec3>& corners, std::vector<bool>& terrain) const;
 
 private:
     static constexpr std::uint32_t kNoBody = 0xffffffffu; // a JPH::BodyID's raw value
