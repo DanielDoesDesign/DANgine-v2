@@ -133,6 +133,7 @@ bool Squadfare::init(GameContext& ctx) {
     registerTurrets(scene);         // buildings/turret.h
     registerEconomy(scene);         // team gold (buildings/economy.h)
     placement_.init(scene, occ_);   // B: the turret ghost (buildings/placement.h)
+    match_.init(scene);             // the match states (match/match.h)
     combat_.init(scene); // weapons, loot, particles (combat.h)
     defineJetPlume(combat_.particles());
     const CVar* start = cvars().find("sf_start_level");
@@ -165,13 +166,14 @@ glm::vec3 Squadfare::playerFeet() const {
 void Squadfare::update(float dt) {
     if (!levelOk_) return;
     const auto t0 = std::chrono::steady_clock::now();
+    if (match_.update(dt)) return; // R after a match: the level loaded again
     time_ += dt;
     updateView(dt);
     jetPlumeSystem(ctx_->scene, combat_.particles());
     placement_.update(cursorPoint_ ? &*cursorPoint_ : nullptr, playerFeet()); // before combat: a click builds instead of firing
     combat_.update(ctx_->scene, dt, cursorPoint_ ? &*cursorPoint_ : nullptr, !placement_.active()); // projectiles, explosions, loot, particles
     meleeAttackSystem(ctx_->scene, dt);
-    spawnerSystem(ctx_->scene, occ_, dt);
+    if (match_.spawnersOn()) spawnerSystem(ctx_->scene, occ_, dt); // the waves wait for the match
     turretSystem(ctx_->scene, dt);
     agentVisualSystem(ctx_->scene, dt, activeCamera(ctx_->scene).yaw);
     sleepSystem(ctx_->scene, wakeRadius_->asFloat());
@@ -249,6 +251,7 @@ void Squadfare::drawHud(Renderer& r) {
         r.drawRect(x - 1.0f, y - 1.0f, w + 2.0f, h + 2.0f, dark);
         r.drawRect(x, y, w * jet->fuel / jet->fuelMax, h, fuel);
     }
+    match_.drawHud(r, canvas);
     combat_.drawNumbers(pixelCamera_, r);
     pixelCamera_.endScreenUI();
 }

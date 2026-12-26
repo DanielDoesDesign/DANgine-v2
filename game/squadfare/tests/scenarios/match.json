@@ -1,0 +1,21 @@
+{
+  "name": "match: two Commands make a match; pre-game, Enter, a 5 s countdown, running; the enemy Command falls: won; R plays the level again (free play: no Commands)",
+  "steps": [
+    {"step": 5},
+    {"expect": "sf_match", "eq": 0, "note": "no Commands: free play"},
+    {"exec": "sf_building command 12 3 1"},
+    {"exec": "sf_building command 9 3 2 5"},
+    {"exec": "sf_match new"},
+    {"expect": "sf_match", "eq": 1, "note": "pre-game"},
+    {"hold": ["Return"], "frames": 1},
+    {"step": 2},
+    {"expect": "sf_match", "eq": 2, "note": "counting down"},
+    {"until": {"watch": "sf_match", "eq": 3}, "max": 330, "note": "5 s at 60 Hz"},
+    {"exec": "sf_fire disc 9 3"},
+    {"until": {"watch": "sf_match", "eq": 4}, "max": 120, "note": "the enemy Command (5 health) fell: won"},
+    {"hold": ["R"], "frames": 1},
+    {"step": 3},
+    {"expect": "sf_buildings", "eq": 0, "note": "the level loaded again"},
+    {"expect": "sf_match", "eq": 0}
+  ]
+}

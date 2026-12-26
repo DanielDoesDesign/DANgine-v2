@@ -2,6 +2,7 @@
   "name": "waves on Riverlands: its buildings load (two Commands, six spawners, one switched off), the spawners let out their start waves from the difficulty table, and a wave near the allied Command goes for it",
   "steps": [
     {"exec": "level riverlands"},
+    {"exec": "sf_match go", "note": "the waves run with the match"},
     {"step": 3},
     {"expect": "sf_buildings", "eq": 10, "note": "2 Commands, 6 spawners, a turret, a generator"},
     {"expect": "sf_spawners", "eq": 5, "note": "Spawner2 has process_mode 4: off"},

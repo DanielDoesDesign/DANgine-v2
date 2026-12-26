@@ -6,6 +6,7 @@
 // (dangine_pixelcam); combat (combat.h); the match loop arrives in later steps.
 #include "combat.h"
 #include "buildings/placement.h"
+#include "match/match.h"
 #include "agents/movement/move_rules.h"
 #include "navigation/tile_navigation.h"
 
@@ -45,6 +46,7 @@ private:
     dangine::AreaCull cull_;
     std::optional<glm::vec3> cursorPoint_;  // where the free cursor points in the world (this tick)
     Combat combat_; // step 14: weapons, loot, particles
+    Match match_;         // TowerD: pre-game, countdown, running, won / lost (match/match.h)
     Placement placement_; // B: build turrets with the team's gold (buildings/placement.h)
     double time_ = 0.0;
     bool levelOk_ = false;

@@ -1,0 +1,50 @@
+# TowerD: the slice's match
+
+The tower-defence match on a level with two Commands (Riverlands). Code: `game/squadfare/src/buildings/`
+and `game/squadfare/src/match/`.
+
+## Playing it
+
+| Key | What it does |
+|---|---|
+| Enter | starts the match (pre-game), then a 5 s countdown |
+| B | toggles placement: a turret ghost under the cursor, green where it may go, red where not |
+| Left click | fires; while placing, builds the turret there (5 gold) |
+| Esc | leaves placement |
+| R | after the match, plays the level again |
+
+The match is won when the enemy Command falls, and lost when ours does. The HUD shows the state, the
+time, gold and both Commands' health.
+
+## The parts
+
+| File | What it does |
+|---|---|
+| `buildings/building.*` | the kinds (command, spawner, turret, generator): box size, health, cost; `placeBuilding` |
+| `buildings/spawner.*` | waves from `assets/data/spawner_difficulty.csv`; mobs flow to the allied Command |
+| `buildings/turret.*` | shoots the nearest enemy agent within 10 m every 0.5 s |
+| `buildings/economy.*` | gold per team; coins a team's member picks up add to it; `sf_start_gold` (10) each level |
+| `buildings/placement.*` | B, the ghost (the engine's `drawMeshDithered`), the checks, the build |
+| `match/match.*` | free play, pre-game, countdown, running, won, lost; spawners run only in free play or a running match |
+
+A turret may go on a 1 m tile:
+- inside the level;
+- within 6 m of the player;
+- on flat ground (the corners within 5 cm);
+- clear of buildings and bodies;
+- when the team has the gold.
+
+A level without both Commands is free play: no match, and its spawners always run.
+
+## Console and watches
+
+- **Console:**
+  - `sf_place`, `sf_place_at <x> <z>` (as a click);
+  - `sf_gold <n> [team]`;
+  - `sf_match [new|start|go|restart]`;
+  - `sf_building`, `sf_wave`.
+- **Watches:**
+  - `sf_gold`, `sf_placing`, `sf_ghost_ok`, `sf_ghost_x`, `sf_ghost_z`;
+  - `sf_match` (0 free, 1 pre-game, 2 countdown, 3 running, 4 won, 5 lost), `sf_match_time`;
+  - `sf_buildings`, `sf_command_hp_1`, `sf_command_hp_2`, `sf_spawned`, `sf_turret_shots`.
+- **Scenarios:** `buildings`, `waves`, `turrets`, `placement`, `match`.
