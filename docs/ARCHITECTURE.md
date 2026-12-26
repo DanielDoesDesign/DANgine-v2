@@ -57,8 +57,8 @@ which registers it through hooks:
 | Hook | The game says |
 |---|---|
 | `PrefabRegistry` (`scene.prefabs`) | its prefabs: names, spawning, level-file params, editor folders |
-| `LevelHooks` | generators, its params on level entities, fix-ups after loading, what the player carries across |
-| `SleepRules`, `StoryHooks`, `Scene::say`, `Scene::flashRed` | its sleepers; quest rewards and items; its HUD lines; hurt flashes |
+| `LevelHooks` | generators, its params on level entities, fix-ups after loading, what the player carries across, its level greeting, what respawn takes |
+| `SleepRules`, `StoryHooks`, `Scene::say`, `Scene::flashRed`, `Scene::takeControl`, `Scene::lookText` | its sleepers; quest rewards and items; its HUD lines; hurt flashes; its menu giving way to commands; what the crosshair is on |
 | errand kinds, conversation effects | its own bot jobs and dialogue actions |
 | `EditorHooks`, `DataTableSource`, editor settings | its marks and panels in the editor; its data tables |
 | engine menu items, MCP tools, watches, console commands, cvars | its own entries in the engine's tools |

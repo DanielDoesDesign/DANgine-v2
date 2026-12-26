@@ -41,12 +41,18 @@ prefab, a weapon or a quest. Each hook may be left empty.
 | Hook | In | The game says |
 |---|---|---|
 | `PrefabRegistry` | `scene.prefabs` | its prefab names, how to spawn one, each one's level-file params and editor folder, and a scratch scene for thumbnails |
-| `LevelHooks` | `scene.levelHooks` | rewrite a level before it builds (generators), its params on each entity, fix-ups after loading, what the player carries across |
+| `LevelHooks` | `scene.levelHooks` | rewrite a level before it builds (generators), its params on each entity, fix-ups after loading, what the player carries across, its greeting on entering a level (`entered`), what `respawn` takes away |
 | `SleepRules` | `scene.sleepRules` | which of its entities sleep far away, and which stay awake while fighting |
 | `StoryHooks` | `scene.story` | quest rewards, items given in conversations, banners, its own conversation effects |
 | `say`, `flashRed` | `scene` | a line for its HUD; which entities draw red this frame |
+| `takeControl`, `lookText` | `scene` | close its menu when a command takes over (`level`, `cutscene`); what the crosshair is on (`look`) |
 | errand kinds | `addErrandKind` | its own bot jobs (the sandbox: `hunt`) |
 | editor hooks | `EditorHooks`, `DataTableSource` | see @ref editor |
+
+A game calls `registerSceneCommands(scene, intro)` (`scene_commands.h`) for the console commands
+every scene has: `level`, `respawn`, `spawn`, `flag`, `area_stream`, `cutscene`, `errand`, `quests`,
+`say`, `noclip`, `look`, `cam_look`, `wireframe`, `rig_spawn`, `rig_play` and `doc_commands` (`intro`
+opens the game's half of COMMANDS.md). `registerSceneWatches(scene)` adds the scene's watches.
 
 ## Worked example: a poison cloud
 

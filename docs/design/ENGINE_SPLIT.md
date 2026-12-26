@@ -33,7 +33,7 @@ steps 0b and 0c (Blender work done early, by mistake) and step 11, which the use
 | 9 | Cleanup: keep only the branches and worktrees with unfinished work; review the tests (the assistant proposes, the user picks) | done (98/98 ctest entries): 16 worktrees and 58 local branches removed (main, m14, m15 kept; nothing unfinished was lost). Tests split into `engine_tests` (engine + editor only) and `game_tests`, one ctest entry per test file, labels `engine` / `game` / `blender` / `release`, presets `engine`, `game`, `release`, `playthrough`. Removed: the two tests that kept copies of replaced code (old terrain shaping, the pre-M14 grid mesh builder), a log-only cad test, `scenario.enter_crypt` (in `playthrough`), `overworld_stream`'s flaky frame check; three Blender fault tests moved into `qc_rules`. `playthrough` runs only on a release build (label `release`, user, 2026-12-26) |
 | 10 | ARCHITECTURE.md says plainly: systems go into the engine, not the game; the editor is part of the engine; the game runs on top of the engine | done: the three rules open the page, then "ask the user when unsure", a layer diagram and the three targets, the hooks a game plugs in through, composition, the folder layout, conventions (110 columns, tests by side), and an index of the guides |
 | 11 | `dangine.exe`, the engine without a game; the F12 engine menu in the engine's loop (debug builds only), over the game too; apps add items (`addEngineMenuItem`) | done (318/318), before 8–10 (user, 2026-12-26) |
-| 12 | The leftovers below move from the game into the engine (user, 2026-12-26) | planned |
+| 12 | The leftovers below move from the game into the engine (user, 2026-12-26) | done (97/97 debug ctest), in four commits: 12.1 cvars, 12.2 watches, 12.3 commands (`registerSceneCommands`, new hooks `takeControl`, `lookText`, `LevelHooks::entered` / `respawn`), 12.4 `thumbs_test` (editor library) |
 
 ### Step 12: leftovers chosen to move (user, 2026-12-26)
 
@@ -47,6 +47,10 @@ steps 0b and 0c (Blender work done early, by mistake) and step 11, which the use
   `sb_invert_y` (renamed for the engine, e.g. `in_mouse_sens`, `r_fov`); `ed_level`.
 - **Staying in the game:** the story watches `cs_active`, `cs_step`, `sb_speaking`, `sb_bubbles`,
   and everything about weapons, items, shops, XP and cheats.
+- **Names chosen (user):** `in_mouse_sens`, `r_fov`, `in_invert_y`; watches by system: `sl_awake`,
+  `sl_asleep`, `r_statics_drawn`, `r_statics_culled`, `ld_texture_squares`, `ld_outdoors`. Saved
+  settings under the old names are not migrated (they reset to the defaults). The rig watches
+  (`rig_count`, `rig_time`, `rig_finished`, `rig_events`) moved with the rig commands.
 
 ### Parked (continues after step 12, in this order)
 
