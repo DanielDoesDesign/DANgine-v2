@@ -1,0 +1,31 @@
+#pragma once
+// Squadfare's buildings (common/Building.gd and gameplay/buildings/): the Command, spawners, turrets
+// and generators placed in a level ({"type": "command", "team": 1, "props": {...}}). Each is a
+// prefab with a team, Health and a hurtbox (dangine_combat), a collision box the player walks into,
+// and a footprint the mobs walk round. Placeholders for now: a blockout box tinted by team.
+// When one dies its box and cells go with it.
+#include <dangine/occupancy/occupancy.h>
+#include <dangine/scene.h>
+
+#include <string>
+#include <vector>
+
+namespace squadfare {
+
+struct Building {
+    std::string kind;     // "command", "spawner", "turret", "generator"
+    glm::vec3 size{1.0f}; // the box: width (x), height, depth (z)
+    int colliderTag = 0;  // its collision box (removed with it)
+};
+
+// The prefabs, their params (team), the death clean-up, watches; probed bodies (mobs) treat a living
+// building's box as a wall (the occupancy grid's blockedHook, chained). Before the combat module's
+// own death subscriber (which destroys the dead), after the navigation set its own hook.
+void registerBuildings(dangine::Scene& scene, dangine::Occupancy& occ);
+
+// Metres from `p` to the building's box on the ground (0 inside): reach checks against a building.
+float buildingDistance(const dangine::Scene& scene, dangine::EntityId building, const glm::vec3& p);
+// The living building of `kind` on `team`, or kNoEntity.
+dangine::EntityId findBuilding(const dangine::Scene& scene, const std::string& kind, int team);
+
+} // namespace squadfare

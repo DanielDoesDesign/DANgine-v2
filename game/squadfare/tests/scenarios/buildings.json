@@ -1,0 +1,25 @@
+{
+  "name": "buildings: an enemy Command stands with its health and blocks the player; shots hurt it; a building that dies goes, its box with it",
+  "steps": [
+    {"step": 5},
+    {"exec": "sf_building command 9 3 2"},
+    {"step": 2},
+    {"expect": "sf_buildings", "eq": 1},
+    {"expect": "sf_command_hp_2", "eq": 2000},
+    {"exec": "sf_fire disc 9 3"},
+    {"until": {"watch": "cb_hits", "ge": 1}, "max": 60},
+    {"expect": "sf_command_hp_2", "lt": 2000, "note": "the disc hit the Command"},
+    {"note": "the player walks east into it and stops at its face (x 7.3)"},
+    {"tool": "player_look", "args": {"yaw": 0}},
+    {"step": 30},
+    {"hold": ["D"], "frames": 240},
+    {"step": 250},
+    {"expect": "sf_x", "lt": 7.35},
+    {"expect": "sf_x", "gt": 6.5},
+    {"exec": "sf_building turret 3 6 2 5"},
+    {"step": 2},
+    {"expect": "sf_buildings", "eq": 2},
+    {"exec": "sf_fire disc 3 6"},
+    {"until": {"watch": "sf_buildings", "eq": 1}, "max": 90, "note": "5 health: the disc kills it"}
+  ]
+}

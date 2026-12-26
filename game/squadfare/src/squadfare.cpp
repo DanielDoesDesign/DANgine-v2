@@ -1,4 +1,5 @@
 #include "squadfare.h"
+#include "buildings/building.h"
 #include "camera/camera_rig.h"
 #include "agents/agent_factory.h"
 #include "agents/brain/melee_enemy_brain.h"
@@ -58,11 +59,6 @@ bool Squadfare::init(GameContext& ctx) {
     flow_.attach();
     flowDemo_.attach(ctx.scene.registry);
     Scene& scene = ctx.scene;
-    scene.prefabs.names = []() -> const std::vector<std::string_view>& {
-        static const std::vector<std::string_view> none;
-        return none; // Squadfare's prefabs arrive with its content
-    };
-    scene.prefabs.spawn = [](std::string_view, const glm::vec3&, float) { return kNoEntity; };
     registerAreaStream([] { return true; }); // small levels: every area at once
     sprites8::registerSprites8(scene);
     tiles::registerTileLevels(scene);        // tile maps (dangine_tiles): levels with "tiles": "maps/<name>.tiles"
@@ -129,6 +125,7 @@ bool Squadfare::init(GameContext& ctx) {
     registerMobCommands(scene, occ_);
     wakeRadius_ = cvars().add("sf_wake_radius", "60", "metres from the player beyond which mobs sleep (sleep.h)");
     watch("sf_tick_ms", [this] { return tickMs_; }, "Squadfare's update time last tick (ms)");
+    registerBuildings(scene, occ_); // the level's buildings (buildings/building.h), before combat's death clean-up
     combat_.init(scene); // weapons, loot, particles (combat.h)
     defineJetPlume(combat_.particles());
     const CVar* start = cvars().find("sf_start_level");
