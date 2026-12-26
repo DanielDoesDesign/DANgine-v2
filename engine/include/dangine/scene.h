@@ -213,6 +213,7 @@ struct Scene {
     Renderer* renderer = nullptr;
     Entity playerEntity = kNoEntity;
     LoadStats loadStats;       // the last level load
+    int staticsDrawn = 0, staticsCulled = 0; // level meshes the last drawLevel drew, and skipped outside the view
     std::string levelOverride; // level JSON to load instead of the file, once (the editor's reload)
     std::string levelPatch;    // JSON merge patch for the next level load, with "_for": level
     std::optional<Travel> travel;

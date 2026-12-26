@@ -16,7 +16,7 @@
     {"step": 2},
     {"exec": "use"},
     {"until": {"watch": "sb_danger", "eq": 3}, "max": 600},
-    {"expect": "sb_outdoors", "eq": 0},
+    {"expect": "ld_outdoors", "eq": 0},
     {"expect": "sb_enemies", "ge": 1}
   ]
 }

@@ -34,7 +34,7 @@
 #include "prefabs.h"
 
 #include <functional>
-#include <set>
+
 #include <dangine/engine_menu.h>
 #include <dangine/files.h>
 #include <dangine/levels.h>
@@ -143,15 +143,9 @@ public:
         }, "weapons carried (fists count)");
         watch("cs_active", [] { return dangine::cutsceneActive() ? 1.0 : 0.0; }, "a cutscene is playing");
         watch("cs_step", [] { return static_cast<double>(dangine::cutsceneStep()); }, "the playing cutscene's step (-1: none)");
-        watch("sb_awake", [this] { return static_cast<double>(dangine::sleepCounts(ctx_.scene).awake); }, "brains, bodies and animators awake (near the player)");
-        watch("sb_asleep", [this] { return static_cast<double>(dangine::sleepCounts(ctx_.scene).asleep); }, "brains, bodies and animators asleep (far away)");
-        watch("ar_entities_tracked", [this] { return static_cast<double>(dangine::areaTrackedCount(ctx_.scene)); }, "entities carrying their dungeon area (InArea)");
-        watch("ar_player_area", [this] { const dangine::InArea* a = ctx_.scene.registry.get<dangine::InArea>(ctx_.scene.playerEntity); return a ? a->area : -1.0; }, "the dungeon area the player is in (-1: none)");
         watch("sb_doors_open", [this] { return static_cast<double>(doorsOpen(ctx_)); }, "doors open");
         watch("sb_speaking", [this] { return static_cast<double>(ctx_.scene.registry.count<dangine::Speech>()); }, "entities speaking (bubbles)");
         watch("sb_bubbles", [this] { return static_cast<double>(bubbles_); }, "speech bubbles drawn last frame");
-        watch("sb_statics_drawn", [this] { return static_cast<double>(staticsDrawn_); }, "level meshes drawn last frame");
-        watch("sb_statics_culled", [this] { return static_cast<double>(staticsCulled_); }, "level meshes skipped last frame: outside the view (r_cull)");
         watch("sb_shop", [this] { return ctx_.openShop ? 1.0 : 0.0; }, "1 while talking to a merchant");
         watch("sb_errand", [this] { return ctx_.scene.errand.active ? 1.0 : 0.0; }, "1 while the bot runs an errand");
         watch("sb_quests", [this] { return static_cast<double>(dangine::questsDone(ctx_.scene, quests_)); }, "quests completed");
@@ -183,23 +177,16 @@ public:
         watch("sb_exhibits_missing", [this] {
             return static_cast<double>(prefabNames().size()) - static_cast<double>(ctx_.scene.registry.count<Exhibit>()) - ctx_.galleryLeftOut;
         }, "gallery: prefabs not on show (besides those its skip lists leave out)");
-        watch("sb_texture_squares", [this] {
-            std::set<dangine::TextureHandle> seen;
-            for (const auto& st : ctx_.scene.world.view.statics) seen.insert(st.texture);
-            return static_cast<double>(seen.size());
-        }, "distinct textures on the level's floor, walls and ceiling");
         watch("ed_full_window", [this] { return launcher_ && playing_ && editor_.active() ? 1.0 : 0.0; }, "editor exe: the full-window edit mode (Enter from the studio)");
         watch("ed_playing", [this] { return launcher_ && playing_ && !editor_.active() ? 1.0 : 0.0; }, "editor exe: the game itself is running (F4 / Play)");
         watch("sb_playing", [this] { return playing_ ? 1.0 : 0.0; }, "editor exe: Play is running");
-        watch("in_captured", [] { return dangine::input().mouseCaptured() ? 1.0 : 0.0; }, "the mouse is captured (look)");
-        watch("sb_outdoors", [this] { return ctx_.scene.world.terrain ? 1.0 : 0.0; }, "1 in the overworld, 0 underground");
         registerCommands();
         registerGameDataCommands();
         dangine::registerAreaCull(cull_);
         watch("sb_weapons", [this] { const Armory* a = ctx_.scene.registry.get<Armory>(ctx_.scene.playerEntity); return a ? static_cast<double>(a->owned.size()) : 0.0; }, "weapons carried, fists included (at most 1 + Armory::kSlots)");
         watch("sb_blow_pending", [this] { const Armory* a = ctx_.scene.registry.get<Armory>(ctx_.scene.playerEntity); return a && a->hitAt >= 0.0f ? 1.0 : 0.0; }, "1 while an attack clip is before its hit / release moment");
         watch("sb_charge", [this] { return static_cast<double>(playerCharge(ctx_)); }, "the attack being charged, 0..1 (-1 not charging)");
-        dangine::registerLevelWatches(ctx_.scene); // ld_* (the last load), map_* (the grid)
+        dangine::registerSceneWatches(ctx_.scene); // ld_*, map_*, sl_*, ar_entities_tracked, ar_player_area, r_statics_*, in_captured
         watch("sb_shells", [this] { const int* n = ammoCount(ctx_, "shells"); return n ? static_cast<double>(*n) : 0.0; }, "shotgun shells carried");
         watch("sb_spikes", [this] { const int* n = ammoCount(ctx_, "spikes"); return n ? static_cast<double>(*n) : 0.0; }, "spikes carried (the spike gun)");
         watch("sb_rockets", [this] { const int* n = ammoCount(ctx_, "rockets"); return n ? static_cast<double>(*n) : 0.0; }, "rockets / grenades carried");
@@ -434,7 +421,7 @@ public:
         r.setEffectsTime(static_cast<float>(time_)); // the haze's flame flicker pauses with the game clock
         const bool scene = dangine::cutsceneActive() && !editor_.active();
         const dangine::Camera& cam = scene ? dangine::cutsceneCamera() : player_.camera();
-        drawWorld(r, cam); // in the editor too: its 3D view is this frame
+        dangine::drawLevel(ctx_.scene, r, cam, time_, cull_, editor_.active()); // in the editor too: its 3D view is this frame
         dangine::drawAreaView(ctx_.scene, r, editor_.active()); // View > Areas (editor) or r_show_areas
         dangine::drawChunkView(ctx_.scene, r, chunks_);          // r_show_chunks: the overworld's chunks
         if (editor_.active()) thumbs_.update(ctx_.scene, r); // the Place palette (a few per frame, then nothing)
@@ -466,13 +453,6 @@ public:
 
 private:
     static constexpr const char* kSettingsFile = "settings.json";
-
-    void drawWorld(dangine::Renderer& r, const dangine::Camera& camera) {
-        const dangine::LevelDrawStats stats =
-            dangine::drawLevel(ctx_.scene, r, camera, time_, cull_, editor_.active());
-        staticsDrawn_ = stats.drawn;
-        staticsCulled_ = stats.culled;
-    }
 
     static std::string onOff(bool on) { return on ? "ON" : "OFF"; }
     static void toggle(const char* cvar) {
@@ -901,7 +881,6 @@ private:
     dangine::ConversationBook conversations_;
     double time_ = 0.0;
     int bubbles_ = 0; // speech bubbles drawn last frame
-    int staticsDrawn_ = 0, staticsCulled_ = 0; // level meshes, last frame (drawWorld)
     dangine::AreaCull cull_;                            // portal culling, last frame (area_cull.h)
     bool playing_ = false;     // the editor exe's Play is running
     std::string playLevel_;    // the level being edited when Play started

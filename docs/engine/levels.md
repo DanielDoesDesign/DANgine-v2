@@ -34,7 +34,7 @@ sandbox uses them for its generated dungeons, dungeon gates, bosses, loot, and w
 carries between levels.
 
 Load phases are timed: watches `ld_ms_total`, `ld_ms_<phase>`, `ld_entities`, `ld_colliders`,
-`ld_statics` (`registerLevelWatches`).
+`ld_statics` (`registerSceneWatches`).
 
 ## Travel
 

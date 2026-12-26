@@ -10,6 +10,7 @@
 #include <dangine/chunk_render.h>
 #include <dangine/chunk_stream.h>
 #include <dangine/core_systems.h>
+#include <dangine/sleep.h>
 #include <dangine/devtools.h>
 #include <dangine/rigs.h>
 #include <dangine/terrain_shape.h>
@@ -17,6 +18,7 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <set>
 #include <chrono>
 #include <cmath>
 
@@ -517,7 +519,7 @@ void sculptTerrain(Scene& scene, glm::vec2 centre, float radius, float height) {
     }
 }
 
-void registerLevelWatches(const Scene& scene) {
+void registerSceneWatches(const Scene& scene) {
     const Scene* s = &scene;
     watch("ld_ms_total", [s] { return s->loadStats.totalMs; }, "last level load: milliseconds in all");
     for (const char* phase : kLoadPhases) {
@@ -532,6 +534,22 @@ void registerLevelWatches(const Scene& scene) {
     watch("map_h", [s] { return static_cast<double>(s->world.map.height()); }, "loaded grid: height in tiles");
     watch("map_origin_c", [s] { return static_cast<double>(s->world.map.origin.x); }, "loaded grid: world column of its first tile");
     watch("map_origin_r", [s] { return static_cast<double>(s->world.map.origin.y); }, "loaded grid: world row of its first tile");
+    watch("ld_outdoors", [s] { return s->world.terrain ? 1.0 : 0.0; }, "1 on a terrain level (the overworld), 0 underground");
+    watch("ld_texture_squares", [s] {
+        std::set<TextureHandle> seen;
+        for (const auto& st : s->world.view.statics) seen.insert(st.texture);
+        return static_cast<double>(seen.size());
+    }, "distinct textures on the level's floor, walls and ceiling");
+    watch("sl_awake", [s] { return static_cast<double>(sleepCounts(*s).awake); }, "brains, bodies and animators awake (near the player)");
+    watch("sl_asleep", [s] { return static_cast<double>(sleepCounts(*s).asleep); }, "brains, bodies and animators asleep (far away)");
+    watch("ar_entities_tracked", [s] { return static_cast<double>(areaTrackedCount(*s)); }, "entities carrying their dungeon area (InArea)");
+    watch("ar_player_area", [s] {
+        const InArea* a = s->registry.get<InArea>(s->playerEntity);
+        return a ? a->area : -1.0;
+    }, "the dungeon area the player is in (-1: none)");
+    watch("r_statics_drawn", [s] { return static_cast<double>(s->staticsDrawn); }, "level meshes drawn last frame");
+    watch("r_statics_culled", [s] { return static_cast<double>(s->staticsCulled); }, "level meshes skipped last frame: outside the view (r_cull)");
+    watch("in_captured", [] { return input().mouseCaptured() ? 1.0 : 0.0; }, "the mouse is captured (look)");
 }
 
 } // namespace dangine

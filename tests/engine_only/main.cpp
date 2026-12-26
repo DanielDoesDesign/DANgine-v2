@@ -44,7 +44,7 @@ public:
         registerAreaStream([] { return true; }); // a small level: every area at once
         registerEditorSettings();
         registerEditorCommands(editor_);
-        registerLevelWatches(scene_);
+        registerSceneWatches(scene_);
         player_.registerWatches();
         watch("eo_lamps", [this] { return static_cast<double>(scene_.registry.count<LightSource>()); }, "engine-only: lamps in the level");
         console().addCommand("level", "level [name]: show or load a level", [this](const Console::Args& a, std::string& out) {

@@ -37,8 +37,10 @@ void sculptTerrain(Scene& scene, glm::vec2 centre, float radius, float height);
 inline constexpr const char* kLoadPhases[] = {"read", "parse", "clear", "generate", "geometry", "terrain", "entities", "scatter",
                                               "walkgrid", "lighting", "meshes", "upload", "edges", "blocks", "player"};
 
-// Watches on the last level load (ld_ms_total, ld_ms_<phase>, ld_ms_assets, ld_asset_loads, ld_entities,
-// ld_colliders, ld_statics) and the loaded grid (map_w, map_h, map_origin_c, map_origin_r).
-void registerLevelWatches(const Scene& scene);
+// The scene's watches: the last level load (ld_ms_total, ld_ms_<phase>, ld_ms_assets, ld_asset_loads,
+// ld_entities, ld_colliders, ld_statics), the level (ld_outdoors, ld_texture_squares), the loaded grid
+// (map_w, map_h, map_origin_c, map_origin_r), sleep (sl_awake, sl_asleep), areas (ar_entities_tracked,
+// ar_player_area), drawing (r_statics_drawn, r_statics_culled) and the mouse (in_captured).
+void registerSceneWatches(const Scene& scene);
 
 } // namespace dangine

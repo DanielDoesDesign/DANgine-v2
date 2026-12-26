@@ -212,6 +212,8 @@ LevelDrawStats drawLevel(Scene& scene, Renderer& r, const Camera& camera, double
         else r.drawMesh(s.mesh, s.texture, glm::mat4(1.0f));
     }
     renderSystem(scene, r, time, &cull);
+    scene.staticsDrawn = stats.drawn;
+    scene.staticsCulled = stats.culled;
     return stats;
 }
 

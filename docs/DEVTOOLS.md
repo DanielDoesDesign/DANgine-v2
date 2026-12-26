@@ -74,7 +74,7 @@ path-finding plus real movement physics), `player_look`, `player_jump`, `player_
 (the loaded grid), and the `ld_*` level-load watches.
 
 ## Sandbox tools (playing the game)
-`player_attack`. Watches: `sb_gems`, `sb_hp`, `sb_enemies`, `sb_outdoors`, `sb_arrows`,
+`player_attack`. Watches: `sb_gems`, `sb_hp`, `sb_enemies`, `ld_outdoors`, `sb_arrows`,
 `sb_weapons`, `sb_shop`. Console: `give <item> [n]` (gem, arrows, potion, weapon:<id>),
 `weapon <slot|id>`, `use` (E), `buy <n>`, `drink` (Q), `hurt <hp>`, `spawn <prefab> [distance]`,
 `respawn` (restarts the level, fresh HP and inventory), and `level [name] [spawn]` (travel to

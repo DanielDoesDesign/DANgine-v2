@@ -37,7 +37,7 @@ void renderSystem(Scene& scene, Renderer& r, double time, const AreaCull* cull =
 // The whole level from `camera`: sky, fog (r_haze off: distance fog only), the level meshes (minus
 // areas out of sight, and with r_cull those outside the view; the editor's block marks tinted) and
 // renderSystem. `cull` gets this frame's area culling (off while `editing`: the editor
-// sees every area). Returns the meshes drawn and skipped outside the view.
+// sees every area). Returns the meshes drawn and skipped outside the view (also kept in the Scene).
 struct LevelDrawStats {
     int drawn = 0, culled = 0;
 };
