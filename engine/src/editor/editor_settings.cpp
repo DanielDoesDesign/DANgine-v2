@@ -38,6 +38,7 @@ std::vector<Category>& categories() {
              {"ed_gizmo_size", "Gizmo size", K::Float, 0.06f, 0.3f, "%.2f", "Gizmo handle length, as a part of the view's height."},
              {"in_mouse_sens", "Look speed", K::Float, 0.001f, 0.012f, "%.4f", "Mouse look in the 3D view (the editor's own; the game keeps its)."},
              {"r_fov", "Field of view", K::Float, 60.0f, 110.0f, "%.0f deg", "The 3D view's vertical field of view."},
+             {"ed_studio_return", "F10 from the game", K::Choice, 0, 1, "", "What the game does when F10 opens the studio: paused (F4 in the studio resumes it where it was), or stopped (the studio's level from its document; F4 launches it from the player start).", "Pause the game\0Stop the game\0\0"},
          }},
         {"Edit mode",
          {
@@ -75,6 +76,7 @@ void registerEditorSettings() {
     c.add("ed_areas", "0", "editor: outline the dungeon's areas (a colour each) and portals in the 3D and ortho views");
     c.add("ed_animate", "1", "editor: animations (item spin, flames, flicker, sky)");
     c.add("ed_freeze_world", "1", "editor: the world holds still while editing");
+    c.add("ed_studio_return", "0", "editor: F10 from the game opens the studio with the game 0 paused (F4 resumes it), 1 stopped");
     c.add("ed_level", "test_room", "dangine-editor: the level it opens");
 }
 
@@ -97,6 +99,60 @@ void addEditModeOverride(const char* cvar, const char* editCvar, bool on, const 
 }
 
 const std::vector<std::pair<std::string, std::string>>& editModeOverrides() { return editModeOverridesList(); }
+
+namespace {
+std::vector<EditorSetting>& viewControls() {
+    static std::vector<EditorSetting> list;
+    return list;
+}
+} // namespace
+void addEditorViewControl(const EditorSetting& setting) { viewControls().push_back(setting); }
+const std::vector<EditorSetting>& editorViewControls() { return viewControls(); }
+
+const char* simStateName(SimState state) {
+    switch (state) {
+    case SimState::Stopped: return "stopped";
+    case SimState::Paused: return "paused";
+    default: return "running";
+    }
+}
+
+bool editorSettingWidget(const EditorSetting& o) {
+    CVar* v = cvars().find(o.cvar);
+    if (!v) return false;
+    bool changed = false;
+    ImGui::PushID(o.cvar);
+    ImGui::TextUnformatted(o.label);
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    switch (o.kind) {
+    case K::Toggle: {
+        bool on = v->asBool();
+        if (ImGui::Checkbox("##v", &on)) cvars().set(o.cvar, on ? "1" : "0"), changed = true;
+        break;
+    }
+    case K::Float: {
+        float f = v->asFloat();
+        if (ImGui::SliderFloat("##v", &f, o.lo, o.hi, o.format)) cvars().set(o.cvar, std::to_string(f)), changed = true;
+        break;
+    }
+    case K::Choice: { // radio buttons, one per line
+        int pick = v->asInt(), n = 0;
+        for (const char* label = o.choices; *label; label += std::strlen(label) + 1, ++n) {
+            if (ImGui::RadioButton(label, &pick, n)) cvars().set(o.cvar, std::to_string(n)), changed = true;
+        }
+        break;
+    }
+    case K::Int: {
+        int n = v->asInt();
+        if (ImGui::SliderInt("##v", &n, static_cast<int>(o.lo), static_cast<int>(o.hi), o.format))
+            cvars().set(o.cvar, std::to_string(n)), changed = true;
+        break;
+    }
+    }
+    if (*o.help && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", o.help);
+    ImGui::PopID();
+    return changed;
+}
 
 std::vector<EditorSetting> editModeSettings() {
     for (const Category& cat : categories()) {
@@ -188,34 +244,8 @@ void Editor::settingsUi() {
                 CVar* v = cvars().find(o.cvar);
                 if (!v) continue;
                 ImGui::TableNextColumn();
+                changed = editorSettingWidget(o) || changed;
                 ImGui::PushID(o.cvar);
-                ImGui::TextUnformatted(o.label);
-                ImGui::SetNextItemWidth(-FLT_MIN);
-                switch (o.kind) {
-                case K::Toggle: {
-                    bool on = v->asBool();
-                    if (ImGui::Checkbox("##v", &on)) cvars().set(o.cvar, on ? "1" : "0"), changed = true;
-                    break;
-                }
-                case K::Float: {
-                    float f = v->asFloat();
-                    if (ImGui::SliderFloat("##v", &f, o.lo, o.hi, o.format)) cvars().set(o.cvar, std::to_string(f)), changed = true;
-                    break;
-                }
-                case K::Choice: { // radio buttons, one per line
-                    int pick = v->asInt(), n = 0;
-                    for (const char* label = o.choices; *label; label += std::strlen(label) + 1, ++n) {
-                        if (ImGui::RadioButton(label, &pick, n)) cvars().set(o.cvar, std::to_string(n)), changed = true;
-                    }
-                    break;
-                }
-                case K::Int: {
-                    int n = v->asInt();
-                    if (ImGui::SliderInt("##v", &n, static_cast<int>(o.lo), static_cast<int>(o.hi), o.format))
-                        cvars().set(o.cvar, std::to_string(n)), changed = true;
-                    break;
-                }
-                }
                 ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
                 ImGui::TextWrapped("%s", o.help);
                 ImGui::PopStyleColor();

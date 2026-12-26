@@ -53,12 +53,10 @@ edit mode vs the studio", "Cameras as a class hierarchy", "F10 opens the studio 
 
 ## Next (asked 2026-12-27, to plan before building)
 
-- **Screen helpers on by default (engine, F12 settings):** on the high-res debug layer: lines from
-  parent to child, crosshairs at entity positions, bounding boxes, and so on, on by default while
-  the port is young, so the user can see what the tests check.
-- **The source's zoom keys (game + `dangine_pixelcam`):** T / G zoom in and out while held (2 levels
-  a second), Y / H change the internal resolution a line at a time keeping the view's size
-  (TexelatedCamera.gd `t_up` / `t_down`). T is also the editor's gizmo-move key (only while editing).
+- ~~Screen helpers~~ done: `scene_helpers.h`, the engine menu's Helpers (F12).
+- ~~The source's zoom and resolution~~ done as the quick edit window's View sliders (`pc_zoom`,
+  `pc_res_scale`), not keys; the wheel read once a frame and the zoom closing fast.
+- ~~Sim state~~ done: the green / yellow / red square, `ed_studio_return` (pause by default).
 - **The pixel camera per viewport:** the pixel camera (`dangine_pixelcam`) should be a viewport's
   setting, not Squadfare's render path only, so Squadfare's studio views draw the same way.
 

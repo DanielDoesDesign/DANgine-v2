@@ -163,7 +163,6 @@ void Squadfare::update(float dt) {
     const auto t0 = std::chrono::steady_clock::now();
     time_ += dt;
     updateView(dt);
-    if (const float wheel = input().mouseWheel(); wheel != 0.0f) pixelCamera_.zoomBy(-0.5f * wheel); // away: zoom in
     jetPlumeSystem(ctx_->scene, combat_.particles());
     combat_.update(ctx_->scene, dt, cursorPoint_ ? &*cursorPoint_ : nullptr); // projectiles, explosions, loot, particles
     meleeAttackSystem(ctx_->scene, dt);
@@ -198,6 +197,10 @@ void Squadfare::render(FrameContext& frame, const Camera& camera, GameView mode)
         pixelCamera_.zoomBy(std::log2(lens.orthoHeight / rigOrthoHeight()));
         lens.orthoHeight = rigOrthoHeight();
     }
+    // The wheel once a frame (in play; in F4 the editor zooms the camera, above): read in a tick it
+    // was lost on frames without one and counted twice on frames with two. Away: zoom in.
+    if (mode == GameView::Play)
+        if (const float wheel = input().mouseWheel(); wheel != 0.0f) pixelCamera_.zoomBy(-0.5f * wheel);
     pixelCamera_.update(frame.dt); // the zoom eases (also in F4, the game stopped)
     const Camera shown = iso->shownView();
     const glm::vec3 focus = shown.position + shown.forward() * iso->distance();

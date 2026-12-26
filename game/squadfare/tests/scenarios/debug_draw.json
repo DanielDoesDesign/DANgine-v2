@@ -1,6 +1,7 @@
 {
   "name": "debug drawing: a pinned marker draws a cross and its label over the frame; r_debug_draw 0 hides it; dbg_clear removes it",
   "steps": [
+    {"exec": "dbg_parents 0; dbg_origins 0; dbg_bounds 0; dbg_names 0; dbg_cameras 0", "note": "the screen helpers off: this counts its own lines"},
     {"step": 3},
     {"expect": "dbg_lines", "eq": 0},
     {"exec": "dbg_mark 6 1 3 target"},

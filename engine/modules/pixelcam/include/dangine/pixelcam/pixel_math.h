@@ -28,9 +28,11 @@ struct ZoomSize {
     float orthoHeight = 0.0f; // metres shown vertically (from the height before clamping, as the source does)
 };
 
-// Internal height = baseHeight x 2^zoom, clamped to [minHeight, maxHeight], whole texels; width =
-// height x aspect. zoom is clamped to [zoomMin, zoomMax] first.
-ZoomSize zoomSize(float zoom, float aspect, const ZoomConfig& config = {});
+// Internal height = baseHeight x 2^zoom x resScale, clamped to [minHeight, maxHeight], whole texels;
+// width = height x aspect. zoom is clamped to [zoomMin, zoomMax] first. resScale changes the texels,
+// not the view: the ortho height stays baseHeight x 2^zoom / texelsPerMetre (the source's t_up /
+// t_down: chunkier or finer pixels over the same picture).
+ZoomSize zoomSize(float zoom, float aspect, const ZoomConfig& config = {}, float resScale = 1.0f);
 
 // The storage the frame needs at the largest zoom-out: maxHeight lines at `aspect`.
 glm::ivec2 zoomCapacity(float aspect, const ZoomConfig& config = {});

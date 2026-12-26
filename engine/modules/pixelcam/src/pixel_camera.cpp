@@ -45,7 +45,8 @@ void PixelCamera::attach(Renderer& renderer, const ZoomConfig& config) {
     g_attached = this;
     CVarRegistry& r = cvars();
     zoomTarget_ = r.add("pc_zoom", "0", "pixel camera zoom level, -2..2: the internal height is 270 x 2^zoom lines (more lines show more world)");
-    zoomSpeed_ = r.add("pc_zoom_speed", "2", "pixel camera zoom levels per second toward pc_zoom");
+    zoomSpeed_ = r.add("pc_zoom_speed", "18", "pixel camera zoom: how fast it closes on pc_zoom (1/s; 18: most of the way in 0.1 s; 0: at once)");
+    resScale_ = r.add("pc_res_scale", "1", "pixel camera pixel density: the internal resolution x this, the view the same (0.25..2; below 1 chunkier texels)");
     snapOn_ = r.add("pc_snap", "1", "pixel camera: snap to whole texels and hide the snap with a sub-pixel blit shift");
     upscale_ = r.add("pc_upscale", "1", "pixel camera upscale: 0 nearest, 1 smooth pixel (hard texels, antialiased edges)");
     uiHeight_ = r.add("pc_ui_height", "360", "pixel camera screen layer (HUD after the upscale): canvas height in UI pixels");
@@ -119,7 +120,7 @@ void PixelCamera::attach(Renderer& renderer, const ZoomConfig& config) {
         const glm::ivec2 cap = zoomCapacity(aspect, config_);
         if (allocBase_ < 0) allocBase_ = static_cast<long long>(renderer_->targetAllocations());
         renderer_->reserveTarget(cap.x, cap.y); // allocated once, at the largest zoom-out
-        return zoomSize(zoom_, aspect, config_).internal;
+        return zoomSize(zoom_, aspect, config_, resScale_->asFloat()).internal;
     });
 }
 
@@ -134,10 +135,11 @@ void PixelCamera::detach() {
 void PixelCamera::update(float dt) {
     if (!zoomTarget_) return;
     const float target = std::clamp(zoomTarget_->asFloat(), config_.zoomMin, config_.zoomMax);
-    const float step = std::max(zoomSpeed_->asFloat(), 0.0f) * dt;
+    const float rate = std::max(zoomSpeed_->asFloat(), 0.0f);
     zooming_ = zoom_ != target;
-    if (step <= 0.0f || std::abs(target - zoom_) <= step) zoom_ = target;
-    else zoom_ += target > zoom_ ? step : -step;
+    // Closes on the target fast (a wheel notch lands in a few frames), then lands on it exactly.
+    if (rate <= 0.0f || std::abs(target - zoom_) < 0.005f) zoom_ = target;
+    else zoom_ += (target - zoom_) * (1.0f - std::exp(-rate * dt));
 }
 
 Camera PixelCamera::view(const glm::vec3& target, float yaw, float pitch, float distance) {
@@ -145,7 +147,7 @@ Camera PixelCamera::view(const glm::vec3& target, float yaw, float pitch, float 
     viewed_ = true;
     internal_ = {renderer_->targetWidth(), renderer_->targetHeight()};
     const float aspect = static_cast<float>(internal_.x) / static_cast<float>(std::max(internal_.y, 1));
-    orthoHeight_ = zoomSize(zoom_, aspect, config_).orthoHeight;
+    orthoHeight_ = zoomSize(zoom_, aspect, config_, resScale_->asFloat()).orthoHeight;
 
     Camera cam;
     cam.ortho = true;

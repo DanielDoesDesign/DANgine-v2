@@ -40,8 +40,8 @@ public:
     // Removes the watches and the hook (the cvars stay registered).
     void detach();
 
-    // One tick: the zoom level moves toward pc_zoom at pc_zoom_speed levels a second. While it moves
-    // the camera does not snap (the texel size changes every frame).
+    // Once a frame (dt: the frame's time): the zoom level closes on pc_zoom (pc_zoom_speed). While it
+    // moves the camera does not snap (the texel size changes every frame).
     void update(float dt);
 
     // This frame's camera, in play: looking at `target` from `distance` metres away along yaw and
@@ -78,6 +78,7 @@ private:
     ZoomConfig config_;
     CVar* zoomTarget_ = nullptr;
     CVar* zoomSpeed_ = nullptr;
+    CVar* resScale_ = nullptr;
     CVar* snapOn_ = nullptr;
     CVar* upscale_ = nullptr;
     CVar* uiHeight_ = nullptr;

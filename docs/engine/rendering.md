@@ -16,6 +16,7 @@ the abstract `Renderer` (`renderer.h`); the only implementation is the OpenGL 4.
 | screen layer | the same calls after `setUILayer(UILayer::Screen)` | drawn after the upscale over the picture, on `setScreenCanvas`'s canvas: a HUD that ignores zoom and blit shifts |
 | overlay | `drawOverlayMesh`, `drawOverlayWire` | full-resolution, not low-res: editor gizmos and wireframes |
 | debug draw | `debug::line`, `box`, `arrow`, `cross`, `circle`, `text` (`debug_draw.h`) | immediate mode, any time in a frame; drawn on the full-res overlay after `onRender`, labels as crisp text; the same in every game (`r_debug_draw`, `dbg_mark`) |
+| screen helpers | `scene_helpers.h`: parent lines, entity crosses, bounding boxes, names, cameras | drawn on the debug layer every frame, in play and editing; cvars `dbg_parents`, `dbg_origins`, `dbg_bounds`, `dbg_names`, `dbg_cameras` (all on while the port is young), the engine menu's Helpers (F12); watch `dbg_helpers` |
 | ImGui | `App::onImGui` | drawn at window resolution after the upscale |
 
 Frame order inside the engine: `beginFrame` -> game draws -> `endFrame`. Camera and fog are state

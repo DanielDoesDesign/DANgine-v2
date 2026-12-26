@@ -1144,6 +1144,20 @@ std::vector<std::pair<glm::vec3, glm::vec3>> Editor::blockEdges(const json& b) {
     return e;
 }
 
+void Editor::simBadge() const {
+    // Green running, yellow paused, red stopped: a small square, the words on hover.
+    static const ImU32 kColours[] = {IM_COL32(220, 60, 50, 255), IM_COL32(235, 190, 40, 255), IM_COL32(70, 200, 80, 255)};
+    const float size = ImGui::GetFontSize() * 0.7f;
+    const ImVec2 at = ImGui::GetCursorScreenPos();
+    const float y = at.y + (ImGui::GetTextLineHeight() - size) * 0.5f;
+    ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(at.x, y), ImVec2(at.x + size, y + size), kColours[static_cast<int>(sim_)], 2.0f);
+    ImGui::Dummy(ImVec2(size, ImGui::GetTextLineHeight()));
+    if (ImGui::IsItemHovered()) {
+        static const char* kHints[] = {"F4 launches the level from the player start", "F4 resumes the game where it was", "F10: the studio"};
+        ImGui::SetTooltip("Game: %s\n%s", simStateName(sim_), kHints[static_cast<int>(sim_)]);
+    }
+}
+
 void Editor::imgui() {
     if (!active_) return;
     hoverShown_ = std::exchange(hover_, std::string()); // last frame's, for the status bar
@@ -1170,8 +1184,12 @@ void Editor::imgui() {
             area_ = {panel * fb.x, 0.0f, std::max(1.0f, io.DisplaySize.x - panel) * fb.x, io.DisplaySize.y * fb.y};
         }
         if (panelOpen) {
+            simBadge();
+            ImGui::SameLine();
             ImGui::Text("%s%s", scene_.world.name.c_str(), dirty_ ? "  *" : "");
             ImGui::TextDisabled("%s", hoverText().c_str());
+            if (!editorViewControls().empty() && ImGui::CollapsingHeader("View", ImGuiTreeNodeFlags_DefaultOpen))
+                for (const EditorSetting& o : editorViewControls()) editorSettingWidget(o);
             toolsUi();
             ImGui::Separator();
             ImGui::PushTextWrapPos(0.0f);
@@ -1204,7 +1222,7 @@ void Editor::imgui() {
             const std::string fly = keyName(boundKey(Act::Fly)) + (flying() ? ": back" : ": fly");
             const char* mouse = rightClickHolds() ? "hold right click: look" : "right click: cursor / aim";
             ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-            ImGui::TextWrapped("%s   %s   %s", fly.c_str(), mouse, fromStudio_ ? "Enter: studio   F4: play" : "F4: game");
+            ImGui::TextWrapped("%s   %s   F4: game   F10: studio", fly.c_str(), mouse);
             ImGui::PopStyleColor();
         }
         ImGui::End();
@@ -1347,7 +1365,9 @@ void Editor::studioUi() {
             ImGui::EndMenu();
         }
         const std::string title = scene_.world.name + (dirty_ ? "  (unsaved)" : "");
-        ImGui::SameLine(io.DisplaySize.x - ImGui::CalcTextSize(title.c_str()).x - ImGui::GetFontSize() * 1.5f);
+        ImGui::SameLine(io.DisplaySize.x - ImGui::CalcTextSize(title.c_str()).x - ImGui::GetFontSize() * 2.7f);
+        simBadge();
+        ImGui::SameLine();
         ImGui::TextDisabled("%s", title.c_str());
         ImGui::EndMenuBar();
     }

@@ -7,10 +7,10 @@
 
 namespace dangine::pixelcam {
 
-ZoomSize zoomSize(float zoom, float aspect, const ZoomConfig& config) {
+ZoomSize zoomSize(float zoom, float aspect, const ZoomConfig& config, float resScale) {
     zoom = std::clamp(zoom, config.zoomMin, config.zoomMax);
     const float height = config.baseHeight * std::exp2(zoom);
-    const float clamped = std::clamp(height, config.minHeight, config.maxHeight);
+    const float clamped = std::clamp(height * std::max(resScale, 0.01f), config.minHeight, config.maxHeight);
     ZoomSize out;
     out.internal.y = static_cast<int>(clamped); // whole texels, truncated as the source's Vector2i
     out.internal.x = std::max(1, static_cast<int>(clamped * std::max(aspect, 1e-3f)));

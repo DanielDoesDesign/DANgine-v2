@@ -53,34 +53,55 @@ public:
     // The studio executable is the game flagged to start in the studio; from there both run alike.
     void start() override {
         if (studio_) enterStudio();
+        showSim();
     }
 
     bool active() const override { return editor_ && editor_->active(); }
 
-    // F4: in the studio, play the level (the game runs); in the game, the quick edit mode in and out.
+    // F4: in the studio, resume the paused game or launch the level; in the game, the quick edit mode
+    // (the game paused) in and out.
     void toggle() override {
-        if (studio_) return play();
-        if (editor_->active()) return endQuickEdit();
-        resume_ = here();
-        editor_->setStudio(false);
-        begin();
-        if (editor_->view().gameView(ctx_->scene)) input().setMouseCaptured(false); // the game's own camera: picked with the cursor
+        if (studio_) {
+            if (paused_) resumeGame();
+            else play();
+        } else if (editor_->active()) {
+            endQuickEdit();
+        } else {
+            resume_ = here();
+            editor_->setStudio(false);
+            begin();
+            if (editor_->view().gameView(ctx_->scene)) input().setMouseCaptured(false); // the game's own camera: picked with the cursor
+        }
+        showSim();
     }
 
-    // F10: the game stops and the studio opens: back to the studio it came from (its document and
-    // camera), or, the first time, as if launched (the level from its file).
+    // F10: the studio opens over the game, paused (ed_studio_return 0: F4 resumes it), or stopped:
+    // back to the studio it came from (its document and camera), or the first time as if launched
+    // (the level from its file).
     void openStudio() override {
         if (studio_) return;
         if (editor_->active()) endQuickEdit();
+        const CVar* ret = cvars().find("ed_studio_return");
+        if (!ret || ret->asInt() == 0) {
+            paused_ = true;
+            gameSpot_ = here();
+            if (studioLevel_.empty()) studioLevel_ = ctx_->scene.world.name;
+            enterStudio();
+            if (studioCamera_) editor_->restore();
+            return showSim();
+        }
+        paused_ = false;
         if (studioLevel_.empty()) {
             Scene& scene = ctx_->scene;
             scene.levelOverride.clear(); // the file, not the live edits
             if (!enterLevel(scene, scene.world.name, "start")) log::warn("studio: level {} did not load from its file", scene.world.name);
             cvars().set("r_fullscreen", "0");
             if (!scripted_) loadEditorSettings(false); // all the studio's settings
-            return enterStudio();
+            enterStudio();
+            return showSim();
         }
         backToStudio();
+        showSim();
     }
 
     void update(Input& in, float dt) override {
@@ -97,7 +118,7 @@ public:
             player.setMouseLook(true);
         }
         editor_->update(in, dt);
-        if (editor_->takePlay()) toggle(); // Play from the menu: as F4
+        if (editor_->takePlay()) toggle(); // Play from the menu: as F4 (also sets the sim state)
         if (const std::string level = editor_->takeOpenLevel(); !level.empty() && enterLevel(ctx_->scene, level, "start")) {
             editor_->end();
             begin();
@@ -167,6 +188,26 @@ private:
         input().setMouseCaptured(false);
     }
 
+    // The paused game runs on: the editor goes, the player where it stood when the studio opened.
+    void resumeGame() {
+        studioCamera_ = here();
+        editor_->end();
+        studio_ = paused_ = false;
+        editor_->setStudio(false);
+        ctx_->player.suspendPossession(false);
+        if (gameSpot_) {
+            ctx_->player.teleport(gameSpot_->feet);
+            ctx_->player.lookAngles(gameSpot_->yawDeg, gameSpot_->pitchDeg);
+        }
+        gameSpot_.reset();
+    }
+
+    SimState simState() const {
+        if (studio_) return paused_ ? SimState::Paused : SimState::Stopped;
+        return editor_->active() ? SimState::Paused : SimState::Running;
+    }
+    void showSim() { editor_->setSimState(simState()); }
+
     // Hands the game back where it was.
     void endQuickEdit() {
         editor_->end();
@@ -215,6 +256,8 @@ private:
     std::optional<Spot> resume_;       // where the player was when the quick edit mode took over
     std::optional<Spot> studioCamera_; // the studio's camera when it played the level
     std::string studioLevel_;          // the studio's level (empty: the studio was never open)
+    bool paused_ = false;              // the studio is open over a paused game (F4 resumes it)
+    std::optional<Spot> gameSpot_;     // where the paused game's player stood
 };
 
 } // namespace

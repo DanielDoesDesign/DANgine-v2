@@ -1,5 +1,6 @@
 // The engine's host for a game (game.h): owns the scene and the player, runs the game layer, and
 // switches to the tool (the editor) on the edit key.
+#include <dangine/scene_helpers.h>
 #include <dangine/bindings.h>
 #include <dangine/camera/active_camera.h>
 #include <dangine/camera/view_ray.h>
@@ -30,6 +31,7 @@ public:
         player_.registerWatches();
         registerSceneTools(player_, scene_); // player_look, player_teleport, player_goto...
         registerSceneCommands(scene_, game_.helpHeader());
+        registerSceneHelpers(); // dbg_parents, dbg_origins, ... (the engine menu's Helpers)
         scene_.takeControl = [this] { // `level` and the like while a tool is active: back to the game
             if (tool_ && tool_->active()) tool_->toggle();
         };
@@ -65,6 +67,7 @@ public:
         const bool editing = editing_();
         const std::optional<Camera> tool = editing ? tool_->viewCamera() : std::nullopt;
         const Camera camera = tool ? *tool : activeViewCamera(scene_);
+        drawSceneHelpers(scene_); // queued on the debug layer, drawn after the game's frame
         scene_.drawnCamera = camera; // a game drawing through its own camera replaces it
         game_.render(frame, camera, !editing ? GameView::Play : tool ? GameView::Tool : GameView::Edit);
         if (editing) tool_->render(frame.renderer);

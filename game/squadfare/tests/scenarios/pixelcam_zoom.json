@@ -73,6 +73,15 @@
     {"expect": "pc_ortho_h", "near": 1.0546875, "tol": 0.0001},
     {"expect": "pc_capacity_h", "eq": 1080},
     {"expect": "pc_capacity_w", "eq": 1728},
-    {"expect": "pc_target_allocs", "eq": 1, "note": "zooming never reallocated the target"}
+    {"expect": "pc_target_allocs", "eq": 1, "note": "zooming never reallocated the target"},
+    {"exec": "pc_zoom 0"},
+    {"until": {"watch": "pc_zoom", "eq": 0}, "max": 30, "note": "a whole level and more lands within half a second"},
+    {"step": 2},
+    {"expect": "pc_internal_h", "eq": 270},
+    {"exec": "pc_res_scale 0.5"},
+    {"step": 3},
+    {"expect": "pc_internal_h", "eq": 135, "note": "pixel density 0.5: half the lines..."},
+    {"expect": "pc_ortho_h", "near": 4.21875, "tol": 0.0001, "note": "...over the same view"},
+    {"exec": "pc_res_scale 1"}
   ]
 }

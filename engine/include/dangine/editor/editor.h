@@ -63,6 +63,16 @@ void addEditorSetting(const char* category, const EditorSetting& setting);
 // `editCvar` (registered here, "1" or "0" by `on`) holds it and shows under Edit mode as a toggle;
 // the game's own value comes back when editing ends.
 void addEditModeOverride(const char* cvar, const char* editCvar, bool on, const char* label, const char* help);
+// The quick edit window's View controls (a game's: the pixel camera's zoom and density); live cvars,
+// not saved with the editor's settings.
+void addEditorViewControl(const EditorSetting& setting);
+const std::vector<EditorSetting>& editorViewControls();
+// One setting's widget (label, slider / checkbox / radio buttons); true when it changed the cvar.
+bool editorSettingWidget(const EditorSetting& setting);
+// What the game's simulation is doing, shown as a small square (green, yellow, red) in the studio's
+// menu bar and the quick edit window (watch ed_sim: 0 stopped, 1 paused, 2 running).
+enum class SimState { Stopped, Paused, Running };
+const char* simStateName(SimState state);
 void loadEditorSettings(bool editorKeysOnly); // the game: only the ed_* keys
 void saveEditorSettings(bool editorKeysOnly);
 int editorTheme(); // ed_theme: 0 dark, 1 light
@@ -108,6 +118,8 @@ public:
     // the views. Off: the in-game edit mode, one small window.
     void setStudio(bool on) { studio_ = on; }
     void setFromStudio(bool on) { fromStudio_ = on; } // the in-game mode inside the studio's Play (Esc goes back)
+    void setSimState(SimState state) { sim_ = state; } // the host's (editor_host.cpp)
+    SimState simState() const { return sim_; }
     // A gizmo handle grabbed at the crosshair: the mouse drags it, so the camera must not turn or move.
     bool holdsCamera() const { return gizmoDrag_ >= 0 && gizmoAim_; }
     // The 3D viewport's camera (editor_view.h): its mode, its view, its update.
@@ -434,6 +446,8 @@ private:
     bool rightTaken_ = false;   // in-game edit mode: this frame's right click already freed the cursor
     int rightMode_ = -1;        // in-game edit mode: the ed_right_click last applied (-1: since begin())
     bool fromStudio_ = false;
+    SimState sim_ = SimState::Running;
+    void simBadge() const; // the sim state's square, its words on hover
     std::vector<std::string> savedOverrides_; // the game's values of the edit-mode overrides, back when editing ends
     void applyEditCheats(bool editing);
     void drawPlayerStart(Renderer& r);

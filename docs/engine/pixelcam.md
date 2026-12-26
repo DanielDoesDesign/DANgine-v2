@@ -17,8 +17,11 @@ look exactly as before: the engine's defaults (whole frame, nearest, no screen l
 20…1080 lines, whole texels), as wide as the window's aspect, and the orthographic camera shows
 `lines / 64` metres: a texel is always 1/64 m, and zooming out shows more texels rather than smaller
 ones. The low-res target is allocated **once**, at 1080 lines (`Renderer::reserveTarget`); each frame
-uses its bottom-left corner at the zoom's size, so zooming never reallocates. The zoom moves toward
-`pc_zoom` at `pc_zoom_speed` levels a second (the game binds the wheel to `zoomBy`).
+uses its bottom-left corner at the zoom's size, so zooming never reallocates. The zoom closes on
+`pc_zoom` quickly (`pc_zoom_speed`, a rate: most of the way in a tenth of a second), updated once a
+frame. The game reads the wheel once a frame too and calls `zoomBy` (read in a tick, notches were
+lost on frames without one and doubled on frames with two). `pc_res_scale` multiplies the lines and
+keeps the view (the source's `t_up` / `t_down`): below 1 the same picture in chunkier texels.
 
 **Texel snap.** Before drawing, the camera's position is snapped to whole texels in its own plane
 (the snap space: the camera's frame when its rotation last changed, so the grid stays fixed to the
@@ -72,7 +75,8 @@ shift, inside the same reserved storage.
 | Cvar | Default | What |
 |---|---|---|
 | `pc_zoom` | 0 | the zoom level, −2…2 (the camera moves toward it) |
-| `pc_zoom_speed` | 2 | zoom levels a second |
+| `pc_zoom_speed` | 18 | how fast the zoom closes on `pc_zoom` (1/s; 0: at once) |
+| `pc_res_scale` | 1 | pixel density: the lines x this, the view the same (0.25…2) |
 | `pc_snap` | 1 | snap to texels and shift the blit |
 | `pc_upscale` | 1 | 0 nearest, 1 smooth pixel |
 | `pc_ui_height` | 360 | the screen layer's canvas height |
