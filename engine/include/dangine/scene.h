@@ -142,6 +142,7 @@ struct World {
     BiomeMap biomes;                          // outdoors: regions (empty in dungeons)
     std::map<std::string, SpawnPoint> spawns; // named arrival points ("start", "crypt_door", ...)
     SurfaceTextures surfaces;                 // grid levels
+    bool sleeps = true;                       // false: nothing sleeps here (the level's "sleep": false; sleep.h)
     // Scene levels (a Blender export, levels.h): the .glb (relative to the executable), its last write
     // time when loaded (hot reload), and the textures uploaded from its images (destroyed with the level).
     std::string scene;

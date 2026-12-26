@@ -8,6 +8,9 @@
 // a Brain chasing or attacking, or something hurt in the last moment). Always asleep:
 // anything with an EdgeHold, whatever the distance.
 //
+// Opting out: an entity with StayAwake never sleeps, and nothing sleeps in a level whose file says
+// "sleep": false (World::sleeps): small arenas where everything is always in play. An EdgeHold still holds.
+//
 // Hysteresis: asleep beyond wakeRadius + margin, awake again inside wakeRadius; in between an
 // entity keeps its state, so nothing flickers at the edge.
 //
@@ -32,6 +35,10 @@ namespace dangine {
 struct EdgeHold {
     ChunkKey into;
 };
+
+// Never asleep, however far from the player (a sleeper that must keep ticking: a far spawner's
+// wave, a scripted walker).
+struct StayAwake {};
 
 // Portal hops when areas do not apply (outdoors, or the player or the sleeper is in no area).
 inline constexpr int kNoHops = -2;

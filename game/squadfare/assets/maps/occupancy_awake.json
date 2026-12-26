@@ -1,0 +1,33 @@
+{
+  "name": "Occupancy corridor (sleep off)",
+  "tileSize": 1.0,
+  "wallHeight": 3.0,
+  "textures": {
+    "wall": "assets/textures/blockout.png",
+    "floor": "assets/textures/blockout.png",
+    "ceiling": "assets/textures/blockout.png"
+  },
+  "ambient": [
+    0.6,
+    0.6,
+    0.6
+  ],
+  "sleep": false,
+  "grid": [
+    "####################################",
+    "#..................................#",
+    "#..................................#",
+    "#..................................#",
+    "####################################"
+  ],
+  "entities": [
+    {
+      "type": "player_start",
+      "pos": [
+        2,
+        2
+      ],
+      "yaw": 90
+    }
+  ]
+}

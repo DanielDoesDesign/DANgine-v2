@@ -8,7 +8,9 @@
 
 #include <dangine/area_cull.h>
 #include <dangine/camera_rig.h>
+#include <dangine/cvar.h>
 #include <dangine/game.h>
+#include <dangine/occupancy/occupancy.h>
 #include <dangine/pixelcam/pixel_camera.h>
 
 #include <glm/vec3.hpp>
@@ -39,6 +41,9 @@ private:
     double time_ = 0.0;
     bool levelOk_ = false;
     bool viewDrawn_ = false; // the pixel camera has drawn a frame (its unsnapped camera aims the cursor)
+    dangine::Occupancy occ_; // many movers (dangine_occupancy): the grid and the probed bodies' ground
+    double tickMs_ = 0.0;    // update's time last tick (watch sf_tick_ms)
+    dangine::CVar* wakeRadius_ = nullptr; // sf_wake_radius
 };
 
 // The window and ImGui layout settings, for the game (studio false) or the studio.

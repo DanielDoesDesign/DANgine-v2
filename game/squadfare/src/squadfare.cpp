@@ -1,16 +1,18 @@
 #include "squadfare.h"
+#include "mobs.h"
 
 #include <dangine/area_stream.h>
 #include <dangine/core_systems.h>
 #include <dangine/dangine.h>
 #include <dangine/levels.h>
 #include <dangine/log.h>
-#include <dangine/log.h>
 #include <dangine/player.h>
 #include <dangine/scene.h>
 #include <dangine/sprites8/sprites8.h>
+#include <dangine/sleep.h>
 #include <dangine/tiles/tile_level.h>
 
+#include <chrono>
 #include <cmath>
 #include <format>
 #include <string_view>
@@ -80,6 +82,10 @@ bool Squadfare::init(GameContext& ctx) {
     registerMovement(scene);
     scene.levelHooks.playerArrived = [this](Scene& s) { addPlayerMover(s, playerRules_); };
 
+    registerOccupancy(scene, occ_); // before the first load: it resets the grid on every load
+    registerMobs(scene, occ_);
+    wakeRadius_ = cvars().add("sf_wake_radius", "60", "metres from the player beyond which mobs sleep (sleep.h)");
+    watch("sf_tick_ms", [this] { return tickMs_; }, "Squadfare's update time last tick (ms)");
     levelOk_ = loadLevel(scene, "sf_test");
     rig_.setTarget(playerFeet(), true);
     return true;
@@ -124,11 +130,16 @@ glm::vec3 Squadfare::playerFeet() const {
 
 void Squadfare::update(float dt) {
     if (!levelOk_) return;
+    const auto t0 = std::chrono::steady_clock::now();
     time_ += dt;
     updateView(dt);
     if (const float wheel = input().mouseWheel(); wheel != 0.0f) pixelCamera_.zoomBy(-0.5f * wheel); // away: zoom in
     pixelCamera_.update(dt);
     playerSprite(ctx_->scene, dt, rig_.yaw());
+    sleepSystem(ctx_->scene, wakeRadius_->asFloat());
+    wanderSystem(ctx_->scene, dt);
+    probedBodySystem(ctx_->scene, occ_, dt);
+    tickMs_ = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
 }
 
 void Squadfare::render(FrameContext& frame, const Camera& camera, bool editing) {
@@ -137,6 +148,7 @@ void Squadfare::render(FrameContext& frame, const Camera& camera, bool editing) 
     if (!levelOk_) return;
     if (editing) { // the editor's camera, as the engine sizes the frame
         drawLevel(ctx_->scene, r, camera, time_, cull_, editing);
+        drawOccupancy(occ_); // occ_draw 1
         return;
     }
     // The rig follows and turns (blended between ticks); the pixel camera zooms and snaps to texels.
@@ -144,6 +156,7 @@ void Squadfare::render(FrameContext& frame, const Camera& camera, bool editing) 
     const Camera view = pixelCamera_.view(feet, rig_.viewYaw(), rig_.pitch());
     viewDrawn_ = true;
     drawLevel(ctx_->scene, r, view, time_, cull_, false);
+    drawOccupancy(occ_); // occ_draw 1
     drawHud(r, feet);
 }
 
