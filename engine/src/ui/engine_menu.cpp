@@ -97,6 +97,7 @@ void registerEngineMenu(EngineState& engine) {
     addEngineMenuItem({.menu = "View", .label = "Wireframe", .run = [] { toggleCvar("r_wireframe"); }, .checked = [] { return cvarOn("r_wireframe"); }});
     addEngineMenuItem({.menu = "View", .label = "Collision", .run = [] { toggleCvar("r_show_collision"); }, .checked = [] { return cvarOn("r_show_collision"); }});
     addEngineMenuItem({.menu = "View", .label = "Fullscreen", .run = [] { toggleCvar("r_fullscreen"); }, .checked = [] { return cvarOn("r_fullscreen"); }, .shortcut = "F11"});
+    addEngineMenuItem({.menu = "Settings", .label = "Draw backend", .cvar = "draw_backend", .choices = {"gl", "blend2d"}});
     addEngineMenuItem({.menu = "About", .label = "About DANgine", .run = [] { state().about = true; }});
     console().addCommand("engine_menu", "engine_menu [open|close|toggle]: the engine menu (F12; debug builds); lists its menus",
                          [](const Console::Args& a, std::string& out) {
@@ -131,6 +132,17 @@ void drawEngineMenu(EngineState& engine) {
                 for (const EngineMenuItem& it : s.items) {
                     if (it.menu != menu) continue;
                     any = true;
+                    if (!it.choices.empty()) { // a dropdown for a cvar
+                        const CVar* v = cvars().find(it.cvar);
+                        const std::string now = v ? v->value : "";
+                        ImGui::SetNextItemWidth(ImGui::CalcTextSize("wwwwwwwwww").x);
+                        if (ImGui::BeginCombo(it.label.c_str(), now.c_str())) {
+                            for (const std::string& c : it.choices)
+                                if (ImGui::Selectable(c.c_str(), c == now)) cvars().set(it.cvar, c);
+                            ImGui::EndCombo();
+                        }
+                        continue;
+                    }
                     const bool ticked = it.checked && it.checked();
                     if (ImGui::MenuItem(it.label.c_str(), it.shortcut.empty() ? nullptr : it.shortcut.c_str(), ticked) && it.run) it.run();
                 }

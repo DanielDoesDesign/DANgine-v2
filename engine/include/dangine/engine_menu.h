@@ -7,6 +7,7 @@
 // addEngineMenuItem keeps nothing, so apps call it the same way in both.
 #include <functional>
 #include <string>
+#include <vector>
 
 namespace dangine {
 
@@ -16,6 +17,9 @@ struct EngineMenuItem {
     std::function<void()> run;
     std::function<bool()> checked;  // optional: shown with a tick when true
     std::string shortcut;           // optional: shown on the right ("F4")
+    // Optional: a dropdown that sets the cvar `cvar` to one of `choices` (in place of a clickable item).
+    std::string cvar;
+    std::vector<std::string> choices;
 };
 
 // Adds an item at the end of its menu.
