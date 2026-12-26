@@ -409,6 +409,7 @@ bool loadLevel(Scene& scene, const std::string& name, const std::string& spawn) 
             if (scene.levelHooks.finish) scene.levelHooks.finish(scene, j);
             scene.loadStats.mark("entities");
             rebuildBlocks(scene, j.value("blocks", json())); // blockout shapes, after the level's geometry and light
+            scene.world.collision.optimize(); // every solid is in: a tidy broadphase for the queries
             scene.loadStats.mark("blocks");
         }
     } catch (const json::exception& e) {

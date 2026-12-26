@@ -1,12 +1,174 @@
 #include <dangine/collision.h>
 #include <dangine/grid_map.h>
 #include <dangine/heightfield.h>
+#include <dangine/log.h>
+
+#include <Jolt/Jolt.h>
+
+#include <Jolt/Core/Factory.h>
+#include <Jolt/Physics/Body/BodyCreationSettings.h>
+#include <Jolt/Physics/Body/BodyLock.h>
+#include <Jolt/Physics/Collision/CastResult.h>
+#include <Jolt/Physics/Collision/CollideShape.h>
+#include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
+#include <Jolt/Physics/Collision/RayCast.h>
+#include <Jolt/Physics/Collision/Shape/BoxShape.h>
+#include <Jolt/Physics/Collision/Shape/ConvexHullShape.h>
+#include <Jolt/Physics/Collision/Shape/MeshShape.h>
+#include <Jolt/Physics/PhysicsSystem.h>
+#include <Jolt/RegisterTypes.h>
 
 #include <algorithm>
 #include <cmath>
 #include <glm/geometric.hpp>
+#include <mutex>
 
 namespace dangine {
+
+// ---- The Jolt world --------------------------------------------------------------------------
+// Static bodies only: nothing is simulated (no PhysicsSystem::Update), the world answers queries.
+// Two object layers: solids (boxes, brushes) and terrain, so overlaps can leave the ground out.
+
+namespace {
+
+constexpr JPH::ObjectLayer kSolidLayer = 0;
+constexpr JPH::ObjectLayer kTerrainLayer = 1;
+
+class OneBroadPhaseLayer final : public JPH::BroadPhaseLayerInterface {
+public:
+    JPH::uint GetNumBroadPhaseLayers() const override { return 1; }
+    JPH::BroadPhaseLayer GetBroadPhaseLayer(JPH::ObjectLayer) const override { return JPH::BroadPhaseLayer(0); }
+#if defined(JPH_EXTERNAL_PROFILE) || defined(JPH_PROFILE_ENABLED)
+    const char* GetBroadPhaseLayerName(JPH::BroadPhaseLayer) const override { return "static"; }
+#endif
+};
+class AnyVsBroadPhase final : public JPH::ObjectVsBroadPhaseLayerFilter {
+public:
+    bool ShouldCollide(JPH::ObjectLayer, JPH::BroadPhaseLayer) const override { return true; }
+};
+class AnyPair final : public JPH::ObjectLayerPairFilter {
+public:
+    bool ShouldCollide(JPH::ObjectLayer, JPH::ObjectLayer) const override { return true; }
+};
+class OnlyLayer final : public JPH::ObjectLayerFilter {
+public:
+    explicit OnlyLayer(JPH::ObjectLayer layer) : layer_(layer) {}
+    bool ShouldCollide(JPH::ObjectLayer layer) const override { return layer == layer_; }
+
+private:
+    JPH::ObjectLayer layer_;
+};
+
+void startJolt() { // once per process
+    static std::once_flag once;
+    std::call_once(once, [] {
+        JPH::RegisterDefaultAllocator();
+#ifdef JPH_ENABLE_ASSERTS
+        JPH::AssertFailed = [](const char* expr, const char* message, const char* file, JPH::uint line) {
+            log::error("jolt: assert {} ({}) at {}:{}", expr, message ? message : "", file, line);
+            return false; // logged, not a breakpoint
+        };
+#endif
+        JPH::Factory::sInstance = new JPH::Factory();
+        JPH::RegisterTypes();
+    });
+}
+
+JPH::Vec3 toJolt(const glm::vec3& v) { return {v.x, v.y, v.z}; }
+glm::vec3 toGlm(JPH::Vec3Arg v) { return {v.GetX(), v.GetY(), v.GetZ()}; }
+
+// The corners of a brush: where three of its planes (its own and its bounds' faces) meet inside all
+// of them.
+std::vector<glm::vec3> brushCorners(const Brush& b) {
+    std::vector<Plane> planes = b.planes;
+    for (int axis = 0; axis < 3; ++axis) {
+        glm::vec3 n(0.0f);
+        n[axis] = 1.0f;
+        planes.push_back({n, b.bounds.max[axis]});
+        planes.push_back({-n, -b.bounds.min[axis]});
+    }
+    std::vector<glm::vec3> corners;
+    const std::size_t n = planes.size();
+    for (std::size_t i = 0; i < n; ++i) {
+        for (std::size_t j = i + 1; j < n; ++j) {
+            for (std::size_t k = j + 1; k < n; ++k) {
+                const glm::vec3 &a = planes[i].normal, &bn = planes[j].normal, &c = planes[k].normal;
+                const float det = glm::dot(a, glm::cross(bn, c));
+                if (std::abs(det) < 1e-6f) continue;
+                const glm::vec3 p = (glm::cross(bn, c) * planes[i].dist + glm::cross(c, a) * planes[j].dist +
+                                     glm::cross(a, bn) * planes[k].dist) / det;
+                const bool inside = std::all_of(planes.begin(), planes.end(),
+                                                [&](const Plane& q) { return glm::dot(q.normal, p) <= q.dist + 1e-4f; });
+                if (!inside) continue;
+                const bool dup = std::any_of(corners.begin(), corners.end(),
+                                             [&](const glm::vec3& q) { return glm::dot(q - p, q - p) < 1e-8f; });
+                if (!dup) corners.push_back(p);
+            }
+        }
+    }
+    return corners;
+}
+
+} // namespace
+
+struct CollisionWorld::Jolt {
+    OneBroadPhaseLayer layers;
+    AnyVsBroadPhase layerVsBroadPhase;
+    AnyPair pairs;
+    JPH::PhysicsSystem system;
+
+    explicit Jolt(std::uint32_t capacity) {
+        system.Init(capacity, 0, 1024, 1024, layers, layerVsBroadPhase, pairs);
+    }
+    JPH::BodyInterface& bodies() { return system.GetBodyInterfaceNoLock(); }
+
+    // A static body for `shape` at `at`; kNoBody (logged) when the shape cannot be made or the world is full.
+    std::uint32_t add(const JPH::ShapeSettings& settings, const glm::vec3& at, JPH::ObjectLayer layer, std::uint64_t user) {
+        const JPH::ShapeSettings::ShapeResult shape = settings.Create();
+        if (shape.HasError()) {
+            log::warn("collision: shape skipped ({})", shape.GetError().c_str());
+            return kNoBody;
+        }
+        JPH::BodyCreationSettings body(shape.Get(), JPH::RVec3(at.x, at.y, at.z), JPH::Quat::sIdentity(), JPH::EMotionType::Static, layer);
+        body.mUserData = user;
+        const JPH::BodyID id = bodies().CreateAndAddBody(body, JPH::EActivation::DontActivate);
+        if (id.IsInvalid()) {
+            log::warn("collision: the Jolt world is full; a solid was skipped");
+            return kNoBody;
+        }
+        return id.GetIndexAndSequenceNumber();
+    }
+    void remove(std::uint32_t body) {
+        if (body == kNoBody) return;
+        const JPH::BodyID id(body);
+        bodies().RemoveBody(id);
+        bodies().DestroyBody(id);
+    }
+};
+
+CollisionWorld::CollisionWorld(std::uint32_t capacity) : capacity_(capacity) {}
+CollisionWorld::~CollisionWorld() = default;
+CollisionWorld::CollisionWorld(CollisionWorld&&) noexcept = default;
+CollisionWorld& CollisionWorld::operator=(CollisionWorld&&) noexcept = default;
+
+CollisionWorld::Jolt& CollisionWorld::jolt() {
+    if (!jolt_) {
+        startJolt();
+        jolt_ = std::make_unique<Jolt>(capacity_);
+    }
+    return *jolt_;
+}
+
+void CollisionWorld::clear() {
+    boxes_.clear();
+    brushes_.clear();
+    terrainTiles_.clear();
+    jolt_.reset(); // every body goes with it; the next add starts a fresh world
+}
+
+void CollisionWorld::optimize() {
+    if (jolt_) jolt_->system.OptimizeBroadPhase();
+}
 
 namespace {
 
@@ -24,17 +186,31 @@ bool overlapsOnOtherAxes(const AABB& a, const AABB& b, int axis) {
 } // namespace
 
 ColliderId CollisionWorld::addBox(const AABB& box, int tag) {
-    boxes_.push_back({nextId_, box, tag});
+    const glm::vec3 half = glm::max((box.max - box.min) * 0.5f, glm::vec3(1e-3f));
+    const std::uint32_t body = jolt().add(JPH::BoxShapeSettings(toJolt(half), 0.0f), (box.min + box.max) * 0.5f, kSolidLayer, nextId_);
+    boxes_.push_back({nextId_, box, tag, body});
     return nextId_++;
 }
 
 ColliderId CollisionWorld::addBrush(const Brush& brush, int tag) {
-    brushes_.push_back({nextId_, brush, tag});
+    Jolt& j = jolt(); // first: Jolt's containers need its allocator
+    const glm::vec3 centre = (brush.bounds.min + brush.bounds.max) * 0.5f;
+    JPH::Array<JPH::Vec3> points;
+    for (const glm::vec3& p : brushCorners(brush)) points.push_back(toJolt(p - centre));
+    std::uint32_t body = kNoBody;
+    if (points.size() >= 4) body = j.add(JPH::ConvexHullShapeSettings(points, 0.0f), centre, kSolidLayer, nextId_);
+    brushes_.push_back({nextId_, brush, tag, body});
     return nextId_++;
 }
 
 void CollisionWorld::removeTagged(int tag) {
     if (tag == 0) return;
+    for (const BoxSolid& b : boxes_) {
+        if (b.tag == tag) jolt_->remove(b.body);
+    }
+    for (const BrushSolid& b : brushes_) {
+        if (b.tag == tag) jolt_->remove(b.body);
+    }
     std::erase_if(boxes_, [tag](const BoxSolid& b) { return b.tag == tag; });
     std::erase_if(brushes_, [tag](const BrushSolid& b) { return b.tag == tag; });
 }
@@ -57,13 +233,21 @@ void CollisionWorld::setTag(ColliderId id, int tag) {
 }
 
 void CollisionWorld::moveCollider(ColliderId id, const glm::vec3& delta) {
+    const auto shift = [&](std::uint32_t body, const AABB& now) {
+        if (body == kNoBody) return;
+        const glm::vec3 c = (now.min + now.max) * 0.5f;
+        jolt_->bodies().SetPosition(JPH::BodyID(body), JPH::RVec3(c.x, c.y, c.z), JPH::EActivation::DontActivate);
+    };
     for (BoxSolid& b : boxes_) {
-        if (b.id == id) b.box = b.box.translated(delta);
+        if (b.id != id) continue;
+        b.box = b.box.translated(delta);
+        shift(b.body, b.box);
     }
     for (BrushSolid& b : brushes_) {
         if (b.id != id) continue;
         b.brush.bounds = b.brush.bounds.translated(delta);
         for (Plane& p : b.brush.planes) p.dist += glm::dot(p.normal, delta);
+        shift(b.body, b.brush.bounds);
     }
 }
 
@@ -170,22 +354,6 @@ void clipConvex(const std::vector<Plane>* planes, const AABB& bounds, const glm:
     if (!tr.hit || f < tr.fraction) tr = {f, enterN, true};
 }
 
-// Is the box (centre c, half extents h) inside the expanded solid, deeper than the contact tolerance?
-bool insideConvex(const std::vector<Plane>& planes, const AABB& bounds, const glm::vec3& c, const glm::vec3& h) {
-    const auto inside = [&](const glm::vec3& n, float dist) {
-        return glm::dot(n, c) - dist - std::abs(n.x) * h.x - std::abs(n.y) * h.y - std::abs(n.z) * h.z < -kEpsilon;
-    };
-    for (const Plane& p : planes) {
-        if (!inside(p.normal, p.dist)) return false;
-    }
-    for (int axis = 0; axis < 3; ++axis) {
-        glm::vec3 n(0.0f);
-        n[axis] = 1.0f;
-        if (!inside(n, bounds.max[axis]) || !inside(-n, -bounds.min[axis])) return false;
-    }
-    return true;
-}
-
 bool touches(const AABB& a, const AABB& b) { // overlap or touch, with the contact tolerance
     for (int i = 0; i < 3; ++i) {
         if (a.min[i] > b.max[i] + kEpsilon || a.max[i] < b.min[i] - kEpsilon) return false;
@@ -203,13 +371,33 @@ void addContact(MoveResult& r, const glm::vec3& n) {
 
 } // namespace
 
+namespace {
+
+// Contacts deeper than the contact tolerance (touching is not an overlap).
+class DeepContact final : public JPH::CollideShapeCollector {
+public:
+    void AddHit(const JPH::CollideShapeResult& r) override {
+        if (r.mPenetrationDepth <= kEpsilon) return;
+        hit = true;
+        ForceEarlyOut();
+    }
+    bool hit = false;
+};
+
+} // namespace
+
 bool CollisionWorld::overlaps(const AABB& box) const {
-    if (std::any_of(boxes_.begin(), boxes_.end(), [&](const BoxSolid& b) { return box.overlaps(b.box); })) return true;
-    const glm::vec3 c = (box.min + box.max) * 0.5f, h = (box.max - box.min) * 0.5f;
-    return std::any_of(brushes_.begin(), brushes_.end(), [&](const BrushSolid& s) {
-        const Brush& b = s.brush;
-        return box.overlaps(b.bounds) && insideConvex(b.planes, b.bounds, c, h);
-    });
+    if (!jolt_) return false;
+    const glm::vec3 half = (box.max - box.min) * 0.5f;
+    if (half.x <= 0.0f || half.y <= 0.0f || half.z <= 0.0f) return false;
+    JPH::BoxShape shape(toJolt(half), 0.0f);
+    shape.SetEmbedded();
+    const glm::vec3 c = (box.min + box.max) * 0.5f;
+    JPH::CollideShapeSettings settings;
+    DeepContact contact;
+    jolt_->system.GetNarrowPhaseQueryNoLock().CollideShape(&shape, JPH::Vec3::sReplicate(1.0f), JPH::RMat44::sTranslation(JPH::RVec3(c.x, c.y, c.z)),
+                                                         settings, JPH::RVec3::sZero(), contact, {}, OnlyLayer(kSolidLayer));
+    return contact.hit;
 }
 
 MoveResult CollisionWorld::move(const AABB& box, const glm::vec3& delta, bool walking) const {
@@ -301,18 +489,50 @@ MoveResult CollisionWorld::move(const AABB& box, const glm::vec3& delta, bool wa
     return result;
 }
 
+namespace {
+
+// The heightfield's triangles (split as Heightfield::heightAt and its mesh), relative to its origin.
+JPH::MeshShapeSettings terrainShape(const Heightfield& f) {
+    JPH::VertexList verts;
+    verts.reserve(static_cast<std::size_t>(f.cols) * f.rows);
+    for (int r = 0; r < f.rows; ++r) {
+        for (int c = 0; c < f.cols; ++c) verts.push_back(JPH::Float3(c * f.cellSize, f.at(c, r), r * f.cellSize));
+    }
+    JPH::IndexedTriangleList tris;
+    for (int r = 0; r + 1 < f.rows; ++r) {
+        for (int c = 0; c + 1 < f.cols; ++c) {
+            const JPH::uint32 i00 = static_cast<JPH::uint32>(r * f.cols + c), i10 = i00 + 1;
+            const JPH::uint32 i01 = i00 + static_cast<JPH::uint32>(f.cols), i11 = i01 + 1;
+            tris.push_back(JPH::IndexedTriangle(i00, i01, i11)); // both face up
+            tris.push_back(JPH::IndexedTriangle(i00, i11, i10));
+        }
+    }
+    return JPH::MeshShapeSettings(std::move(verts), std::move(tris));
+}
+
+} // namespace
+
 void CollisionWorld::setTerrain(const Heightfield* terrain) {
+    for (const TerrainTile& t : terrainTiles_) jolt_->remove(t.body);
     terrainTiles_.clear();
-    if (terrain) terrainTiles_.push_back({nextTerrainTileId_++, terrain, true});
+    if (!terrain) return;
+    Jolt& j = jolt(); // first: Jolt's containers need its allocator
+    const std::uint32_t body = terrain->cols >= 2 && terrain->rows >= 2 ? j.add(terrainShape(*terrain), terrain->origin, kTerrainLayer, 0) : kNoBody;
+    terrainTiles_.push_back({nextTerrainTileId_++, terrain, true, body});
 }
 
 int CollisionWorld::addTerrainTile(const Heightfield* tile) {
     const int id = nextTerrainTileId_++;
-    terrainTiles_.push_back({id, tile, false});
+    Jolt& j = jolt(); // first: Jolt's containers need its allocator
+    const std::uint32_t body = tile->cols >= 2 && tile->rows >= 2 ? j.add(terrainShape(*tile), tile->origin, kTerrainLayer, 0) : kNoBody;
+    terrainTiles_.push_back({id, tile, false, body});
     return id;
 }
 
 void CollisionWorld::removeTerrainTile(int id) {
+    for (const TerrainTile& t : terrainTiles_) {
+        if (t.id == id) jolt_->remove(t.body);
+    }
     std::erase_if(terrainTiles_, [id](const TerrainTile& t) { return t.id == id; });
 }
 
@@ -333,44 +553,21 @@ bool CollisionWorld::groundHeight(float x, float z, float& height) const {
 }
 
 bool CollisionWorld::raycast(const glm::vec3& origin, const glm::vec3& dir, float maxDist, RayHit& hit) const {
-    const glm::vec3 d = dir * maxDist, zero(0.0f);
-    const AABB reach{glm::min(origin, origin + d), glm::max(origin, origin + d)};
-    Trace tr;
-    for (const BoxSolid& b : boxes_) {
-        if (touches(reach, b.box)) clipConvex(nullptr, b.box, origin, zero, d, 0.0f, tr);
-    }
-    for (const BrushSolid& s : brushes_) {
-        if (touches(reach, s.brush.bounds)) clipConvex(&s.brush.planes, s.brush.bounds, origin, zero, d, 0.0f, tr);
-    }
-    float best = tr.hit ? tr.fraction * maxDist : maxDist;
-    glm::vec3 normal = tr.normal;
-    bool any = tr.hit;
-    float startGround = 0.0f;
-    const bool startCovered = groundHeight(origin.x, origin.z, startGround);
-    // March, then bisect; the tile under each sample point, so the ray crosses tiles. An origin
-    // below the ground skips the terrain; one off every tile can still come down onto one.
-    if (!terrainTiles_.empty() && (!startCovered || origin.y > startGround)) {
-        const auto below = [&](float t) {
-            const glm::vec3 p = origin + dir * t;
-            float g = 0.0f;
-            return groundHeight(p.x, p.z, g) && p.y <= g;
-        };
-        constexpr float kMarch = 0.25f;
-        for (float t = kMarch; t < best + kMarch; t += kMarch) {
-            const float end = std::min(t, best);
-            if (!below(end)) continue;
-            float lo = end - kMarch, hi = end;
-            for (int i = 0; i < 20; ++i) (below((lo + hi) * 0.5f) ? hi : lo) = (lo + hi) * 0.5f;
-            const glm::vec3 p = origin + dir * hi;
-            best = hi;
-            const TerrainTile* tile = tileAt(p.x, p.z);
-            normal = tile ? tile->field->normalAt(p.x, p.z) : glm::vec3(0.0f, 1.0f, 0.0f);
-            any = true;
-            break;
-        }
-    }
-    if (!any) return false;
-    hit = {best, origin + dir * best, normal};
+    if (!jolt_ || maxDist <= 0.0f) return false;
+    const JPH::RRayCast ray{JPH::RVec3(origin.x, origin.y, origin.z), toJolt(dir * maxDist)};
+    JPH::RayCastSettings settings;
+    settings.SetBackFaceMode(JPH::EBackFaceMode::IgnoreBackFaces); // leaving a solid (or the ground from below) is no hit
+    settings.mTreatConvexAsSolid = false;                           // so a ray from inside a solid passes out of it
+    JPH::ClosestHitCollisionCollector<JPH::CastRayCollector> closest;
+    jolt_->system.GetNarrowPhaseQueryNoLock().CastRay(ray, settings, closest);
+    if (!closest.HadHit()) return false;
+    const float t = closest.mHit.mFraction * maxDist;
+    const glm::vec3 point = origin + dir * t;
+    JPH::BodyLockRead lock(jolt_->system.GetBodyLockInterfaceNoLock(), closest.mHit.mBodyID);
+    if (!lock.Succeeded()) return false;
+    const JPH::Body& body = lock.GetBody();
+    const glm::vec3 normal = toGlm(body.GetWorldSpaceSurfaceNormal(closest.mHit.mSubShapeID2, JPH::RVec3(point.x, point.y, point.z)));
+    hit = {t, point, normal, static_cast<std::uint32_t>(body.GetUserData())};
     return true;
 }
 

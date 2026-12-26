@@ -176,6 +176,7 @@ ScreenRect g_sceneRect; // where the frame was blitted (window pixels, top-left 
 ScreenRect sceneRect() { return g_sceneRect; }
 
 int run(App& app, const AppConfig& config, int argc, char** argv) {
+    reportRuntimeAssertsToStderr();
     EngineState e;
     e.app = &app;
     e.baseTitle = config.title;

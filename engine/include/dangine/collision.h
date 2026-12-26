@@ -1,5 +1,8 @@
 #pragma once
-// Static collision world of axis-aligned boxes and convex brushes, with swept collide-and-slide.
+// Static collision world of axis-aligned boxes, convex brushes and terrain tiles. The solids live in
+// a Jolt Physics world (static bodies: boxes, convex hulls, triangle meshes for terrain), which
+// answers raycast and overlaps through its broadphase. Movement (still our own maths, until it moves
+// onto Jolt's sweeps) is swept collide-and-slide:
 // Away from brushes, movement is resolved one axis at a time against every box (Y, then X, then Z),
 // clamping to the first contact, so fast movers cannot tunnel through thin walls. A move whose
 // sweep reaches a brush is traced in 3D instead, Quake style: each solid is expanded by the moving
@@ -11,6 +14,7 @@
 #include <glm/vec3.hpp>
 
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 namespace dangine {
@@ -72,6 +76,7 @@ struct RayHit {
     float distance = 0.0f; // along the ray, from its origin
     glm::vec3 point{0.0f};
     glm::vec3 normal{0.0f}; // of the surface hit, out of the solid
+    std::uint32_t collider = 0; // the ColliderId hit; 0 for terrain
 };
 
 // A solid in a CollisionWorld, from addBox / addBrush. Ids are never reused.
@@ -87,11 +92,17 @@ struct ColliderInfo {
 
 class CollisionWorld {
 public:
-    void clear() {
-        boxes_.clear();
-        brushes_.clear();
-        terrainTiles_.clear();
-    }
+    // At most `capacity` solids and terrain tiles at once (the Jolt world is sized once, on first use).
+    explicit CollisionWorld(std::uint32_t capacity = 65536);
+    ~CollisionWorld();
+    CollisionWorld(const CollisionWorld&) = delete;
+    CollisionWorld& operator=(const CollisionWorld&) = delete;
+    CollisionWorld(CollisionWorld&&) noexcept;
+    CollisionWorld& operator=(CollisionWorld&&) noexcept;
+
+    void clear();
+    // Rebuilds the broadphase for fast queries; call after adding many solids at once (a level load).
+    void optimize();
     // Optional ground: boxes never sink below it (checked at the box's centre). Not owned.
     // Clears every terrain tile and adds this one (null: none). Unlike addTerrainTile it has no
     // extent: past its edges the edge heights carry on (the heightfield's clamping).
@@ -134,15 +145,18 @@ public:
     bool raycast(const glm::vec3& origin, const glm::vec3& dir, float maxDist, RayHit& hit) const;
 
 private:
+    static constexpr std::uint32_t kNoBody = 0xffffffffu; // a JPH::BodyID's raw value
     struct BoxSolid {
         ColliderId id;
         AABB box;
         int tag;
+        std::uint32_t body;
     };
     struct BrushSolid {
         ColliderId id;
         Brush brush;
         int tag;
+        std::uint32_t body;
     };
     std::vector<BoxSolid> boxes_;
     std::vector<BrushSolid> brushes_;
@@ -150,11 +164,16 @@ private:
     struct TerrainTile {
         int id = 0;
         const Heightfield* field = nullptr;
-        bool unbounded = false; // setTerrain's: covers every point
+        bool unbounded = false; // setTerrain's: covers every point (in the Jolt world: its extent only)
+        std::uint32_t body = kNoBody;
     };
     const TerrainTile* tileAt(float x, float z) const;
     std::vector<TerrainTile> terrainTiles_;
     int nextTerrainTileId_ = 1;
+    struct Jolt; // the Jolt bodies (collision.cpp)
+    Jolt& jolt(); // created on first use
+    std::unique_ptr<Jolt> jolt_;
+    std::uint32_t capacity_;
 };
 
 // Adds the grid map's rock: a box per solid tile that borders an open tile (from the lowest

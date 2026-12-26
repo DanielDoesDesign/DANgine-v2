@@ -196,15 +196,20 @@ void rebuildBlocks(Scene& scene, const json& blocks) {
 
 int raycastBlocks(const json& blocks, const glm::vec3& origin, const glm::vec3& dir, float maxDist, RayHit& hit) {
     if (!blocks.is_array()) return -1;
-    int best = -1, index = -1;
+    CollisionWorld world(static_cast<std::uint32_t>(blocks.size()) * 8 + 8); // blockouts are few
+    std::vector<std::pair<ColliderId, int>> firstIds; // each block's first collider, in order
+    int index = -1;
     for (const json& j : blocks) {
         ++index;
         Block b;
         if (!parseBlock(j, b)) continue;
-        CollisionWorld one; // blockouts are few: test each block's collider on its own
-        addBlockColliders(one, b);
-        RayHit h;
-        if (one.raycast(origin, dir, maxDist, h) && (best < 0 || h.distance < hit.distance)) best = index, hit = h;
+        firstIds.emplace_back(world.nextId(), index);
+        addBlockColliders(world, b);
+    }
+    if (!world.raycast(origin, dir, maxDist, hit)) return -1;
+    int best = -1;
+    for (const auto& [first, i] : firstIds) {
+        if (hit.collider >= first) best = i;
     }
     return best;
 }

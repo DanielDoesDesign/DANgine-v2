@@ -7,12 +7,14 @@ find_package(glad CONFIG REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(httplib CONFIG REQUIRED)
 find_package(Stb REQUIRED)
+find_package(Jolt CONFIG REQUIRED) # collision (CollisionWorld, physics.md)
 
 add_library(dangine STATIC
     src/core/log.cpp
     src/core/cvar.cpp
     src/core/console.cpp
     src/core/engine.cpp
+    src/core/debug_reports.cpp
     src/core/input.cpp
     src/core/jobs.cpp
     src/render/camera.cpp
@@ -88,9 +90,11 @@ target_include_directories(dangine
 target_compile_features(dangine PUBLIC cxx_std_20)
 # The engine menu (F12) is in debug builds only; release builds have none (engine_menu.h).
 target_compile_definitions(dangine PRIVATE DANGINE_VERSION="${PROJECT_VERSION}" $<$<CONFIG:Debug>:DANGINE_ENGINE_MENU>)
+# vcpkg's debug Jolt is built with JPH_DEBUG and its asserts on (not exported); they change its class layouts.
+target_compile_definitions(dangine PRIVATE "$<$<CONFIG:Debug>:JPH_DEBUG;JPH_ENABLE_ASSERTS>")
 target_link_libraries(dangine
     PUBLIC  glm::glm imgui::imgui nlohmann_json::nlohmann_json # level JSON is part of the API
-    PRIVATE SDL3::SDL3 glad::glad httplib::httplib
+    PRIVATE SDL3::SDL3 glad::glad httplib::httplib Jolt::Jolt
 )
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
     # Tables of settings, items and steps leave fields at their defaults on purpose (designated initializers).

@@ -80,6 +80,10 @@ public:
 // Opens the window, calls app.onInit, loops until quit, then onShutdown. Returns the exit code.
 int run(App& app, const AppConfig& config, int argc, char** argv);
 
+// Debug builds on Windows: C runtime asserts and abort() print to stderr and stop the process instead
+// of opening a dialog (run calls it; test runners call it first). Elsewhere it does nothing.
+void reportRuntimeAssertsToStderr();
+
 // Where the game's frame was drawn last frame, in window pixels (inside sceneArea, letterboxed):
 // for overlays drawn with ImGui over the picture.
 ScreenRect sceneRect();
