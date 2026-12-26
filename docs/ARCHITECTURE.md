@@ -3,103 +3,154 @@
 The brief every contributor (human or agent) reads before writing code. Doxygen uses it as the
 main page (`cmake --build --preset debug --target docs`, output in `build/debug/docs/html/index.html`).
 
-## The two halves
+## The rules
 
-| | `engine/` (static library `dangine`) | `game/sandbox/` (library `sandbox_game` + two executables) |
-|---|---|---|
-| Knows about | windows, input, rendering, maths, files, physics, data formats, devtools | prefabs, levels, quests, weapons, the editor, the HUD |
-| Public API | `engine/include/dangine/*.h` only | — |
-| Depends on | SDL3, OpenGL, ImGui, GLM, stb, nlohmann-json (private), cpp-httplib | the engine's public headers |
+1. **Systems go into the engine, not the game.**
+2. **The editor is part of the engine.**
+3. **The game runs on top of the engine.**
 
-The engine never includes a game header and never names a game concept ("slime", "sword",
-"quest"). If a feature needs both, the **mechanism** goes in the engine (generic, tested, documented
-in its header) and the **meaning** goes in the game. Example: the engine plays animation clips on
-named bones; the game decides that an axe's primary attack plays `slash_overhead`.
+When it is not clear which side something belongs on (engine, editor or game), **ask the user before
+building it**. This holds for every new feature or technology, even when the answer seems obvious.
+The line blurred once while features piled up, and moving everything back cost a whole milestone (M15).
 
-`sandbox.exe` (the game) and `dangine-editor.exe` (the studio) are both `runSandbox(argc, argv, editor)`
-in `sandbox_game`.
+## The layers
+
+@dot
+digraph layers {
+  rankdir=TB; node [shape=box, fontsize=10];
+  de [label="dangine.exe
+the engine with no game"];
+  sb [label="sandbox.exe
+the game"];
+  ed [label="dangine-editor.exe
+the editor studio for the game's levels"];
+  sg [label="sandbox_game  (game/sandbox/)
+the game's rules, prefabs and content", style=filled, fillcolor="#e8f0ff"];
+  el [label="dangine_editor  (engine/src/editor/)
+the level editor", style=filled, fillcolor="#fff0d8"];
+  en [label="dangine  (engine/)
+loop, rendering, physics, scene, levels, streaming,
+dialogue, quests, cutscenes, devtools", style=filled, fillcolor="#fff0d8"];
+  de -> en; sb -> sg; ed -> sg; sg -> el; sg -> en; el -> en;
+}
+@enddot
+
+| Target | Folder | Holds | Links |
+|---|---|---|---|
+| `dangine` | `engine/include/dangine/`, `engine/src/` | everything a game needs that is not specific to one game: the loop, rendering, physics, the scene layer (World, Scene, core components and systems, levels, streaming, player, dialogue, conversations, quests, errands, cutscenes, menu, settings, bindings), devtools and the engine menu (F12) | SDL3, OpenGL (glad), ImGui, GLM, stb, nlohmann-json, cpp-httplib |
+| `dangine_editor` | `engine/include/dangine/editor/`, `engine/src/editor/` | the level editor: tools, gizmos, ortho views, outliner and properties, thumbnails, data-table window | `dangine`, Blend2D |
+| `sandbox_game` | `game/sandbox/src/` | the game: its components, prefab recipes, combat, weapons, progression, loot, town, doors, dungeon gates, biome danger, gallery, HUD, data-table contents | `dangine`, `dangine_editor` |
+
+- `dangine.exe` (`engine/app/`) runs the engine without any game, with the engine menu open.
+- `sandbox.exe` and `dangine-editor.exe` are both `runSandbox(argc, argv, editor)` in `sandbox_game`.
+- A shipping game links `dangine` only; a game's editor build links `dangine_editor` as well.
+- `tests/engine_only/` proves the split: an app with two prefabs, no game code, that opens, edits,
+  saves and plays a level.
+
+## How a game plugs in
+
+The engine never includes a game header (the build checks this: `dangine_include_check`) and never
+names a game concept ("slime", "sword", "quest"). When a feature needs both sides, the **mechanism**
+goes in the engine (generic, tested, documented in its header) and the **meaning** goes in the game,
+which registers it through hooks:
+
+| Hook | The game says |
+|---|---|
+| `PrefabRegistry` (`scene.prefabs`) | its prefabs: names, spawning, level-file params, editor folders |
+| `LevelHooks` | generators, its params on level entities, fix-ups after loading, what the player carries across |
+| `SleepRules`, `StoryHooks`, `Scene::say`, `Scene::flashRed` | its sleepers; quest rewards and items; its HUD lines; hurt flashes |
+| errand kinds, conversation effects | its own bot jobs and dialogue actions |
+| `EditorHooks`, `DataTableSource`, editor settings | its marks and panels in the editor; its data tables |
+| engine menu items, MCP tools, watches, console commands, cvars | its own entries in the engine's tools |
+
+Example: the engine plays animation clips on named bones and fires their events; the game decides
+that an axe's primary attack plays `overhead_chop` and lands the blow on its `hit` event. Details in
+@ref scene.
 
 ## Composition over inheritance
 
-This is the rule that matters most.
+The rule that matters most inside each layer.
 
-- **Entities are ids.** Data lives in plain-struct **components** (`game/sandbox/src/components.h`):
-  no methods beyond trivial helpers, no virtuals, no base classes.
-- **Behaviour lives in systems**: free functions `fooSystem(GameContext&, float dt)` that iterate
-  `registry.each<A, B>(...)`. A system reads and writes only the components it names.
-- **Prefabs** (`prefabs.cpp`) assemble components; data tables (`assets/data/*.csv`) give the numbers.
-- **Add a feature by adding a component + a system**, not by subclassing or by adding a flag to an
+- **Entities are ids.** Data lives in plain-struct **components** (the engine's `components.h`, and
+  the game's own next to them): no methods beyond trivial helpers, no virtuals, no base classes.
+- **Behaviour lives in systems**: free functions over a `Scene` (engine) or the game's context that
+  iterate `registry.each<A, B>(...)`. A system reads and writes only the components it names.
+- **Prefabs** assemble components; data tables (CSV) give the numbers.
+- **Add a feature by adding a component and a system**, not by subclassing or by adding a flag to an
   unrelated component. Removing the system must remove the feature and nothing else.
 - Engine classes that hold state (Renderer, CollisionWorld, PlayerController) are small and
-  concrete; the only virtual interfaces are at real seams (`Renderer` backend, `App`).
+  concrete; the only virtual interfaces are at real seams (the `Renderer` backend, `App`).
 - Prefer a free function over a member function when it needs only public data.
-- Prefer data (JSON / CSV / Blockbench files) over code for content: levels, cutscenes,
+- Prefer data (JSON, CSV, Blockbench files) over code for content: levels, cutscenes, conversations,
   animation clips, weapon stats.
 
 ## Where things go
 
 ```
-engine/include/dangine/   public headers: the API. Every type and function gets a doc comment.
-engine/src/core/          app loop, cvars, console, input, logging
-engine/src/render/        renderer interface helpers, GL backend (render/gl), mesh utilities
-engine/src/world/         grid maps, heightfields, dungeon generation
+engine/include/dangine/   the engine's public headers: the API. Every type and function gets a comment.
+engine/include/dangine/editor/   the editor's public headers
+engine/src/core/          app loop, cvars, console, input, jobs, logging
+engine/src/render/        renderer helpers, the GL backend (render/gl), mesh utilities, portal maths
+engine/src/assets/        model loading (OBJ)
+engine/src/world/         grid maps and their meshes, heightfields, areas, dungeon generation
 engine/src/physics/       collision world, character controller
-engine/src/anim/          keyframe tracks, clips, Blockbench rigs (anim.h, bbmodel.h)
+engine/src/anim/          keyframe tracks, clips, sequences, Blockbench rigs
 engine/src/data/          data tables (CSV)
-engine/src/devtools/      MCP server, tools, scripted scenarios
-engine/src/scene/         World and Scene, core components and systems, levels, streaming, player,
-                          dialogue, conversations, quests, errands, cutscenes, menu, settings
+engine/src/scene/         World and Scene, core systems, levels, streaming, player, story, cutscenes, menu
 engine/src/ui/            engine menu (F12), console, debug overlay, speech bubbles
-engine/src/editor/        the level editor (library dangine_editor; headers in include/dangine/editor/)
-engine/app/               dangine.exe: the engine without a game
-game/sandbox/src/         the game: its components, prefabs, combat, weapons, town, biomes, HUD
-game/sandbox/assets/      maps/*.json, models/bb/*.obj|.bbmodel, anims/, data/*.csv, cutscenes/
-tools/blockbench/         the project's own Blockbench + build scripts for models
-tests/                    doctest unit tests (test_*.cpp) and scenario tests (scenarios/*.json)
+engine/src/devtools/      MCP server, tools, watches, scenarios
+engine/src/editor/        the level editor (dangine_editor)
+engine/app/               dangine.exe
+engine/shaders/           GLSL
+game/sandbox/src/         the sandbox game
+game/sandbox/assets/      maps/, models/, anims/, data/, dialogue/, cutscenes/, quests.json
+tools/blockbench/, tools/Blender/   content pipelines for props and (planned) cave levels
+tests/                    engine_tests and game_tests (test_*.cpp), scenarios/*.json, engine_only/
 ```
 
 ## Conventions
 
-- C++20, clang-format (`.clang-format`), 4-space indent, 120 columns.
+- C++20, clang-format (`.clang-format`), 4-space indent, 110 columns.
 - Names: `PascalCase` types, `camelCase` functions and variables, `trailing_` members,
-  `kConstant`, cvars `prefix_name` (`r_` render, `sb_` sandbox, `ed_` editor).
-- Public headers start with a comment block saying what the module is for and how to use it;
-  each declaration has a `//` comment (Doxygen reads them through a filter, so no `///` churn).
+  `kConstant`, cvars `prefix_name` (`r_` render, `ed_` editor, `sb_` sandbox).
+- Public headers start with a comment block saying what the module is for and how to use it; each
+  declaration has a `//` comment (Doxygen reads them through a filter, so no `///` churn).
 - Units: metres; Blockbench files are 16 px per metre. +Y up, yaw 0 looks down -Z, angles in
   radians in code, degrees in data files.
 - No exceptions across the API; loaders return `bool` with an `std::string& error`.
 - No new third-party library without asking the user first.
-- Tests: a unit test for every engine module (`tests/test_<module>.cpp`); a scenario for every
-  gameplay feature (`tests/scenarios/<feature>.json`), driven through the same MCP tools Claude uses.
+- Tests follow the layers: engine and editor modules get unit tests in `engine_tests`; game logic
+  in `game_tests`; gameplay features a scenario (`tests/scenarios/<feature>.json`) driven through the
+  same MCP tools Claude uses. Run the tests of the side you changed (`docs/DEVTOOLS.md`).
 
 ## Devtools
 
-Every running engine serves MCP on `127.0.0.1:<mcp_port>` (default 7777; Claude's sessions use 7790 and up). See `docs/DEVTOOLS.md`.
-Prefer text tools (`entity_list`, `map_view`, `player_state`, `watch_get`, `ui_text`) to screenshots.
+Every running engine serves MCP on `127.0.0.1:<mcp_port>` (default 7777; Claude's sessions use 7790
+and up). Prefer text tools (`entity_list`, `map_view`, `player_state`, `watch_get`, `ui_text`,
+`ui_items`) to screenshots. See `docs/DEVTOOLS.md` and @ref devtools.
 
-## Major systems (short)
+## The guides
 
-- **Rendering**: everything draws into a low-res target, scaled up nearest-neighbour. 3D meshes,
-  billboard sprites, a 2D UI canvas (`drawRect`/`drawText`/`drawImage`, chunky pixels), and
-  full-resolution overlay meshes for editor gizmos.
-- **Levels**: grid maps (tile painting, `grid_map.h`), outdoor heightfields, blockout blocks, and
-  entities placed from the level JSON. The level JSON is also the editor's document. Dungeons
-  are hand-made in the editor (over MCP when an LLM helps). A `"generate"` block (seeded layout,
-  `dungeon_gen.h`) is a tool, not the norm: rough out a big layout, open it in the editor and save
-  it as a hand-made map; `random_dungeon` keeps it in play.
-- **Physics**: a static `CollisionWorld` (boxes and convex brushes), swept collide-and-slide with
-  a Quake-style controller.
-- **Animation**: keyframe tracks with easing (`anim.h`), clips sampled onto named bones, rigs loaded
-  from Blockbench `.bbmodel` files (`bbmodel.h`).
-- **Cutscenes**: the engine's `Sequence` (`sequence.h`) runs steps of parallel actions and can skip
-  to their end state; the game supplies the verbs (`cutscene.h`: camera, spawn, move, say, anim,
-  fade, title...) and loads scenes from `assets/cutscenes/*.json` (the intro: `intro.json`).
-- **Data tables**: CSV files (`assets/data/*.csv`) for weapons, enemies, NPCs, editable in a
-  spreadsheet or in the editor's table window, hot reloaded.
+| Engine | |
+|---|---|
+| @ref app_loop | the loop, the engine menu, the targets |
+| @ref scene | entities, components, prefabs, World and Scene, the hooks |
+| @ref rendering | the low-res target, meshes, sprites, the UI canvas, overlays |
+| @ref physics | collision and the Quake-style controller (moving to Jolt in M15) |
+| @ref levels | level files: grid, outdoor, generated; loading and travel |
+| @ref streaming | jobs, overworld chunks, dungeon areas and portals, sleep |
+| @ref animation | clips, Blockbench rigs and their rules, sequences, cutscenes |
+| @ref story | dialogue, conversations, quests, errands |
+| @ref devtools | the MCP server, tools and scenarios |
+| **Editor** | |
+| @ref editor | the level editor and how a game plugs into it |
+| **Game** | |
+| @ref game | the sandbox game: what it owns, its update order |
+
+Plans still being built are in `docs/design/` (`ENGINE_SPLIT.md`, `BLENDER.md`, `STREAMING.md`,
+`AI.md`); `docs/HISTORY.md` records each milestone. Commands and settings: `docs/COMMANDS.md`.
 
 ## Documentation
-
-Generated API and architecture docs (this file is the main page):
 
     cmake --preset debug
     cmake --build --preset debug --target docs
@@ -107,9 +158,6 @@ Generated API and architecture docs (this file is the main page):
 Output: `build/debug/docs/html/index.html`; warnings go to `build/debug/docs/doxygen-warnings.log`.
 The `docs` target is not part of the default build. Source comments stay plain `//`: a filter
 (`docs/tools/doxy_filter.py`) turns them into doxygen comments on the fly, so no source is edited.
-The Engine, Editor and Sandbox game groups are declared in `docs/groups.dox`. The guides live in
-`docs/engine/`, `docs/editor/` and `docs/sandbox/`; plans still being built live in `docs/design/`
-(`ENGINE_SPLIT.md`, `BLENDER.md`, `STREAMING.md`, `AI.md`); `docs/HISTORY.md` records each milestone.
-With Graphviz (`dot`, found on PATH or in `C:/Program Files/Graphviz/bin`) you also get class,
-collaboration, include / included-by, directory, call and caller graphs; without it doxygen's
-built-in diagrams are used.
+The Engine, Editor and Sandbox game groups are declared in `docs/groups.dox`. With Graphviz (`dot`,
+on PATH or in `C:/Program Files/Graphviz/bin`) you also get class, collaboration, include, directory,
+call and caller graphs.
