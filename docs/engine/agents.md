@@ -26,11 +26,24 @@ Kinds of entity that act or matter derive from it (is-a), and keep their data in
 | Intent | `Intent` (a `PlayerInput`) | what it wants this tick: move, yaw, run, jump, thrust, aim, named actions |
 | Movement | `Movement { rules }` | optional rules that shape the intent: a game's run, dodge, jetpack (`registerMovementRules`) |
 | Visual | `Visual { id }` | optional: what it looks like, an id the game resolves (Squadfare: `characters.json`) |
-| Body | `AgentBody` (a `PlayerBody`: Jolt character, goals, teleport) | moves by the intent |
+| Body | `AgentBody` (a `PlayerBody`: Jolt character, goals, teleport), or a body another system moves | moves by the intent |
+| Body state | `BodyState { velocity, onGround, knockedBack }` | how the body moved last tick, written by whichever body it is; rules and visuals read this |
+| Brain | `Brain` (`ai/brain.h`, docs/engine/ai.md) | optional: with the controller `"brain"`, a registered brain type decides the intent |
+| Navigation | `Navigation { target }` (`ai/navigation.h`) | optional: which way to a named target, asked of the navigator the game wired |
 
 `makeAgent(scene, entity, spec)` gives an entity the slots; `spawnAgent(scene, feet, spec)` makes a new
-one. `agentSystem(scene, dt)` runs every fixed tick: controllers, then movement rules, then bodies,
-then each Transform.
+one. `agentSystem(scene, dt)` runs every fixed tick: controllers, then movement rules (asleep agents
+skip both), then the character bodies and their Transforms.
+
+### Two kinds of body
+
+- **Character** (`AgentSpec::characterBody = true`, the default): the engine's `PlayerBody`, a Jolt
+  `CharacterVirtual`. For the player and allies: full collision, slopes, steps, knockback.
+- **Another system's** (`characterBody = false`): the agent gets no `AgentBody`; the game adds one a
+  module moves. The occupancy module's `ProbedBody` (`occupancy/probed_agent.h`) takes its velocity
+  from the agent's intent at its `walkSpeed` and writes `BodyState` after moving: cheap, no physics
+  shape, for mobs in numbers (Squadfare's waves, as the source's `SimpleBodySystem`).
+  `Agent::character()` is null for these, and they cannot be possessed.
 
 ## Possession and the view
 
@@ -44,9 +57,13 @@ first-person eye (the sandbox, which keeps using the Player's own body until it 
 
 ## Squadfare
 
-The player is an agent with the `squadfare_player` controller (the keys, the dodge and melee actions,
-the cursor's ground point as the aim) and the `squadfare` movement rules (`docs/squadfare/movement.md`),
-made and possessed in `playerArrived`.
+The game wires its agents at runtime in `src/agents/agent_factory.cpp`:
+- **The player:** the `squadfare_player` controller (the keys, the dodge, melee and jet actions, the
+  cursor's ground point as the aim), the `squadfare` movement rules (`docs/squadfare/movement.md`) on a
+  character body, made and possessed in `playerArrived`.
+- **Mobs** (`docs/squadfare/mobs.md`): the controller `brain` with the `melee_enemy` brain, the
+  `squadfare_mob` rules, a probed body, Navigation towards the flow field `player`, a melee weapon,
+  health, the enemy team.
 
 ## Picking a look in the editor
 

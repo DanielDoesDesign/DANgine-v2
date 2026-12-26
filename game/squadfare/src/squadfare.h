@@ -6,6 +6,7 @@
 // (dangine_pixelcam); combat (combat.h); the match loop arrives in later steps.
 #include "combat.h"
 #include "agents/movement/move_rules.h"
+#include "navigation/tile_navigation.h"
 
 #include <dangine/area_cull.h>
 #include <dangine/camera_rig.h>
@@ -50,6 +51,7 @@ private:
     std::string startVisual_; // the level's player_start "visual" (empty: sf_visual)
     bool viewDrawn_ = false; // the pixel camera has drawn a frame (its unsnapped camera aims the cursor)
     dangine::Occupancy occ_; // many movers (dangine_occupancy): the grid and the probed bodies' ground
+    TileNavigation nav_;     // tile levels feed occ_ and flow_; the mobs' flow field towards the player
     double tickMs_ = 0.0;    // update's time last tick (watch sf_tick_ms)
     dangine::CVar* wakeRadius_ = nullptr; // sf_wake_radius
 };

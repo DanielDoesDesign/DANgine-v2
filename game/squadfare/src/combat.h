@@ -18,6 +18,8 @@ class PixelCamera;
 
 namespace squadfare {
 
+inline constexpr int kPlayerTeam = 1, kEnemyTeam = 2; // combat Team ids
+
 // The floor under a point: a ray down the collision world from just above it (y itself when none).
 float groundBelow(const dangine::Scene& scene, const glm::vec3& at);
 

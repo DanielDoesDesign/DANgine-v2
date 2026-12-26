@@ -156,7 +156,8 @@ and up). Prefer text tools (`entity_list`, `map_view`, `player_state`, `watch_ge
 | @ref animation | clips, Blockbench rigs and their rules, sequences, cutscenes |
 | @ref story | dialogue, conversations, quests, errands |
 | @ref devtools | the MCP server, tools and scenarios |
-| @ref agents | `Entity` (the class every thing in the world is) and `Agent` (an entity that acts): controller, intent, movement rules, body; possession; the view kept separate |
+| @ref agents | `Entity` (the class every thing in the world is) and `Agent` (an entity that acts): controller, intent, movement rules, body (character or another system's), body state; possession; the view kept separate |
+| @ref ai | the AI foundation: the Brain slot and brain types, the Navigation slot and the game's navigator |
 | @ref camera_rig | the camera rig (follow, 45° turns, pitch), the active camera, the Player's body and view, the free cursor and its ray |
 | @ref pixelcam | module `dangine_pixelcam`: zoom by internal resolution, texel snap, smooth-pixel upscale, the screen UI layer |
 | @ref tiles | module `dangine_tiles`: the tile level kind, the `.tiles` sidecar, chunk meshing on jobs, `tileHeightAt`, a Jolt mesh per chunk |
@@ -169,6 +170,7 @@ and up). Prefer text tools (`entity_list`, `map_view`, `player_state`, `watch_ge
 | @ref game_layout | the standard game folder and engine modules |
 | @ref squadfare_game | Squadfare: running it, its code |
 | @ref squadfare_maps | Squadfare's maps: the Python exporter, the `.tiles` sidecar, the entities |
+| @ref squadfare_mobs | Squadfare's mobs: archetypes, the factory, the melee brain on the flow field, the melee weapon |
 | @ref game | the sandbox game (parked): what it owns, its update order |
 
 Plans still being built are in `docs/design/` (`ENGINE_SPLIT.md`, `BLENDER.md`, `STREAMING.md`,

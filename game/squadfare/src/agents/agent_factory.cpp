@@ -1,14 +1,68 @@
 #include "agents/agent_factory.h"
 
+#include "agents/brain/melee_enemy_brain.h"
 #include "agents/movement/jetpack.h"
 #include "agents/movement/mover.h"
 #include "agents/stats/stamina.h"
+#include "agents/weapon/melee_attack.h"
+#include "combat.h"
+#include "navigation/tile_navigation.h"
 
+#include <dangine/ai/brain.h>
+#include <dangine/ai/navigation.h>
+#include <dangine/combat/combat.h>
+#include <dangine/combat/team.h>
+#include <dangine/components.h>
+#include <dangine/log.h>
 #include <dangine/player.h>
+#include <dangine/sleep.h>
 
 namespace squadfare {
 
 using namespace dangine;
+namespace cb = dangine::combat;
+
+namespace {
+constexpr glm::vec3 kEnemyTint{1.0f, 0.55f, 0.55f}; // an enemy's red cast
+
+std::uint32_t gSeed = 12345; // every spawn draws a brain seed from it, so a scenario's mobs repeat
+std::uint32_t nextSeed() {
+    gSeed ^= gSeed << 13;
+    gSeed ^= gSeed >> 17;
+    gSeed ^= gSeed << 5;
+    return gSeed | 1u;
+}
+
+// The movement numbers mobs start from: the player row (base speed, gravity...), loaded once.
+const MoveRules& baseRules() {
+    static const MoveRules rules = [] {
+        MoveRules r;
+        std::string error;
+        if (!loadMoveRules("player", r, error)) log::warn("squadfare: {}", error);
+        return r;
+    }();
+    return rules;
+}
+
+// A new entity on the ground at (x, z), made an agent driven by a brain over a probed body.
+EntityId spawnBrainAgent(Scene& scene, Occupancy& occ, glm::vec2 at, const char* name, const std::string& movement) {
+    Registry& reg = scene.registry;
+    const EntityId e = reg.create();
+    const glm::vec3 p(at.x, occ.ground.heightAt(at.x, at.y), at.y);
+    reg.add<Name>(e, {name});
+    reg.add<Transform>(e, {.position = p});
+    reg.add<PrevPose>(e, {.position = p});
+    makeAgent(scene, e, {.controller = "brain", .movement = movement, .characterBody = false});
+    return e;
+}
+
+// Takes a cell, or gives the entity back: false when the grid is full.
+bool place(Scene& scene, Occupancy& occ, EntityId e) {
+    if (placeOccupant(scene, occ, e)) return true;
+    scene.registry.destroy(e);
+    return false;
+}
+} // namespace
 
 Agent wirePlayer(Scene& scene, const MoveRules& rules, const std::string& visual) {
     const Agent player = makeAgent(scene, scene.playerEntity, {.controller = "squadfare_player", .movement = "squadfare"});
@@ -24,6 +78,44 @@ Agent wirePlayer(Scene& scene, const MoveRules& rules, const std::string& visual
     scene.registry.add<Jetpack>(scene.playerEntity, jet);
     scene.registry.add<Visual>(scene.playerEntity, {visual});
     return player;
+}
+
+EntityId spawnMob(Scene& scene, Occupancy& occ, const MobArchetype& m, glm::vec2 at) {
+    Registry& reg = scene.registry;
+    const EntityId e = spawnBrainAgent(scene, occ, at, m.id.c_str(), "squadfare_mob");
+    MoveRules rules = baseRules();
+    rules.speedFactor = m.speedFactor;
+    ProbedBody body;
+    applyMoveRules(rules, body);
+    reg.add<ProbedBody>(e, body);
+    reg.add<Mover>(e, {rules});
+    // Its mind: the brain, its tuning, the way to the player.
+    reg.add<Brain>(e, {.type = m.brain, .rng = nextSeed()});
+    reg.add<MeleeEnemyTuning>(e, {.aggroRadius = m.aggroRadius, .attackRange = m.attackRange, .forwardWeight = m.forwardWeight,
+                                  .strafeWeight = m.strafeWeight, .preferredRange = m.preferredRange,
+                                  .strafeFlipInterval = m.strafeFlipInterval});
+    reg.add<Navigation>(e, {kPlayerField});
+    // Its weapon, health and side.
+    reg.add<MeleeAttack>(e, {.damage = m.damage, .cooldown = m.attackCooldown, .reach = m.attackRange,
+                             .knockback = m.knockback, .knockbackUp = m.knockbackUp});
+    reg.add<cb::Health>(e, {.value = m.health, .max = m.health});
+    reg.add<cb::Hurtbox>(e, {}); // the source's agents: radius 0.1, height 0.4
+    reg.add<cb::Team>(e, {.id = kEnemyTeam});
+    if (!m.loot.empty() && m.loot != "-") reg.add<LootDrop>(e, {m.loot});
+    // How it looks.
+    reg.add<Visual>(e, {m.visual});
+    reg.add<Tint>(e, {kEnemyTint});
+    return place(scene, occ, e) ? e : kNoEntity;
+}
+
+EntityId spawnWanderer(Scene& scene, Occupancy& occ, glm::vec2 at, bool awake) {
+    Registry& reg = scene.registry;
+    const EntityId e = spawnBrainAgent(scene, occ, at, "sf_mob", "");
+    reg.add<ProbedBody>(e, {.walkSpeed = 1.5f});
+    reg.add<Brain>(e, {.type = "wander", .rng = nextSeed()});
+    reg.add<Wanderer>(e);
+    if (awake) reg.add<StayAwake>(e);
+    return place(scene, occ, e) ? e : kNoEntity;
 }
 
 } // namespace squadfare

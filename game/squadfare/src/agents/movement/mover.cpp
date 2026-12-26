@@ -95,12 +95,18 @@ void playerMoveTick(PlayerInput& in, const BodyState& body, const glm::vec3& pos
     }
 }
 
-void mobMoveTick(PlayerInput& in, Mover& m) {
+void mobMoveTick(PlayerInput& in, const glm::vec3& position, Mover& m) {
     in.thrust = glm::vec2(0.0f);
     in.move = snap8(in.move);
     const bool moving = in.move != glm::vec2(0.0f);
-    if (moving) m.facing = glm::normalize(worldDirection(in.move, in.yaw));
-    m.state = !moving ? MoveState::Idle : in.run ? MoveState::Running : MoveState::Walking;
+    if (moving) {
+        m.facing = glm::normalize(worldDirection(in.move, in.yaw));
+    } else if (in.hasAim) {
+        const glm::vec2 d(in.aim.x - position.x, in.aim.z - position.z);
+        if (glm::dot(d, d) > kEps) m.facing = glm::normalize(d);
+    }
+    if (moving) m.state = in.run ? MoveState::Running : MoveState::Walking;
+    else m.state = in.holding(moveActions().melee) ? MoveState::Lunge : MoveState::Idle;
 }
 
 void registerMoverRules() {
@@ -111,7 +117,7 @@ void registerMoverRules() {
     registerMovementRules("squadfare_mob", [](Agent& a, float) {
         Mover* m = a.get<Mover>();
         if (!m) return;
-        mobMoveTick(a.intent(), *m);
+        mobMoveTick(a.intent(), a.transform().position, *m);
         a.transform().yawDeg = glm::degrees(std::atan2(m->facing.x, m->facing.y)); // +z at 0
     });
 }

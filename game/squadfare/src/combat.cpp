@@ -31,7 +31,6 @@ float groundBelow(const Scene& scene, const glm::vec3& at) {
 }
 
 namespace {
-constexpr int kPlayerTeam = 1, kEnemyTeam = 2;
 constexpr float kMuzzleHeight = 0.2f; // projectiles fly at the agents' middle (hurtbox height 0.4)
 constexpr float kNumberRise = 0.6f, kNumberTime = 0.75f; // floating numbers: metres up, seconds (ease-out quart)
 

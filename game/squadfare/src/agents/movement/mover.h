@@ -30,8 +30,9 @@ struct Mover {
 // for knockback. `body` is how it moved (ground, knockback); `position` its feet (the lunge's aim).
 void playerMoveTick(dangine::PlayerInput& in, const dangine::BodyState& body, const glm::vec3& position, Mover& m,
                     Stamina* st, float dt);
-// A mob's rules, one tick: the 8-way snap and the state; it faces where it moves.
-void mobMoveTick(dangine::PlayerInput& in, Mover& m);
+// A mob's rules, one tick: the 8-way snap and the state; it faces where it moves, and standing, its
+// aim (from `position`). Holding melee while standing shows the attack.
+void mobMoveTick(dangine::PlayerInput& in, const glm::vec3& position, Mover& m);
 
 // Registers the movement rules "squadfare" and "squadfare_mob" (agent.h).
 void registerMoverRules();

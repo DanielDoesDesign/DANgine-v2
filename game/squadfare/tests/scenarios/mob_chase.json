@@ -1,0 +1,19 @@
+{
+  "name": "mobs: a scout (an agent: melee_enemy brain over a probed body) closes in on the player, attacks within reach, and its swing hurts",
+  "steps": [
+    {"step": 5},
+    {"exec": "sf_spawn zombie_scout 9 5"},
+    {"step": 2},
+    {"expect": "sf_zombies", "eq": 1},
+    {"expect": "sf_mob_state", "eq": 1, "note": "6 m away: inside the 15 m aggro radius at once"},
+    {"expect": "sf_mob_dist", "gt": 5},
+    {"until": {"watch": "sf_mob_state", "eq": 2}, "max": 900, "note": "it walks up to within 0.8 m"},
+    {"expect": "sf_mob_dist", "le": 0.8},
+    {"until": {"watch": "sf_mob_swings", "ge": 1}, "max": 60},
+    {"step": 1},
+    {"expect": "sf_player_hp", "lt": 100, "note": "10 damage"},
+    {"exec": "sf_zombies clear"},
+    {"step": 1},
+    {"expect": "sf_zombies", "eq": 0}
+  ]
+}

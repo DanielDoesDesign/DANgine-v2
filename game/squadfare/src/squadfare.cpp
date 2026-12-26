@@ -1,5 +1,8 @@
 #include "squadfare.h"
 #include "agents/agent_factory.h"
+#include "agents/brain/melee_enemy_brain.h"
+#include "agents/brain/wander_brain.h"
+#include "agents/debug/mob_commands.h"
 #include "agents/debug/movement_debug.h"
 #include "agents/input/player_intent.h"
 #include "agents/movement/jetpack.h"
@@ -7,7 +10,7 @@
 #include "agents/stats/stamina.h"
 #include "agents/visual/agent_visual.h"
 #include "agents/visual/characters.h"
-#include "mobs.h"
+#include "agents/weapon/melee_attack.h"
 
 #include <dangine/agent.h>
 #include <dangine/area_stream.h>
@@ -107,7 +110,11 @@ bool Squadfare::init(GameContext& ctx) {
                          });
 
     registerOccupancy(scene, occ_); // before the first load: it resets the grid on every load
-    registerMobs(scene, occ_);
+    nav_.attach(scene, flow_, occ_); // tile levels feed the occupancy grid and the flow fields
+    // Mobs (agents/): their brains (the AI foundation, ai/brain.h), the factory's console commands.
+    registerMeleeEnemyBrain();
+    registerWanderBrain();
+    registerMobCommands(scene, occ_);
     wakeRadius_ = cvars().add("sf_wake_radius", "60", "metres from the player beyond which mobs sleep (sleep.h)");
     watch("sf_tick_ms", [this] { return tickMs_; }, "Squadfare's update time last tick (ms)");
     combat_.init(scene); // weapons, loot, particles (combat.h)
@@ -154,10 +161,11 @@ void Squadfare::update(float dt) {
     pixelCamera_.update(dt);
     jetPlumeSystem(ctx_->scene, combat_.particles());
     combat_.update(ctx_->scene, dt, cursorPoint_ ? &*cursorPoint_ : nullptr); // projectiles, explosions, loot, particles
+    meleeAttackSystem(ctx_->scene, dt);
     agentVisualSystem(ctx_->scene, dt, rig_.yaw());
     sleepSystem(ctx_->scene, wakeRadius_->asFloat());
-    wanderSystem(ctx_->scene, dt);
-    probedBodySystem(ctx_->scene, occ_, dt);
+    probedBodySystem(ctx_->scene, occ_, dt); // the mobs' bodies, by their intents (agentSystem ran in updateView)
+    nav_.tick(ctx_->scene, dt);
     flow_.tick();
     flowDemo_.tick(dt);
     tickMs_ = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();

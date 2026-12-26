@@ -1,0 +1,56 @@
+# Mobs {#squadfare_mobs}
+
+Squadfare's wave mobs, ported from `gameplay/agents/` (agent_factory.gd, archetypes_mob/,
+melee_enemy_brain.gd, mob_movement.gd, melee_attack.gd). Each mob is an engine agent
+(`docs/engine/agents.md`) the factory wires at runtime.
+
+## Where things are (`game/squadfare/src/`)
+
+| File | The source's | What |
+|---|---|---|
+| `agents/archetypes.*` | `archetypes_mob/*.tres`, `mob_strategy.gd` | `assets/data/mobs.csv`: one row per archetype |
+| `agents/agent_factory.*` | `factory/agent_factory.gd` | `wirePlayer`, `spawnMob`, `spawnWanderer` |
+| `agents/brain/melee_enemy_brain.*` | `melee_enemy_brain.gd` | the brain `melee_enemy` |
+| `agents/brain/wander_brain.*` | | the benchmark's brain `wander` |
+| `agents/movement/mover.*` | `mob_movement.gd` | the rules `squadfare_mob`: the 8-way snap, facing, the state its sprite shows |
+| `agents/weapon/melee_attack.*` | `melee_attack.gd` | the swing: damage, knockback, cooldown |
+| `agents/visual/agent_visual.*` | `SpriteManager.gd` | the sheet of every agent's `Visual`, its facing and action |
+| `agents/debug/mob_commands.*` | | console commands and watches |
+| `navigation/tile_navigation.*` | `navigation_flowfield.gd` | the tile map feeds the occupancy grid and the flow fields; the field `player` |
+
+## A mob
+
+A probed body (occupancy module: no physics shape, one 0.5 m cell each, so they never stack), the
+controller `brain` running `melee_enemy`, the rules `squadfare_mob`, `Navigation { "player" }`, a
+`MeleeAttack`, `Health`, a `Hurtbox`, the enemy team, its loot table, and its `Visual` tinted red.
+
+| Archetype | Health | Speed factor | Look |
+|---|---|---|---|
+| `zombie_grunt` | 100 | 0.3 (0.5 m/s) | MaleSpear |
+| `zombie_scout` | 30 | 0.8 (1.3 m/s) | FemaleSpear |
+| `zombie_brute` | 200 | 0.2 (0.3 m/s) | MaleNoGun |
+
+All swing for 10 damage every 3 s within 0.8 m, knockback 10 m/s.
+
+## The brain `melee_enemy`
+
+| State | Does | Leaves |
+|---|---|---|
+| flow | follows the flow field towards the player; straight at the player where there is none (grid levels) | aggro, within 15 m |
+| aggro | closes in, mixing forward (0.8) and a strafe (0.3) whose side flips every 2.5 s; near the preferred range (1.5 m) it circles more | attack within 0.8 m; flow beyond 22.5 m |
+| attack | stands, faces the player, holds melee | aggro out of reach |
+
+The flow field `player` is rebuilt on a worker when the player has moved a metre, at most twice a
+second. Differences from the source: separation from other mobs is the occupancy grid's (no
+`compute_separation`); the target is always the player; no 0.1 s hitbox delay; knockback does not move
+mobs yet (probed bodies have none).
+
+## Console and watches
+
+`sf_spawn <archetype> x z [n]`, `sf_zombies [clear]`; the benchmark's `sf_mobs <n> [awake] | clear` and
+`sf_mob x z [awake]` (`docs/engine/occupancy.md`). Watches: `sf_zombies`, `sf_mobs`, and the newest
+mob's `sf_mob_state` (0 flow, 1 aggro, 2 attack), `sf_mob_x`, `sf_mob_z`, `sf_mob_dist`, `sf_mob_swings`.
+
+## Tests
+
+`mob_chase` (sf_test): a scout closes in, attacks within reach, and its swing hurts.

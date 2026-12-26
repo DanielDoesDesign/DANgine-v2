@@ -57,7 +57,9 @@ drawOccupancy(occ_);                      // render: the occ_draw view
 - **The ground** is `levelGround(world)`: a grid level's tile rectangle, its floor height
   (`gridFloorHeight`) and its closed tiles as walls; an outdoor level the terrain's rectangle and
   height. A level whose height is not in the `GridMap` (a tile level, step 8's `dangine_tiles`) sets
-  `Occupancy::heightHook` (and `blockedHook`), which the reset uses instead.
+  `Occupancy::heightHook` (and `blockedHook`, `boundsHook`), which the reset uses instead (Squadfare
+  sets all three from its tile map: `navigation/tile_navigation.cpp`). A probed body with an `Intent`
+  is an agent's body (`probed_agent.h`): its velocity comes from the intent, and it writes `BodyState`.
 - **Occupants.** An entity with an `Occupant` holds a cell. On its first tick (or after a level reset)
   it claims the cell it stands in, else the nearest free one, and snaps to its centre (Squadfare lerps
   there). After that it never steps into a cell another holds: a move whose next cell is taken loses its
@@ -93,7 +95,7 @@ An `EdgeHold` still holds either way.
 ## The benchmark (Squadfare)
 
 Squadfare's benchmark mobs (`game/squadfare/src/mobs.*`) are probed bodies with an `Occupant` and a
-placeholder `Wander` brain: every 1 to 3 s a new heading at 1.5 m/s, or a pause. `sf_mobs <n> [awake]`
+placeholder brain `wander` (an agent: `docs/engine/ai.md`): every 1 to 3 s a new heading at 1.5 m/s, or a pause. `sf_mobs <n> [awake]`
 spawns n on random free cells (`awake`: `StayAwake`), `sf_mobs clear` removes them, `sf_mob x z [awake]`
 spawns one. Squadfare runs `sleepSystem` with `sf_wake_radius` (60 m) and reports `sf_tick_ms`, its whole
 update's time last tick.
