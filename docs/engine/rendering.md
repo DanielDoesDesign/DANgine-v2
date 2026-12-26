@@ -11,6 +11,7 @@ the abstract `Renderer` (`renderer.h`); the only implementation is the OpenGL 4.
 |---|---|---|
 | sky, clear | `Renderer::clear`, `drawSky` (`SkySettings`) | gradient, clouds, sun disc |
 | world meshes | `createMesh(MeshData)`, `drawMesh(mesh, texture, model, ...)` | per-vertex colour is baked light; fog and quantised light bands in the shader |
+| see-through meshes | `drawMeshDithered(mesh, texture, model, tint, coverage)` | `drawMesh` with only `coverage` (0..1) of its pixels drawn, in a 4×4 ordered dither on the screen: no blending or sorting (placement ghosts) |
 | sprites | `drawSprite` (billboards, batched in `sprite_batch.cpp`) | torches, items, slimes |
 | 2D UI canvas | `drawRect`, `drawText`, `drawImage` | chunky pixels, `uiSize()` is the canvas, `textWidth` measures |
 | screen layer | the same calls after `setUILayer(UILayer::Screen)` | drawn after the upscale over the picture, on `setScreenCanvas`'s canvas: a HUD that ignores zoom and blit shifts |

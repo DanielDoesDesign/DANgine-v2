@@ -260,7 +260,7 @@ EntityId Combat::fireFromPlayer(Scene& scene, const std::string& weapon, const g
     return cb::fire(scene, weapon, muzzle, dir, scene.playerEntity, team ? team->id : cb::kNoTeam);
 }
 
-void Combat::update(Scene& scene, float dt, const glm::vec3* aim) {
+void Combat::update(Scene& scene, float dt, const glm::vec3* aim, bool canFire) {
     Registry& reg = scene.registry;
     const EntityId player = scene.playerEntity;
     if (reg.has<Transform>(player) && !reg.has<cb::Health>(player)) { // a new player entity (a level load)
@@ -272,7 +272,7 @@ void Combat::update(Scene& scene, float dt, const glm::vec3* aim) {
         reg.add<cb::Team>(player, {.id = kPlayerTeam});
         reg.add<lt::Collector>(player, {}); // the source's pickup bubble: 1.2 m
     }
-    if (input().pressed(Key::MouseLeft)) fireFromPlayer(scene, weapon_, aim); // at the cursor's ground point
+    if (canFire && input().pressed(Key::MouseLeft)) fireFromPlayer(scene, weapon_, aim); // at the cursor's ground point
 
     cb::combatSystem(scene, dt);
     lt::lootSystem(scene, dt);

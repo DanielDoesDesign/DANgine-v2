@@ -1,0 +1,29 @@
+{
+  "name": "placement: a turret built next to the player costs 5 gold; a taken tile, too far away or too little gold refuses; coins add gold",
+  "steps": [
+    {"step": 5},
+    {"expect": "sf_gold", "eq": 10, "note": "sf_start_gold"},
+    {"exec": "sf_place"},
+    {"expect": "sf_placing", "eq": 1},
+    {"exec": "sf_place"},
+    {"exec": "sf_place_at 5 3"},
+    {"step": 1},
+    {"expect": "sf_buildings", "eq": 1},
+    {"expect": "sf_gold", "eq": 5},
+    {"exec": "sf_place_at 5.2 3.1", "note": "the same tile: refused"},
+    {"exec": "sf_place_at 30 3", "note": "out of reach: refused"},
+    {"step": 1},
+    {"expect": "sf_buildings", "eq": 1},
+    {"expect": "sf_gold", "eq": 5},
+    {"exec": "sf_gold 4"},
+    {"exec": "sf_place_at 3 5", "note": "4 gold: refused"},
+    {"step": 1},
+    {"expect": "sf_buildings", "eq": 1},
+    {"exec": "sf_target 4 3 1 2 basic_enemy"},
+    {"exec": "sf_fire disc 4 3"},
+    {"until": {"watch": "sf_gold", "ge": 5}, "max": 600, "note": "the kill's coins fly to the player"},
+    {"exec": "sf_place_at 3 5"},
+    {"step": 1},
+    {"expect": "sf_buildings", "eq": 2}
+  ]
+}

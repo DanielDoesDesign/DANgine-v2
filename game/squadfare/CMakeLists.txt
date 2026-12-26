@@ -8,6 +8,8 @@ add_library(squadfare_game STATIC
     src/squadfare.cpp
     src/combat.cpp
     src/buildings/building.cpp
+    src/buildings/economy.cpp
+    src/buildings/placement.cpp
     src/buildings/spawner.cpp
     src/buildings/turret.cpp
     src/camera/camera_rig.cpp

@@ -1,0 +1,40 @@
+#pragma once
+// Building placement (G_PlacementService.gd): B toggles it, a ghost of a turret follows the cursor,
+// snapped to the tile under it, green where it may go and red where not; a left click there spends the
+// gold and builds it for the player's team. It may go on a tile inside the level, on flat ground, clear
+// of buildings and bodies, within reach of the player, when the team has the gold.
+#include <dangine/occupancy/occupancy.h>
+#include <dangine/renderer.h>
+#include <dangine/scene.h>
+
+#include <glm/vec3.hpp>
+#include <string>
+
+namespace squadfare {
+
+class Placement {
+public:
+    // Console sf_place (toggle) and sf_place_at; watches sf_placing, sf_ghost_ok, sf_ghost_x, sf_ghost_z.
+    void init(dangine::Scene& scene, dangine::Occupancy& occ);
+    // The fixed tick: B, the ghost under `cursor` (null: none), a click builds. `feet`: the player's.
+    void update(const glm::vec3* cursor, const glm::vec3& feet);
+    // The ghost, dithered, after the level with its camera.
+    void draw(dangine::Renderer& r) const;
+    // Placing: the left click builds instead of firing.
+    bool active() const { return on_; }
+    // Builds at the tile holding (x, z) when it may; "" on success, else why not.
+    std::string placeAt(float x, float z, const glm::vec3& feet);
+
+private:
+    glm::vec3 snap(float x, float z) const;                       // the tile centre on the ground
+    std::string whyNot(const glm::vec3& at, const glm::vec3& feet) const; // "" when it may go there
+
+    dangine::Scene* scene_ = nullptr;
+    dangine::Occupancy* occ_ = nullptr;
+    std::string kind_ = "turret";
+    bool on_ = false, shown_ = false, ok_ = false;
+    glm::vec3 at_{0.0f};
+    glm::vec3 feet_{0.0f};
+};
+
+} // namespace squadfare

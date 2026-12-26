@@ -35,7 +35,8 @@ public:
     // The fixed tick: the player's combat parts, firing (left mouse button, at `aim`: the free
     // cursor's ground point, else the way the player faces), the systems, the floating numbers,
     // dressing new projectiles and pickups with sprites.
-    void update(dangine::Scene& scene, float dt, const glm::vec3* aim = nullptr);
+    // canFire false: the click is someone else's (placing a building).
+    void update(dangine::Scene& scene, float dt, const glm::vec3* aim = nullptr, bool canFire = true);
     // The particles, after the level with its camera.
     void draw(dangine::Renderer& r, float alpha);
     // The particle pool, shared with the game's other effects (the jetpack's plume).

@@ -5,6 +5,7 @@
 // the camera rig (Q/E turn, Up/Down pitch, the mouse a free cursor), seen through the pixel camera
 // (dangine_pixelcam); combat (combat.h); the match loop arrives in later steps.
 #include "combat.h"
+#include "buildings/placement.h"
 #include "agents/movement/move_rules.h"
 #include "navigation/tile_navigation.h"
 
@@ -44,6 +45,7 @@ private:
     dangine::AreaCull cull_;
     std::optional<glm::vec3> cursorPoint_;  // where the free cursor points in the world (this tick)
     Combat combat_; // step 14: weapons, loot, particles
+    Placement placement_; // B: build turrets with the team's gold (buildings/placement.h)
     double time_ = 0.0;
     bool levelOk_ = false;
     std::string startVisual_; // the level's player_start "visual" (empty: sf_visual)

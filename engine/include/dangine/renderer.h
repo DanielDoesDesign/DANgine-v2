@@ -250,6 +250,13 @@ public:
     // (e.g. with sampleGridLight at their position).
     virtual void drawMesh(MeshHandle mesh, TextureHandle texture, const glm::mat4& model,
                           const glm::vec4& tint = glm::vec4(1.0f)) = 0;
+    // drawMesh with only `coverage` (0..1) of its pixels drawn, in a fixed 4x4 ordered-dither
+    // pattern on the screen: see-through without blending or sorting (placement ghosts, fading
+    // props). 1 is drawMesh.
+    virtual void drawMeshDithered(MeshHandle mesh, TextureHandle texture, const glm::mat4& model,
+                                  const glm::vec4& tint, float coverage) {
+        if (coverage > 0.0f) drawMesh(mesh, texture, model, tint);
+    }
 
     // Overlay meshes (editor gizmos: arrows, rings, handles, translucent boxes): drawn after the
     // frame at the window's full resolution over the frame's area, so they stay crisp however

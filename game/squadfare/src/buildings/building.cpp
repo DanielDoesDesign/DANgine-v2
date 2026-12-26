@@ -30,14 +30,15 @@ struct Kind {
     const char* name;
     glm::vec3 size; // metres (the source's collision boxes)
     int health;     // the source's Health
+    int cost;       // gold to build one (0: not built by players)
 };
 // commandBuilding.tscn (a stepped 3.4 m block), spawner.tscn (radius 1.37, 1.5 high), turret.tscn,
 // generator.tscn.
 constexpr std::array<Kind, 4> kKinds{{
-    {"command", {3.4f, 3.5f, 3.4f}, 2000},
-    {"spawner", {2.7f, 1.5f, 2.7f}, 500},
-    {"turret", {1.0f, 1.2f, 1.0f}, 250},
-    {"generator", {0.8f, 1.0f, 0.8f}, 500},
+    {"command", {3.4f, 3.5f, 3.4f}, 2000, 0},
+    {"spawner", {2.7f, 1.5f, 2.7f}, 500, 0},
+    {"turret", {1.0f, 1.2f, 1.0f}, 250, 5},
+    {"generator", {0.8f, 1.0f, 0.8f}, 500, 0},
 }};
 
 const Kind* kindOf(std::string_view name) {
@@ -137,9 +138,7 @@ void registerBuildings(Scene& scene, Occupancy& occ) {
                              if (!k) return void(out += "usage: sf_building <command|spawner|turret|generator> <x> <z> [team]\n");
                              const float x = std::stof(a[2]), z = std::stof(a[3]);
                              const int team = a.size() > 4 ? std::stoi(a[4]) : 0;
-                             const EntityId e = spawnBuilding(*s, *k, {x, occ.ground.heightAt(x, z), z}, 0.0f);
-                             s->registry.get<cb::Team>(e)->id = team;
-                             s->registry.get<Tint>(e)->color = teamTint(team);
+                             const EntityId e = placeBuilding(*s, k->name, {x, occ.ground.heightAt(x, z), z}, team);
                              if (a.size() > 5) s->registry.get<cb::Health>(e)->value = std::stoi(a[5]);
                              out +=std::format("{} {} (team {})\n", k->name, e, team);
                          });
@@ -163,6 +162,27 @@ void registerBuildings(Scene& scene, Occupancy& occ) {
         }, std::format("Squadfare: team {}'s Command health (0 when gone)", team));
     }
 }
+
+EntityId placeBuilding(Scene& scene, std::string_view kind, const glm::vec3& at, int team) {
+    const Kind* k = kindOf(kind);
+    if (!k) return kNoEntity;
+    const EntityId e = spawnBuilding(scene, *k, at, 0.0f);
+    scene.registry.get<cb::Team>(e)->id = team;
+    scene.registry.get<Tint>(e)->color = teamTint(team);
+    return e;
+}
+
+glm::vec3 buildingSize(std::string_view kind) {
+    const Kind* k = kindOf(kind);
+    return k ? k->size : glm::vec3(0.0f);
+}
+
+int buildingCost(std::string_view kind) {
+    const Kind* k = kindOf(kind);
+    return k ? k->cost : 0;
+}
+
+glm::vec3 buildingTint(int team) { return teamTint(team); }
 
 float buildingDistance(const Scene& scene, EntityId building, const glm::vec3& p) {
     const Building* b = scene.registry.get<Building>(building);

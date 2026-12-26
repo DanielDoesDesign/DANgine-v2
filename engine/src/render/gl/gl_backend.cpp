@@ -537,11 +537,20 @@ public:
 
     void drawMesh(MeshHandle meshHandle, TextureHandle textureHandle, const glm::mat4& model,
                   const glm::vec4& tint) override {
+        drawWorldMesh(meshHandle, textureHandle, model, tint, 1.0f);
+    }
+    void drawMeshDithered(MeshHandle meshHandle, TextureHandle textureHandle, const glm::mat4& model,
+                          const glm::vec4& tint, float coverage) override {
+        drawWorldMesh(meshHandle, textureHandle, model, tint, std::clamp(coverage, 0.0f, 1.0f));
+    }
+    void drawWorldMesh(MeshHandle meshHandle, TextureHandle textureHandle, const glm::mat4& model,
+                       const glm::vec4& tint, float coverage) {
         GLMesh* mesh = meshes_.get(meshHandle);
         if (!mesh) return;
         GLuint* tex = textures_.get(textureHandle);
 
         setWorldUniforms(model, tint);
+        glProgramUniform1f(worldProgram_, 3, coverage);
         glPolygonMode(GL_FRONT_AND_BACK, wireframe_ ? GL_LINE : GL_FILL);
         glEnable(GL_DEPTH_TEST);
         glDepthFunc(GL_LESS);
@@ -787,6 +796,7 @@ private:
         glProgramUniformMatrix4fv(worldProgram_, 0, 1, GL_FALSE, &model[0][0]);
         glProgramUniform4f(worldProgram_, 1, tint.r, tint.g, tint.b, tint.a);
         glProgramUniform1f(worldProgram_, 2, 0.0f); // no flash (sprite ranges set their own)
+        glProgramUniform1f(worldProgram_, 3, 1.0f); // solid (drawMeshDithered sets its own)
         if (volumeDirty_) {
             volumeDirty_ = false;
             VolumeUniforms v{};

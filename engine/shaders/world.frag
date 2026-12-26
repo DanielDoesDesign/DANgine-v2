@@ -17,6 +17,7 @@ layout(std140, binding = 2) uniform WorldFS { // per camera / fog change
 };
 layout(location = 1) uniform vec4 uTint; // per draw: light/colour for dynamic objects
 layout(location = 2) uniform float uFlash; // per draw: 0..1 towards white (a sprite's hit flash)
+layout(location = 3) uniform float uCoverage; // per draw: 1 solid; less keeps that share of pixels (ordered dither)
 
 layout(std140, binding = 5) uniform Volume {
     vec4 uCamera;  // xyz, w = time
@@ -31,6 +32,11 @@ float band(float v, float levels) {
 }
 
 void main() {
+    if (uCoverage < 1.0) { // Bayer 4x4 screen-door: see-through without blending or sorting
+        const float bayer[16] = float[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+        ivec2 p = ivec2(gl_FragCoord.xy) & 3;
+        if (uCoverage <= (bayer[p.y * 4 + p.x] + 0.5) / 16.0) discard;
+    }
     vec4 tex = texture(uTex, vUV);
     if (tex.a < 0.5) {
         discard; // cut-out transparency

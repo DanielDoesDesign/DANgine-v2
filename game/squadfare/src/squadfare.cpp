@@ -1,5 +1,6 @@
 #include "squadfare.h"
 #include "buildings/building.h"
+#include "buildings/economy.h"
 #include "buildings/spawner.h"
 #include "buildings/turret.h"
 #include "camera/camera_rig.h"
@@ -130,6 +131,8 @@ bool Squadfare::init(GameContext& ctx) {
     registerBuildings(scene, occ_); // the level's buildings (buildings/building.h), before combat's death clean-up
     registerSpawners(scene, occ_);  // their waves (buildings/spawner.h)
     registerTurrets(scene);         // buildings/turret.h
+    registerEconomy(scene);         // team gold (buildings/economy.h)
+    placement_.init(scene, occ_);   // B: the turret ghost (buildings/placement.h)
     combat_.init(scene); // weapons, loot, particles (combat.h)
     defineJetPlume(combat_.particles());
     const CVar* start = cvars().find("sf_start_level");
@@ -165,7 +168,8 @@ void Squadfare::update(float dt) {
     time_ += dt;
     updateView(dt);
     jetPlumeSystem(ctx_->scene, combat_.particles());
-    combat_.update(ctx_->scene, dt, cursorPoint_ ? &*cursorPoint_ : nullptr); // projectiles, explosions, loot, particles
+    placement_.update(cursorPoint_ ? &*cursorPoint_ : nullptr, playerFeet()); // before combat: a click builds instead of firing
+    combat_.update(ctx_->scene, dt, cursorPoint_ ? &*cursorPoint_ : nullptr, !placement_.active()); // projectiles, explosions, loot, particles
     meleeAttackSystem(ctx_->scene, dt);
     spawnerSystem(ctx_->scene, occ_, dt);
     turretSystem(ctx_->scene, dt);
@@ -226,6 +230,7 @@ void Squadfare::render(FrameContext& frame, const Camera& camera, GameView mode)
     if (editing) nav_.ensureField(ctx_->scene);
     flow_.drawDebug(focus);
     combat_.draw(r, frame.alpha);
+    if (!editing) placement_.draw(r);
     if (!editing) drawHud(r);
 }
 
@@ -234,6 +239,9 @@ void Squadfare::drawHud(Renderer& r) {
     const glm::vec2 canvas = pixelCamera_.screenCanvas();
     const glm::vec4 white(1.0f), grey(0.75f, 0.75f, 0.8f, 1.0f), fuel(1.0f, 0.6f, 0.15f, 1.0f), dark(0.1f, 0.1f, 0.12f, 1.0f);
     r.drawText(6.0f, 6.0f, "SQUADFARE", white);
+    const glm::vec4 gold(1.0f, 0.82f, 0.2f, 1.0f);
+    r.drawText(canvas.x - 70.0f, 6.0f, std::format("gold {}", teamGold(kPlayerTeam)), gold);
+    if (placement_.active()) r.drawText(canvas.x - 70.0f, 16.0f, "placing (B)", grey);
     const glm::ivec2 size = pixelCamera_.internalSize();
     r.drawText(6.0f, canvas.y - 14.0f, std::format("zoom {:+.2f}  {}x{}", pixelCamera_.zoom(), size.x, size.y), grey);
     if (const Jetpack* jet = ctx_->scene.registry.get<Jetpack>(ctx_->scene.playerEntity)) { // the fuel bar

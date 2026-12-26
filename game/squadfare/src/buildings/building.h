@@ -8,6 +8,7 @@
 #include <dangine/scene.h>
 
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace squadfare {
@@ -22,6 +23,13 @@ struct Building {
 // building's box as a wall (the occupancy grid's blockedHook, chained). Before the combat module's
 // own death subscriber (which destroys the dead), after the navigation set its own hook.
 void registerBuildings(dangine::Scene& scene, dangine::Occupancy& occ);
+
+// A building of `kind` standing at `at` (its base) for `team`; kNoEntity for an unknown kind.
+dangine::EntityId placeBuilding(dangine::Scene& scene, std::string_view kind, const glm::vec3& at, int team);
+// A kind's box (0 for an unknown kind), its gold cost (0: players do not build it), a team's colour.
+glm::vec3 buildingSize(std::string_view kind);
+int buildingCost(std::string_view kind);
+glm::vec3 buildingTint(int team);
 
 // Metres from `p` to the building's box on the ground (0 inside): reach checks against a building.
 float buildingDistance(const dangine::Scene& scene, dangine::EntityId building, const glm::vec3& p);
