@@ -58,6 +58,32 @@ not travel (into a wall, a ceiling, the floor) is taken off the velocity. The ca
 `update(world, PlayerInput, dt, settings)` runs fixed substeps for stable results. The input is a
 plain `PlayerInput` (strafe/forward, yaw, jump, run).
 
+### Arcade movement: mass, knockback, thrust (Squadfare port, step 11)
+
+The generic parts of an arcade mover are in the controller too; a game's own rules (stamina, dodge
+timing, run costs) only fill the input (Squadfare: `docs/squadfare/movement.md`). Every new field
+has a default that changes nothing, so the first-person walk is as it was.
+
+| Field | What |
+|---|---|
+| `PlayerMoveSettings::directVelocity` | the horizontal velocity is set straight from the input each step: no acceleration, friction or air drift (on: Squadfare) |
+| `PlayerMoveSettings::mass` | 1 = normal; gravity x mass, knockback / mass |
+| `PlayerMoveSettings::terminalXZ`, `terminalDown` | speed caps, 0 = none (Squadfare 20 and 30 m/s) |
+| `PlayerInput::thrust` | a world x, z velocity that replaces walking for this step when not zero (a dodge, a lunge) |
+| `PlayerInput::aim`, `hasAim` | a world point the mover aims at (the cursor on the ground, a Brain's target) |
+| `PlayerInput::actionsHeld`, `actionsPressed` | **named actions**: bits from `playerAction("dodge")`, made on first use (32 at most), so the keys, a Brain and a tool that name an action agree; `holding`, `hit`, `setAction` |
+| `PlayerController::applyKnockback(force, damp, settings)` | the force / mass: its vertical part goes into the velocity at once (a launch), its horizontal part into `knockback` |
+
+While `knockback` lasts it is the horizontal velocity, whatever the input (it wins over a thrust).
+Each `update()` takes `damp x dt` of it off (at the 60 Hz tick, the same as Squadfare's lerp), and
+it ends below 0.5 m/s. `knockedBack()` says whether it lasts, `clearKnockback()` ends it. Tests:
+`tests/test_physics.cpp` ("direct velocity", "thrust", "knockback", "terminal", "named actions").
+
+The engine `Player` takes a game's rules the same way: `Player::updateBody(dt, keys, yaw, &input)`
+(`PlayerBody::Drive::input`) moves its body by a whole `PlayerInput` the game shaped (thrust, actions,
+aim, jump), and `PlayerBody::controller()` / `settings()` are writable for knockback, mass and the
+capsule. A goal (`player_goto`) still steers it, and the move keys still cancel one.
+
 ## Who uses it
 
 | User | How |

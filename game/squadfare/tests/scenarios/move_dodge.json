@@ -1,0 +1,33 @@
+{
+  "name": "movement: a dodge goes 12 m/s for 0.18 s (2.16 m) and costs 25 stamina; the 0.6 s cooldown holds; standing still it goes backwards; without stamina it is refused",
+  "steps": [
+    {"exec": "cam_look 0 -30", "note": "the camera rig faces north: W walks -z, D walks +x"},
+    {"step": 5},
+    {"expect": "sf_x", "near": 3.0, "tol": 0.001},
+    {"hold": ["D", "Space"], "frames": 1},
+    {"step": 1},
+    {"expect": "sf_state", "eq": 3, "note": "dodging"},
+    {"expect": "sf_speed", "near": 12, "tol": 0.001},
+    {"step": 19},
+    {"expect": "sf_state", "eq": 0},
+    {"expect": "sf_x", "near": 5.16, "tol": 0.002, "note": "12 x 0.18 m east"},
+    {"expect": "sf_stamina", "near": 75, "tol": 0.01},
+    {"expect": "sf_dodge_cd", "near": 0.2833, "tol": 0.002, "note": "0.6 s less the 19 ticks since"},
+    {"hold": ["Space"], "frames": 1},
+    {"step": 1},
+    {"expect": "sf_state", "eq": 0, "note": "refused: 0.35 s into the cooldown"},
+    {"expect": "sf_x", "near": 5.16, "tol": 0.002},
+    {"until": {"watch": "sf_dodge_cd", "eq": 0}, "max": 20},
+    {"hold": ["Space"], "frames": 1},
+    {"step": 20},
+    {"expect": "sf_x", "near": 3.0, "tol": 0.002, "note": "standing still: backwards from the facing (east), so west"},
+    {"expect": "sf_facing", "near": 90, "tol": 0.01, "note": "still facing east"},
+    {"expect": "sf_stamina", "near": 50, "tol": 0.01, "note": "no regeneration yet: under a second since the last drain"},
+    {"until": {"watch": "sf_dodge_cd", "eq": 0}, "max": 40},
+    {"exec": "sf_stamina 20"},
+    {"hold": ["D", "Space"], "frames": 1},
+    {"step": 1},
+    {"expect": "sf_state", "eq": 1, "note": "20 stamina is under the 25 a dodge costs: refused, it walks"},
+    {"expect": "sf_stamina", "near": 20, "tol": 0.01}
+  ]
+}

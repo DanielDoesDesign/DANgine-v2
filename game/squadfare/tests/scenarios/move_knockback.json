@@ -1,0 +1,28 @@
+{
+  "name": "movement: knockback slides the player and decays (damp 5); twice the mass goes under half as far; a vertical shove launches at once, divided by the mass",
+  "steps": [
+    {"exec": "cam_look 0 -30", "note": "the camera rig faces north: W walks -z, D walks +x"},
+    {"step": 5},
+    {"expect": "sf_x", "near": 3.0, "tol": 0.001},
+    {"exec": "sf_knockback 10 0 0"},
+    {"expect": "sf_knockback", "near": 10, "tol": 0.001},
+    {"hold": ["A"], "frames": 5},
+    {"step": 5},
+    {"expect": "sf_state", "eq": 5, "note": "knocked back: the keys do nothing"},
+    {"until": {"watch": "sf_knockback", "eq": 0}, "max": 120},
+    {"expect": "sf_x", "near": 4.7461, "tol": 0.003, "note": "mass 1: 1.746 m"},
+    {"step": 1},
+    {"expect": "sf_state", "eq": 0},
+    {"exec": "sf_mass 2"},
+    {"exec": "sf_knockback -10 0 0"},
+    {"expect": "sf_knockback", "near": 5, "tol": 0.001},
+    {"until": {"watch": "sf_knockback", "eq": 0}, "max": 120},
+    {"expect": "sf_x", "near": 3.9169, "tol": 0.003, "note": "mass 2: 0.829 m"},
+    {"exec": "sf_knockback 0 8 0"},
+    {"expect": "sf_vy", "near": 4, "tol": 0.001, "note": "8 / mass 2, at once"},
+    {"step": 1},
+    {"expect": "sf_ground", "eq": 0},
+    {"until": {"watch": "sf_ground", "eq": 1}, "max": 120},
+    {"expect": "sf_y", "near": 0, "tol": 0.01}
+  ]
+}

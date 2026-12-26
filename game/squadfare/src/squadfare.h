@@ -1,9 +1,11 @@
 #pragma once
 // Squadfare's game layer (docs/design/SQUADFARE.md): everything the final game plays, and nothing of
 // the editor (src/editor/ adds that in debug builds; the build checks that no file here includes it).
-// Today it boots the test room sf_test with the engine's player under the camera rig (Q/E turn,
-// Up/Down pitch, the mouse a free cursor), seen through the pixel camera (dangine_pixelcam); flow
-// fields and the match loop arrive in later steps.
+// Today it boots the test room sf_test: the player moves by Squadfare's rules (movement.h) under
+// the camera rig (Q/E turn, Up/Down pitch, the mouse a free cursor), seen through the pixel camera
+// (dangine_pixelcam); flow fields and the match loop arrive in later steps.
+#include "movement.h"
+
 #include <dangine/area_cull.h>
 #include <dangine/camera_rig.h>
 #include <dangine/game.h>
@@ -26,9 +28,11 @@ public:
 private:
     void drawHud(dangine::Renderer& r, const glm::vec3& feet); // the screen layer: title, zoom, a marker over the player
     void updateView(float dt); // the camera rig and the player's body under it
+    glm::vec3 playerFeet() const; // the player entity's position (its Body's feet)
 
     dangine::GameContext* ctx_ = nullptr;
     dangine::pixelcam::PixelCamera pixelCamera_;
+    MoveRules playerRules_; // assets/data/movement.csv, row "player"
     dangine::AreaCull cull_;
     dangine::CameraRig rig_;                // the view: follows the player, 8 directions
     std::optional<glm::vec3> cursorPoint_;  // where the free cursor points in the world (this tick)

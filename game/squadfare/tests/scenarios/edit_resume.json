@@ -3,11 +3,11 @@
   "steps": [
     {"step": 5},
     {"expect": "ed_active", "eq": 0},
-    {"tool": "player_look", "args": {"yaw": -90}},
+    {"tool": "player_look", "args": {"yaw": 0}, "note": "the camera rig faces north: D walks east"},
     {"step": 30},
-    {"hold": ["W"], "frames": 60},
+    {"hold": ["D"], "frames": 60},
     {"step": 80},
-    {"expect": "pl_x", "ge": 7.0, "note": "walked east from x 3 (to about 7.8)"},
+    {"expect": "sf_x", "near": 4.667, "tol": 0.01, "note": "walked east from x 3 (Squadfare's movement: 1.667 m/s)"},
     {"note": "F4: the editor takes over the live level"},
     {"hold": ["F4"], "frames": 1},
     {"step": 3},
@@ -16,7 +16,7 @@
     {"note": "walk about while editing, and move the player start"},
     {"hold": ["S"], "frames": 60},
     {"step": 80},
-    {"expect": "pl_x", "le": 4.0, "note": "walked back west while editing"},
+    {"expect": "pl_x", "le": 4.0, "note": "the editor's walk (the engine player's camera) went west"},
     {"exec": "edit select 0"},
     {"exec": "edit nudge 1 0"},
     {"expect": "ed_dirty", "eq": 1},
@@ -24,10 +24,10 @@
     {"hold": ["F4"], "frames": 1},
     {"step": 3},
     {"expect": "ed_active", "eq": 0},
-    {"expect": "pl_x", "ge": 7.0, "note": "back where it stood (about 7.8), not where editing left it"},
+    {"expect": "sf_x", "near": 4.667, "tol": 0.01, "note": "the game's player is where it stood, whatever editing did"},
     {"expect": "ed_dirty", "eq": 1, "note": "the edit is kept in the document (Ctrl+S would save it)"},
     {"hold": ["W"], "frames": 60},
     {"step": 20},
-    {"expect": "pl_speed", "gt": 0.0, "note": "the game has the controls again"}
+    {"expect": "sf_speed", "gt": 0.0, "note": "the game has the controls again"}
   ]
 }

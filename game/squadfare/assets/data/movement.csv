@@ -1,0 +1,2 @@
+id,speed_factor,mass,base_speed,run_multiplier,dodge_speed,dodge_duration,dodge_cooldown,lunge_speed,lunge_duration,gravity,terminal_xz,terminal_down,radius,height,stamina,stamina_regen,stamina_regen_delay,stamina_run_drain,stamina_dodge_cost,stamina_melee_cost
+player,1,1,1.666667,2,12,0.18,0.6,10,0.14,15,20,30,0.1,0.4,100,15,1,10,25,20

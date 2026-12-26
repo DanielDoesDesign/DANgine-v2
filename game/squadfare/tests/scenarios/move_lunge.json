@@ -1,0 +1,18 @@
+{
+  "name": "movement: the melee key lunges 10 m/s for 0.14 s (1.4 m) towards the cursor's ground point and costs 20 stamina",
+  "steps": [
+    {"exec": "cam_look 0 -30", "note": "the camera rig faces north: W walks -z, D walks +x"},
+    {"step": 5},
+    {"expect": "sf_z", "near": 3.0, "tol": 0.001},
+    {"expect": "sf_facing", "near": 0, "tol": 0.01, "note": "facing +z at first"},
+    {"tool": "input_inject", "args": {"pointer": [216, 200], "frames": 100000}, "note": "the cursor 2 m south of the player (the frame is 432 x 270): the lunge aims at it"},
+    {"step": 1},
+    {"hold": ["F"], "frames": 1},
+    {"step": 1},
+    {"expect": "sf_state", "eq": 4, "note": "lunging"},
+    {"step": 19},
+    {"expect": "sf_state", "eq": 0},
+    {"expect": "sf_z", "near": 4.4, "tol": 0.002},
+    {"expect": "sf_stamina", "near": 80, "tol": 0.01}
+  ]
+}

@@ -4,6 +4,8 @@
 #include <dangine/core_systems.h>
 #include <dangine/dangine.h>
 #include <dangine/levels.h>
+#include <dangine/log.h>
+#include <dangine/log.h>
 #include <dangine/player.h>
 #include <dangine/scene.h>
 #include <dangine/sprites8/sprites8.h>
@@ -71,8 +73,15 @@ bool Squadfare::init(GameContext& ctx) {
     watch("cur_y", [this] { return cursorPoint_ ? cursorPoint_->y : 0.0f; }, "the world point under the free cursor, y");
     watch("cur_z", [this] { return cursorPoint_ ? cursorPoint_->z : 0.0f; }, "the world point under the free cursor, z");
 
+    // Movement (docs/squadfare/movement.md): Squadfare's rules (the capsule, mass, run, dodge, lunge,
+    // stamina) on the engine Player's body.
+    std::string error;
+    if (!loadMoveRules("player", playerRules_, error)) log::warn("{}", error);
+    registerMovement(scene);
+    scene.levelHooks.playerArrived = [this](Scene& s) { addPlayerMover(s, playerRules_); };
+
     levelOk_ = loadLevel(scene, "sf_test");
-    rig_.setTarget(ctx.player.body().position, true);
+    rig_.setTarget(playerFeet(), true);
     return true;
 }
 
@@ -83,23 +92,40 @@ void Squadfare::updateView(float dt) {
     constexpr float kPitchSpeed = 1.0f;    // rad/s (keyboard_rotation_speed at the camera's zoom)
     if (in.down(Key::Up)) rig_.addPitch(-kPitchSpeed * dt);  // steeper
     if (in.down(Key::Down)) rig_.addPitch(kPitchSpeed * dt); // flatter
-    // WASD walks relative to the way the camera faces (the direction it turns to: steady mid-turn).
-    ctx_->player.updateBody(dt, in, yawOfDirection(rig_.heading()));
-    rig_.setTarget(ctx_->player.body().position);
-    rig_.update(dt);
     cursorPoint_.reset();
     // The ray goes through the camera the picture was drawn with: the pixel camera's last view before
     // snapping (its zoom sets the size), or the rig's own before the first frame.
     if (const auto ray = cursorRay(viewDrawn_ ? pixelCamera_.unsnapped() : rig_.camera(), ctx_->renderer)) {
-        cursorPoint_ = groundPoint(*ray, ctx_->player.body().position.y); // the floor the player stands on
+        cursorPoint_ = groundPoint(*ray, playerFeet().y); // the floor the player stands on
     }
+    // Squadfare's movement rules shape the tick's input: WASD relative to the way the camera faces (the
+    // direction it turns to, steady mid-turn), the cursor's ground point as the aim (the lunge). The
+    // engine Player's body moves by it, so the player tools and pl_ watches see Squadfare's player.
+    Scene& scene = ctx_->scene;
+    const float moveYaw = yawOfDirection(rig_.heading());
+    PlayerInput pin = playerIntent(in, moveYaw);
+    if (cursorPoint_) {
+        pin.aim = *cursorPoint_;
+        pin.hasAim = true;
+    }
+    playerMoveTick(scene, pin, dt);
+    ctx_->player.updateBody(dt, in, moveYaw, &pin);
+    playerSyncSystem(scene);
+    movementSystem(scene, dt); // other movers (none yet)
+    staminaSystem(scene, dt);
+    bodySystem(scene, dt);
+    rig_.setTarget(playerFeet());
+    rig_.update(dt);
+}
+
+glm::vec3 Squadfare::playerFeet() const {
+    return ctx_->player.body().position;
 }
 
 void Squadfare::update(float dt) {
     if (!levelOk_) return;
     time_ += dt;
     updateView(dt);
-    playerSyncSystem(ctx_->scene);
     if (const float wheel = input().mouseWheel(); wheel != 0.0f) pixelCamera_.zoomBy(-0.5f * wheel); // away: zoom in
     pixelCamera_.update(dt);
     playerSprite(ctx_->scene, dt, rig_.yaw());

@@ -26,6 +26,9 @@ public:
         glm::vec2 move{0.0f};
         float yaw = 0.0f, pitch = 0.0f;
         bool run = false, jump = false, down = false;
+        // A whole tick's input shaped by the game's own movement rules (thrust, actions, aim): used in
+        // place of move / run / yaw / jump when no goal is active. move still cancels a goal.
+        const PlayerInput* input = nullptr;
     };
 
     void spawn(const GridMap& map, const CollisionWorld& world);
@@ -52,6 +55,9 @@ public:
 
     const PlayerController& controller() const { return body_; }
     const PlayerMoveSettings& settings() const { return settings_; }
+    // For a game's movement rules: knockback on the controller, mass and the capsule in the settings.
+    PlayerController& controller() { return body_; }
+    PlayerMoveSettings& settings() { return settings_; }
     glm::vec3 eye() const { return body_.eye(settings_); }
     GoalStatus goalStatus() const { return goalStatus_; }
     bool goalActive() const { return goalStatus_ == GoalStatus::Moving; }
@@ -97,7 +103,8 @@ public:
     void update(float dt, Input& input);
     // The body under a view of the game's own (a CameraRig): the keys walk relative to `moveYaw`, the
     // mouse turns nothing, and camera() is the eye, facing the way the body faces.
-    void updateBody(float dt, Input& input, float moveYaw);
+    // `rules`: the tick's input from the game's movement rules (PlayerBody::Drive::input), or none.
+    void updateBody(float dt, Input& input, float moveYaw, const PlayerInput* rules = nullptr);
     // True after update(), false after updateBody(): which view drove the last tick.
     bool firstPerson() const { return firstPerson_; }
     void setMoveKeys(bool on) { moveKeys_ = on; } // off: WASD / jump / down are ignored (look still works)

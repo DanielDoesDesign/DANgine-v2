@@ -3,12 +3,20 @@
 #include <glm/geometric.hpp>
 #include <algorithm>
 #include <cmath>
+#include <string>
+#include <vector>
 
 namespace dangine {
 
 namespace {
 constexpr float kSubstep = 1.0f / 120.0f;
 constexpr float kMaxFrameTime = 0.1f; // avoid spiralling after a stall
+constexpr float kKnockbackEnd = 0.5f;  // m/s: slower than this, knockback is over (Squadfare's)
+
+std::vector<std::string>& actionNames() {
+    static std::vector<std::string> names;
+    return names;
+}
 
 void accelerate(glm::vec3& velocity, const glm::vec3& wishDir, float wishSpeed, float accel, float dt) {
     const float current = glm::dot(velocity, wishDir);
@@ -18,6 +26,29 @@ void accelerate(glm::vec3& velocity, const glm::vec3& wishDir, float wishSpeed, 
 }
 } // namespace
 
+PlayerAction playerAction(std::string_view name) {
+    auto& names = actionNames();
+    for (std::size_t i = 0; i < names.size(); ++i) {
+        if (names[i] == name) return static_cast<PlayerAction>(i);
+    }
+    if (names.size() >= static_cast<std::size_t>(kMaxPlayerActions)) return -1;
+    names.emplace_back(name);
+    return static_cast<PlayerAction>(names.size() - 1);
+}
+
+std::string_view playerActionName(PlayerAction action) {
+    const auto& names = actionNames();
+    return action >= 0 && action < static_cast<int>(names.size()) ? std::string_view(names[action]) : std::string_view();
+}
+
+void PlayerController::applyKnockback(const glm::vec3& force, float damp, const PlayerMoveSettings& s) {
+    const float k = s.mass > 0.0f ? 1.0f / s.mass : 1.0f;
+    velocity.y += force.y * k; // the launch is at once
+    if (velocity.y > 0.0f) onGround = false;
+    knockback += glm::vec3(force.x, 0.0f, force.z) * k;
+    knockbackDamp = damp;
+}
+
 AABB PlayerController::bounds(const PlayerMoveSettings& s) const {
     return {position + glm::vec3(-s.halfWidth, 0.0f, -s.halfWidth),
             position + glm::vec3(s.halfWidth, s.height, s.halfWidth)};
@@ -26,11 +57,14 @@ AABB PlayerController::bounds(const PlayerMoveSettings& s) const {
 void PlayerController::update(const CollisionWorld& world, const PlayerInput& input, float dt,
                               const PlayerMoveSettings& s) {
     dt = std::min(dt, kMaxFrameTime);
+    // Knockback decays once per call, before it moves (Squadfare lerps it towards zero each tick).
+    if (knockedBack()) knockback *= std::max(0.0f, 1.0f - knockbackDamp * dt);
     while (dt > 0.0f) {
         const float h = std::min(dt, kSubstep);
         step(world, input, h, s);
         dt -= h;
     }
+    if (knockedBack() && std::hypot(knockback.x, knockback.z) < kKnockbackEnd) clearKnockback();
 }
 
 void PlayerController::step(const CollisionWorld& world, const PlayerInput& input, float dt,
@@ -47,7 +81,17 @@ void PlayerController::step(const CollisionWorld& world, const PlayerInput& inpu
         onGround = false;
     }
 
-    if (onGround) {
+    // The horizontal velocity: knockback, else a thrust, else walking (set straight, or Quake-style).
+    if (knockedBack()) {
+        velocity.x = knockback.x;
+        velocity.z = knockback.z;
+    } else if (input.thrust != glm::vec2(0.0f)) {
+        velocity.x = input.thrust.x;
+        velocity.z = input.thrust.y;
+    } else if (s.directVelocity) {
+        velocity.x = wishDir.x * wishSpeed;
+        velocity.z = wishDir.z * wishSpeed;
+    } else if (onGround) {
         const float speed = std::hypot(velocity.x, velocity.z);
         if (speed > 0.0f) {
             const float drop = std::max(speed, s.stopSpeed) * s.friction * dt;
@@ -58,8 +102,16 @@ void PlayerController::step(const CollisionWorld& world, const PlayerInput& inpu
         accelerate(velocity, wishDir, wishSpeed, s.groundAccel, dt);
     } else {
         accelerate(velocity, wishDir, wishSpeed, s.airAccel, dt);
-        velocity.y -= s.gravity * dt;
     }
+    if (!onGround) velocity.y -= s.gravity * s.mass * dt;
+    if (s.terminalXZ > 0.0f) {
+        const float xz = std::hypot(velocity.x, velocity.z);
+        if (xz > s.terminalXZ) {
+            velocity.x *= s.terminalXZ / xz;
+            velocity.z *= s.terminalXZ / xz;
+        }
+    }
+    if (s.terminalDown > 0.0f) velocity.y = std::max(velocity.y, -s.terminalDown);
 
     // Jolt's character moves it: sliding along walls, up stairs (stepHeight) and down along the floor
     // while walking, blocked by other characters. Walking, the move follows the ground's slope at the

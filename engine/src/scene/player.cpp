@@ -90,12 +90,16 @@ void PlayerBody::update(float dt, const Drive& drive) {
     PlayerInput pin;
     if (goalActive()) {
         pin = autopilot(dt); // sets its own movement heading; a view eases separately
+    } else if (drive.input) {
+        pin = *drive.input; // the game's movement rules shaped it
     } else {
         pin.move = drive.move;
         pin.run = drive.run;
         pin.yaw = drive.yaw;
     }
-    pin.jump = drive.jump || jumpRequested_;
+    // A game's rules own the whole input, jumping too (its keys may mean something else); a requested
+    // jump (MCP, scripts) still goes through.
+    pin.jump = pin.jump || (!drive.input && drive.jump) || jumpRequested_;
     jumpRequested_ = false;
     if (const CVar* v = cvars().find("pl_max_slope")) settings_.maxSlope = v->asFloat();
     if (const CVar* v = cvars().find("pl_max_slope_terrain")) settings_.maxSlopeTerrain = v->asFloat();
@@ -325,12 +329,14 @@ void Player::update(float dt, Input& in) {
     body_.setFacing(camera_.yaw); // first person: the body faces the way the view looks
 }
 
-void Player::updateBody(float dt, Input& in, float moveYaw) {
+void Player::updateBody(float dt, Input& in, float moveYaw, const PlayerInput* rules) {
     firstPerson_ = false;
     prevEye_ = camera_.position;
     applyFov();
     look_.active = orbit_.active = fly_.active = false; // the first-person camera's own moves mean nothing here
-    body_.update(dt, keyDrive(in, moveKeys(in), moveYaw, 0.0f, body_.noclip(), moveKeys_));
+    PlayerBody::Drive drive = keyDrive(in, moveKeys(in), moveYaw, 0.0f, body_.noclip(), moveKeys_);
+    drive.input = rules;
+    body_.update(dt, drive);
     if (tracking_) {
         const glm::vec3 d = track_ - body_.controller().position;
         if (d.x * d.x + d.z * d.z > 1e-6f) body_.setFacing(std::atan2(-d.x, -d.z));
