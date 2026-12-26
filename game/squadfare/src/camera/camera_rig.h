@@ -44,6 +44,7 @@ dangine::IsoCamera* rigCamera(dangine::Scene& scene);
 int rigDirection(const dangine::Scene& scene); // the direction it faces now (nearest the eased yaw)
 int rigHeading(const dangine::Scene& scene);   // the one it turns to (steady through a turn)
 float rigHeadingYaw(const dangine::Scene& scene); // radians: the movement keys walk under it
+float rigOrthoHeight(); // the camera's lens (the source's size; the pixel camera's zoom sizes the picture)
 void turnRig(dangine::Scene& scene, int steps); // + clockwise; steps pile up while turning
 
 // Each tick: the turn and pitch keys first (the movement keys walk under the new heading this tick),

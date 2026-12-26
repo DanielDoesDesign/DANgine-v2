@@ -50,53 +50,37 @@ public:
         }
     }
 
+    // The studio executable is the game flagged to start in the studio; from there both run alike.
     void start() override {
-        if (!studio_) return;
-        editor_->setStudio(true);
-        ctx_->player.suspendPossession(true); // the studio's camera is the Player's own body
-        begin();
-        input().setMouseCaptured(false);
+        if (studio_) enterStudio();
     }
 
     bool active() const override { return editor_ && editor_->active(); }
 
-    // F10 from the game: the game stops and the studio opens as if launched, the level from its file.
-    void openStudio() override {
-        if (studio_) return;
-        if (editor_->active()) {
-            editor_->end();
-            resume_.reset();
-        }
-        Scene& scene = ctx_->scene;
-        scene.levelOverride.clear(); // the file, not the live edits
-        if (!enterLevel(scene, scene.world.name, "start")) log::warn("studio: level {} did not load from its file", scene.world.name);
-        studio_ = true;
-        cvars().set("r_fullscreen", "0");
-        if (!scripted_) loadEditorSettings(false); // all the studio's settings
-        start();
-    }
-
+    // F4: in the studio, play the level (the game runs); in the game, the quick edit mode in and out.
     void toggle() override {
-        if (studio_) {
-            if (playing_) backToStudio();
-            else if (editor_->active()) play();
-            else begin();
-            return;
-        }
-        if (editor_->active()) { // hand the game back where it was
-            editor_->end();
-            const bool held = ctx_->player.possessionSuspended();
-            if (held) ctx_->player.suspendPossession(false); // its agent again
-            if (resume_) { // where it stood: a rebuild while editing made the level (and the agent) anew
-                ctx_->player.teleport(resume_->feet);
-                if (!held) ctx_->player.lookAngles(resume_->yawDeg, resume_->pitchDeg);
-            }
-            resume_.reset();
-            return;
-        }
+        if (studio_) return play();
+        if (editor_->active()) return endQuickEdit();
         resume_ = here();
+        editor_->setStudio(false);
         begin();
         if (editor_->view().gameView(ctx_->scene)) input().setMouseCaptured(false); // the game's own camera: picked with the cursor
+    }
+
+    // F10: the game stops and the studio opens: back to the studio it came from (its document and
+    // camera), or, the first time, as if launched (the level from its file).
+    void openStudio() override {
+        if (studio_) return;
+        if (editor_->active()) endQuickEdit();
+        if (studioLevel_.empty()) {
+            Scene& scene = ctx_->scene;
+            scene.levelOverride.clear(); // the file, not the live edits
+            if (!enterLevel(scene, scene.world.name, "start")) log::warn("studio: level {} did not load from its file", scene.world.name);
+            cvars().set("r_fullscreen", "0");
+            if (!scripted_) loadEditorSettings(false); // all the studio's settings
+            return enterStudio();
+        }
+        backToStudio();
     }
 
     void update(Input& in, float dt) override {
@@ -145,10 +129,6 @@ public:
             input().setMouseCaptured(false); // the cursor, for the editor's window
             return true;
         }
-        if (studio_ && playing_) {
-            backToStudio();
-            return true;
-        }
         return false;
     }
 
@@ -179,45 +159,62 @@ private:
         return v.mode() == EditorViewMode::Game && !v.gameView(ctx_->scene);
     }
 
-    // The studio's Play: from the level's player start, the editor's camera kept for the way back.
+    void enterStudio() {
+        studio_ = true;
+        editor_->setStudio(true);
+        ctx_->player.suspendPossession(true); // the studio's camera is the Player's own body
+        begin();
+        input().setMouseCaptured(false);
+    }
+
+    // Hands the game back where it was.
+    void endQuickEdit() {
+        editor_->end();
+        const bool held = ctx_->player.possessionSuspended();
+        if (held) ctx_->player.suspendPossession(false); // its agent again
+        if (resume_) { // where it stood: a rebuild while editing made the level (and the agent) anew
+            ctx_->player.teleport(resume_->feet);
+            if (!held) ctx_->player.lookAngles(resume_->yawDeg, resume_->pitchDeg);
+        }
+        resume_.reset();
+    }
+
+    // The studio's Play: from the level's player start, the studio's camera kept for the way back.
     void play() {
         studioLevel_ = ctx_->scene.world.name;
-        resume_ = here();
+        studioCamera_ = here();
         const std::optional<SpawnPoint> start = editor_->playerStart();
         editor_->end();
+        studio_ = false;
+        editor_->setStudio(false);
         ctx_->player.suspendPossession(false); // the game drives its agent again
         if (start) {
             ctx_->player.teleport(start->position);
             ctx_->player.lookAngles(start->yawDeg, 0.0f);
         }
-        playing_ = true;
     }
 
     // Back to the studio: the level rebuilt from the document, the camera where it was.
     void backToStudio() {
-        playing_ = false;
-        editor_->end();
         if (ctx_->scene.world.name != studioLevel_ && !enterLevel(ctx_->scene, studioLevel_, "start")) return;
-        ctx_->player.suspendPossession(true);
-        begin();
-        if (resume_) {
-            ctx_->player.teleport(resume_->feet);
-            ctx_->player.lookAngles(resume_->yawDeg, resume_->pitchDeg);
+        enterStudio();
+        if (studioCamera_) {
+            ctx_->player.teleport(studioCamera_->feet);
+            ctx_->player.lookAngles(studioCamera_->yawDeg, studioCamera_->pitchDeg);
         }
-        resume_.reset();
         editor_->restore();
         input().setMouseCaptured(false);
     }
 
     EditorLayer layer_;
-    bool studio_;
+    bool studio_; // the studio is open (the studio executable starts in it)
     GameContext* ctx_ = nullptr;
     std::unique_ptr<Editor> editor_;
     std::unique_ptr<Thumbnails> thumbs_;
     bool scripted_ = false;
-    bool playing_ = false;       // the studio's Play is running
-    std::optional<Spot> resume_; // where the player was when the editor took over (or the studio camera)
-    std::string studioLevel_;
+    std::optional<Spot> resume_;       // where the player was when the quick edit mode took over
+    std::optional<Spot> studioCamera_; // the studio's camera when it played the level
+    std::string studioLevel_;          // the studio's level (empty: the studio was never open)
 };
 
 } // namespace

@@ -2,15 +2,15 @@
 // The level editor as the engine's tool over a running game (game.h). A game's debug executables
 // run through runGameWithEditor instead of runGame: the same game, with the editor a key away.
 //
-//   In game (EditorStart::Game): F4 pauses the game and opens the in-game edit mode on the live
-//   level, over the game's own view (its camera leaves its rig and is free: editor_view.h); F4 again
-//   hands the game back where you left it, the player where it stood. Edits go into the level
-//   document (Ctrl+S saves it, never the game's runtime state) and into the live level.
-//   F10 opens the studio from the game: the game stops and the studio starts as if launched, the
-//   level loaded again from its file.
-//   The studio (EditorStart::Studio): the panelled editor (tools, outliner, properties, views).
-//   F4 plays the level from its player start; F4 or Esc in play goes back to the studio, the
-//   camera where it was and the level rebuilt from the document.
+//   One flow; the studio executable is the same game flagged to start in the studio.
+//   In the game: F4 opens the quick edit mode on the live level, over the game's own view (its
+//   camera leaves its rig and is free: editor_view.h); F4 again hands the game back where you left
+//   it, the player where it stood. Edits go into the level document (Ctrl+S saves it, never the
+//   game's runtime state) and into the live level.
+//   F10 stops the game and opens the studio (the panelled editor): back to the studio it came from,
+//   its document and camera, or the first time as if launched, the level loaded from its file.
+//   In the studio: F4 plays the level from its player start; from there it is the game (F4 the quick
+//   edit mode, F10 the studio again).
 //
 // The game's own part in the editor is its EditorLayer, built in its game/<name>/src/editor/.
 #include <dangine/editor/editor.h>

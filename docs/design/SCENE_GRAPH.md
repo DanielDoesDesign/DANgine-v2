@@ -48,7 +48,7 @@ edit mode vs the studio", "Cameras as a class hierarchy", "F10 opens the studio 
 |---|---|---|
 | 7 | **Camera classes (engine):** `BaseCamera : Entity` (lens, view, setPosition, lookAngles, lookAt, zoom, follow, attach/detach; driven = attached, following or scripted; its own controls only while free), `IsoCamera` (angle, distance, the point it looks at; drag / key / edge pan), `FpsCamera` (noclip, mouse look; scripted moves); `CameraObject`, `cameraAt`, `spawnCameraOf<T>`, `cameraSystem`. `fly_control` and `pivot_control` removed. Tests test_cameras.cpp | done |
 | 8 | **F4 keeps the game's view:** `Game::render(…, GameView)` (Play / Edit / Tool); `Scene::drawnCamera` (Squadfare's pixel camera) for picking; F4 detaches the game's camera from its rig (free: its controls work) and puts it back after; a rebuild while editing hands the editor the new camera, the view kept; F5 spawns an `FpsCamera` at the drawn pose, the game camera frozen. Squadfare's rig: an empty `camera_rig` (follow, Q/E eased turns, game code) with an `IsoCamera` child (Up/Down pitch it) | done |
-| 9 | **F10, the studio fresh (engine):** `bind_studio` (F10), `GameTool::openStudio`: the editor ends, the level reloads from its file, the studio starts | done |
+| 9 | **F10, the studio (engine):** `bind_studio` (F10), `GameTool::openStudio`. One flow for both executables (the studio one only starts in the studio): F4 in the studio plays, F4 in the game is the quick edit mode, F10 goes to the studio (back to its document and camera, or the first time as if launched) | done |
 | 10 | Scenarios (`edit_resume` for F4 now, `studio_f10`), docs (cameras.md) | done |
 
 ## Next (asked 2026-12-27, to plan before building)
@@ -56,6 +56,9 @@ edit mode vs the studio", "Cameras as a class hierarchy", "F10 opens the studio 
 - **Screen helpers on by default (engine, F12 settings):** on the high-res debug layer: lines from
   parent to child, crosshairs at entity positions, bounding boxes, and so on, on by default while
   the port is young, so the user can see what the tests check.
+- **The source's zoom keys (game + `dangine_pixelcam`):** T / G zoom in and out while held (2 levels
+  a second), Y / H change the internal resolution a line at a time keeping the view's size
+  (TexelatedCamera.gd `t_up` / `t_down`). T is also the editor's gizmo-move key (only while editing).
 - **The pixel camera per viewport:** the pixel camera (`dangine_pixelcam`) should be a viewport's
   setting, not Squadfare's render path only, so Squadfare's studio views draw the same way.
 

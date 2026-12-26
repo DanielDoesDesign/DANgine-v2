@@ -110,6 +110,8 @@ int rigHeading(const Scene& scene) {
 
 float rigHeadingYaw(const Scene& scene) { return yawOfDirection(rigHeading(scene)); }
 
+float rigOrthoHeight() { return kOrthoHeight; }
+
 void turnRig(Scene& scene, int steps) {
     if (auto g = rig(scene)) setDirection(g->t, g->r, g->r.targetDir + steps, false);
 }

@@ -1,5 +1,5 @@
 {
-  "name": "in game, F10 opens the studio: the game stops, the level opens again from its file, the studio's own iso view",
+  "name": "one flow from the game or the studio: F10 opens the studio (the game stops), F4 in the studio plays, F4 in the game is the quick edit mode over the game's view, F10 goes back to the studio",
   "steps": [
     {"step": 5},
     {"expect": "ed_active", "eq": 0},
@@ -7,6 +7,20 @@
     {"step": 5},
     {"expect": "ed_active", "eq": 1},
     {"expect": "ed_view", "eq": 2, "note": "the studio's iso camera (Squadfare's editor layer)"},
-    {"expect": "ed_entities", "eq": 1, "note": "the level from its file: the player start"}
+    {"expect": "ed_entities", "eq": 1, "note": "the level from its file: the player start"},
+    {"hold": ["F4"], "frames": 1},
+    {"step": 5},
+    {"expect": "ed_active", "eq": 0, "note": "F4 in the studio: the game plays"},
+    {"hold": ["F4"], "frames": 1},
+    {"step": 5},
+    {"expect": "ed_active", "eq": 1},
+    {"expect": "ed_view", "eq": 0, "note": "F4 in the game: the quick edit mode over the game's own view, as in squadfare.exe"},
+    {"hold": ["F4"], "frames": 1},
+    {"step": 5},
+    {"expect": "ed_active", "eq": 0, "note": "F4 again: back to the game"},
+    {"hold": ["F10"], "frames": 1},
+    {"step": 5},
+    {"expect": "ed_active", "eq": 1},
+    {"expect": "ed_view", "eq": 2, "note": "F10: back to the studio"}
   ]
 }

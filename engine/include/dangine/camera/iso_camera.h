@@ -2,8 +2,8 @@
 // The locked-angle camera (base_camera.h): it looks at a point from `distance` away at its yaw and
 // pitch (its Transform's angles), ortho or perspective. Following moves the point. Attached to a
 // parent (a game's rig), the point and angles are the parent's local ones: turning the parent swings
-// it round. Free, its own controls pan the point along the ground: drag, the movement keys, the
-// screen's edges (each switched on or off here).
+// it round. Free, its own controls pan the point along the ground: a drag (on), the movement keys or
+// the screen's edges (off unless a game switches them on).
 #include <dangine/camera/base_camera.h>
 
 namespace dangine {
@@ -14,7 +14,7 @@ public:
     const char* kind() const override { return "iso"; }
 
     bool dragPan = true;  // panByPixels (the host feeds drags)
-    bool keyPan = true;   // the movement keys (run: faster)
+    bool keyPan = false;  // the movement keys (run: faster)
     bool edgePan = false; // the cursor at the picture's edges (edgeScroll)
     float panSpeed = 1.0f; // views per second
 

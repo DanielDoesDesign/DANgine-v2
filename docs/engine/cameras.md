@@ -61,16 +61,17 @@ it). `camera/active_camera.h`:
 ## In the editor
 
 F4 (in game) edits over the **game's own view**. The game's camera leaves its rig keeping the
-picture and is free, so its own controls work: an iso camera pans with the keys and a middle or right
-drag, and zooms with the wheel. The game draws as in play, with no HUD and the debug overlays on
+picture and is free, so its own controls work: an iso camera pans with a middle or right drag (its
+key and screen-edge pans are off unless a game turns them on) and zooms with the wheel (Squadfare
+hands the zoom to its pixel camera). The game draws as in play, with no HUD and the debug overlays on
 (`GameView::Edit`), and the simulation stops. F4 again puts the camera back on its rig where it hung.
 A rebuild while editing makes a new rig, and the editor takes its camera, keeping the view. With no
 camera entity (the sandbox) the player walks, as before.
 
 The fly key (F5) spawns an `FpsCamera` (a tool-only entity) where the view is, facing the same way;
 the game's camera waits, frozen, until F5 goes back. The studio's viewport has its own iso camera
-(`EditorLayer::studioView`). F10 from a game opens the studio as if launched: the game stops and the
-level loads again from its file. Watches: `ed_view` (0 the game's view, 1 fly, 2 iso), `ed_flying`,
+(`EditorLayer::studioView`). F10 stops the game and opens the studio; F4 in the studio plays, and
+from there it is the game again (editor/editor.md). Watches: `ed_view` (0 the game's view, 1 fly, 2 iso), `ed_flying`,
 `ed_cam_x/y/z`, `ed_cam_yaw`.
 
 ## The player: body and view

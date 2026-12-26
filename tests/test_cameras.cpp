@@ -82,6 +82,7 @@ TEST_CASE("cameras: following eases (snapping on a jump); its own controls work 
     Scene s;
     TestInput in;
     IsoCamera* c = spawnIsoCamera(s, {.focus = {0, 0, 0}});
+    c->keyPan = true; // off by default: a drag pans
     c->follow({0, 0, 0}, true);
     c->follow({2, 0, 0});
     CHECK(c->driven());

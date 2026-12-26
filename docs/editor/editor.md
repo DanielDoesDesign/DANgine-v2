@@ -32,12 +32,12 @@ the loop, the `Scene` and the `Player`. The editor attaches to that host as its 
   game's camera leaves its rig and is free (its own pan and zoom work), the cursor free for picking;
   F4 back hangs it on the rig again. With no camera entity (the sandbox) the player walks. F5 flies
   (an `FpsCamera` where the view is; docs/engine/cameras.md, "In the editor"). F4 back puts the
-  player where it stood, also after a rebuild. F10 opens the studio as if launched: the game stops,
-  the level loads again from its file.
-- `runGameWithEditor(..., EditorStart::Studio, ...)`: the same game opened in the studio (the game's
-  editor layer picks the viewport's home camera, `EditorLayer::studioView`). F4 plays
-  from the player start and remembers the camera; F4 or Esc comes back, the level rebuilt from the
-  document.
+  player where it stood, also after a rebuild. F10 stops the game and opens the studio (the first
+  time as if launched, the level from its file; after that, back to the studio it came from).
+- `runGameWithEditor(..., EditorStart::Studio, ...)`: the same game flagged to start in the studio
+  (the game's editor layer picks the viewport's home camera, `EditorLayer::studioView`). F4 plays
+  the level from its player start; from there it is the game: F4 is the quick edit mode and F10
+  goes back to the studio, its document and camera (the level rebuilt from the document).
 - A release build calls `runGame` with no tool: no editor code is linked. CMake decides with
   `DANGINE_EDITOR` (on in debug, off in the release preset); the game's entry point picks the call
   with `#ifdef DANGINE_EDITOR`. A build check (`engine/check_game_layer.cmake`) fails if the game
