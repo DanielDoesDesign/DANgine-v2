@@ -1,6 +1,9 @@
 #pragma once
 // Games derive from App and hand it to dangine::run(), which owns the main loop.
 #include <dangine/renderer.h>
+
+#include <glm/vec2.hpp>
+#include <functional>
 #include <string>
 
 namespace dangine {
@@ -97,5 +100,13 @@ void reportRuntimeAssertsToStderr();
 // Where the game's frame was drawn last frame, in window pixels (inside sceneArea, letterboxed):
 // for overlays drawn with ImGui over the picture.
 ScreenRect sceneRect();
+
+// Decides the low-res frame's size each frame, in place of r_width / r_height / r_fit: gets the
+// engine's choice (from those cvars) and the scene area's size in window pixels, returns the size to
+// use. The UI scale (ui_scale 0) follows the returned height. For a module that sizes the frame
+// itself (dangine_pixelcam zooms by the frame's height); it runs before onRender, between frames.
+using FrameSizeHook = std::function<glm::ivec2(glm::ivec2 engineSize, glm::vec2 area)>;
+// Sets the hook (empty: the engine's choice again).
+void setFrameSizeHook(FrameSizeHook hook);
 
 } // namespace dangine

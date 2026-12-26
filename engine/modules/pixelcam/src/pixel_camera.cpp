@@ -1,0 +1,220 @@
+#include <dangine/pixelcam/pixel_camera.h>
+
+#include <dangine/app.h>
+#include <dangine/console.h>
+#include <dangine/cvar.h>
+#include <dangine/devtools.h>
+#include <dangine/renderer.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <exception>
+#include <string>
+#include <format>
+#include <initializer_list>
+#include <unordered_set>
+#include <vector>
+
+namespace dangine::pixelcam {
+namespace {
+
+PixelCamera* g_attached = nullptr; // what pc_peak_reset and the watches read
+
+constexpr std::initializer_list<const char*> kWatches = {
+    "pc_active", "pc_zoom", "pc_internal_w", "pc_internal_h", "pc_ortho_h", "pc_texel_err_x", "pc_texel_err_y",
+    "pc_texel_err_peak", "pc_snap", "pc_upscale", "pc_capacity_w", "pc_capacity_h", "pc_target_allocs",
+    "pc_src_x", "pc_src_y", "pc_src_w", "pc_src_h", "pc_canvas_w", "pc_canvas_h", "pc_target_sx", "pc_target_sy",
+    "pc_proj_x", "pc_proj_y", "pc_proj_ok", "pc_probe_colours", "pc_probe_hash"};
+
+// A point on the screen canvas through the unsnapped camera: x or y (axis), or 1/0 in front (axis 2).
+double screenCoord(const PixelCamera& c, const glm::vec3& world, int axis) {
+    glm::vec2 p(0.0f);
+    const bool ok = c.toScreen(world, p);
+    return axis == 2 ? (ok ? 1.0 : 0.0) : static_cast<double>(axis == 0 ? p.x : p.y);
+}
+
+} // namespace
+
+PixelCamera::~PixelCamera() { detach(); }
+
+void PixelCamera::attach(Renderer& renderer, const ZoomConfig& config) {
+    detach();
+    renderer_ = &renderer;
+    config_ = config;
+    g_attached = this;
+    CVarRegistry& r = cvars();
+    zoomTarget_ = r.add("pc_zoom", "0", "pixel camera zoom level, -2..2: the internal height is 270 x 2^zoom lines (more lines show more world)");
+    zoomSpeed_ = r.add("pc_zoom_speed", "2", "pixel camera zoom levels per second toward pc_zoom");
+    snapOn_ = r.add("pc_snap", "1", "pixel camera: snap to whole texels and hide the snap with a sub-pixel blit shift");
+    upscale_ = r.add("pc_upscale", "1", "pixel camera upscale: 0 nearest, 1 smooth pixel (hard texels, antialiased edges)");
+    uiHeight_ = r.add("pc_ui_height", "360", "pixel camera screen layer (HUD after the upscale): canvas height in UI pixels");
+    zoom_ = std::clamp(zoomTarget_->asFloat(), config_.zoomMin, config_.zoomMax);
+
+    const auto pc = [](auto get) {
+        return [get]() -> double { return g_attached ? static_cast<double>(get(*g_attached)) : 0.0; };
+    };
+    watch("pc_active", pc([](PixelCamera& c) { return c.active_ ? 1 : 0; }), "the pixel camera sized this frame (in play)");
+    watch("pc_zoom", pc([](PixelCamera& c) { return c.zoom_; }), "pixel camera zoom level now (moves toward pc_zoom)");
+    watch("pc_internal_w", pc([](PixelCamera& c) { return c.internal_.x; }), "pixel camera internal resolution: width in texels");
+    watch("pc_internal_h", pc([](PixelCamera& c) { return c.internal_.y; }), "pixel camera internal resolution: height in texels");
+    watch("pc_ortho_h", pc([](PixelCamera& c) { return c.orthoHeight_; }), "metres the pixel camera shows vertically");
+    watch("pc_texel_err_x", pc([](PixelCamera& c) { return c.snap_.texelError.x; }), "pixel camera snap error, screen texels right (-0.5..0.5)");
+    watch("pc_texel_err_y", pc([](PixelCamera& c) { return c.snap_.texelError.y; }), "pixel camera snap error, screen texels down (-0.5..0.5)");
+    watch("pc_texel_err_peak", pc([](PixelCamera& c) { return c.errPeak_; }), "largest |texel error| since pc_peak_reset");
+    watch("pc_snap", pc([](PixelCamera& c) { return c.snapping_ ? 1 : 0; }), "the pixel camera snapped this frame (off while zooming or with pc_snap 0)");
+    watch("pc_upscale", pc([](PixelCamera& c) { return c.renderer_->blit().filter == BlitFilter::SmoothPixel ? 1 : 0; }),
+          "the filter the frame on screen was upscaled with: 0 nearest, 1 smooth pixel (pc_upscale, in play)");
+    watch("pc_capacity_w", pc([](PixelCamera& c) { return c.renderer_->targetCapacity().x; }), "low-res target storage width");
+    watch("pc_capacity_h", pc([](PixelCamera& c) { return c.renderer_->targetCapacity().y; }), "low-res target storage height");
+    watch("pc_target_allocs", pc([](PixelCamera& c) {
+              return c.allocBase_ < 0 ? 0LL : static_cast<long long>(c.renderer_->targetAllocations()) - c.allocBase_;
+          }), "times the low-res target was allocated since the pixel camera reserved it (1: only that once, never on zoom)");
+    watch("pc_src_x", pc([](PixelCamera& c) { return c.source_.x; }), "blit source (the sub-rectangle shown): left, frame pixels");
+    watch("pc_src_y", pc([](PixelCamera& c) { return c.source_.y; }), "blit source: top, frame pixels");
+    watch("pc_src_w", pc([](PixelCamera& c) { return c.source_.z; }), "blit source: width (the internal width less the border)");
+    watch("pc_src_h", pc([](PixelCamera& c) { return c.source_.w; }), "blit source: height");
+    watch("pc_canvas_w", pc([](PixelCamera& c) { return c.canvas_.x; }), "screen layer canvas width");
+    watch("pc_canvas_h", pc([](PixelCamera& c) { return c.canvas_.y; }), "screen layer canvas height (pc_ui_height)");
+    watch("pc_target_sx", pc([](PixelCamera& c) { return screenCoord(c, c.target_, 0); }), "what the camera looks at, on the screen canvas: x (the canvas centre)");
+    watch("pc_target_sy", pc([](PixelCamera& c) { return screenCoord(c, c.target_, 1); }), "what the camera looks at, on the screen canvas: y");
+    watch("pc_proj_x", pc([](PixelCamera& c) { return screenCoord(c, c.probePoint_, 0); }), "pc_project's world point on the screen canvas: x");
+    watch("pc_proj_y", pc([](PixelCamera& c) { return screenCoord(c, c.probePoint_, 1); }), "pc_project's world point on the screen canvas: y");
+    watch("pc_proj_ok", pc([](PixelCamera& c) { return screenCoord(c, c.probePoint_, 2); }), "pc_project's point is in front of the camera");
+    watch("pc_probe_colours", pc([](PixelCamera& c) { c.takeProbe(); return c.probeColours_; }),
+          "pc_probe: distinct colours in the lower middle of the shown picture (nearest: the texture's few; smooth pixel: many blends)");
+    watch("pc_probe_hash", pc([](PixelCamera& c) { c.takeProbe(); return c.probeHash_; }), "pc_probe: FNV-1a hash of that region's pixels");
+    console().addCommand("pc_project", "pc_project x y z: the world point pc_proj_x / pc_proj_y project onto the screen canvas",
+                         [](const Console::Args& a, std::string& out) {
+        if (!g_attached || a.size() < 4) { out = "usage: pc_project x y z"; return; }
+        try {
+            g_attached->probePoint_ = {std::stof(a[1]), std::stof(a[2]), std::stof(a[3])};
+        } catch (const std::exception&) {
+            out = "usage: pc_project x y z (numbers)";
+            return;
+        }
+        glm::vec2 p(0.0f);
+        const bool ok = g_attached->toScreen(g_attached->probePoint_, p);
+        out = std::format("({}, {}) on the screen canvas{}", p.x, p.y, ok ? "" : " (behind the camera)");
+    });
+    console().addCommand("pc_probe", "pixel camera: read the next presented frame back and count its colours (pc_probe_colours, pc_probe_hash)",
+                         [](const Console::Args&, std::string& out) {
+        if (!g_attached) return;
+        g_attached->renderer_->requestWindowRead();
+        g_attached->probePending_ = true;
+        g_attached->probeColours_ = g_attached->probeHash_ = 0.0;
+        out = "probing the next frame";
+    });
+    console().addCommand("pc_peak_reset", "pixel camera: reset pc_texel_err_peak", [](const Console::Args&, std::string& out) {
+        if (g_attached) g_attached->errPeak_ = 0.0f;
+        out = "pc_texel_err_peak reset";
+    });
+
+    setFrameSizeHook([this](glm::ivec2 engineSize, glm::vec2 area) {
+        active_ = viewed_; // only frames the game draws through view(): the editor's are the engine's
+        viewed_ = false;
+        if (!active_) return engineSize;
+        const float aspect = area.x > 0.0f && area.y > 0.0f ? area.x / area.y
+                                                            : static_cast<float>(engineSize.x) / static_cast<float>(std::max(engineSize.y, 1));
+        const glm::ivec2 cap = zoomCapacity(aspect, config_);
+        if (allocBase_ < 0) allocBase_ = static_cast<long long>(renderer_->targetAllocations());
+        renderer_->reserveTarget(cap.x, cap.y); // allocated once, at the largest zoom-out
+        return zoomSize(zoom_, aspect, config_).internal;
+    });
+}
+
+void PixelCamera::detach() {
+    if (!renderer_) return;
+    setFrameSizeHook({});
+    for (const char* name : kWatches) unwatch(name);
+    if (g_attached == this) g_attached = nullptr;
+    renderer_ = nullptr;
+}
+
+void PixelCamera::update(float dt) {
+    if (!zoomTarget_) return;
+    const float target = std::clamp(zoomTarget_->asFloat(), config_.zoomMin, config_.zoomMax);
+    const float step = std::max(zoomSpeed_->asFloat(), 0.0f) * dt;
+    zooming_ = zoom_ != target;
+    if (step <= 0.0f || std::abs(target - zoom_) <= step) zoom_ = target;
+    else zoom_ += target > zoom_ ? step : -step;
+}
+
+Camera PixelCamera::view(const glm::vec3& target, float yaw, float pitch, float distance) {
+    if (!renderer_) return {};
+    viewed_ = true;
+    internal_ = {renderer_->targetWidth(), renderer_->targetHeight()};
+    const float aspect = static_cast<float>(internal_.x) / static_cast<float>(std::max(internal_.y, 1));
+    orthoHeight_ = zoomSize(zoom_, aspect, config_).orthoHeight;
+
+    Camera cam;
+    cam.ortho = true;
+    cam.orthoHeight = orthoHeight_;
+    cam.yaw = yaw;
+    cam.pitch = pitch;
+    cam.nearPlane = 0.1f;
+    cam.farPlane = distance * 2.0f + 100.0f;
+    cam.position = target - cam.forward() * distance;
+    unsnapped_ = cam;
+
+    // Snap in the camera's plane (the space restarts when it turns); not while zooming.
+    snap_ = snapToTexels(space_, cam, orthoHeight_ / static_cast<float>(std::max(internal_.y, 1)));
+    snapping_ = snapOn_->asBool() && !zooming_;
+    if (!snapping_) snap_.position = cam.position, snap_.error = {}, snap_.texelError = {};
+    errPeak_ = std::max({errPeak_, std::abs(snap_.texelError.x), std::abs(snap_.texelError.y)});
+    target_ = target;
+    takeProbe();
+
+    BlitSettings blit;
+    blit.source = source_ = blitSource(internal_, snap_.texelError, kBorder);
+    blit.filter = upscale_->asInt() == 1 ? BlitFilter::SmoothPixel : BlitFilter::Nearest;
+    renderer_->setBlit(blit);
+    canvas_ = screenCanvasFor(internal_, kBorder, std::max(uiHeight_->asFloat(), 1.0f));
+    renderer_->setScreenCanvas(canvas_);
+
+    Camera drawn = cam;
+    drawn.position = snap_.position;
+    return drawn;
+}
+
+void PixelCamera::takeProbe() {
+    if (!probePending_ || !renderer_) return;
+    int w = 0, h = 0;
+    std::vector<std::uint8_t> rgba;
+    if (!renderer_->takeWindowRead(w, h, rgba)) return;
+    probePending_ = false;
+    // The lower middle of the shown picture: clear of the HUD's corners, the marker and any banner.
+    const ScreenRect pic = sceneRect();
+    const int x0 = std::clamp(static_cast<int>(pic.x + pic.w * 0.1f), 0, w), x1 = std::clamp(static_cast<int>(pic.x + pic.w * 0.9f), 0, w);
+    const int y0 = std::clamp(static_cast<int>(pic.y + pic.h * 0.6f), 0, h), y1 = std::clamp(static_cast<int>(pic.y + pic.h * 0.9f), 0, h);
+    std::unordered_set<std::uint32_t> colours;
+    std::uint32_t hash = 2166136261u;
+    for (int y = y0; y < y1; ++y) {
+        for (int x = x0; x < x1; ++x) {
+            const std::uint8_t* px = &rgba[(static_cast<std::size_t>(y) * static_cast<std::size_t>(w) + static_cast<std::size_t>(x)) * 4];
+            colours.insert(static_cast<std::uint32_t>(px[0]) | static_cast<std::uint32_t>(px[1]) << 8 | static_cast<std::uint32_t>(px[2]) << 16);
+            for (int k = 0; k < 3; ++k) hash = (hash ^ px[k]) * 16777619u;
+        }
+    }
+    probeColours_ = static_cast<double>(colours.size());
+    probeHash_ = static_cast<double>(hash);
+}
+
+void PixelCamera::beginScreenUI() {
+    if (renderer_) renderer_->setUILayer(UILayer::Screen);
+}
+void PixelCamera::endScreenUI() {
+    if (renderer_) renderer_->setUILayer(UILayer::Frame);
+}
+
+bool PixelCamera::toScreen(const glm::vec3& world, glm::vec2& out) const {
+    return projectToScreen(unsnapped_, internal_, kBorder, canvas_, world, out);
+}
+
+void PixelCamera::zoomBy(float levels) {
+    if (!zoomTarget_) return;
+    const float z = std::clamp(zoomTarget_->asFloat() + levels, config_.zoomMin, config_.zoomMax);
+    cvars().set("pc_zoom", std::format("{}", z));
+}
+
+} // namespace dangine::pixelcam

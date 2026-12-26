@@ -294,7 +294,9 @@ json runEngineTool(EngineState& e, const std::string& name, const json& args) {
                 continue;
             }
             if (filter.empty() || t.text.find(filter) != std::string::npos) {
-                items.push_back({{"x", t.x}, {"y", t.y}, {"text", t.text}});
+                json item = {{"x", t.x}, {"y", t.y}, {"text", t.text}};
+                if (t.screen) item["layer"] = "screen"; // UILayer::Screen: x, y in the screen canvas's pixels
+                items.push_back(std::move(item));
             }
         }
         return Protocol::textResult(

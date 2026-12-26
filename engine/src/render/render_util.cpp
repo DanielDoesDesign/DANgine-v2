@@ -4,6 +4,7 @@
 #include <SDL3/SDL_iostream.h>
 #include <SDL3/SDL_stdinc.h>
 #include <algorithm>
+#include <cmath>
 
 namespace dangine {
 
@@ -21,6 +22,18 @@ Viewport computeLetterbox(int targetW, int targetH, int windowW, int windowH, bo
     vp.x = (windowW - vp.width) / 2;
     vp.y = (windowH - vp.height) / 2;
     return vp;
+}
+
+BlitPlacement placeBlit(int frameW, int frameH, glm::vec4 source, int areaW, int areaH, bool integerScale) {
+    if (source.z <= 0.0f || source.w <= 0.0f) source = {0.0f, 0.0f, static_cast<float>(frameW), static_cast<float>(frameH)};
+    const int sw = std::max(1, static_cast<int>(std::lround(source.z))), sh = std::max(1, static_cast<int>(std::lround(source.w)));
+    BlitPlacement out;
+    out.picture = computeLetterbox(sw, sh, areaW, areaH, integerScale);
+    const float sx = static_cast<float>(out.picture.width) / source.z, sy = static_cast<float>(out.picture.height) / source.w;
+    const float bottom = static_cast<float>(frameH) - source.y - source.w; // source's bottom edge, GL rows
+    out.frame = {static_cast<float>(out.picture.x) - source.x * sx, static_cast<float>(out.picture.y) - bottom * sy,
+                 static_cast<float>(frameW) * sx, static_cast<float>(frameH) * sy};
+    return out;
 }
 
 std::string readAssetFile(const std::string& relativePath, bool* ok) {

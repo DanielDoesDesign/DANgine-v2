@@ -1,0 +1,24 @@
+{
+  "name": "pixel camera upscale: pc_upscale switches the blit between smooth pixel (1, the module's default) and nearest (0), read back from the presented window: nearest shows only the floor texture's few colours, smooth pixel many blended edge colours",
+  "steps": [
+    {"step": 3},
+    {"exec": "dev_overlay 0"},
+    {"expect": "pc_upscale", "eq": 1, "note": "the frame on screen was upscaled smooth"},
+    {"exec": "pc_probe"},
+    {"step": 3},
+    {"expect": "pc_probe_colours", "gt": 30, "note": "blended texel edges"},
+    {"exec": "pc_upscale 0"},
+    {"step": 2},
+    {"expect": "pc_upscale", "eq": 0},
+    {"exec": "pc_probe"},
+    {"step": 3},
+    {"expect": "pc_probe_colours", "le": 8, "note": "hard texels: the texture's colours only"},
+    {"expect": "pc_probe_colours", "gt": 1},
+    {"exec": "pc_upscale 1"},
+    {"step": 2},
+    {"expect": "pc_upscale", "eq": 1},
+    {"exec": "pc_probe"},
+    {"step": 3},
+    {"expect": "pc_probe_colours", "gt": 30}
+  ]
+}

@@ -174,9 +174,11 @@ void applyRetroImGuiStyle() {
 namespace {
 ScreenRect g_sceneRect; // where the frame was blitted (window pixels, top-left origin)
 float g_alpha = 1.0f;    // frameAlpha(): the running engine's blend between ticks
+FrameSizeHook g_frameSizeHook; // setFrameSizeHook
 } // namespace
 
 ScreenRect sceneRect() { return g_sceneRect; }
+void setFrameSizeHook(FrameSizeHook hook) { g_frameSizeHook = std::move(hook); }
 float frameAlpha() { return g_alpha; }
 
 int run(App& app, const AppConfig& config, int argc, char** argv) {
@@ -403,14 +405,18 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
             const float density = SDL_GetWindowPixelDensity(e.window);
             const int tw = e.renderer->targetWidth(), th = e.renderer->targetHeight();
             const ScreenRect a = sceneArea();
-            const Viewport vp = computeLetterbox(tw, th, static_cast<int>(a.w), static_cast<int>(a.h), cv.integerScale->asBool());
-            const float px = mx * density - a.x - static_cast<float>(vp.x);
-            const float pyTop = my * density - (a.y + a.h - static_cast<float>(vp.y + vp.height));
+            // As the last frame was shown: the blit may show only part of the frame (setBlit).
+            const BlitPlacement place = placeBlit(tw, th, e.renderer->blit().source, static_cast<int>(a.w),
+                                                  static_cast<int>(a.h), cv.integerScale->asBool());
+            const Viewport& vp = place.picture;
+            const glm::vec4& f = place.frame; // the whole frame (the UI canvas), mapped the same way
+            const float px = mx * density - a.x - f.x;
+            const float pyTop = my * density - (a.y + a.h - (f.y + f.w));
             g_sceneRect = {a.x + static_cast<float>(vp.x), a.y + a.h - static_cast<float>(vp.y + vp.height),
                            static_cast<float>(vp.width), static_cast<float>(vp.height)};
             const glm::vec2 ui = e.renderer->uiSize();
-            glm::vec2 p(px / static_cast<float>(vp.width) * ui.x, pyTop / static_cast<float>(vp.height) * ui.y);
-            if (vp.width <= 0 || p.x < 0 || p.y < 0 || p.x >= ui.x || p.y >= ui.y) p = glm::vec2(-1.0f);
+            glm::vec2 p(px / f.z * ui.x, pyTop / f.w * ui.y);
+            if (vp.width <= 0 || f.z <= 0.0f || f.w <= 0.0f || p.x < 0 || p.y < 0 || p.x >= ui.x || p.y >= ui.y) p = glm::vec2(-1.0f);
             in.setPointer(p);
         }
 
@@ -480,10 +486,14 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         const float dt = ticks * kTickSeconds;
 
         int targetW = cv.width->asInt();
-        const int targetH = std::max(1, cv.height->asInt());
+        int targetH = std::max(1, cv.height->asInt());
+        const ScreenRect frameArea = sceneArea();
         if (cv.fit->asBool()) { // the frame's shape follows the area it is shown in
-            const ScreenRect a = sceneArea();
-            if (a.w > 0 && a.h > 0) targetW = std::max(1, static_cast<int>(std::lround(double(targetH) * a.w / a.h)));
+            if (frameArea.w > 0 && frameArea.h > 0) targetW = std::max(1, static_cast<int>(std::lround(double(targetH) * frameArea.w / frameArea.h)));
+        }
+        if (g_frameSizeHook) { // a module sizes the frame itself (setFrameSizeHook)
+            const glm::ivec2 size = g_frameSizeHook({targetW, targetH}, {frameArea.w, frameArea.h});
+            targetW = std::max(1, size.x), targetH = std::max(1, size.y);
         }
         const int uiScale = cv.uiScale->asInt() > 0 ? cv.uiScale->asInt()
                                                     : std::max(1, static_cast<int>(std::lround(targetH / 400.0)));
@@ -569,6 +579,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
     mcpServer.stop();
     stopEngineJobs(); // pending jobs may reference game state: drop them before the game shuts down
     app.onShutdown();
+    g_frameSizeHook = {}; // it may hold what the app just freed
     log::debug("shutdown: imgui");
     e.renderer->imguiShutdown();
     ImGui_ImplSDL3_Shutdown();

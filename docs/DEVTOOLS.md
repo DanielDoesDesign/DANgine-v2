@@ -15,7 +15,7 @@ CLAUDE.md). From a shell, `python tools/mcp.py <tool> '<json args>'` calls any t
 | `engine_pause`, `engine_step` | freeze the game; advance exact fixed 1/60 s updates |
 | `input_inject` | hold keys (SDL names: `W`, `Space`, `Left Shift`; game mouse buttons `Mouse 1`/`Mouse 2`/`Mouse 3`) / mouse delta for N game updates; free cursor: `pointer` [x, y] (UI pixels), `buttons` (`left`/`right`/`middle`, `[]` releases), `wheel` (see below) |
 | `capture_frame` | the low-res frame as a PNG; `window: true`: the whole window as presented (ImGui, editor studio), answered after the next frame |
-| `ui_text` | text on screen last frame (HUD, log) with positions; cheaper than a capture |
+| `ui_text` | text on screen last frame (HUD, log) with positions; cheaper than a capture; text on the screen layer has `"layer": "screen"` (positions in its canvas) |
 | `ui_items` | Dear ImGui windows (rect, `off_screen` pixels per side, hidden, collapsed, `dock`: node, `tab_shown`, `behind`, `tabs`) and widgets (label, window, rect, `visible` fraction, state: checked / open / hovered), last frame; filters `window`, `label`, `windows_only` |
 | `watch_get` | live values published by the game (`dangine::watch`) |
 | `run_script` | run a scenario (inline `steps` or `file`) and get pass/fail, log, recordings |

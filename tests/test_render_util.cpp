@@ -90,3 +90,29 @@ TEST_CASE("handle pool: 1-based handles, 0 invalid, freed handles reused in O(1)
     CHECK(pool.add(1) == 1); // clear forgets the free list too
     CHECK(pool.add(2) == 2);
 }
+
+TEST_CASE("blit placement: the whole frame is the plain letterbox") {
+    const dangine::BlitPlacement p = dangine::placeBlit(320, 200, {0.0f, 0.0f, 0.0f, 0.0f}, 1280, 800, false);
+    const auto vp = computeLetterbox(320, 200, 1280, 800, false);
+    CHECK(p.picture.x == vp.x);
+    CHECK(p.picture.width == vp.width);
+    CHECK(p.frame.x == doctest::Approx(static_cast<float>(vp.x)));
+    CHECK(p.frame.y == doctest::Approx(static_cast<float>(vp.y)));
+    CHECK(p.frame.z == doctest::Approx(static_cast<float>(vp.width)));
+    CHECK(p.frame.w == doctest::Approx(static_cast<float>(vp.height)));
+}
+
+TEST_CASE("blit placement: a cropped, shifted source fills the area; the whole frame reaches past it") {
+    // 482 x 272 frame, 1-texel border, shifted by a quarter texel right and half a texel down.
+    const dangine::BlitPlacement p = dangine::placeBlit(482, 272, {0.75f, 1.5f, 480.0f, 270.0f}, 1920, 1080, false);
+    CHECK(p.picture.x == 0);
+    CHECK(p.picture.y == 0);
+    CHECK(p.picture.width == 1920);
+    CHECK(p.picture.height == 1080);
+    const float s = 4.0f; // window pixels per texel
+    CHECK(p.frame.z == doctest::Approx(482.0f * s));
+    CHECK(p.frame.w == doctest::Approx(272.0f * s));
+    CHECK(p.frame.x == doctest::Approx(-0.75f * s));
+    // GL rows: the source's bottom edge is 272 - 1.5 - 270 = 0.5 texels above the frame's.
+    CHECK(p.frame.y == doctest::Approx(-0.5f * s));
+}

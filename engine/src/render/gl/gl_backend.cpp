@@ -214,6 +214,11 @@ public:
             glTextureParameteri(*t, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
             glTextureParameteri(*t, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
         }
+        glCreateSamplers(1, &linearSampler_); // the smooth-pixel blit samples the frame bilinearly
+        glSamplerParameteri(linearSampler_, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glSamplerParameteri(linearSampler_, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glSamplerParameteri(linearSampler_, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glSamplerParameteri(linearSampler_, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
         GLint maxSamples = 0;
         glGetIntegerv(GL_MAX_SAMPLES, &maxSamples);
         ovSamples_ = std::clamp(maxSamples, 0, 4);
@@ -230,6 +235,7 @@ public:
         for (GLuint f : {ovFbo_, ovResolveFbo_, ovOutFbo_}) glDeleteFramebuffers(1, &f);
         for (GLuint r : {ovColorRb_, ovDepthRb_}) glDeleteRenderbuffers(1, &r);
         for (GLuint t : {ovResolveTex_, ovOutTex_}) glDeleteTextures(1, &t);
+        glDeleteSamplers(1, &linearSampler_);
         meshes_.forEach([](GLMesh& m) { deleteMesh(m); });
         meshes_.clear();
         textures_.forEach([](GLuint& t) { glDeleteTextures(1, &t); });
@@ -256,6 +262,8 @@ public:
         vp_ = {0, 0, width_, height_};
         applyViewport();
         stats_ = {};
+        blit_ = {};
+        uiLayer_ = UILayer::Frame;
     }
 
     void clear(const glm::vec4& c) override {
@@ -576,13 +584,27 @@ public:
         sprites_.push_back({texture, position, size, uvRect, tint});
     }
 
-    void drawRect(float x, float y, float w, float h, const glm::vec4& color) override { ui_.rect(x, y, w, h, color); }
+    void drawRect(float x, float y, float w, float h, const glm::vec4& color) override { ui().rect(x, y, w, h, color); }
     void drawText(float x, float y, std::string_view text, const glm::vec4& color) override {
-        ui_.text(x, y, text, color);
+        ui().text(x, y, text, color);
     }
     void drawImage(TextureHandle texture, float x, float y, float w, float h, const glm::vec4& uvRect,
                    const glm::vec4& tint) override {
-        if (texture) ui_.image(texture, x, y, w, h, uvRect, tint);
+        if (texture) ui().image(texture, x, y, w, h, uvRect, tint);
+    }
+    void setUILayer(UILayer layer) override { uiLayer_ = layer; }
+    void setScreenCanvas(glm::vec2 size) override { screenCanvas_ = glm::max(size, glm::vec2(0.0f)); }
+    glm::vec2 screenCanvas() const override { return screenCanvas_; }
+    void setBlit(const BlitSettings& settings) override { blit_ = settings; }
+    BlitSettings blit() const override { return blit_; }
+    void reserveTarget(int w, int h) override {
+        reserveW_ = std::clamp(w, 0, 4096), reserveH_ = std::clamp(h, 0, 4096);
+    }
+    glm::ivec2 targetCapacity() const override { return {texW_, texH_}; }
+    std::uint32_t targetAllocations() const override { return targetAllocs_; }
+    glm::vec2 frameTextureExtent() const override {
+        return {texW_ > 0 ? static_cast<float>(width_) / static_cast<float>(texW_) : 1.0f,
+                texH_ > 0 ? static_cast<float>(height_) / static_cast<float>(texH_) : 1.0f};
     }
     std::vector<UITextItem> lastFrameText() const override { return lastText_; }
 
@@ -603,12 +625,16 @@ public:
         glClearColor(0, 0, 0, 1);
         glClear(GL_COLOR_BUFFER_BIT);
 
-        const Viewport vp = computeLetterbox(width_, height_, area.width, area.height, integerScale);
-        // Overlay meshes: over the blit, at its size, or (the app shows the frame) into
+        // The shown part of the frame (setBlit) letterboxed into the area, and the whole frame mapped
+        // the same way: the overlay is drawn at the whole frame's size so it lines up with the world.
+        const BlitPlacement place = placeBlit(width_, height_, blit_.source, area.width, area.height, integerScale);
+        const Viewport& vp = place.picture;
+        const int frameW = static_cast<int>(std::lround(place.frame.z)), frameH = static_cast<int>(std::lround(place.frame.w));
+        // Overlay meshes: over the blit, at the frame's size, or (the app shows the frame) into
         // overlayTexture at the scene area's size.
-        const bool overlay = !overlay_.empty() && (blit ? vp.width > 0 && vp.height > 0 : area.width > 0 && area.height > 0);
+        const bool overlay = !overlay_.empty() && (blit ? frameW > 0 && frameH > 0 : area.width > 0 && area.height > 0);
         if (overlay) {
-            renderOverlay(blit ? vp.width : area.width, blit ? vp.height : area.height);
+            renderOverlay(blit ? frameW : area.width, blit ? frameH : area.height);
             glDisable(GL_DEPTH_TEST);
             glDisable(GL_CULL_FACE);
             if (!blit) { // straight alpha for ImGui
@@ -620,17 +646,36 @@ public:
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         if (blit) {
             glViewport(area.x + vp.x, area.y + vp.y, vp.width, vp.height);
+            glm::vec4 src = blit_.source;
+            if (src.z <= 0.0f || src.w <= 0.0f) src = {0.0f, 0.0f, static_cast<float>(width_), static_cast<float>(height_)};
+            const bool smooth = blit_.filter == BlitFilter::SmoothPixel;
+            glProgramUniform4f(blitProgram_, 0, src.x, static_cast<float>(height_) - src.y - src.w, src.z, src.w); // GL rows
+            glProgramUniform2f(blitProgram_, 1, static_cast<float>(width_), static_cast<float>(height_));
+            glProgramUniform1i(blitProgram_, 2, smooth ? 1 : 0);
             glUseProgram(blitProgram_);
             glBindTextureUnit(0, colorTex_);
+            glBindSampler(0, smooth ? linearSampler_ : 0);
             glBindVertexArray(emptyVao_);
             glDrawArrays(GL_TRIANGLES, 0, 3);
+            glBindSampler(0, 0);
+            if (!screenUi_.vertices().empty()) { // the screen layer, over the picture at its own canvas
+                const glm::vec2 canvas = screenCanvas_.x > 0.0f && screenCanvas_.y > 0.0f
+                                             ? screenCanvas_ : glm::vec2(static_cast<float>(vp.width), static_cast<float>(vp.height));
+                drawUI(screenUi_, canvas);
+            }
             if (overlay) {
+                glEnable(GL_SCISSOR_TEST); // the frame's border beyond the shown part stays outside
+                glScissor(area.x + vp.x, area.y + vp.y, vp.width, vp.height);
+                glViewport(area.x + static_cast<int>(std::lround(place.frame.x)), area.y + static_cast<int>(std::lround(place.frame.y)), ovW_, ovH_);
                 glEnable(GL_BLEND);
                 glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA); // premultiplied
                 compositeOverlay(false);
                 glDisable(GL_BLEND);
+                glDisable(GL_SCISSOR_TEST);
             }
         }
+        for (UITextItem t : screenUi_.texts()) t.screen = true, lastText_.push_back(std::move(t));
+        screenUi_.clear();
         overlay_.clear();
 
         glViewport(0, 0, ww, wh);
@@ -660,6 +705,15 @@ public:
     }
 
     void requestWindowCapture() override { wantWindow_ = true; }
+    void requestWindowRead() override { wantWindow_ = true; }
+    bool takeWindowRead(int& w, int& h, std::vector<std::uint8_t>& rgba) override {
+        if (!haveWindow_) return false;
+        haveWindow_ = false;
+        w = windowShot_.width, h = windowShot_.height;
+        rgba = std::move(windowShot_.rgba);
+        windowShot_ = {};
+        return true;
+    }
     bool takeWindowCapture(CapturedImage& out) override {
         if (!haveWindow_) return false;
         haveWindow_ = false;
@@ -676,8 +730,8 @@ public:
         const std::size_t row = static_cast<std::size_t>(width_) * 4;
         std::vector<std::uint8_t> bottomUp(row * static_cast<std::size_t>(height_));
         glPixelStorei(GL_PACK_ALIGNMENT, 1);
-        glGetTextureImage(colorTex_, 0, GL_RGBA, GL_UNSIGNED_BYTE, static_cast<GLsizei>(bottomUp.size()),
-                          bottomUp.data());
+        glGetTextureSubImage(colorTex_, 0, 0, 0, 0, width_, height_, 1, GL_RGBA, GL_UNSIGNED_BYTE,
+                             static_cast<GLsizei>(bottomUp.size()), bottomUp.data()); // the frame only
         out.rgba.resize(bottomUp.size());
         for (int y = 0; y < height_; ++y) { // GL rows start at the bottom
             std::copy_n(bottomUp.data() + (height_ - 1 - y) * row, row, out.rgba.data() + y * row);
@@ -893,60 +947,71 @@ private:
         }
     }
 
+    UIBatch& ui() { return uiLayer_ == UILayer::Screen ? screenUi_ : ui_; }
+
+    // The frame's 2D canvas into the frame.
     void flushUI() {
         glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
         lastText_ = ui_.texts();
-        const auto& verts = ui_.vertices();
-        if (!verts.empty()) {
+        if (!ui_.vertices().empty()) {
             glBindFramebuffer(GL_FRAMEBUFFER, fbo_);
             glViewport(0, 0, width_, height_);
-            glDisable(GL_DEPTH_TEST);
-            glDisable(GL_CULL_FACE);
-            glEnable(GL_BLEND);
-            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-            const glm::vec2 ui = uiSize();
-            glNamedBufferData(uiVbo_, static_cast<GLsizeiptr>(verts.size() * sizeof(UIVertex)), verts.data(),
-                              GL_STREAM_DRAW);
-            glUseProgram(uiProgram_);
-            glBindVertexArray(uiVao_);
-            for (const UIRange& range : ui_.ranges()) {
-                const GLuint* tex = range.texture ? textures_.get(range.texture) : nullptr;
-                const float target[4] = {ui.x, ui.y, tex ? 1.0f : 0.0f, 0.0f};
-                glNamedBufferSubData(uiUbo_, 0, sizeof(target), target);
-                glBindTextureUnit(0, tex ? *tex : 0);
-                glDrawArrays(GL_TRIANGLES, range.first, range.count);
-                ++stats_.drawCalls;
-            }
-            glDisable(GL_BLEND);
-            stats_.triangles += static_cast<std::uint32_t>(verts.size() / 3);
+            drawUI(ui_, uiSize());
         }
         ui_.clear();
     }
 
+    // A UI batch over the bound framebuffer's viewport, which shows a canvas of `canvas` UI pixels.
+    void drawUI(const UIBatch& batch, glm::vec2 canvas) {
+        const auto& verts = batch.vertices();
+        glDisable(GL_DEPTH_TEST);
+        glDisable(GL_CULL_FACE);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glNamedBufferData(uiVbo_, static_cast<GLsizeiptr>(verts.size() * sizeof(UIVertex)), verts.data(), GL_STREAM_DRAW);
+        glUseProgram(uiProgram_);
+        glBindVertexArray(uiVao_);
+        for (const UIRange& range : batch.ranges()) {
+            const GLuint* tex = range.texture ? textures_.get(range.texture) : nullptr;
+            const float target[4] = {canvas.x, canvas.y, tex ? 1.0f : 0.0f, 0.0f};
+            glNamedBufferSubData(uiUbo_, 0, sizeof(target), target);
+            glBindTextureUnit(0, tex ? *tex : 0);
+            glDrawArrays(GL_TRIANGLES, range.first, range.count);
+            ++stats_.drawCalls;
+        }
+        glDisable(GL_BLEND);
+        stats_.triangles += static_cast<std::uint32_t>(verts.size() / 3);
+    }
+
+    // Sizes the frame; reallocates the storage only when it must (reserveTarget keeps it big).
     void ensureTarget(int w, int h) {
         w = std::clamp(w, 16, 4096);
         h = std::clamp(h, 16, 4096);
-        if (fbo_ && w == width_ && h == height_) {
+        width_ = w;
+        height_ = h;
+        const bool reserved = reserveW_ > 0 || reserveH_ > 0;
+        const int needW = std::max(w, reserveW_), needH = std::max(h, reserveH_);
+        if (fbo_ && (reserved ? texW_ >= needW && texH_ >= needH : texW_ == w && texH_ == h)) {
             return;
         }
         destroyTarget();
-        width_ = w;
-        height_ = h;
+        texW_ = needW, texH_ = needH;
+        ++targetAllocs_;
         glCreateTextures(GL_TEXTURE_2D, 1, &colorTex_);
-        glTextureStorage2D(colorTex_, 1, GL_RGBA8, w, h);
+        glTextureStorage2D(colorTex_, 1, GL_RGBA8, texW_, texH_);
         glTextureParameteri(colorTex_, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
         glTextureParameteri(colorTex_, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         glTextureParameteri(colorTex_, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTextureParameteri(colorTex_, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
         glCreateRenderbuffers(1, &depthRb_);
-        glNamedRenderbufferStorage(depthRb_, GL_DEPTH_COMPONENT32F, w, h);
+        glNamedRenderbufferStorage(depthRb_, GL_DEPTH_COMPONENT32F, texW_, texH_);
         glCreateFramebuffers(1, &fbo_);
         glNamedFramebufferTexture(fbo_, GL_COLOR_ATTACHMENT0, colorTex_, 0);
         glNamedFramebufferRenderbuffer(fbo_, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depthRb_);
         if (glCheckNamedFramebufferStatus(fbo_, GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
             log::error("GL: low-res framebuffer incomplete");
         }
-        log::info("Low-res target: {}x{}", w, h);
+        log::info("Low-res target: {}x{} (storage {}x{})", w, h, texW_, texH_);
     }
 
     void destroyTarget() {
@@ -983,6 +1048,11 @@ private:
     std::vector<Vertex> spriteVerts_;
     std::vector<SpriteRange> spriteRanges_;
     UIBatch ui_;
+    UIBatch screenUi_;                    // UILayer::Screen, drawn after the blit
+    UILayer uiLayer_ = UILayer::Frame;    // where the 2D calls go
+    glm::vec2 screenCanvas_{0.0f};        // setScreenCanvas
+    BlitSettings blit_;                   // setBlit (reset by beginFrame)
+    GLuint linearSampler_ = 0;            // the smooth-pixel blit
     int uiScale_ = 1;
     std::vector<UITextItem> lastText_;
     GLuint paramsUbo_ = 0, worldVsUbo_ = 0, worldFsUbo_ = 0, volumeUbo_ = 0;
@@ -1019,7 +1089,10 @@ private:
     int lightLevels_ = 8;
     float brightness_ = 1.0f; // setBrightness
     RenderStats stats_, lastStats_;
-    int width_ = 0, height_ = 0;
+    int width_ = 0, height_ = 0;      // the frame
+    int texW_ = 0, texH_ = 0;          // its storage (bigger while reserved; the frame is its bottom-left)
+    int reserveW_ = 0, reserveH_ = 0;  // reserveTarget
+    std::uint32_t targetAllocs_ = 0;
 };
 
 } // namespace

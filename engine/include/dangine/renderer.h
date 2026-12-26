@@ -1,7 +1,7 @@
 #pragma once
 // Game-facing renderer interface. Backend-neutral: no GL types here.
 // Everything is drawn into a low-resolution target that the engine scales up
-// with nearest-neighbour filtering for the chunky retro look.
+// with nearest-neighbour filtering for the chunky retro look (or as setBlit says).
 #include <dangine/camera.h>
 
 #include <glm/glm.hpp>
@@ -54,6 +54,29 @@ inline constexpr int kMaxScatterLights = 16;
 struct UITextItem {
     float x = 0.0f, y = 0.0f;
     std::string text;
+    bool screen = false; // drawn on the screen layer (UILayer::Screen), in its canvas's pixels
+};
+
+// How endFrame filters the frame as it scales it up to the window.
+enum class BlitFilter {
+    Nearest,     // hard square pixels (the default)
+    SmoothPixel, // hard pixels whose edges blend over one screen pixel (t3ssel8r): no uneven pixel
+                 // widths at fractional scales, and sub-pixel shifts move the picture smoothly
+};
+
+// How endFrame shows the low-res frame (setBlit). The default shows the whole frame, nearest.
+struct BlitSettings {
+    // The part of the frame shown: x, y (from the top, like the UI), w, h in frame pixels. Fractions
+    // shift the picture by part of a pixel. w or h <= 0: the whole frame.
+    glm::vec4 source{0.0f};
+    BlitFilter filter = BlitFilter::Nearest;
+};
+
+// Where drawRect, drawText and drawImage go (setUILayer).
+enum class UILayer {
+    Frame,  // the low-res frame's 2D canvas (uiSize), scaled up with the picture
+    Screen, // drawn after the upscale over the shown picture, on a canvas of its own (setScreenCanvas):
+            // crisp, and it ignores what the blit does (zoom, sub-pixel shifts)
 };
 
 // Procedural sky (see drawSky). Colours are linear 0..1.
@@ -133,6 +156,38 @@ public:
     // The low-res frame as an ImGui texture id (for showing it in a tool window; rows bottom-up,
     // so draw it with uv0 (0, 1), uv1 (1, 0)). 0 if the backend cannot.
     virtual std::uintptr_t frameTexture() const { return 0; }
+    // The part of frameTexture the frame covers (1, 1 unless reserveTarget made the texture bigger):
+    // in ImGui, uv0 (0, extent.y), uv1 (extent.x, 0).
+    virtual glm::vec2 frameTextureExtent() const { return {1.0f, 1.0f}; }
+
+    // Keeps the low-res target's storage at least w x h, so frames of any size up to it reuse the
+    // same texture (a camera that zooms by changing the frame size each frame). The frame then fills
+    // the storage's bottom-left corner; everything else (viewports, the UI canvas, capture, the
+    // blit) sees only the frame. It never shrinks while reserved; 0 x 0 drops the reservation, and
+    // the next frame gets storage of its exact size again.
+    virtual void reserveTarget(int /*w*/, int /*h*/) {}
+    // The target's storage size, and how many times it has been allocated since start.
+    virtual glm::ivec2 targetCapacity() const { return {targetWidth(), targetHeight()}; }
+    virtual std::uint32_t targetAllocations() const { return 0; }
+
+    // How this frame is shown (see BlitSettings); beginFrame resets it to the default. blit() is the
+    // current setting (between frames: the frame on screen).
+    virtual void setBlit(const BlitSettings& /*settings*/) {}
+    virtual BlitSettings blit() const { return {}; }
+
+    // Which canvas the 2D calls draw on; beginFrame resets it to UILayer::Frame.
+    virtual void setUILayer(UILayer /*layer*/) {}
+    // The screen layer's canvas size in its own pixels, mapped onto the shown picture (keep its aspect
+    // that of the picture). 0 x 0: the picture's size in window pixels. Kept across frames.
+    virtual void setScreenCanvas(glm::vec2 /*size*/) {}
+    virtual glm::vec2 screenCanvas() const { return {0.0f, 0.0f}; }
+
+    // Reads back the window as presented (picture, screen layer, ImGui): ask with requestWindowRead,
+    // the next endFrame reads it before presenting, then take it (RGBA8, top row first; false until
+    // then). Slow: tools and tests only (numbers from pixels without saving an image).
+    virtual void requestWindowRead() {}
+    virtual bool takeWindowRead(int& /*w*/, int& /*h*/, std::vector<std::uint8_t>& /*rgba*/) { return false; }
+
     // Any texture (createTexture or createRenderTexture) as an ImGui texture id. 0 if unknown.
     virtual std::uintptr_t imguiTexture(TextureHandle /*texture*/) const { return 0; }
 
@@ -207,7 +262,8 @@ public:
                             const glm::vec4& tint = glm::vec4(1.0f)) = 0;
 
     // 2D overlay in UI pixels, origin top-left: a virtual canvas of uiSize() (about 400 lines,
-    // scaled up by a whole number), so text stays chunky whatever the render resolution. Text is ASCII (stb_easy_font),
+    // scaled up by a whole number), so text stays chunky whatever the render resolution. On the
+    // screen layer (setUILayer) the canvas is screenCanvas() instead. Text is ASCII (stb_easy_font),
     // about 6 px per character and 12 px per line; a newline starts a new line.
     virtual void drawRect(float x, float y, float w, float h, const glm::vec4& color) = 0;
     virtual void drawText(float x, float y, std::string_view text, const glm::vec4& color) = 0;

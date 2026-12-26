@@ -1,0 +1,106 @@
+#pragma once
+// The pixel camera (docs/engine/pixelcam.md): an orthographic camera for pixel-art games that
+//  - zooms by the frame's internal resolution (pc_zoom: 270 x 2^zoom lines, 64 texels a metre), in a
+//    low-res target allocated once at the largest size (Renderer::reserveTarget);
+//  - snaps to whole texels in its own plane, so static things never shimmer, and gives the part of
+//    a texel back as a sub-pixel shift of the blit (with a 1-texel border), so motion stays smooth;
+//  - scales the frame up with the smooth-pixel filter (pc_upscale);
+//  - sets the screen layer's canvas (UILayer::Screen, pc_ui_height lines) for a HUD that keeps its
+//    size and place whatever the zoom, and projects world points onto it (toScreen) for health
+//    bars and damage numbers that follow the unsnapped camera.
+//
+// Use, in a Game:
+//   init:   pixelCamera_.attach(ctx.renderer);            // cvars, watches, the frame-size hook
+//   update: pixelCamera_.update(dt);                      // the zoom moves toward pc_zoom
+//   render: const Camera cam = pixelCamera_.view(target, yaw, pitch); // in play; draw the world with cam
+//           pixelCamera_.beginScreenUI(); ... drawText(...) ...; pixelCamera_.endScreenUI();
+// A frame without view() (the editor's turn) is drawn as the engine sizes it, nearest, unshifted.
+#include <dangine/camera.h>
+#include <dangine/pixelcam/pixel_math.h>
+
+#include <glm/glm.hpp>
+
+namespace dangine {
+class Renderer;
+struct CVar;
+} // namespace dangine
+
+namespace dangine::pixelcam {
+
+// The camera and its frame. One per game; attach once.
+class PixelCamera {
+public:
+    PixelCamera() = default;
+    PixelCamera(const PixelCamera&) = delete;
+    PixelCamera& operator=(const PixelCamera&) = delete;
+    ~PixelCamera(); // detaches
+
+    // Registers the pc_ cvars, the pc_ watches, pc_peak_reset and the frame-size hook (setFrameSizeHook).
+    void attach(Renderer& renderer, const ZoomConfig& config = {});
+    // Removes the watches and the hook (the cvars stay registered).
+    void detach();
+
+    // One tick: the zoom level moves toward pc_zoom at pc_zoom_speed levels a second. While it moves
+    // the camera does not snap (the texel size changes every frame).
+    void update(float dt);
+
+    // This frame's camera, in play: looking at `target` from `distance` metres away along yaw and
+    // pitch (Camera's angles, radians), orthographic, sized by the zoom. Returns the snapped camera
+    // to draw the world with, and sets the blit (source shifted by the texel error, pc_upscale's
+    // filter) and the screen canvas. Call once per frame, before drawing the world.
+    Camera view(const glm::vec3& target, float yaw, float pitch, float distance = 40.0f);
+
+    // Between these, drawRect / drawText / drawImage go to the screen layer (screenCanvas() pixels).
+    void beginScreenUI();
+    void endScreenUI();
+    // The screen layer's canvas this frame (pc_ui_height lines, the shown picture's aspect).
+    glm::vec2 screenCanvas() const { return canvas_; }
+    // A world point on the screen canvas, through the unsnapped camera of the last view(). True when
+    // in front of the camera (it may still be off the canvas).
+    bool toScreen(const glm::vec3& world, glm::vec2& out) const;
+
+    // Adds `levels` to pc_zoom (clamped to the zoom range): what a zoom key or the wheel calls.
+    void zoomBy(float levels);
+
+    float zoom() const { return zoom_; }                 // the current zoom level
+    bool zooming() const { return zooming_; }            // it moved this tick
+    glm::ivec2 internalSize() const { return internal_; } // the frame's size at the last view()
+    float orthoHeight() const { return orthoHeight_; }   // metres shown vertically
+    glm::vec2 texelError() const { return snap_.texelError; } // screen texels, x right, y down
+    bool snapping() const { return snapping_; }          // the last view() snapped
+    const Camera& unsnapped() const { return unsnapped_; } // the last view()'s camera before snapping
+    const ZoomConfig& config() const { return config_; }
+
+    static constexpr int kBorder = 1; // texels cropped on each side of the frame by the blit
+
+private:
+    Renderer* renderer_ = nullptr;
+    ZoomConfig config_;
+    CVar* zoomTarget_ = nullptr;
+    CVar* zoomSpeed_ = nullptr;
+    CVar* snapOn_ = nullptr;
+    CVar* upscale_ = nullptr;
+    CVar* uiHeight_ = nullptr;
+    float zoom_ = 0.0f;
+    bool zooming_ = false;
+    bool viewed_ = false; // view() ran since the last frame-size hook
+    bool active_ = false; // the hook sized this frame (the last frame had a view())
+    glm::ivec2 internal_{0};
+    float orthoHeight_ = 0.0f;
+    SnapSpace space_;
+    Snap snap_;
+    bool snapping_ = false;
+    float errPeak_ = 0.0f; // the largest |texel error| since pc_peak_reset
+    Camera unsnapped_;
+    glm::vec2 canvas_{0.0f};
+    glm::vec4 source_{0.0f};  // the blit's source at the last view()
+    glm::vec3 target_{0.0f};  // what the last view() looked at
+    glm::vec3 probePoint_{0.0f}; // pc_project's world point
+    long long allocBase_ = -1; // target allocations before the first reservation (-1: not yet)
+    bool probePending_ = false; // pc_probe asked for a window read
+    double probeColours_ = 0.0, probeHash_ = 0.0; // what the last pc_probe found
+
+    void takeProbe(); // finishes a pending pc_probe once the window has been read
+};
+
+} // namespace dangine::pixelcam

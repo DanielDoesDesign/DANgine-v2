@@ -15,6 +15,7 @@ INPUT                  = @DOXY_SRC@/docs/groups.dox \
                          @DOXY_SRC@/docs/design \
                          @DOXY_SRC@/engine/include/dangine \
                          @DOXY_SRC@/engine/src \
+                         @DOXY_SRC@/engine/modules \
                          @DOXY_SRC@/game/sandbox/src
 FILE_PATTERNS          = *.h *.cpp *.md *.dox
 RECURSIVE              = YES

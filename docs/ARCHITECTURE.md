@@ -156,6 +156,7 @@ and up). Prefer text tools (`entity_list`, `map_view`, `player_state`, `watch_ge
 | @ref animation | clips, Blockbench rigs and their rules, sequences, cutscenes |
 | @ref story | dialogue, conversations, quests, errands |
 | @ref devtools | the MCP server, tools and scenarios |
+| @ref pixelcam | module `dangine_pixelcam`: zoom by internal resolution, texel snap, smooth-pixel upscale, the screen UI layer |
 | **Editor** | |
 | @ref editor | the level editor and how a game plugs into it |
 | **Games** | |
