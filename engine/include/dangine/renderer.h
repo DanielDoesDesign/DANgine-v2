@@ -267,13 +267,11 @@ public:
     // no lines, the surface only hides what is behind it.
     virtual void drawOverlayWire(MeshHandle /*mesh*/, const glm::mat4& /*model*/, const glm::vec4& /*color*/,
                                  MeshHandle /*edges*/ = 0) {}
-    // When the app shows the frame itself (App::showsFrame: an ImGui window with frameTexture),
-    // the overlay is rendered into this texture instead of over the blit: sized to the scene area
-    // in window pixels, transparent where empty (straight alpha, fine for ImGui's blending), rows
-    // bottom-up like frameTexture (ImGui uv0 (0, 1), uv1 (1, 0)); draw it over the frame image.
-    // Non-zero only once an overlay mesh has been queued this frame (call it after onRender);
-    // the id stays the same across resizes.
-    virtual std::uintptr_t overlayTexture() const { return 0; }
+    // When the app shows the frame itself (App::showsFrame: an ImGui window), the frame as the window
+    // would show it: the blit (setBlit: the shown part, nearest or smooth pixel, a pixel camera's
+    // sub-texel shift), the screen layer and the overlay, at the scene area's size in window pixels.
+    // Rows bottom-up (ImGui uv0 (0, 1), uv1 (1, 0)). The id stays the same across resizes.
+    virtual std::uintptr_t shownTexture() const { return 0; }
 
     // Billboard sprite: by default (Doom-style) an upright quad standing on `position` (bottom
     // centre), turned about the vertical axis to face the camera; `style` picks another facing, a

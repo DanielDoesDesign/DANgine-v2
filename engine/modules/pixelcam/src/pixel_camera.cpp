@@ -120,6 +120,10 @@ void PixelCamera::attach(Renderer& renderer, const ZoomConfig& config) {
         const glm::ivec2 cap = zoomCapacity(aspect, config_);
         if (allocBase_ < 0) allocBase_ = static_cast<long long>(renderer_->targetAllocations());
         renderer_->reserveTarget(cap.x, cap.y); // allocated once, at the largest zoom-out
+        if (sizedBy_ > 0.0f) { // a viewport's own camera: its ortho height in texels
+            const float lines = std::clamp(sizedBy_ * config_.texelsPerMetre * std::max(resScale_->asFloat(), 0.01f), config_.minHeight, config_.maxHeight);
+            return glm::ivec2(std::max(1, static_cast<int>(lines * aspect)), static_cast<int>(lines));
+        }
         return zoomSize(zoom_, aspect, config_, resScale_->asFloat()).internal;
     });
 }
@@ -148,6 +152,7 @@ Camera PixelCamera::view(const glm::vec3& target, float yaw, float pitch, float 
     internal_ = {renderer_->targetWidth(), renderer_->targetHeight()};
     const float aspect = static_cast<float>(internal_.x) / static_cast<float>(std::max(internal_.y, 1));
     orthoHeight_ = zoomSize(zoom_, aspect, config_, resScale_->asFloat()).orthoHeight;
+    sizedBy_ = 0.0f;
 
     Camera cam;
     cam.ortho = true;
@@ -157,6 +162,20 @@ Camera PixelCamera::view(const glm::vec3& target, float yaw, float pitch, float 
     cam.nearPlane = 0.1f;
     cam.farPlane = distance * 2.0f + 100.0f;
     cam.position = target - cam.forward() * distance;
+    return finish(cam, target);
+}
+
+Camera PixelCamera::viewFrom(const Camera& camera) {
+    if (!renderer_) return camera;
+    viewed_ = true;
+    internal_ = {renderer_->targetWidth(), renderer_->targetHeight()};
+    Camera cam = camera;
+    cam.ortho = true;
+    orthoHeight_ = sizedBy_ = std::max(cam.orthoHeight, 0.01f);
+    return finish(cam, cam.position + cam.forward() * 40.0f);
+}
+
+Camera PixelCamera::finish(const Camera& cam, const glm::vec3& target) {
     unsnapped_ = cam;
 
     // Snap in the camera's plane (the space restarts when it turns); not while zooming.

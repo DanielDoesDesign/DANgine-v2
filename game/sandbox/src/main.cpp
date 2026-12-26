@@ -99,7 +99,8 @@ public:
             log::error("sandbox: asset load failed");
             return true; // test pattern makes the problem visible
         }
-        dangine::registerEditorSettings(); // the ed_* cvars, ed_level among them
+        dangine::registerEditorSettings(); // the ed_* cvars
+        cvars().add("ed_level", "test_room", "dangine-editor: the level it opens");
         edLevel_ = cvars().find("ed_level");
         dangine::registerAreaStream([this] { return launcher_ || editor_.active(); }); // the editor sees every area
         levelOk_ = enter(launcher_ ? edLevel_->value : "overworld", "start");
@@ -356,8 +357,8 @@ public:
             player_.setMouseLook(true);
             editor_.update(in, dt);
             if (editor_.paused()) return; // the studio's 3D view is not focused: nothing runs
-            if (editor_.animate()) time_ += dt, animatorSystem(ctx_.scene, dt);
-            if (!editor_.freezesWorld()) { // Settings > Edit mode: the level runs around you
+            if (cvars().find("ed_animate")->asBool()) time_ += dt, animatorSystem(ctx_.scene, dt);
+            if (!cvars().find("ed_freeze_world")->asBool()) { // Settings > Edit mode: the level runs around you
                 dangine::playerSyncSystem(ctx_.scene);
                 dangine::areaTrackSystem(ctx_.scene);
                 dangine::sleepSystem(ctx_.scene, 60.0f);

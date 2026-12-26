@@ -577,7 +577,7 @@ public:
         drawOverlayMesh(mesh, model, color);
         if (overlay_.size() > before) overlay_.back().wire = true, overlay_.back().edges = edges;
     }
-    std::uintptr_t overlayTexture() const override { return overlay_.empty() ? 0 : ovOutTex_; }
+    std::uintptr_t shownTexture() const override { return ovOutTex_; }
 
     void drawSprite(TextureHandle texture, const glm::vec3& position, glm::vec2 size, const glm::vec4& uvRect,
                     const glm::vec4& tint, const SpriteStyle& style) override {
@@ -630,22 +630,26 @@ public:
         const BlitPlacement place = placeBlit(width_, height_, blit_.source, area.width, area.height, integerScale);
         const Viewport& vp = place.picture;
         const int frameW = static_cast<int>(std::lround(place.frame.z)), frameH = static_cast<int>(std::lround(place.frame.w));
-        // Overlay meshes: over the blit, at the frame's size, or (the app shows the frame) into
-        // overlayTexture at the scene area's size.
-        const bool overlay = !overlay_.empty() && (blit ? frameW > 0 && frameH > 0 : area.width > 0 && area.height > 0);
+        // The app shows the frame itself (an ImGui window): the same picture into shownTexture, at the
+        // scene area's size, instead of the window.
+        const bool shown = !blit && area.width > 0 && area.height > 0;
+        if (shown) ensureShownTarget(area.width, area.height);
+        const int ox = shown ? 0 : area.x, oy = shown ? 0 : area.y;
+        // Overlay meshes: over the picture, at the whole frame's size.
+        const bool overlay = !overlay_.empty() && (blit || shown) && frameW > 0 && frameH > 0;
         if (overlay) {
-            renderOverlay(blit ? frameW : area.width, blit ? frameH : area.height);
+            renderOverlay(frameW, frameH);
             glDisable(GL_DEPTH_TEST);
             glDisable(GL_CULL_FACE);
-            if (!blit) { // straight alpha for ImGui
-                glBindFramebuffer(GL_FRAMEBUFFER, ovOutFbo_);
-                glViewport(0, 0, ovW_, ovH_);
-                compositeOverlay(true);
-            }
         }
-        glBindFramebuffer(GL_FRAMEBUFFER, 0);
-        if (blit) {
-            glViewport(area.x + vp.x, area.y + vp.y, vp.width, vp.height);
+        glBindFramebuffer(GL_FRAMEBUFFER, shown ? ovOutFbo_ : 0);
+        if (shown) {
+            glViewport(0, 0, shownW_, shownH_);
+            glClearColor(0, 0, 0, 1);
+            glClear(GL_COLOR_BUFFER_BIT);
+        }
+        if (blit || shown) {
+            glViewport(ox + vp.x, oy + vp.y, vp.width, vp.height);
             glm::vec4 src = blit_.source;
             if (src.z <= 0.0f || src.w <= 0.0f) src = {0.0f, 0.0f, static_cast<float>(width_), static_cast<float>(height_)};
             const bool smooth = blit_.filter == BlitFilter::SmoothPixel;
@@ -665,8 +669,8 @@ public:
             }
             if (overlay) {
                 glEnable(GL_SCISSOR_TEST); // the frame's border beyond the shown part stays outside
-                glScissor(area.x + vp.x, area.y + vp.y, vp.width, vp.height);
-                glViewport(area.x + static_cast<int>(std::lround(place.frame.x)), area.y + static_cast<int>(std::lround(place.frame.y)), ovW_, ovH_);
+                glScissor(ox + vp.x, oy + vp.y, vp.width, vp.height);
+                glViewport(ox + static_cast<int>(std::lround(place.frame.x)), oy + static_cast<int>(std::lround(place.frame.y)), ovW_, ovH_);
                 glEnable(GL_BLEND);
                 glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA); // premultiplied
                 compositeOverlay(false);
@@ -674,6 +678,7 @@ public:
                 glDisable(GL_SCISSOR_TEST);
             }
         }
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
         for (UITextItem t : screenUi_.texts()) t.screen = true, lastText_.push_back(std::move(t));
         screenUi_.clear();
         overlay_.clear();
@@ -926,19 +931,27 @@ private:
         glDrawArrays(GL_TRIANGLES, 0, 3);
     }
 
-    // Sizes the overlay targets. Textures get mutable storage so ovOutTex_ keeps its id (ImGui
-    // may hold it from this frame) when the area is resized.
+    // Sizes shownTexture (ovOutTex_): mutable storage, so it keeps its id (ImGui may hold it from
+    // this frame) when the area is resized.
+    void ensureShownTarget(int w, int h) {
+        w = std::clamp(w, 1, 8192), h = std::clamp(h, 1, 8192);
+        if (w == shownW_ && h == shownH_) return;
+        shownW_ = w, shownH_ = h;
+        glBindTexture(GL_TEXTURE_2D, ovOutTex_);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        glBindTexture(GL_TEXTURE_2D, 0);
+        glNamedFramebufferTexture(ovOutFbo_, GL_COLOR_ATTACHMENT0, ovOutTex_, 0);
+    }
+
+    // Sizes the overlay targets.
     void ensureOverlayTarget(int w, int h) {
         w = std::clamp(w, 1, 8192), h = std::clamp(h, 1, 8192);
         if (w == ovW_ && h == ovH_) return;
         ovW_ = w, ovH_ = h;
-        for (GLuint t : {ovResolveTex_, ovOutTex_}) {
-            glBindTexture(GL_TEXTURE_2D, t);
-            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
-        }
+        glBindTexture(GL_TEXTURE_2D, ovResolveTex_);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
         glBindTexture(GL_TEXTURE_2D, 0);
         glNamedFramebufferTexture(ovResolveFbo_, GL_COLOR_ATTACHMENT0, ovResolveTex_, 0);
-        glNamedFramebufferTexture(ovOutFbo_, GL_COLOR_ATTACHMENT0, ovOutTex_, 0);
         for (;;) { // 4x MSAA for smooth edges; plain if the driver refuses it
             glNamedRenderbufferStorageMultisample(ovColorRb_, ovSamples_, GL_RGBA8, w, h);
             glNamedRenderbufferStorageMultisample(ovDepthRb_, ovSamples_, GL_DEPTH_COMPONENT32F, w, h);
@@ -1048,6 +1061,7 @@ private:
     GLuint overlayProgram_ = 0, compositeProgram_ = 0;
     GLuint ovFbo_ = 0, ovColorRb_ = 0, ovDepthRb_ = 0, ovResolveFbo_ = 0, ovResolveTex_ = 0, ovOutFbo_ = 0, ovOutTex_ = 0;
     int ovW_ = 0, ovH_ = 0, ovSamples_ = 4;
+    int shownW_ = 0, shownH_ = 0; // shownTexture's size (the scene area)
     std::vector<Vertex> spriteVerts_;
     std::vector<SpriteRange> spriteRanges_;
     UIBatch ui_;

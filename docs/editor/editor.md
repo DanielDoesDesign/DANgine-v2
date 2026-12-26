@@ -29,15 +29,22 @@ the loop, the `Scene` and the `Player`. The editor attaches to that host as its 
   away. F4 pauses the game and opens the in-game edit mode on the **live** level; F4 again hands
   the game back with the player where it stood. Edits go into the document and the live level;
   Ctrl+S saves the document, never the game's runtime state. F4 keeps the game's own view: the
-  game's camera leaves its rig and is free (its own pan and zoom work), the cursor free for picking;
-  F4 back hangs it on the rig again. With no camera entity (the sandbox) the player walks. F5 flies
+  game's iso camera leaves its rig for the editor's rig (a drag pans it; free rotation turns it), the
+  cursor free for picking; F4 back hangs it on the game's rig again (docs/engine/cameras.md). With no camera entity (the sandbox) the player walks. F5 flies
   (an `FpsCamera` where the view is; docs/engine/cameras.md, "In the editor"). F4 back puts the
   player where it stood, also after a rebuild. F10 opens the studio: over the paused game (F4 in the
   studio resumes it), or with `ed_studio_return` 1 (Settings) the game stopped (the first time as if
   launched, the level from its file; after that, the studio's document and camera). A small square
   shows the game's simulation in the studio's menu bar and the quick edit window: green running,
   yellow paused, red stopped (watch `ed_sim`: 2, 1, 0). The quick edit window's View section holds
-  a game's live controls (`addEditorViewControl`; Squadfare: the pixel camera's zoom and density).
+  free rotation (over an iso view) and a game's live controls (`addEditorViewControl`; Squadfare: the
+  pixel camera's zoom and density).
+- **Pixel view:** a game whose `EditorLayer::pixelView` is true (Squadfare) draws the studio's ortho
+  iso viewport through its pixel camera too (`GameView::PixelTool`; docs/engine/pixelcam.md). The
+  `ed_pixel_view` cvar (Settings, Display; the studio's View menu) turns it off.
+- **Settings per game:** the editor core's Settings hold only what every game uses. A game's own
+  (the sandbox: `r_fov`, `ed_freeze_world`, `ed_animate`, `r_height`, `ed_level`) are added by its
+  editor layer.
 - `runGameWithEditor(..., EditorStart::Studio, ...)`: the same game flagged to start in the studio
   (the game's editor layer picks the viewport's home camera, `EditorLayer::studioView`). F4 plays
   the level from its player start (or resumes the paused game); from there it is the game: F4 is the quick edit mode and F10

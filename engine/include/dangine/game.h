@@ -32,7 +32,7 @@ struct GameContext {
 
 // The game layer: everything the final game plays, and nothing of the editor.
 // How Game::render draws a frame.
-enum class GameView { Play, Edit, Tool };
+enum class GameView { Play, Edit, Tool, PixelTool };
 
 class Game {
 public:
@@ -48,6 +48,9 @@ public:
     //         first person), with the HUD;
     //   Edit  the editor's F4 mode over the game's own view: the same picture as in play (a game with
     //         its own way of drawing, say a pixel camera, keeps it), no HUD, the debug overlays on;
+    //   PixelTool  a tool's orthographic camera with its viewport's pixel view on (the studio's iso
+    //         view): drawn the game's own pixel way (a pixel camera's viewFrom), sized by that
+    //         camera; a game without one draws it as Tool;
     //   Tool  through a tool's own camera (the editor's fly camera, the studio's views): the world as
     //         the editor shows it, no HUD or view model.
     // A game drawing through a camera of its own puts it in Scene::drawnCamera (the editor picks with it).
@@ -80,6 +83,8 @@ public:
     // own view (GameView::Edit: the tool moves the game's camera, the game does not run).
     virtual std::optional<Camera> viewCamera() const { return std::nullopt; }
     virtual bool showsFrame() const { return false; }
+    // The viewport of viewCamera() wants the game's pixel way (GameView::PixelTool).
+    virtual bool pixelView() const { return false; }
     virtual bool wantsMouseCapture() const { return false; }
     // Escape while active, or while the tool holds the game in a mode of its own: true if taken.
     virtual bool onEscape() { return false; }

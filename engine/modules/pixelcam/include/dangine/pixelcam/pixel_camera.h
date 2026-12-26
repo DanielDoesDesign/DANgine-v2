@@ -14,7 +14,9 @@
 //   update: pixelCamera_.update(dt);                      // the zoom moves toward pc_zoom
 //   render: const Camera cam = pixelCamera_.view(target, yaw, pitch); // in play; draw the world with cam
 //           pixelCamera_.beginScreenUI(); ... drawText(...) ...; pixelCamera_.endScreenUI();
-// A frame without view() (the editor's turn) is drawn as the engine sizes it, nearest, unshifted.
+// An editor viewport drawn the pixel way calls viewFrom(its camera) instead: the same snap and blit,
+// sized by that camera's own ortho height (its zoom), not pc_zoom.
+// A frame without view() or viewFrom() is drawn as the engine sizes it, nearest, unshifted.
 #include <dangine/camera.h>
 #include <dangine/pixelcam/pixel_math.h>
 
@@ -49,6 +51,9 @@ public:
     // to draw the world with, and sets the blit (source shifted by the texel error, pc_upscale's
     // filter) and the screen canvas. Call once per frame, before drawing the world.
     Camera view(const glm::vec3& target, float yaw, float pitch, float distance = 40.0f);
+    // The same for any orthographic camera (an editor viewport's): the frame's lines are its ortho
+    // height x texelsPerMetre x pc_res_scale (from the next frame on, as the frame is sized first).
+    Camera viewFrom(const Camera& camera);
 
     // Between these, drawRect / drawText / drawImage go to the screen layer (screenCanvas() pixels).
     void beginScreenUI();
@@ -96,6 +101,8 @@ private:
     glm::vec2 canvas_{0.0f};
     glm::vec4 source_{0.0f};  // the blit's source at the last view()
     glm::vec3 target_{0.0f};  // what the last view() looked at
+    float sizedBy_ = 0.0f;    // > 0: the last frame came from viewFrom, sized by this ortho height
+    Camera finish(const Camera& cam, const glm::vec3& target); // the snap, the blit and the canvas
     glm::vec3 probePoint_{0.0f}; // pc_project's world point
     long long allocBase_ = -1; // target allocations before the first reservation (-1: not yet)
     bool probePending_ = false; // pc_probe asked for a window read

@@ -179,6 +179,16 @@ void Squadfare::render(FrameContext& frame, const Camera& camera, GameView mode)
     Renderer& r = frame.renderer;
     r.clear({ctx_->scene.world.view.clearColor, 1.0f});
     if (!levelOk_) return;
+    if (mode == GameView::PixelTool) { // the studio's iso view, the pixel way: sized by its camera
+        const Camera view = pixelCamera_.viewFrom(camera);
+        ctx_->scene.drawnCamera = pixelCamera_.unsnapped(); // the editor picks with it
+        drawLevel(ctx_->scene, r, view, time_, cull_, true);
+        drawOccupancy(occ_);
+        nav_.ensureField(ctx_->scene);
+        flow_.drawDebug(groundLookPoint(camera, playerFeet().y));
+        combat_.draw(r, frame.alpha);
+        return;
+    }
     if (mode == GameView::Tool) { // a tool's camera, as the engine sizes the frame
         drawLevel(ctx_->scene, r, camera, time_, cull_, true);
         drawOccupancy(occ_); // occ_draw 1

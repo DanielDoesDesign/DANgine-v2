@@ -57,8 +57,12 @@ edit mode vs the studio", "Cameras as a class hierarchy", "F10 opens the studio 
 - ~~The source's zoom and resolution~~ done as the quick edit window's View sliders (`pc_zoom`,
   `pc_res_scale`), not keys; the wheel read once a frame and the zoom closing fast.
 - ~~Sim state~~ done: the green / yellow / red square, `ed_studio_return` (pause by default).
-- **The pixel camera per viewport:** the pixel camera (`dangine_pixelcam`) should be a viewport's
-  setting, not Squadfare's render path only, so Squadfare's studio views draw the same way.
+- ~~The pixel camera per viewport~~ done: `PixelCamera::viewFrom`, `GameView::PixelTool`,
+  `EditorLayer::pixelView`, `ed_pixel_view`; the editor's 3D window shows `shownTexture()`.
+- ~~Game settings out of the core~~ done: the sandbox's `r_fov`, `ed_freeze_world`, `ed_animate`,
+  `r_height`, `ed_level` move to its editor layer (the sandbox not rebuilt: it is parked).
+- ~~Free rotation and the editor's rig~~ done: in F4 and the studio the iso camera hangs on a
+  tool-only `editor_rig`; a drag pans the rig, free rotation turns it and tilts the camera round it.
 
 ## Decision log (mine, while building; the user asked for these notes)
 

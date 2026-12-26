@@ -1,0 +1,15 @@
+{
+  "name": "the studio's iso view is drawn the pixel way (View > Pixel view, on for Squadfare): the pixel camera sizes the frame by the view's own ortho height; off, the engine's frame",
+  "steps": [
+    {"step": 5},
+    {"hold": ["F10"], "frames": 1},
+    {"step": 6},
+    {"expect": "ed_view", "eq": 2},
+    {"expect": "pc_active", "eq": 1, "note": "the pixel camera sized the studio's frame"},
+    {"expect": "pc_internal_h", "near": 768, "tol": 2, "note": "the iso view's ortho height (12 m) x 64 texels a metre"},
+    {"expect": "pc_ortho_h", "near": 12, "tol": 0.01, "note": "the view's own zoom, not pc_zoom"},
+    {"exec": "ed_pixel_view 0"},
+    {"step": 4},
+    {"expect": "pc_active", "eq": 0, "note": "off: the engine sizes the frame"}
+  ]
+}

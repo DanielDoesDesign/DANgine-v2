@@ -38,11 +38,11 @@ public:
     void zoom(float notches) override;
     void detach() override;
     void attach(EntityId parent, const Transform& local) override;
+    float viewMetres() const; // the ground the picture spans top to bottom
 
 protected:
     void followStep(float dt) override;
     void controls(Input& in, float dt) override;
-    float viewMetres() const; // the ground the picture spans top to bottom
 
 private:
     void place(); // its position from the point, the angles and the distance

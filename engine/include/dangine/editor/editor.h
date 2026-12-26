@@ -134,7 +134,6 @@ public:
     bool isoView() const { return view_.mode() == EditorViewMode::Iso || view_.gameView(scene_); }
     // Each frame but walking (the host updates the player then): `keys` fly or pan.
     void updateView(Input& in, float dt, bool keys);
-    bool freezesWorld() const; // ed_freeze_world: the game's systems hold still while editing
     // The player start (the level's "start" spawn): Play begins there, never at the camera.
     std::optional<SpawnPoint> playerStart() const;
     bool setPlayerStart(const glm::vec3& at, float yawDeg); // in the document; false (status_ says why) if not open ground
@@ -180,7 +179,6 @@ public:
     // WASD fly the camera: in game always, in the studio while right click is held in the 3D view
     // (not while nudging or dragging a handle).
     bool cameraKeys() const { return (!studio_ || looking_ || aim3D_) && !nudging_ && !holdsCamera(); }
-    bool animate() const; // ed_animate (View > Animations): off freezes item spin, flames, sky
     void restore() { reload(); }              // rebuild from the document (after playing)
     bool showsFrame() const { return active_ && studio_; } // the frame is shown in the 3D window, not blitted
     // Requests from the menus, taken by the game: open a level, play from the camera.
@@ -414,7 +412,6 @@ private:
     int shape_ = 0;             // Block tool: 0 box, 1 ramp
     glm::vec3 blockSize_{2.0f, 1.0f, 2.0f};
     mutable glm::ivec2 target_{0};
-    mutable std::uintptr_t frameTexture_ = 0;
     mutable Renderer* renderer_ = nullptr; // from the last draw, for the canvases
     VectorCanvas overlay_; // the 3D view's selection, handles and crosshair (transparent)
     struct OverlayStamp {

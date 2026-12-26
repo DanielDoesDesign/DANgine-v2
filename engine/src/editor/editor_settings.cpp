@@ -37,12 +37,7 @@ std::vector<Category>& categories() {
              {"ed_font_size", "UI font size", K::Int, 12, 28, "%d px", "Text size of the editor's windows and menus."},
              {"ed_gizmo_size", "Gizmo size", K::Float, 0.06f, 0.3f, "%.2f", "Gizmo handle length, as a part of the view's height."},
              {"in_mouse_sens", "Look speed", K::Float, 0.001f, 0.012f, "%.4f", "Mouse look in the 3D view (the editor's own; the game keeps its)."},
-             {"r_fov", "Field of view", K::Float, 60.0f, 110.0f, "%.0f deg", "The 3D view's vertical field of view."},
              {"ed_studio_return", "F10 from the game", K::Choice, 0, 1, "", "What the game does when F10 opens the studio: paused (F4 in the studio resumes it where it was), or stopped (the studio's level from its document; F4 launches it from the player start).", "Pause the game\0Stop the game\0\0"},
-         }},
-        {"Edit mode",
-         {
-             {"ed_freeze_world", "Freeze the world", K::Toggle, 0, 1, "", "While editing nothing moves: monsters, missiles, the clock. Off: the level runs around you."},
          }},
         {"Display",
          {
@@ -52,8 +47,7 @@ std::vector<Category>& categories() {
              {"ed_wire_alpha", "Wireframe opacity", K::Float, 0.05f, 1.0f, "%.2f", "How strong the overlay lines are."},
              {"ed_areas", "Areas", K::Toggle, 0, 1, "", "Dungeon areas and portals: each area's floor outlined in its own colour, portals as white frames (3D and ortho views; the status bar names the area under the cursor)."},
              {"r_wireframe", "Pixel wireframe", K::Toggle, 0, 1, "", "Draw the low-res world itself as lines."},
-             {"ed_animate", "Animations", K::Toggle, 0, 1, "", "Item spin, flames, flicker and the sky move."},
-             {"r_height", "Frame height", K::Int, 120, 720, "%d px", "The 3D view's resolution (rows); lower is chunkier."},
+             {"ed_pixel_view", "Pixel view", K::Toggle, 0, 1, "", "The 3D view's iso camera drawn the game's pixel way (its pixel camera), as in play."},
              {"r_vsync", "Vsync", K::Toggle, 0, 1, "", "Wait for the display (caps the frame rate)."},
          }},
     };
@@ -74,10 +68,8 @@ void registerEditorSettings() {
     c.add("ed_wire_alpha", "0.2", "editor: wireframe overlay opacity");
     c.add("ed_wire_mode", "0", "editor: wireframe overlay lines: 0 every triangle, 1 edges only");
     c.add("ed_areas", "0", "editor: outline the dungeon's areas (a colour each) and portals in the 3D and ortho views");
-    c.add("ed_animate", "1", "editor: animations (item spin, flames, flicker, sky)");
-    c.add("ed_freeze_world", "1", "editor: the world holds still while editing");
+    c.add("ed_pixel_view", "0", "editor: the 3D view's iso camera drawn the game's pixel way (View > Pixel view)");
     c.add("ed_studio_return", "0", "editor: F10 from the game opens the studio with the game 0 paused (F4 resumes it), 1 stopped");
-    c.add("ed_level", "test_room", "dangine-editor: the level it opens");
 }
 
 void addEditorSetting(const char* category, const EditorSetting& setting) {

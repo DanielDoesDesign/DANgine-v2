@@ -9,6 +9,7 @@
 
 #include <glm/trigonometric.hpp>
 #include <algorithm>
+#include <cmath>
 
 namespace dangine {
 
@@ -21,6 +22,7 @@ const char* editorViewModeName(EditorViewMode mode) {
 }
 
 namespace {
+constexpr float kDegPerPixel = 0.3f; // free rotation
 float farFor(const Scene& scene) { return std::max(scene.world.view.viewDistance, 200.0f); }
 Transform poseOf(const Camera& c) {
     Transform t{c.position, glm::degrees(c.yaw)};
@@ -34,63 +36,51 @@ void EditorView::begin(Scene& scene, EditorViewMode home) {
     home_ = mode_ = home;
     const Camera view = camera(scene); // the game's view, as drawn
     flyPose_ = poseOf(view);
-    isoPose_ = Transform{scene.player ? scene.player->body().position : view.position, glm::degrees(view.yaw)};
-    isoPose_.pitchDeg = -30.0f;
-    fly_ = iso_ = game_ = gameParent_ = kNoEntity;
+    rigPose_ = Transform{scene.player ? scene.player->body().position : view.position, glm::degrees(view.yaw)};
+    isoPitch_ = -30.0f;
+    fly_ = iso_ = rig_ = game_ = gameParent_ = kNoEntity;
     hadGame_ = false;
-    // The game's own camera leaves its rig, keeping the picture: free, its own controls work.
     if (BaseCamera* c = home == EditorViewMode::Game ? cameraAt(scene, scene.activeCamera) : nullptr) {
         gameLocal_ = c->transform();
-        gameLens_ = c->lens();
-        if (const auto* i = dynamic_cast<IsoCamera*>(c)) gameDistance_ = i->distance();
-        adopt(scene, *c);
-        rememberGame(scene);
-        hadGame_ = true;
+        gameLens_ = freeLens_ = c->lens();
+        if (const auto* i = dynamic_cast<IsoCamera*>(c)) {
+            gameDistance_ = freeDistance_ = i->distance();
+            const Transform world = worldPose(scene.registry, c->id());
+            rigPose_ = Transform{i->worldFocus(), world.yawDeg}; // the editor's rig where the game camera looks
+            freePitch_ = world.pitchDeg;
+        }
+        hadGame_ = true; // ensure() adopts it
     }
     ensure(scene);
 }
 
+// The game's camera leaves its rig keeping the picture: an iso camera onto the editor's rig, another
+// kind free (its own controls).
 void EditorView::adopt(Scene& scene, BaseCamera& c) {
     game_ = c.id();
     gameParent_ = parentOf(scene, game_);
     c.stopFollowing();
-    c.detach();
-}
-
-void EditorView::rememberGame(Scene& scene) {
-    BaseCamera* c = game(scene);
-    if (!c) return;
-    freeLens_ = c->lens();
-    freePose_ = c->transform();
-    if (auto* i = dynamic_cast<IsoCamera*>(c)) freePose_.position = i->focus(), freeDistance_ = i->distance();
-}
-
-void EditorView::restoreGame(Scene& scene) {
-    BaseCamera* c = game(scene);
-    if (!c) return;
-    c->lens() = freeLens_;
-    if (auto* i = dynamic_cast<IsoCamera*>(c)) {
+    if (auto* i = dynamic_cast<IsoCamera*>(&c)) {
+        i->lens() = freeLens_;
         i->setDistance(freeDistance_);
-        i->setAngles(freePose_.yawDeg, freePose_.pitchDeg);
-        i->setFocus(freePose_.position);
+        hang(scene, *i, freePitch_);
     } else {
-        c->transform() = freePose_;
-        c->setPosition(freePose_.position);
+        c.detach();
     }
 }
 
 void EditorView::end(Scene& scene) {
-    if (scene.registry.alive(fly_)) scene.registry.destroy(fly_);
-    if (scene.registry.alive(iso_)) scene.registry.destroy(iso_);
-    fly_ = iso_ = kNoEntity;
-    if (BaseCamera* c = game(scene)) { // back on its rig, where it was
+    if (BaseCamera* c = game(scene)) { // back on its rig, where it was (before the editor's rig goes)
         c->lens() = gameLens_;
         if (auto* i = dynamic_cast<IsoCamera*>(c)) i->setDistance(gameDistance_);
         if (scene.registry.alive(gameParent_)) c->attach(gameParent_, gameLocal_);
-        else c->setPosition(gameLocal_.position);
+        else if (const EntityId p = parentOf(scene, c->id()); p != kNoEntity) dangine::detachChild(scene, p, c->id());
         c->inputEnabled = true;
     }
-    game_ = gameParent_ = kNoEntity;
+    if (scene.registry.alive(fly_)) scene.registry.destroy(fly_);
+    if (scene.registry.alive(rig_)) scene.registry.destroy(rig_); // and the studio's iso camera on it
+    if (scene.registry.alive(iso_)) scene.registry.destroy(iso_);
+    fly_ = iso_ = rig_ = game_ = gameParent_ = kNoEntity;
     hadGame_ = false;
     active_ = false;
 }
@@ -113,6 +103,7 @@ void EditorView::setMode(Scene& scene, EditorViewMode mode) {
 BaseCamera* EditorView::game(Scene& scene) const { return game_ != kNoEntity ? cameraAt(scene, game_) : nullptr; }
 FpsCamera* EditorView::fly(Scene& scene) const { return cameraAs<FpsCamera>(scene, fly_); }
 IsoCamera* EditorView::iso(Scene& scene) const { return cameraAs<IsoCamera>(scene, iso_); }
+Transform* EditorView::rig(Scene& scene) const { return rig_ != kNoEntity ? scene.registry.get<Transform>(rig_) : nullptr; }
 
 bool EditorView::gameView(const Scene& scene) const {
     (void)scene;
@@ -137,26 +128,68 @@ void EditorView::update(Scene& scene, Input& in, float dt, bool keys, bool mouse
     if (!c) return;
     if (auto* f = dynamic_cast<FpsCamera*>(c)) f->mouseLook = mouseLook;
     c->inputEnabled = keys;
-    c->update(in, dt);
+    c->update(in, dt); // on the rig an iso camera is driven: its own controls stay off
     if (wheelZoom && in.mouseWheel() != 0.0f) c->zoom(in.mouseWheel());
     remember(scene);
 }
 
+IsoCamera* EditorView::isoView(Scene& scene) const {
+    return mode_ == EditorViewMode::Iso ? iso(scene) : mode_ == EditorViewMode::Game ? cameraAs<IsoCamera>(scene, game_) : nullptr;
+}
+
+bool EditorView::onRig(Scene& scene) const {
+    const IsoCamera* c = isoView(scene);
+    return c && rig_ != kNoEntity && parentOf(scene, c->id()) == rig_;
+}
+
 void EditorView::pan(Scene& scene, glm::vec2 pixels, float viewportHeight) {
-    IsoCamera* c = mode_ == EditorViewMode::Iso    ? iso(scene)
-                   : mode_ == EditorViewMode::Game ? cameraAs<IsoCamera>(scene, game_)
-                                                   : nullptr;
-    if (c) c->panByPixels(pixels, viewportHeight);
+    IsoCamera* c = isoView(scene);
+    Transform* r = rig(scene);
+    if (!c || !r || viewportHeight <= 0.0f || !onRig(scene)) return;
+    const float perPixel = c->viewMetres() / viewportHeight;
+    const float slant = std::max(0.2f, std::abs(std::sin(glm::radians(c->transform().pitchDeg)))); // a slant view: more ground per pixel
+    const glm::vec2 m(-pixels.x * perPixel, pixels.y * perPixel / slant); // drag right: the ground follows the mouse
+    const float y = glm::radians(r->yawDeg);
+    r->position += glm::vec3(std::cos(y), 0.0f, -std::sin(y)) * m.x + glm::vec3(-std::sin(y), 0.0f, -std::cos(y)) * m.y;
+    snapPose(scene, rig_);
+}
+
+void EditorView::rotate(Scene& scene, glm::vec2 pixels) {
+    IsoCamera* c = isoView(scene);
+    Transform* r = rig(scene);
+    if (!c || !r || !onRig(scene)) return;
+    r->yawDeg = std::remainder(r->yawDeg - pixels.x * kDegPerPixel, 360.0f); // the rig turns
+    c->setAngles(0.0f, c->transform().pitchDeg - pixels.y * kDegPerPixel);   // the camera tilts, still on the rig's origin
+    snapPose(scene, rig_);
+}
+
+void EditorView::placeRig(Scene& scene, const glm::vec3& focus, float yawDeg) {
+    Registry& reg = scene.registry;
+    if (!reg.alive(rig_)) {
+        rig_ = reg.create();
+        reg.add<Name>(rig_, {"editor_rig"});
+        reg.add<Transform>(rig_);
+        reg.add<ToolOnly>(rig_);
+    }
+    Transform& t = *reg.get<Transform>(rig_);
+    t.position = focus;
+    t.yawDeg = yawDeg;
+    snapPose(scene, rig_);
+}
+
+void EditorView::hang(Scene& scene, IsoCamera& c, float pitchDeg) {
+    c.attach(rig_, c.transform());
+    c.setAngles(0.0f, pitchDeg);
+    c.setFocus(glm::vec3(0.0f)); // the rig's origin
+    snapPose(scene, c.id());
 }
 
 void EditorView::ensure(Scene& scene) {
     Registry& reg = scene.registry;
+    if (!reg.alive(rig_)) placeRig(scene, rigPose_.position, rigPose_.yawDeg);
     // A rebuild made the game's camera anew (on a new rig): the editor takes it, the view kept.
     if (hadGame_ && !game(scene))
-        if (BaseCamera* c = cameraAt(scene, scene.activeCamera)) {
-            adopt(scene, *c);
-            restoreGame(scene);
-        }
+        if (BaseCamera* c = cameraAt(scene, scene.activeCamera)) adopt(scene, *c);
     if (!fly(scene)) {
         FpsCamera* f = spawnFpsCamera(scene, flyPose_, {.followFov = true, .farPlane = farFor(scene)}, "editor_camera");
         fly_ = f->id();
@@ -164,26 +197,24 @@ void EditorView::ensure(Scene& scene) {
     }
     if (!iso(scene)) {
         IsoSettings s;
-        s.focus = isoPose_.position;
-        s.yawDeg = isoPose_.yawDeg;
-        s.pitchDeg = isoPose_.pitchDeg;
         s.distance = isoDistance_;
         s.lens = isoLens_;
         s.kind = "editor_iso";
-        iso_ = spawnIsoCamera(scene, s)->id();
+        IsoCamera* c = spawnIsoCamera(scene, s);
+        iso_ = c->id();
         reg.add<ToolOnly>(iso_);
+        hang(scene, *c, isoPitch_);
     }
 }
 
 void EditorView::remember(const Scene& scene) {
     Scene& s = const_cast<Scene&>(scene);
-    rememberGame(s);
+    if (const Transform* r = rig(s)) rigPose_ = *r;
     if (FpsCamera* f = fly(s)) flyPose_ = f->transform();
-    if (IsoCamera* c = iso(s)) {
-        isoPose_ = c->transform();
-        isoPose_.position = c->focus();
-        isoDistance_ = c->distance();
-        isoLens_ = c->lens();
+    if (IsoCamera* c = iso(s)) isoPitch_ = c->transform().pitchDeg, isoDistance_ = c->distance(), isoLens_ = c->lens();
+    if (BaseCamera* g = game(s)) {
+        freeLens_ = g->lens();
+        if (auto* i = dynamic_cast<IsoCamera*>(g)) freePitch_ = i->transform().pitchDeg, freeDistance_ = i->distance();
     }
 }
 

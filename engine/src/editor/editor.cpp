@@ -250,11 +250,6 @@ void Editor::applyEditCheats(bool editing) {
     }
 }
 
-bool Editor::freezesWorld() const {
-    static const CVar* f = cvars().find("ed_freeze_world");
-    return !f || f->asBool();
-}
-
 std::optional<SpawnPoint> Editor::playerStart() const {
     const auto it = scene_.world.spawns.find("start");
     if (it == scene_.world.spawns.end()) return std::nullopt;
@@ -836,7 +831,6 @@ void Editor::draw(Renderer& r) {
     // the chip's ghost go to the full-resolution overlay. Also records the frame's size, for
     // mapping the cursor into the 3D view.
     target_ = {r.targetWidth(), r.targetHeight()};
-    frameTexture_ = r.frameTexture();
     renderer_ = &r;
     r.setCamera(viewCamera()); // the thumbnails may have used their own since the world
     static const CVar* wire = cvars().find("ed_wire");
@@ -858,11 +852,6 @@ void Editor::draw(Renderer& r) {
 bool Editor::paused() const {
     if (!studio_ || gizmoDrag_ >= 0 || chipDrag_) return false;
     return ImGui::GetIO().AppFocusLost || (!focus3D_ && !looking_);
-}
-
-bool Editor::animate() const {
-    static const CVar* a = cvars().find("ed_animate");
-    return !a || a->asBool();
 }
 
 ScreenRect Editor::sceneArea() const {
@@ -898,8 +887,10 @@ void Editor::view3D(ImVec2 min, ImVec2 size, bool hovered, ImDrawList* dl) {
     rayAt(p, mouse, rayO, rayD);
     cursorRay_ = hovered, cursorO_ = rayO, cursorD_ = rayD; // the status bar: what the cursor is on
     viewHeight_ = size.y;
-    if (hovered && !aiming && isoView() && ImGui::IsMouseDown(ImGuiMouseButton_Middle))
-        view_.pan(scene_, {io.MouseDelta.x, io.MouseDelta.y}, size.y); // the iso view: a middle drag pans
+    if (hovered && !aiming && isoView() && ImGui::IsMouseDown(ImGuiMouseButton_Middle)) { // the iso view: a middle drag
+        if (view_.freeRotation()) view_.rotate(scene_, {io.MouseDelta.x, io.MouseDelta.y}); // turns it (free rotation)
+        else view_.pan(scene_, {io.MouseDelta.x, io.MouseDelta.y}, size.y);                      // or pans
+    }
     if (hovered && !aiming && !chipDrag_) wheelBrush(io.MouseWheel);
     if (gizmoDrag_ < 0 && !aiming) gizmoHover_ = hovered ? gizmoPick(rayO, rayD) : -1;
     if (chipDrag_) { // the block chip from the panel: its ghost follows the cursor
@@ -956,7 +947,7 @@ void Editor::view3D(ImVec2 min, ImVec2 size, bool hovered, ImDrawList* dl) {
     if (!hovered || aiming) return;
     if (studio_ && !focus3D_ && ImGui::IsMouseClicked(ImGuiMouseButton_Middle)) focus3D_ = true; // the keyboard only
     if (ImGui::IsMouseClicked(ImGuiMouseButton_Right) && rightTaken_) return; // that click freed the cursor
-    if (ImGui::IsMouseClicked(ImGuiMouseButton_Right) && !studio_ && !rightClickHolds()) { // in game, toggle: back to the crosshair
+    if (ImGui::IsMouseClicked(ImGuiMouseButton_Right) && !studio_ && !rightClickHolds() && !isoView()) { // in game, toggle: back to the crosshair (an iso view: the right drag pans)
         input().setMouseCaptured(true);
         return;
     }
@@ -1188,8 +1179,14 @@ void Editor::imgui() {
             ImGui::SameLine();
             ImGui::Text("%s%s", scene_.world.name.c_str(), dirty_ ? "  *" : "");
             ImGui::TextDisabled("%s", hoverText().c_str());
-            if (!editorViewControls().empty() && ImGui::CollapsingHeader("View", ImGuiTreeNodeFlags_DefaultOpen))
+            if ((view_.isoView(scene_) || !editorViewControls().empty()) && ImGui::CollapsingHeader("View", ImGuiTreeNodeFlags_DefaultOpen)) {
+                if (view_.isoView(scene_)) { // the game camera's own: free rotation (the source's)
+                    bool rotate = view_.freeRotation();
+                    if (ImGui::Checkbox("Free rotation", &rotate)) view_.setFreeRotation(rotate);
+                    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Middle drag turns the camera round its point; right drag pans.");
+                }
                 for (const EditorSetting& o : editorViewControls()) editorSettingWidget(o);
+            }
             toolsUi();
             ImGui::Separator();
             ImGui::PushTextWrapPos(0.0f);
@@ -1206,7 +1203,7 @@ void Editor::imgui() {
                 if (savedAs_.empty()) openSaveAs_ = true;
                 else save("", status_);
             }
-            if (ImGui::CollapsingHeader("Edit mode settings")) { // kept in editor_settings.json
+            if (!editModeSettings().empty() && ImGui::CollapsingHeader("Edit mode settings")) { // a game's own; kept in editor_settings.json
                 bool changed = false;
                 for (const EditorSetting& o : editModeSettings()) {
                     const CVar* v = cvars().find(o.cvar);
@@ -1332,9 +1329,15 @@ void Editor::studioUi() {
             if (has(edmod::Ortho) && ImGui::MenuItem("Frame selection", "F")) frameViews_ = true;
             if (ImGui::MenuItem("Reset layout")) layoutBuilt_ = false, maximized_.clear(), splitSizes_.clear(), restoreSplits_ = false;
             if (has(edmod::DataTables)) dataTablesMenuItem();
+            if (CVar* px = cvars().find("ed_pixel_view"); px && view_.home() == EditorViewMode::Iso &&
+                                                         ImGui::MenuItem("Pixel view", nullptr, px->asBool())) { // the game's pixel way (GameView::PixelTool)
+                cvars().set("ed_pixel_view", px->asBool() ? "0" : "1");
+                saveEditorSettings(false);
+            }
+            if (view_.isoView(scene_) && ImGui::MenuItem("Free rotation", nullptr, view_.freeRotation())) // middle drag turns the iso view
+                view_.setFreeRotation(!view_.freeRotation());
             CVar* wire = cvars().find("r_wireframe");
             if (wire && ImGui::MenuItem("Wireframe 3D", nullptr, wire->asBool())) cvars().set("r_wireframe", wire->asBool() ? "0" : "1");
-            if (ImGui::MenuItem("Animations", nullptr, animate())) cvars().set("ed_animate", animate() ? "0" : "1");
             if (CVar* w = cvars().find("ed_wire"); w && ImGui::MenuItem("Wireframe overlay", nullptr, w->asBool()))
                 cvars().set("ed_wire", w->asBool() ? "0" : "1");
             if (ImGui::MenuItem("Areas", nullptr, areasShown(true))) { // dungeon areas and portals (area_view.h); kept in the settings
@@ -1473,12 +1476,10 @@ void Editor::studioUi() {
         const ImVec2 min = ImGui::GetCursorScreenPos(), size = ImGui::GetContentRegionAvail();
         const glm::vec2 fb(io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
         area_ = {min.x * fb.x, min.y * fb.y, std::max(size.x, 1.0f) * fb.x, std::max(size.y, 1.0f) * fb.y}; // shapes the frame
-        if (frameTexture_ && size.x > 1.0f && size.y > 1.0f) {
-            const glm::vec2 ext = renderer_ ? renderer_->frameTextureExtent() : glm::vec2(1.0f); // the frame's corner of the texture
-            ImGui::Image(static_cast<ImTextureID>(frameTexture_), size, ImVec2(0, ext.y), ImVec2(ext.x, 0));
+        if (const std::uintptr_t shown = renderer_ ? renderer_->shownTexture() : 0; shown && size.x > 1.0f && size.y > 1.0f) {
+            // The frame as the window would show it (the blit, the screen layer, the overlay's gizmos).
+            ImGui::Image(static_cast<ImTextureID>(shown), size, ImVec2(0, 1), ImVec2(1, 0));
             // Overlay meshes (gizmos), rendered at window resolution over the same rectangle.
-            if (const std::uintptr_t ov = renderer_ ? renderer_->overlayTexture() : 0)
-                ImGui::GetWindowDrawList()->AddImage(static_cast<ImTextureID>(ov), min, ImVec2(min.x + size.x, min.y + size.y), ImVec2(0, 1), ImVec2(1, 0));
             view3D(min, size, ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem), ImGui::GetWindowDrawList());
             if (focus3D_) ImGui::GetWindowDrawList()->AddRect(min, ImVec2(min.x + size.x, min.y + size.y), IM_COL32(90, 160, 255, 200), 0.0f, 0, 2.0f);
         }

@@ -9,6 +9,7 @@ dangine::EditorLayer editorLayer() {
     dangine::EditorLayer layer;
     // The 3D viewport looks as the game does: the locked iso camera (pan, zoom); the fly key flies.
     layer.studioView = dangine::EditorViewMode::Iso;
+    layer.pixelView = true; // the studio's iso view drawn through the pixel camera, as in play
     layer.addSettings = [] {
         // The quick edit window's View: the pixel camera's zoom (the wheel's) and its pixel density
         // (the source's t_up / t_down: the same picture in chunkier or finer texels).

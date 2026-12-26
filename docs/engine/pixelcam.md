@@ -67,8 +67,13 @@ pixelCamera_.endScreenUI();
 ```
 
 The module sizes the frame through `setFrameSizeHook` (`app.h`), but only after a frame that called
-`view()`: frames drawn without it (the editor's, F4) get the engine's own size, the nearest blit and no
-shift, inside the same reserved storage.
+`view()` or `viewFrom()`: frames drawn without either get the engine's own size, the nearest blit and
+no shift, inside the same reserved storage.
+
+`viewFrom(camera)` draws through an ortho camera the caller already has (the studio's iso viewport):
+the same snap, blit shift and screen canvas, its lines sized from the camera's ortho height
+(`orthoHeight × 64 × pc_res_scale`, clamped) instead of the zoom. Squadfare uses it for
+`GameView::PixelTool`, the studio's pixel view (docs/editor/editor.md).
 
 ## Settings and watches
 

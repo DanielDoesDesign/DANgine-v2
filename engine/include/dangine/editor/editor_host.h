@@ -27,6 +27,9 @@ struct EditorLayer {
     // The studio's 3D viewport home camera mode (editor_view.h); in game (F4) it is always the game's
     // own view. The fly key switches to Fly and back. A game with an iso view picks Iso.
     EditorViewMode studioView = EditorViewMode::Fly;
+    // The 3D viewport's pixel view at first (ed_pixel_view; View > Pixel view): an orthographic
+    // camera drawn the game's pixel way (GameView::PixelTool). The fly camera never is.
+    bool pixelView = false;
     EditorHooks hooks;
     // addEditorSetting / addEditModeOverride calls: run before the editor settings load.
     std::function<void()> addSettings;

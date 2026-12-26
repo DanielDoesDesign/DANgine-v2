@@ -37,6 +37,7 @@ void registerEditorCommands(Editor& editor) {
     watch("ed_flying", [ed] { return ed->flying() ? 1.0 : 0.0; }, "editor: the 3D view's camera flies (the fly key)");
     watch("ed_sim", [ed] { return static_cast<double>(ed->simState()); }, "editor: the game's simulation: 0 stopped, 1 paused, 2 running");
     watch("ed_view", [ed] { return static_cast<double>(ed->view().mode()); }, "editor: the 3D view's camera mode (0 the game's view, 1 fly, 2 iso)");
+    watch("ed_on_rig", [ed] { return ed->view().onRig(ed->scene()) ? 1.0 : 0.0; }, "editor: the iso view hangs on the editor's rig (1)");
     watch("ed_cam_x", [ed] { return ed->viewCamera().position.x; }, "editor: the 3D view's camera position, x");
     watch("ed_cam_y", [ed] { return ed->viewCamera().position.y; }, "editor: the 3D view's camera position, y");
     watch("ed_cam_z", [ed] { return ed->viewCamera().position.z; }, "editor: the 3D view's camera position, z");

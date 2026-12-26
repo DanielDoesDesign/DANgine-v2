@@ -13,7 +13,8 @@
     {"step": 3},
     {"expect": "ed_active", "eq": 1},
     {"expect": "ed_entities", "eq": 1, "note": "the player start"},
-    {"expect": "ed_view", "eq": 0, "note": "the game's own view, its camera free of the rig"},
+    {"expect": "ed_view", "eq": 0, "note": "the game's own view, its camera off the game's rig"},
+    {"expect": "ed_on_rig", "eq": 1, "note": "on the editor's rig instead (pan moves it, rotate turns it)"},
     {"expect": "ed_cam_yaw", "near": 0.0, "tol": 0.5, "note": "the game camera's angle: facing north"},
     {"expect": "ed_cam_y", "gt": 20.0, "note": "up where the game camera looks down from"},
     {"expect": "ed_cam_x", "near": 4.4, "tol": 0.3, "note": "over the player as the game showed it (the rig's focus trails the walk a little: its follow rate)"},
@@ -34,6 +35,7 @@
     {"expect": "ed_dirty", "eq": 1},
     {"step": 30, "note": "the level is rebuilt from the edit (the agent and the rig made anew at the start)"},
     {"expect": "ed_cam_x", "near": 4.4, "tol": 0.3, "note": "the new game camera shows what the old one did"},
+    {"expect": "ed_on_rig", "eq": 1, "note": "the new camera on the editor's rig too"},
     {"note": "F4 again: the game plays on from where the player stood before editing"},
     {"hold": ["F4"], "frames": 1},
     {"step": 3},
@@ -42,6 +44,9 @@
     {"expect": "ed_dirty", "eq": 1, "note": "the edit is kept in the document (Ctrl+S would save it)"},
     {"hold": ["W"], "frames": 60},
     {"step": 20},
-    {"expect": "sf_speed", "gt": 0.0, "note": "the game has the controls again"}
+    {"expect": "sf_speed", "gt": 0.0, "note": "the game has the controls again"},
+    {"tool": "player_look", "args": {"yaw": 90}, "note": "the camera back on the game's rig: an aim turns the rig"},
+    {"step": 60},
+    {"expect": "rig_dir", "ne": 0, "note": "the rig turned off north"}
   ]
 }

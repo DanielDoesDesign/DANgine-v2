@@ -69,7 +69,7 @@ public:
         const Camera camera = tool ? *tool : activeViewCamera(scene_);
         drawSceneHelpers(scene_); // queued on the debug layer, drawn after the game's frame
         scene_.drawnCamera = camera; // a game drawing through its own camera replaces it
-        game_.render(frame, camera, !editing ? GameView::Play : tool ? GameView::Tool : GameView::Edit);
+        game_.render(frame, camera, !editing ? GameView::Play : !tool ? GameView::Edit : tool_->pixelView() ? GameView::PixelTool : GameView::Tool);
         if (editing) tool_->render(frame.renderer);
     }
 

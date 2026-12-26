@@ -121,7 +121,7 @@ void cameraRigKeys(Scene& scene, Input& in, float dt) {
     if (in.pressed(Key::E)) turnRig(scene, +1); // clockwise
     auto g = rig(scene);
     IsoCamera* cam = rigCamera(scene);
-    if (!g || !cam || !cam->attached()) return;
+    if (!g || !cam || parentOf(scene, cam->id()) != g->e) return; // on the editor's rig: not ours
     const float step = glm::degrees(g->r.pitchSpeed * dt);
     const Transform t = cam->transform();
     if (in.down(Key::Up)) cam->setAngles(t.yawDeg, t.pitchDeg - step);   // steeper
@@ -134,7 +134,7 @@ void cameraRigFollow(Scene& scene, Input& in, const glm::vec3& target, float dt)
     IsoCamera* cam = rigCamera(scene);
     // Aimed from outside (cam_look, player_look turn the camera): the rig takes the turn and settles on
     // the nearest direction.
-    if (cam && cam->attached() && std::abs(cam->transform().yawDeg) > 0.01f) {
+    if (cam && parentOf(scene, cam->id()) == g->e && std::abs(cam->transform().yawDeg) > 0.01f) {
         const float aimed = wrapDeg(g->t.yawDeg + cam->transform().yawDeg);
         const bool wasTurning = g->r.turning;
         g->t.yawDeg = aimed;

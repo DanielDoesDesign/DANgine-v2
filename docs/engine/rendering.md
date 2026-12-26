@@ -42,7 +42,9 @@ size changes every frame (a zoom) never reallocates; the frame then fills the st
 corner (`frameTextureExtent` for ImGui). `setFrameSizeHook` (`app.h`) lets a module choose the frame's
 size instead of `r_width` / `r_height` / `r_fit`. The overlay (debug drawing, gizmos) and the free
 cursor follow the blit's source, so they stay lined up with the world. The pixel camera module
-(@ref pixelcam) drives all of these.
+(@ref pixelcam) drives all of these. When the app shows the frame itself (the editor's 3D window),
+`shownTexture()` is the finished picture: the blit, the screen layer and the overlay, composed at
+the window's size, so a viewport shows what the game window would.
 
 ## Offscreen targets
 

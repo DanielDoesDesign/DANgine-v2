@@ -37,6 +37,7 @@ public:
             editor_->setThumbnails(thumbs_.get());
         }
         registerEditorSettings(); // the ed_* cvars
+        cvars().set("ed_pixel_view", layer_.pixelView ? "1" : "0"); // the game's default (the saved settings may change it)
         if (layer_.addSettings) layer_.addSettings();
         registerEditorCommands(*editor_);
         registerEditorTools(*editor_); // ed_tools, ed_tool_<id>, ed_action_<id>
@@ -140,6 +141,10 @@ public:
     ScreenRect sceneArea() const override { return editor_->sceneArea(); }
     bool showsFrame() const override { return editor_->showsFrame(); }
     bool wantsMouseCapture() const override { return false; } // the editor captures the mouse itself
+    bool pixelView() const override {
+        const CVar* v = cvars().find("ed_pixel_view");
+        return v && v->asBool() && editor_->view().mode() == EditorViewMode::Iso && editor_->viewCamera().ortho;
+    }
 
     bool onEscape() override {
         if (editor_->capturingKey()) { // Editor controls: Esc cancels binding a key
