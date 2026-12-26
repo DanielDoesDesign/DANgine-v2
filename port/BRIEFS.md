@@ -1,10 +1,8 @@
 # Agent briefs: steps 7–11
 
-One agent per step, working it alone, in order (port/DECISIONS.md). Each brief is the core of that
-agent's prompt; the standing parts (worktree, build folder, MCP port, kill only your own process, no
-push, debug builds only, read port/SOURCE_INDEX.md and only the source files it names, docs and
-SQUADFARE.md row, the report) are the same as step 6's. Each step starts from `port` after the step
-before is merged and tested.
+One agent per step, **all running at the same time** (port/DECISIONS.md). Each brief is the core of
+that agent's prompt; the standing rules, file ownership and the contracts between steps are in
+`port/AGENTS.md`. The lead merges and joins the pieces.
 
 | Step | Agent's task | Worktree / branch | MCP port |
 |---|---|---|---|
@@ -89,7 +87,11 @@ slope and stops at a cliff wall, chunks are meshed off the main thread (`jobs_*`
 
 **Goal.** All nine maps come across, and Gym loads in Squadfare through the pixel camera.
 
-**Decided.** Q52 all nine maps through an exporter. *(Q-exporter location: see the question below.)*
+**Decided.** Q52 all nine maps through an exporter, in Python in DANgine (no Godot; DECISIONS.md).
+The formats are fixed in `port/AGENTS.md` (the tile sidecar and the level JSON). Loading the maps in
+game needs step 8, which runs at the same time: prove the exporter on its own (a Python reader that
+round-trips the sidecar, counts against the `.tres`), and add the in-game scenarios so they run once
+step 8 is merged.
 
 **Source.** `Maps/<Name>/<Name>.tres` (text: one `[sub_resource]` per distinct tile record with only
 its non-default fields, then the `tiles` array of rows of `SubResource("…")` ids), `<Name>.tscn`
@@ -97,14 +99,14 @@ its non-default fields, then the `tiles` array of rows of `SubResource("…")` i
 `metadata.tres` (`display_name`, `description`, `supported_modes`), and the defaults in `TileData.gd`.
 
 **Build.**
-- The exporter, writing `game/squadfare/assets/maps/<name>.json` (metadata, entities by position)
+- The exporter in Python (`tools/squadfare/export_maps.py`, stdlib only), reading the `.tres` /
+  `.tscn` text directly (no Godot), writing `game/squadfare/assets/maps/<name>.json` (metadata, entities by position)
   and `<name>.tiles` (the step 8 sidecar) for Gym, Zoo, BasicLevel, Flatland, Overworld, ProtoWorld,
   Riverlands, MountainPass and SmallTestArena (metadata only).
 - Squadfare starts on Gym; a `level <name>` command reaches the others.
 
-**Prove.** The exporter's own check (tile counts and sizes match each `.tres`), a scenario per map that
-it loads with its size, and spot checks of a few tiles' heights against the source. A capture of Gym
-through the pixel camera.
+**Prove.** The exporter's own check (tile counts and sizes match each `.tres`), spot checks of a few
+tiles against the source, and a scenario per map (it loads, its size), which pass once step 8 is in.
 
 ---
 
@@ -165,14 +167,6 @@ suite run** (the controller and `PlayerInput` change). Then the user plays Gym.
 
 ---
 
-## Questions for the user before these start
+## Answered (2026-12-26)
 
-1. **Step 9, the exporter.** The decision was a Godot script in the reference copy, but Godot is not
-   installed on this ARM64 machine (only an x64 4.5.1 zip). The `.tres` maps are plain text, so a
-   Python script in DANgine (`tools/squadfare/`) can read them directly, with no Godot and no change
-   to the reference copy. Switch to that?
-2. **Step 10, the free sprite pack.** "The Male adventurer - Free" has no licence file in the source.
-   Can its sheets be committed to the repo, or should they be dev-only like the Premium packs?
-3. **Step 7, the Player split.** It reaches into the sandbox and the editor. Fine for the step 7
-   agent to change the sandbox where it must (and run its suite), or should the sandbox stay
-   untouched with a compatibility shim?
+The exporter is Python; the free sprite pack is dev-only; the sandbox is not touched (it may break).
