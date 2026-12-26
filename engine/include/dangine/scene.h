@@ -158,6 +158,7 @@ struct SleepRules {
 
 struct Scene;
 class CameraRig;
+class VirtualCamera;
 class ChunkStreamer;
 class Player;
 struct Quest;
@@ -219,6 +220,9 @@ struct Scene {
     // The game's own view (camera_rig.h): set, the systems and the host draw from it; null, from the
     // player's first-person camera. Read it through activeCamera / activeViewCamera.
     CameraRig* cameraRig = nullptr;
+    // The camera the scene draws through (camera/virtual_camera.h: fly, mounted, iso), set by the game;
+    // ahead of cameraRig and the player's camera. Read it through activeCamera / activeViewCamera.
+    VirtualCamera* activeCamera = nullptr;
     std::function<void(const std::string&)> say;                  // a line for the player (the game's HUD)
     std::function<bool(const Registry&, EntityId)> flashRed;        // drawn red this frame (the sandbox: just hurt)
     std::function<void()> takeControl;            // a command drives the game now (level, cutscene): close the game's menu

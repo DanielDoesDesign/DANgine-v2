@@ -69,6 +69,12 @@ add_library(dangine STATIC
     src/scene/player.cpp
     src/scene/agent.cpp
     src/ai/brain.cpp
+    src/camera/active_camera.cpp
+    src/camera/fly_camera.cpp
+    src/camera/iso_camera.cpp
+    src/camera/mounted_camera.cpp
+    src/camera/view_ray.cpp
+    src/camera/virtual_camera.cpp
     src/ai/navigation.cpp
     src/scene/camera_rig.cpp
     src/scene/levels.cpp

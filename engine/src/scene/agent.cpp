@@ -2,7 +2,7 @@
 
 #include <dangine/bindings.h>
 #include <dangine/components.h>
-#include <dangine/camera_rig.h>
+#include <dangine/camera/active_camera.h>
 #include <dangine/input.h>
 #include <dangine/log.h>
 
@@ -22,19 +22,13 @@ std::unordered_map<std::string, MovementRulesFn>& movementRules() {
     return m;
 }
 
-// The yaw the keys walk under: the camera rig's heading (steady mid-turn), else the player's view.
-float viewYaw(const Scene& scene) {
-    if (scene.cameraRig) return yawOfDirection(scene.cameraRig->heading());
-    return scene.player ? scene.player->camera().yaw : 0.0f;
-}
-
 // The engine's own "player" controller: the movement binds, run and jump, relative to the view.
 void playerController(Agent& agent, float) {
     const Input& in = input();
     const auto key = [&](Act a) { return held(in, a) ? 1.0f : 0.0f; };
     Intent i;
     i.move = {key(Act::Right) - key(Act::Left), key(Act::Forward) - key(Act::Back)};
-    i.yaw = viewYaw(agent.scene());
+    i.yaw = activeMoveYaw(agent.scene()); // the keys walk under the view
     i.run = held(in, Act::Run);
     i.jump = held(in, Act::Jump);
     agent.intent() = i;
