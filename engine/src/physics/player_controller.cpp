@@ -9,7 +9,6 @@ namespace dangine {
 namespace {
 constexpr float kSubstep = 1.0f / 120.0f;
 constexpr float kMaxFrameTime = 0.1f; // avoid spiralling after a stall
-constexpr float kGroundProbe = 0.02f;
 
 void accelerate(glm::vec3& velocity, const glm::vec3& wishDir, float wishSpeed, float accel, float dt) {
     const float current = glm::dot(velocity, wishDir);
@@ -62,64 +61,41 @@ void PlayerController::step(const CollisionWorld& world, const PlayerInput& inpu
         velocity.y -= s.gravity * dt;
     }
 
-    const bool wasOnGround = onGround;
-    glm::vec3 delta = velocity * dt;
-    if (wasOnGround && groundNormal.y > 0.0f) { // along the ground: same horizontal speed up or down a slope
-        delta.y = -(groundNormal.x * delta.x + groundNormal.z * delta.z) / groundNormal.y;
-    }
-    const SlopeLimits slopes{slopeLimitY(s.maxSlope), slopeLimitY(s.maxSlopeTerrain)};
-    // A wall: what stops walking (not ground underfoot, not a ceiling).
-    const auto hitWall = [](const MoveResult& r) {
-        for (int i = 0; i < r.contactCount; ++i) {
-            if (!r.contactWalkable[i] && r.contactNormals[i].y > -kWalkableNormalY) return true;
-        }
-        return false;
-    };
-    MoveResult result = world.move(bounds(s), delta, wasOnGround, slopes);
-    if (wasOnGround && s.stepHeight > 0.0f && hitWall(result)) {
-        // Blocked on the ground: try the move a step higher (up, across, back down) and keep it if
-        // it gets further, so low ledges and staircases are walked up instead of stopping dead.
-        AABB b = bounds(s);
-        const MoveResult up = world.move(b, {0.0f, s.stepHeight, 0.0f}, false, slopes);
-        b = b.translated(up.moved);
-        const MoveResult across = world.move(b, {delta.x, 0.0f, delta.z}, true, slopes);
-        b = b.translated(across.moved);
-        const MoveResult down = world.move(b, {0.0f, -up.moved.y - kGroundProbe, 0.0f}, true, slopes);
-        const glm::vec3 stepped = up.moved + across.moved + down.moved;
-        const auto flat = [](const glm::vec3& v) { return v.x * v.x + v.z * v.z; };
-        if (down.groundNormal.y > 0.0f && flat(stepped) > flat(result.moved) + 1e-8f) {
-            result = across;
-            result.moved = stepped;
-        }
-    }
-    position += result.moved;
-    // Lose the velocity into what was hit (slide along it). Walking, the ground underfoot does not
-    // tilt the velocity (it stays horizontal) and a steep slope stops it like an upright wall.
-    for (int i = 0; i < result.contactCount; ++i) {
-        glm::vec3 n = result.contactNormals[i];
-        if (wasOnGround) {
-            if (result.contactWalkable[i]) continue;
-            if (n.y > 0.0f && n.x * n.x + n.z * n.z > 1e-8f) n = glm::normalize(glm::vec3(n.x, 0.0f, n.z));
-        }
-        const float into = glm::dot(velocity, n);
-        if (into < 0.0f) velocity -= n * into;
-    }
+    // Jolt's character moves it: sliding along walls, up stairs (stepHeight) and down along the floor
+    // while walking, blocked by other characters. Walking, the move follows the ground's slope at the
+    // same horizontal speed.
+    const bool walking = onGround && velocity.y <= 0.0f;
+    glm::vec3 move = velocity;
+    if (walking && groundNormal.y > 0.0f) move.y = -(groundNormal.x * move.x + groundNormal.z * move.z) / groundNormal.y;
+    CharacterShape shape;
+    shape.radius = s.halfWidth;
+    shape.height = s.height;
+    shape.stepHeight = s.stepHeight;
+    shape.slopes = {slopeLimitY(s.maxSlope), slopeLimitY(s.maxSlopeTerrain)};
+    const glm::vec3 from = position;
+    const CharacterState st = world.moveCharacter(character_, shape, position, move, dt, walking);
+    position = st.position;
 
-    // Sweep down a little: only walkable surfaces below the feet count (touching a wall mid-air or
-    // resting on a steep slope does not). When it hits, snap onto the surface so the player never
-    // hovers a few millimetres up.
-    onGround = false;
-    if (velocity.y <= 0.0f) {
-        // Walking (not jumping) off a ledge no higher than a step follows it down, so stairs and
-        // ramps are walked down rather than hopped.
-        const float reach = wasOnGround ? std::max(kGroundProbe, s.stepHeight) : kGroundProbe;
-        const MoveResult probe = world.move(bounds(s), {0.0f, -reach, 0.0f}, true, slopes);
-        if (probe.groundNormal.y > 0.0f) { // walkable ground under the feet
-            onGround = true;
-            groundNormal = probe.groundNormal;
-            position.y += probe.moved.y;
-            velocity.y = 0.0f;
-        }
+    // The velocity left after the move: what it did not travel (into a wall, a ceiling, the floor)
+    // is lost. Walking, horizontally never more than it had (stairs and pushes do not add speed); in
+    // the air, sliding down a steep slope gains it.
+    const glm::vec3 travelled = (position - from) / dt;
+    const glm::vec2 had(velocity.x, velocity.z), went(travelled.x, travelled.z);
+    const float hadLen = glm::length(had), wentLen = glm::length(went);
+    if (walking && wentLen > hadLen && wentLen > 0.0f) {
+        velocity.x = travelled.x * hadLen / wentLen;
+        velocity.z = travelled.z * hadLen / wentLen;
+    } else {
+        velocity.x = travelled.x;
+        velocity.z = travelled.z;
+    }
+    if (!walking && travelled.y > velocity.y && velocity.y < 0.0f) velocity.y = std::min(travelled.y, 0.0f); // landed
+    if (velocity.y > 0.0f && travelled.y < velocity.y) velocity.y = std::max(travelled.y, 0.0f);             // a ceiling
+
+    onGround = st.onGround && velocity.y <= 0.0f; // not while still rising from a jump
+    if (onGround) {
+        groundNormal = st.groundNormal;
+        velocity.y = 0.0f;
     }
 }
 

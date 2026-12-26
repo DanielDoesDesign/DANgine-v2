@@ -540,11 +540,31 @@ CharacterState CollisionWorld::moveCharacter(Character& character, const Charact
     if (slopeY > 0.0f) link->slopeY = slopeY;
     ch.SetMaxSlopeAngle(std::acos(std::clamp(link->slopeY, 0.0f, 1.0f)));
 
-    ch.SetLinearVelocity(toJolt(velocity));
-    JPH::CharacterVirtual::ExtendedUpdateSettings update;
-    update.mStickToFloorStepDown = walking ? JPH::Vec3(0.0f, -shape.stepHeight, 0.0f) : JPH::Vec3::sZero();
-    update.mWalkStairsStepUp = walking ? JPH::Vec3(0.0f, shape.stepHeight, 0.0f) : JPH::Vec3::sZero();
-    ch.ExtendedUpdate(dt, JPH::Vec3(0.0f, -9.81f, 0.0f), update, {}, {}, {}, {}, j.temp);
+    // Jolt's ExtendedUpdate, except that a walker always sticks to the floor when it leaves it (Jolt's
+    // only does when not moving up: a walker following a ramp up leaves it at the crest).
+    const JPH::Vec3 desired = toJolt(velocity);
+    ch.SetLinearVelocity(ch.CancelVelocityTowardsSteepSlopes(desired));
+    const JPH::RVec3 before = ch.GetPosition();
+    const JPH::BroadPhaseLayerFilter anyBroad;
+    const JPH::ObjectLayerFilter anyLayer;
+    const JPH::BodyFilter anyBody;
+    const JPH::ShapeFilter anyShape;
+    ch.Update(dt, JPH::Vec3(0.0f, -9.81f, 0.0f), anyBroad, anyLayer, anyBody, anyShape, j.temp);
+    if (walking) {
+        if (ch.GetGroundState() != JPH::CharacterBase::EGroundState::OnGround)
+            ch.StickToFloor(JPH::Vec3(0.0f, -shape.stepHeight, 0.0f), anyBroad, anyLayer, anyBody, anyShape, j.temp);
+        // Stairs: blocked short of the horizontal step it wanted, try it a step higher.
+        JPH::Vec3 want = desired * dt;
+        want.SetY(0.0f);
+        JPH::Vec3 got = JPH::Vec3(ch.GetPosition() - before);
+        got.SetY(0.0f);
+        const float wantLen = want.Length(), gotLen = got.Length();
+        if (wantLen > 0.0f && gotLen + 1e-4f < wantLen && ch.CanWalkStairs(desired)) {
+            const JPH::Vec3 ahead = want / wantLen;
+            ch.WalkStairs(dt, JPH::Vec3(0.0f, shape.stepHeight, 0.0f), ahead * std::max(wantLen - gotLen, 0.02f), ahead * 0.15f,
+                          JPH::Vec3::sZero(), anyBroad, anyLayer, anyBody, anyShape, j.temp);
+        }
+    }
 
     CharacterState out;
     out.position = toGlm(ch.GetPosition());

@@ -108,7 +108,7 @@ TEST_CASE("player: walks up a 30 degree ramp to its top, on the ground all the w
     for (int i = 0; i < 100; ++i) {
         tick(p, w, walk(kFaceX));
         grounded &= p.onGround;
-        climbing &= p.position.y >= lastY - 1e-4f;
+        climbing &= p.position.y >= lastY - 5e-3f; // (a millimetre over the crest for one step, then back)
         lastY = p.position.y;
     }
     CHECK(grounded);
@@ -157,12 +157,13 @@ TEST_CASE("player: a 60 degree slope is a wall, and standing on one slides down"
     PlayerController p;
     for (int i = 0; i < 10; ++i) tick(p, w, {});
     for (int i = 0; i < 180; ++i) tick(p, w, walk(kFaceX));
-    CHECK(p.position.x + 0.3f < 2.05f); // at its foot
+    CHECK(p.position.x + 0.3f < 2.15f); // at its foot (the capsule's round side meets the slope 0.13 m up)
     CHECK(p.position.y < 0.01f);
 
+    const CollisionWorld empty = rampWorld(60.0f); // without p at the foot (characters block each other)
     PlayerController q; // dropped onto the middle of the slope
     q.position = {3.5f, 4.0f, 0.0f};
-    for (int i = 0; i < 120; ++i) tick(q, w, {});
+    for (int i = 0; i < 120; ++i) tick(q, empty, {});
     CHECK(q.position.x < 2.0f); // slid off its foot
     CHECK(q.position.y < 0.01f);
 }
@@ -184,7 +185,7 @@ TEST_CASE("player: slides along a 45 degree wall at a steady speed") {
         lo = std::min(lo, speed);
         hi = std::max(hi, speed);
     }
-    CHECK(p.position.x + p.position.z == doctest::Approx(5.0f - 0.6f).epsilon(0.01)); // corner on the wall
+    CHECK(p.position.x + p.position.z == doctest::Approx(5.0f - 0.3f * std::sqrt(2.0f)).epsilon(0.01)); // the capsule against the wall
     CHECK(lo > 4.0f);                  // keeps moving along it
     CHECK(hi - lo < 0.05f);            // without stutter
     CHECK(p.position.z < start.z - 2.5f);
@@ -214,3 +215,4 @@ TEST_CASE("raycast: hits boxes, brush slopes and nothing past its range") {
     CHECK_FALSE(w.raycast({0.0f, 5.0f, 0.0f}, {0, -1, 0}, 2.0f, hit));
     CHECK_FALSE(w.raycast({0.0f, 5.0f, 0.0f}, {0, 1, 0}, 100.0f, hit));
 }
+

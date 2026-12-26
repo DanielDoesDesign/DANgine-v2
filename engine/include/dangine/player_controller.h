@@ -55,6 +55,7 @@ public:
 
 private:
     void step(const CollisionWorld& world, const PlayerInput& input, float dt, const PlayerMoveSettings& s);
+    Character character_; // its Jolt capsule (a copied controller gets its own)
 };
 
 } // namespace dangine

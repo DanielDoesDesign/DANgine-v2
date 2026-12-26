@@ -37,7 +37,9 @@ bool targetFromArgs(const json& a, const dangine::GridMap& map, glm::vec3& out, 
         return true;
     }
     if (a.contains("x") && a.contains("z")) {
-        out = {a["x"].get<float>(), a.value("y", 0.0f), a["z"].get<float>()};
+        out = {a["x"].get<float>(), 0.0f, a["z"].get<float>()};
+        // Without y: on the grid floor there (not at 0, which can be inside a lowered ceiling).
+        out.y = a.contains("y") ? a["y"].get<float>() : dangine::gridFloorHeight(map, out);
         return true;
     }
     error = "give either \"x\" and \"z\" (world units) or \"tile\": [column, row]";
@@ -191,7 +193,7 @@ void dangine::registerSceneTools(Player& player, Scene& scene, SceneToolHooks ho
 
     dangine::addTool(ToolSpec{
         "player_teleport",
-        "Place the player's feet at {\"x\",\"z\"[,\"y\"]} or {\"tile\": [c, r]}, velocity zeroed. With "
+        "Place the player's feet at {\"x\",\"z\"[,\"y\"]} (no y: on the floor there) or {\"tile\": [c, r]}, velocity zeroed. With "
         "\"duration\" it glides there smoothly in-game (camera moves; physics paused during the glide). "
         "\"ease\": false gives constant speed, for chaining segments.",
         R"json({"type":"object","properties":{"x":{"type":"number"},"y":{"type":"number"},"z":{"type":"number"},
