@@ -34,6 +34,7 @@ steps 0b and 0c (Blender work done early, by mistake) and step 11, which the use
 | 10 | ARCHITECTURE.md says plainly: systems go into the engine, not the game; the editor is part of the engine; the game runs on top of the engine | done: the three rules open the page, then "ask the user when unsure", a layer diagram and the three targets, the hooks a game plugs in through, composition, the folder layout, conventions (110 columns, tests by side), and an index of the guides |
 | 11 | `dangine.exe`, the engine without a game; the F12 engine menu in the engine's loop (debug builds only), over the game too; apps add items (`addEngineMenuItem`) | done (318/318), before 8–10 (user, 2026-12-26) |
 | 12 | The leftovers below move from the game into the engine (user, 2026-12-26) | done (97/97 debug ctest), in four commits: 12.1 cvars, 12.2 watches, 12.3 commands (`registerSceneCommands`, new hooks `takeControl`, `lookText`, `LevelHooks::entered` / `respawn`), 12.4 `thumbs_test` (editor library) |
+| 13 | `CollisionWorld` on Jolt Physics: boxes, convex hulls and terrain triangle meshes as static bodies; every query on Jolt | done (99/99 debug ctest, release playthrough), in sub-steps: 13.1 feel numbers dropped (user: "i dont care about it feeling different"); 13.2 solids named by `ColliderId`; 13.3–13.4 Jolt holds the solids (built with clang-cl, `triplets/`), raycast and overlaps on Jolt; 13.5 collision view, F12 > View > Collision (`r_show_collision`); 13.6 `move()` on Jolt shape casts, the old sweep and the terrain lift deleted; 13.7 slope limits per solids/terrain (`PlayerMoveSettings::maxSlope`, `maxSlopeTerrain`, cvars `pl_max_slope`, `pl_max_slope_terrain`; user's choice), timings, docs. Load: overworld about +15 ms (62–66 ms before, 73–92 ms after, release); crypt within noise; frame p99 unchanged (3.5 ms overworld, 1.7 ms crypt) |
 
 ### Step 12: leftovers chosen to move (user, 2026-12-26)
 
@@ -56,7 +57,6 @@ steps 0b and 0c (Blender work done early, by mistake) and step 11, which the use
 
 | Step | What |
 |---|---|
-| 13 | `CollisionWorld` on Jolt Physics (boxes, convex hulls, heightfields, triangle meshes); the feel numbers recorded first |
 | 14 | Player and monsters as Jolt `CharacterVirtual` capsules; the movement feel matched to M14 |
 | 15 | Blender Lab's official MCP server registered in `.mcp.json` as `blender` |
 | 16 | Engine glTF loader on `cgltf` (`dangine/gltf_model.h`): **done** (40/40 engine tests). Nodes with extras, parts per material baked into scene space, embedded base-colour images decoded; tested on `cave_fixture.glb`. Built early, during step 13, by a helper agent the user asked for (it touches no physics) |

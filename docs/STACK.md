@@ -27,10 +27,11 @@ user approves them (see CLAUDE.md).
 | **cpp-httplib** | the MCP server's HTTP transport |
 | **Blend2D** | anti-aliased 2D vector drawing for the editor's ortho views (editor library only) |
 | **cgltf** | reading glTF (`.glb`): the Blender cave levels (`gltf_model.h`) |
+| **Jolt Physics** | the collision world: static solids and terrain, casts, raycasts, overlaps (`collision.h`); built with clang-cl (`triplets/`) |
 | **doctest** | unit tests (`tests/test_*.cpp`) |
 
-Planned for M15 steps 13–21, already approved: **Jolt Physics** (collision and characters),
-**recastnavigation** (cave navmesh), and **uv** (runs the official Blender MCP).
+Planned for M15 steps 14–21, already approved: Jolt characters (step 14), **recastnavigation**
+(cave navmesh), and **uv** (runs the official Blender MCP).
 
 ## Content tools
 

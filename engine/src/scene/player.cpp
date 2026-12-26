@@ -119,6 +119,8 @@ void Player::update(float dt, Input& in) {
     }
     pin.jump = held(in, Act::Jump) || jumpRequested_;
     jumpRequested_ = false;
+    if (const CVar* v = cvars().find("pl_max_slope")) settings_.maxSlope = v->asFloat();
+    if (const CVar* v = cvars().find("pl_max_slope_terrain")) settings_.maxSlopeTerrain = v->asFloat();
     body_.update(*world_, pin, dt, settings_);
     airTime_ = body_.onGround ? 0.0f : airTime_ + dt;
     airMax_ = std::max(airMax_, airTime_);

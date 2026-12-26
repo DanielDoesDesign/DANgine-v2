@@ -7,8 +7,8 @@
 // crease of two). The swept box is 1 mm smaller than the moving box on every side, so a box ends
 // flush against what it hits (on a slope, up to a millimetre into it). Contacts are reported as
 // normals (the hit face's), so a caller can tell a floor it can stand on (normal.y >=
-// kWalkableNormalY) from a wall. Terrain is a surface like any other: a box stands on the highest
-// point of the ground under it, and ground too steep to stand on is a wall.
+// the move's SlopeLimits) from a wall. Terrain is a surface like any other, with its own slope
+// limit: a box stands on the highest point of the ground under it.
 #include <glm/vec3.hpp>
 
 #include <cstdint>
@@ -52,8 +52,17 @@ Brush boxBrush(const AABB& box);
 Brush brushFromPoints(const std::vector<glm::vec3>& points);
 
 // A surface whose normal has at least this much up (Y) is ground one can stand and walk on (about
-// 45 degrees, like Quake's 0.7); steeper ones are walls.
+// 45 degrees, like Quake's 0.7); steeper ones are walls. The default for SlopeLimits.
 inline constexpr float kWalkableNormalY = 0.7f;
+
+// The steepest ground a mover can stand and walk on, as the least up (Y) its normal may have:
+// solids (boxes, brushes) and terrain apart. A walker's come from PlayerMoveSettings.
+struct SlopeLimits {
+    float solid = kWalkableNormalY;
+    float terrain = kWalkableNormalY;
+};
+// A slope limit in degrees from level as a normal's least Y (capped at 87 degrees: a wall is never ground).
+float slopeLimitY(float degrees);
 
 struct MoveResult {
     static constexpr int kMaxContacts = 4;
@@ -61,11 +70,12 @@ struct MoveResult {
     // Per axis x, y, z: a contact pushed back along it (on a slope: each axis its normal has at
     // least 0.5 of, so a 45 degree wall blocks x and z and a ramp y and z).
     bool blocked[3] = {false, false, false};
-    // Normals (out of the solid) of the surfaces the move ran into, in order; box faces give axis
-    // normals, the terrain (0, 1, 0).
+    // Normals (out of the solid) of the surfaces the move ran into, in order (the hit face's), and
+    // whether each is ground one can stand on (within the move's SlopeLimits).
     glm::vec3 contactNormals[kMaxContacts];
+    bool contactWalkable[kMaxContacts] = {};
     int contactCount = 0;
-    // The most upward contact normal that is walkable (y >= kWalkableNormalY), else zero.
+    // The most upward walkable contact normal, else zero.
     glm::vec3 groundNormal{0.0f};
 };
 
@@ -134,11 +144,11 @@ public:
     bool overlaps(const AABB& box) const;
     // Moves `box` by `delta` and slides along what it hits (see the top of this file), at most four
     // surfaces per move. A box that starts more than a centimetre inside a solid is not stopped by it
-    // (it can get out). `walking`: slopes too steep to stand on act as
+    // (it can get out). Walkable means within `slopes`. `walking`: slopes too steep to stand on act as
     // upright walls (the box slides along them horizontally instead of being pushed up them), and
     // ground it runs into (walkable) is followed keeping the move's horizontal course, without
     // sliding down it (a straight-down move stops on it).
-    MoveResult move(const AABB& box, const glm::vec3& delta, bool walking = false) const;
+    MoveResult move(const AABB& box, const glm::vec3& delta, bool walking = false, const SlopeLimits& slopes = {}) const;
     // First solid (box, brush or terrain) along the ray origin + t * dir, t in [0, maxDist]; `dir`
     // unit length. Solids the origin is inside are skipped. False when nothing is hit.
     bool raycast(const glm::vec3& origin, const glm::vec3& dir, float maxDist, RayHit& hit) const;

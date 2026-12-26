@@ -124,6 +124,8 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `mcp_port` | `7777` | MCP dev server port on 127.0.0.1 (takes effect on restart) |
 | `perf_interval` | `60` | seconds between low-frame-rate reports, at least |
 | `perf_min_fps` | `30` | report when a second of play runs slower than this (0 = off) |
+| `pl_max_slope` | `45` | player: steepest wall, ramp or block slope walked on, degrees (steeper is a wall) |
+| `pl_max_slope_terrain` | `90` | player: steepest terrain slope walked on, degrees (90: any) |
 | `r_aniso` | `1` | anisotropic filtering samples (1 = off; blurs everything on some drivers) |
 | `r_brightness` | `1.0` | brightness of the 3D scene (gamma; 1 = as made, higher lifts the shadows) |
 | `r_cull` | `1` | skip level meshes (terrain chunks, dungeon parts, blocks) outside the view; 0 draws them all |
@@ -139,6 +141,7 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `r_portals` | `1` | portal culling in dungeons (draw only the areas the camera can see; 0 = draw all) |
 | `r_show_areas` | `0` | debug: draw the dungeon's areas (floor outlines, one colour each) and portals (white) over the game |
 | `r_show_chunks` | `0` | debug: outline the overworld's chunks on the ground (green / yellow / orange / red: detail 1 / 2 / 4 / 8; blue loading; grey queued) |
+| `r_show_collision` | `0` | debug: draw the collision shapes near the camera as lines (orange solids, green terrain) |
 | `r_vsync` | `1` | wait for vertical sync |
 | `r_width` | `320` | internal (low-res) render width (ignored while r_fit is 1) |
 | `r_wireframe` | `0` | draw the world as lines (debug) |

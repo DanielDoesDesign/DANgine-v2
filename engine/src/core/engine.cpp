@@ -193,6 +193,8 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
     cvars().add("r_fov", "75", "vertical field of view in degrees");
     cvars().add("in_mouse_sens", "0.0025", "mouse look: radians per mouse pixel");
     cvars().add("in_invert_y", "0", "mouse look: 1 = mouse up looks down");
+    cvars().add("pl_max_slope", "45", "player: steepest wall, ramp or block slope walked on, degrees (steeper is a wall)");
+    cvars().add("pl_max_slope_terrain", "90", "player: steepest terrain slope walked on, degrees (90: any)");
     cvars().add("con_font_size", "20", "console text size in pixels");
     cvars().add("script_active", cmdLine.scriptPath.empty() ? "0" : "1",
                 "1 when started with --script (games skip their title menu)", CVAR_READONLY);

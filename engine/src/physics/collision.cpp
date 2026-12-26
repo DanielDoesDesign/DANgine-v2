@@ -307,12 +307,15 @@ constexpr float kParallel = 1e-7f;
 // A cast that starts deeper than this in a solid ignores it (a box that starts inside can get out).
 constexpr float kStartedInside = 1e-2f;
 
-void addContact(MoveResult& r, const glm::vec3& n) {
-    if (r.contactCount < MoveResult::kMaxContacts) r.contactNormals[r.contactCount++] = n;
+void addContact(MoveResult& r, const glm::vec3& n, bool walkable) {
+    if (r.contactCount < MoveResult::kMaxContacts) {
+        r.contactWalkable[r.contactCount] = walkable;
+        r.contactNormals[r.contactCount++] = n;
+    }
     for (int axis = 0; axis < 3; ++axis) {
         if (std::abs(n[axis]) >= 0.5f) r.blocked[axis] = true;
     }
-    if (n.y >= kWalkableNormalY && n.y > r.groundNormal.y) r.groundNormal = n;
+    if (walkable && n.y > r.groundNormal.y) r.groundNormal = n;
 }
 
 // The first surface a box cast moves into: hits it starts deep inside, or only slides along or
@@ -338,14 +341,20 @@ public:
         }
         fraction = r.mFraction;
         normal = n;
+        terrain = r.mBodyID2 != JPH::BodyID() && terrainBody(r.mBodyID2);
         hit = true;
         UpdateEarlyOutFraction(r.mFraction);
     }
     float fraction = 1.0f;
     glm::vec3 normal{0.0f};
+    bool terrain = false; // the hit is a terrain tile's
     bool hit = false;
 
 private:
+    bool terrainBody(JPH::BodyID id) const {
+        JPH::BodyLockRead lock(locks_, id);
+        return lock.Succeeded() && lock.GetBody().GetObjectLayer() == kTerrainLayer;
+    }
     const JPH::BodyLockInterface& locks_;
     glm::vec3 dir_;
 };
@@ -381,7 +390,9 @@ bool CollisionWorld::overlaps(const AABB& box) const {
     return contact.hit;
 }
 
-MoveResult CollisionWorld::move(const AABB& box, const glm::vec3& delta, bool walking) const {
+float slopeLimitY(float degrees) { return std::cos(glm::radians(std::clamp(degrees, 0.0f, 87.0f))); }
+
+MoveResult CollisionWorld::move(const AABB& box, const glm::vec3& delta, bool walking, const SlopeLimits& slopes) const {
     MoveResult result;
     const glm::vec3 half = (box.max - box.min) * 0.5f;
     if (!jolt_ || half.x <= 0.0f || half.y <= 0.0f || half.z <= 0.0f) {
@@ -411,16 +422,17 @@ MoveResult CollisionWorld::move(const AABB& box, const glm::vec3& delta, bool wa
         centre += step;
         result.moved += step;
         if (!first.hit) break;
-        addContact(result, first.normal);
+        const bool walkable = first.normal.y >= (first.terrain ? slopes.terrain : slopes.solid);
+        addContact(result, first.normal, walkable);
         rest *= 1.0f - fraction;
 
         glm::vec3 n = first.normal;
-        if (walking && n.y > 0.0f && n.y < kWalkableNormalY) { // too steep to climb: an upright wall
+        if (walking && n.y > 0.0f && !walkable) { // too steep to climb: an upright wall
             const glm::vec3 flat(n.x, 0.0f, n.z);
             if (glm::dot(flat, flat) > 1e-8f) n = glm::normalize(flat);
         }
         planes[planeCount++] = n;
-        if (walking && n.y >= kWalkableNormalY) { // onto ground: go on along it, same horizontal course
+        if (walking && walkable) { // onto ground: go on along it, same horizontal course
             rest.y = -(n.x * rest.x + n.z * rest.z) / n.y;
         } else {
             rest -= n * std::min(glm::dot(rest, n), 0.0f); // slide along the surface

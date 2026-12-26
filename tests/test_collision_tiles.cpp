@@ -125,3 +125,18 @@ TEST_CASE("terrain tiles: setTerrain is one unbounded tile, replacing the others
     CHECK(world.terrainTileCount() == 0);
     CHECK_FALSE(world.groundHeight(10.0f, 4.0f, g));
 }
+
+TEST_CASE("terrain tiles: the terrain slope limit is its own (steep ground: climbed, or a wall)") {
+    const Heightfield hf = slopeTile(0.0f, 1.5f); // about 56 degrees, rising toward +X
+    CollisionWorld world;
+    world.addTerrainTile(&hf);
+    const AABB start = boxAt(2.0f, 1.5f * 2.3f + 0.01f, 4.0f);
+    const SlopeLimits any{slopeLimitY(45.0f), slopeLimitY(90.0f)}, strict{slopeLimitY(45.0f), slopeLimitY(45.0f)};
+    const MoveResult climb = world.move(start, {0.5f, -0.05f, 0.0f}, true, any);
+    CHECK(climb.moved.x == doctest::Approx(0.5f));
+    CHECK(climb.moved.y > 0.6f); // up the slope
+    CHECK(climb.groundNormal.y > 0.0f);
+    const MoveResult wall = world.move(start, {0.5f, -0.05f, 0.0f}, true, strict);
+    CHECK(wall.moved.x < 0.05f); // an upright wall
+    CHECK(wall.groundNormal.y == 0.0f);
+}

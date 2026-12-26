@@ -1,7 +1,7 @@
 #pragma once
 // Quake-style first-person movement: ground/air acceleration, friction, gravity, jump,
 // collide-and-slide against a CollisionWorld. Runs in fixed substeps for stable results.
-// Slopes (brushes): ground whose normal has y >= kWalkableNormalY is walked up and down at the
+// Slopes: ground within PlayerMoveSettings' slope limits (solids and terrain apart) is walked up and down at the
 // same horizontal speed, following it down instead of hopping off, and standing on it does not
 // slide; steeper slopes are walls (walked into: slid along; stood on: slid down by gravity).
 #include <dangine/collision.h>
@@ -25,6 +25,10 @@ struct PlayerMoveSettings {
     float height = 1.75f;
     float eyeHeight = 1.6f;
     float stepHeight = 0.25f; // walks up ledges this high (stairs, ramp colliders); 0 = off
+    // The steepest ground stood and walked on, degrees from level (steeper is a wall): walls, ramps
+    // and blocks; terrain (90: any slope). The player's follow cvars pl_max_slope, pl_max_slope_terrain.
+    float maxSlope = 45.0f;
+    float maxSlopeTerrain = 90.0f;
 };
 
 // What the mover wants this step: filled by the keyboard, the autopilot or a monster's Brain.
