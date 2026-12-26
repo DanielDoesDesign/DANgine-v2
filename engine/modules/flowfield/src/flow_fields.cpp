@@ -4,6 +4,7 @@
 #include <dangine/cvar.h>
 #include <dangine/debug_draw.h>
 #include <dangine/devtools.h>
+#include <dangine/engine_menu.h>
 
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
@@ -275,6 +276,13 @@ void FlowFields::attach() {
     g_debug = r.add("ff_debug", "0", "flow field debug view: 0 off, 1 arrows (green near the target, red far), targets and closed tiles, 2 also the effort as text");
     g_debugField = r.add("ff_debug_field", "", "flow field the debug view shows (empty: the first built)");
     g_debugRadius = r.add("ff_debug_radius", "12", "flow field debug view: tiles drawn around the player");
+    static bool menu = false; // once, however many attach
+    if (!menu) {
+        menu = true;
+        addEngineMenuItem({.menu = "Helpers", .label = "Flow field",
+                           .run = [] { cvars().set("ff_debug", g_debug && g_debug->asInt() > 0 ? "0" : "1"); },
+                           .checked = [] { return g_debug && g_debug->asInt() > 0; }});
+    }
 
     const auto ff = [](auto get) {
         return [get]() -> double { return g_attached ? static_cast<double>(get(*g_attached)) : 0.0; };
