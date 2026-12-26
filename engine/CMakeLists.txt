@@ -155,6 +155,10 @@ if(WIN32)
     target_compile_definitions(dangine_editor PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS)
 endif()
 
+# ---- Modules ----------------------------------------------------------------
+# Opt-in engine libraries (docs/GAME_LAYOUT.md): a specialised system a game links only if it uses it.
+add_subdirectory(modules)
+
 # ---- Shaders --------------------------------------------------------------
 # GLSL 4.60 sources, compiled by the driver at startup. Copied next to the executable.
 set(DANGINE_SHADERS

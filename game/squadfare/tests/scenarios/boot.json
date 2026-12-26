@@ -1,0 +1,16 @@
+{
+  "name": "Squadfare boots its test room (12 x 8 tiles of 1 m, walls round it) and the player walks to its east wall",
+  "steps": [
+    {"step": 5},
+    {"expect": "ld_entities", "eq": 2, "note": "the player start and the player"},
+    {"expect": "ed_active", "eq": 0},
+    {"expect": "pl_ground", "eq": 1},
+    {"tool": "player_look", "args": {"yaw": -90}},
+    {"step": 3},
+    {"hold": ["W"], "frames": 300},
+    {"step": 300},
+    {"expect": "pl_x", "ge": 10.0, "note": "stopped by the east wall (tiles x 11 and up)"},
+    {"expect": "pl_x", "le": 11.0},
+    {"expect": "pl_speed", "lt": 0.01}
+  ]
+}

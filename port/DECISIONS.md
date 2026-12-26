@@ -105,3 +105,9 @@ From the interview on 2026-12-26 (questions in `port/QUESTIONS.md`; the plan is 
   the source.
 - **Q59 Feel:** the user plays the feel milestones; MCP scenarios then hold the numbers.
 - **Q56 Release builds:** only when the user asks.
+
+## Later answers
+
+| Topic | Answer |
+|---|---|
+| Editor split timing (2026-12-26) | The user left it to me: done early, as step 5, before agents join; per-game viewport layouts stay at the end (step 17). |

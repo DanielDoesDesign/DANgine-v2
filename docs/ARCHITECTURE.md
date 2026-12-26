@@ -20,18 +20,20 @@ digraph layers {
   rankdir=TB; node [shape=box, fontsize=10];
   de [label="dangine.exe
 the engine with no game"];
-  sb [label="sandbox.exe
+  sb [label="squadfare.exe
 the game"];
-  ed [label="dangine-editor.exe
-the editor studio for the game's levels"];
-  sg [label="sandbox_game  (game/sandbox/)
+  ed [label="squadfare-editor.exe
+the editor for the game's levels"];
+  sg [label="squadfare_game  (game/squadfare/)
 the game's rules, prefabs and content", style=filled, fillcolor="#e8f0ff"];
+  mo [label="dangine_<module>  (engine/modules/)
+opt-in engine systems", style=filled, fillcolor="#fff0d8"];
   el [label="dangine_editor  (engine/src/editor/)
 the level editor", style=filled, fillcolor="#fff0d8"];
   en [label="dangine  (engine/)
 loop, rendering, physics, scene, levels, streaming,
 dialogue, quests, cutscenes, devtools", style=filled, fillcolor="#fff0d8"];
-  de -> en; sb -> sg; ed -> sg; sg -> el; sg -> en; el -> en;
+  de -> en; sb -> sg; ed -> sg; sg -> el; sg -> mo; sg -> en; el -> en; mo -> en;
 }
 @enddot
 
@@ -39,10 +41,14 @@ dialogue, quests, cutscenes, devtools", style=filled, fillcolor="#fff0d8"];
 |---|---|---|---|
 | `dangine` | `engine/include/dangine/`, `engine/src/` | everything a game needs that is not specific to one game: the loop, rendering, physics, the scene layer (World, Scene, core components and systems, levels, streaming, player, dialogue, conversations, quests, errands, cutscenes, menu, settings, bindings), devtools and the engine menu (F12) | SDL3, OpenGL (glad), ImGui, GLM, stb, nlohmann-json, cpp-httplib |
 | `dangine_editor` | `engine/include/dangine/editor/`, `engine/src/editor/` | the level editor: tools, gizmos, ortho views, outliner and properties, thumbnails, data-table window | `dangine`, Blend2D |
-| `sandbox_game` | `game/sandbox/src/` | the game: its components, prefab recipes, combat, weapons, progression, loot, town, doors, dungeon gates, biome danger, gallery, HUD, data-table contents | `dangine`, `dangine_editor` |
+| `dangine_<module>` | `engine/modules/<module>/` | opt-in engine systems a game links only if it uses them (`docs/GAME_LAYOUT.md`) | `dangine` |
+| `squadfare_game` | `game/squadfare/src/` | Squadfare, the port of the Godot game (`docs/design/SQUADFARE.md`) | `dangine`, `dangine_editor`, the modules it uses |
+| `sandbox_game` (parked) | `game/sandbox/src/` | the game: its components, prefab recipes, combat, weapons, progression, loot, town, doors, dungeon gates, biome danger, gallery, HUD, data-table contents | `dangine`, `dangine_editor` |
 
 - `dangine.exe` (`engine/app/`) runs the engine without any game, with the engine menu open.
-- `sandbox.exe` and `dangine-editor.exe` are both `runSandbox(argc, argv, editor)` in `sandbox_game`.
+- Each game has two front doors, the game and its editor, in one library (`docs/GAME_LAYOUT.md`):
+  `squadfare.exe` and `squadfare-editor.exe`; for the parked sandbox, `sandbox.exe` and
+  `dangine-editor.exe` (built with `-DDANGINE_BUILD_SANDBOX=ON`).
 - A shipping game links `dangine` only; a game's editor build links `dangine_editor` as well.
 - `tests/engine_only/` proves the split: an app with two prefabs, no game code, that opens, edits,
   saves and plays a level.
@@ -102,7 +108,9 @@ engine/src/devtools/      MCP server, tools, watches, scenarios
 engine/src/editor/        the level editor (dangine_editor)
 engine/app/               dangine.exe
 engine/shaders/           GLSL
-game/sandbox/src/         the sandbox game
+engine/modules/<name>/    opt-in engine modules (docs/GAME_LAYOUT.md)
+game/squadfare/           Squadfare: src/, assets/, tests/ (the layout in docs/GAME_LAYOUT.md)
+game/sandbox/src/         the sandbox game (parked)
 game/sandbox/assets/      maps/, models/, anims/, data/, dialogue/, cutscenes/, quests.json
 tools/blockbench/, tools/Blender/   content pipelines for props and (planned) cave levels
 tests/                    engine_tests and game_tests (test_*.cpp), scenarios/*.json, engine_only/
@@ -112,7 +120,7 @@ tests/                    engine_tests and game_tests (test_*.cpp), scenarios/*.
 
 - C++20, clang-format (`.clang-format`), 4-space indent, 110 columns.
 - Names: `PascalCase` types, `camelCase` functions and variables, `trailing_` members,
-  `kConstant`, cvars `prefix_name` (`r_` render, `ed_` editor, `sb_` sandbox).
+  `kConstant`, cvars `prefix_name` (`r_` render, `ed_` editor, `sb_` sandbox, `sf_` Squadfare).
 - Public headers start with a comment block saying what the module is for and how to use it; each
   declaration has a `//` comment (Doxygen reads them through a filter, so no `///` churn).
 - Units: metres; Blockbench files are 16 px per metre. +Y up, yaw 0 looks down -Z, angles in
@@ -144,8 +152,10 @@ and up). Prefer text tools (`entity_list`, `map_view`, `player_state`, `watch_ge
 | @ref devtools | the MCP server, tools and scenarios |
 | **Editor** | |
 | @ref editor | the level editor and how a game plugs into it |
-| **Game** | |
-| @ref game | the sandbox game: what it owns, its update order |
+| **Games** | |
+| @ref game_layout | the standard game folder and engine modules |
+| @ref squadfare_game | Squadfare: running it, its code |
+| @ref game | the sandbox game (parked): what it owns, its update order |
 
 Plans still being built are in `docs/design/` (`ENGINE_SPLIT.md`, `BLENDER.md`, `STREAMING.md`,
 `AI.md`); `docs/HISTORY.md` records each milestone. Commands and settings: `docs/COMMANDS.md`.

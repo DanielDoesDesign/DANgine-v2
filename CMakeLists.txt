@@ -10,17 +10,26 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 set(DANGINE_SHADER_OUT_DIR ${CMAKE_BINARY_DIR}/bin/shaders)
 
 option(DANGINE_BUILD_TESTS "Build unit tests" ON)
-option(DANGINE_BUILD_SANDBOX "Build the sandbox game" ON)
+# The games (docs/GAME_LAYOUT.md). The sandbox is parked during the Squadfare port: build it with
+# -DDANGINE_BUILD_SANDBOX=ON when asked, or after engine changes that touch it.
+option(DANGINE_BUILD_SANDBOX "Build the sandbox game" OFF)
+option(DANGINE_BUILD_SQUADFARE "Build Squadfare" ON)
+
+if(DANGINE_BUILD_TESTS)
+    enable_testing() # before the games: each registers its own tests
+endif()
 
 add_subdirectory(engine)
 
 if(DANGINE_BUILD_SANDBOX)
     add_subdirectory(game/sandbox)
 endif()
+if(DANGINE_BUILD_SQUADFARE)
+    add_subdirectory(game/squadfare)
+endif()
 
 add_subdirectory(docs)
 
 if(DANGINE_BUILD_TESTS)
-    enable_testing()
     add_subdirectory(tests)
 endif()

@@ -130,7 +130,8 @@ The tests are split by side, like the code (user, 2026-12-26):
 | Changed | Run | What it runs | Time |
 |---|---|---|---|
 | `engine/` (engine or editor) | `ctest --preset engine` | `engine_tests` (one entry per test file) and `engine_only` | about 1 s |
-| `game/sandbox/` | `ctest --preset game` | `game_tests` and the scenarios | about 25 s |
+| `game/squadfare/` | `ctest --preset squadfare` | Squadfare's scenarios (`game/squadfare/tests/`) | about 2 s |
+| `game/sandbox/` (parked: configure with `-DDANGINE_BUILD_SANDBOX=ON`) | `ctest --preset game` | `game_tests` and the scenarios | about 25 s |
 | `tools/Blender/` | `ctest --preset debug -L blender` | the Blender pipeline | about 5 s |
 | both sides, or a step that needs everything | `ctest --preset debug` | all of the above | about 30 s |
 | a release build | `ctest --preset release` | everything, the `playthrough` included | |

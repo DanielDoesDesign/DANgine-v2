@@ -1,6 +1,6 @@
 cmake_policy(SET CMP0057 NEW) # if(IN_LIST)
 # The engine never includes a game header (docs/design/ENGINE_SPLIT.md, step 7): fails the build if any
-# file under engine/ includes, in quotes, a header whose name is one of a game's headers.
+# file under engine/ (its modules included) includes, in quotes, a header whose name is one of a game's headers.
 #   cmake -DENGINE_DIR=<engine> -DGAMES_DIR=<game> -P check_includes.cmake
 file(GLOB_RECURSE game_headers "${GAMES_DIR}/*.h" "${GAMES_DIR}/*.hpp")
 set(game_names "")
@@ -8,7 +8,8 @@ foreach(h IN LISTS game_headers)
     get_filename_component(name "${h}" NAME)
     list(APPEND game_names "${name}")
 endforeach()
-file(GLOB_RECURSE engine_files "${ENGINE_DIR}/include/*.h" "${ENGINE_DIR}/src/*.h" "${ENGINE_DIR}/src/*.cpp")
+file(GLOB_RECURSE engine_files "${ENGINE_DIR}/include/*.h" "${ENGINE_DIR}/src/*.h" "${ENGINE_DIR}/src/*.cpp"
+                                "${ENGINE_DIR}/modules/*.h" "${ENGINE_DIR}/modules/*.cpp")
 set(bad "")
 foreach(f IN LISTS engine_files)
     file(STRINGS "${f}" lines REGEX "^[ \t]*#[ \t]*include[ \t]*\"")

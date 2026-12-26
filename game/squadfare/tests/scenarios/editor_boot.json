@@ -1,0 +1,8 @@
+{
+  "name": "squadfare-editor opens the test room in the editor",
+  "steps": [
+    {"step": 3},
+    {"expect": "ed_active", "eq": 1},
+    {"expect": "ed_entities", "eq": 1, "note": "the player start"}
+  ]
+}

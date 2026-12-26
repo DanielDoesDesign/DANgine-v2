@@ -1,6 +1,6 @@
 # Generated from docs/Doxyfile.in by CMake. Edit the .in file.
 PROJECT_NAME           = "DANgine"
-PROJECT_BRIEF          = "Old school graphics, craftily made: engine and sandbox game"
+PROJECT_BRIEF          = "Old school graphics, craftily made: engine and its games"
 OUTPUT_DIRECTORY       = @DOXY_OUT@
 INPUT                  = @DOXY_SRC@/docs/groups.dox \
                          @DOXY_SRC@/docs/ARCHITECTURE.md \
@@ -11,7 +11,7 @@ INPUT                  = @DOXY_SRC@/docs/groups.dox \
                          @DOXY_SRC@/docs/HISTORY.md \
                          @DOXY_SRC@/docs/engine \
                          @DOXY_SRC@/docs/editor \
-                         @DOXY_SRC@/docs/sandbox \
+                         @DOXY_SRC@/docs/sandbox                          @DOXY_SRC@/docs/squadfare                          @DOXY_SRC@/docs/GAME_LAYOUT.md \
                          @DOXY_SRC@/docs/design \
                          @DOXY_SRC@/engine/include/dangine \
                          @DOXY_SRC@/engine/src \

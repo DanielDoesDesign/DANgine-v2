@@ -7,7 +7,8 @@ simple graphics, but craftly made. Old school vibes.
 - `docs/ARCHITECTURE.md`: the architecture (engine, editor, game). Browse it as generated docs with `cmake --build --preset debug --target docs` (build/debug/docs/html/index.html).
 - `docs/BRIEF.md`: what this project is, its theme and tone.
 - `docs/STACK.md`: the libraries and tools we use, and what each is for.
-- `docs/engine/`, `docs/editor/`, `docs/sandbox/`: one guide per part, grouped by build target.
+- `docs/GAME_LAYOUT.md`: the standard game folder (`game/<name>/`) and opt-in engine modules (`engine/modules/`).
+- `docs/engine/`, `docs/editor/`, `docs/squadfare/`, `docs/sandbox/` (parked): one guide per part, grouped by build target.
 - `docs/DEVTOOLS.md`: how to drive and test the running engine over MCP (tools, scenarios).
 - `docs/COMMANDS.md`: keys, console commands and cvars (generated: `doc_commands docs/COMMANDS.md`).
 - `docs/HISTORY.md`: what each milestone built, how it was proven, and the decisions that still hold.
