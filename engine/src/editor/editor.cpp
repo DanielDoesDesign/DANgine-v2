@@ -1350,6 +1350,17 @@ void Editor::studioUi() {
             }
             if (CVar* c = cvars().find("r_show_chunks"); c && ImGui::MenuItem("Chunks", nullptr, c->asBool())) // overworld chunks (chunk_view.h)
                 cvars().set("r_show_chunks", c->asBool() ? "0" : "1");
+            if (!editorViewControls().empty()) ImGui::Separator(); // the game's (as in the Edit mode panel's View)
+            for (const EditorSetting& o : editorViewControls()) {
+                CVar* v = cvars().find(o.cvar);
+                if (!v) continue;
+                if (o.kind == EditorSetting::Kind::Toggle) {
+                    if (ImGui::MenuItem(o.label, nullptr, v->asBool())) cvars().set(o.cvar, v->asBool() ? "0" : "1");
+                    if (*o.help && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", o.help);
+                } else {
+                    editorSettingWidget(o);
+                }
+            }
             ImGui::EndMenu();
         }
         if (ImGui::BeginMenu("Settings")) {

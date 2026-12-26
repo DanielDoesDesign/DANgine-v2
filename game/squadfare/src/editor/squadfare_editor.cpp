@@ -18,6 +18,9 @@ dangine::EditorLayer editorLayer() {
                                        "The pixel camera's zoom level (the wheel): more lines show more world."});
         dangine::addEditorViewControl({"pc_res_scale", "Pixel density", K::Float, 0.25f, 2.0f, "%.2f",
                                        "The internal resolution over the same view: below 1 chunkier texels, above 1 finer."});
+        // The mobs' flow field (ff_debug): arrows round the view's centre, closed tiles, targets.
+        dangine::addEditorViewControl({"ff_debug", "Flow field", K::Toggle, 0.0f, 1.0f, "%.0f",
+                                       "The mobs' flow field: arrows (green near the target, red far), closed tiles, targets."});
     };
     return layer;
 }

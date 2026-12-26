@@ -35,6 +35,7 @@ C++20, Clang, CMake + vcpkg, SDL3, OpenGL 4.6 / GLSL, Dear ImGui, GLM, doctest. 
 - Before writing code for a non-trivial task, propose a short plan and wait for my approval.
 - Ask before adding a new library, package or tool, and say why it is needed.
 - Do not commit, push or publish unless I ask.
+- Use library helpers before making anything custom: the engine's math helpers (`dangine/math.h`) and vector drawing helpers (`dangine/debug_draw.h`), then GLM and the other libraries in `docs/STACK.md`. A missing helper goes into the library, not into one file.
 
 No sub agents that burn tokens.  Rules will get added as we go.  Verify work over the engine's MCP server (`docs/DEVTOOLS.md`) rather than with screenshots.
 
