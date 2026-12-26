@@ -1,0 +1,38 @@
+# Squadfare port {#squadfare}
+
+**Work in progress (branch `port`).** The user's Godot game Squadfare moves onto DANgine as a second game,
+`game/squadfare/`. It is an orthographic pixel-art game on a tile world, with 8-direction sprites and a
+tower-defence match loop. The decisions are in `port/DECISIONS.md`, the facts about the source in
+`port/SOURCE_INDEX.md` (reference copy `C:\softdev\reference\squadfare` at `963f4e2`), and the background
+in the two analysis files in `port/`.
+
+The engine grows in **modules**: each new specialised system is an opt-in CMake library (`dangine_<name>`)
+that a game links and registers. The sandbox is parked: it is built only with `-DDANGINE_BUILD_SANDBOX=ON`
+and checked after engine changes that touch it.
+
+## Steps
+
+Done strictly in order; each is proven by scenarios before the next starts. Steps 1–4 are done by the lead
+alone. From step 5 on, up to five agents take one focused task each for the current step.
+
+| Step | What | Status |
+|---|---|---|
+| 1 | Bookkeeping: the reference clone, DECISIONS.md, SOURCE_INDEX.md, this file, memory | done |
+| 2 | Skeleton: build options (sandbox off, squadfare on), the module pattern, `docs/GAME_LAYOUT.md`, `game/squadfare/` booting a test level, its ctest preset and a first scenario | |
+| 3 | Fixed simulation tick (60 Hz) with interpolated rendering; the sandbox built and checked once | |
+| 4 | Engine core: a full-res layer after the upscale; debug drawing (lines, boxes, arrows, text) moves onto it | |
+| 5 | `dangine_pixelcam`: allocate-once zoom target, smooth upscale (cvar), texel snap, UI layer after the blit, world-overlay projection | |
+| 6 | `CameraRig` (45° snaps, pitch, follow); `Player` split into body and view; systems read the active camera; free-cursor input and the cursor ray | |
+| 7 | `dangine_tiles`: the tile kind (sidecar arrays, 8 presets × 4 rotations, atlas), the chunk mesher on jobs, height query, a Jolt mesh per chunk; level metadata | |
+| 8 | Godot exporter (in the reference copy): all nine maps into `game/squadfare/assets/maps/`; Gym seen through the pixel camera | |
+| 9 | Sprites: camera-facing mode, depth offset, flash; `dangine_sprites8`; the packer in `tools/sprites/`; blob shadows | |
+| 10 | Movement: `PlayerInput` extended; knockback, mass and thrust in the controller; run, dodge, lunge and stamina in the game. **The user plays Gym.** | |
+| 11 | `dangine_occupancy`, the probed body, sleep opt-out, a 200/500-mob benchmark scenario | |
+| 12 | `dangine_flowfield` | |
+| 13 | Combat module (projectiles, hitscan, explosions, Health, Team), loot module, sprite particles | |
+| 14 | Vertical slice: minimal brains, spawners and waves, buildings with a dithered ghost, economy, match states, TowerD; buildings and guns in Blockbench. **The user plays it.** | |
+| 15 | Engine UI layout widgets; Squadfare's screens | |
+| 16 | Editor: core viewports with per-game layouts, the core / opt-in split, the `.vox` importer, placing entities on tiles | |
+
+Later, as their own plans: tile editing and the generator (in Squadfare's editor layer), audio, height fog,
+fog of war, the AI module, the jetpack, the overworld and loadout.

@@ -1,0 +1,107 @@
+# Squadfare port: the user's decisions
+
+From the interview on 2026-12-26 (questions in `port/QUESTIONS.md`; the plan is in
+`docs/design/SQUADFARE.md`). Where a decision changes, record it here with its date.
+
+## Direction
+
+- **The port is a major task, not a milestone:** branch `port`. M15 steps 19–21 are abandoned for now.
+- **Engine modules (from now on):** new specialised systems are opt-in CMake libraries
+  (`dangine_<name>`) that a game links and registers. The core stays one library. Unused modules are not
+  compiled into a game, so engine growth does not bloat it. Existing systems move into modules only when a
+  game wants to leave one out.
+- **Levels are per game.** One level format is not enough. The engine offers mechanisms and generic level
+  kinds (a generic tile kind among them), and each game adds its own level extensions.
+- **The editor:**
+  - a thin **core editor** in the engine. It holds viewport kinds with per-game saved layouts, Select/Place,
+    the outliner, properties, save/load, the console, undo, gizmos and debug draw;
+  - **opt-in editor modules** in the engine: the Top/Front/Side views, grid tools, sculpt, blocks, thumbnails
+    and the data-table window;
+  - a **game editor layer** in each game's folder (`game/<name>/src/editor/`);
+  - the sandbox keeps its 4-panel layout. Squadfare gets one Godot-like gridded 3D view with no simulation.
+- **Debug drawing is engine core:** a full-res layer over the low-res game, shared by every game (lines,
+  boxes, arrows, floating text, gizmos). Games hook into it.
+- **Game folder standard:** written down now (`docs/GAME_LAYOUT.md`). A template game and a bootstrap
+  script come later (out of scope).
+- **The sandbox is parked:** built only on request (a CMake option, off by default).
+
+## The source and assets
+
+| Question | Decision |
+|---|---|
+| Q1 Reference location | `C:\softdev\reference\squadfare`, a clone pinned at `963f4e2`, read-only. The music is copied in locally (not in git). |
+| Q2 Which state | the user's final commit on `placement-and-gameloop` (`963f4e2`). |
+| Q3 Godot exporter | a headless script in the reference copy only, writing Squadfare-format levels. |
+| Q48 Sprites | keep the Blender → Aseprite steps; add a packer under `tools/sprites/`. |
+| Q49–Q50 Buildings, guns | recreate them in Blockbench later (the Godot ones were rough). A `.vox` importer goes into the core asset import. |
+| Q51 Premium packs, NylonBomb music | dev only, git-ignored. |
+| Q52 Maps | all nine through the exporter. |
+| — | The source's CLAUDE.md and memory are not trusted: agents use `port/SOURCE_INDEX.md`. |
+
+## Scope
+
+| Question | Decision |
+|---|---|
+| Q4 When | now; M15 19–21 abandoned. |
+| Q5 First goal | the order of proof: pixel camera → maps as tiles → player with sprites → mobs on flow fields → TowerD vertical slice. |
+| Q6 Name | `game/squadfare/`. |
+| Q7 Sandbox | built on request only. |
+| Q8 Out of the first stretch | multiplayer, RTS camera, vehicles, overworld hub and meta, loadout station and armour classes, jetpack. |
+| Q45 Audio | later. |
+| Q11 Height fog (fog that works with the iso camera) | later. |
+| Q17 Fog of war | later. |
+| Q25 Tile editing tools | later, as their own steps (an opt-in editor module). |
+| Q55 Platform | ARM64 only. |
+| Q53 Fixed tick | **change the engine loop**: a fixed tick with interpolated rendering, for every game. |
+
+## Engine / editor / game split
+
+| Feature | Side |
+|---|---|
+| Q9 Smooth-pixel upscale, zoom by internal resolution | engine, a cvar mode; in the `dangine_pixelcam` module |
+| Q10 UI layer after the upscale at a fixed canvas | engine (an extra layer; the low-res UI stays) |
+| Q43 World-anchored overlays | engine, in `dangine_pixelcam`: everything for the pixel-zoom technique (upscale, zoom target, texel snap, after-blit UI, overlay projection) lives in one module that only games using it link |
+| Q12 Camera-facing sprites, depth offset | engine, a per-sprite mode |
+| Q13 8-direction two-layer sprites | engine module |
+| Q14 White hit flash | engine (a flash uniform) |
+| Q15 Shadows | blob shadows and baked light (no shadow maps) |
+| Q16 Particles | engine sprite particles (module) |
+| Q18 Iso camera rig | engine `CameraRig`; systems read the scene's active camera |
+| Q19 Player | the engine `Player` splits into a body and a view |
+| Q20 MCP player tools | work for Squadfare from the start |
+| Q21 Free-cursor aim | engine input mode plus a cursor-to-world ray |
+| Q22 Tile world | a generic tile level kind in the engine (module `dangine_tiles`); Squadfare adds its own level extensions |
+| Q23 Tile collision | a Jolt triangle mesh per chunk plus an exact height query |
+| Q24 Tile generator | an editor tool in **Squadfare's** game editor layer (later) |
+| Q27 Level metadata | engine fields (title, description, modes) |
+| Q28 Intent | extend the engine's `PlayerInput` |
+| Q29 Probed body | engine (a `Body` variant / module) |
+| Q30 Movement | generic parts in the engine controller (knockback, mass, thrust); the rules (dodge, lunge, stamina, run) in the game |
+| Q31 Occupancy grid | engine module |
+| Q32 Flow fields | engine module (`dangine_flowfield`): worth it for future tile games |
+| Q33 AI | AI frameworks (behaviour trees, GOAP...) become an engine module later. Squadfare's brains stay minimal placeholders, with no effort spent (the game may be reworked). |
+| Q34 Sleep | engine opt-out per level or entity |
+| Q35 Projectiles, hitscan, explosions, health, damage events | engine combat module (generic parts); weapons and rules in the game |
+| Q36 Teams and friendly fire | engine, in the combat module |
+| Q37 Loot tables, pickups | engine module |
+| Q38 Inventory | game |
+| Q39 Buildings, placement | game, with a dithered cut-out ghost |
+| Q40–Q41 Spawners, waves, economy, match states, modes | game (tables as CSV) |
+| Q44 Game screens | **engine layout widgets first**, then Squadfare's screens on them |
+| Q54 Editor core | the core includes undo (see Direction) |
+
+## Process
+
+- **Steps 1–4** (bookkeeping, skeleton, fixed tick, debug-draw and after-blit layers) are done by the lead
+  alone. Agents start at step 5 (`dangine_pixelcam`), joining one step at a time, once the engine core is
+  solid and their tasks cannot conflict.
+- **Up to five agents, one focused task each:**
+  - each serves the current step, and the lead hands out the next task when one finishes;
+  - branches are short (`port-<task>`), and the lead merges them;
+  - each agent has its own worktree, its own MCP port (7791–7795) and its own build folder;
+  - agents get `port/SOURCE_INDEX.md` instead of exploring the source.
+- Agent pairs and burning tokens on many parallel agents are out. Keep tasks small and branches short.
+- **Q58 Asking:** the side (engine, editor or game) of every new feature is still asked; details come from
+  the source.
+- **Q59 Feel:** the user plays the feel milestones; MCP scenarios then hold the numbers.
+- **Q56 Release builds:** only when the user asks.

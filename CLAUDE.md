@@ -12,7 +12,8 @@ simple graphics, but craftly made. Old school vibes.
 - `docs/COMMANDS.md`: keys, console commands and cvars (generated: `doc_commands docs/COMMANDS.md`).
 - `docs/HISTORY.md`: what each milestone built, how it was proven, and the decisions that still hold.
 - `docs/design/`: plans still being built, each with a status per step:
-  - `ENGINE_SPLIT.md`: M15, the editor and every generic system move into the engine; then Jolt physics.
+  - `SQUADFARE.md`: the port of the Godot game Squadfare (`game/squadfare/`, branch `port`); decisions in `port/DECISIONS.md`.
+  - `ENGINE_SPLIT.md`: M15, the editor and every generic system move into the engine; then Jolt physics (done to step 18; 19–21 abandoned for now).
   - `BLENDER.md`: M15, the Blender cave-level pipeline.
   - `STREAMING.md`: linked portals between worlds, and authoring.
   - `AI.md`: backlog: GOAP decision making for allies, NPCs and enemies; recruiting companions.

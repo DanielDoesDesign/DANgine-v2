@@ -1,5 +1,7 @@
 # Squadfare port: questions for the user
 
+**Answered 2026-12-26: the answers are in `port/DECISIONS.md`.** Kept for the reasoning behind each option.
+
 Written 2026-12-26 after M15 steps 17–18. It goes with the two analysis files in this folder. Each question
 has a short reason and lettered options. **(rec)** marks my recommendation, and it is always option A, so
 "A" is my answer if you have no preference. Questions are numbered so you can answer "Q7 B" and so on.
