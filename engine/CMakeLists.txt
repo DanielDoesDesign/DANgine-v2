@@ -53,6 +53,7 @@ add_library(dangine STATIC
     src/devtools/ui_items.cpp
     src/data/data_table.cpp
     src/ui/control_indicator.cpp
+    src/ui/fps_counter.cpp
     src/ui/speech_bubble.cpp
     src/scene/assets.cpp
     src/scene/game_host.cpp

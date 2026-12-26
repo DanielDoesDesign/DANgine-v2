@@ -103,7 +103,7 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `ch_distance` | `0` | overworld: chunk load distance in metres (0: the level's view distance) |
 | `ch_stream` | `1` | overworld: stream terrain chunks around the player (0: load them all at once); next level load |
 | `con_font_size` | `20` | console text size in pixels |
-| `dev_overlay` | `1` | show the developer overlay (F1) |
+| `dev_overlay` | `0` | show the developer overlay (F1); for this run only, never saved |
 | `ed_animate` | `1` | editor: animations (item spin, flames, flicker, sky) |
 | `ed_areas` | `0` | editor: outline the dungeon's areas (a colour each) and portals in the 3D and ortho views |
 | `ed_font_size` | `16` | editor: UI font size in pixels (dangine-editor) |
@@ -133,6 +133,7 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `r_cull` | `1` | skip level meshes (terrain chunks, dungeon parts, blocks) outside the view; 0 draws them all |
 | `r_debug_draw` | `1` | debug drawing (lines, boxes, arrows, floating text) over the frame; 0 hides it |
 | `r_fit` | `1` | internal width follows the window aspect so the image fills the screen |
+| `r_fps` | `1` | the frame rate as a number at the bottom right of the frame |
 | `r_fov` | `75` | vertical field of view in degrees |
 | `r_fullscreen` | `0` | borderless fullscreen on the current display (F11 / Alt+Enter) |
 | `r_haze` | `1` | 0 = no height haze or light scattering (distance fog stays) |

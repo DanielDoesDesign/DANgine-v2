@@ -169,7 +169,7 @@ bool editorOnly(const char* cvar) { return std::string_view(cvar).starts_with("e
 // Saved with the editor's settings besides the window's options: the Editor controls window's
 // (the right click mode and the editor's own key bindings). The game loads these too.
 std::vector<const char*> controlKeys() {
-    std::vector<const char*> keys = {"ed_right_click", "dev_overlay"};
+    std::vector<const char*> keys = {"ed_right_click"}; // not dev_overlay: on for one run only
     for (const BindingDef& d : bindingDefs())
         if (d.editor) keys.push_back(d.cvar);
     return keys;
@@ -321,7 +321,7 @@ void Editor::controlsUi() {
     if (CVar* v = cvars().find("dev_overlay")) {
         bool on = v->asBool();
         if (ImGui::Checkbox("Developer overlay", &on)) cvars().set("dev_overlay", on ? "1" : "0"), changed = true;
-        help("Renderer, frame time graph, draws, MCP address. Shown only while editing; the game shows a plain FPS number (Settings > Game).");
+        help("Renderer, frame time graph, draws, MCP address (F1). For this run only: every launch starts with it off. The plain frame rate at the bottom right is r_fps.");
     }
     help("Fixed: 1-9 tools, Ctrl+Z / Ctrl+Y undo / redo, Ctrl+D duplicate, Ctrl+S save, arrows and Page Up / Down nudge, "
          "R rotate, Del delete, F frame, F1 help. The game's own keys (and F4, edit mode) are in Settings > Controls.");

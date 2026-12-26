@@ -15,6 +15,7 @@
 #include "ui/control_indicator.h"
 #include "ui/engine_menu_view.h"
 #include "ui/overlay.h"
+#include "ui/fps_counter.h"
 #include "devtools/ui_items.h"
 
 #include <dangine/app.h>
@@ -66,7 +67,7 @@ EngineCVars registerEngineCVars() {
         r.add("r_fit", "1", "internal width follows the window aspect so the image fills the screen"),
         r.add("ui_scale", "0", "2D overlay pixel size (0 = auto: about 400 UI lines, never below 1 pixel)"),
         r.add("r_fullscreen", "0", "borderless fullscreen on the current display (F11 / Alt+Enter)"),
-        r.add("dev_overlay", "1", "show the developer overlay (F1)"),
+        r.add("dev_overlay", "0", "show the developer overlay (F1); for this run only, never saved"),
         r.add("mcp_enable", "1", "run the MCP dev server", CVAR_LATCHED),
         r.add("mcp_port", "7777", "MCP dev server port on 127.0.0.1", CVAR_LATCHED),
         r.add("mcp_control_timeout", "30", "seconds without MCP activity before control returns to you (0 = never)"),
@@ -207,6 +208,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
     cvars().add("con_font_size", "20", "console text size in pixels");
     cvars().add("script_active", cmdLine.scriptPath.empty() ? "0" : "1",
                 "1 when started with --script (games skip their title menu)", CVAR_READONLY);
+    const CVar* showFps = cvars().add("r_fps", "1", "the frame rate as a number at the bottom right of the frame");
     const CVar* perfMinFps = cvars().add("perf_min_fps", "30", "report when a second of play runs slower than this (0 = off)");
     const CVar* perfInterval = cvars().add("perf_interval", "60", "seconds between low-frame-rate reports, at least");
     PerfWatch perfWatch;
@@ -530,6 +532,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         drawEngineMenu(e); // before the app's windows: a menu bar of the app's (the editor studio's) goes below it
         app.onImGui();
         debug::drawLabels(); // the debug-draw texts, crisp over the frame
+        if (showFps->asBool()) drawFpsCounter(e);
         drawControlIndicator(e); // always visible, even with the overlay hidden
         consoleView().draw(static_cast<float>(realDt));
         ImGui::Render();

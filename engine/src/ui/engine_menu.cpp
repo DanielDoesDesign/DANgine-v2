@@ -93,6 +93,7 @@ void registerEngineMenu(EngineState& engine) {
     addEngineMenuItem({.menu = "File", .label = "Quit", .run = [e] { e->quit = true; }});
     addEngineMenuItem({.menu = "View", .label = "Console", .run = [] { consoleView().toggle(); }, .checked = [] { return consoleView().open(); }, .shortcut = "`"});
     addEngineMenuItem({.menu = "View", .label = "Debug overlay", .run = [] { toggleCvar("dev_overlay"); }, .checked = [] { return cvarOn("dev_overlay"); }, .shortcut = "F1"});
+    addEngineMenuItem({.menu = "View", .label = "FPS counter", .run = [] { toggleCvar("r_fps"); }, .checked = [] { return cvarOn("r_fps"); }});
     addEngineMenuItem({.menu = "View", .label = "Wireframe", .run = [] { toggleCvar("r_wireframe"); }, .checked = [] { return cvarOn("r_wireframe"); }});
     addEngineMenuItem({.menu = "View", .label = "Collision", .run = [] { toggleCvar("r_show_collision"); }, .checked = [] { return cvarOn("r_show_collision"); }});
     addEngineMenuItem({.menu = "View", .label = "Fullscreen", .run = [] { toggleCvar("r_fullscreen"); }, .checked = [] { return cvarOn("r_fullscreen"); }, .shortcut = "F11"});
