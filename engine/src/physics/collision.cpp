@@ -12,6 +12,7 @@
 #include <Jolt/Physics/Collision/CollideShape.h>
 #include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
 #include <Jolt/Physics/Collision/RayCast.h>
+#include <Jolt/Physics/Collision/ShapeCast.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
 #include <Jolt/Physics/Collision/Shape/ConvexHullShape.h>
 #include <Jolt/Physics/Collision/Shape/MeshShape.h>
@@ -175,14 +176,6 @@ namespace {
 // Contact tolerance: a box resting exactly on (or a hair inside) a face still counts as touching.
 constexpr float kEpsilon = 1e-4f;
 
-bool overlapsOnOtherAxes(const AABB& a, const AABB& b, int axis) {
-    for (int i = 0; i < 3; ++i) {
-        if (i == axis) continue;
-        if (!(a.min[i] < b.max[i] && a.max[i] > b.min[i])) return false;
-    }
-    return true;
-}
-
 } // namespace
 
 ColliderId CollisionWorld::addBox(const AABB& box, int tag) {
@@ -305,61 +298,14 @@ Brush brushFromPoints(const std::vector<glm::vec3>& points) {
 
 namespace {
 
-// A 3D sweep stops this far short of the plane it hits, so the next sweep starts outside it.
-constexpr float kSkin = 1e-4f;
-// Movement into a plane smaller than this (dot(normal, delta)) counts as parallel to it.
+// The swept box is this much smaller than the moving box on every side, and stops this far short of
+// what it hits: the moving box ends flush against it, and the next cast starts with a gap (a cast
+// that starts touching gets no reliable contact normal from Jolt).
+constexpr float kSkin = 1e-3f;
+// Movement into a surface smaller than this (dot(normal, delta)) counts as parallel to it.
 constexpr float kParallel = 1e-7f;
-
-// First contact of one sweep.
-struct Trace {
-    float fraction = 1.0f; // of the delta travelled before the contact
-    glm::vec3 normal{0.0f};
-    bool hit = false;
-};
-
-// Clips the sweep of a box (centre c, half extents h) by d against one convex solid: `planes`
-// (may be null) plus the six faces of `bounds` (a box's own faces, or a brush's axial bevels),
-// each pushed out by the box's extents. A box that starts inside the solid is not stopped by it.
-void clipConvex(const std::vector<Plane>* planes, const AABB& bounds, const glm::vec3& c, const glm::vec3& h,
-                const glm::vec3& d, float skin, Trace& tr) {
-    float enter = -1e30f, exit = 1e30f, enterS = 0.0f, enterDn = 0.0f;
-    glm::vec3 enterN(0.0f);
-    bool outside = false;
-    const auto test = [&](const glm::vec3& n, float dist) { // false: the sweep misses the solid
-        const float offset = dist + std::abs(n.x) * h.x + std::abs(n.y) * h.y + std::abs(n.z) * h.z;
-        const float s = glm::dot(n, c) - offset; // > 0: in front of the plane
-        const float dn = glm::dot(n, d);
-        if (s > -kEpsilon) { // in front of (or touching) this plane at the start
-            outside = true;
-            if (dn >= -kParallel) return false; // stays in front: never inside the solid
-            const float f = s / -dn;
-            if (f > enter) enter = f, enterS = s, enterDn = dn, enterN = n;
-        } else if (dn > 0.0f) {
-            exit = std::min(exit, s / -dn);
-        }
-        return true;
-    };
-    if (planes) {
-        for (const Plane& p : *planes) {
-            if (!test(p.normal, p.dist)) return;
-        }
-    }
-    for (int axis = 0; axis < 3; ++axis) {
-        glm::vec3 n(0.0f);
-        n[axis] = 1.0f;
-        if (!test(n, bounds.max[axis]) || !test(-n, -bounds.min[axis])) return;
-    }
-    if (!outside || enter > 1.0f || enter >= exit) return;
-    const float f = std::clamp((enterS - skin) / -enterDn, 0.0f, 1.0f);
-    if (!tr.hit || f < tr.fraction) tr = {f, enterN, true};
-}
-
-bool touches(const AABB& a, const AABB& b) { // overlap or touch, with the contact tolerance
-    for (int i = 0; i < 3; ++i) {
-        if (a.min[i] > b.max[i] + kEpsilon || a.max[i] < b.min[i] - kEpsilon) return false;
-    }
-    return true;
-}
+// A cast that starts deeper than this in a solid ignores it (a box that starts inside can get out).
+constexpr float kStartedInside = 1e-2f;
 
 void addContact(MoveResult& r, const glm::vec3& n) {
     if (r.contactCount < MoveResult::kMaxContacts) r.contactNormals[r.contactCount++] = n;
@@ -368,6 +314,41 @@ void addContact(MoveResult& r, const glm::vec3& n) {
     }
     if (n.y >= kWalkableNormalY && n.y > r.groundNormal.y) r.groundNormal = n;
 }
+
+// The first surface a box cast moves into: hits it starts deep inside, or only slides along or
+// leaves, are skipped. The contact normal is the hit face's (Jolt's contact axis is unreliable when
+// the cast starts close to a surface); where that face does not face the move (an edge or a corner
+// was hit), the contact axis.
+class FirstHit final : public JPH::CastShapeCollector {
+public:
+    FirstHit(const JPH::BodyLockInterface& locks, const glm::vec3& dir) : locks_(locks), dir_(dir) {}
+    void AddHit(const JPH::ShapeCastResult& r) override {
+        if (r.mFraction > fraction) return;
+        if (r.mFraction <= 0.0f && r.mPenetrationDepth > kStartedInside) return;
+        glm::vec3 n(0.0f);
+        {
+            JPH::BodyLockRead lock(locks_, r.mBodyID2);
+            if (lock.Succeeded()) n = toGlm(lock.GetBody().GetWorldSpaceSurfaceNormal(r.mSubShapeID2, r.mContactPointOn2));
+        }
+        if (glm::dot(n, dir_) >= -kParallel) {
+            const JPH::Vec3 axis = r.mPenetrationAxis;
+            if (axis.LengthSq() < 1e-12f) return;
+            n = -toGlm(axis.Normalized()); // out of the solid
+            if (glm::dot(n, dir_) >= -kParallel) return;
+        }
+        fraction = r.mFraction;
+        normal = n;
+        hit = true;
+        UpdateEarlyOutFraction(r.mFraction);
+    }
+    float fraction = 1.0f;
+    glm::vec3 normal{0.0f};
+    bool hit = false;
+
+private:
+    const JPH::BodyLockInterface& locks_;
+    glm::vec3 dir_;
+};
 
 } // namespace
 
@@ -390,7 +371,7 @@ bool CollisionWorld::overlaps(const AABB& box) const {
     if (!jolt_) return false;
     const glm::vec3 half = (box.max - box.min) * 0.5f;
     if (half.x <= 0.0f || half.y <= 0.0f || half.z <= 0.0f) return false;
-    JPH::BoxShape shape(toJolt(half), 0.0f);
+    JPH::BoxShape shape(toJolt(glm::max(half - kSkin, glm::vec3(kSkin))), 0.0f); // the box move() sweeps
     shape.SetEmbedded();
     const glm::vec3 c = (box.min + box.max) * 0.5f;
     JPH::CollideShapeSettings settings;
@@ -402,89 +383,60 @@ bool CollisionWorld::overlaps(const AABB& box) const {
 
 MoveResult CollisionWorld::move(const AABB& box, const glm::vec3& delta, bool walking) const {
     MoveResult result;
-    AABB current = box;
-    const AABB swept{glm::min(box.min, box.min + delta), glm::max(box.max, box.max + delta)};
-    const bool nearBrush =
-        std::any_of(brushes_.begin(), brushes_.end(), [&](const BrushSolid& b) { return touches(swept, b.brush.bounds); });
-    if (!nearBrush) { // boxes only: one axis at a time
-        for (int axis : {1, 0, 2}) {
-            float d = delta[axis];
-            if (d == 0.0f) continue;
-            bool hit = false;
-            for (const BoxSolid& solid : boxes_) {
-                const AABB& b = solid.box;
-                if (!overlapsOnOtherAxes(current, b, axis)) continue;
-                if (d > 0.0f && current.max[axis] <= b.min[axis] + kEpsilon) {
-                    const float gap = std::max(b.min[axis] - current.max[axis], 0.0f);
-                    if (gap < d) d = gap, hit = true;
-                } else if (d < 0.0f && current.min[axis] >= b.max[axis] - kEpsilon) {
-                    const float gap = std::min(b.max[axis] - current.min[axis], 0.0f);
-                    if (gap > d) d = gap, hit = true;
-                }
-            }
-            if (hit) {
-                glm::vec3 n(0.0f);
-                n[axis] = delta[axis] > 0.0f ? -1.0f : 1.0f;
-                addContact(result, n);
-            }
-            current.min[axis] += d;
-            current.max[axis] += d;
-            result.moved[axis] = d;
-        }
-    } else { // 3D trace and slide against boxes and brushes
-        const glm::vec3 h = (box.max - box.min) * 0.5f;
-        glm::vec3 rest = delta;
-        glm::vec3 planes[MoveResult::kMaxContacts];
-        int planeCount = 0;
-        for (int bump = 0; bump < MoveResult::kMaxContacts && glm::dot(rest, rest) > 1e-12f; ++bump) {
-            const AABB reach{glm::min(current.min, current.min + rest), glm::max(current.max, current.max + rest)};
-            const glm::vec3 c = (current.min + current.max) * 0.5f;
-            Trace tr;
-            for (const BoxSolid& b : boxes_) {
-                if (touches(reach, b.box)) clipConvex(nullptr, b.box, c, h, rest, kSkin, tr);
-            }
-            for (const BrushSolid& s : brushes_) {
-                if (touches(reach, s.brush.bounds)) clipConvex(&s.brush.planes, s.brush.bounds, c, h, rest, kSkin, tr);
-            }
-            const glm::vec3 step = rest * tr.fraction;
-            current = current.translated(step);
-            result.moved += step;
-            if (!tr.hit) break;
-            addContact(result, tr.normal);
-            rest *= 1.0f - tr.fraction;
-
-            glm::vec3 n = tr.normal;
-            if (walking && n.y > 0.0f && n.y < kWalkableNormalY) { // too steep to climb: an upright wall
-                const glm::vec3 flat(n.x, 0.0f, n.z);
-                if (glm::dot(flat, flat) > 1e-8f) n = glm::normalize(flat);
-            }
-            planes[planeCount++] = n;
-            if (walking && n.y >= kWalkableNormalY) { // onto ground: go on along it, same horizontal course
-                rest.y = -(n.x * rest.x + n.z * rest.z) / n.y;
-            } else {
-                rest -= n * std::min(glm::dot(rest, n), 0.0f); // slide along the plane
-            }
-            for (int j = 0; j + 1 < planeCount; ++j) {
-                if (glm::dot(rest, planes[j]) >= -kParallel) continue;
-                // Into an earlier plane too: follow the crease of the two, or stop in a corner.
-                glm::vec3 dir = glm::cross(planes[j], n);
-                const float len = glm::length(dir);
-                rest = len < 1e-4f ? glm::vec3(0.0f) : dir / len * glm::dot(dir / len, rest);
-                for (int k = 0; k + 1 < planeCount; ++k) {
-                    if (k != j && glm::dot(rest, planes[k]) < -kParallel) rest = glm::vec3(0.0f);
-                }
-                break;
-            }
-            if (glm::dot(rest, delta) <= 0.0f) break; // never turn back against the move
-        }
+    const glm::vec3 half = (box.max - box.min) * 0.5f;
+    if (!jolt_ || half.x <= 0.0f || half.y <= 0.0f || half.z <= 0.0f) {
+        result.moved = delta;
+        return result;
     }
-    float ground = 0.0f; // stand on the terrain: lift out if the move ends below it
-    if (groundHeight((current.min.x + current.max.x) * 0.5f, (current.min.z + current.max.z) * 0.5f, ground)) {
-        if (current.min.y < ground) {
-            const float lift = ground - current.min.y;
-            result.moved.y += lift;
-            if (delta.y <= 0.0f) addContact(result, {0.0f, 1.0f, 0.0f});
+    JPH::BoxShape shape(toJolt(glm::max(half - kSkin, glm::vec3(kSkin))), 0.0f);
+    shape.SetEmbedded();
+    JPH::ShapeCastSettings settings;
+    settings.mActiveEdgeMode = JPH::EActiveEdgeMode::CollideOnlyWithActive; // no snags on mesh seams
+    settings.mReturnDeepestPoint = true; // a cast that starts touching still gets its contact normal
+    const JPH::NarrowPhaseQuery& query = jolt_->system.GetNarrowPhaseQueryNoLock();
+    glm::vec3 centre = (box.min + box.max) * 0.5f;
+    glm::vec3 rest = delta;
+    glm::vec3 planes[MoveResult::kMaxContacts];
+    int planeCount = 0;
+    for (int bump = 0; bump < MoveResult::kMaxContacts && glm::dot(rest, rest) > 1e-12f; ++bump) {
+        const float length = glm::length(rest);
+        settings.mActiveEdgeMovementDirection = toJolt(rest);
+        const JPH::RShapeCast cast(&shape, JPH::Vec3::sReplicate(1.0f), JPH::RMat44::sTranslation(JPH::RVec3(centre.x, centre.y, centre.z)), toJolt(rest));
+        FirstHit first(jolt_->system.GetBodyLockInterfaceNoLock(), rest / length);
+        query.CastShape(cast, settings, JPH::RVec3::sZero(), first);
+        // Stop kSkin out from the surface (not along the move: a glancing hit would end touching it).
+        const float into = first.hit ? std::max(-glm::dot(first.normal, rest / length), 0.05f) : 1.0f;
+        const float fraction = first.hit ? std::clamp(first.fraction - kSkin / (into * length), 0.0f, 1.0f) : 1.0f;
+        const glm::vec3 step = rest * fraction;
+        centre += step;
+        result.moved += step;
+        if (!first.hit) break;
+        addContact(result, first.normal);
+        rest *= 1.0f - fraction;
+
+        glm::vec3 n = first.normal;
+        if (walking && n.y > 0.0f && n.y < kWalkableNormalY) { // too steep to climb: an upright wall
+            const glm::vec3 flat(n.x, 0.0f, n.z);
+            if (glm::dot(flat, flat) > 1e-8f) n = glm::normalize(flat);
         }
+        planes[planeCount++] = n;
+        if (walking && n.y >= kWalkableNormalY) { // onto ground: go on along it, same horizontal course
+            rest.y = -(n.x * rest.x + n.z * rest.z) / n.y;
+        } else {
+            rest -= n * std::min(glm::dot(rest, n), 0.0f); // slide along the surface
+        }
+        for (int j = 0; j + 1 < planeCount; ++j) {
+            if (glm::dot(rest, planes[j]) >= -kParallel) continue;
+            // Into an earlier surface too: follow the crease of the two, or stop in a corner.
+            glm::vec3 dir = glm::cross(planes[j], n);
+            const float len = glm::length(dir);
+            rest = len < 1e-4f ? glm::vec3(0.0f) : dir / len * glm::dot(dir / len, rest);
+            for (int k = 0; k + 1 < planeCount; ++k) {
+                if (k != j && glm::dot(rest, planes[k]) < -kParallel) rest = glm::vec3(0.0f);
+            }
+            break;
+        }
+        if (glm::dot(rest, delta) <= 0.0f) break; // never turn back against the move
     }
     return result;
 }

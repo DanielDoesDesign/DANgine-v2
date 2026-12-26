@@ -1,16 +1,14 @@
 #pragma once
 // Static collision world of axis-aligned boxes, convex brushes and terrain tiles. The solids live in
 // a Jolt Physics world (static bodies: boxes, convex hulls, triangle meshes for terrain), which
-// answers raycast and overlaps through its broadphase. Movement (still our own maths, until it moves
-// onto Jolt's sweeps) is swept collide-and-slide:
-// Away from brushes, movement is resolved one axis at a time against every box (Y, then X, then Z),
-// clamping to the first contact, so fast movers cannot tunnel through thin walls. A move whose
-// sweep reaches a brush is traced in 3D instead, Quake style: each solid is expanded by the moving
-// box's half extents (brush planes pushed out by |n.x|hx + |n.y|hy + |n.z|hz, plus axial bevel
-// planes from its bounds so corners don't snag), the box stops at the first plane it enters and the
-// rest of the move slides along that plane (and along the crease of two planes). Contacts are
-// reported as normals, so a caller can tell a floor it can stand on (normal.y >= kWalkableNormalY)
-// from a wall.
+// answers every query. Movement is swept collide-and-slide on Jolt's shape casts: the moving box is
+// cast along the move, stops just short of the first surface it would enter (so fast movers cannot
+// tunnel through thin walls), and the rest of the move slides along that surface (and along the
+// crease of two). The swept box is 1 mm smaller than the moving box on every side, so a box ends
+// flush against what it hits (on a slope, up to a millimetre into it). Contacts are reported as
+// normals (the hit face's), so a caller can tell a floor it can stand on (normal.y >=
+// kWalkableNormalY) from a wall. Terrain is a surface like any other: a box stands on the highest
+// point of the ground under it, and ground too steep to stand on is a wall.
 #include <glm/vec3.hpp>
 
 #include <cstdint>
@@ -103,9 +101,9 @@ public:
     void clear();
     // Rebuilds the broadphase for fast queries; call after adding many solids at once (a level load).
     void optimize();
-    // Optional ground: boxes never sink below it (checked at the box's centre). Not owned.
-    // Clears every terrain tile and adds this one (null: none). Unlike addTerrainTile it has no
-    // extent: past its edges the edge heights carry on (the heightfield's clamping).
+    // Ground over the whole level. Not owned. Clears every terrain tile and adds this one (null:
+    // none). Unlike addTerrainTile, groundHeight has no extent: past its edges the edge heights carry
+    // on (the heightfield's clamping). Collision ends at its edges.
     void setTerrain(const Heightfield* terrain);
     // The setTerrain heightfield (else the first tile), or null.
     const Heightfield* terrain() const { return terrainTiles_.empty() ? nullptr : terrainTiles_.front().field; }
@@ -131,11 +129,12 @@ public:
     void setTag(ColliderId id, int tag);
     void moveCollider(ColliderId id, const glm::vec3& delta);
 
-    // Does `box` overlap a box or a brush? Resting on or touching a face is not an overlap.
+    // Does `box` overlap a box or a brush? Resting on or touching a face is not an overlap, nor is
+    // reaching less than the sweep's millimetre into one (where move() can leave a box on a slope).
     bool overlaps(const AABB& box) const;
-    // Moves `box` by `delta` and slides along what it hits (see the top of this file). Away from
-    // brushes: Y first (so landing resolves before sliding), then X, then Z. A box that starts inside
-    // a solid is not stopped by it (it can get out). `walking`: slopes too steep to stand on act as
+    // Moves `box` by `delta` and slides along what it hits (see the top of this file), at most four
+    // surfaces per move. A box that starts more than a centimetre inside a solid is not stopped by it
+    // (it can get out). `walking`: slopes too steep to stand on act as
     // upright walls (the box slides along them horizontally instead of being pushed up them), and
     // ground it runs into (walkable) is followed keeping the move's horizontal course, without
     // sliding down it (a straight-down move stops on it).

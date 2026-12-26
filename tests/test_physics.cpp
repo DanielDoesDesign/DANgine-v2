@@ -145,7 +145,7 @@ TEST_CASE("player: snaps onto the floor instead of hovering inside the ground pr
     p.position = {0.0f, 0.005f, 0.0f}; // within the 2 cm ground probe
     p.update(w, {}, 1.0f / 60.0f, {});
     CHECK(p.onGround);
-    CHECK(p.position.y == 0.0f);
+    CHECK(p.position.y == doctest::Approx(0.0f).epsilon(1e-5)); // flush (within float rounding)
 }
 
 #include <dangine/heightfield.h>
@@ -170,7 +170,7 @@ TEST_CASE("heightfield: interpolation matches corners, flattening, and terrain c
     world.setTerrain(&hf);
     const dangine::AABB box{{1.7f, 3.0f, 1.7f}, {2.3f, 4.0f, 2.3f}};
     const dangine::MoveResult fall = world.move(box, {0.0f, -10.0f, 0.0f});
-    CHECK(box.min.y + fall.moved.y == doctest::Approx(0.5f));
+    CHECK(box.min.y + fall.moved.y == doctest::Approx(0.5f).epsilon(2e-3)); // within the sweep's 1 mm skin
     CHECK(fall.blocked[1]);
 
     const dangine::MeshData mesh = dangine::buildHeightfieldMesh(hf, 4.0f);

@@ -35,8 +35,9 @@ TEST_CASE("terrain tiles: standing on a tile, nothing outside it") {
     CHECK_FALSE(world.groundHeight(-1.0f, 4.0f, g));
     CHECK_FALSE(world.groundHeight(4.0f, 9.0f, g));
 
-    const MoveResult fall = world.move(boxAt(4.0f, 5.0f, 4.0f), {0.0f, -10.0f, 0.0f});
-    CHECK(5.0f + fall.moved.y == doctest::Approx(1.0f));
+    // Walking, a straight-down move stops on the slope: on its highest point under the box (x 4.3).
+    const MoveResult fall = world.move(boxAt(4.0f, 5.0f, 4.0f), {0.0f, -10.0f, 0.0f}, true);
+    CHECK(5.0f + fall.moved.y == doctest::Approx(0.25f * 4.3f).epsilon(1e-3));
     CHECK(fall.blocked[1]);
 
     // Off the tile there is no ground: the fall goes all the way.
@@ -51,13 +52,13 @@ TEST_CASE("terrain tiles: walking across the border of two matching tiles") {
     world.addTerrainTile(&a);
     world.addTerrainTile(&b);
 
-    AABB box = boxAt(6.0f, 1.5f, 4.0f);
+    AABB box = boxAt(6.0f, 0.25f * 6.3f, 4.0f); // standing on the slope (its front edge, uphill)
     for (int i = 0; i < 40; ++i) { // 0.1 m steps from x 6 to 10, pressed down onto the ground
         const MoveResult r = world.move(box, {0.1f, -0.05f, 0.0f}, true);
         CHECK(r.moved.x == doctest::Approx(0.1f)); // no snag
         box = box.translated(r.moved);
         const float cx = (box.min.x + box.max.x) * 0.5f;
-        CHECK(box.min.y == doctest::Approx(0.25f * cx).epsilon(1e-3)); // no fall
+        CHECK(box.min.y == doctest::Approx(0.25f * (cx + 0.3f)).epsilon(1e-3)); // no fall
     }
     CHECK((box.min.x + box.max.x) * 0.5f == doctest::Approx(10.0f));
 }
@@ -111,12 +112,14 @@ TEST_CASE("terrain tiles: setTerrain is one unbounded tile, replacing the others
     CHECK(world.terrainTileCount() == 1);
     CHECK(world.terrain() == &b);
 
-    // Past its edges the edge heights carry on, as before tiles.
+    // Past its edges the edge heights carry on for ground queries; collision ends at its edges.
     float g = 0.0f;
     REQUIRE(world.groundHeight(-5.0f, 4.0f, g));
     CHECK(g == doctest::Approx(2.0f)); // clamped to x = 8
-    const MoveResult fall = world.move(boxAt(30.0f, 10.0f, 4.0f), {0.0f, -20.0f, 0.0f});
-    CHECK(10.0f + fall.moved.y == doctest::Approx(4.0f)); // clamped to x = 16
+    const MoveResult fall = world.move(boxAt(30.0f, 10.0f, 4.0f), {0.0f, -20.0f, 0.0f}, true);
+    CHECK(fall.moved.y == doctest::Approx(-20.0f));
+    const MoveResult on = world.move(boxAt(12.0f, 10.0f, 4.0f), {0.0f, -20.0f, 0.0f}, true);
+    CHECK(10.0f + on.moved.y == doctest::Approx(0.25f * 4.3f + 2.0f).epsilon(1e-3)); // x 12.3 on tile b
 
     world.setTerrain(nullptr);
     CHECK(world.terrainTileCount() == 0);

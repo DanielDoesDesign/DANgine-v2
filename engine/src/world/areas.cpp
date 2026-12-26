@@ -512,7 +512,7 @@ int areaAt(const AreaGraph& graph, const glm::vec3& position) {
         const int a = areaAtCell(graph, tile, s);
         if (a < 0) continue;
         const AreaBounds& b = graph.areas[static_cast<std::size_t>(a)].bounds;
-        if (position.y < b.min.y || position.y > b.max.y) continue;
+        if (position.y < b.min.y - 0.01f || position.y > b.max.y) continue; // feet flush on the floor: within rounding
         if (first < 0) first = a;
         if (s >= static_cast<int>(graph.layers.size())) continue; // no floors (a graph without layers)
         const AreaLayer& layer = graph.layers[static_cast<std::size_t>(s)];
