@@ -88,7 +88,8 @@ bool Squadfare::init(GameContext& ctx) {
     registerMobs(scene, occ_);
     wakeRadius_ = cvars().add("sf_wake_radius", "60", "metres from the player beyond which mobs sleep (sleep.h)");
     watch("sf_tick_ms", [this] { return tickMs_; }, "Squadfare's update time last tick (ms)");
-    levelOk_ = loadLevel(scene, "sf_test");
+    const CVar* start = cvars().find("sf_start_level");
+    levelOk_ = loadLevel(scene, start ? start->value : "gym");
     rig_.setTarget(playerFeet(), true);
     return true;
 }
@@ -181,6 +182,9 @@ void Squadfare::drawHud(Renderer& r, const glm::vec3& feet) {
 }
 
 GameRun gameRun(bool studio) {
+    // Registered here, before the engine reads the command line, so "+sf_start_level <name>" applies
+    // before init loads it (the scenarios start in sf_test).
+    cvars().add("sf_start_level", "gym", "the level Squadfare opens at start (assets/maps/<name>.json)");
     GameRun run;
     run.app.title = studio ? "Squadfare Editor" : "Squadfare";
     run.app.imguiLayoutFile = studio ? "editor_layout.ini" : "game_layout.ini"; // docked panels, their sizes

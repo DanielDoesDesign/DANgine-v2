@@ -5,7 +5,8 @@ world. The plan and its status are in `docs/design/SQUADFARE.md`; the decisions 
 
 ## Running it
 
-- `build/debug/squadfare/squadfare.exe`: the game. Today it opens the test room `sf_test`; the player
+- `build/debug/squadfare/squadfare.exe`: the game. It opens Gym (cvar `sf_start_level`, set on the
+  command line as `+sf_start_level <name>`; the scenarios start in the test room `sf_test`); the player
   moves by Squadfare's rules (@ref squadfare_movement) under the camera rig (@ref camera_rig: Q/E
   turn, Up/Down pitch), seen through the pixel camera (@ref pixelcam; the wheel zooms) with its
   8-direction sprite and blob shadow (@ref sprites). `level <name>` loads one of the nine maps

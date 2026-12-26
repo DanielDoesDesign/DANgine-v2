@@ -68,7 +68,7 @@ if(DANGINE_BUILD_TESTS)
             continue()
         endif()
         add_test(NAME squadfare.${scenario_name}
-                 COMMAND ${exe} --no-mcp +r_vsync 0 --script ${scenario} --script-exit --hidden
+                 COMMAND ${exe} --no-mcp +r_vsync 0 +sf_start_level sf_test --script ${scenario} --script-exit --hidden
                  WORKING_DIRECTORY ${squadfare_dir})
         set_tests_properties(squadfare.${scenario_name} PROPERTIES LABELS "squadfare;scenario" TIMEOUT 120)
         # maps_*.json load the exported maps, which need the tile level kind (step 8, dangine_tiles).
