@@ -1,9 +1,9 @@
 #pragma once
-// The player, in two parts (docs/engine/camera_rig.md):
+// The player, in two parts (cameras: docs/engine/cameras.md):
 //   PlayerBody  the body: the character controller, the autopilot and its goals, glides, teleports and
 //               noclip flight. It moves from a Drive (keys relative to a heading) that any view gives.
 //   Player      the body seen through the first-person view (the camera, the mouse look, the
-//               scripted camera moves). A game with a view of its own (a CameraRig) drives the same
+//               scripted camera moves). A game with a view of its own (scene.activeCamera) drives the same
 //               body with updateBody: its heading steers the keys and the first-person camera only
 //               follows the eye.
 // The autopilot (used over MCP) produces the same PlayerInput a human does, so driving it exercises
@@ -111,7 +111,7 @@ public:
     // First person: the mouse turns the camera by in_mouse_sens (in_invert_y flips it), the keys walk
     // the way it looks; the view angle is r_fov.
     void update(float dt, Input& input);
-    // The body under a view of the game's own (a CameraRig): the keys walk relative to `moveYaw`, the
+    // The body under a view of the game's own (scene.activeCamera): the keys walk relative to `moveYaw`, the
     // mouse turns nothing, and camera() is the eye, facing the way the body faces.
     // `rules`: the tick's input from the game's movement rules (PlayerBody::Drive::input), or none.
     void updateBody(float dt, Input& input, float moveYaw, const PlayerInput* rules = nullptr);

@@ -2,7 +2,8 @@
 #include <dangine/editor/editor_host.h>
 
 #include <dangine/bindings.h>
-#include <dangine/camera_rig.h>
+#include <dangine/camera/active_camera.h>
+#include <dangine/camera/iso_camera.h>
 #include <dangine/cvar.h>
 #include <dangine/editor/editor_commands.h>
 #include <dangine/editor/editor_tools.h>
@@ -76,7 +77,7 @@ public:
             return;
         }
         resume_ = here();
-        if (ctx_->scene.cameraRig) return beginFromGameCamera();
+        if (dynamic_cast<const IsoCamera*>(ctx_->scene.activeCamera)) return beginFromGameCamera();
         begin();
     }
 
@@ -148,7 +149,7 @@ private:
     // alike, flying; the possessed agent stays where it stands (the Player flies its own body).
     void beginFromGameCamera() {
         const Camera game = activeViewCamera(ctx_->scene);
-        const CameraRig& rig = *ctx_->scene.cameraRig;
+        const IsoCamera& rig = *dynamic_cast<const IsoCamera*>(ctx_->scene.activeCamera);
         const glm::vec3 feet = ctx_->player.body().position; // the agent's, before letting go of it
         const glm::vec3 f = game.forward();
         const glm::vec3 focus = game.position + f * rig.distance;

@@ -1,6 +1,7 @@
 #include <dangine/dialogue.h>
 
-#include <dangine/camera_rig.h>
+#include <dangine/camera/active_camera.h>
+#include <dangine/camera/view_ray.h>
 #include <dangine/components.h>
 
 #include <dangine/player.h>

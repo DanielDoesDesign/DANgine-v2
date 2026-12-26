@@ -9,7 +9,6 @@
 #include "navigation/tile_navigation.h"
 
 #include <dangine/area_cull.h>
-#include <dangine/camera_rig.h>
 #include <dangine/cvar.h>
 #include <dangine/flowfield/flow_demo.h>
 #include <dangine/flowfield/flow_fields.h>
@@ -43,7 +42,6 @@ private:
     dangine::flowfield::FlowFields flow_;                 // flow fields (dangine_flowfield); terrain from the tiles after step 8
     dangine::flowfield::FlowDemo flowDemo_{flow_};        // ff_demo: a demo terrain and mover (tests, MCP)
     dangine::AreaCull cull_;
-    dangine::CameraRig rig_;                // the view: follows the player, 8 directions
     std::optional<glm::vec3> cursorPoint_;  // where the free cursor points in the world (this tick)
     Combat combat_; // step 14: weapons, loot, particles
     double time_ = 0.0;

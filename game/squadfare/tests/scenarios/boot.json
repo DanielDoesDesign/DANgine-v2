@@ -2,7 +2,7 @@
   "name": "Squadfare boots its test room (12 x 8 tiles of 1 m, walls round it) and the player walks to its east wall",
   "steps": [
     {"step": 5},
-    {"expect": "ld_entities", "eq": 2, "note": "the player start and the player"},
+    {"expect": "ld_entities", "eq": 3, "note": "the player start, the player and the camera rig"},
     {"expect": "sf_ground", "eq": 1},
     {"hold": ["D"], "frames": 600},
     {"step": 600},

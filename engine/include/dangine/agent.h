@@ -15,7 +15,7 @@
 //
 // Possession: the local player controls one agent (scene.playerEntity); the engine Player then drives
 // that agent's body, and its view, the player tools and the pl_ watches follow it. The view stays
-// separate (a CameraRig, or the Player's first-person eye).
+// separate (scene.activeCamera, a camera of the game's, or the Player's first-person eye).
 //
 // Each fixed tick agentSystem runs, in order: controllers, movement rules, bodies, transforms.
 #include <dangine/entity.h>

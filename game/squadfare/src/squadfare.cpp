@@ -1,4 +1,5 @@
 #include "squadfare.h"
+#include "camera/camera_rig.h"
 #include "agents/agent_factory.h"
 #include "agents/brain/melee_enemy_brain.h"
 #include "agents/brain/wander_brain.h"
@@ -14,6 +15,8 @@
 
 #include <dangine/agent.h>
 #include <dangine/area_stream.h>
+#include <dangine/camera/active_camera.h>
+#include <dangine/camera/view_ray.h>
 #include <dangine/core_systems.h>
 #include <dangine/dangine.h>
 #include <dangine/console.h>
@@ -64,11 +67,8 @@ bool Squadfare::init(GameContext& ctx) {
     tiles::registerTileLevels(scene);        // tile maps (dangine_tiles): levels with "tiles": "maps/<name>.tiles"
 
     // The view (ThirdPersonCamera.gd): an ortho rig over the player, 30 degrees down, facing north-west.
-    rig_.orthoHeight = 10.129f; // the source camera's size; in play the pixel camera's zoom sizes the view
-    rig_.followRate = 2.0f;     // follow_speed
-    rig_.setDirection(7, true);
-    rig_.registerWatches();
-    scene.cameraRig = &rig_;
+    // A game entity (camera/camera_rig.h), made on every level load; here its watches and aim rule.
+    registerCameraRig(scene);
     watch("cur_on", [this] { return cursorPoint_ ? 1.0 : 0.0; }, "1 when the free cursor points at the world");
     watch("cur_x", [this] { return cursorPoint_ ? cursorPoint_->x : 0.0f; }, "the world point under the free cursor, x");
     watch("cur_y", [this] { return cursorPoint_ ? cursorPoint_->y : 0.0f; }, "the world point under the free cursor, y");
@@ -84,7 +84,7 @@ bool Squadfare::init(GameContext& ctx) {
     // The player is an agent (agent.h): Squadfare's controller and movement rules, possessed.
     registerController("squadfare_player", [this](Agent& a, float) {
         Intent i;
-        static_cast<PlayerInput&>(i) = playerIntent(input(), yawOfDirection(rig_.heading()));
+        static_cast<PlayerInput&>(i) = playerIntent(input(), activeMoveYaw(ctx_->scene));
         if (cursorPoint_) {
             i.aim = *cursorPoint_; // the lunge and the weapons aim at the cursor's ground point
             i.hasAim = true;
@@ -95,6 +95,7 @@ bool Squadfare::init(GameContext& ctx) {
         // What it looks like: the level's player_start "visual", else sf_visual.
         const CVar* v = cvars().find("sf_visual");
         wirePlayer(s, playerRules_, startVisual_.empty() ? (v ? v->value : "Male") : startVisual_);
+        if (s.player) spawnCameraRig(s, s.player->body().position); // the view, made with each level
     };
     // The editor's Properties: a player_start picks the player's character from a dropdown.
     registerParamChoices("characters", characterIds);
@@ -131,21 +132,16 @@ bool Squadfare::init(GameContext& ctx) {
     defineJetPlume(combat_.particles());
     const CVar* start = cvars().find("sf_start_level");
     levelOk_ = loadLevel(scene, start ? start->value : "riverlands");
-    rig_.setTarget(playerFeet(), true);
     return true;
 }
 
 void Squadfare::updateView(float dt) {
     Input& in = input();
-    if (in.pressed(Key::Q)) rig_.turn(-1); // counter-clockwise
-    if (in.pressed(Key::E)) rig_.turn(+1); // clockwise
-    constexpr float kPitchSpeed = 1.0f;    // rad/s (keyboard_rotation_speed at the camera's zoom)
-    if (in.down(Key::Up)) rig_.addPitch(-kPitchSpeed * dt);  // steeper
-    if (in.down(Key::Down)) rig_.addPitch(kPitchSpeed * dt); // flatter
+    cameraRigKeys(ctx_->scene, in, dt); // Q/E turn, Up/Down pitch
     cursorPoint_.reset();
     // The ray goes through the camera the picture was drawn with: the pixel camera's last view before
     // snapping (its zoom sets the size), or the rig's own before the first frame.
-    if (const auto ray = cursorRay(viewDrawn_ ? pixelCamera_.unsnapped() : rig_.camera(), ctx_->renderer)) {
+    if (const auto ray = cursorRay(viewDrawn_ ? pixelCamera_.unsnapped() : activeCamera(ctx_->scene), ctx_->renderer)) {
         cursorPoint_ = groundPoint(*ray, playerFeet().y); // the floor the player stands on
     }
     // The agents (agent.h): the player is an agent the local player possesses. Its controller turns the
@@ -154,8 +150,7 @@ void Squadfare::updateView(float dt) {
     agentSystem(scene, dt);
     staminaSystem(scene, dt);
     bodySystem(scene, dt);
-    rig_.setTarget(playerFeet());
-    rig_.update(dt);
+    cameraRigFollow(scene, in, playerFeet(), dt);
 }
 
 glm::vec3 Squadfare::playerFeet() const {
@@ -172,7 +167,7 @@ void Squadfare::update(float dt) {
     jetPlumeSystem(ctx_->scene, combat_.particles());
     combat_.update(ctx_->scene, dt, cursorPoint_ ? &*cursorPoint_ : nullptr); // projectiles, explosions, loot, particles
     meleeAttackSystem(ctx_->scene, dt);
-    agentVisualSystem(ctx_->scene, dt, rig_.yaw());
+    agentVisualSystem(ctx_->scene, dt, activeCamera(ctx_->scene).yaw);
     sleepSystem(ctx_->scene, wakeRadius_->asFloat());
     probedBodySystem(ctx_->scene, occ_, dt); // the mobs' bodies, by their intents (agentSystem ran in updateView)
     nav_.tick(ctx_->scene, dt);
@@ -195,8 +190,10 @@ void Squadfare::render(FrameContext& frame, const Camera& camera, bool editing) 
         return;
     }
     // The rig follows and turns (blended between ticks); the pixel camera zooms and snaps to texels.
-    const glm::vec3 feet = rig_.viewTarget();
-    const Camera view = pixelCamera_.view(feet, rig_.viewYaw(), rig_.pitch());
+    const CameraRig* rig = cameraRig(ctx_->scene);
+    if (!rig) return;
+    const glm::vec3 feet = rig->iso->viewFocus();
+    const Camera view = pixelCamera_.view(feet, rig->iso->viewYaw(), rig->iso->pitch());
     viewDrawn_ = true;
     drawLevel(ctx_->scene, r, view, time_, cull_, false);
     drawOccupancy(occ_); // occ_draw 1

@@ -33,6 +33,8 @@ public:
 
     void update(float dt, Input& in) override;
     float moveYaw() const override { return turn_.active ? turn_.to : camera_.yaw; }
+    const char* kind() const override { return "iso"; }
+    void aim(float yaw, float pitch, float seconds) override { setYaw(yaw, seconds), setPitch(pitch); }
 
     // Follows `point` (call each tick); snap: be there now, no glide.
     void follow(const glm::vec3& point, bool snap = false);

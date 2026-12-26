@@ -40,7 +40,7 @@ public:
     // has just noted where the movers stand (poseSnapshotSystem), so draw them with shownTransform.
     virtual void update(float dt) = 0;
     // Draws the frame from `camera` (blended between ticks): in play the scene's active view
-    // (activeViewCamera: the game's CameraRig, else the player's first person), the tool's camera while editing (`editing` true: the world as the editor shows it,
+    // (activeViewCamera: the scene's activeCamera, else the player's first person), the tool's camera while editing (`editing` true: the world as the editor shows it,
     // no HUD or view model).
     virtual void render(FrameContext& frame, const Camera& camera, bool editing) = 0;
     virtual void imgui() {}                              // the game's ImGui windows (not while editing)

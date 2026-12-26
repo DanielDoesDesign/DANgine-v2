@@ -1,6 +1,7 @@
 #include <dangine/scene_commands.h>
 
-#include <dangine/camera_rig.h>
+#include <dangine/camera/active_camera.h>
+#include <dangine/camera/virtual_camera.h>
 #include <dangine/area_entities.h>
 #include <dangine/command_doc.h>
 #include <dangine/components.h>
@@ -176,18 +177,17 @@ void viewCommands(Scene& scene) {
         s->player->setNoclip(!s->player->noclip());
         out += s->player->noclip() ? "noclip on\n" : "noclip off\n";
     });
-    c.addCommand("cam_look", "cam_look yaw pitch (degrees; yaw 0 = north/-Z, 90 = west/-X); under a game's camera rig: "
-                             "its nearest of 8 directions, at once, and its pitch (the body faces the yaw)",
+    c.addCommand("cam_look", "cam_look yaw pitch (degrees; yaw 0 = north/-Z, 90 = west/-X): the active camera at once (a game's "
+                             "own rule may snap it: Squadfare's 8 directions), the body faces the yaw",
                  [s](const Console::Args& a, std::string& out) {
                      if (a.size() < 3 || !s->player) {
                          out += "usage: cam_look yaw pitch\n";
                          return;
                      }
                      const float yaw = std::stof(a[1]), pitch = std::stof(a[2]);
-                     if (CameraRig* rig = s->cameraRig) {
-                         s->player->lookAngles(yaw, 0.0f);
-                         rig->setDirection(directionFromYaw(glm::radians(yaw)), true);
-                         rig->setPitch(glm::radians(pitch));
+                     if (s->activeCamera) {
+                         s->player->lookAngles(yaw, 0.0f); // the body faces the yaw
+                         aimActiveCamera(*s, yaw, pitch, 0.0f);
                      } else {
                          s->player->lookAngles(yaw, pitch);
                      }

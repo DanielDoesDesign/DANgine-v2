@@ -11,7 +11,7 @@
     {"expect": "tl_chunks_worker", "eq": 4, "note": "every chunk meshed off the main thread (jobs.h)"},
     {"expect": "tl_triangles", "gt": 1536, "note": "more than the flat tops of 32 x 24 tiles (two collision triangles each): slopes, skirts and walls"},
     {"expect": "ld_statics", "eq": 7, "note": "per chunk the coloured mesh, plus the textured one in the three chunks with materials"},
-    {"expect": "ld_entities", "eq": 2, "note": "the player start and the player; the unknown 'command' entity is skipped"},
+    {"expect": "ld_entities", "eq": 3, "note": "the player start, the player and the camera rig; the unknown 'command' entity is skipped"},
     {"expect": "pl_x", "near": 3.5, "tol": 0.01},
     {"expect": "pl_z", "near": 5.5, "tol": 0.01},
     {"step": 30},

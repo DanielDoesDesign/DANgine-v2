@@ -110,6 +110,8 @@ void FlyCamera::lookAngles(float yawDeg, float pitchDeg, float duration) {
     camera_.pitch = pitch;
 }
 
+void FlyCamera::aim(float yaw, float pitch, float seconds) { lookAngles(glm::degrees(yaw), glm::degrees(pitch), seconds); }
+
 void FlyCamera::lookAt(const glm::vec3& point, float duration) {
     const glm::vec3 d = point - camera_.position;
     if (glm::dot(d, d) < 1e-8f) return;

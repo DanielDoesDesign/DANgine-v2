@@ -17,6 +17,8 @@ public:
     bool mouseLook = true;
 
     void update(float dt, Input& in) override;
+    const char* kind() const override { return "mounted"; }
+    void aim(float yaw, float pitch, float) override { lookAngles(yaw * 57.29578f, pitch * 57.29578f); }
 
     // The agent it rides (its character body's eye); kNoEntity: stays where it is.
     void mount(Scene& scene, EntityId agent);

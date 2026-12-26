@@ -1,6 +1,7 @@
 #include <dangine/levels.h>
 
-#include <dangine/camera_rig.h>
+#include <dangine/camera/active_camera.h>
+#include <dangine/camera/view_ray.h>
 #include <dangine/player.h>
 
 #include <dangine/area_entities.h>

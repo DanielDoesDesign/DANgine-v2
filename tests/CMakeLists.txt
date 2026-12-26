@@ -19,7 +19,7 @@ set(engine_test_files
     test_pixelcam.cpp
     test_sprites.cpp test_sprites8.cpp
     test_tiles.cpp
-    test_camera_rig.cpp
+    test_view_ray.cpp
     test_occupancy.cpp
     test_flowfield.cpp
     test_combat.cpp test_loot.cpp test_particles.cpp

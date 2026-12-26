@@ -76,7 +76,6 @@ add_library(dangine STATIC
     src/camera/view_ray.cpp
     src/camera/virtual_camera.cpp
     src/ai/navigation.cpp
-    src/scene/camera_rig.cpp
     src/scene/levels.cpp
     src/scene/area_entities.cpp
     src/scene/area_stream.cpp

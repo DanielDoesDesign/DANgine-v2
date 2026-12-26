@@ -2,7 +2,9 @@
 // top-down map that is far cheaper to read than a screenshot.
 #include <dangine/scene_tools.h>
 
-#include <dangine/camera_rig.h>
+#include <dangine/camera/active_camera.h>
+#include <dangine/camera/view_ray.h>
+#include <dangine/camera/iso_camera.h>
 #include <dangine/components.h>
 #include <dangine/devtools.h>
 #include <dangine/probe.h>
@@ -57,16 +59,14 @@ char headingGlyph(float yaw) {
 // The view the player is seen through: the game's camera rig, or the first-person camera.
 json viewJson(const dangine::Scene& scene) {
     const dangine::Camera cam = dangine::activeCamera(scene);
-    json v = {{"kind", scene.cameraRig ? "rig" : "first_person"},
+    json v = {{"kind", scene.activeCamera ? scene.activeCamera->kind() : "first_person"},
               {"position", vec(cam.position)},
               {"yaw_deg", std::round(glm::degrees(cam.yaw) * 10.0f) / 10.0f},
               {"pitch_deg", std::round(glm::degrees(cam.pitch) * 10.0f) / 10.0f},
               {"ortho", cam.ortho}};
-    if (const dangine::CameraRig* rig = scene.cameraRig) {
-        v["dir"] = rig->direction();
-        v["heading"] = rig->heading();
-        v["turning"] = rig->turning();
-        v["target"] = vec(rig->target());
+    if (const auto* iso = dynamic_cast<const dangine::IsoCamera*>(scene.activeCamera)) {
+        v["turning"] = iso->turning();
+        v["target"] = vec(iso->focus());
     }
     return v;
 }
@@ -193,13 +193,12 @@ void dangine::registerSceneTools(Player& player, Scene& scene, SceneToolHooks ho
             } else if (a.contains("at") && a["at"].size() == 3) {
                 p->stopTracking();
                 p->lookAt(point(a["at"]), duration);
-            } else if (dangine::CameraRig* rig = c->cameraRig) { // the game's view: its 8 directions
+            } else if (c->activeCamera) { // the game's view (its own rule may snap it)
                 p->stopTracking();
-                if (a.contains("yaw")) {
-                    p->lookAngles(a["yaw"].get<float>(), 0.0f);
-                    rig->setDirection(dangine::directionFromYaw(glm::radians(a["yaw"].get<float>())), duration <= 0.0f);
-                }
-                if (a.contains("pitch")) rig->setPitch(glm::radians(a["pitch"].get<float>()));
+                const dangine::Camera cam = c->activeCamera->camera();
+                const float yaw = a.value("yaw", glm::degrees(cam.yaw)), pitch = a.value("pitch", glm::degrees(cam.pitch));
+                if (a.contains("yaw")) p->lookAngles(yaw, 0.0f);
+                dangine::aimActiveCamera(*c, yaw, pitch, duration);
             } else {
                 p->stopTracking();
                 p->lookAngles(a.value("yaw", glm::degrees(p->camera().yaw)),
@@ -208,7 +207,7 @@ void dangine::registerSceneTools(Player& player, Scene& scene, SceneToolHooks ho
             json reply = {{"yaw_deg", glm::degrees(p->camera().yaw)},
                           {"pitch_deg", glm::degrees(p->camera().pitch)},
                           {"tracking", p->tracking()}};
-            if (c->cameraRig) reply["view"] = viewJson(*c);
+            if (c->activeCamera) reply["view"] = viewJson(*c);
             return ok(reply);
         }});
 

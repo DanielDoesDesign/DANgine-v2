@@ -30,6 +30,10 @@ public:
     virtual Camera viewCamera() const;
     // The yaw the movement keys walk under with this view (steady through an eased turn).
     virtual float moveYaw() const { return camera_.yaw; }
+    // "fly", "mounted", "iso" (tools, player_state).
+    virtual const char* kind() const = 0;
+    // Asked to look this way (radians; cam_look, player_look): eased over `seconds`, or at once.
+    virtual void aim(float yaw, float pitch, float seconds) = 0;
 
     // Placed: no glide from where it was.
     void snapView() { prev_ = camera_; }

@@ -21,6 +21,8 @@ public:
     bool moveKeys = true;       // off: the keys fly nothing (a tool's nudge)
 
     void update(float dt, Input& in) override;
+    const char* kind() const override { return "fly"; }
+    void aim(float yaw, float pitch, float seconds) override;
 
     // Placing it: at once, no glide.
     void setPosition(const glm::vec3& eye);

@@ -1,7 +1,8 @@
 // The engine's host for a game (game.h): owns the scene and the player, runs the game layer, and
 // switches to the tool (the editor) on the edit key.
 #include <dangine/bindings.h>
-#include <dangine/camera_rig.h>
+#include <dangine/camera/active_camera.h>
+#include <dangine/camera/view_ray.h>
 #include <dangine/core_systems.h>
 #include <dangine/dangine.h>
 #include <dangine/game.h>
