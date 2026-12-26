@@ -1,0 +1,28 @@
+{
+  "name": "combat: a disc hits a target for its 8 direct damage, then its explosion's splash lands a tick later",
+  "steps": [
+    {"step": 5},
+    {"exec": "sf_target 6 3 100"},
+    {"expect": "sf_target_hp", "eq": 100},
+    {"expect": "cb_hits", "eq": 0},
+    {"exec": "sf_fire disc 6 3"},
+    {"expect": "cb_projectiles", "eq": 1},
+    {"until": {"watch": "cb_hits", "ge": 1}, "max": 60, "note": "2.7 m at 10 m/s: about 16 ticks"},
+    {"expect": "cb_last_damage", "eq": 8, "note": "the direct hit"},
+    {"expect": "sf_target_hp", "eq": 92},
+    {"expect": "cb_projectiles", "eq": 0, "note": "the disc exploded on the hit"},
+    {"expect": "cb_explosions", "eq": 1},
+    {"expect": "flash_player", "eq": 0, "note": "the shooter is not flashed"},
+    {"expect": "r_flashed_sprites", "eq": 1, "note": "the target flashes white"},
+    {"step": 1},
+    {"expect": "cb_hits", "eq": 2, "note": "the explosion reaches the target as it grows"},
+    {"expect": "sf_target_hp", "lt": 92},
+    {"expect": "sf_target_hp", "gt": 80},
+    {"expect": "sf_numbers", "eq": 2, "note": "a floating number per hit"},
+    {"expect": "pt_count", "gt": 0, "note": "sparks and the blast"},
+    {"step": 30},
+    {"expect": "cb_explosions", "eq": 0},
+    {"expect": "cb_hits", "eq": 2, "note": "each target once; the player 3 m away is outside its 2 m"},
+    {"expect": "sf_player_hp", "eq": 100}
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "name": "combat: a kill drops its loot (a coin), and walking over it picks it up",
+  "steps": [
+    {"step": 5},
+    {"exec": "sf_target 6 3 5"},
+    {"exec": "sf_fire disc 6 3"},
+    {"until": {"watch": "cb_kills", "ge": 1}, "max": 60, "note": "8 damage on 5 health"},
+    {"expect": "sf_target_hp", "eq": 0, "note": "killed and gone"},
+    {"expect": "sf_targets", "eq": 0},
+    {"expect": "lt_dropped", "eq": 1, "note": "basic_enemy: a guaranteed coin"},
+    {"expect": "lt_pickups", "eq": 1},
+    {"step": 60, "note": "it flies out and lands"},
+    {"expect": "lt_pickups", "eq": 1, "note": "still lying there: the player is out of its reach"},
+    {"expect": "lt_collected", "eq": 0},
+    {"expect": "sf_coins", "eq": 0},
+    {"tool": "player_goto", "args": {"x": 6, "z": 3}},
+    {"until": {"watch": "lt_collected", "ge": 1}, "max": 300, "note": "within 1.2 m it flies to the player on an arc (0.55 s)"},
+    {"expect": "lt_pickups", "eq": 0},
+    {"expect": "sf_coins", "eq": 1}
+  ]
+}

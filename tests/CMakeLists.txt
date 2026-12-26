@@ -22,6 +22,7 @@ set(engine_test_files
     test_camera_rig.cpp
     test_occupancy.cpp
     test_flowfield.cpp
+    test_combat.cpp test_loot.cpp test_particles.cpp
     # the editor library
     test_level_files.cpp test_gizmo3d.cpp test_cad_geometry.cpp test_area_view.cpp test_chunk_view.cpp)
 set(game_test_files
@@ -43,7 +44,7 @@ function(dangine_unit_tests exe label)
 endfunction()
 
 dangine_unit_tests(engine_tests engine ${engine_test_files})
-target_link_libraries(engine_tests PRIVATE DANgine::sprites8 DANgine::tiles DANgine::occupancy) # engine modules' tests
+target_link_libraries(engine_tests PRIVATE DANgine::sprites8 DANgine::tiles DANgine::occupancy DANgine::combat DANgine::loot DANgine::particles) # engine modules' tests
 if(TARGET sandbox_game)
     dangine_unit_tests(game_tests game ${game_test_files})
     target_include_directories(game_tests PRIVATE ${PROJECT_SOURCE_DIR}/game/sandbox/src)

@@ -1,0 +1,10 @@
+{
+  "name": "combat: an explosion knocks the player back through the movement controller, away from the blast, until it dies away",
+  "steps": [
+    {"step": 10},
+    {"exec": "cb_explode disc_explosion 4 0.2 3", "note": "1 m east of the player"},
+    {"until": {"watch": "sf_knockback", "gt": 0.5}, "max": 60},
+    {"until": {"watch": "sf_knockback", "eq": 0}, "max": 900},
+    {"expect": "sf_x", "lt": 2.0, "note": "pushed west, away from the blast"}
+  ]
+}

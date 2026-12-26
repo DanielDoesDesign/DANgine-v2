@@ -3,7 +3,8 @@
 // the editor (src/editor/ adds that in debug builds; the build checks that no file here includes it).
 // Today it boots the test room sf_test: the player moves by Squadfare's rules (movement.h) under
 // the camera rig (Q/E turn, Up/Down pitch, the mouse a free cursor), seen through the pixel camera
-// (dangine_pixelcam); flow fields and the match loop arrive in later steps.
+// (dangine_pixelcam); combat (combat.h); the match loop arrives in later steps.
+#include "combat.h"
 #include "movement.h"
 
 #include <dangine/area_cull.h>
@@ -42,6 +43,7 @@ private:
     dangine::AreaCull cull_;
     dangine::CameraRig rig_;                // the view: follows the player, 8 directions
     std::optional<glm::vec3> cursorPoint_;  // where the free cursor points in the world (this tick)
+    Combat combat_; // step 14: weapons, loot, particles
     double time_ = 0.0;
     bool levelOk_ = false;
     bool viewDrawn_ = false; // the pixel camera has drawn a frame (its unsnapped camera aims the cursor)

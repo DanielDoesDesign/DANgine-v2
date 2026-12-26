@@ -88,6 +88,7 @@ bool Squadfare::init(GameContext& ctx) {
     registerMobs(scene, occ_);
     wakeRadius_ = cvars().add("sf_wake_radius", "60", "metres from the player beyond which mobs sleep (sleep.h)");
     watch("sf_tick_ms", [this] { return tickMs_; }, "Squadfare's update time last tick (ms)");
+    combat_.init(scene); // weapons, loot, particles (combat.h)
     const CVar* start = cvars().find("sf_start_level");
     levelOk_ = loadLevel(scene, start ? start->value : "gym");
     rig_.setTarget(playerFeet(), true);
@@ -138,6 +139,7 @@ void Squadfare::update(float dt) {
     updateView(dt);
     if (const float wheel = input().mouseWheel(); wheel != 0.0f) pixelCamera_.zoomBy(-0.5f * wheel); // away: zoom in
     pixelCamera_.update(dt);
+    combat_.update(ctx_->scene, dt, cursorPoint_ ? &*cursorPoint_ : nullptr); // projectiles, explosions, loot, particles
     playerSprite(ctx_->scene, dt, rig_.yaw());
     sleepSystem(ctx_->scene, wakeRadius_->asFloat());
     wanderSystem(ctx_->scene, dt);
@@ -154,6 +156,7 @@ void Squadfare::render(FrameContext& frame, const Camera& camera, bool editing) 
     if (editing) { // the editor's camera, as the engine sizes the frame
         drawLevel(ctx_->scene, r, camera, time_, cull_, editing);
         drawOccupancy(occ_); // occ_draw 1
+        combat_.draw(r, frame.alpha);
         return;
     }
     // The rig follows and turns (blended between ticks); the pixel camera zooms and snaps to texels.
@@ -163,6 +166,7 @@ void Squadfare::render(FrameContext& frame, const Camera& camera, bool editing) 
     drawLevel(ctx_->scene, r, view, time_, cull_, false);
     drawOccupancy(occ_); // occ_draw 1
     flow_.drawDebug(feet);
+    combat_.draw(r, frame.alpha);
     drawHud(r, feet);
 }
 
@@ -178,6 +182,7 @@ void Squadfare::drawHud(Renderer& r, const glm::vec3& feet) {
         r.drawRect(p.x - 1.0f, p.y - 1.0f, 3.0f, 3.0f, marker);
         r.drawText(p.x - textWidth("you") * 0.5f, p.y - 12.0f, "you", marker);
     }
+    combat_.drawNumbers(pixelCamera_, r);
     pixelCamera_.endScreenUI();
 }
 

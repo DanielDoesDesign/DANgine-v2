@@ -53,7 +53,7 @@ reviews, merges and does the integration between steps.
 | 11 | move (done, merged) | 7796 | `player_controller.h/.cpp` (`PlayerInput`, `PlayerController`); Squadfare's movement rules (`game/squadfare/src/movement.*`, its CSV in `assets/data/`) |
 | 12 | occupancy (done, merged) | 7797 | `engine/modules/occupancy/` (the grid and the probed body); sleep opt-out in `sleep.cpp` and its level / entity flag; the benchmark scenario |
 | 13 | flowfield (done, merged) | 7798 | `engine/modules/flowfield/`; its debug-draw view and scenarios |
-| 14 | combat (running; took step 8's slot) | 7799 | `engine/modules/combat/`, `engine/modules/loot/`, `engine/modules/particles/`; Squadfare's weapon rows (`game/squadfare/assets/data/weapons.csv`) and `game/squadfare/src/combat.*` |
+| 14 | combat (done, merged) | 7799 | `engine/modules/combat/`, `engine/modules/loot/`, `engine/modules/particles/`; Squadfare's weapon rows (`game/squadfare/assets/data/weapons.csv`) and `game/squadfare/src/combat.*` |
 
 Shared and touched by several (keep edits small, the lead resolves): `game/squadfare/CMakeLists.txt`
 (linking your module), `game/squadfare/src/squadfare.cpp` (registering your system), `engine/CMakeLists.txt`,

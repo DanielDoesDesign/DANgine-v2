@@ -1,0 +1,3 @@
+id,table,item,weight,min,max,guaranteed,rolls
+basic_enemy.coin,basic_enemy,coin,80,1,1,1,0
+ammo.bullets,ammo,bullets,50,1,2,0,1
