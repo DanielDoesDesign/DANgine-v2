@@ -162,6 +162,7 @@ and up). Prefer text tools (`entity_list`, `map_view`, `player_state`, `watch_ge
 | **Games** | |
 | @ref game_layout | the standard game folder and engine modules |
 | @ref squadfare_game | Squadfare: running it, its code |
+| @ref squadfare_maps | Squadfare's maps: the Python exporter, the `.tiles` sidecar, the entities |
 | @ref game | the sandbox game (parked): what it owns, its update order |
 
 Plans still being built are in `docs/design/` (`ENGINE_SPLIT.md`, `BLENDER.md`, `STREAMING.md`,
