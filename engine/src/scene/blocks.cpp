@@ -174,7 +174,7 @@ void rebuildBlocks(Scene& scene, const json& blocks) {
     }
     statics.erase(std::remove_if(statics.begin(), statics.end(), [](const LevelView::Static& s) { return s.block; }),
                   statics.end());
-    scene.world.collision.removeBoxes(kBlocksTag);
+    scene.world.collision.removeTagged(kBlocksTag);
     if (!blocks.is_array()) return;
 
     // One mesh per block, so the editor can tint one (scene.highlightBlock / selectedBlock); blockouts are few.

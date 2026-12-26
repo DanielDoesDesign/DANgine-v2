@@ -117,13 +117,14 @@ void grow(glm::vec2& lo, glm::vec2& hi, glm::vec2 p) {
     hi = glm::max(hi, p);
 }
 
-// Gives the untagged boxes added since `first` the tag `tag` (a door keeps its own), and returns
-// every tag those boxes carry.
-std::vector<int> claimColliders(Scene& scene, std::size_t first, int tag) {
+// Gives the untagged solids added since `first` (CollisionWorld::nextId) the tag `tag` (a door keeps
+// its own), and returns every tag those solids carry.
+std::vector<int> claimColliders(Scene& scene, ColliderId first, int tag) {
     std::vector<int> tags;
-    for (std::size_t i = first; i < scene.world.collision.boxes().size(); ++i) {
-        if (scene.world.collision.tags()[i] == 0) scene.world.collision.setBoxTag(i, tag);
-        const int t = scene.world.collision.tags()[i];
+    for (const ColliderInfo& c : scene.world.collision.colliders()) {
+        if (c.id < first) continue;
+        if (c.tag == 0) scene.world.collision.setTag(c.id, tag);
+        const int t = c.tag == 0 ? tag : c.tag;
         if (std::find(tags.begin(), tags.end(), t) == tags.end()) tags.push_back(t);
     }
     return tags;
@@ -132,7 +133,7 @@ std::vector<int> claimColliders(Scene& scene, std::size_t first, int tag) {
 Footprint probeFootprint(Scene& scene, const std::string& type) {
     auto& reg = scene.registry;
     const std::size_t n0 = reg.entities().size();
-    const std::size_t b0 = scene.world.collision.boxes().size();
+    const ColliderId b0 = scene.world.collision.nextId();
     const bool hadDoor = scene.world.spawns.contains("_door"); // a crypt names its arrival point
     Footprint f;
     const Entity probe = scene.prefabs.create(type, glm::vec3(0.0f));
@@ -153,7 +154,7 @@ Footprint probeFootprint(Scene& scene, const std::string& type) {
         }
     }
     for (const Entity e : made) reg.destroy(e);
-    for (const int tag : claimColliders(scene, b0, ownTag(probe))) scene.world.collision.removeBoxes(tag);
+    for (const int tag : claimColliders(scene, b0, ownTag(probe))) scene.world.collision.removeTagged(tag);
     if (!hadDoor) scene.world.spawns.erase("_door");
     return f;
 }
@@ -212,7 +213,7 @@ void lightSpawned(Scene& scene, const std::vector<Entity>& made) {
 Spawned spawnEntry(Scene& scene, const json& entry, int index) {
     auto& reg = scene.registry;
     const std::size_t n0 = reg.entities().size();
-    const std::size_t b0 = scene.world.collision.boxes().size();
+    const ColliderId b0 = scene.world.collision.nextId();
     Spawned sp;
     const Entity e = spawnOutdoorEntity(scene, entry, index);
     if (e == kNoEntity) return sp;
@@ -233,7 +234,7 @@ void despawn(Scene& scene, const Spawned& sp, int index) {
         }
         reg.destroy(e);
     }
-    for (const int tag : sp.tags) scene.world.collision.removeBoxes(tag);
+    for (const int tag : sp.tags) scene.world.collision.removeTagged(tag);
 }
 
 } // namespace
@@ -313,10 +314,9 @@ void adoptChunkEntities(Scene& scene, const json& level) {
             const Solid* solid = reg.get<Solid>(e);
             if (!solid) continue;
             const glm::vec3 lo = solid->box.min - 0.01f, hi = solid->box.max + 0.01f;
-            for (std::size_t b = 0; b < scene.world.collision.boxes().size(); ++b) {
-                const AABB& box = scene.world.collision.boxes()[b];
-                if (scene.world.collision.tags()[b] != 0 || !glm::all(glm::greaterThanEqual(box.min, lo)) || !glm::all(glm::lessThanEqual(box.max, hi))) continue;
-                scene.world.collision.setBoxTag(b, tag);
+            for (const ColliderInfo& c : scene.world.collision.colliders()) {
+                if (c.brush || c.tag != 0 || !glm::all(glm::greaterThanEqual(c.bounds.min, lo)) || !glm::all(glm::lessThanEqual(c.bounds.max, hi))) continue;
+                scene.world.collision.setTag(c.id, tag);
             }
         }
         sp.tags = {tag};

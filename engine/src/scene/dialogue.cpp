@@ -26,16 +26,8 @@ bool clearView(const Scene& scene, const glm::vec3& eye, const glm::vec3& head, 
     if (len < 1e-3f) return true;
     const float limit = (len - ignoreEnd) / len; // segment parameter we test up to
     if (limit <= 0.0f) return true;
-    {
-        const glm::vec3 inv{1.0f / (d.x != 0.0f ? d.x : 1e-9f), 1.0f / (d.y != 0.0f ? d.y : 1e-9f),
-                            1.0f / (d.z != 0.0f ? d.z : 1e-9f)};
-        for (const AABB& b : scene.world.collision.boxes()) {
-            const glm::vec3 t0 = (b.min - eye) * inv, t1 = (b.max - eye) * inv;
-            const glm::vec3 lo = glm::min(t0, t1), hi = glm::max(t0, t1);
-            const float enter = std::max({lo.x, lo.y, lo.z}), exit = std::min({hi.x, hi.y, hi.z});
-            if (enter <= exit && exit > 0.0f && enter > 0.0f && enter < limit) return false; // eye inside: ignore
-        }
-    }
+    RayHit hit; // solids the eye is inside are skipped
+    if (scene.world.collision.raycast(eye, d / len, len * limit, hit)) return false;
     if (scene.world.terrain) {
         const int steps = static_cast<int>(len * limit);
         for (int i = 1; i < steps; ++i) {

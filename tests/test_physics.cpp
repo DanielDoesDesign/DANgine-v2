@@ -129,7 +129,7 @@ TEST_CASE("grid map colliders enclose the open area") {
     REQUIRE(parseGridMap(R"({"grid":["###","#S#","###"]})", m, error));
     CollisionWorld w;
     addGridMapColliders(w, m);
-    CHECK(w.boxes().size() == 4 + 2); // four bordering walls (diagonals don't border) + floor + ceiling
+    CHECK(w.colliderCount() == 4 + 2); // four bordering walls (diagonals don't border) + floor + ceiling
     PlayerController p;
     p.position = m.spawn;
     PlayerInput in;
@@ -177,17 +177,28 @@ TEST_CASE("heightfield: interpolation matches corners, flattening, and terrain c
     CHECK(mesh.indices.size() == 2 * 2 * 6);
 }
 
-TEST_CASE("collision: removeBoxes drops only that tag") {
+TEST_CASE("collision: removeTagged drops only that tag; ids, tags and moves") {
     CollisionWorld w;
-    w.addBox(unitBox({0, 0, 0}));
+    const ColliderId a = w.addBox(unitBox({0, 0, 0}));
     w.addBox(unitBox({2, 0, 0}), 7);
-    w.addBox(unitBox({4, 0, 0}), 8);
-    w.removeBoxes(7);
-    REQUIRE(w.boxes().size() == 2);
-    CHECK(w.boxes()[0].min.x == 0);
-    CHECK(w.boxes()[1].min.x == 4);
-    w.removeBoxes(0); // untagged boxes are not a group
-    CHECK(w.boxes().size() == 2);
+    const ColliderId c = w.addBox(unitBox({4, 0, 0}), 8);
+    w.removeTagged(7);
+    std::vector<ColliderInfo> left = w.colliders();
+    REQUIRE(left.size() == 2);
+    CHECK(left[0].id == a);
+    CHECK(left[0].bounds.min.x == 0);
+    CHECK(left[1].id == c);
+    CHECK(left[1].tag == 8);
+    w.removeTagged(0); // untagged solids are not a group
+    CHECK(w.colliderCount() == 2);
+    CHECK(w.nextId() > c);
+    w.setTag(a, 9);
+    w.moveCollider(a, {0.0f, 1.0f, 0.0f});
+    left = w.colliders();
+    CHECK(left[0].tag == 9);
+    CHECK(left[0].bounds.min.y == doctest::Approx(1.0f));
+    w.removeTagged(9);
+    CHECK(w.colliderCount() == 1);
 }
 
 TEST_CASE("player: walks up a ledge no higher than a step, not a taller one") {

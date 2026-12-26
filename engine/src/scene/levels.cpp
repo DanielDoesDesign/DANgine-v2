@@ -461,7 +461,7 @@ bool loadLevel(Scene& scene, const std::string& name, const std::string& spawn) 
     ls.assetMs = scene.assets.diskMs - diskMs0;
     ls.assetLoads = scene.assets.diskLoads - diskLoads0;
     ls.entities = static_cast<int>(scene.registry.entities().size());
-    ls.colliders = static_cast<int>(scene.world.collision.boxes().size());
+    ls.colliders = static_cast<int>(scene.world.collision.colliderCount());
     ls.statics = static_cast<int>(scene.world.view.statics.size());
     log::info("level '{}' ({}): {} entities, {} colliders, loaded in {:.1f} ms", name, scene.world.title, ls.entities,
               ls.colliders, ls.totalMs);
@@ -495,13 +495,12 @@ void sculptTerrain(Scene& scene, glm::vec2 centre, float radius, float height) {
         }
     });
     if (!solids.empty()) { // the untagged boxes inside each moved solid (a prop's, a building's cubes)
-        const std::vector<AABB>& boxes = scene.world.collision.boxes();
-        for (std::size_t i = 0; i < boxes.size(); ++i) {
-            if (scene.world.collision.tags()[i] != 0) continue; // editor blocks stay where they are
+        for (const ColliderInfo& c : scene.world.collision.colliders()) {
+            if (c.brush || c.tag != 0) continue; // editor blocks stay where they are
             for (const Moved& m : solids) {
                 const glm::vec3 lo = m.box.min - 0.01f, hi = m.box.max + 0.01f;
-                if (glm::all(glm::greaterThanEqual(boxes[i].min, lo)) && glm::all(glm::lessThanEqual(boxes[i].max, hi))) {
-                    scene.world.collision.moveBox(i, {0.0f, m.dy, 0.0f});
+                if (glm::all(glm::greaterThanEqual(c.bounds.min, lo)) && glm::all(glm::lessThanEqual(c.bounds.max, hi))) {
+                    scene.world.collision.moveCollider(c.id, {0.0f, m.dy, 0.0f});
                     break;
                 }
             }

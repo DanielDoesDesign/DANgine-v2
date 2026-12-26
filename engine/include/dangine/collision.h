@@ -9,6 +9,8 @@
 // reported as normals, so a caller can tell a floor it can stand on (normal.y >= kWalkableNormalY)
 // from a wall.
 #include <glm/vec3.hpp>
+
+#include <cstdint>
 #include <vector>
 
 namespace dangine {
@@ -72,13 +74,22 @@ struct RayHit {
     glm::vec3 normal{0.0f}; // of the surface hit, out of the solid
 };
 
+// A solid in a CollisionWorld, from addBox / addBrush. Ids are never reused.
+using ColliderId = std::uint32_t;
+
+// What colliders() reports about one solid.
+struct ColliderInfo {
+    ColliderId id = 0;
+    AABB bounds;       // the box, or the brush's bounds
+    int tag = 0;
+    bool brush = false;
+};
+
 class CollisionWorld {
 public:
     void clear() {
         boxes_.clear();
-        tags_.clear();
         brushes_.clear();
-        brushTags_.clear();
         terrainTiles_.clear();
     }
     // Optional ground: boxes never sink below it (checked at the box's centre). Not owned.
@@ -95,23 +106,19 @@ public:
     std::size_t terrainTileCount() const { return terrainTiles_.size(); }
     // Terrain height under (x, z); false when no tile covers it.
     bool groundHeight(float x, float z, float& height) const;
-    // `tag` groups boxes that are rebuilt together (e.g. editable level pieces); 0 = untagged.
-    void addBox(const AABB& box, int tag = 0) {
-        boxes_.push_back(box);
-        tags_.push_back(tag);
-    }
-    void removeBoxes(int tag); // every box (and brush) added with this (non-zero) tag
+    // `tag` groups solids that are removed together (e.g. editable level pieces, an entity's); 0 = untagged.
+    ColliderId addBox(const AABB& box, int tag = 0);
     // A convex solid (see Brush); `tag` as for boxes.
-    void addBrush(const Brush& brush, int tag = 0) {
-        brushes_.push_back(brush);
-        brushTags_.push_back(tag);
-    }
-    const std::vector<Brush>& brushes() const { return brushes_; }
-    const std::vector<AABB>& boxes() const { return boxes_; }
-    const std::vector<int>& tags() const { return tags_; } // parallel to boxes()
-    void moveBox(std::size_t index, const glm::vec3& delta) { boxes_[index] = boxes_[index].translated(delta); }
-    // Regroups one box (e.g. a streamed entity's, so removeBoxes takes it away with its entity).
-    void setBoxTag(std::size_t index, int tag) { tags_[index] = tag; }
+    ColliderId addBrush(const Brush& brush, int tag = 0);
+    void removeTagged(int tag); // every solid with this (non-zero) tag
+    // Every solid, boxes first, each kind in the order added.
+    std::vector<ColliderInfo> colliders() const;
+    std::size_t colliderCount() const { return boxes_.size() + brushes_.size(); }
+    // The id the next add will get: solids added after this call have ids >= it.
+    ColliderId nextId() const { return nextId_; }
+    // Regroups one solid (e.g. a streamed entity's, so removeTagged takes it away with its entity).
+    void setTag(ColliderId id, int tag);
+    void moveCollider(ColliderId id, const glm::vec3& delta);
 
     // Does `box` overlap a box or a brush? Resting on or touching a face is not an overlap.
     bool overlaps(const AABB& box) const;
@@ -127,10 +134,19 @@ public:
     bool raycast(const glm::vec3& origin, const glm::vec3& dir, float maxDist, RayHit& hit) const;
 
 private:
-    std::vector<AABB> boxes_;
-    std::vector<int> tags_; // parallel to boxes_
-    std::vector<Brush> brushes_;
-    std::vector<int> brushTags_; // parallel to brushes_
+    struct BoxSolid {
+        ColliderId id;
+        AABB box;
+        int tag;
+    };
+    struct BrushSolid {
+        ColliderId id;
+        Brush brush;
+        int tag;
+    };
+    std::vector<BoxSolid> boxes_;
+    std::vector<BrushSolid> brushes_;
+    ColliderId nextId_ = 1;
     struct TerrainTile {
         int id = 0;
         const Heightfield* field = nullptr;

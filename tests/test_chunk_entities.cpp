@@ -89,7 +89,7 @@ TEST_CASE("chunk entities: a chunk comes back as it was left: opened chest open,
     dangine::spawnChunkEntities(w.ctx.scene, lv, {1, 1});
     REQUIRE(w.chests() == 1); // the other chest's chunk is not loaded
     REQUIRE(w.torches() == 1);
-    CHECK(w.ctx.scene.world.collision.boxes().size() == 1); // the chest's solid
+    CHECK(w.ctx.scene.world.collision.colliderCount() == 1); // the chest's solid
     CHECK(dangine::chunkEntityCounts(w.ctx.scene).spawned == 2);
 
     w.ctx.scene.flags.insert("opened:t:0"); // as openChest leaves it
@@ -99,7 +99,7 @@ TEST_CASE("chunk entities: a chunk comes back as it was left: opened chest open,
 
     dangine::despawnChunkEntities(w.ctx.scene, {1, 1});
     CHECK(w.chests() == 0);
-    CHECK(w.ctx.scene.world.collision.boxes().empty()); // its colliders went with it
+    CHECK(w.ctx.scene.world.collision.colliderCount() == 0); // its colliders went with it
     CHECK(w.ctx.scene.flags.contains(dangine::goneFlag("t", 1)));
     CHECK_FALSE(w.ctx.scene.flags.contains(dangine::goneFlag("t", 0)));
 
@@ -107,7 +107,7 @@ TEST_CASE("chunk entities: a chunk comes back as it was left: opened chest open,
     REQUIRE(w.chests() == 1);
     CHECK(w.ctx.scene.registry.get<Chest>(w.chestAt(0))->opened);
     CHECK(w.torches() == 0);
-    CHECK(w.ctx.scene.world.collision.boxes().size() == 1);
+    CHECK(w.ctx.scene.world.collision.colliderCount() == 1);
 
     dangine::spawnChunkEntities(w.ctx.scene, lv, {3, 3});
     CHECK(w.chests() == 2);
@@ -123,12 +123,12 @@ TEST_CASE("chunk entities: a big solid loads from either chunk it touches, once,
     CHECK(w.chests() == 1);
     dangine::spawnChunkEntities(w.ctx.scene, lv, {0, 1});
     CHECK(w.chests() == 1);
-    CHECK(w.ctx.scene.world.collision.boxes().size() == 1);
+    CHECK(w.ctx.scene.world.collision.colliderCount() == 1);
     dangine::despawnChunkEntities(w.ctx.scene, {0, 1}); // its own chunk goes; the neighbour keeps it
     CHECK(w.chests() == 1);
     dangine::despawnChunkEntities(w.ctx.scene, {1, 1});
     CHECK(w.chests() == 0);
-    CHECK(w.ctx.scene.world.collision.boxes().empty());
+    CHECK(w.ctx.scene.world.collision.colliderCount() == 0);
     CHECK_FALSE(w.ctx.scene.flags.contains(dangine::goneFlag("t", 0))); // despawned, not gone
 }
 
@@ -149,7 +149,7 @@ TEST_CASE("chunk entities: the instant load is taken over: its colliders and wha
     dangine::despawnChunkEntities(w.ctx.scene, {1, 1});
     CHECK(w.chests() == 0);
     CHECK(w.torches() == 0);
-    CHECK(w.ctx.scene.world.collision.boxes().size() == 2); // left: the box no entity owned, and the destroyed chest's
+    CHECK(w.ctx.scene.world.collision.colliderCount() == 2); // left: the box no entity owned, and the destroyed chest's
     dangine::spawnChunkEntities(w.ctx.scene, lv, {1, 1});
     CHECK(w.chests() == 1);
     CHECK(w.torches() == 1);

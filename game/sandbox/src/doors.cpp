@@ -40,7 +40,7 @@ bool sameBox(const dangine::AABB& a, const dangine::AABB& b) {
 
 void dropCollider(GameContext& ctx, Entity e, Door& d) {
     if (!d.collider) return;
-    ctx.scene.world.collision.removeBoxes(colliderTag(e));
+    ctx.scene.world.collision.removeTagged(colliderTag(e));
     d.collider = false;
 }
 

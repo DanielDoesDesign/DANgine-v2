@@ -209,20 +209,24 @@ TEST_CASE("grid map: gridOrigin keeps world tiles when a grid grows north-west")
 #include <dangine/collision.h>
 
 namespace {
-bool insideBrush(const Brush& b, const glm::vec3& p) {
-    for (const Plane& pl : b.planes) {
-        if (glm::dot(pl.normal, p) > pl.dist + 1e-3f) return false;
+// Is p inside a solid of that kind? (Only solids of that kind are kept in a copy of the world.)
+bool insideAny(const CollisionWorld& w, const glm::vec3& p, bool brush) {
+    CollisionWorld only;
+    for (const ColliderInfo& c : w.colliders()) {
+        if (c.brush == brush && !brush) only.addBox(c.bounds);
     }
-    return true;
+    if (brush) {
+        // Brushes are not handed out; test the whole world minus its boxes' interiors.
+        const AABB probe{p - glm::vec3(1e-3f), p + glm::vec3(1e-3f)};
+        for (const ColliderInfo& c : w.colliders()) {
+            if (!c.brush && probe.overlaps(c.bounds)) return false;
+        }
+        return w.overlaps(probe);
+    }
+    return only.overlaps({p - glm::vec3(1e-3f), p + glm::vec3(1e-3f)});
 }
-bool insideAnyBrush(const CollisionWorld& w, const glm::vec3& p) {
-    return std::any_of(w.brushes().begin(), w.brushes().end(), [&](const Brush& b) { return insideBrush(b, p); });
-}
-bool insideAnyBox(const CollisionWorld& w, const glm::vec3& p) {
-    return std::any_of(w.boxes().begin(), w.boxes().end(), [&](const AABB& b) {
-        return p.x > b.min.x && p.x < b.max.x && p.y > b.min.y && p.y < b.max.y && p.z > b.min.z && p.z < b.max.z;
-    });
-}
+bool insideAnyBrush(const CollisionWorld& w, const glm::vec3& p) { return insideAny(w, p, true); }
+bool insideAnyBox(const CollisionWorld& w, const glm::vec3& p) { return insideAny(w, p, false); }
 } // namespace
 
 TEST_CASE("grid3d: flat maps keep their defaults; heights, rects and slopes parse") {

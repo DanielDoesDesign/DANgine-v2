@@ -23,24 +23,48 @@ bool overlapsOnOtherAxes(const AABB& a, const AABB& b, int axis) {
 
 } // namespace
 
-void CollisionWorld::removeBoxes(int tag) {
+ColliderId CollisionWorld::addBox(const AABB& box, int tag) {
+    boxes_.push_back({nextId_, box, tag});
+    return nextId_++;
+}
+
+ColliderId CollisionWorld::addBrush(const Brush& brush, int tag) {
+    brushes_.push_back({nextId_, brush, tag});
+    return nextId_++;
+}
+
+void CollisionWorld::removeTagged(int tag) {
     if (tag == 0) return;
-    std::size_t kept = 0;
-    for (std::size_t i = 0; i < boxes_.size(); ++i) {
-        if (tags_[i] == tag) continue;
-        boxes_[kept] = boxes_[i];
-        tags_[kept++] = tags_[i];
+    std::erase_if(boxes_, [tag](const BoxSolid& b) { return b.tag == tag; });
+    std::erase_if(brushes_, [tag](const BrushSolid& b) { return b.tag == tag; });
+}
+
+std::vector<ColliderInfo> CollisionWorld::colliders() const {
+    std::vector<ColliderInfo> out;
+    out.reserve(colliderCount());
+    for (const BoxSolid& b : boxes_) out.push_back({b.id, b.box, b.tag, false});
+    for (const BrushSolid& b : brushes_) out.push_back({b.id, b.brush.bounds, b.tag, true});
+    return out;
+}
+
+void CollisionWorld::setTag(ColliderId id, int tag) {
+    for (BoxSolid& b : boxes_) {
+        if (b.id == id) b.tag = tag;
     }
-    boxes_.resize(kept);
-    tags_.resize(kept);
-    kept = 0;
-    for (std::size_t i = 0; i < brushes_.size(); ++i) {
-        if (brushTags_[i] == tag) continue;
-        brushes_[kept] = std::move(brushes_[i]);
-        brushTags_[kept++] = brushTags_[i];
+    for (BrushSolid& b : brushes_) {
+        if (b.id == id) b.tag = tag;
     }
-    brushes_.resize(kept);
-    brushTags_.resize(kept);
+}
+
+void CollisionWorld::moveCollider(ColliderId id, const glm::vec3& delta) {
+    for (BoxSolid& b : boxes_) {
+        if (b.id == id) b.box = b.box.translated(delta);
+    }
+    for (BrushSolid& b : brushes_) {
+        if (b.id != id) continue;
+        b.brush.bounds = b.brush.bounds.translated(delta);
+        for (Plane& p : b.brush.planes) p.dist += glm::dot(p.normal, delta);
+    }
 }
 
 Brush boxBrush(const AABB& box) {
@@ -180,9 +204,10 @@ void addContact(MoveResult& r, const glm::vec3& n) {
 } // namespace
 
 bool CollisionWorld::overlaps(const AABB& box) const {
-    if (std::any_of(boxes_.begin(), boxes_.end(), [&](const AABB& b) { return box.overlaps(b); })) return true;
+    if (std::any_of(boxes_.begin(), boxes_.end(), [&](const BoxSolid& b) { return box.overlaps(b.box); })) return true;
     const glm::vec3 c = (box.min + box.max) * 0.5f, h = (box.max - box.min) * 0.5f;
-    return std::any_of(brushes_.begin(), brushes_.end(), [&](const Brush& b) {
+    return std::any_of(brushes_.begin(), brushes_.end(), [&](const BrushSolid& s) {
+        const Brush& b = s.brush;
         return box.overlaps(b.bounds) && insideConvex(b.planes, b.bounds, c, h);
     });
 }
@@ -192,13 +217,14 @@ MoveResult CollisionWorld::move(const AABB& box, const glm::vec3& delta, bool wa
     AABB current = box;
     const AABB swept{glm::min(box.min, box.min + delta), glm::max(box.max, box.max + delta)};
     const bool nearBrush =
-        std::any_of(brushes_.begin(), brushes_.end(), [&](const Brush& b) { return touches(swept, b.bounds); });
+        std::any_of(brushes_.begin(), brushes_.end(), [&](const BrushSolid& b) { return touches(swept, b.brush.bounds); });
     if (!nearBrush) { // boxes only: one axis at a time
         for (int axis : {1, 0, 2}) {
             float d = delta[axis];
             if (d == 0.0f) continue;
             bool hit = false;
-            for (const AABB& b : boxes_) {
+            for (const BoxSolid& solid : boxes_) {
+                const AABB& b = solid.box;
                 if (!overlapsOnOtherAxes(current, b, axis)) continue;
                 if (d > 0.0f && current.max[axis] <= b.min[axis] + kEpsilon) {
                     const float gap = std::max(b.min[axis] - current.max[axis], 0.0f);
@@ -226,11 +252,11 @@ MoveResult CollisionWorld::move(const AABB& box, const glm::vec3& delta, bool wa
             const AABB reach{glm::min(current.min, current.min + rest), glm::max(current.max, current.max + rest)};
             const glm::vec3 c = (current.min + current.max) * 0.5f;
             Trace tr;
-            for (const AABB& b : boxes_) {
-                if (touches(reach, b)) clipConvex(nullptr, b, c, h, rest, kSkin, tr);
+            for (const BoxSolid& b : boxes_) {
+                if (touches(reach, b.box)) clipConvex(nullptr, b.box, c, h, rest, kSkin, tr);
             }
-            for (const Brush& b : brushes_) {
-                if (touches(reach, b.bounds)) clipConvex(&b.planes, b.bounds, c, h, rest, kSkin, tr);
+            for (const BrushSolid& s : brushes_) {
+                if (touches(reach, s.brush.bounds)) clipConvex(&s.brush.planes, s.brush.bounds, c, h, rest, kSkin, tr);
             }
             const glm::vec3 step = rest * tr.fraction;
             current = current.translated(step);
@@ -310,11 +336,11 @@ bool CollisionWorld::raycast(const glm::vec3& origin, const glm::vec3& dir, floa
     const glm::vec3 d = dir * maxDist, zero(0.0f);
     const AABB reach{glm::min(origin, origin + d), glm::max(origin, origin + d)};
     Trace tr;
-    for (const AABB& b : boxes_) {
-        if (touches(reach, b)) clipConvex(nullptr, b, origin, zero, d, 0.0f, tr);
+    for (const BoxSolid& b : boxes_) {
+        if (touches(reach, b.box)) clipConvex(nullptr, b.box, origin, zero, d, 0.0f, tr);
     }
-    for (const Brush& b : brushes_) {
-        if (touches(reach, b.bounds)) clipConvex(&b.planes, b.bounds, origin, zero, d, 0.0f, tr);
+    for (const BrushSolid& s : brushes_) {
+        if (touches(reach, s.brush.bounds)) clipConvex(&s.brush.planes, s.brush.bounds, origin, zero, d, 0.0f, tr);
     }
     float best = tr.hit ? tr.fraction * maxDist : maxDist;
     glm::vec3 normal = tr.normal;
