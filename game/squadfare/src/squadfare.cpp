@@ -19,14 +19,10 @@ namespace squadfare {
 using namespace dangine;
 
 namespace {
-// The fixed view until the camera rig (step 7): looking north-west, 30 degrees down.
-constexpr float kViewYaw = glm::radians(45.0f);
-constexpr float kViewPitch = glm::radians(-30.0f);
-
 // --- Step 10: the player's sprite (dangine_sprites8) and blob shadow. ---------------------------------
 // The Male adventurer when the dev-only sheets are packed (tools/sprites/pack_sprites.py), else the
 // committed placeholder. Facing follows movement (as the source's SpriteManager); the camera yaw comes
-// in as a parameter (the camera rig's direction later: sprites8::cameraYawFromDir).
+// in as a parameter (the camera rig's eased yaw).
 void playerSprite(Scene& scene, float dt, float cameraYaw) {
     Registry& reg = scene.registry;
     const Entity e = scene.playerEntity;
@@ -63,18 +59,50 @@ bool Squadfare::init(GameContext& ctx) {
     registerAreaStream([] { return true; }); // small levels: every area at once
     sprites8::registerSprites8(scene);
     tiles::registerTileLevels(scene);        // tile maps (dangine_tiles): levels with "tiles": "maps/<name>.tiles"
+
+    // The view (ThirdPersonCamera.gd): an ortho rig over the player, 30 degrees down, facing north-west.
+    rig_.orthoHeight = 10.129f; // the source camera's size; in play the pixel camera's zoom sizes the view
+    rig_.followRate = 2.0f;     // follow_speed
+    rig_.setDirection(7, true);
+    rig_.registerWatches();
+    scene.cameraRig = &rig_;
+    watch("cur_on", [this] { return cursorPoint_ ? 1.0 : 0.0; }, "1 when the free cursor points at the world");
+    watch("cur_x", [this] { return cursorPoint_ ? cursorPoint_->x : 0.0f; }, "the world point under the free cursor, x");
+    watch("cur_y", [this] { return cursorPoint_ ? cursorPoint_->y : 0.0f; }, "the world point under the free cursor, y");
+    watch("cur_z", [this] { return cursorPoint_ ? cursorPoint_->z : 0.0f; }, "the world point under the free cursor, z");
+
     levelOk_ = loadLevel(scene, "sf_test");
+    rig_.setTarget(ctx.player.body().position, true);
     return true;
+}
+
+void Squadfare::updateView(float dt) {
+    Input& in = input();
+    if (in.pressed(Key::Q)) rig_.turn(-1); // counter-clockwise
+    if (in.pressed(Key::E)) rig_.turn(+1); // clockwise
+    constexpr float kPitchSpeed = 1.0f;    // rad/s (keyboard_rotation_speed at the camera's zoom)
+    if (in.down(Key::Up)) rig_.addPitch(-kPitchSpeed * dt);  // steeper
+    if (in.down(Key::Down)) rig_.addPitch(kPitchSpeed * dt); // flatter
+    // WASD walks relative to the way the camera faces (the direction it turns to: steady mid-turn).
+    ctx_->player.updateBody(dt, in, yawOfDirection(rig_.heading()));
+    rig_.setTarget(ctx_->player.body().position);
+    rig_.update(dt);
+    cursorPoint_.reset();
+    // The ray goes through the camera the picture was drawn with: the pixel camera's last view before
+    // snapping (its zoom sets the size), or the rig's own before the first frame.
+    if (const auto ray = cursorRay(viewDrawn_ ? pixelCamera_.unsnapped() : rig_.camera(), ctx_->renderer)) {
+        cursorPoint_ = groundPoint(*ray, ctx_->player.body().position.y); // the floor the player stands on
+    }
 }
 
 void Squadfare::update(float dt) {
     if (!levelOk_) return;
     time_ += dt;
-    ctx_->player.update(dt, input()); // the engine's first-person body; the view is the pixel camera's
+    updateView(dt);
     playerSyncSystem(ctx_->scene);
     if (const float wheel = input().mouseWheel(); wheel != 0.0f) pixelCamera_.zoomBy(-0.5f * wheel); // away: zoom in
     pixelCamera_.update(dt);
-    playerSprite(ctx_->scene, dt, ctx_->player.camera().yaw); // step 10; the camera rig's yaw after step 7 (the view is the pixel camera's fixed yaw until then)
+    playerSprite(ctx_->scene, dt, rig_.yaw());
 }
 
 void Squadfare::render(FrameContext& frame, const Camera& camera, bool editing) {
@@ -85,8 +113,10 @@ void Squadfare::render(FrameContext& frame, const Camera& camera, bool editing) 
         drawLevel(ctx_->scene, r, camera, time_, cull_, editing);
         return;
     }
-    const glm::vec3 feet = camera.position - glm::vec3(0.0f, ctx_->player.settings().eyeHeight, 0.0f); // blended between ticks
-    const Camera view = pixelCamera_.view(feet, kViewYaw, kViewPitch);
+    // The rig follows and turns (blended between ticks); the pixel camera zooms and snaps to texels.
+    const glm::vec3 feet = rig_.viewTarget();
+    const Camera view = pixelCamera_.view(feet, rig_.viewYaw(), rig_.pitch());
+    viewDrawn_ = true;
     drawLevel(ctx_->scene, r, view, time_, cull_, false);
     drawHud(r, feet);
 }

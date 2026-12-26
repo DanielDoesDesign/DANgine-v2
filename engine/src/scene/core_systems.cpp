@@ -1,5 +1,6 @@
 #include <dangine/core_systems.h>
 
+#include <dangine/camera_rig.h>
 #include <dangine/app.h>
 #include <dangine/components.h>
 #include <dangine/cvar.h>
@@ -181,7 +182,7 @@ glm::vec3 markTint(glm::vec3 c, bool selected, bool hovered, double time) {
 
 void renderSystem(Scene& scene, Renderer& r, double time, const AreaCull* cull) {
     { // The lights the haze glows around: the nearest few to the eye.
-        const glm::vec3 eye = scene.player ? scene.player->camera().position : glm::vec3(0.0f);
+        const glm::vec3 eye = activeCamera(scene).position;
         std::vector<std::pair<float, ScatterLight>> near;
         scene.registry.each<LightSource, Transform>([&](Entity, LightSource& l, Transform& t) {
             const glm::vec3 p = t.position + glm::vec3(0.0f, l.height, 0.0f);

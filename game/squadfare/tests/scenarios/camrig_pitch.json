@@ -1,0 +1,68 @@
+{
+  "name": "Up/Down pitch the camera rig within its limits (straight down to level)",
+  "steps": [
+    {
+      "step": 5
+    },
+    {
+      "hold": [
+        "Up"
+      ],
+      "frames": 200
+    },
+    {
+      "step": 200
+    },
+    {
+      "expect": "rig_pitch",
+      "near": -90,
+      "tol": 0.01,
+      "note": "Up pitches down to straight down and stops there"
+    },
+    {
+      "hold": [
+        "Down"
+      ],
+      "frames": 200
+    },
+    {
+      "step": 200
+    },
+    {
+      "expect": "rig_pitch",
+      "near": 0,
+      "tol": 0.01,
+      "note": "Down pitches up to level and stops there"
+    },
+    {
+      "tool": "player_look",
+      "args": {
+        "pitch": -30
+      }
+    },
+    {
+      "step": 1
+    },
+    {
+      "expect": "rig_pitch",
+      "near": -30,
+      "tol": 0.01,
+      "note": "player_look pitches the rig"
+    },
+    {
+      "tool": "player_look",
+      "args": {
+        "pitch": 20
+      }
+    },
+    {
+      "step": 1
+    },
+    {
+      "expect": "rig_pitch",
+      "near": 0,
+      "tol": 0.01,
+      "note": "clamped"
+    }
+  ]
+}

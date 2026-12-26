@@ -2,6 +2,7 @@
 // top-down map that is far cheaper to read than a screenshot.
 #include <dangine/scene_tools.h>
 
+#include <dangine/camera_rig.h>
 #include <dangine/components.h>
 #include <dangine/devtools.h>
 #include <dangine/probe.h>
@@ -53,7 +54,24 @@ char headingGlyph(float yaw) {
     return kGlyphs[octant];
 }
 
-json stateJson(const dangine::Player& p, const dangine::GridMap& map) {
+// The view the player is seen through: the game's camera rig, or the first-person camera.
+json viewJson(const dangine::Scene& scene) {
+    const dangine::Camera cam = dangine::activeCamera(scene);
+    json v = {{"kind", scene.cameraRig ? "rig" : "first_person"},
+              {"position", vec(cam.position)},
+              {"yaw_deg", std::round(glm::degrees(cam.yaw) * 10.0f) / 10.0f},
+              {"pitch_deg", std::round(glm::degrees(cam.pitch) * 10.0f) / 10.0f},
+              {"ortho", cam.ortho}};
+    if (const dangine::CameraRig* rig = scene.cameraRig) {
+        v["dir"] = rig->direction();
+        v["heading"] = rig->heading();
+        v["turning"] = rig->turning();
+        v["target"] = vec(rig->target());
+    }
+    return v;
+}
+
+json stateJson(const dangine::Player& p, const dangine::GridMap& map, const dangine::Scene& scene) {
     const auto& b = p.body();
     const glm::ivec2 tile = dangine::gridTileAt(map, b.position);
     json goal = {{"status", dangine::Player::statusName(p.goalStatus())}};
@@ -73,6 +91,8 @@ json stateJson(const dangine::Player& p, const dangine::GridMap& map) {
         {"noclip", p.noclip()},
         {"tile", {tile.x, tile.y}},
         {"goal", goal},
+        {"facing_deg", std::round(glm::degrees(p.playerBody().facing()) * 10.0f) / 10.0f},
+        {"view", viewJson(scene)},
     };
 }
 
@@ -117,10 +137,12 @@ void dangine::registerSceneTools(Player& player, Scene& scene, SceneToolHooks ho
 
     dangine::addTool(ToolSpec{
         "player_state",
-        "Player position (feet/eye), velocity, speed, view angles, ground contact, map tile and the "
-        "autopilot goal status. World: +X east, +Z south, yaw 0 faces north (-Z), 90 faces west.",
+        "Player position (feet/eye), velocity, speed, view angles, ground contact, map tile, the "
+        "autopilot goal status, where the body faces and the view it is seen through (\"view\": the game's "
+        "camera rig with its direction 0-7, 0 north and clockwise, or the first-person camera). World: +X east, "
+        "+Z south, yaw 0 faces north (-Z), 90 faces west.",
         R"json({"type":"object","properties":{}})json", false,
-        [p, m](std::string_view) { return ok(stateJson(*p, *m)); }});
+        [p, m, c](std::string_view) { return ok(stateJson(*p, *m, *c)); }});
 
     dangine::addTool(ToolSpec{
         "player_goto",
@@ -148,13 +170,15 @@ void dangine::registerSceneTools(Player& player, Scene& scene, SceneToolHooks ho
         "player_look",
         "Set the view: {\"yaw\": deg, \"pitch\": deg} or {\"at\": [x, y, z]}, optionally eased over "
         "\"duration\" seconds (animated in-game, smooth). {\"track\": [x, y, z]} keeps looking at a point every "
-        "frame (also while moving/gliding) until {\"track\": false} or another look.",
+        "frame (also while moving/gliding) until {\"track\": false} or another look. Under a game's camera rig "
+        "the rig turns to the nearest of its 8 directions (eased when duration > 0) and pitches, and the body "
+        "faces the yaw.",
         R"json({"type":"object","properties":{"yaw":{"type":"number"},"pitch":{"type":"number"},
             "at":{"type":"array","items":{"type":"number"}},
             "duration":{"type":"number","description":"seconds to ease the turn (default 0 = instant)"},
             "track":{"description":"[x, y, z] to follow, or false to stop"}}})json",
         true,
-        [p](std::string_view text) {
+        [p, c](std::string_view text) {
             const json a = parseArgs(text);
             const float duration = a.value("duration", 0.0f);
             const auto point = [](const json& v) {
@@ -169,14 +193,23 @@ void dangine::registerSceneTools(Player& player, Scene& scene, SceneToolHooks ho
             } else if (a.contains("at") && a["at"].size() == 3) {
                 p->stopTracking();
                 p->lookAt(point(a["at"]), duration);
+            } else if (dangine::CameraRig* rig = c->cameraRig) { // the game's view: its 8 directions
+                p->stopTracking();
+                if (a.contains("yaw")) {
+                    p->lookAngles(a["yaw"].get<float>(), 0.0f);
+                    rig->setDirection(dangine::directionFromYaw(glm::radians(a["yaw"].get<float>())), duration <= 0.0f);
+                }
+                if (a.contains("pitch")) rig->setPitch(glm::radians(a["pitch"].get<float>()));
             } else {
                 p->stopTracking();
                 p->lookAngles(a.value("yaw", glm::degrees(p->camera().yaw)),
                               a.value("pitch", glm::degrees(p->camera().pitch)), duration);
             }
-            return ok({{"yaw_deg", glm::degrees(p->camera().yaw)},
-                       {"pitch_deg", glm::degrees(p->camera().pitch)},
-                       {"tracking", p->tracking()}});
+            json reply = {{"yaw_deg", glm::degrees(p->camera().yaw)},
+                          {"pitch_deg", glm::degrees(p->camera().pitch)},
+                          {"tracking", p->tracking()}};
+            if (c->cameraRig) reply["view"] = viewJson(*c);
+            return ok(reply);
         }});
 
     dangine::addTool(ToolSpec{"player_jump", "Jump on the next game update (only works when on the ground).",
@@ -199,7 +232,7 @@ void dangine::registerSceneTools(Player& player, Scene& scene, SceneToolHooks ho
         R"json({"type":"object","properties":{"x":{"type":"number"},"y":{"type":"number"},"z":{"type":"number"},
             "tile":{"type":"array","items":{"type":"integer"}},
             "duration":{"type":"number"},"ease":{"type":"boolean"}}})json",
-        true, [p, m](std::string_view text) {
+        true, [p, m, c](std::string_view text) {
             const json a = parseArgs(text);
             glm::vec3 target;
             std::string error;
@@ -209,7 +242,7 @@ void dangine::registerSceneTools(Player& player, Scene& scene, SceneToolHooks ho
                 return ok({{"status", "gliding"}, {"target", vec(target)}, {"duration", duration}});
             }
             p->teleport(target);
-            return ok(stateJson(*p, *m));
+            return ok(stateJson(*p, *m, *c));
         }});
 
     dangine::addTool(ToolSpec{
@@ -269,13 +302,26 @@ void dangine::registerSceneTools(Player& player, Scene& scene, SceneToolHooks ho
         "floor/ceiling (tile, texture) or terrain (biome), with distance and point. Default: from the "
         "player's eye along the view. Options: \"from\" [x,y,z]; \"yaw\"/\"pitch\" in degrees (as "
         "player_look); \"at\" [x,y,z] to aim at a point; \"fan\": {\"count\", \"spread\"} for a horizontal "
-        "sweep (spread in degrees, centred on the aim); \"max\" distance (60).",
+        "sweep (spread in degrees, centred on the aim); \"max\" distance (60). {\"cursor\": true}: along the ray "
+        "under the free cursor through the active view (the camera rig's in a game aimed with the mouse); \"ground\" "
+        "is where it meets the floor the player stands on.",
         R"json({"type":"object","properties":{"from":{"type":"array","items":{"type":"number"}},
             "yaw":{"type":"number"},"pitch":{"type":"number"},"at":{"type":"array","items":{"type":"number"}},
             "fan":{"type":"object","properties":{"count":{"type":"integer"},"spread":{"type":"number"}}},
-            "max":{"type":"number"}}})json",
+            "max":{"type":"number"},"cursor":{"type":"boolean"}}})json",
         false, [p, c, hooks](std::string_view text) {
             const json a = parseArgs(text);
+            if (a.value("cursor", false)) {
+                const auto ray = c->renderer ? dangine::cursorRay(dangine::activeCamera(*c), *c->renderer) : std::nullopt;
+                if (!ray) return err("no free cursor over the picture (captured, or off the picture)");
+                json hit = dangine::probeRay(*c, ray->origin, ray->dir, a.value("max", 500.0f));
+                if (hit.contains("id") && hooks.probed) hooks.probed(*c, hit["id"].get<dangine::Entity>(), hit);
+                hit["from"] = vec(ray->origin);
+                hit["dir"] = vec(ray->dir);
+                // Where it meets the floor the player stands on (a view from outside the level may hit its shell first).
+                if (const auto g = dangine::groundPoint(*ray, p->body().position.y)) hit["ground"] = vec(*g);
+                return ok(hit);
+            }
             const auto v3 = [](const json& j) { return glm::vec3(j[0].get<float>(), j[1].get<float>(), j[2].get<float>()); };
             const glm::vec3 from = a.contains("from") ? v3(a["from"]) : p->camera().position;
             float yaw = p->camera().yaw, pitch = p->camera().pitch;

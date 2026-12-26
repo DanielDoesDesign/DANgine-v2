@@ -39,13 +39,14 @@ public:
     // One tick of the game: dt is always kTickSeconds (app.h); not while a tool is active. The host
     // has just noted where the movers stand (poseSnapshotSystem), so draw them with shownTransform.
     virtual void update(float dt) = 0;
-    // Draws the frame from `camera` (Player::viewCamera: blended between ticks): the player's view
-    // in play, the tool's camera while editing (`editing` true: the world as the editor shows it,
+    // Draws the frame from `camera` (blended between ticks): in play the scene's active view
+    // (activeViewCamera: the game's CameraRig, else the player's first person), the tool's camera while editing (`editing` true: the world as the editor shows it,
     // no HUD or view model).
     virtual void render(FrameContext& frame, const Camera& camera, bool editing) = 0;
     virtual void imgui() {}                              // the game's ImGui windows (not while editing)
     virtual bool onEscape() { return false; }            // as App::onEscape, in play
     virtual bool wantsMouseCapture() const { return true; } // as App::wantsMouseCapture, in play
+    virtual bool freeCursor() const { return false; }       // in play: Input::setFreeCursor (aimed with the mouse)
     virtual std::string perfContext() const { return {}; }
     // The console's `help` header for the game's own commands.
     virtual std::string helpHeader() const { return {}; }

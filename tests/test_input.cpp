@@ -65,3 +65,25 @@ TEST_CASE("input: presses belong to updates, not frames") {
     in.afterUpdate();
     CHECK_FALSE(in.down(Key::W)); // both injected updates used up, within the same frame
 }
+
+TEST_CASE("input: free-cursor play makes the mouse buttons keys, captured or not") {
+    InputImpl in;
+    in.injectPointer(glm::vec2(10.0f, 10.0f), 1u, 0.0f, 2);
+    CHECK_FALSE(in.down(Key::MouseLeft)); // a menu cursor: the buttons are not keys
+    in.afterUpdate();
+    in.afterUpdate();
+    in.setFreeCursor(true);
+    CHECK(in.freeCursor());
+    CHECK_FALSE(in.mouseCaptured());
+    in.injectPointer(glm::vec2(12.0f, 10.0f), 1u, 0.0f, 2);
+    CHECK(in.down(Key::MouseLeft));
+    CHECK(in.pressed(Key::MouseLeft));
+    CHECK(in.pointer() == glm::vec2(12.0f, 10.0f)); // and the cursor still points
+    in.afterUpdate();
+    CHECK(in.down(Key::MouseLeft));
+    CHECK_FALSE(in.pressed(Key::MouseLeft));
+    in.afterUpdate();
+    CHECK_FALSE(in.down(Key::MouseLeft));
+    in.setFreeCursor(false);
+    CHECK_FALSE(in.freeCursor());
+}

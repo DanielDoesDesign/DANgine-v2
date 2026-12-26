@@ -18,7 +18,7 @@ enum class Key : std::uint16_t {
     Insert = 73, Home, PageUp, Delete, End, PageDown,
     Right = 79, Left = 80, Down = 81, Up = 82,
     LCtrl = 224, LShift = 225, LAlt = 226, RCtrl = 228, RShift = 229, RAlt = 230,
-    // Mouse buttons share the key state (only while the mouse is captured by the game).
+    // Mouse buttons share the key state (while the mouse is captured by the game, or in free-cursor play).
     MouseLeft = 500, MouseRight = 501, MouseMiddle = 502,
 };
 
@@ -33,12 +33,17 @@ public:
     // Captured: the cursor is hidden and held, mouseDelta turns the camera.
     virtual bool mouseCaptured() const = 0;
     virtual void setMouseCaptured(bool captured) = 0;
+    // Free-cursor play (a game aimed with the mouse): the cursor stays visible and free over the game,
+    // pointer() is where it points, and the mouse buttons pressed over the picture (not over an ImGui
+    // window) are keys (Key::MouseLeft...) as when captured. Capturing still works (the editor's look).
+    virtual bool freeCursor() const = 0;
+    virtual void setFreeCursor(bool on) = 0;
     // The free (uncaptured) cursor for menus, in the 2D overlay's UI pixels; (-1, -1) when it is
     // captured or outside the picture. `pointerClicked`: left button went down this frame.
     virtual glm::vec2 pointer() const = 0;
     virtual bool pointerClicked() const = 0;
     // A mouse button held over the free cursor (0 left, 1 right, 2 middle); false while captured
-    // (then the buttons are keys: Key::MouseLeft...).
+    // (then the buttons are keys: Key::MouseLeft..., as they are in free-cursor play too).
     virtual bool pointerDown(int button) const = 0;
     // A key (or mouse button) that went down this frame, for "press a key" prompts.
     virtual std::optional<Key> anyPressed() const = 0;

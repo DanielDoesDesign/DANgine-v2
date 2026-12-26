@@ -1,0 +1,84 @@
+{
+  "name": "player_goto, player_look, player_state and player_teleport work under the camera rig",
+  "steps": [
+    {
+      "step": 5
+    },
+    {
+      "tool": "player_state"
+    },
+    {
+      "tool": "player_goto",
+      "args": {
+        "x": 8.5,
+        "z": 5.5
+      }
+    },
+    {
+      "until": {
+        "watch": "pl_goal_active",
+        "eq": 0
+      },
+      "max": 600
+    },
+    {
+      "expect": "pl_goal_arrived",
+      "eq": 1,
+      "note": "the autopilot walks the body under the rig"
+    },
+    {
+      "expect": "pl_x",
+      "near": 8.5,
+      "tol": 0.2
+    },
+    {
+      "expect": "pl_z",
+      "near": 5.5,
+      "tol": 0.2
+    },
+    {
+      "expect": "rig_dir",
+      "eq": 7,
+      "note": "the autopilot does not turn the camera"
+    },
+    {
+      "tool": "player_look",
+      "args": {
+        "yaw": 135,
+        "duration": 0.3
+      }
+    },
+    {
+      "step": 30
+    },
+    {
+      "expect": "rig_dir",
+      "eq": 5,
+      "note": "player_look turns the rig, eased"
+    },
+    {
+      "expect": "pl_yaw",
+      "near": 135,
+      "tol": 0.1,
+      "note": "and the body faces the yaw"
+    },
+    {
+      "tool": "player_teleport",
+      "args": {
+        "x": 3,
+        "z": 3
+      }
+    },
+    {
+      "step": 2
+    },
+    {
+      "expect": "pl_x",
+      "near": 3,
+      "tol": 0.01
+    },
+    {
+      "tool": "player_state"
+    }
+  ]
+}

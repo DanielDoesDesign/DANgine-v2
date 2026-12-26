@@ -1,4 +1,6 @@
 #include <dangine/levels.h>
+
+#include <dangine/camera_rig.h>
 #include <dangine/player.h>
 
 #include <dangine/area_entities.h>
@@ -442,7 +444,7 @@ bool loadOutdoors(Scene& scene, const json& j) {
     chunks.hooks.vertexColor = [shade = std::make_shared<const TerrainShade>(TerrainShade{map, scene.world.lighting, scene.world.biomes, look})](
                                    const glm::vec3& p, const glm::vec3& n) { return terrainColor(*shade, p, n); };
     chunks.hooks.meshOptions = [&scene, cell = ts.cellSize](ChunkKey key, float) { // detail by distance (chunk_render.h)
-        return chunkMeshOptions(key, scene.player ? scene.player->camera().position : glm::vec3(0.0f), cell);
+        return chunkMeshOptions(key, activeCamera(scene).position, cell);
     };
     ChunkWorld world;
     world.level = std::make_shared<const json>(j);

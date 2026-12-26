@@ -15,6 +15,7 @@
     {"expect": "pc_capacity_h", "eq": 1080},
     {"expect": "pc_capacity_w", "eq": 1728},
     {"expect": "pc_target_allocs", "eq": 1, "note": "allocated once, when the pixel camera reserved it"},
+    {"step": 300, "note": "the camera rig eases onto the player as it lands"},
     {"exec": "pc_project 3 0 3", "note": "the player start: where the camera looks"},
     {"expect": "pc_proj_ok", "eq": 1},
     {"expect": "pc_proj_x", "near": 288.806, "tol": 0.05},

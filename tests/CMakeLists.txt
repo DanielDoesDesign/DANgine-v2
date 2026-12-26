@@ -19,6 +19,7 @@ set(engine_test_files
     test_pixelcam.cpp
     test_sprites.cpp test_sprites8.cpp
     test_tiles.cpp
+    test_camera_rig.cpp
     # the editor library
     test_level_files.cpp test_gizmo3d.cpp test_cad_geometry.cpp test_area_view.cpp test_chunk_view.cpp)
 set(game_test_files
