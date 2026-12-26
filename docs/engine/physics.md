@@ -8,7 +8,8 @@ M15 step 14). The movement feel (acceleration, friction, jumps) stays in our cod
 ## CollisionWorld (`collision.h`, `engine/src/physics/collision.cpp`)
 
 - Holds axis-aligned boxes (`AABB`), convex `Brush`es (sets of planes: ramps, slopes, chamfers),
-  and the terrain as heightfield tiles, one per chunk (`addTerrainTile` / `removeTerrainTile`). In
+  triangle meshes (`addTriangleMesh`: a Blender cave's rock, see below) and the terrain as
+  heightfield tiles, one per chunk (`addTerrainTile` / `removeTerrainTile`). In
   Jolt they are static bodies: boxes, convex hulls and triangle meshes, on two layers (solids and
   terrain). `optimize()` rebuilds Jolt's broadphase after a level load.
 - Each solid gets a `ColliderId` (never reused) and a tag. `removeTagged(tag)` takes a group away
@@ -26,8 +27,14 @@ M15 step 14). The movement feel (acceleration, friction, jumps) stays in our cod
   2026-12-26: limits in the settings, cvars to tune them live); monsters keep their settings'. `MoveResult` says which axes were blocked and gives the contact
   normals (the hit face's) and the ground normal.
 - `overlaps(box)` ignores touching and the millimetre a slope can leave; `raycast(origin, dir,
-  maxDist, RayHit&)` covers boxes, brushes and terrain and names the collider hit. They are used for
-  arrows, monster sight, doors and editor picking.
+  maxDist, RayHit&)` covers every solid and terrain, names the collider hit and, on a triangle mesh,
+  its area. They are used for arrows, monster sight, doors and editor picking.
+- **Triangle meshes** (`addTriangleMesh(corners, area, tag)`, M15 step 17): three world-space corners
+  per triangle, one Jolt `MeshShape` body on the solid layer. Only front faces collide, so a cave
+  modelled as an inward-facing shell holds whoever is inside and lets rays from outside pass. The
+  mesh carries one area id, returned in `RayHit::area`; scene levels add one mesh per area
+  (`addSceneCollision`, `docs/engine/levels.md`) and find a point's area by a ray straight down
+  (`sceneAreaAt`).
 - Level loading fills it: grid walls and brushes (`addGridMapColliders`), blocks, model colliders
   from cube lists, and `Solid` entities. Nothing is added per frame.
 - **Characters** (`Character`, `moveCharacter`): a capsule (radius, height, step height, slope

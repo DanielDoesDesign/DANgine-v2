@@ -1,6 +1,6 @@
 #pragma once
-// Static collision world of axis-aligned boxes, convex brushes and terrain tiles. The solids live in
-// a Jolt Physics world (static bodies: boxes, convex hulls, triangle meshes for terrain), which
+// Static collision world of axis-aligned boxes, convex brushes, triangle meshes (caves) and terrain
+// tiles. The solids live in a Jolt Physics world (static bodies: boxes, convex hulls, triangle meshes), which
 // answers every query. Movement is swept collide-and-slide on Jolt's shape casts: the moving box is
 // cast along the move, stops just short of the first surface it would enter (so fast movers cannot
 // tunnel through thin walls), and the rest of the move slides along that surface (and along the
@@ -85,6 +85,7 @@ struct RayHit {
     glm::vec3 point{0.0f};
     glm::vec3 normal{0.0f}; // of the surface hit, out of the solid
     std::uint32_t collider = 0; // the ColliderId hit; 0 for terrain
+    int area = -1;              // a triangle mesh's area (addTriangleMesh); -1 for anything else
 };
 
 // A solid in a CollisionWorld, from addBox / addBrush. Ids are never reused.
@@ -93,9 +94,10 @@ using ColliderId = std::uint32_t;
 // What colliders() reports about one solid.
 struct ColliderInfo {
     ColliderId id = 0;
-    AABB bounds;       // the box, or the brush's bounds
+    AABB bounds;       // the box, or the brush's or mesh's bounds
     int tag = 0;
     bool brush = false;
+    bool mesh = false; // a triangle mesh (addTriangleMesh)
 };
 
 // A character: a capsule that walks through a CollisionWorld on Jolt's character controller
@@ -163,10 +165,16 @@ public:
     ColliderId addBox(const AABB& box, int tag = 0);
     // A convex solid (see Brush); `tag` as for boxes.
     ColliderId addBrush(const Brush& brush, int tag = 0);
+    // A static triangle mesh (a Blender cave's rock): three corners per triangle, world space. Only
+    // the front faces (counter-clockwise seen from outside the rock, the side one walks on) collide, so
+    // a cave's inward-facing shell holds whoever is inside. `area` comes back in RayHit::area (the
+    // scene level's area of these triangles; -1 none); `tag` as for boxes. Fewer than one triangle
+    // adds nothing (and returns 0).
+    ColliderId addTriangleMesh(const std::vector<glm::vec3>& corners, int area = -1, int tag = 0);
     void removeTagged(int tag); // every solid with this (non-zero) tag
-    // Every solid, boxes first, each kind in the order added.
+    // Every solid: boxes, brushes, then meshes, each kind in the order added.
     std::vector<ColliderInfo> colliders() const;
-    std::size_t colliderCount() const { return boxes_.size() + brushes_.size(); }
+    std::size_t colliderCount() const { return boxes_.size() + brushes_.size() + meshes_.size(); }
     // The id the next add will get: solids added after this call have ids >= it.
     ColliderId nextId() const { return nextId_; }
     // Regroups one solid (e.g. a streamed entity's, so removeTagged takes it away with its entity).
@@ -212,8 +220,16 @@ private:
         int tag;
         std::uint32_t body;
     };
+    struct MeshSolid {
+        ColliderId id;
+        AABB bounds;
+        int area;
+        int tag;
+        std::uint32_t body;
+    };
     std::vector<BoxSolid> boxes_;
     std::vector<BrushSolid> brushes_;
+    std::vector<MeshSolid> meshes_;
     ColliderId nextId_ = 1;
     struct TerrainTile {
         int id = 0;

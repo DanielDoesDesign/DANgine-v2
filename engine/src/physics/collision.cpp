@@ -193,6 +193,7 @@ CollisionWorld::Jolt& CollisionWorld::jolt() const {
 void CollisionWorld::clear() {
     boxes_.clear();
     brushes_.clear();
+    meshes_.clear();
     terrainTiles_.clear();
     jolt_.reset(); // every body goes with it; the next add starts a fresh world
 }
@@ -226,6 +227,21 @@ ColliderId CollisionWorld::addBrush(const Brush& brush, int tag) {
     return nextId_++;
 }
 
+ColliderId CollisionWorld::addTriangleMesh(const std::vector<glm::vec3>& corners, int area, int tag) {
+    if (corners.size() < 3) return 0;
+    Jolt& j = jolt(); // first: Jolt's containers need its allocator
+    AABB bounds{corners.front(), corners.front()};
+    for (const glm::vec3& c : corners) bounds.min = glm::min(bounds.min, c), bounds.max = glm::max(bounds.max, c);
+    const glm::vec3 centre = (bounds.min + bounds.max) * 0.5f; // the body's origin: vertices stay small floats
+    JPH::TriangleList tris;
+    tris.reserve(corners.size() / 3);
+    const auto local = [&](const glm::vec3& p) { return JPH::Float3(p.x - centre.x, p.y - centre.y, p.z - centre.z); };
+    for (std::size_t i = 0; i + 2 < corners.size(); i += 3) tris.push_back(JPH::Triangle(local(corners[i]), local(corners[i + 1]), local(corners[i + 2])));
+    const std::uint32_t body = j.add(JPH::MeshShapeSettings(tris), centre, kSolidLayer, nextId_);
+    meshes_.push_back({nextId_, bounds, area, tag, body});
+    return nextId_++;
+}
+
 void CollisionWorld::removeTagged(int tag) {
     if (tag == 0) return;
     for (const BoxSolid& b : boxes_) {
@@ -234,8 +250,12 @@ void CollisionWorld::removeTagged(int tag) {
     for (const BrushSolid& b : brushes_) {
         if (b.tag == tag) jolt_->remove(b.body);
     }
+    for (const MeshSolid& m : meshes_) {
+        if (m.tag == tag) jolt_->remove(m.body);
+    }
     std::erase_if(boxes_, [tag](const BoxSolid& b) { return b.tag == tag; });
     std::erase_if(brushes_, [tag](const BrushSolid& b) { return b.tag == tag; });
+    std::erase_if(meshes_, [tag](const MeshSolid& m) { return m.tag == tag; });
 }
 
 std::vector<ColliderInfo> CollisionWorld::colliders() const {
@@ -243,6 +263,7 @@ std::vector<ColliderInfo> CollisionWorld::colliders() const {
     out.reserve(colliderCount());
     for (const BoxSolid& b : boxes_) out.push_back({b.id, b.box, b.tag, false});
     for (const BrushSolid& b : brushes_) out.push_back({b.id, b.brush.bounds, b.tag, true});
+    for (const MeshSolid& m : meshes_) out.push_back({m.id, m.bounds, m.tag, false, true});
     return out;
 }
 
@@ -252,6 +273,9 @@ void CollisionWorld::setTag(ColliderId id, int tag) {
     }
     for (BrushSolid& b : brushes_) {
         if (b.id == id) b.tag = tag;
+    }
+    for (MeshSolid& m : meshes_) {
+        if (m.id == id) m.tag = tag;
     }
 }
 
@@ -271,6 +295,11 @@ void CollisionWorld::moveCollider(ColliderId id, const glm::vec3& delta) {
         b.brush.bounds = b.brush.bounds.translated(delta);
         for (Plane& p : b.brush.planes) p.dist += glm::dot(p.normal, delta);
         shift(b.body, b.brush.bounds);
+    }
+    for (MeshSolid& m : meshes_) {
+        if (m.id != id) continue;
+        m.bounds = m.bounds.translated(delta);
+        shift(m.body, m.bounds);
     }
 }
 
@@ -670,6 +699,9 @@ bool CollisionWorld::raycast(const glm::vec3& origin, const glm::vec3& dir, floa
     const JPH::Body& body = lock.GetBody();
     const glm::vec3 normal = toGlm(body.GetWorldSpaceSurfaceNormal(closest.mHit.mSubShapeID2, JPH::RVec3(point.x, point.y, point.z)));
     hit = {t, point, normal, static_cast<std::uint32_t>(body.GetUserData())};
+    for (const MeshSolid& m : meshes_) {
+        if (m.id == hit.collider) hit.area = m.area;
+    }
     return true;
 }
 

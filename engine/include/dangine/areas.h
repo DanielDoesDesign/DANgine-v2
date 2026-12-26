@@ -34,6 +34,7 @@
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 
+#include <functional>
 #include <vector>
 
 namespace dangine {
@@ -78,6 +79,9 @@ struct AreaGraph {
     glm::ivec2 size{0};         // columns, rows of the lookup
     std::vector<int> tileArea;  // area per tile, row major; -1 where solid (storey 0)
     std::vector<AreaLayer> layers; // per storey (layers[0] repeats storey 0's lookup above)
+    // Tile-free graphs (scene levels, scene_level.h): where a point is, in place of the tile lookup.
+    // Empty for grid levels.
+    std::function<int(const glm::vec3&)> locate;
 };
 
 // Inputs to buildAreas.
@@ -93,7 +97,7 @@ AreaGraph buildAreas(const GridMap& map, const AreaSettings& settings = {});
 int areaAtTile(const AreaGraph& graph, glm::ivec2 tile);
 // Area of a world tile in a storey, -1 where it is solid there or outside that storey's plan.
 int areaAtCell(const AreaGraph& graph, glm::ivec2 tile, int storey);
-// Area holding a world point: of the areas its tile belongs to (one per storey open there), those
+// Area holding a world point: graph.locate's answer when set (scene levels); else of the areas its tile belongs to (one per storey open there), those
 // whose bounds hold the point vertically (inclusive); of these the one whose floor at the tile is
 // highest at most 0.05 above the point, else the first. -1 if none.
 int areaAt(const AreaGraph& graph, const glm::vec3& position);

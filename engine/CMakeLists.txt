@@ -37,6 +37,7 @@ add_library(dangine STATIC
     src/world/dungeon_gen.cpp
     src/world/heightfield.cpp
     src/world/areas.cpp
+    src/world/scene_level.cpp
     src/render/gl/gl_backend.cpp
     src/ui/overlay.cpp
     src/ui/console_view.cpp

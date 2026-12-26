@@ -503,6 +503,7 @@ int areaAtCell(const AreaGraph& graph, glm::ivec2 tile, int storey) {
 }
 
 int areaAt(const AreaGraph& graph, const glm::vec3& position) {
+    if (graph.locate) return graph.locate(position);
     const glm::ivec2 tile(static_cast<int>(std::floor(position.x / graph.tileSize)),
                           static_cast<int>(std::floor(position.z / graph.tileSize)));
     int first = -1, best = -1;

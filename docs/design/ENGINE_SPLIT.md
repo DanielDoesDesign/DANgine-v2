@@ -60,7 +60,7 @@ steps 0b and 0c (Blender work done early, by mistake) and step 11, which the use
 | Step | What |
 |---|---|
 | 16 | Engine glTF loader on `cgltf` (`dangine/gltf_model.h`): **done** (40/40 engine tests). Nodes with extras, parts per material baked into scene space, embedded base-colour images decoded; tested on `cave_fixture.glb`. Built early, during step 13, by a helper agent the user asked for (it touches no physics) |
-| 17 | Cave collision through Jolt triangle meshes |
+| 17 | Cave collision through Jolt triangle meshes: **done** (41/41 engine tests). `CollisionWorld::addTriangleMesh` (front faces collide, an area id per mesh in `RayHit::area`); `scene_level.h` reads the export's contract (areas, portals, `_col` meshes, `dg_nocollide`), adds one mesh per area and builds the tile-free area graph, whose `AreaGraph::locate` is a ray down (`sceneAreaAt`). Tested on `cave_fixture.glb`: a character lands, walks the tunnel into hall and stops at its wall; rays name the area; portal culling sees hall from start only when facing it |
 | 18 | Scene levels: a World built from a `.glb` (areas, portals, lighting, hot reload) |
 | 19 | The editor opens, reimports and places entities in scene levels |
 | 20 | Cave navigation (Recast/Detour navmesh) for brains and `player_goto` |
