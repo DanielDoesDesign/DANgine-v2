@@ -266,6 +266,82 @@ falls back to 0.
 
 ---
 
+## Step 15: the vertical slice
+
+Written when steps 12–14 are merged: it joins their results (mobs on flow fields, combat, loot) with
+Squadfare's buildings, waves, economy and TowerD, so it starts from a `port` that holds them.
+
+---
+
+## Step 16: engine UI layout widgets, then Squadfare's screens
+
+**Not started: the port stops at the playable slice (step 15), user 2026-12-26. Kept for later.**
+
+Worktree `DANgine-ui` / `port-ui`, MCP 7800.
+
+**Goal.** Games build menus and HUD screens from engine widgets that lay themselves out, drawn crisp
+on the screen layer, with mouse and keyboard/gamepad navigation; Squadfare's screens are the first
+users.
+
+**Decided.** Q44 engine layout widgets first, then Squadfare's screens on them. Q10 the screen UI layer
+after the upscale (built in step 6: `setUILayer(UILayer::Screen)`, `screenCanvas()`; the low-res
+`UILayer::Frame` stays). ImGui stays the editor's and debug tools' UI only, never the game's.
+
+**Source.** `Game/UI/` (UIManager, layers, overlays), `Screens/` (MainMenu, LevelSelect,
+PreGameScreen, PostGameScreen, PauseMenu, SettingsMenu), `Game/hudUI.gd`. Port the screens' content
+and flow, not Godot's Control tree.
+
+**Build.**
+- Engine core (`engine/include/dangine/ui/`, `engine/src/ui/`): a small retained or immediate-mode
+  widget layer on the renderer's 2D calls (`drawRect`, `drawText`, `drawImage`): rows, columns,
+  padding, anchors; label, button, toggle, slider, list; focus and navigation by mouse, keys and
+  pad; a screen stack (push, pop, modal) that a game drives and that pauses the game when asked.
+  Widgets are found and pressed over MCP by name (a `ui_tree` tool or watches, and a `ui_press`
+  command), so scenarios drive menus without clicks at pixel positions.
+- Squadfare: the pause menu (resume, settings, quit to level select), settings (the cvars that matter:
+  volume placeholders, zoom, keys shown), level select (the nine maps from `assets/maps/*.json`
+  metadata: title, description, modes), pre-game and post-game as stubs (the match states come in step
+  15).
+
+**Prove.** Unit tests: layout (sizes and positions of nested rows and columns at two canvas sizes),
+focus order and navigation, the screen stack. Scenarios prefixed `ui_`: open the pause menu with
+Escape, navigate to settings and back by keys, press "resume" by name; level select lists nine maps and
+loading one changes `map_w`. Verified over MCP (the widget tree as text), not screenshots.
+
+---
+
+## Step 17: editor viewports and layouts
+
+**Not started: the port stops at the playable slice (step 15), user 2026-12-26. Kept for later.**
+
+Worktree `DANgine-viewports` / `port-viewports`, MCP 7801.
+
+**Goal.** One editor, two saved layouts: the studio and the in-game mode show the same core panels
+(menu bar, tools, outliner, properties, views) and the game's own panels. Each game picks its viewport
+kinds.
+
+**Decided.** In-game editor layout (2026-12-26): in-game starts light, with the menu bar only and
+panels on demand. Core viewport kinds with per-game saved layouts: Squadfare gets one gridded 3D view
+with no simulation (the sandbox would keep its four, but the sandbox is not touched). The `.vox`
+importer goes into the core asset import. Placing entities on tiles.
+
+**Build.**
+- Editor core (`engine/src/editor/`, `editor_host.*`): viewport kinds (3D perspective, 3D ortho with a
+  grid, and the opt-in Top/Front/Side from `edmod::Ortho`), a layout description per game in its
+  `EditorLayer` (which panels, which views, docked where), saved and restored per game and per mode
+  (studio, in-game). In-game: the menu bar with a Windows menu that opens the panels.
+- The `.vox` importer (MagicaVoxel) in the core asset import: a voxel model becomes a mesh asset
+  (greedy or per-face quads, palette colours), unit tested on a small committed file.
+- Placing entities on tiles: Select/Place snaps the placed entity's y to the tile height (step 8's
+  `tileHeightAt`, through a hook the tiles module provides, so the editor core doesn't know tiles).
+
+**Prove.** Unit tests: layout save and load round trip, the `.vox` reader (size, palette, a voxel's
+colour). Scenarios prefixed `editor_viewports_`: Squadfare's studio opens with its one 3D view, F4
+in-game shows only the menu bar and opening the outliner from the Windows menu shows it (watches or
+the editor's panel list over MCP), placing an entity on a slope puts it on the surface.
+
+---
+
 ## Answered (2026-12-26)
 
 The exporter is Python; the free sprite pack is dev-only; the sandbox is not touched (it may break).

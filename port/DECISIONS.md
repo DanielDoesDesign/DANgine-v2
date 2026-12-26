@@ -117,3 +117,4 @@ From the interview on 2026-12-26 (questions in `port/QUESTIONS.md`; the plan is 
 | Map exporter (2026-12-26) | **Python** in DANgine (`tools/squadfare/`), reading the `.tres` text; no Godot (not installed on this ARM64 machine), the reference copy stays untouched. |
 | Free sprite pack (2026-12-26) | **dev only**, git-ignored like the Premium packs (Q51). Tests use a small committed placeholder sheet. |
 | Sandbox during the port (2026-12-26) | **not touched**: engine changes may break it ("let it break"); it is fixed when it moves onto the host. |
+| Stop point (2026-12-26) | The port stops when the playable vertical slice (step 15) is ready. Steps 16 (UI) and 17 (editor viewports) are not started; their briefs stay in BRIEFS.md. |

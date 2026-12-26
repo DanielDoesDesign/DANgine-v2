@@ -46,11 +46,11 @@ reviews, merges and does the integration between steps.
 | Step | Agent | Port | Owns |
 |---|---|---|---|
 | 6 | pixelcam (done, merged) | 7791 | `engine/modules/pixelcam/`; the blit / after-blit hooks in `gl_backend.cpp`, `blit.frag`, `renderer.h`; Squadfare's camera setup in `squadfare.cpp` |
-| 7 | camrig | 7792 | `player.h/.cpp` (the Player split), new `camera_rig.h/.cpp`, the active camera in `scene.h`, `input.h`, `input.cpp`, `input_impl.h` (free cursor), `scene_tools.cpp`, the systems that read the player's camera |
-| 8 | tiles (done, merged) | 7793 | `engine/modules/tiles/`; level metadata fields and a level-kind hook in `levels.cpp` / `levels.h`; `game/squadfare/assets/maps/tiles_test.*`, `assets/textures/DanTiles-64.png` and the material table |
+| 7 | camrig (done, merging) | 7792 | `player.h/.cpp` (the Player split), new `camera_rig.h/.cpp`, the active camera in `scene.h`, `input.h`, `input.cpp`, `input_impl.h` (free cursor), `scene_tools.cpp`, the systems that read the player's camera |
+| 8 | tiles (done, merging) | 7793 | `engine/modules/tiles/`; level metadata fields and a level-kind hook in `levels.cpp` / `levels.h`; `game/squadfare/assets/maps/tiles_test.*`, `assets/textures/DanTiles-64.png` and the material table |
 | 9 | maps (done, merged) | 7794 | `tools/squadfare/`; `game/squadfare/assets/maps/` (the nine exported maps) |
 | 10 | sprites (done, merged) | 7795 | `SpriteVisual` in `components.h`; `drawSprite`, the sprite batch and the sprite shaders (facing mode, depth offset, flash); `engine/modules/sprites8/`; `tools/sprites/`; `game/squadfare/assets_dev/` (git-ignored); blob shadows |
-| 11 | move (running; took step 9's slot) | 7796 | `player_controller.h/.cpp` (`PlayerInput`, `PlayerController`); Squadfare's movement rules (`game/squadfare/src/movement.*`, its CSV in `assets/data/`) |
+| 11 | move (done, merging) | 7796 | `player_controller.h/.cpp` (`PlayerInput`, `PlayerController`); Squadfare's movement rules (`game/squadfare/src/movement.*`, its CSV in `assets/data/`) |
 | 12 | occupancy (running; took step 6's slot) | 7797 | `engine/modules/occupancy/` (the grid and the probed body); sleep opt-out in `sleep.cpp` and its level / entity flag; the benchmark scenario |
 | 13 | flowfield (running; took step 10's slot) | 7798 | `engine/modules/flowfield/`; its debug-draw view and scenarios |
 | 14 | combat (running; took step 8's slot) | 7799 | `engine/modules/combat/`, `engine/modules/loot/`, `engine/modules/particles/`; Squadfare's weapon rows (`game/squadfare/assets/data/weapons.csv`) and `game/squadfare/src/combat.*` |
