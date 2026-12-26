@@ -59,7 +59,7 @@ steps 0b and 0c (Blender work done early, by mistake) and step 11, which the use
 | 13 | `CollisionWorld` on Jolt Physics (boxes, convex hulls, heightfields, triangle meshes); the feel numbers recorded first |
 | 14 | Player and monsters as Jolt `CharacterVirtual` capsules; the movement feel matched to M14 |
 | 15 | Blender Lab's official MCP server registered in `.mcp.json` as `blender` |
-| 16 | Engine glTF loader on `cgltf` (`dangine/gltf_model.h`) |
+| 16 | Engine glTF loader on `cgltf` (`dangine/gltf_model.h`): **done** (40/40 engine tests). Nodes with extras, parts per material baked into scene space, embedded base-colour images decoded; tested on `cave_fixture.glb`. Built early, during step 13, by a helper agent the user asked for (it touches no physics) |
 | 17 | Cave collision through Jolt triangle meshes |
 | 18 | Scene levels: a World built from a `.glb` (areas, portals, lighting, hot reload) |
 | 19 | The editor opens, reimports and places entities in scene levels |

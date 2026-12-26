@@ -8,6 +8,7 @@ find_package(nlohmann_json CONFIG REQUIRED)
 find_package(httplib CONFIG REQUIRED)
 find_package(Stb REQUIRED)
 find_package(Jolt CONFIG REQUIRED) # collision (CollisionWorld, physics.md)
+find_path(CGLTF_INCLUDE_DIR cgltf.h REQUIRED) # header-only: Blender .glb levels (gltf_model.h)
 
 add_library(dangine STATIC
     src/core/log.cpp
@@ -29,6 +30,7 @@ add_library(dangine STATIC
     src/render/ui_batch.cpp
     src/render/sprite_batch.cpp
     src/assets/obj_model.cpp
+    src/assets/gltf_model.cpp
     src/anim/anim.cpp
     src/anim/sequence.cpp
     src/anim/bbmodel.cpp
@@ -85,7 +87,7 @@ add_library(DANgine::engine ALIAS dangine)
 
 target_include_directories(dangine
     PUBLIC  ${CMAKE_CURRENT_SOURCE_DIR}/include
-    PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${Stb_INCLUDE_DIR}
+    PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${Stb_INCLUDE_DIR} ${CGLTF_INCLUDE_DIR}
 )
 target_compile_features(dangine PUBLIC cxx_std_20)
 # The engine menu (F12) is in debug builds only; release builds have none (engine_menu.h).

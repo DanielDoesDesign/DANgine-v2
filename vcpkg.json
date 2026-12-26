@@ -12,6 +12,7 @@
     { "name": "cpp-httplib", "default-features": false },
     "doctest",
     "blend2d",
-    "joltphysics"
+    "joltphysics",
+    "cgltf"
   ]
 }

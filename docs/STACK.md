@@ -26,11 +26,11 @@ user approves them (see CLAUDE.md).
 | **nlohmann-json** | levels, settings, scenarios, quests, cutscenes and the MCP protocol |
 | **cpp-httplib** | the MCP server's HTTP transport |
 | **Blend2D** | anti-aliased 2D vector drawing for the editor's ortho views (editor library only) |
+| **cgltf** | reading glTF (`.glb`): the Blender cave levels (`gltf_model.h`) |
 | **doctest** | unit tests (`tests/test_*.cpp`) |
 
 Planned for M15 steps 13–21, already approved: **Jolt Physics** (collision and characters),
-**cgltf** (Blender `.glb` levels), **recastnavigation** (cave navmesh), and **uv** (runs the
-official Blender MCP).
+**recastnavigation** (cave navmesh), and **uv** (runs the official Blender MCP).
 
 ## Content tools
 
