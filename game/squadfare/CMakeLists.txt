@@ -6,9 +6,10 @@
 # Both executables build into a folder of their own (build/<preset>/squadfare/) with the shaders and assets.
 add_library(squadfare_game STATIC
     src/squadfare.cpp
+    src/mobs.cpp
 )
 target_include_directories(squadfare_game PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
-target_link_libraries(squadfare_game PUBLIC DANgine::engine)
+target_link_libraries(squadfare_game PUBLIC DANgine::engine DANgine::occupancy)
 
 # The game layer includes no editor header (checked on every build).
 add_custom_target(squadfare_layer_check ALL

@@ -61,7 +61,7 @@ void sleepSystem(Scene& scene, float wakeRadius, float margin, int wakeHops) {
             continue;
         }
         const Transform* t = reg.get<Transform>(e);
-        if (!pt || !t || e == scene.playerEntity || fighting(scene, e)) {
+        if (!pt || !t || e == scene.playerEntity || !scene.world.sleeps || reg.has<StayAwake>(e) || fighting(scene, e)) {
             if (asleep) reg.remove<Asleep>(e);
             continue;
         }

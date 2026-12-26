@@ -540,6 +540,7 @@ bool loadLevel(Scene& scene, const std::string& name, const std::string& spawn) 
             scene.world.view.fog.heightBase = fj.value("heightBase", 0.0f);
             scene.world.view.fog.heightFalloff = fj.value("heightFalloff", outdoors ? 0.12f : 0.45f);
             scene.world.view.fog.scatter = fj.value("scatter", outdoors ? 0.35f : 0.7f);
+            scene.world.sleeps = j.value("sleep", true); // "sleep": false keeps everything awake (sleep.h)
             if (scene.levelHooks.finish) scene.levelHooks.finish(scene, j);
             scene.loadStats.mark("entities");
             rebuildBlocks(scene, j.value("blocks", json())); // blockout shapes, after the level's geometry and light
