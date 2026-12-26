@@ -9,6 +9,7 @@ add_library(squadfare_game STATIC
     src/combat.cpp
     src/buildings/building.cpp
     src/buildings/spawner.cpp
+    src/buildings/turret.cpp
     src/camera/camera_rig.cpp
     src/navigation/tile_navigation.cpp
     src/agents/agent_factory.cpp

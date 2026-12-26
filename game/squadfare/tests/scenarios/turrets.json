@@ -1,0 +1,13 @@
+{
+  "name": "turrets: an allied turret leaves the player alone, picks the enemy that walks into its 10 m, fires every 0.5 s and kills it",
+  "steps": [
+    {"step": 5},
+    {"exec": "sf_building turret 9 5 1"},
+    {"step": 30},
+    {"expect": "sf_turret_shots", "eq": 0, "note": "the player (team 1) is no target"},
+    {"exec": "sf_spawn zombie_scout 3 6"},
+    {"until": {"watch": "sf_turret_shots", "ge": 1}, "max": 30, "note": "6 m away: in range at once"},
+    {"until": {"watch": "sf_zombies", "eq": 0}, "max": 600, "note": "30 health, 10 a bullet"},
+    {"expect": "sf_turret_shots", "ge": 3}
+  ]
+}

@@ -1,5 +1,6 @@
 #include "buildings/building.h"
 #include "buildings/spawner.h"
+#include "buildings/turret.h"
 
 #include <dangine/console.h>
 #include <dangine/combat/damage.h>
@@ -84,6 +85,7 @@ EntityId spawnBuilding(Scene& scene, const Kind& k, const glm::vec3& at, float y
     scene.world.collision.addBox({at - half, at + half + glm::vec3(0.0f, k.size.y, 0.0f)}, tag);
     reg.add<Building>(e, {.kind = k.name, .size = k.size, .colliderTag = tag});
     if (std::string_view(k.name) == "spawner") reg.add<Spawner>(e); // its props from the level entry (spawner.h)
+    if (std::string_view(k.name) == "turret") reg.add<TurretGun>(e); // turret.h
     return e;
 }
 
