@@ -5,6 +5,8 @@
 // (dangine_pixelcam) from a fixed angle; the camera rig, tiles, sprites, flow fields and the match
 // loop arrive in later steps.
 #include <dangine/area_cull.h>
+#include <dangine/flowfield/flow_demo.h>
+#include <dangine/flowfield/flow_fields.h>
 #include <dangine/game.h>
 #include <dangine/pixelcam/pixel_camera.h>
 
@@ -22,6 +24,8 @@ private:
 
     dangine::GameContext* ctx_ = nullptr;
     dangine::pixelcam::PixelCamera pixelCamera_;
+    dangine::flowfield::FlowFields flow_;                 // flow fields (dangine_flowfield); terrain from the tiles after step 8
+    dangine::flowfield::FlowDemo flowDemo_{flow_};        // ff_demo: a demo terrain and mover (tests, MCP)
     dangine::AreaCull cull_;
     double time_ = 0.0;
     bool levelOk_ = false;

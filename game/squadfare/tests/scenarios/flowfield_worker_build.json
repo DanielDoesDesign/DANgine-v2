@@ -1,0 +1,21 @@
+{
+  "name": "flow field builds on a worker: ff_demo 512 lays a 512 x 512 terrain; its cost map and field search (hundreds of ms in debug) run on the job system while the main thread keeps ticking one tick a frame, with no long frame; the commit is a pointer swap",
+  "steps": [
+    {"step": 3},
+    {"exec": "ff_demo 512"},
+    {"step": 1},
+    {"expect": "ff_building", "eq": 1, "note": "a frame later the build is still on a worker"},
+    {"expect": "ff_fields", "eq": 0},
+    {"exec": "hitch_reset"},
+    {"until": {"watch": "ff_building", "eq": 0}, "max": 1200},
+    {"expect": "ff_fields", "eq": 1},
+    {"expect": "ff_map_w", "eq": 512},
+    {"expect": "ff_map_h", "eq": 512},
+    {"expect": "ff_reached", "gt": 250000, "note": "the walled square less its walls"},
+    {"expect": "ff_build_ticks", "gt": 3, "note": "fixed ticks the main thread ran while the search was in flight"},
+    {"expect": "eng_ticks", "eq": 1},
+    {"expect": "ff_commit_ms_max", "lt": 5, "note": "main-thread commits: swapping in the finished map and field"},
+    {"expect": "ff_submit_ms_max", "lt": 20, "note": "main-thread hand-off to the workers"},
+    {"expect": "frame_ms_max", "lt": 150, "note": "no frame waited for the build (it takes far longer on the worker)"}
+  ]
+}

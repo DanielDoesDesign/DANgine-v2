@@ -24,6 +24,8 @@ constexpr float kViewPitch = glm::radians(-30.0f);
 bool Squadfare::init(GameContext& ctx) {
     ctx_ = &ctx;
     pixelCamera_.attach(ctx.renderer);
+    flow_.attach();
+    flowDemo_.attach(ctx.scene.registry);
     Scene& scene = ctx.scene;
     scene.prefabs.names = []() -> const std::vector<std::string_view>& {
         static const std::vector<std::string_view> none;
@@ -42,6 +44,8 @@ void Squadfare::update(float dt) {
     playerSyncSystem(ctx_->scene);
     if (const float wheel = input().mouseWheel(); wheel != 0.0f) pixelCamera_.zoomBy(-0.5f * wheel); // away: zoom in
     pixelCamera_.update(dt);
+    flow_.tick();
+    flowDemo_.tick(dt);
 }
 
 void Squadfare::render(FrameContext& frame, const Camera& camera, bool editing) {
@@ -55,6 +59,7 @@ void Squadfare::render(FrameContext& frame, const Camera& camera, bool editing) 
     const glm::vec3 feet = camera.position - glm::vec3(0.0f, ctx_->player.settings().eyeHeight, 0.0f); // blended between ticks
     const Camera view = pixelCamera_.view(feet, kViewYaw, kViewPitch);
     drawLevel(ctx_->scene, r, view, time_, cull_, false);
+    flow_.drawDebug(feet);
     drawHud(r, feet);
 }
 

@@ -1,0 +1,31 @@
+{
+  "name": "flow field mover: ff_demo lays a 24 x 24 demo terrain (a wall across the middle with a gap at the south, a 1 m plateau) and a simple mover follows the smoothed field from the north-west corner round through the gap to the north-east corner, never entering a closed tile or taking a move the field forbids; the debug view draws the field's arrows",
+  "steps": [
+    {"step": 3},
+    {"exec": "ff_demo"},
+    {"until": {"watch": "ff_fields", "eq": 1}, "max": 120},
+    {"expect": "ff_map_w", "eq": 24},
+    {"expect": "ff_mover_dist", "near": 19, "tol": 0.1, "note": "start (2.5, 2.5), goal (21.5, 2.5); it set off the tick the field landed"},
+    {"exec": "ff_probe 2.5 2.5 demo"},
+    {"expect": "ff_probe_z", "gt": 0.6, "note": "at the start the field heads south (or south-east), away from the goal, toward the gap"},
+    {"expect": "ff_probe_effort", "gt": 40},
+    {"exec": "ff_probe 13.5 2.5 demo"},
+    {"expect": "ff_probe_x", "gt": 0.9, "note": "past the wall: east"},
+    {"exec": "ff_probe 12.5 5.5 demo"},
+    {"expect": "ff_probe_effort", "eq": -1, "note": "the wall is unreached"},
+    {"exec": "ff_debug 1"},
+    {"step": 2},
+    {"expect": "ff_debug_arrows", "gt": 100, "note": "arrows around the player at (3, 3)"},
+    {"expect": "dbg_lines", "gt": 300},
+    {"exec": "ff_debug 0"},
+    {"step": 2},
+    {"expect": "ff_debug_arrows", "eq": 0},
+    {"until": {"watch": "ff_mover_z", "gt": 20.5}, "max": 900, "note": "down the west side to the gap"},
+    {"expect": "ff_mover_x", "lt": 12},
+    {"until": {"watch": "ff_mover_arrived", "eq": 1}, "max": 1200},
+    {"expect": "ff_mover_dist", "lt": 0.2},
+    {"expect": "ff_mover_blocked", "eq": 0},
+    {"expect": "ff_mover_bad_moves", "eq": 0},
+    {"expect": "ff_mover_ticks", "gt": 600, "note": "the long way round, at 3 m/s"}
+  ]
+}
