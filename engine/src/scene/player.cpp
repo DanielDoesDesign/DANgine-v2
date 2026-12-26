@@ -61,9 +61,23 @@ void Player::spawn(const GridMap& map, const CollisionWorld& world) {
     syncCamera();
 }
 
-void Player::update(float dt, Input& in, float mouseSensitivity) {
+void Player::applyFov() {
+    if (const CVar* fov = cvars().find("r_fov")) camera_.fovY = glm::radians(fov->asFloat());
+}
+
+void Player::idleTurn(float radians) {
+    camera_.yaw += radians;
+    applyFov();
+}
+
+void Player::update(float dt, Input& in) {
+    applyFov();
+    const CVar* sens = cvars().find("in_mouse_sens");
+    const CVar* invert = cvars().find("in_invert_y");
+    const float sensitivity = sens ? sens->asFloat() : 0.0025f;
+    const bool invertY = invert && invert->asBool();
     // Mouse delta is only non-zero while captured (or injected by devtools).
-    const glm::vec2 look = (mouseLook_ ? in.mouseDelta() : glm::vec2(0.0f)) * mouseSensitivity * glm::vec2(1.0f, invertY_ ? -1.0f : 1.0f);
+    const glm::vec2 look = (mouseLook_ ? in.mouseDelta() : glm::vec2(0.0f)) * sensitivity * glm::vec2(1.0f, invertY ? -1.0f : 1.0f);
     if (look != glm::vec2(0.0f)) {
         orbit_.active = false;
         fly_.active = false;

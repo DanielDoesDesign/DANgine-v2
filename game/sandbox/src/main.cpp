@@ -68,16 +68,9 @@ public:
     bool onInit(dangine::Renderer& renderer) override {
         using namespace dangine;
         testPattern_ = cvars().add("sb_test_pattern", "0", "sandbox: show the diagnostic pattern instead of the level");
-        mouseSensitivity_ = cvars().add("sb_mouse_sens", "0.0025", "sandbox: radians per mouse pixel");
         showHud_ = cvars().add("sb_hud", "1", "sandbox: draw the HUD and message log");
         showFps_ = cvars().add("sb_fps", "1", "sandbox: the frame rate in the HUD, bottom right");
-        fov_ = cvars().add("sb_fov", "75", "sandbox: vertical field of view in degrees");
-        invertY_ = cvars().add("sb_invert_y", "0", "sandbox: 1 = mouse up looks down");
         intro_ = cvars().add("sb_intro", "1", "sandbox: play the intro cutscene on New game");
-        haze_ = cvars().add("r_haze", "1", "sandbox: 0 = no height haze or light scattering (distance fog stays)");
-        lightBands_ = cvars().add("r_light_bands", "8", "sandbox: light and fog bands (0 = smooth)");
-        cullStatics_ = cvars().add("r_cull", "1", "sandbox: skip level meshes (terrain chunks, dungeon parts, blocks) outside the view; 0 draws them all");
-        brightness_ = cvars().add("r_brightness", "1.0", "sandbox: brightness of the 3D scene (gamma; 1 = as made, higher lifts the shadows)");
         registerGameBindings();
         dangine::registerSettings({ // the game's own rows: the Game group, first in the menu
             {.group = "Game", .label = "Show HUD", .kind = dangine::Setting::Kind::Toggle, .cvar = "sb_hud"},
@@ -106,7 +99,8 @@ public:
             log::error("sandbox: asset load failed");
             return true; // test pattern makes the problem visible
         }
-        edLevel_ = cvars().add("ed_level", "test_room", "dangine-editor: the level it opens");
+        dangine::registerEditorSettings(); // the ed_* cvars, ed_level among them
+        edLevel_ = cvars().find("ed_level");
         dangine::registerAreaStream([this] { return launcher_ || editor_.active(); }); // the editor sees every area
         levelOk_ = enter(launcher_ ? edLevel_->value : "overworld", "start");
         if (!levelOk_ && launcher_) levelOk_ = enter("test_room", "start");
@@ -225,8 +219,7 @@ public:
         }, "chests in the level that are open");
         // Player settings, and the title menu (not for test runs: they drive the game directly).
         scripted_ = cvars().find("script_active") && cvars().find("script_active")->asBool();
-        dangine::registerEditorSettings();
-        registerSandboxEditorSettings(); // look speed, field of view; god mode and frozen monsters while editing
+        registerSandboxEditorSettings(); // god mode and frozen monsters while editing
         cvars().set("dev_overlay", "0"); // off at start: F1 in play, or the editor's Editor controls (kept in editor_settings.json)
         if (!scripted_) dangine::loadSettings(kSettingsFile);
         if (!launcher_ && !scripted_) dangine::loadEditorSettings(true); // edit mode's own settings (god mode, frozen world...)
@@ -338,14 +331,12 @@ public:
             if (menu_.screen() == dangine::Menu::Screen::Debug) apply(menu_.back()), apply(menu_.back());
             else menu_.open(dangine::Menu::Screen::Debug, started_), dangine::input().setMouseCaptured(false);
         }
-        player_.setFov(fov_->asFloat());
-        player_.setInvertY(invertY_->asBool());
         if (menu_.isOpen()) { // paused: only the menu runs (and the title backdrop drifts)
             const dangine::Menu::Screen before = menu_.screen();
             apply(menu_.update(in));
             if (before == dangine::Menu::Screen::Settings) settingsTouched_ = true;
             if (menu_.screen() != dangine::Menu::Screen::Settings) leaveSettings();
-            if (!started_) player_.idleTurn(dt * 0.05f);
+            player_.idleTurn(started_ ? 0.0f : dt * 0.05f); // drifts on the title; the view follows r_fov
             time_ += dt;
             return;
         }
@@ -372,7 +363,7 @@ public:
             player_.setMoveKeys(editor_.cameraKeys() && !dangine::held(in, dangine::Act::Nudge)); // nudging moves the selection, not the camera
             // A gizmo handle held at the crosshair (or grabbed this frame): the mouse drags it instead.
             player_.setMouseLook(!editor_.holdsCamera() && !(editor_.aimsAtHandle() && in.pressed(dangine::Key::MouseLeft)));
-            player_.update(dt, in, mouseSensitivity_->asFloat());
+            player_.update(dt, in);
             player_.setMoveKeys(true);
             player_.setMouseLook(true);
             editor_.update(in, dt);
@@ -398,7 +389,7 @@ public:
             return;
         }
         if (dangine::hit(in, dangine::Act::Noclip)) player_.setNoclip(!player_.noclip());
-        player_.update(dt, in, mouseSensitivity_->asFloat());
+        player_.update(dt, in);
         handleActions(in);
         time_ += dt;
         dangine::playerSyncSystem(ctx_.scene);
@@ -440,8 +431,6 @@ public:
         }
         const dangine::LevelView& view = ctx_.scene.world.view;
         r.clear({view.clearColor, 1.0f});
-        r.setLightLevels(std::max(lightBands_->asInt(), 0));
-        r.setBrightness(brightness_->asFloat());
         r.setEffectsTime(static_cast<float>(time_)); // the haze's flame flicker pauses with the game clock
         const bool scene = dangine::cutsceneActive() && !editor_.active();
         const dangine::Camera& cam = scene ? dangine::cutsceneCamera() : player_.camera();
@@ -480,7 +469,7 @@ private:
 
     void drawWorld(dangine::Renderer& r, const dangine::Camera& camera) {
         const dangine::LevelDrawStats stats =
-            dangine::drawLevel(ctx_.scene, r, camera, time_, cull_, cullStatics_->asBool(), haze_->asBool(), editor_.active());
+            dangine::drawLevel(ctx_.scene, r, camera, time_, cull_, editor_.active());
         staticsDrawn_ = stats.drawn;
         staticsCulled_ = stats.culled;
     }
@@ -920,7 +909,6 @@ private:
     float playYaw_ = 0.0f, playPitch_ = 0.0f;
     dangine::CVar* showHud_ = nullptr;
     dangine::CVar* showFps_ = nullptr;
-    dangine::CVar* fov_ = nullptr;
     dangine::Editor editor_{ctx_.scene, sandboxEditorHooks()};
     dangine::Thumbnails thumbs_;
     std::string thumbsSheet_; // thumbs_test: contact sheet to write next frame
@@ -928,21 +916,15 @@ private:
     bool launcher_ = false;            // dangine-editor: opens in the editor
     bool launched_ = false;
     dangine::CVar* edLevel_ = nullptr;
-    dangine::CVar* haze_ = nullptr;
-    dangine::CVar* lightBands_ = nullptr;
-    dangine::CVar* brightness_ = nullptr;
-    dangine::CVar* cullStatics_ = nullptr;
     dangine::CVar* god_ = nullptr;
     dangine::CVar* infiniteAmmo_ = nullptr;
     dangine::CVar* freezeAI_ = nullptr;
-    dangine::CVar* invertY_ = nullptr;
     dangine::Menu menu_;
     dangine::CVar* intro_ = nullptr;
     bool started_ = false;         // a game is under way (the menu offers Continue)
     bool scripted_ = false;        // a test script runs the show: no title menu, no settings file
     bool settingsTouched_ = false; // save on leaving the settings screen
     dangine::CVar* testPattern_ = nullptr;
-    dangine::CVar* mouseSensitivity_ = nullptr;
     bool levelOk_ = false;
 };
 

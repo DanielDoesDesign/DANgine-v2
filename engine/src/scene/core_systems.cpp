@@ -1,6 +1,7 @@
 #include <dangine/core_systems.h>
 
 #include <dangine/components.h>
+#include <dangine/cvar.h>
 #include <dangine/area_cull.h>
 #include <dangine/frustum.h>
 #include <dangine/grid_map.h>
@@ -177,8 +178,11 @@ void renderSystem(Scene& scene, Renderer& r, double time, const AreaCull* cull) 
     });
 }
 
-LevelDrawStats drawLevel(Scene& scene, Renderer& r, const Camera& camera, double time, AreaCull& cull, bool frustumCull, bool haze, bool editing) {
+LevelDrawStats drawLevel(Scene& scene, Renderer& r, const Camera& camera, double time, AreaCull& cull, bool editing) {
     const LevelView& view = scene.world.view;
+    const auto on = [](const char* name) { const CVar* v = cvars().find(name); return !v || v->asBool(); };
+    const bool haze = on("r_haze");        // off: distance fog only
+    const bool frustumCull = on("r_cull"); // off: every level mesh is drawn
     r.setCamera(camera);
     if (view.sky) {
         SkySettings sky = *view.sky;

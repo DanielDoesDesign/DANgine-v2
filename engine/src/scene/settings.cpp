@@ -83,7 +83,7 @@ void registerSettings(const std::vector<Setting>& game) {
                          {"Retro   300 lines", "r_height=300"},
                          {"Crisp   400 lines", "r_height=400"},
                          {"Fine    600 lines", "r_height=600"}}},
-            {.group = "Graphics", .label = "Field of view", .kind = K::Range, .cvar = "sb_fov", .min = 60.0f, .max = 110.0f, .step = 5.0f},
+            {.group = "Graphics", .label = "Field of view", .kind = K::Range, .cvar = "r_fov", .min = 60.0f, .max = 110.0f, .step = 5.0f},
             {.group = "Graphics", .label = "Texture filtering", .kind = K::Choice,
              .choices = {{"Sharp", "r_mipmaps=1;r_lod_bias=-1"},
                          {"Smooth", "r_mipmaps=1;r_lod_bias=0"},
@@ -99,9 +99,9 @@ void registerSettings(const std::vector<Setting>& game) {
             {.group = "Graphics", .label = "VSync", .kind = K::Toggle, .cvar = "r_vsync"},
             {.group = "Graphics", .label = "Whole-pixel scaling", .kind = K::Toggle, .cvar = "r_integer_scale"},
 
-            {.group = "Controls", .label = "Mouse sensitivity", .kind = K::Range, .cvar = "sb_mouse_sens",
+            {.group = "Controls", .label = "Mouse sensitivity", .kind = K::Range, .cvar = "in_mouse_sens",
              .min = 0.0005f, .max = 0.008f, .step = 0.0005f, .decimals = 1, .displayScale = 1000.0f},
-            {.group = "Controls", .label = "Invert mouse", .kind = K::Toggle, .cvar = "sb_invert_y"},
+            {.group = "Controls", .label = "Invert mouse", .kind = K::Toggle, .cvar = "in_invert_y"},
     });
     for (const BindingDef& d : bindingDefs()) { // the editor's own are in its Editor controls window (editor_settings.cpp)
         if (!d.editor) l.push_back({.group = "Controls", .label = d.label, .kind = K::Key, .cvar = d.cvar});

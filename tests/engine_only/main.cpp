@@ -63,7 +63,7 @@ public:
         if (!levelOk_) return;
         time_ += dt;
         Input& in = input();
-        player_.update(dt, in, 0.0025f);
+        player_.update(dt, in);
         if (editor_.active()) {
             editor_.update(in, dt);
             return;
@@ -75,7 +75,7 @@ public:
         Renderer& r = frame.renderer;
         r.clear({scene_.world.view.clearColor, 1.0f});
         if (!levelOk_) return;
-        drawLevel(scene_, r, player_.camera(), time_, cull_, true, true, editor_.active());
+        drawLevel(scene_, r, player_.camera(), time_, cull_, editor_.active());
         if (editor_.active()) editor_.draw(r);
     }
 

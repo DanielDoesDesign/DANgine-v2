@@ -184,6 +184,13 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
     registerHitchWatches(e);
     const CommandLine cmdLine = parseCommandLine(argc, argv);
     cvars().add("r_wireframe", "0", "draw the world as lines (debug)");
+    const CVar* lightBands = cvars().add("r_light_bands", "8", "light and fog bands (0 = smooth)");
+    const CVar* brightness = cvars().add("r_brightness", "1.0", "brightness of the 3D scene (gamma; 1 = as made, higher lifts the shadows)");
+    cvars().add("r_haze", "1", "0 = no height haze or light scattering (distance fog stays)");
+    cvars().add("r_cull", "1", "skip level meshes (terrain chunks, dungeon parts, blocks) outside the view; 0 draws them all");
+    cvars().add("r_fov", "75", "vertical field of view in degrees");
+    cvars().add("in_mouse_sens", "0.0025", "mouse look: radians per mouse pixel");
+    cvars().add("in_invert_y", "0", "mouse look: 1 = mouse up looks down");
     cvars().add("con_font_size", "20", "console text size in pixels");
     cvars().add("script_active", cmdLine.scriptPath.empty() ? "0" : "1",
                 "1 when started with --script (games skip their title menu)", CVAR_READONLY);
@@ -458,6 +465,8 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
                                                     : std::max(1, static_cast<int>(std::lround(targetH / 400.0)));
         e.renderer->beginFrame(targetW, targetH, uiScale);
         e.renderer->setWireframe(cvars().find("r_wireframe")->asBool());
+        e.renderer->setLightLevels(std::max(lightBands->asInt(), 0));
+        e.renderer->setBrightness(brightness->asFloat());
         FrameContext frame{e.gameTime, dt, *e.renderer};
         app.onRender(frame);
 

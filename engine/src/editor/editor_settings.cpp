@@ -36,6 +36,8 @@ std::vector<Category>& categories() {
              {"ed_theme", "Theme", K::Choice, 0, 1, "", "Colours of the editor's windows and menus (also Settings > Light mode).", "Dark\0Light\0\0"},
              {"ed_font_size", "UI font size", K::Int, 12, 28, "%d px", "Text size of the editor's windows and menus."},
              {"ed_gizmo_size", "Gizmo size", K::Float, 0.06f, 0.3f, "%.2f", "Gizmo handle length, as a part of the view's height."},
+             {"in_mouse_sens", "Look speed", K::Float, 0.001f, 0.012f, "%.4f", "Mouse look in the 3D view (the editor's own; the game keeps its)."},
+             {"r_fov", "Field of view", K::Float, 60.0f, 110.0f, "%.0f deg", "The 3D view's vertical field of view."},
          }},
         {"Edit mode",
          {
@@ -73,6 +75,7 @@ void registerEditorSettings() {
     c.add("ed_areas", "0", "editor: outline the dungeon's areas (a colour each) and portals in the 3D and ortho views");
     c.add("ed_animate", "1", "editor: animations (item spin, flames, flicker, sky)");
     c.add("ed_freeze_world", "1", "editor: the world holds still while editing");
+    c.add("ed_level", "test_room", "dangine-editor: the level it opens");
 }
 
 void addEditorSetting(const char* category, const EditorSetting& setting) {

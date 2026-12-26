@@ -34,14 +34,14 @@ void portalSystem(Scene& scene, float dt);
 // show are skipped. The nearest few lights make the haze glow.
 void renderSystem(Scene& scene, Renderer& r, double time, const AreaCull* cull = nullptr);
 
-// The whole level from `camera`: sky, fog (`haze` off: distance fog only), the level meshes (minus
-// areas out of sight, and with `frustumCull` those outside the view; the editor's block marks
-// tinted) and renderSystem. `cull` gets this frame's area culling (off while `editing`: the editor
+// The whole level from `camera`: sky, fog (r_haze off: distance fog only), the level meshes (minus
+// areas out of sight, and with r_cull those outside the view; the editor's block marks tinted) and
+// renderSystem. `cull` gets this frame's area culling (off while `editing`: the editor
 // sees every area). Returns the meshes drawn and skipped outside the view.
 struct LevelDrawStats {
     int drawn = 0, culled = 0;
 };
-LevelDrawStats drawLevel(Scene& scene, Renderer& r, const Camera& camera, double time, AreaCull& cull, bool frustumCull, bool haze, bool editing);
+LevelDrawStats drawLevel(Scene& scene, Renderer& r, const Camera& camera, double time, AreaCull& cull, bool editing);
 
 // The editor's mark on a draw tint: `selected` warms it towards gold, `hovered` brightens it with a
 // slow pulse. Neither: `c` exactly, so normal play looks the same.

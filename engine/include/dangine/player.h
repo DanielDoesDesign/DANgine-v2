@@ -15,7 +15,8 @@ public:
     enum class GoalStatus { Idle, Moving, Arrived, Stuck, Unreachable, Cancelled };
 
     void spawn(const GridMap& map, const CollisionWorld& world);
-    void update(float dt, Input& input, float mouseSensitivity);
+    // The mouse turns the camera by in_mouse_sens (in_invert_y flips it); the view angle is r_fov.
+    void update(float dt, Input& input);
     void setMoveKeys(bool on) { moveKeys_ = on; } // off: WASD / jump / down are ignored (look still works)
     void setMouseLook(bool on) { mouseLook_ = on; } // off: the mouse does not turn the camera
 
@@ -39,9 +40,7 @@ public:
     bool flying() const { return fly_.active; }
     void setNoclip(bool on);
     void setViewDistance(float metres) { camera_.farPlane = metres; }
-    void setFov(float degrees) { camera_.fovY = glm::radians(degrees); }
-    void setInvertY(bool invert) { invertY_ = invert; }
-    void idleTurn(float radians) { camera_.yaw += radians; } // title-screen drift (no physics)
+    void idleTurn(float radians); // title-screen drift (no physics); also follows r_fov while paused
 
     // State
     const Camera& camera() const { return camera_; }
@@ -64,13 +63,13 @@ private:
     bool clearLine(const glm::vec3& a, const glm::vec3& b) const; // player-sized line of sight on the grid
     bool updateTweens(float dt); // true while a glide owns the position
     void syncCamera();
+    void applyFov(); // r_fov
 
     const GridMap* map_ = nullptr;
     const CollisionWorld* world_ = nullptr;
     PlayerController body_;
     PlayerMoveSettings settings_;
     Camera camera_;
-    bool invertY_ = false;
     bool noclip_ = false;
     bool jumpRequested_ = false;
     float airTime_ = 0.0f, airMax_ = 0.0f; // seconds off the ground now, and the longest since the last teleport

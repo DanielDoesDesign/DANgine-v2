@@ -18,5 +18,5 @@ inline constexpr const char* kCommandsIntro = R"(# Sandbox game
 ## Debug
 The debug screen (Esc > Debug, or F3) and these commands: `god`, `infammo`, `freeze`,
 `wireframe`, `giveall`, `heal`, `maxlevel`, `killall`. Settings: `set <name> <value>`, e.g.
-`set sb_fov 90`; the Settings screen saves its own to `settings.json`.
+`set r_fov 90`; the Settings screen saves its own to `settings.json`.
 )";
