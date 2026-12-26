@@ -71,6 +71,7 @@ void Player::idleTurn(float radians) {
 }
 
 void Player::update(float dt, Input& in) {
+    prevEye_ = camera_.position;
     applyFov();
     const CVar* sens = cvars().find("in_mouse_sens");
     const CVar* invert = cvars().find("in_invert_y");
@@ -378,6 +379,13 @@ void Player::teleport(const glm::vec3& feet) {
     airTime_ = airMax_ = 0.0f;
     stop(GoalStatus::Cancelled);
     syncCamera();
+    prevEye_ = camera_.position; // no glide from where it was
+}
+
+Camera Player::viewCamera() const {
+    Camera c = camera_;
+    c.position = glm::mix(prevEye_, camera_.position, frameAlpha());
+    return c;
 }
 
 void Player::setNoclip(bool on) {

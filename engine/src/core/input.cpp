@@ -7,12 +7,18 @@
 
 namespace dangine {
 
-void InputImpl::beginFrame() {
+void InputImpl::consumeEdges() {
     clicked_ = false;
     previous_ = current_;
     mouseDelta_ = glm::vec2(0.0f);
     wheel_ = 0.0f;
 }
+
+void InputImpl::refresh() {
+    for (std::size_t i = 0; i < kKeys; ++i) current_[i] = real_[i] || injected_[i] > 0;
+}
+
+void InputImpl::discardFrame() { consumeEdges(); }
 
 void InputImpl::handleEvent(const SDL_Event& e) {
     if (e.type == SDL_EVENT_MOUSE_MOTION && captured_) {
@@ -32,24 +38,20 @@ void InputImpl::handleEvent(const SDL_Event& e) {
 void InputImpl::endEvents(bool keyboardBlocked) {
     int count = 0;
     const bool* state = SDL_GetKeyboardState(&count);
-    for (std::size_t i = 0; i < kKeys; ++i) {
-        const bool real = !keyboardBlocked && static_cast<int>(i) < count && state[i];
-        current_[i] = real || injected_[i] > 0;
-    }
+    for (std::size_t i = 0; i < kKeys; ++i) real_[i] = !keyboardBlocked && static_cast<int>(i) < count && state[i];
     const std::uint32_t buttons = captured_ ? held_ : 0;
-    const auto mouse = [&](Key k, std::uint32_t mask) {
-        const auto i = static_cast<std::size_t>(k);
-        current_[i] = (buttons & mask) != 0 || injected_[i] > 0;
-    };
-    mouse(Key::MouseLeft, SDL_BUTTON_LMASK);
-    mouse(Key::MouseRight, SDL_BUTTON_RMASK);
-    mouse(Key::MouseMiddle, SDL_BUTTON_MMASK);
+    real_[static_cast<std::size_t>(Key::MouseLeft)] = (buttons & SDL_BUTTON_LMASK) != 0;
+    real_[static_cast<std::size_t>(Key::MouseRight)] = (buttons & SDL_BUTTON_RMASK) != 0;
+    real_[static_cast<std::size_t>(Key::MouseMiddle)] = (buttons & SDL_BUTTON_MMASK) != 0;
+    refresh();
 }
 
 void InputImpl::afterUpdate() {
+    consumeEdges();
     for (int& frames : injected_) {
         if (frames > 0) --frames;
     }
+    refresh(); // a second update in the same frame sees the injected keys that are left
     injectedMouse_ = glm::vec2(0.0f);
     if (pointerFrames_ > 0) --pointerFrames_;
     for (int& frames : buttonFrames_) {

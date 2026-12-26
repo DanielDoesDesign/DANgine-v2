@@ -16,10 +16,13 @@ class InputImpl final : public Input {
 public:
     void attach(SDL_Window* window) { window_ = window; }
     SDL_Rect captureArea_{0, 0, 0, 0};
-    void beginFrame();                     // before polling events
+    // Input belongs to game updates (ticks), not rendered frames: presses, mouse motion, the wheel
+    // and clicks gather over the frames until an update has seen them. A frame that runs no tick
+    // loses nothing; a frame that runs two gives the second no repeat of the first one's press.
     void handleEvent(const SDL_Event& e);  // for every polled event
     void endEvents(bool keyboardBlocked);  // after polling; blocked = ImGui owns the keyboard
-    void afterUpdate();                    // after a game update: consumes one injected frame
+    void afterUpdate();                    // after a game update: consumes its presses, motion and one injected frame
+    void discardFrame();                   // a paused frame (no update, none stepped): drops what it gathered
 
     bool down(Key key) const override;
     bool pressed(Key key) const override;
@@ -67,7 +70,8 @@ private:
     static constexpr std::size_t kKeys = 512;
     SDL_Window* window_ = nullptr;
     std::array<bool, kKeys> current_{};
-    std::array<bool, kKeys> previous_{};
+    std::array<bool, kKeys> previous_{}; // as the last update saw them: pressed = down now, up then
+    std::array<bool, kKeys> real_{};     // the keyboard and captured buttons, as of endEvents
     std::array<int, kKeys> injected_{}; // remaining frames per injected key
     glm::vec2 mouseDelta_{0.0f};
     glm::vec2 injectedMouse_{0.0f};
@@ -89,6 +93,9 @@ private:
     std::optional<glm::vec2> uiPointer_;
     unsigned uiButtons_ = 0, uiSent_ = 0; // held, and as ImGui last heard
     float uiWheel_ = 0.0f;
+
+    void refresh(); // current_ from the real state and the injected keys
+    void consumeEdges();
 };
 
 InputImpl& inputImpl();

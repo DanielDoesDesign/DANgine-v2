@@ -44,6 +44,10 @@ public:
 
     // State
     const Camera& camera() const { return camera_; }
+    // The camera as drawn this frame: its position blended from the previous tick by frameAlpha()
+    // (app.h), so it glides between fixed ticks. The look angles are the current ones: the mouse
+    // turns the view with no tick of lag. Teleports do not glide.
+    Camera viewCamera() const;
     const PlayerController& body() const { return body_; }
     const PlayerMoveSettings& settings() const { return settings_; }
     bool noclip() const { return noclip_; }
@@ -70,6 +74,7 @@ private:
     PlayerController body_;
     PlayerMoveSettings settings_;
     Camera camera_;
+    glm::vec3 prevEye_{0.0f}; // the camera's position at the previous tick (viewCamera)
     bool noclip_ = false;
     bool jumpRequested_ = false;
     float airTime_ = 0.0f, airMax_ = 0.0f; // seconds off the ground now, and the longest since the last teleport

@@ -23,21 +23,31 @@ struct ScreenRect {
     float x = 0.0f, y = 0.0f, w = 0.0f, h = 0.0f;
 };
 
-// What onRender gets each frame: game time, the last update's dt and the renderer to draw with.
+// The game runs in fixed ticks: onUpdate always gets kTickSeconds, as many times per frame as real
+// time asks for (none on a fast display's in-between frames, a few after a stall). Rendering
+// blends the last two ticks by frameAlpha(), so motion stays smooth at any frame rate.
+inline constexpr float kTickSeconds = 1.0f / 60.0f;
+
+// How far this frame is from the last tick towards the next (0..1): draw moving things at
+// mix(previous, current, alpha). 1 while paused or stepped (the newest state, as tools expect).
+float frameAlpha();
+
+// What onRender gets each frame: game time, the frame's simulated time, the blend and the renderer.
 struct FrameContext {
-    double time = 0.0; // game time in seconds (stops while paused)
-    float dt = 0.0f;   // seconds since last update (0 while paused)
+    double time = 0.0;  // game time in seconds at the last tick (stops while paused)
+    float dt = 0.0f;    // seconds simulated this frame: ticks run x kTickSeconds (0 while paused)
     Renderer& renderer;
+    float alpha = 1.0f; // frameAlpha()
 };
 
 // The game's side of the main loop. Override the hooks you need; only onRender is required.
-// Order each frame: onUpdate (if not paused), onRender, onImGui. Details: the app loop page.
+// Order each frame: onUpdate per due tick (none while paused), onRender, onImGui. Details: the app loop page.
 class App {
 public:
     virtual ~App() = default;
     // Load resources here; the renderer is ready.
     virtual bool onInit(Renderer& /*renderer*/) { return true; }
-    // Advance the game by dt seconds (not called while paused, except by engine_step).
+    // Advance the game one tick (dt is always kTickSeconds; not called while paused, except by engine_step).
     virtual void onUpdate(float /*dt*/) {}
     // Draw this frame into the low-res target through frame.renderer.
     virtual void onRender(FrameContext& frame) = 0;

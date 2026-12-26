@@ -37,6 +37,14 @@ struct Transform {
     float pitchDeg = 0.0f, rollDeg = 0.0f;
 };
 
+// Where a moving entity stood at the previous tick. The game runs in fixed ticks and frames fall
+// between them (frameAlpha, app.h): drawing blends this with the Transform. poseSnapshotSystem
+// keeps it for everything with a Body; a teleport that should not glide sets it to the Transform.
+struct PrevPose {
+    glm::vec3 position{0.0f};
+    float yawDeg = 0.0f;
+};
+
 // Billboard sprite, optionally an animated strip of `frames`.
 struct SpriteVisual {
     TextureHandle texture = 0;

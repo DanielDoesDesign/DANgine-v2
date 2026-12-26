@@ -36,10 +36,12 @@ public:
     // After the engine's own registrations (bindings, scene commands, tools and watches): register
     // the game's prefabs, hooks, commands and watches, and load the first level. False quits.
     virtual bool init(GameContext& ctx) = 0;
-    // One update of the game (not while a tool is active).
+    // One tick of the game: dt is always kTickSeconds (app.h); not while a tool is active. The host
+    // has just noted where the movers stand (poseSnapshotSystem), so draw them with shownTransform.
     virtual void update(float dt) = 0;
-    // Draws the frame from `camera`: the player's view in play, the tool's camera while editing
-    // (`editing` true: the world as the editor shows it, no HUD or view model).
+    // Draws the frame from `camera` (Player::viewCamera: blended between ticks): the player's view
+    // in play, the tool's camera while editing (`editing` true: the world as the editor shows it,
+    // no HUD or view model).
     virtual void render(FrameContext& frame, const Camera& camera, bool editing) = 0;
     virtual void imgui() {}                              // the game's ImGui windows (not while editing)
     virtual bool onEscape() { return false; }            // as App::onEscape, in play

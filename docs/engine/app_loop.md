@@ -12,8 +12,8 @@ and the loop calls the App's hooks at fixed points. The loop is one function in
 | 2. cursor | the free cursor is mapped into UI pixels through the letterboxed picture | engine |
 | 3. devtools | MCP tool calls run (`McpServer::pump`), scenarios advance | engine |
 | 4. cvars | changed cvars (`r_vsync`, `r_mipmaps`...) are applied | engine |
-| 5. update | `App::onUpdate(dt)` unless paused (`engine_pause` / `engine_step` give fixed 1/60 s steps) | app |
-| 6. render | `Renderer::beginFrame`, then `App::onRender(FrameContext&)` | app |
+| 5. ticks | `App::onUpdate(kTickSeconds)` once per due tick: none on a fast display's in-between frames, up to 5 after a stall; none while paused (`engine_pause` / `engine_step` and scenarios give one tick per frame) | app |
+| 6. render | `Renderer::beginFrame`, then `App::onRender(FrameContext&)`, blending the last two ticks by `frame.alpha` | app |
 | 7. ImGui | the engine menu bar, then `App::onImGui()` (editor windows), the debug overlay, the console | engine + app |
 | 8. present | `Renderer::endFrame`: scale the low-res target up, draw ImGui, swap | engine |
 
@@ -23,8 +23,8 @@ digraph frame {
   ev [label="SDL events
 Input"]; mcp [label="MCP tools
 scenarios"];
-  up [label="App::onUpdate(dt)
-(game systems)", style=filled, fillcolor="#e8f0ff"];
+  up [label="App::onUpdate(1/60 s)
+x due ticks (game systems)", style=filled, fillcolor="#e8f0ff"];
   rd [label="App::onRender
 (low-res target)", style=filled, fillcolor="#e8f0ff"];
   ig [label="engine menu, App::onImGui
@@ -34,8 +34,32 @@ upscale + ImGui + swap"];
 }
 @enddot
 
-`dt` is clamped to 0.25 s. With vsync on it is snapped to the display period (`frame_timing.h`),
-so motion stays smooth. While paused, `dt` is 0 unless a scenario or `engine_step` asks for steps.
+## Fixed ticks and interpolation
+
+The game runs in **fixed ticks** of `kTickSeconds` (1/60 s, `app.h`), whatever the frame rate, so
+movement, physics and timers behave the same on every machine and in every test. Real time fills an
+accumulator (clamped to 0.25 s per frame; with vsync, snapped to the display period by
+`frame_timing.h` so a 60 Hz display runs exactly one tick per frame); each whole tick in it is one
+`onUpdate`. At most 5 run per frame: after a long stall the game slows instead of spiralling.
+
+Frames fall between ticks. `frameAlpha()` (and `FrameContext::alpha`) says how far, 0..1, and drawing
+blends the previous tick with the current one, so motion stays smooth at any frame rate:
+
+- **Entities:** `PrevPose` (`components.h`) holds where a mover stood at the previous tick.
+  `poseSnapshotSystem` notes it for everything with a `Body` at the start of each tick (the game
+  host calls it; an `App` of its own would call it first thing in `onUpdate`: the parked sandbox
+  does not yet, so it draws movers and its camera at the newest tick), and the draw systems use
+  `shownTransform`. Without a `PrevPose` an entity is drawn where it is.
+- **The camera:** `Player::viewCamera()` blends the eye position; the look angles stay current so
+  the mouse turns the view with no tick of lag. A teleport does not glide.
+- Paused or stepped (tools, scenarios), alpha is 1: the newest state, as a capture expects.
+
+**Input belongs to ticks, not frames.** Presses, mouse motion, the wheel and clicks gather over the
+frames until a tick has seen them: a frame with no tick loses nothing, and the second tick of a frame
+sees no repeat of the first one's press. Injected input (MCP, scenarios) counts ticks, so 60 frames
+of W is the same walk at 60 or 1,700 fps. While paused, a frame's input is dropped.
+
+Watches: `eng_ticks` (ticks the last frame ran) and `eng_alpha`.
 
 ## The engine menu (F12)
 
@@ -94,7 +118,7 @@ build if it does.
 - `AppConfig`: window title and size, maximized, ImGui layout file, `engineMenuOpen`.
 - Settings: `CVarRegistry` (`cvar.h`) and the console (`console.h`); on the command line,
   `+name value`.
-- Input: `Input` (`input.h`): held keys, pressed-this-frame edges, and a captured mouse. Mouse
+- Input: `Input` (`input.h`): held keys, pressed-this-tick edges, and a captured mouse. Mouse
   buttons are keys.
 - Background work: `jobs.h` (prepare on a worker, commit on the main thread within
   `ld_budget_ms`).

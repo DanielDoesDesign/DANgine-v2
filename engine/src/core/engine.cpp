@@ -6,6 +6,7 @@
 #include "devtools/control.h"
 #include "devtools/mcp_server.h"
 #include "devtools/perf_watch.h"
+#include <dangine/devtools.h>
 #include "devtools/script.h"
 #include "devtools/tools.h"
 #include "render/render_util.h"
@@ -171,9 +172,11 @@ void applyRetroImGuiStyle() {
 
 namespace {
 ScreenRect g_sceneRect; // where the frame was blitted (window pixels, top-left origin)
+float g_alpha = 1.0f;    // frameAlpha(): the running engine's blend between ticks
 } // namespace
 
 ScreenRect sceneRect() { return g_sceneRect; }
+float frameAlpha() { return g_alpha; }
 
 int run(App& app, const AppConfig& config, int argc, char** argv) {
     reportRuntimeAssertsToStderr();
@@ -183,6 +186,8 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
     EngineCVars cv = registerEngineCVars();
     registerEngineCommands(e);
     registerHitchWatches(e);
+    watch("eng_ticks", [&e] { return static_cast<double>(e.ticksLastFrame); }, "game updates (ticks of 1/60 s) the last frame ran");
+    watch("eng_alpha", [&e] { return static_cast<double>(e.alpha); }, "how far the last frame was between ticks (0..1; 1 paused)");
     const CommandLine cmdLine = parseCommandLine(argc, argv);
     cvars().add("r_wireframe", "0", "draw the world as lines (debug)");
     cvars().add("r_show_collision", "0", "debug: draw the collision shapes near the camera as lines (orange solids, green terrain)");
@@ -340,7 +345,6 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         const double realDt = static_cast<double>(now - last) / static_cast<double>(freq);
         last = now;
 
-        in.beginFrame();
         bool escapeEvent = false;
         const auto escape = [&] {
             if (consoleView().open()) {
@@ -437,27 +441,41 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
 
         pumpEngineJobs(); // background-load commits (uploads, spawns) within ld_budget_ms, paused or not
 
-        float dt = 0.0f;
+        // Fixed ticks: real time fills the accumulator and each whole kTickSeconds in it is one
+        // update. At most kMaxTicks per frame: after a long stall the game slows instead of
+        // spiralling. Paused, only engine_step / scripts advance it, one tick per frame.
+        constexpr int kMaxTicks = 5;
+        int ticks = 0;
         if (!e.paused) {
             double step = realDt;
-            if (cv.vsync->asBool()) {
+            if (cv.vsync->asBool()) { // whole display periods: one tick per frame at 60 Hz, no beating
                 const SDL_DisplayMode* mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(e.window));
                 const double period = (mode && mode->refresh_rate > 0.0f) ? 1.0 / mode->refresh_rate : 0.0;
                 step = snapFrameTime(realDt, period, frameResidual);
             }
-            dt = static_cast<float>(std::min(step, 0.25)); // avoid huge steps after stalls
-        } else if (e.stepFrames > 0) {
-            dt = 1.0f / 60.0f;
-            --e.stepFrames;
+            e.tickAccumulator += std::min(step, 0.25);
+            ticks = static_cast<int>(e.tickAccumulator / kTickSeconds);
+            if (ticks > kMaxTicks) ticks = kMaxTicks, e.tickAccumulator = kMaxTicks * kTickSeconds;
+            e.tickAccumulator -= ticks * static_cast<double>(kTickSeconds);
+            e.alpha = static_cast<float>(std::clamp(e.tickAccumulator / kTickSeconds, 0.0, 1.0));
+        } else {
+            e.tickAccumulator = 0.0;
+            e.alpha = 1.0f;
+            if (e.stepFrames > 0) ticks = 1, --e.stepFrames;
         }
-        if (dt > 0.0f) {
-            e.gameTime += dt;
+        for (int i = 0; i < ticks; ++i) {
+            e.gameTime += kTickSeconds;
             if (!escapeEvent && in.pressed(Key::Escape)) escape(); // injected (MCP / scripts): same as the key
             if (!engineMenuKey && in.pressed(Key::F12)) toggleEngineMenu(); // likewise
-            app.onUpdate(dt);
+            escapeEvent = engineMenuKey = true; // once per frame
+            app.onUpdate(kTickSeconds);
             in.afterUpdate();
             scripts.afterUpdate(e);
         }
+        if (ticks == 0 && e.paused) in.discardFrame(); // nothing gathers up while paused
+        e.ticksLastFrame = ticks;
+        g_alpha = e.alpha;
+        const float dt = ticks * kTickSeconds;
 
         int targetW = cv.width->asInt();
         const int targetH = std::max(1, cv.height->asInt());
@@ -471,7 +489,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         e.renderer->setWireframe(cvars().find("r_wireframe")->asBool());
         e.renderer->setLightLevels(std::max(lightBands->asInt(), 0));
         e.renderer->setBrightness(brightness->asFloat());
-        FrameContext frame{e.gameTime, dt, *e.renderer};
+        FrameContext frame{e.gameTime, dt, *e.renderer, e.alpha};
         app.onRender(frame);
 
         { // A captured mouse belongs to the game: ImGui gets no pointer (nothing hovers or clicks)

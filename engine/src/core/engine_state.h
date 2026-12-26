@@ -99,6 +99,9 @@ struct EngineState {
 
     double realTime = 0.0;
     double gameTime = 0.0;
+    double tickAccumulator = 0.0; // real time not yet simulated (< one tick after the frame's ticks)
+    int ticksLastFrame = 0;       // game updates the last frame ran (0 when the next tick was not due yet)
+    float alpha = 1.0f;           // how far the frame is from the last tick to the next (frameAlpha)
     std::uint64_t frameIndex = 0;
     FrameStats stats;
 

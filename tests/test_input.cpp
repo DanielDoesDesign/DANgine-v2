@@ -8,7 +8,6 @@ TEST_CASE("input: injected pointer clicks, holds, drags and expires") {
     InputImpl in; // no window: only the injected state is exercised
     in.setPointer({5.0f, 5.0f});
     // A press injected after endEvents (as the MCP pump does) reaches the next update.
-    in.beginFrame();
     in.endEvents(false);
     in.injectPointer(glm::vec2(10.0f, 20.0f), 1u, 2.0f, 3);
     in.setPointer({7.0f, 7.0f}); // the real cursor does not override an injected one
@@ -19,7 +18,6 @@ TEST_CASE("input: injected pointer clicks, holds, drags and expires") {
     in.afterUpdate();
 
     // A paused frame (no update) keeps the state; the click was consumed by the update.
-    in.beginFrame();
     in.endEvents(false);
     CHECK_FALSE(in.pointerClicked());
     CHECK(in.mouseWheel() == 0.0f);
@@ -49,4 +47,21 @@ TEST_CASE("input: injected release then press is a fresh click") {
     in.afterUpdate();
     in.injectPointer(std::nullopt, 1u, 0.0f, 1);
     CHECK(in.pointerClicked());
+}
+
+TEST_CASE("input: presses belong to updates, not frames") {
+    InputImpl in;
+    // Injected for 2 updates: frames with no update (the tick not due yet) keep the press.
+    in.inject({"W"}, 2, glm::vec2(4.0f, 0.0f));
+    in.endEvents(false);
+    in.endEvents(false); // a second frame, still no update
+    CHECK(in.pressed(Key::W));
+    CHECK(in.mouseDelta() == glm::vec2(4.0f, 0.0f));
+    in.afterUpdate();
+    // Two updates in one frame: the second still holds W but has no fresh press and no motion.
+    CHECK(in.down(Key::W));
+    CHECK_FALSE(in.pressed(Key::W));
+    CHECK(in.mouseDelta() == glm::vec2(0.0f));
+    in.afterUpdate();
+    CHECK_FALSE(in.down(Key::W)); // both injected updates used up, within the same frame
 }

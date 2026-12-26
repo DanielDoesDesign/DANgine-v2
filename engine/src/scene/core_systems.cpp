@@ -1,5 +1,6 @@
 #include <dangine/core_systems.h>
 
+#include <dangine/app.h>
 #include <dangine/components.h>
 #include <dangine/cvar.h>
 #include <dangine/area_cull.h>
@@ -55,6 +56,30 @@ void lightingSystem(Scene& scene) {
             m.baked.push_back(scene.renderer->createMesh(mesh));
         }
     });
+}
+
+void poseSnapshotSystem(Scene& scene) {
+    Registry& reg = scene.registry;
+    std::vector<Entity> fresh;
+    reg.each<Body, Transform>([&](Entity e, Body&, Transform& t) {
+        if (PrevPose* p = reg.get<PrevPose>(e)) *p = {t.position, t.yawDeg};
+        else fresh.push_back(e);
+    });
+    for (const Entity e : fresh) { // not inside each(): adding a component may move the storage
+        const Transform& t = *reg.get<Transform>(e);
+        reg.add<PrevPose>(e, {t.position, t.yawDeg});
+    }
+}
+
+Transform shownTransform(const Registry& reg, Entity e, const Transform& t) {
+    const PrevPose* p = reg.get<PrevPose>(e);
+    if (!p) return t;
+    const float a = frameAlpha();
+    Transform shown = t;
+    shown.position = glm::mix(p->position, t.position, a);
+    const float turn = std::remainder(t.yawDeg - p->yawDeg, 360.0f); // the short way round
+    shown.yawDeg = t.yawDeg - turn * (1.0f - a);
+    return shown;
 }
 
 void playerSyncSystem(Scene& scene) {
@@ -130,8 +155,9 @@ void renderSystem(Scene& scene, Renderer& r, double time, const AreaCull* cull) 
         const InArea* in = cull ? reg.get<InArea>(e) : nullptr;
         return in && !cull->shows(in->area);
     };
-    reg.each<SpriteVisual, Transform>([&](Entity e, SpriteVisual& s, Transform& t) {
+    reg.each<SpriteVisual, Transform>([&](Entity e, SpriteVisual& s, Transform& now) {
         if (culled(e)) return;
+        const Transform t = shownTransform(reg, e, now);
         const LitTint* lit = reg.get<LitTint>(e);
         glm::vec3 light = lit ? lit->light : glm::vec3(1.0f);
         light = glm::max(light, glm::vec3(s.minLight));
@@ -141,8 +167,9 @@ void renderSystem(Scene& scene, Renderer& r, double time, const AreaCull* cull) 
         r.drawSprite(s.texture, t.position + glm::vec3(0, lift, 0), s.size, spriteFrame(frame, s.frames),
                      glm::vec4(mark(e, hurt(e, light)), 1.0f));
     });
-    reg.each<ModelVisual, Transform>([&](Entity e, ModelVisual& m, Transform& t) {
+    reg.each<ModelVisual, Transform>([&](Entity e, ModelVisual& m, Transform& now) {
         if (!m.model || culled(e)) return;
+        const Transform t = shownTransform(reg, e, now);
         Transform shown = t;
         if (m.lift != 0.0f || m.bob != 0.0f || m.spin != 0.0f) {
             const double at = time + static_cast<double>(e) * 0.37;
@@ -163,8 +190,9 @@ void renderSystem(Scene& scene, Renderer& r, double time, const AreaCull* cull) 
             r.drawMesh(m.model->meshes[i], m.model->textures[i], mm, tint);
         }
     });    // Rigs (rigs.h): posed by their Animator, lit like moving models.
-    reg.each<RigVisual, Transform>([&](Entity e, RigVisual& v, Transform& t) {
+    reg.each<RigVisual, Transform>([&](Entity e, RigVisual& v, Transform& now) {
         if (!v.rig || culled(e)) return;
+        const Transform t = shownTransform(reg, e, now);
         const glm::vec3 light = sampleGridLight(scene.world.map, scene.world.lighting, t.position + glm::vec3(0, 0.5f, 0));
         drawRig(r, *v.rig, reg.get<Animator>(e), modelMatrix(t), glm::vec4(mark(e, hurt(e, light) * v.tint), 1.0f));
     });
