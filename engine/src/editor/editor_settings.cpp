@@ -88,7 +88,7 @@ std::vector<std::pair<std::string, std::string>>& editModeOverridesList() {
 void addEditModeOverride(const char* cvar, const char* editCvar, bool on, const char* label, const char* help) {
     cvars().add(editCvar, on ? "1" : "0", std::string("editor: ") + label + " while editing");
     editModeOverridesList().emplace_back(cvar, editCvar);
-    addEditorSetting("Edit mode", {editCvar, label, EditorSetting::Kind::Toggle, 0, 1, "", help});
+    addEditorSetting("Quick Edit", {editCvar, label, EditorSetting::Kind::Toggle, 0, 1, "", help});
 }
 
 const std::vector<std::pair<std::string, std::string>>& editModeOverrides() { return editModeOverridesList(); }
@@ -164,7 +164,7 @@ bool editorSettingWidget(const EditorSetting& o) {
 
 std::vector<EditorSetting> editModeSettings() {
     for (const Category& cat : categories()) {
-        if (std::strcmp(cat.name, "Edit mode") == 0) return cat.options;
+        if (std::strcmp(cat.name, "Quick Edit") == 0) return cat.options;
     }
     return {};
 }
@@ -291,7 +291,7 @@ void Editor::controlsUi() {
         ImGui::TextWrapped("%s", text);
         ImGui::PopStyleColor();
     };
-    ImGui::SeparatorText("Right click (edit mode in game)");
+    ImGui::SeparatorText("Right click (Quick Edit in game)");
     if (CVar* v = cvars().find("ed_right_click")) {
         int mode = v->asInt();
         if (ImGui::RadioButton("Toggle", &mode, 0)) cvars().set("ed_right_click", "0"), changed = true;
@@ -340,7 +340,7 @@ void Editor::controlsUi() {
         help("Renderer, frame time graph, draws, MCP address (F1). For this run only: every launch starts with it off. The plain frame rate at the bottom right is r_fps.");
     }
     help("Fixed: 1-9 tools, Ctrl+Z / Ctrl+Y undo / redo, Ctrl+D duplicate, Ctrl+S save, arrows and Page Up / Down nudge, "
-         "R rotate, Del delete, F frame, F1 help. The game's own keys (and F4, edit mode) are in Settings > Controls.");
+         "R rotate, Del delete, F frame, F1 help. The game's own keys (and F4, Quick Edit) are in Settings > Controls.");
     ImGui::End();
     if (changed) saveEditorSettings(!studio_ && !fromStudio_); // the game: only the editor's keys, not its look speed...
 }

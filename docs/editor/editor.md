@@ -4,12 +4,34 @@ The editor is part of the engine: the `dangine_editor` library (`engine/src/edit
 `engine/include/dangine/editor/`). Any game that links it gets a level editor for its own prefabs.
 It edits **levels** (@ref levels) in place, and it comes in two faces.
 
-| | In-game edit mode | Studio (`dangine-editor.exe`) |
+| | Quick Edit (in game) | Studio (`dangine-editor.exe`) |
 |---|---|---|
-| Open | F4, or F12 > Edit > Level editor; the game freezes and the camera flies | the whole program (`<game>-editor.exe`); `+ed_level name` |
-| UI | the game's window as the 3D view, plus one small tool window | dockable ImGui windows: tools, outliner, properties, 3D view, Top / Front / Side ortho views |
+| Open | F4, or F12 > Edit > Level editor; the game pauses | the whole program (`<game>-editor.exe`); `+ed_level name` |
+| UI | the whole window stays the scene; a menu bar (Quick Edit > Save, Settings, Controls, Exit) and whatever the game's `QuickEdit` adds | dockable ImGui windows: tools, outliner, properties, 3D view, Top / Front / Side ortho views |
 | Flag | `Editor::studio_` false | `setStudio(true)`; `App::showsFrame()` true, so the frame is an ImGui texture |
-| Play | F4 again: the game carries on where you left it | F4 / Play starts the game at the player start; F4 or Esc goes back |
+| Play | F4 again (or Quick Edit > Exit): the game carries on where you left it | F4 / Play starts the game at the player start; F4 or Esc goes back |
+
+## Quick Edit
+
+Quick Edit is the editor library's small face. It uses the same tools, panels and console as the
+studio, but it pulls up only what its game asks for, and none of the studio's views, layout or
+settings unless F10 opens the studio.
+
+The core does only this: it pauses the game, frees the cursor, and draws a menu bar over the scene.
+The scene keeps the whole window (watch `ed_scene_full`). Everything else is the game's, through
+`EditorLayer::quickEdit` (`QuickEdit`, `editor.h`):
+
+| Field | What it adds |
+|---|---|
+| `camera` | the editor's camera drives the view: the game camera on the editor's rig (pan, free rotation), F5 flies |
+| `picking` | the cursor picks in the 3D view; the gizmo, the tools and their keys (1-9, Ctrl+Z, ...) act there |
+| `windows` | its windows each frame; inside them, `Editor::viewPanel`, `toolsPanel` and `propertiesPanel` draw a panel's contents |
+| `menus` | menus of its own on the Quick Edit bar |
+
+Squadfare turns on `camera` and `picking`, and floats three windows over the picture: Tools (the tools, its
+Game tools such as the tile view, the mouse hint), View (free rotation, zoom, pixel density, the
+flow field, the tile mesh and chunk outlines) and Properties (the selection, undo, redo). Nothing
+resizes the scene. A game that sets nothing gets only the pause and the bar (the parked sandbox, for now).
 
 Both faces use the same game, systems and renderer.
 
@@ -26,17 +48,17 @@ the loop, the `Scene` and the `Player`. The editor attaches to that host as its 
 | The game's editor layer (`EditorLayer`: hooks, settings) | `game/<name>/src/editor/`, library `<name>_editor` | no |
 
 - `runGameWithEditor(game, layer, EditorStart::Game, run, argc, argv)`: the game, with F4 a key
-  away. F4 pauses the game and opens the in-game edit mode on the **live** level; F4 again hands
+  away. F4 pauses the game and opens Quick Edit on the **live** level; F4 again hands
   the game back with the player where it stood. Edits go into the document and the live level;
-  Ctrl+S saves the document, never the game's runtime state. F4 keeps the game's own view: the
+  Save writes the document, never the game's runtime state. With `QuickEdit::camera`, F4 keeps the game's own view: the
   game's iso camera leaves its rig for the editor's rig (a drag pans it; free rotation turns it), the
   cursor free for picking; F4 back hangs it on the game's rig again (docs/engine/cameras.md). With no camera entity (the sandbox) the player walks. F5 flies
   (an `FpsCamera` where the view is; docs/engine/cameras.md, "In the editor"). F4 back puts the
   player where it stood, also after a rebuild. F10 opens the studio: over the paused game (F4 in the
   studio resumes it), or with `ed_studio_return` 1 (Settings) the game stopped (the first time as if
   launched, the level from its file; after that, the studio's document and camera). A small square
-  shows the game's simulation in the studio's menu bar and the quick edit window: green running,
-  yellow paused, red stopped (watch `ed_sim`: 2, 1, 0). The quick edit window's View section holds
+  shows the game's simulation in the studio's menu bar and Quick Edit's bar: green running,
+  yellow paused, red stopped (watch `ed_sim`: 2, 1, 0). The View panel (`Editor::viewPanel`) holds
   free rotation (over an iso view) and a game's live controls (`addEditorViewControl`; Squadfare: the
   pixel camera's zoom and density).
 - **Pixel view:** a game whose `EditorLayer::pixelView` is true (Squadfare) draws the studio's ortho
@@ -47,7 +69,7 @@ the loop, the `Scene` and the `Player`. The editor attaches to that host as its 
   editor layer.
 - `runGameWithEditor(..., EditorStart::Studio, ...)`: the same game flagged to start in the studio
   (the game's editor layer picks the viewport's home camera, `EditorLayer::studioView`). F4 plays
-  the level from its player start (or resumes the paused game); from there it is the game: F4 is the quick edit mode and F10
+  the level from its player start (or resumes the paused game); from there it is the game: F4 is Quick Edit and F10
   goes back to the studio, its document and camera (the level rebuilt from the document).
 - A release build calls `runGame` with no tool: no editor code is linked. CMake decides with
   `DANGINE_EDITOR` (on in debug, off in the release preset); the game's entry point picks the call
@@ -94,7 +116,7 @@ The editor knows nothing about any game. It gets everything through the Scene an
   Squadfare's tile view (`game/squadfare/src/editor/tile_view.cpp`) uses all three.
 - **Settings**: in the `EditorLayer`'s `addSettings`:
   - `addEditorSetting` adds rows to Settings > Editor settings;
-  - `addEditorViewControl` adds live controls to the edit mode panel's View and the studio's View menu;
+  - `addEditorViewControl` adds live controls to the View panel (Quick Edit) and the studio's View menu;
   - `addEditorToolControl` adds them under Game tools;
   - `addEditModeOverride` swaps a game cvar while editing (the sandbox: god mode and frozen AI).
   

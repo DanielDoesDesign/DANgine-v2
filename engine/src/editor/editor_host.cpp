@@ -31,6 +31,7 @@ public:
         ctx_ = &ctx;
         editor_ = std::make_unique<Editor>(ctx.scene, layer_.hooks);
         editor_->setModules(layer_.modules);
+        editor_->setQuickEdit(layer_.quickEdit);
         editor_->setViewHomes(EditorViewMode::Game, layer_.studioView);
         if (layer_.modules & edmod::Thumbnails) { // the Place palette's pictures
             thumbs_ = std::make_unique<Thumbnails>();
@@ -71,7 +72,7 @@ public:
             resume_ = here();
             editor_->setStudio(false);
             begin();
-            if (editor_->view().gameView(ctx_->scene)) input().setMouseCaptured(false); // the game's own camera: picked with the cursor
+            input().setMouseCaptured(false); // the cursor, for Quick Edit's bar and the game's windows
         }
         showSim();
     }
@@ -107,7 +108,9 @@ public:
 
     void update(Input& in, float dt) override {
         const bool keys = editor_->cameraKeys() && !held(in, Act::Nudge); // nudging moves the selection, not the camera
-        if (!walking()) {
+        if (!editor_->ownsCamera()) {
+            // Quick Edit without the editor's camera: the view is the game's, nothing moves it here
+        } else if (!walking()) {
             editor_->updateView(in, dt, keys); // the viewport's own camera (editor_view.h)
         } else { // on foot: the player's own view
             Player& player = ctx_->player;
@@ -134,6 +137,7 @@ public:
 
     void imgui() override { editor_->imgui(); }
     std::optional<Camera> viewCamera() const override {
+        if (!editor_->ownsCamera()) return std::nullopt;                // Quick Edit on the game's camera
         if (editor_->view().gameView(ctx_->scene)) return std::nullopt; // the game draws its own view
         if (walking()) return ctx_->player.viewCamera();                // the sandbox: the player's eyes, blended
         return editor_->viewCamera();

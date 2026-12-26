@@ -31,6 +31,8 @@ struct EditorLayer {
     // camera drawn the game's pixel way (GameView::PixelTool). The fly camera never is.
     bool pixelView = false;
     EditorHooks hooks;
+    // F4's Quick Edit: what it does beyond pausing under its menu bar (editor.h). Empty: only that.
+    QuickEdit quickEdit;
     // addEditorSetting / addEditModeOverride calls: run before the editor settings load.
     std::function<void()> addSettings;
 };

@@ -15,10 +15,10 @@
 // Two faces: the level design tool (dangine-editor) is an ImGui studio with dockable windows:
 // tools, outliner, properties, the 3D view (the game's frame) and Top / Front / Side ortho views:
 // wireframe drawings of walls, blocks, terrain and entities made from the level data, where you
-// select, drag, place and paint. In game, F4 keeps the whole window as the 3D view with one small
-// tool window. In the 3D view the right button held looks around (WASD flies), left uses the
-// tool where the cursor points, and the gizmo on the selection (overlay geometry; Q cycles move /
-// rotate / scale) drags it. In game the crosshair aims: hold left on a handle to drag it.
+// select, drag, place and paint. In game, F4 is Quick Edit: the game paused under a menu bar, the
+// whole window still the scene, and whatever windows the game's QuickEdit lays out (below). In the
+// 3D view the right button held looks around (WASD flies), left uses the tool where the cursor
+// points, and the gizmo on the selection (overlay geometry; Q cycles move / rotate / scale) drags it.
 #include <dangine/editor/cad_geometry.h>
 #include <dangine/editor/editor_tools.h>
 #include <dangine/editor/editor_view.h>
@@ -57,7 +57,7 @@ struct EditorSetting {
     bool game = false;        // a game's option (addEditorSetting, ...ViewControl, ...ToolControl): drawn in the game colour
 };
 void registerEditorSettings();
-// The game's options in the Editor settings window ("Editor", "Edit mode", "Display" or a new
+// The game's options in the Editor settings window ("Editor", "Quick Edit", "Display" or a new
 // category), after the editor's own. Before loadEditorSettings.
 void addEditorSetting(const char* category, const EditorSetting& setting);
 // A game cvar that takes another value while editing (the sandbox: god mode, frozen monsters):
@@ -107,6 +107,19 @@ struct EditorHooks {
     std::function<void(Scene&)> tools;
 };
 
+class Editor;
+
+// Quick Edit (F4 in the game). The core only pauses the game and shows a menu bar over the whole
+// window (Quick Edit > Save, Settings, Controls, Exit, and the game's menus); the scene keeps the
+// whole window. What it does with the camera and the cursor, and which windows appear where, is the
+// game's: it opts in to the blocks below and lays out its windows from Editor's panels.
+struct QuickEdit {
+    bool camera = false;  // the editor's camera drives the view (the game camera's free turn and pan; the fly key)
+    bool picking = false; // the cursor picks in the 3D view; the gizmo, the tools and their keys act there
+    std::function<void(Editor&)> windows; // its windows, each frame: Editor's viewPanel, toolsPanel, propertiesPanel inside them
+    std::function<void(Editor&)> menus;   // menus of its own on the Quick Edit bar (ImGui::BeginMenu ...)
+};
+
 class Editor {
 public:
     // The built-in tools: their index in toolTable(). Tools added to the table later have no name
@@ -132,8 +145,18 @@ public:
     void draw(Renderer& r); // the frame size, and the gizmo / ghost as overlay meshes
     void imgui();                          // windows and overlay lines (window pixels)
     // The level design tool (dangine-editor): menu bar, tool, outliner and property panels around
-    // the views. Off: the in-game edit mode, one small window.
+    // the views. Off: Quick Edit (the game's QuickEdit says what it shows).
     void setStudio(bool on) { studio_ = on; }
+    void setQuickEdit(QuickEdit quick) { quick_ = std::move(quick); }
+    bool ownsCamera() const { return studio_ || quick_.camera; } // the editor's camera drives the view
+    bool picks() const { return studio_ || quick_.picking; }     // the cursor, gizmo and tools act in the 3D view
+    // Quick Edit's building blocks: a panel's contents, drawn into the current ImGui window (the game
+    // places the window). View: the camera's options and the game's view controls; Tools: the tools,
+    // their options, the game's tools and the mouse hint; Properties: what the cursor is on, the
+    // selection, undo / redo and the status line.
+    void viewPanel();
+    void toolsPanel();
+    void propertiesPanel();
     void setFromStudio(bool on) { fromStudio_ = on; } // the in-game mode inside the studio's Play (Esc goes back)
     void setSimState(SimState state) { sim_ = state; } // the host's (editor_host.cpp)
     SimState simState() const { return sim_; }
@@ -189,7 +212,7 @@ public:
     const nlohmann::ordered_json* selectedEntry() { return item(); } // the selection's level entry, or null
     float selectionScale() { const auto* it = item(); return it && !blockSel_ ? it->value("scale", 1.0f) : 0.0f; } // x, y, z and yaw of the selected entry (zeros: none)
     void setThumbnails(const Thumbnails* thumbs) { thumbs_ = thumbs; } // the Place palette's pictures
-    ScreenRect sceneArea() const; // where the 3D view goes (empty: the whole window)
+    ScreenRect sceneArea() const; // where the 3D view goes (empty: the whole window; always in Quick Edit)
     float paintMs() const { return lastPaintMs_; } // Blend2D drawing last frame
     int paints() const { return lastPaints_; }
     // The studio's 3D view has the keyboard (clicked into): WASD flies. Always in game.
@@ -472,6 +495,8 @@ private:
     bool fromStudio_ = false;
     SimState sim_ = SimState::Running;
     void simBadge() const; // the sim state's square, its words on hover
+    void quickEditBar();   // Quick Edit's menu bar
+    QuickEdit quick_;
     std::vector<std::string> savedOverrides_; // the game's values of the edit-mode overrides, back when editing ends
     void applyEditCheats(bool editing);
     void drawPlayerStart(Renderer& r);

@@ -756,10 +756,6 @@ void setDataTablesOpen(bool open) { state().open = open; }
 
 void dataTablesMenuItem() { ImGui::MenuItem("Data tables", nullptr, &state().open); }
 
-void dataTablesButton() {
-    if (ImGui::Button(state().open ? "Close data tables" : "Data tables")) state().open = !state().open;
-}
-
 void dataTablesWindow() {
     State& st = state();
     if (!st.open) {

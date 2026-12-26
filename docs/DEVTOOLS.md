@@ -53,12 +53,13 @@ a window past the screen edge says `"off_screen": {"right": 40}`, a half-scrolle
 `"visible": 0.5`. `input_inject` clicks a widget by its label (exact, else the only one containing
 it; `in` narrows to a window, `index` picks among several, `click_button` right / middle):
 ```json
-{"tool": "ui_items", "args": {"window": "Edit mode", "windows_only": false}}
-{"tool": "input_inject", "args": {"click": "Controls...", "in": "Edit mode"}}
+{"tool": "ui_items", "args": {"window": "Tools", "windows_only": false}}
+{"tool": "input_inject", "args": {"click": "Undo", "in": "Properties"}}
 {"tool": "watch_get", "args": {"names": ["ed_controls", "ed_looking", "ed_focus3d", "ed_full_window"]}}
 ```
 Editor state watches: `ed_looking` (right click held), `ed_focus3d` (studio 3D view has the keys),
-`ed_studio`, `ed_full_window` (Enter's full-window edit mode), `ed_playing` (the game itself, editor
+`ed_studio`, `ed_scene_full` (the scene has the whole window: Quick Edit always),
+`ed_full_window` (Enter's full-window edit mode), `ed_playing` (the game itself, editor
 exe), `ed_controls` / `ed_key_capture` (Editor controls window, binding waiting for a key),
 `ed_right_hold` (right click mode).
 

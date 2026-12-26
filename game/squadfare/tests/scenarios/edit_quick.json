@@ -1,0 +1,16 @@
+{
+  "name": "Quick Edit (F4): the game pauses and the scene keeps the whole window (Squadfare's windows float over it)",
+  "steps": [
+    {"step": 5},
+    {"expect": "ed_scene_full", "eq": 1},
+    {"hold": ["F4"], "frames": 1},
+    {"step": 3},
+    {"expect": "ed_active", "eq": 1},
+    {"expect": "ed_sim", "eq": 1, "note": "paused"},
+    {"expect": "ed_scene_full", "eq": 1, "note": "no docked panel takes a side of the picture"},
+    {"hold": ["F4"], "frames": 1},
+    {"step": 3},
+    {"expect": "ed_active", "eq": 0},
+    {"expect": "ed_sim", "eq": 2, "note": "running again"}
+  ]
+}

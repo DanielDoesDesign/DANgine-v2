@@ -32,10 +32,8 @@ struct DataTableSource {
 
 // The game's tables, console commands and watches (ed_tables_open, ed_tables_dirty). Once, at start-up.
 void registerDataTablesCommands(DataTableSource tables);
-// A menu item (studio: View menu) that opens and closes the window.
+// A menu item (the studio's View menu, Quick Edit's menu) that opens and closes the window.
 void dataTablesMenuItem();
-// A button (the in-game edit mode window) that opens and closes the window.
-void dataTablesButton();
 // Draws the window while it is open (every frame, inside the ImGui pass).
 void dataTablesWindow();
 bool dataTablesOpen();

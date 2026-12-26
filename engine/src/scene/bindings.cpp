@@ -23,7 +23,7 @@ const BindingDef kEngine[] = {
     {"bind_down", "Fly down (noclip)", "C"},
     {"bind_run", "Run", "Left Shift"},
     {"bind_noclip", "Noclip", "N"},
-    {"bind_edit", "Edit mode", "F4"},
+    {"bind_edit", "Quick Edit", "F4"},
     {"bind_nudge", "Hold to nudge the selection (WASD, Space / C)", "Left Alt", true},
     {"bind_gizmo_move", "Gizmo: move", "T", true},
     {"bind_gizmo_rotate", "Gizmo: rotate", "Y", true},
