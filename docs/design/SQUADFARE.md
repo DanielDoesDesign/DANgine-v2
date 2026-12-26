@@ -15,7 +15,8 @@ and checked after engine changes that touch it.
 ## Steps
 
 Done strictly in order; each is proven by scenarios before the next starts. Steps 1–5 are done by the lead
-alone. From step 6 on, one agent takes each step alone; the next starts after it is merged and tested.
+alone. From step 6 on, a pool of at most five agents runs at once, one step each (`port/AGENTS.md`); when
+one finishes, the next undone step starts.
 
 | Step | What | Status |
 |---|---|---|

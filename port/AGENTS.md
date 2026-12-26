@@ -1,7 +1,8 @@
 # Port agents: standing rules, file ownership, contracts
 
-Every agent of the Squadfare port reads this first. One agent per plan step, **all running at the same
-time** (port/DECISIONS.md). Your step's brief is in `port/BRIEFS.md`. The lead (the main session)
+Every agent of the Squadfare port reads this first. **A pool of at most five agents runs at once, one
+plan step each; when one finishes, the next step that is neither done nor running starts**
+(port/DECISIONS.md). Your step's brief is in `port/BRIEFS.md`. The lead (the main session)
 reviews, merges and does the integration between steps.
 
 ## Standing rules
@@ -46,7 +47,7 @@ reviews, merges and does the integration between steps.
 | 8 | tiles | 7793 | `engine/modules/tiles/`; level metadata fields and a level-kind hook in `levels.cpp` / `levels.h`; `game/squadfare/assets/maps/tiles_test.*`, `assets/textures/DanTiles-64.png` and the material table |
 | 9 | maps | 7794 | `tools/squadfare/`; `game/squadfare/assets/maps/` (the nine exported maps) |
 | 10 | sprites | 7795 | `SpriteVisual` in `components.h`; `drawSprite`, the sprite batch and the sprite shaders (facing mode, depth offset, flash); `engine/modules/sprites8/`; `tools/sprites/`; `game/squadfare/assets_dev/` (git-ignored); blob shadows |
-| 11 | move | 7796 | `player_controller.h/.cpp` (`PlayerInput`, `PlayerController`); Squadfare's movement rules (`game/squadfare/src/movement.*`, its CSV in `assets/data/`) |
+| 11 | move (queued: starts when a slot frees) | 7796 | `player_controller.h/.cpp` (`PlayerInput`, `PlayerController`); Squadfare's movement rules (`game/squadfare/src/movement.*`, its CSV in `assets/data/`) |
 
 Shared and touched by several (keep edits small, the lead resolves): `game/squadfare/CMakeLists.txt`
 (linking your module), `game/squadfare/src/squadfare.cpp` (registering your system), `engine/CMakeLists.txt`,
