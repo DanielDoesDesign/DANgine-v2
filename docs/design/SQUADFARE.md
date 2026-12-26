@@ -15,7 +15,7 @@ and checked after engine changes that touch it.
 ## Steps
 
 Done strictly in order; each is proven by scenarios before the next starts. Steps 1–5 are done by the lead
-alone. From step 6 on, up to five agents take one focused task each for the current step.
+alone. From step 6 on, one agent takes each step alone; the next starts after it is merged and tested.
 
 | Step | What | Status |
 |---|---|---|
@@ -24,7 +24,7 @@ alone. From step 6 on, up to five agents take one focused task each for the curr
 | 3 | Editor host (user, 2026-12-26: option A): games are a `Game` layer on the engine's host (`runGame`); the editor attaches as its tool (`runGameWithEditor`): F4 edits the live level and resumes, or the studio start. Squadfare split into its game layer, editor layer and entry points; `DANGINE_EDITOR` (off in release) and the layer check | done |
 | 4 | Fixed simulation tick (60 Hz, `kTickSeconds`) with interpolated rendering (`frameAlpha`, `PrevPose`, `Player::viewCamera`); input per tick; the sandbox built and checked once (52/52) | done |
 | 5 | The full-res layer: debug drawing (`debug_draw.h`: lines, boxes, arrows, crosses, circles, floating text) on the overlay that already held the gizmos, collision view, chunk outlines and area view. The editor's core / opt-in split: `edmod` modules (Ortho, GridTools, Sculpt, Blocks, Thumbnails, DataTables) chosen in the game's `EditorLayer`; Squadfare runs the core only | done |
-| 6 | `dangine_pixelcam`: allocate-once zoom target, smooth upscale (cvar), texel snap, UI layer after the blit, world-overlay projection. Agents start here | |
+| 6 | `dangine_pixelcam`: allocate-once zoom target, smooth upscale (cvar), texel snap, UI layer after the blit, world-overlay projection. The first agent step | in progress (agent, branch `port-pixelcam`) |
 | 7 | `CameraRig` (45° snaps, pitch, follow); `Player` split into body and view; systems read the active camera; free-cursor input and the cursor ray | |
 | 8 | `dangine_tiles`: the tile kind (sidecar arrays, 8 presets × 4 rotations, atlas), the chunk mesher on jobs, height query, a Jolt mesh per chunk; level metadata | |
 | 9 | Godot exporter (in the reference copy): all nine maps into `game/squadfare/assets/maps/`; Gym seen through the pixel camera | |
