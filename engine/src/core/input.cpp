@@ -5,6 +5,8 @@
 #include <SDL3/SDL_keyboard.h>
 #include <SDL3/SDL_mouse.h>
 
+#include <utility>
+
 namespace dangine {
 
 void InputImpl::consumeEdges() {
@@ -29,7 +31,9 @@ void InputImpl::handleEvent(const SDL_Event& e) {
     if (e.type == SDL_EVENT_MOUSE_MOTION && captured_) {
         mouseDelta_ += glm::vec2(e.motion.xrel, e.motion.yrel);
     } else if (e.type == SDL_EVENT_MOUSE_WHEEL) { // also over the free cursor (editor zoom)
-        wheel_ += e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -e.wheel.y : e.wheel.y;
+        const float notches = e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -e.wheel.y : e.wheel.y;
+        wheel_ += notches;
+        eventWheel_ += notches;
     } else if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
         if (captured_) {
             held_ |= SDL_BUTTON_MASK(e.button.button);
@@ -46,6 +50,7 @@ void InputImpl::handleEvent(const SDL_Event& e) {
 }
 
 void InputImpl::endEvents(bool keyboardBlocked) {
+    frameWheel_ = std::exchange(eventWheel_, 0.0f);
     int count = 0;
     const bool* state = SDL_GetKeyboardState(&count);
     for (std::size_t i = 0; i < kKeys; ++i) real_[i] = !keyboardBlocked && static_cast<int>(i) < count && state[i];
@@ -176,6 +181,7 @@ void InputImpl::injectPointer(std::optional<glm::vec2> pointer, std::optional<un
         refresh(); // free-cursor play: visible to the next update even if it runs this frame
     }
     injectedWheel_ += wheel;
+    eventWheel_ += wheel; // and the next frame's frameWheel, like a real notch
 }
 
 InputImpl& inputImpl() {

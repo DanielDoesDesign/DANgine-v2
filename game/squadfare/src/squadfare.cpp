@@ -216,10 +216,10 @@ void Squadfare::render(FrameContext& frame, const Camera& camera, GameView mode)
         pixelCamera_.zoomBy(std::log2(lens.orthoHeight / rigOrthoHeight()));
         lens.orthoHeight = rigOrthoHeight();
     }
-    // The wheel once a frame (in play; in F4 the editor zooms the camera, above): read in a tick it
-    // was lost on frames without one and counted twice on frames with two. Away: zoom in.
+    // The wheel once a frame (in play; in F4 the editor zooms the camera, above): frameWheel, which
+    // the frame's ticks do not use up (mouseWheel is 0 here on any frame that ran one). Away: zoom in.
     if (mode == GameView::Play)
-        if (const float wheel = input().mouseWheel(); wheel != 0.0f) pixelCamera_.zoomBy(-0.5f * wheel);
+        if (const float wheel = input().frameWheel(); wheel != 0.0f) pixelCamera_.zoomBy(-0.5f * wheel);
     pixelCamera_.update(frame.dt); // the zoom eases (also in F4, the game stopped)
     const Camera shown = iso->shownView();
     const glm::vec3 focus = shown.position + shown.forward() * iso->distance();

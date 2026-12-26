@@ -30,6 +30,10 @@ public:
     virtual bool pressed(Key key) const = 0; // went down this frame
     virtual glm::vec2 mouseDelta() const = 0; // pixels moved this frame (while captured)
     virtual float mouseWheel() const = 0;     // wheel notches this frame (+ = away from the user)
+    // The wheel notches this rendered frame's events brought, for code that reads the wheel once a
+    // frame (onRender, a camera's zoom) instead of in onUpdate: the ticks do not use it up, so a
+    // frame that ran a tick before you read it still has it (mouseWheel would be 0 by then).
+    virtual float frameWheel() const { return mouseWheel(); }
     // Captured: the cursor is hidden and held, mouseDelta turns the camera.
     virtual bool mouseCaptured() const = 0;
     virtual void setMouseCaptured(bool captured) = 0;

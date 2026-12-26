@@ -28,6 +28,7 @@ public:
     bool pressed(Key key) const override;
     glm::vec2 mouseDelta() const override { return mouseDelta_ + injectedMouse_; }
     float mouseWheel() const override { return wheel_ + injectedWheel_; }
+    float frameWheel() const override { return frameWheel_; }
     bool mouseCaptured() const override { return captured_; }
     void setMouseCaptured(bool captured) override;
     bool freeCursor() const override { return freeCursor_; }
@@ -78,6 +79,7 @@ private:
     glm::vec2 mouseDelta_{0.0f};
     glm::vec2 injectedMouse_{0.0f};
     float wheel_ = 0.0f;
+    float eventWheel_ = 0.0f, frameWheel_ = 0.0f; // this frame's events' wheel (frameWheel), set at endEvents
     bool captured_ = false;
     bool freeCursor_ = false;
     bool buttonsAreKeys() const { return captured_ || freeCursor_; } // Key::MouseLeft... from held_
