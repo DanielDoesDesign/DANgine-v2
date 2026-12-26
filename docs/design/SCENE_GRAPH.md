@@ -35,6 +35,12 @@ Settled: rotation stays yaw / pitch / roll in degrees in `Transform` (the editor
 the world pose a matrix; quaternions only if a need shows up. Steps 1–3 and 5 are engine (core and
 editor core); step 4 is Squadfare.
 
+## Next: F4 edit mode vs the studio (proposed 2026-12-27, waiting for approval)
+
+The user: F4 edit mode is light and keeps the game's own view and camera; what the editor's iso camera
+does now belongs to the studio, opened from a game with F10 (port/DECISIONS.md "F4 edit mode vs the
+studio"). Plan below in the chat reply; steps get rows here once approved.
+
 ## Decision log (mine, while building; the user asked for these notes)
 
 - **World transforms on demand, as in v1** (walk up the parents when asked), not a per-tick system:
