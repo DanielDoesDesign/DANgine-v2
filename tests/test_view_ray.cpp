@@ -1,4 +1,4 @@
-#include <dangine/camera/pivot_control.h>
+#include <dangine/camera/iso_camera.h>
 #include <dangine/scene.h>
 #include <dangine/camera/view_ray.h>
 #include <dangine/collision.h>
@@ -39,8 +39,7 @@ bool sameYaw(float a, float b) { return std::abs(std::remainder(a - b, glm::two_
 
 TEST_CASE("view ray: the cursor ray meets the ground where the picture shows it") {
     Scene scene;
-    const IsoRig rig = spawnIsoRig(scene, {.focus = {5.0f, 0.0f, 5.0f}});
-    const Camera c = cameraOf(scene.registry, rig.camera);
+    const Camera c = spawnIsoCamera(scene, {.focus = {5.0f, 0.0f, 5.0f}})->view();
     // The centre of the picture is the target, in ortho and in perspective.
     auto centre = groundPoint(cameraRay(c, {0.5f, 0.5f}, 16.0f / 9.0f), 0.0f);
     REQUIRE(centre);

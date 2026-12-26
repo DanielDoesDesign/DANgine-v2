@@ -70,9 +70,10 @@ add_library(dangine STATIC
     src/scene/agent.cpp
     src/ai/brain.cpp
     src/camera/active_camera.cpp
+    src/camera/base_camera.cpp
     src/camera/camera_lens.cpp
-    src/camera/fly_control.cpp
-    src/camera/pivot_control.cpp
+    src/camera/fps_camera.cpp
+    src/camera/iso_camera.cpp
     src/camera/view_ray.cpp
     src/ai/navigation.cpp
     src/scene/levels.cpp

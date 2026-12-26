@@ -2,7 +2,7 @@
 // A camera is an entity (docs/engine/cameras.md): a CameraLens on an entity whose world pose
 // (scene_node.h) places it. It looks along its local -Z: the world yaw and pitch of its pose are the
 // view's (Camera::yaw / pitch, in radians there). Parent it to move it with something: to a pivot
-// for an iso rig (pivot_control.h), to an agent for first person. FlyControl (fly_control.h) flies it.
+// for an iso camera, to an agent for first person. Its behaviour is a BaseCamera (base_camera.h).
 #include <dangine/camera.h>
 #include <dangine/components.h>
 #include <dangine/registry.h>

@@ -4,7 +4,6 @@
 #include <dangine/bindings.h>
 #include <dangine/camera/active_camera.h>
 #include <dangine/camera/camera_lens.h>
-#include <dangine/camera/pivot_control.h>
 #include <dangine/scene_node.h>
 #include <dangine/cvar.h>
 #include <dangine/editor/editor_commands.h>
@@ -32,7 +31,7 @@ public:
         ctx_ = &ctx;
         editor_ = std::make_unique<Editor>(ctx.scene, layer_.hooks);
         editor_->setModules(layer_.modules);
-        editor_->setViewHomes(layer_.view, layer_.studioView);
+        editor_->setViewHomes(EditorViewMode::Game, layer_.studioView);
         if (layer_.modules & edmod::Thumbnails) { // the Place palette's pictures
             thumbs_ = std::make_unique<Thumbnails>();
             editor_->setThumbnails(thumbs_.get());
@@ -61,6 +60,22 @@ public:
 
     bool active() const override { return editor_ && editor_->active(); }
 
+    // F10 from the game: the game stops and the studio opens as if launched, the level from its file.
+    void openStudio() override {
+        if (studio_) return;
+        if (editor_->active()) {
+            editor_->end();
+            resume_.reset();
+        }
+        Scene& scene = ctx_->scene;
+        scene.levelOverride.clear(); // the file, not the live edits
+        if (!enterLevel(scene, scene.world.name, "start")) log::warn("studio: level {} did not load from its file", scene.world.name);
+        studio_ = true;
+        cvars().set("r_fullscreen", "0");
+        if (!scripted_) loadEditorSettings(false); // all the studio's settings
+        start();
+    }
+
     void toggle() override {
         if (studio_) {
             if (playing_) backToStudio();
@@ -80,13 +95,13 @@ public:
             return;
         }
         resume_ = here();
-        if (cameraPivot(ctx_->scene, ctx_->scene.activeCamera) != kNoEntity) return beginFromGameCamera();
         begin();
+        if (editor_->view().gameView(ctx_->scene)) input().setMouseCaptured(false); // the game's own camera: picked with the cursor
     }
 
     void update(Input& in, float dt) override {
         const bool keys = editor_->cameraKeys() && !held(in, Act::Nudge); // nudging moves the selection, not the camera
-        if (editor_->view().mode() != EditorViewMode::Body) {
+        if (!walking()) {
             editor_->updateView(in, dt, keys); // the viewport's own camera (editor_view.h)
         } else { // on foot: the player's own view
             Player& player = ctx_->player;
@@ -113,7 +128,8 @@ public:
 
     void imgui() override { editor_->imgui(); }
     std::optional<Camera> viewCamera() const override {
-        if (editor_->view().mode() == EditorViewMode::Body) return std::nullopt; // the player's, blended
+        if (editor_->view().gameView(ctx_->scene)) return std::nullopt; // the game draws its own view
+        if (walking()) return ctx_->player.viewCamera();                // the sandbox: the player's eyes, blended
         return editor_->viewCamera();
     }
     ScreenRect sceneArea() const override { return editor_->sceneArea(); }
@@ -157,18 +173,10 @@ private:
         if (!editor_->begin(why)) log::warn("editor: {}", why);
     }
 
-    // A game that views through an iso rig (pivot_control.h): the viewport's iso camera takes the same
-    // view (focus, angles, lens), so F4 does not move the picture; the possessed agent stays put.
-    void beginFromGameCamera() {
-        Scene& scene = ctx_->scene;
-        const EntityId pivot = cameraPivot(scene, scene.activeCamera);
-        const Transform pose = worldPose(scene.registry, pivot);
-        const float distance = scene.registry.get<PivotControl>(pivot)->distance; // copies: begin() adds to the stores
-        const CameraLens lens = *scene.registry.get<CameraLens>(scene.activeCamera);
-        ctx_->player.suspendPossession(true);
-        begin();
-        editor_->view().isoFrom(scene, pose.position, pose.yawDeg, pose.pitchDeg, distance, lens);
-        input().setMouseCaptured(false); // picked with the cursor
+    // Game mode with no camera entity: the player walks (the sandbox's first person).
+    bool walking() const {
+        const EditorView& v = editor_->view();
+        return v.mode() == EditorViewMode::Game && !v.gameView(ctx_->scene);
     }
 
     // The studio's Play: from the level's player start, the editor's camera kept for the way back.

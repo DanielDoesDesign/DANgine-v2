@@ -35,11 +35,29 @@ Settled: rotation stays yaw / pitch / roll in degrees in `Transform` (the editor
 the world pose a matrix; quaternions only if a need shows up. Steps 1–3 and 5 are engine (core and
 editor core); step 4 is Squadfare.
 
-## Next: F4 edit mode vs the studio (proposed 2026-12-27, waiting for approval)
+## Next: camera classes, F4 edit mode vs the studio (approved 2026-12-27)
 
-The user: F4 edit mode is light and keeps the game's own view and camera; what the editor's iso camera
-does now belongs to the studio, opened from a game with F10 (port/DECISIONS.md "F4 edit mode vs the
-studio"). Plan below in the chat reply; steps get rows here once approved.
+The user: F4 edit mode is light and keeps the game's own view and camera. A camera's controls (drag,
+keys, screen-edge pan) belong to the camera and work while it is free; attached to a rig, following
+or scripted, it is driven and they stay off. A rig is the game's empty parent entity: cameras move
+nothing. Fly is Quake's noclip, spawned at the game camera's pose while the game camera waits
+frozen. The studio (F10 from a game) starts fresh, as its executable does (port/DECISIONS.md: "F4
+edit mode vs the studio", "Cameras as a class hierarchy", "F10 opens the studio fresh").
+
+| # | Step | Status |
+|---|---|---|
+| 7 | **Camera classes (engine):** `BaseCamera : Entity` (lens, view, setPosition, lookAngles, lookAt, zoom, follow, attach/detach; driven = attached, following or scripted; its own controls only while free), `IsoCamera` (angle, distance, the point it looks at; drag / key / edge pan), `FpsCamera` (noclip, mouse look; scripted moves); `CameraObject`, `cameraAt`, `spawnCameraOf<T>`, `cameraSystem`. `fly_control` and `pivot_control` removed. Tests test_cameras.cpp | done |
+| 8 | **F4 keeps the game's view:** `Game::render(…, GameView)` (Play / Edit / Tool); `Scene::drawnCamera` (Squadfare's pixel camera) for picking; F4 detaches the game's camera from its rig (free: its controls work) and puts it back after; a rebuild while editing hands the editor the new camera, the view kept; F5 spawns an `FpsCamera` at the drawn pose, the game camera frozen. Squadfare's rig: an empty `camera_rig` (follow, Q/E eased turns, game code) with an `IsoCamera` child (Up/Down pitch it) | done |
+| 9 | **F10, the studio fresh (engine):** `bind_studio` (F10), `GameTool::openStudio`: the editor ends, the level reloads from its file, the studio starts | done |
+| 10 | Scenarios (`edit_resume` for F4 now, `studio_f10`), docs (cameras.md) | done |
+
+## Next (asked 2026-12-27, to plan before building)
+
+- **Screen helpers on by default (engine, F12 settings):** on the high-res debug layer: lines from
+  parent to child, crosshairs at entity positions, bounding boxes, and so on, on by default while
+  the port is young, so the user can see what the tests check.
+- **The pixel camera per viewport:** the pixel camera (`dangine_pixelcam`) should be a viewport's
+  setting, not Squadfare's render path only, so Squadfare's studio views draw the same way.
 
 ## Decision log (mine, while building; the user asked for these notes)
 
@@ -60,7 +78,7 @@ studio"). Plan below in the chat reply; steps get rows here once approved.
   every `PrevPose`, not only bodies'. The editor's cameras move per frame and have none.
 - **Camera kinds as free functions on components** (`flyLookAt(scene, e, …)`, `pivotSetYaw(scene, e,
   …)`), matching the engine's systems style; `flyControlSystem` / `pivotControlSystem` update all.
-- **No aim hook:** `aimActiveCamera` turns the pivot freely; Squadfare's rig settles on the nearest
+- **No aim hook:** `aimActiveCamera` turns the camera (local to the rig) freely; Squadfare's rig settles on the nearest
   direction on its next tick (instant if the aim was instant). The game's rule stays in the game.
 - **Iso pitch range -90..0** (straight down to level), as the old `IsoCamera`; yaw wraps to (-180, 180].
 - **The editor's cameras are scene entities** tagged `ToolOnly` (left out of `entity_list`), re-made

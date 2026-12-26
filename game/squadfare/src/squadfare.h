@@ -26,7 +26,7 @@ class Squadfare final : public dangine::Game {
 public:
     bool init(dangine::GameContext& ctx) override;
     void update(float dt) override;
-    void render(dangine::FrameContext& frame, const dangine::Camera& camera, bool editing) override;
+    void render(dangine::FrameContext& frame, const dangine::Camera& camera, dangine::GameView mode) override;
     std::string helpHeader() const override { return "# Squadfare\n"; }
     bool wantsMouseCapture() const override { return false; } // aimed with the free cursor
     bool freeCursor() const override { return true; }

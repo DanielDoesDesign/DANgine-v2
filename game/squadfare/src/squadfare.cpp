@@ -16,6 +16,7 @@
 #include <dangine/agent.h>
 #include <dangine/area_stream.h>
 #include <dangine/camera/active_camera.h>
+#include <dangine/camera/iso_camera.h>
 #include <dangine/camera/view_ray.h>
 #include <dangine/core_systems.h>
 #include <dangine/dangine.h>
@@ -84,7 +85,7 @@ bool Squadfare::init(GameContext& ctx) {
     // The player is an agent (agent.h): Squadfare's controller and movement rules, possessed.
     registerController("squadfare_player", [this](Agent& a, float) {
         Intent i;
-        static_cast<PlayerInput&>(i) = playerIntent(input(), activeMoveYaw(ctx_->scene));
+        static_cast<PlayerInput&>(i) = playerIntent(input(), rigHeadingYaw(ctx_->scene)) /* the keys follow a turn at once */;
         if (cursorPoint_) {
             i.aim = *cursorPoint_; // the lunge and the weapons aim at the cursor's ground point
             i.hasAim = true;
@@ -176,31 +177,35 @@ void Squadfare::update(float dt) {
     tickMs_ = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
 }
 
-void Squadfare::render(FrameContext& frame, const Camera& camera, bool editing) {
+void Squadfare::render(FrameContext& frame, const Camera& camera, GameView mode) {
     Renderer& r = frame.renderer;
     r.clear({ctx_->scene.world.view.clearColor, 1.0f});
     if (!levelOk_) return;
-    if (editing) { // the editor's camera, as the engine sizes the frame
-        drawLevel(ctx_->scene, r, camera, time_, cull_, editing);
+    if (mode == GameView::Tool) { // a tool's camera, as the engine sizes the frame
+        drawLevel(ctx_->scene, r, camera, time_, cull_, true);
         drawOccupancy(occ_); // occ_draw 1
-        // ff_debug 1: the flow field's arrows on the debug layer, around where the editor camera looks.
+        // ff_debug 1: the flow field's arrows on the debug layer, around where the camera looks.
         nav_.ensureField(ctx_->scene);
         flow_.drawDebug(groundLookPoint(camera, playerFeet().y));
         combat_.draw(r, frame.alpha);
         return;
     }
-    // The rig follows and turns (blended between ticks); the pixel camera zooms and snaps to texels.
-    const EntityId rig = cameraRig(ctx_->scene); // the pivot (camera/camera_rig.h), as drawn this frame
-    const Transform* pivot = ctx_->scene.registry.get<Transform>(rig);
-    if (!pivot) return;
-    const Transform shown = shownTransform(ctx_->scene.registry, rig, *pivot);
-    const Camera view = pixelCamera_.view(shown.position, glm::radians(shown.yawDeg), glm::radians(pivot->pitchDeg));
+    // The active iso camera (on the rig in play, free under the editor's F4), blended between ticks;
+    // the pixel camera zooms and snaps to texels round the point it looks at.
+    const auto* iso = cameraAs<IsoCamera>(ctx_->scene, ctx_->scene.activeCamera);
+    if (!iso) return;
+    const Camera shown = iso->shownView();
+    const glm::vec3 focus = shown.position + shown.forward() * iso->distance();
+    const Camera view = pixelCamera_.view(focus, shown.yaw, shown.pitch);
     viewDrawn_ = true;
-    drawLevel(ctx_->scene, r, view, time_, cull_, false);
+    ctx_->scene.drawnCamera = pixelCamera_.unsnapped(); // the editor picks with it
+    const bool editing = mode == GameView::Edit;
+    drawLevel(ctx_->scene, r, view, time_, cull_, editing);
     drawOccupancy(occ_); // occ_draw 1
-    flow_.drawDebug(shown.position);
+    if (editing) nav_.ensureField(ctx_->scene);
+    flow_.drawDebug(focus);
     combat_.draw(r, frame.alpha);
-    drawHud(r);
+    if (!editing) drawHud(r);
 }
 
 void Squadfare::drawHud(Renderer& r) {

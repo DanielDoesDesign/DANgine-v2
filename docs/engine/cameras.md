@@ -1,9 +1,17 @@
 # Cameras, the player's body and view, the free cursor {#cameras}
 
 A camera is an entity. It has a `CameraLens` and a place in the scene graph
-([scene_graph.md](scene_graph.md)), and it looks along its local -Z. Moving it is moving an entity:
-parent it to a pivot and it swings round when the pivot turns; parent it to an agent and it goes
-where the agent goes. The kinds every game can reuse are components plus systems, not classes.
+([scene_graph.md](scene_graph.md)), and it looks along its local -Z. The engine's cameras are a small
+class hierarchy on the entity handle (the one place the engine uses inheritance for behaviour):
+
+| Class | Header | What it adds |
+|---|---|---|
+| `BaseCamera : Entity` | `camera/base_camera.h` | lens, `view()`/`shownView()`, `setPosition`, `lookAngles`, `lookAt`, `zoom`, `follow`, `attach`/`detach` |
+| `IsoCamera` | `camera/iso_camera.h` | a locked angle round the point it looks at, `distance`; pans by drag, keys, screen edges (each switchable) |
+| `FpsCamera` | `camera/fps_camera.h` | mouse look, noclip flight; scripted moves: eased looks, glides, orbits, fly-throughs |
+
+`Camera` (`camera.h`) stays the data side: what the renderer and the cursor ray read, made each frame
+from the camera's world pose and lens.
 
 ## Lens and view
 
@@ -13,51 +21,57 @@ where the agent goes. The kinds every game can reuse are components plus systems
   far planes.
 - `cameraOf(registry, e)`: the `Camera` from the entity's world pose and lens, now.
   `shownCameraOf` is the same blended between ticks, for an entity with a `PrevPose`.
-- `spawnCamera(scene, local, lens, kind, parent, smooth)`: a camera entity. `smooth`: it moves in
-  game ticks and is drawn blended (`poseSnapshotSystem` keeps every `PrevPose`).
+- `spawnCamera(scene, local, lens, kind, parent, smooth)`: a bare camera entity. `smooth`: it moves
+  in game ticks and is drawn blended (`poseSnapshotSystem` keeps every `PrevPose`).
 - `snapPose(scene, e)`: a jump that should not glide (it and its children).
 
-## The kinds
+## Driven or free
 
-- **Iso rig** (`camera/pivot_control.h`): `spawnIsoRig` makes a pivot entity at the point looked
-  at (yaw and pitch in its Transform) with a camera child `distance` behind it. `PivotControl` on
-  the pivot: follow a point (eased by `followRate`, snapping past `snapDistance`), an eased turn the
-  short way (`pivotSetYaw(…, seconds)`, `pivotTargetYaw`), pitch limits (straight down to level),
-  and a tool's controls: `panKeys` (the movement keys pan along the ground), `wheelZoom` (ortho
-  height or distance), `pivotPanByPixels` (a drag: the ground follows the mouse).
-  `pivotControlSystem(scene, input, dt)` updates them all.
-- **Flying** (`camera/fly_control.h`): `FlyControl` on a camera entity. The mouse looks, the keys fly
-  (jump up, down down, run faster), through walls. Scripted moves: `flyLookAngles`, `flyLookAt`,
-  `flyTrack`, `flyGlideTo`, `flyOrbit`, `flyThrough` (Catmull-Rom at constant speed). The mouse
-  wins over a move. `input = false` leaves an inactive one alone. `flyControlSystem`.
-- **First person**: still the `Player`'s own camera (below) when no camera entity is active; it
-  becomes a camera parented to the possessed agent when the camera code leaves `Player`
-  (docs/design/SCENE_GRAPH.md, the paused cameras plan step 4).
+A camera is **driven** while it is attached (it has a parent in the scene tree and goes where the
+parent goes), following a point, or scripted (an `FpsCamera` on a path). Its own controls (an iso
+camera's pans, an fps camera's mouse and keys) only work while it is free. `inputEnabled = false`
+keeps every key and the mouse from it (a tool has them). A camera never moves anything else: a rig
+is an empty parent entity that the game moves and turns (Squadfare's Q/E turns are game code).
 
-A game adds its own rules as its own components next to these (Squadfare's 8 directions sit on its
-rig's pivot) instead of hooks into the engine.
+- `spawnCameraOf<T>(scene, pose, lens, kind, smooth)`, `spawnIsoCamera(scene, IsoSettings)`,
+  `spawnFpsCamera(scene, pose, lens, kind)`: the scene owns the object (`CameraObject` on its
+  entity); destroying the entity, or its parent, destroys the camera.
+- `cameraAt(scene, e)`, `cameraAs<T>(scene, e)`: the camera on an entity.
+- `cameraSystem(scene, input, dt)`: updates every camera but a tool's own (`ToolOnly`).
+- `detach()` keeps the picture (the world pose becomes its own); `attach(parent, local)` hangs it
+  back with a local pose.
+
+**First person** is still the `Player`'s own camera (below) when no camera entity is active. It
+becomes an `FpsCamera` attached to the possessed agent when the camera code leaves `Player`
+(docs/design/SCENE_GRAPH.md, the paused cameras plan).
 
 ## The active camera
 
 `Scene::activeCamera` (an entity id) is what the scene draws through; `kNoEntity` means the player's
-first-person camera, and a level load resets it. `camera/active_camera.h`:
+first-person camera, and a level load resets it. `Scene::drawnCamera` is the camera the last frame
+was drawn with (a game with its own drawing, such as a pixel camera, sets it; the editor picks with
+it). `camera/active_camera.h`:
 
 - `activeCamera(scene)`, `activeViewCamera(scene)` (blended for drawing);
-- `activeMoveYaw(scene)`: the yaw the movement keys walk under (an iso rig's turn target, so a turn
-  steers the keys at once);
-- `activeCameraKind(scene)`: `iso`, `fly`, `camera` or `first_person`;
-- `aimActiveCamera(scene, yawDeg, pitchDeg, seconds)`: turns an iso rig's pivot, or a flying camera.
+- `activeMoveYaw(scene)`: the view's yaw (a game with a turning rig walks under its own heading);
+- `activeCameraKind(scene)`: `iso`, `fps`, `camera` or `first_person`;
+- `aimActiveCamera(scene, yawDeg, pitchDeg, seconds)`: turns the camera to world angles (an attached
+  camera's yaw is local to its parent; an fps camera eases over `seconds`).
 
 ## In the editor
 
-The editor's 3D viewport owns its cameras (`editor/editor_view.h`): its own iso rig and flying camera,
-as tool-only entities (`ToolOnly`, left out of `entity_list`). Its camera **modes** are Iso (pan with
-the keys, a middle or right drag, zoom with the wheel), Fly, and Body (the player's own view, the
-sandbox's in-game editor). The game's editor layer picks the home mode (`EditorLayer::view`,
-`studioView`); the fly key (F5) and View > Camera switch the viewport between its home mode and Fly.
-F4 in a game with an iso rig starts the viewport's iso camera at the game's exact view, with the
-cursor free for picking. While editing, the game draws through the viewport's camera
-(`GameTool::viewCamera`). Watches: `ed_view`, `ed_flying`, `ed_cam_x/y/z`, `ed_cam_yaw`.
+F4 (in game) edits over the **game's own view**. The game's camera leaves its rig keeping the
+picture and is free, so its own controls work: an iso camera pans with the keys and a middle or right
+drag, and zooms with the wheel. The game draws as in play, with no HUD and the debug overlays on
+(`GameView::Edit`), and the simulation stops. F4 again puts the camera back on its rig where it hung.
+A rebuild while editing makes a new rig, and the editor takes its camera, keeping the view. With no
+camera entity (the sandbox) the player walks, as before.
+
+The fly key (F5) spawns an `FpsCamera` (a tool-only entity) where the view is, facing the same way;
+the game's camera waits, frozen, until F5 goes back. The studio's viewport has its own iso camera
+(`EditorLayer::studioView`). F10 from a game opens the studio as if launched: the game stops and the
+level loads again from its file. Watches: `ed_view` (0 the game's view, 1 fly, 2 iso), `ed_flying`,
+`ed_cam_x/y/z`, `ed_cam_yaw`.
 
 ## The player: body and view
 
@@ -97,14 +111,14 @@ The cursor ray:
 
 ## MCP and console
 
-- `player_state` adds `facing_deg` and `view`: `kind` (`iso`, `fly`, `camera` or `first_person`),
-  the active camera's position, yaw, pitch and ortho, and for an iso rig its `turning` and `target`.
-- `player_look {yaw, pitch[, duration]}` with an active camera turns it (`aimActiveCamera`: an iso
-  rig's pivot, eased when `duration` > 0, or a flying camera) and turns the body to face the yaw. A
-  game's own rule on its rig then corrects it (Squadfare: the nearest of 8 directions). `at` and
+- `player_state` adds `facing_deg` and `view`: `kind` (`iso`, `fps`, `camera` or `first_person`),
+  the active camera's position, yaw, pitch and ortho, and for an iso camera its `target`.
+- `player_look {yaw, pitch[, duration]}` with an active camera turns it (`aimActiveCamera`) and turns
+  the body to face the yaw. A game's own rule on its rig then takes the turn (Squadfare: the rig
+  settles on the nearest of 8 directions). `at` and
   `track` turn the body.
 - `cam_look yaw pitch` does the same at once.
-- `scene_graph` (console) prints the entities as a tree: a rig's camera under its pivot.
+- `scene_graph` (console) prints the entities as a tree: a rig's camera under the rig.
 - `probe {"cursor": true}` casts along the free cursor's ray through the active camera. `ground`
   is where that ray meets the floor the player stands on.
 - `player_goto`, `player_teleport`, `player_jump`, `player_stop` and `map_view` work on the body
@@ -112,13 +126,14 @@ The cursor ray:
 
 ## In Squadfare
 
-The rig is a game entity (`game/squadfare/src/camera/camera_rig.h`): an iso rig whose pivot also
-carries Squadfare's `CameraRig` component (8 directions). Q and E turn it in 45° eased steps. Up and
-Down pitch it at 1 rad/s (Up looks steeper). WASD walks relative to `activeMoveYaw` (the turn's
-target). It follows the player's feet with follow rate 2 (the source's `follow_speed`), with ortho
-height 10.129, and starts facing direction 7 at 30° down, as the source does. The pixel camera
-draws from the pivot's blended pose. Each tick, the cursor's ground point at
-the player's feet height feeds the watches `cur_on`, `cur_x`, `cur_y` and `cur_z`.
+The rig is game code (`game/squadfare/src/camera/camera_rig.h`): an empty entity `camera_rig` with
+Squadfare's `CameraRig` component, and the engine's `IsoCamera` attached under it (30° down, distance
+50, ortho height 10.129). The rig follows the player's feet with follow rate 2 (the source's
+`follow_speed`). Q and E turn it in 45° eased steps, starting at direction 7. Up and Down pitch the
+camera at 1 rad/s (Up looks steeper). WASD walks relative to the rig's heading (the turn's target).
+The pixel camera draws round the iso camera's blended focus and sets `Scene::drawnCamera`. Each
+tick, the cursor's ground point at the player's feet height feeds the watches `cur_on`, `cur_x`,
+`cur_y` and `cur_z`.
 
-The scenarios are `game/squadfare/tests/scenarios/camrig_*.json`: turn, pitch, follow, cursor and
-tools.
+The scenarios are `game/squadfare/tests/scenarios/camrig_*.json` (turn, pitch, follow, cursor and
+tools), `edit_resume.json` (F4) and `studio_f10.json`.

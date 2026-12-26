@@ -1,13 +1,11 @@
 #include <dangine/camera/active_camera.h>
 
+#include <dangine/camera/base_camera.h>
 #include <dangine/camera/camera_lens.h>
-#include <dangine/camera/fly_control.h>
-#include <dangine/camera/pivot_control.h>
+#include <dangine/camera/fps_camera.h>
 #include <dangine/player.h>
 #include <dangine/scene.h>
 #include <dangine/scene_node.h>
-
-#include <glm/trigonometric.hpp>
 
 namespace dangine {
 
@@ -27,32 +25,21 @@ Camera activeViewCamera(const Scene& scene) {
     return scene.player ? scene.player->viewCamera() : Camera{};
 }
 
-float activeMoveYaw(const Scene& scene) {
-    if (!hasCamera(scene)) return scene.player ? scene.player->camera().yaw : 0.0f;
-    if (const EntityId pivot = cameraPivot(scene, scene.activeCamera); pivot != kNoEntity) {
-        const float behind = worldPose(scene.registry, scene.activeCamera).yawDeg - worldPose(scene.registry, pivot).yawDeg;
-        return glm::radians(pivotTargetYaw(scene, pivot) + behind);
-    }
-    return activeCamera(scene).yaw;
-}
+float activeMoveYaw(const Scene& scene) { return activeCamera(scene).yaw; }
 
 const char* activeCameraKind(const Scene& scene) {
     if (!hasCamera(scene)) return "first_person";
-    if (cameraPivot(scene, scene.activeCamera) != kNoEntity) return "iso";
-    if (scene.registry.has<FlyControl>(scene.activeCamera)) return "fly";
-    return "camera";
+    const BaseCamera* c = cameraAt(scene, scene.activeCamera);
+    return c ? c->kind() : "camera";
 }
 
 bool aimActiveCamera(Scene& scene, float yawDeg, float pitchDeg, float seconds) {
-    if (!hasCamera(scene)) return false;
-    if (const EntityId pivot = cameraPivot(scene, scene.activeCamera); pivot != kNoEntity) {
-        pivotSetYaw(scene, pivot, yawDeg, seconds);
-        pivotSetPitch(scene, pivot, pitchDeg);
-    } else if (scene.registry.has<FlyControl>(scene.activeCamera)) {
-        flyLookAngles(scene, scene.activeCamera, yawDeg, pitchDeg, seconds);
-    } else {
-        return false;
-    }
+    BaseCamera* c = hasCamera(scene) ? cameraAt(scene, scene.activeCamera) : nullptr;
+    if (!c) return false;
+    // World angles; an attached camera's own angles are local to its parent (its yaw).
+    if (const EntityId parent = parentOf(scene, c->id()); parent != kNoEntity) yawDeg -= worldPose(scene.registry, parent).yawDeg;
+    if (auto* fps = dynamic_cast<FpsCamera*>(c)) fps->lookAnglesOver(yawDeg, pitchDeg, seconds);
+    else c->lookAngles(yawDeg, pitchDeg);
     return true;
 }
 

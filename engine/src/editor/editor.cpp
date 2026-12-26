@@ -154,7 +154,7 @@ bool Editor::begin(std::string& why) {
     wasNoclip_ = scene_.player->noclip();
     applyEditCheats(true);
     view_.begin(scene_, studio_ ? homeStudio_ : homeGame_); // the viewport's own cameras (editor_view.h)
-    if (view_.mode() == EditorViewMode::Iso) input().setMouseCaptured(false); // picked with the cursor
+    if (isoView()) input().setMouseCaptured(false); // picked with the cursor
     status_ = savedAs_.empty() ? "Generated level: Save as a new name to keep it" : "Editing " + scene_.world.name;
     return true;
 }
@@ -224,10 +224,10 @@ void Editor::reload() {
 }
 
 void Editor::updateView(Input& in, float dt, bool keys) {
-    // Fly: the mouse looks unless a gizmo handle holds it. Iso: the right button held pans (below).
+    // Fly: the mouse looks unless a gizmo handle holds it. An iso view: the right button held pans (below).
     const bool mouse = view_.mode() == EditorViewMode::Fly ? !holdsCamera() : false;
     view_.update(scene_, in, dt, keys, mouse, hover3D_ && !wheelTool());
-    if (view_.mode() == EditorViewMode::Iso && looking_ && in.mouseCaptured()) view_.pan(scene_, in.mouseDelta(), viewHeight_);
+    if (isoView() && looking_ && in.mouseCaptured()) view_.pan(scene_, in.mouseDelta(), viewHeight_);
 }
 
 // Edit mode's own god mode and frozen monsters (Settings > Edit mode); the game's come back after.
@@ -898,7 +898,7 @@ void Editor::view3D(ImVec2 min, ImVec2 size, bool hovered, ImDrawList* dl) {
     rayAt(p, mouse, rayO, rayD);
     cursorRay_ = hovered, cursorO_ = rayO, cursorD_ = rayD; // the status bar: what the cursor is on
     viewHeight_ = size.y;
-    if (hovered && !aiming && view_.mode() == EditorViewMode::Iso && ImGui::IsMouseDown(ImGuiMouseButton_Middle))
+    if (hovered && !aiming && isoView() && ImGui::IsMouseDown(ImGuiMouseButton_Middle))
         view_.pan(scene_, {io.MouseDelta.x, io.MouseDelta.y}, size.y); // the iso view: a middle drag pans
     if (hovered && !aiming && !chipDrag_) wheelBrush(io.MouseWheel);
     if (gizmoDrag_ < 0 && !aiming) gizmoHover_ = hovered ? gizmoPick(rayO, rayD) : -1;
@@ -1304,7 +1304,7 @@ void Editor::studioUi() {
             // The 3D viewport's camera modes: its home mode and flying.
             const std::string flyKey = keyName(boundKey(Act::Fly));
             if (view_.home() != EditorViewMode::Fly) {
-                const char* home = view_.home() == EditorViewMode::Iso ? "Camera: iso (pan, zoom)" : "Camera: on foot";
+                const char* home = view_.home() == EditorViewMode::Iso ? "Camera: iso (pan, zoom)" : "Camera: the game's";
                 if (ImGui::MenuItem(home, nullptr, view_.mode() == view_.home())) view_.setMode(scene_, view_.home());
                 if (ImGui::MenuItem("Camera: fly", flyKey.c_str(), flying())) view_.setMode(scene_, EditorViewMode::Fly);
                 ImGui::Separator();

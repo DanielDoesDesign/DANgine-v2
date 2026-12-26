@@ -44,6 +44,7 @@ public:
             if (tool_) tool_->start();
             if (!editing_()) in.setMouseCaptured(game_.wantsMouseCapture());
         }
+        if (tool_ && hit(in, Act::Studio)) tool_->openStudio();
         if (tool_ && hit(in, Act::Edit)) tool_->toggle();
         if (tool_ && tool_->active()) {
             tool_->update(in, dt);
@@ -55,13 +56,17 @@ public:
         if (!editing) {
             poseSnapshotSystem(scene_); // where movers stood, for drawing between ticks
             game_.update(dt);
+        } else if (!tool_->viewCamera()) {
+            poseSnapshotSystem(scene_); // the game's camera may move (the editor pans it): drawn blended as in play
         }
     }
 
     void onRender(FrameContext& frame) override {
         const bool editing = editing_();
         const std::optional<Camera> tool = editing ? tool_->viewCamera() : std::nullopt;
-        game_.render(frame, editing ? tool.value_or(player_.viewCamera()) : activeViewCamera(scene_), editing);
+        const Camera camera = tool ? *tool : activeViewCamera(scene_);
+        scene_.drawnCamera = camera; // a game drawing through its own camera replaces it
+        game_.render(frame, camera, !editing ? GameView::Play : tool ? GameView::Tool : GameView::Edit);
         if (editing) tool_->render(frame.renderer);
     }
 

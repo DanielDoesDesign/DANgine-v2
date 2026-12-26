@@ -5,7 +5,7 @@
 #include <dangine/camera/active_camera.h>
 #include <dangine/camera/view_ray.h>
 #include <dangine/scene_node.h>
-#include <dangine/camera/pivot_control.h>
+#include <dangine/camera/iso_camera.h>
 #include <dangine/components.h>
 #include <dangine/devtools.h>
 #include <dangine/probe.h>
@@ -65,10 +65,8 @@ json viewJson(const dangine::Scene& scene) {
               {"yaw_deg", std::round(glm::degrees(cam.yaw) * 10.0f) / 10.0f},
               {"pitch_deg", std::round(glm::degrees(cam.pitch) * 10.0f) / 10.0f},
               {"ortho", cam.ortho}};
-    if (const dangine::EntityId pivot = dangine::cameraPivot(scene, scene.activeCamera); pivot != dangine::kNoEntity) {
-        v["turning"] = dangine::pivotTurning(scene, pivot);
-        v["target"] = vec(dangine::pivotFocus(scene, pivot));
-    }
+    if (const auto* iso = dynamic_cast<const dangine::IsoCamera*>(dangine::cameraAt(scene, scene.activeCamera)))
+        v["target"] = vec(iso->worldFocus());
     return v;
 }
 

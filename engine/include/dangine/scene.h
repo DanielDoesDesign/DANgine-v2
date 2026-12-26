@@ -13,6 +13,7 @@
 #include <dangine/grid_map.h>
 #include <dangine/heightfield.h>
 #include <dangine/prefabs.h>
+#include <dangine/camera.h>
 #include <dangine/registry.h>
 #include <dangine/renderer.h>
 
@@ -219,6 +220,9 @@ struct Scene {
     // one), set by the game; kNoEntity: the player's first-person camera. Read it through
     // activeCamera / activeViewCamera (camera/active_camera.h). A level load clears it.
     EntityId activeCamera = kNoEntity;
+    // The camera the last frame was drawn through (set by the game host; a game with its own camera,
+    // say a pixel camera, replaces it in Game::render). The editor's F4 mode picks with it.
+    Camera drawnCamera;
     std::function<void(const std::string&)> say;                  // a line for the player (the game's HUD)
     std::function<bool(const Registry&, EntityId)> flashRed;        // drawn red this frame (the sandbox: just hurt)
     std::function<void()> takeControl;            // a command drives the game now (level, cutscene): close the game's menu

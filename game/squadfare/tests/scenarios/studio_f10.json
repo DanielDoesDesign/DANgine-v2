@@ -1,0 +1,12 @@
+{
+  "name": "in game, F10 opens the studio: the game stops, the level opens again from its file, the studio's own iso view",
+  "steps": [
+    {"step": 5},
+    {"expect": "ed_active", "eq": 0},
+    {"hold": ["F10"], "frames": 1},
+    {"step": 5},
+    {"expect": "ed_active", "eq": 1},
+    {"expect": "ed_view", "eq": 2, "note": "the studio's iso camera (Squadfare's editor layer)"},
+    {"expect": "ed_entities", "eq": 1, "note": "the level from its file: the player start"}
+  ]
+}

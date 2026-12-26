@@ -117,7 +117,10 @@ public:
     Camera viewCamera() const { return view_.camera(scene_); }
     // The viewport's home camera mode, in game and in the studio (EditorLayer::view / studioView).
     void setViewHomes(EditorViewMode inGame, EditorViewMode studio) { homeGame_ = inGame, homeStudio_ = studio; }
-    // Each frame in Fly or Iso (the host updates the player in Body): `keys` fly or pan.
+    // The viewport looks through a camera the cursor picks with and drags pan: the studio's iso camera,
+    // or the game's own (F4 over a camera entity).
+    bool isoView() const { return view_.mode() == EditorViewMode::Iso || view_.gameView(scene_); }
+    // Each frame but walking (the host updates the player then): `keys` fly or pan.
     void updateView(Input& in, float dt, bool keys);
     bool freezesWorld() const; // ed_freeze_world: the game's systems hold still while editing
     // The player start (the level's "start" spawn): Play begins there, never at the camera.
@@ -437,7 +440,7 @@ private:
     bool aim3D_ = false; // the studio 3D view holds the mouse (Esc lets go)
     // The 3D viewport's camera: the fly key goes from its home mode to Fly and back.
     EditorView view_;
-    EditorViewMode homeGame_ = EditorViewMode::Body, homeStudio_ = EditorViewMode::Fly;
+    EditorViewMode homeGame_ = EditorViewMode::Game, homeStudio_ = EditorViewMode::Fly;
     bool nudging_ = false, nudgeRecorded_ = false; // the nudge key held (WASD move the selection)
     float nudgeRepeat_ = 0.0f;
     Gizmo gizmo_ = Gizmo::Move;

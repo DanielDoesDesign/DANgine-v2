@@ -28,13 +28,14 @@ the loop, the `Scene` and the `Player`. The editor attaches to that host as its 
 - `runGameWithEditor(game, layer, EditorStart::Game, run, argc, argv)`: the game, with F4 a key
   away. F4 pauses the game and opens the in-game edit mode on the **live** level; F4 again hands
   the game back with the player where it stood. Edits go into the document and the live level;
-  Ctrl+S saves the document, never the game's runtime state. The 3D viewport owns its cameras and
-  switches between its camera modes (iso with pan and zoom, fly, on foot; docs/engine/cameras.md,
-  "In the editor"); the game's editor layer picks the home mode. A game that views through an iso
-  rig (Squadfare) keeps its view: F4 starts the viewport's iso camera at the game's exact view, the
-  cursor free for picking; F5 flies. The possessed agent stays where it stands
-  (`Player::suspendPossession`), and F4 back puts it where it stood, also after a rebuild.
-- `runGameWithEditor(..., EditorStart::Studio, ...)`: the same game opened in the studio. F4 plays
+  Ctrl+S saves the document, never the game's runtime state. F4 keeps the game's own view: the
+  game's camera leaves its rig and is free (its own pan and zoom work), the cursor free for picking;
+  F4 back hangs it on the rig again. With no camera entity (the sandbox) the player walks. F5 flies
+  (an `FpsCamera` where the view is; docs/engine/cameras.md, "In the editor"). F4 back puts the
+  player where it stood, also after a rebuild. F10 opens the studio as if launched: the game stops,
+  the level loads again from its file.
+- `runGameWithEditor(..., EditorStart::Studio, ...)`: the same game opened in the studio (the game's
+  editor layer picks the viewport's home camera, `EditorLayer::studioView`). F4 plays
   from the player start and remembers the camera; F4 or Esc comes back, the level rebuilt from the
   document.
 - A release build calls `runGame` with no tool: no editor code is linked. CMake decides with

@@ -3,9 +3,11 @@
 // run through runGameWithEditor instead of runGame: the same game, with the editor a key away.
 //
 //   In game (EditorStart::Game): F4 pauses the game and opens the in-game edit mode on the live
-//   level (one small window, the crosshair aims); F4 again hands the game back where you left it,
-//   the player where it stood. Edits go into the level document (Ctrl+S saves it, never the game's
-//   runtime state) and into the live level.
+//   level, over the game's own view (its camera leaves its rig and is free: editor_view.h); F4 again
+//   hands the game back where you left it, the player where it stood. Edits go into the level
+//   document (Ctrl+S saves it, never the game's runtime state) and into the live level.
+//   F10 opens the studio from the game: the game stops and the studio starts as if launched, the
+//   level loaded again from its file.
 //   The studio (EditorStart::Studio): the panelled editor (tools, outliner, properties, views).
 //   F4 plays the level from its player start; F4 or Esc in play goes back to the studio, the
 //   camera where it was and the level rebuilt from the document.
@@ -22,9 +24,8 @@ namespace dangine {
 // and its settings.
 struct EditorLayer {
     unsigned modules = 0; // edmod bits (editor_tools.h); 0: the core only
-    // The 3D viewport's home camera mode (editor_view.h), in game (F4) and in the studio; the fly key
-    // switches to Fly and back. A game with an iso view picks Iso for both.
-    EditorViewMode view = EditorViewMode::Body;
+    // The studio's 3D viewport home camera mode (editor_view.h); in game (F4) it is always the game's
+    // own view. The fly key switches to Fly and back. A game with an iso view picks Iso.
     EditorViewMode studioView = EditorViewMode::Fly;
     EditorHooks hooks;
     // addEditorSetting / addEditModeOverride calls: run before the editor settings load.

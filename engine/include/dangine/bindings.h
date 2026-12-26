@@ -11,7 +11,7 @@
 namespace dangine {
 
 // The engine's rebindable actions.
-enum class Act { Forward, Back, Left, Right, Jump, Down, Run, Noclip, Edit, Nudge, GizmoMove, GizmoRotate, GizmoScale, GizmoFull, Fly };
+enum class Act { Forward, Back, Left, Right, Jump, Down, Run, Noclip, Edit, Nudge, GizmoMove, GizmoRotate, GizmoScale, GizmoFull, Fly, Studio };
 
 // An action: its index in bindingDefs().
 using Action = int;
