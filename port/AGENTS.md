@@ -49,9 +49,10 @@ reviews, merges and does the integration between steps.
 | 7 | camrig | 7792 | `player.h/.cpp` (the Player split), new `camera_rig.h/.cpp`, the active camera in `scene.h`, `input.h`, `input.cpp`, `input_impl.h` (free cursor), `scene_tools.cpp`, the systems that read the player's camera |
 | 8 | tiles | 7793 | `engine/modules/tiles/`; level metadata fields and a level-kind hook in `levels.cpp` / `levels.h`; `game/squadfare/assets/maps/tiles_test.*`, `assets/textures/DanTiles-64.png` and the material table |
 | 9 | maps (done, merged) | 7794 | `tools/squadfare/`; `game/squadfare/assets/maps/` (the nine exported maps) |
-| 10 | sprites | 7795 | `SpriteVisual` in `components.h`; `drawSprite`, the sprite batch and the sprite shaders (facing mode, depth offset, flash); `engine/modules/sprites8/`; `tools/sprites/`; `game/squadfare/assets_dev/` (git-ignored); blob shadows |
+| 10 | sprites (done, merged) | 7795 | `SpriteVisual` in `components.h`; `drawSprite`, the sprite batch and the sprite shaders (facing mode, depth offset, flash); `engine/modules/sprites8/`; `tools/sprites/`; `game/squadfare/assets_dev/` (git-ignored); blob shadows |
 | 11 | move (running; took step 9's slot) | 7796 | `player_controller.h/.cpp` (`PlayerInput`, `PlayerController`); Squadfare's movement rules (`game/squadfare/src/movement.*`, its CSV in `assets/data/`) |
 | 12 | occupancy (running; took step 6's slot) | 7797 | `engine/modules/occupancy/` (the grid and the probed body); sleep opt-out in `sleep.cpp` and its level / entity flag; the benchmark scenario |
+| 13 | flowfield (running; took step 10's slot) | 7798 | `engine/modules/flowfield/`; its debug-draw view and scenarios |
 
 Shared and touched by several (keep edits small, the lead resolves): `game/squadfare/CMakeLists.txt`
 (linking your module), `game/squadfare/src/squadfare.cpp` (registering your system), `engine/CMakeLists.txt`,
