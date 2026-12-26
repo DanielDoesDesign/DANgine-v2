@@ -64,7 +64,7 @@ TEST_CASE("sprites: upright quads facing the camera, grouped by texture") {
     };
     std::vector<Vertex> v;
     std::vector<SpriteRange> ranges;
-    buildSpriteVertices(sprites, 0.0f, v, ranges); // camera yaw 0 looks down -Z
+    buildSpriteVertices(sprites, Camera{}, v, ranges); // camera yaw 0 looks down -Z
     REQUIRE(v.size() == 18);
     REQUIRE(ranges.size() == 2);
     CHECK(ranges[0].texture == 1);
@@ -93,7 +93,9 @@ TEST_CASE("sprites: upright quads facing the camera, grouped by texture") {
     }
 
     // Turned 90 degrees (looking down -X), the quad spans Z instead of X.
-    buildSpriteVertices({{1, {0, 0, 0}, {2.0f, 1.0f}}}, glm::radians(90.0f), v, ranges);
+    Camera turned;
+    turned.yaw = glm::radians(90.0f);
+    buildSpriteVertices({{1, {0, 0, 0}, {2.0f, 1.0f}}}, turned, v, ranges);
     float minZ = 1e9f, maxZ = -1e9f;
     for (const auto& p : v) {
         CHECK(p.position.x == doctest::Approx(0.0f).epsilon(1e-5));

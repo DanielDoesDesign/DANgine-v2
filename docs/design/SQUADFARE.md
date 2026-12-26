@@ -29,10 +29,10 @@ one finishes, the next undone step starts.
 | 7 | `CameraRig` (45° snaps, pitch, follow); `Player` split into body and view; systems read the active camera; free-cursor input and the cursor ray | in progress (agent, `port-camrig`) |
 | 8 | `dangine_tiles`: the tile kind (sidecar arrays, 8 presets × 4 rotations, atlas), the chunk mesher on jobs, height query, a Jolt mesh per chunk; level metadata | in progress (agent, `port-tiles`) |
 | 9 | Map exporter (Python, `tools/squadfare/export_maps.py`, reads the `.tres` text; `--check` compares with the committed files): all nine maps into `game/squadfare/assets/maps/` (JSON + `.tiles` sidecar), `maps_*` scenarios (disabled until `dangine_tiles` exists); guide `docs/squadfare/maps.md`. Gym as the start level comes with step 8's merge | done |
-| 10 | Sprites: camera-facing mode, depth offset, flash; `dangine_sprites8`; the packer in `tools/sprites/`; blob shadows | in progress (agent, `port-sprites`) |
+| 10 | Sprites: camera-facing mode, depth offset, flash; `dangine_sprites8`; the packer in `tools/sprites/`; blob shadows. Built: `SpriteStyle` (Upright / Camera / Ground facing, lift, depth offset, flash) in `drawSprite`, `Flash` and `BlobShadow` components, the module (`Sprite8`, 8 directions with the 6-direction fallback), the stdlib packer and a committed placeholder sheet; guide docs/engine/sprites.md. Source sheets are 48×64 cells, 8 frames per strip | done |
 | 11 | Movement: `PlayerInput` extended; knockback, mass and thrust in the controller; run, dodge, lunge and stamina in the game. **The user plays Gym.** | in progress (agent, `port-move`) |
 | 12 | `dangine_occupancy`, the probed body, sleep opt-out, a 200/500-mob benchmark scenario | in progress (agent, `port-occupancy`) |
-| 13 | `dangine_flowfield` | |
+| 13 | `dangine_flowfield` | in progress (agent, `port-flowfield`) |
 | 14 | Combat module (projectiles, hitscan, explosions, Health, Team), loot module, sprite particles | |
 | 15 | Vertical slice: minimal brains, spawners and waves, buildings with a dithered ghost, economy, match states, TowerD; buildings and guns in Blockbench. **The user plays it.** | |
 | 16 | Engine UI layout widgets; Squadfare's screens | |

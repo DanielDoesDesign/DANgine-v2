@@ -4,6 +4,7 @@
 #include <dangine/command_doc.h>
 #include <dangine/components.h>
 #include <dangine/console.h>
+#include <dangine/core_systems.h>
 #include <dangine/cutscene.h>
 #include <dangine/cvar.h>
 #include <dangine/devtools.h>
@@ -188,6 +189,22 @@ void viewCommands(Scene& scene) {
                      const std::string t = s->lookText ? s->lookText(*s) : std::string();
                      out += t.empty() ? "nothing" : t;
                  });
+    c.addCommand("flash", "flash [entity|player] [seconds=0.15]: draw an entity's sprite white for a while (the hit flash)",
+                 [s](const Console::Args& a, std::string& out) {
+                     const Entity e = (a.size() < 2 || a[1] == "player") ? s->playerEntity : static_cast<Entity>(std::stoul(a[1]));
+                     if (!s->registry.has<Transform>(e)) {
+                         out += "no such entity\n";
+                         return;
+                     }
+                     flash(*s, e, a.size() > 2 ? std::stof(a[2]) : 0.15f);
+                     out += "ok\n";
+                 });
+    watch("flash_player", [s] {
+        const Flash* f = s->registry.get<Flash>(s->playerEntity);
+        return f ? static_cast<double>(f->time) : 0.0;
+    }, "seconds the player's hit flash has left (0: not flashing)");
+    watch("r_flashed_sprites", [s] { return s->renderer ? static_cast<double>(s->renderer->lastFrameStats().flashedSprites) : 0.0; },
+          "sprites drawn white (a hit flash) last frame");
     c.addCommand("wireframe", "toggle drawing the world as lines (F12 > View > Wireframe)", [](const Console::Args&, std::string& out) {
         CVar* v = cvars().find("r_wireframe");
         if (!v) return;

@@ -17,6 +17,7 @@ set(engine_test_files
     test_chunk_scatter.cpp test_chunk_lighting.cpp test_gltf_model.cpp test_scene_level.cpp test_debug_draw.cpp
     # engine modules
     test_pixelcam.cpp
+    test_sprites.cpp test_sprites8.cpp
     # the editor library
     test_level_files.cpp test_gizmo3d.cpp test_cad_geometry.cpp test_area_view.cpp test_chunk_view.cpp)
 set(game_test_files
@@ -38,6 +39,7 @@ function(dangine_unit_tests exe label)
 endfunction()
 
 dangine_unit_tests(engine_tests engine ${engine_test_files})
+target_link_libraries(engine_tests PRIVATE DANgine::sprites8) # engine modules' tests
 if(TARGET sandbox_game)
     dangine_unit_tests(game_tests game ${game_test_files})
     target_include_directories(game_tests PRIVATE ${PROJECT_SOURCE_DIR}/game/sandbox/src)

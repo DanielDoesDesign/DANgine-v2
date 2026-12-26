@@ -97,6 +97,29 @@ struct SkySettings {
 struct RenderStats {
     std::uint32_t drawCalls = 0;
     std::uint32_t triangles = 0;
+    std::uint32_t flashedSprites = 0; // sprites drawn with SpriteStyle::flash > 0
+};
+
+// How a sprite's quad turns (drawSprite).
+enum class SpriteFacing : std::uint8_t {
+    Upright, // stands on its bottom edge, turned about the vertical to face the camera (Doom)
+    Camera,  // faces the camera fully, tilting back with its pitch, still standing on its bottom edge
+    Ground,  // lies flat on the ground (across SpriteStyle::up), centred on the position: blob shadows
+};
+
+// The per-sprite options of drawSprite beyond texture, place, size, frame and tint.
+struct SpriteStyle {
+    SpriteFacing facing = SpriteFacing::Upright;
+    // Metres toward the camera in depth only: where the sprite shows on screen does not change, but it
+    // wins the depth test against what stands that close behind it (a camera-facing sprite leaning
+    // into the ground or a wall it stands at; a second layer over the first).
+    float depthOffset = 0.0f;
+    // Metres from `position` to the quad's bottom edge along the quad's own up (Upright: straight up;
+    // Camera: tilted with it; negative: below), so a sprite stands on a point inside its cell (the
+    // feet) and turns about it. Ground: unused.
+    float lift = 0.0f;
+    float flash = 0.0f;           // 0..1: the colour blends to white (the hit flash), fog still applies
+    glm::vec3 up{0.0f, 1.0f, 0.0f}; // Ground only: the surface normal it lies across
 };
 
 // GPU resources alive right now (meshes and textures the renderer created and not yet destroyed),
@@ -252,14 +275,15 @@ public:
     // the id stays the same across resizes.
     virtual std::uintptr_t overlayTexture() const { return 0; }
 
-    // Billboard sprite (Doom-style): an upright quad standing on `position` (bottom centre),
-    // turned about the vertical axis to face the camera. Uses the texture's alpha as a cut-out
-    // and gets the same fog and light bands as the world. `uvRect` = (u0, v0, u1, v1) selects
-    // a frame of a sprite sheet (see spriteFrame). Drawn at the end of the frame, or of the view
-    // (when the viewport, camera or wireframe changes).
+    // Billboard sprite: by default (Doom-style) an upright quad standing on `position` (bottom
+    // centre), turned about the vertical axis to face the camera; `style` picks another facing, a
+    // depth offset and a white flash (SpriteStyle). Uses the texture's alpha as a cut-out and gets
+    // the same fog and light bands as the world. `uvRect` = (u0, v0, u1, v1) selects a frame of a
+    // sprite sheet (see spriteFrame). Drawn at the end of the frame, or of the view (when the
+    // viewport, camera or wireframe changes).
     virtual void drawSprite(TextureHandle texture, const glm::vec3& position, glm::vec2 size,
                             const glm::vec4& uvRect = {0.0f, 0.0f, 1.0f, 1.0f},
-                            const glm::vec4& tint = glm::vec4(1.0f)) = 0;
+                            const glm::vec4& tint = glm::vec4(1.0f), const SpriteStyle& style = {}) = 0;
 
     // 2D overlay in UI pixels, origin top-left: a virtual canvas of uiSize() (about 400 lines,
     // scaled up by a whole number), so text stays chunky whatever the render resolution. On the

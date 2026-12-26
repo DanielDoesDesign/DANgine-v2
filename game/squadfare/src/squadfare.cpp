@@ -6,7 +6,9 @@
 #include <dangine/levels.h>
 #include <dangine/player.h>
 #include <dangine/scene.h>
+#include <dangine/sprites8/sprites8.h>
 
+#include <cmath>
 #include <format>
 #include <string_view>
 #include <vector>
@@ -19,6 +21,33 @@ namespace {
 // The fixed view until the camera rig (step 7): looking north-west, 30 degrees down.
 constexpr float kViewYaw = glm::radians(45.0f);
 constexpr float kViewPitch = glm::radians(-30.0f);
+
+// --- Step 10: the player's sprite (dangine_sprites8) and blob shadow. ---------------------------------
+// The Male adventurer when the dev-only sheets are packed (tools/sprites/pack_sprites.py), else the
+// committed placeholder. Facing follows movement (as the source's SpriteManager); the camera yaw comes
+// in as a parameter (the camera rig's direction later: sprites8::cameraYawFromDir).
+void playerSprite(Scene& scene, float dt, float cameraYaw) {
+    Registry& reg = scene.registry;
+    const Entity e = scene.playerEntity;
+    if (!reg.has<Transform>(e) || !scene.renderer) return;
+    if (!reg.has<sprites8::Sprite8>(e)) {
+        const sprites8::Sheet* sheet = sprites8::loadFirstSheet(
+            *scene.renderer, {"assets_dev/sprites/male_adventurer.json", "assets/sprites/test/placeholder.json"});
+        if (!sheet) return;
+        reg.add<sprites8::Sprite8>(e, {.sheet = sheet, .facingYaw = 3.14159265f}); // facing south, at the camera
+        reg.add<SpriteVisual>(e, {.facing = SpriteFacing::Camera, .depthOffset = 0.3f});
+        reg.add<BlobShadow>(e, {.radius = 0.12f});
+    }
+    sprites8::Sprite8& s = *reg.get<sprites8::Sprite8>(e);
+    if (scene.player) {
+        const glm::vec3 v = scene.player->body().velocity;
+        const float speed = std::sqrt(v.x * v.x + v.z * v.z);
+        if (speed > 0.2f) s.facingYaw = std::atan2(-v.x, -v.z);
+        if (s.action == "idle" || s.action == "walk") s.action = speed > 0.2f ? "walk" : "idle";
+    }
+    flashSystem(scene, dt);
+    sprites8::sprites8System(scene, dt, cameraYaw);
+}
 } // namespace
 
 bool Squadfare::init(GameContext& ctx) {
@@ -31,6 +60,7 @@ bool Squadfare::init(GameContext& ctx) {
     };
     scene.prefabs.spawn = [](std::string_view, const glm::vec3&, float) { return kNoEntity; };
     registerAreaStream([] { return true; }); // small levels: every area at once
+    sprites8::registerSprites8(scene);
     levelOk_ = loadLevel(scene, "sf_test");
     return true;
 }
@@ -42,6 +72,7 @@ void Squadfare::update(float dt) {
     playerSyncSystem(ctx_->scene);
     if (const float wheel = input().mouseWheel(); wheel != 0.0f) pixelCamera_.zoomBy(-0.5f * wheel); // away: zoom in
     pixelCamera_.update(dt);
+    playerSprite(ctx_->scene, dt, ctx_->player.camera().yaw); // step 10; the camera rig's yaw after step 7 (the view is the pixel camera's fixed yaw until then)
 }
 
 void Squadfare::render(FrameContext& frame, const Camera& camera, bool editing) {

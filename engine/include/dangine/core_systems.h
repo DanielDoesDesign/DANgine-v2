@@ -36,8 +36,14 @@ void bodySystem(Scene& scene, float dt);
 // Sealed portal refuses until its flag is in scene.flags, and says why (scene.say).
 void portalSystem(Scene& scene, float dt);
 
+// Starts a hit flash on `e`: drawn white for `seconds` (adds a Flash, or restarts it).
+void flash(Scene& scene, Entity e, float seconds = 0.15f);
+// Counts every Flash down; a finished one stays at 0 (drawn normally).
+void flashSystem(Scene& scene, float dt);
+
 // Sprites, models and rigs. The editor's marks (scene.highlight, scene.selectedEntity) tint their
-// entity; scene.flashRed tints one red. With `cull` (area_cull.h), entities whose InArea it does not
+// entity; scene.flashRed tints one red; a Flash draws a sprite white; a BlobShadow puts a dark
+// disc on the ground under its entity. With `cull` (area_cull.h), entities whose InArea it does not
 // show are skipped. The nearest few lights make the haze glow.
 void renderSystem(Scene& scene, Renderer& r, double time, const AreaCull* cull = nullptr);
 

@@ -580,8 +580,8 @@ public:
     std::uintptr_t overlayTexture() const override { return overlay_.empty() ? 0 : ovOutTex_; }
 
     void drawSprite(TextureHandle texture, const glm::vec3& position, glm::vec2 size, const glm::vec4& uvRect,
-                    const glm::vec4& tint) override {
-        sprites_.push_back({texture, position, size, uvRect, tint});
+                    const glm::vec4& tint, const SpriteStyle& style) override {
+        sprites_.push_back({texture, position, size, uvRect, tint, style});
     }
 
     void drawRect(float x, float y, float w, float h, const glm::vec4& color) override { ui().rect(x, y, w, h, color); }
@@ -781,6 +781,7 @@ private:
         if (std::memcmp(&fs, &lastFs_, sizeof(fs)) != 0) lastFs_ = fs, glNamedBufferSubData(worldFsUbo_, 0, sizeof(fs), &fs);
         glProgramUniformMatrix4fv(worldProgram_, 0, 1, GL_FALSE, &model[0][0]);
         glProgramUniform4f(worldProgram_, 1, tint.r, tint.g, tint.b, tint.a);
+        glProgramUniform1f(worldProgram_, 2, 0.0f); // no flash (sprite ranges set their own)
         if (volumeDirty_) {
             volumeDirty_ = false;
             VolumeUniforms v{};
@@ -803,7 +804,7 @@ private:
 
     void flushSprites() {
         if (sprites_.empty()) return;
-        buildSpriteVertices(std::move(sprites_), camera_.yaw, spriteVerts_, spriteRanges_);
+        buildSpriteVertices(std::move(sprites_), camera_, spriteVerts_, spriteRanges_);
         sprites_.clear();
         glBindFramebuffer(GL_FRAMEBUFFER, drawFbo_);
         applyViewport();
@@ -820,7 +821,9 @@ private:
         for (const SpriteRange& range : spriteRanges_) {
             GLuint* tex = textures_.get(range.texture);
             glBindTextureUnit(0, tex ? *tex : 0);
+            glProgramUniform1f(worldProgram_, 2, range.flash);
             glDrawArrays(GL_TRIANGLES, range.first, range.count);
+            if (range.flash > 0.0f) stats_.flashedSprites += static_cast<std::uint32_t>(range.count / 6);
             ++stats_.drawCalls;
             stats_.triangles += static_cast<std::uint32_t>(range.count / 3);
         }

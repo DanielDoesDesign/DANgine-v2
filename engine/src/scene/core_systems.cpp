@@ -122,6 +122,57 @@ void portalSystem(Scene& scene, float dt) {
     });
 }
 
+void flash(Scene& scene, Entity e, float seconds) {
+    if (Flash* f = scene.registry.get<Flash>(e)) f->time = seconds;
+    else scene.registry.add<Flash>(e, {seconds});
+}
+
+void flashSystem(Scene& scene, float dt) {
+    scene.registry.each<Flash>([&](Entity, Flash& f) { f.time = std::max(0.0f, f.time - dt); });
+}
+
+namespace {
+
+// A 16 x 16 black disc for blob shadows: solid inside, an ordered (Bayer) dither thinning out to
+// its rim, so it needs no blending (the sprite cut-out) and reads as pixel art.
+TextureHandle blobShadowTexture(Renderer& r) {
+    static Renderer* owner = nullptr;
+    static TextureHandle texture = 0;
+    if (owner == &r && texture) return texture;
+    constexpr int n = 16;
+    static const int bayer[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
+    std::vector<std::uint8_t> rgba(n * n * 4, 0);
+    for (int y = 0; y < n; ++y)
+        for (int x = 0; x < n; ++x) {
+            const float dx = (static_cast<float>(x) + 0.5f) / n * 2.0f - 1.0f, dy = (static_cast<float>(y) + 0.5f) / n * 2.0f - 1.0f;
+            const float d = std::sqrt(dx * dx + dy * dy);
+            const float cover = std::clamp((1.0f - d) / 0.45f, 0.0f, 1.0f); // 1 inside 55% of the radius, 0 at the rim
+            const bool on = cover * 16.0f > static_cast<float>(bayer[y & 3][x & 3]) + 0.5f;
+            rgba[static_cast<std::size_t>((y * n + x) * 4 + 3)] = on ? 255 : 0;
+        }
+    owner = &r;
+    texture = r.createTexture(n, n, rgba.data());
+    return texture;
+}
+
+} // namespace
+
+template <typename Culled>
+static void drawBlobShadowsImpl(Scene& scene, Renderer& r, const Culled& culled) {
+    TextureHandle texture = 0;
+    scene.registry.each<BlobShadow, Transform>([&](Entity e, BlobShadow& b, Transform& now) {
+        if (culled(e)) return;
+        const Transform t = shownTransform(scene.registry, e, now);
+        RayHit hit;
+        const glm::vec3 from = t.position + glm::vec3(0.0f, 0.25f, 0.0f);
+        if (!scene.world.collision.raycast(from, {0.0f, -1.0f, 0.0f}, b.drop + 0.25f, hit)) return;
+        if (!texture) texture = blobShadowTexture(r);
+        SpriteStyle style{SpriteFacing::Ground, 0.03f, 0.0f, 0.0f, hit.normal};
+        r.drawSprite(texture, hit.point, glm::vec2(b.radius * 2.0f), {0.0f, 0.0f, 1.0f, 1.0f},
+                     glm::vec4(0.0f, 0.0f, 0.0f, 1.0f), style);
+    });
+}
+
 glm::vec3 markTint(glm::vec3 c, bool selected, bool hovered, double time) {
     if (selected) c = glm::mix(c, glm::vec3(1.0f, 0.8f, 0.3f), 0.5f) * 1.8f;
     if (hovered) c = c * 1.6f + glm::vec3(0.12f + 0.06f * static_cast<float>(std::sin(time * 5.0)));
@@ -163,10 +214,18 @@ void renderSystem(Scene& scene, Renderer& r, double time, const AreaCull* cull) 
         light = glm::max(light, glm::vec3(s.minLight));
         const double at = time + s.phase + static_cast<double>(e) * 0.37;
         const int frame = s.frames > 1 ? static_cast<int>(at * s.fps) % s.frames : 0;
-        const float lift = s.lift + s.bob * static_cast<float>(std::sin(at * 3.0));
-        r.drawSprite(s.texture, t.position + glm::vec3(0, lift, 0), s.size, spriteFrame(frame, s.frames),
-                     glm::vec4(mark(e, hurt(e, light)), 1.0f));
+        const float bob = s.bob * static_cast<float>(std::sin(at * 3.0));
+        const Flash* fl = reg.get<Flash>(e);
+        SpriteStyle style{s.facing, s.depthOffset, s.lift, (fl && fl->time > 0.0f) ? 1.0f : 0.0f};
+        const glm::vec3 at3 = t.position + glm::vec3(0, bob, 0);
+        const glm::vec4 tint(mark(e, hurt(e, light)), 1.0f);
+        r.drawSprite(s.texture, at3, s.size, s.uvRect.z > s.uvRect.x ? s.uvRect : spriteFrame(frame, s.frames), tint, style);
+        if (s.overlay) { // the second layer, a hair nearer the camera so it wins on the same quad
+            style.depthOffset += 0.01f;
+            r.drawSprite(s.overlay, at3, s.size, s.overlayUv, tint, style);
+        }
     });
+    drawBlobShadowsImpl(scene, r, culled);
     reg.each<ModelVisual, Transform>([&](Entity e, ModelVisual& m, Transform& now) {
         if (!m.model || culled(e)) return;
         const Transform t = shownTransform(reg, e, now);
