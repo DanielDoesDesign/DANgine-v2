@@ -1,7 +1,8 @@
 """Packs per-action, per-direction sprite strips into one atlas PNG plus the JSON that dangine_sprites8
 reads (engine/modules/sprites8/include/dangine/sprites8/sheet.h). Python stdlib only.
 
-    python tools/sprites/pack_sprites.py                 # the Male adventurer, from the reference project
+    python tools/sprites/pack_sprites.py                 # the Male adventurer (free) and the Premium
+                                                         # male / female sheets, from the reference project
     python tools/sprites/pack_sprites.py --source <Assets/sprites folder> --out <folder>
 
 The sources are strips of equal cells, one PNG per action and direction, named <prefix>_<direction>.png
@@ -43,6 +44,52 @@ MALE_ADVENTURER = {
         {"name": "death", "fps": 5, "loop": False, "dir": "The Male adventurer - Free/Death", "prefix": "death_normal"},
     ],
 }
+
+
+# The Premium packs (dev only): every action in three variants (Normal, Gun, Spear), one sheet per
+# character and variant: male, male_gun, male_spear, female, female_gun, female_spear. Folder names and
+# file prefixes differ between packs, so the prefix is found in each folder (premium_recipe).
+PREMIUM_CHARACTERS = {
+    "male": "The Male adventurer - Premium/The Male adventurer - Premium",
+    "female": "The Female Adventurer - Premium/The Female Adventurer - Premium",
+}
+PREMIUM_VARIANTS = {"normal": "Normal", "gun": "Gun", "spear": "Spear"}
+# action name, its folders (first found), fps, loops. Attack has no Normal variant.
+PREMIUM_ACTIONS = [
+    ("idle", ["Idle"], 5, True),
+    ("walk", ["Walk"], 10, True),
+    ("run", ["Run"], 10, True),
+    ("dash", ["Dash"], 12, False),
+    ("jump", ["Jump", "Jump - NEW"], 10, False),
+    ("attack", ["Attack"], 12, False),
+    ("death", ["Death"], 6, False),
+]
+
+
+def strip_prefix(folder):
+    """The shortest file stem in `folder` that has <stem>_<direction>.png strips next to it."""
+    if not os.path.isdir(folder):
+        return None
+    names = [n[:-4] for n in os.listdir(folder) if n.lower().endswith(".png")]
+    best = None
+    for stem in names:
+        if any(o.lower().startswith(stem.lower() + "_") and direction_of(o[len(stem) + 1:]) for o in names):
+            if best is None or len(stem) < len(best):
+                best = stem
+    return best
+
+
+def premium_recipe(source_root, character, variant):
+    actions = []
+    for name, folders, fps, loop in PREMIUM_ACTIONS:
+        for folder in folders:
+            rel = f"{PREMIUM_CHARACTERS[character]}/{folder}/{PREMIUM_VARIANTS[variant]}"
+            prefix = strip_prefix(os.path.join(source_root, rel))
+            if prefix:
+                actions.append({"name": name, "fps": fps, "loop": loop, "dir": rel, "prefix": prefix})
+                break
+    sheet = character if variant == "normal" else f"{character}_{variant}"
+    return {"name": sheet, "cell": [48, 64], "pixelsPerMetre": 64, "actions": actions}
 
 
 def direction_of(suffix):
@@ -145,6 +192,14 @@ def main():
         raise SystemExit(f"{args.source}: not found (the sheets are dev only; the game falls back to the placeholder)")
     print(f"packing {MALE_ADVENTURER['name']} from {args.source}")
     pack(MALE_ADVENTURER, args.source, args.out)
+    for character in PREMIUM_CHARACTERS:
+        if not os.path.isdir(os.path.join(args.source, PREMIUM_CHARACTERS[character])):
+            print(f"{character}: the Premium pack is not there, skipped")
+            continue
+        for variant in PREMIUM_VARIANTS:
+            recipe = premium_recipe(args.source, character, variant)
+            print(f"packing {recipe['name']}")
+            pack(recipe, args.source, args.out)
 
 
 if __name__ == "__main__":

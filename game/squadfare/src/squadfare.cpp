@@ -12,8 +12,13 @@
 #include <dangine/sleep.h>
 #include <dangine/tiles/tile_level.h>
 
+#include <nlohmann/json.hpp>
+
 #include <chrono>
 #include <cmath>
+#include <cstdlib>
+#include <fstream>
+#include <iterator>
 #include <format>
 #include <string_view>
 #include <vector>
@@ -27,24 +32,72 @@ namespace {
 // The Male adventurer when the dev-only sheets are packed (tools/sprites/pack_sprites.py), else the
 // committed placeholder. Facing follows movement (as the source's SpriteManager); the camera yaw comes
 // in as a parameter (the camera rig's eased yaw).
+// Squadfare's characters (assets/data/characters.json, the source's AgentVisualDatabase): a visual id
+// names sheets tried in order (the dev-only Premium sheets first), then the committed placeholder.
+const sprites8::Sheet* characterSheet(Renderer& r, const std::string& id) {
+    static nlohmann::json db = [] {
+        std::ifstream f("assets/data/characters.json");
+        nlohmann::json j = nlohmann::json::parse(f, nullptr, false);
+        if (j.is_discarded()) log::warn("squadfare: assets/data/characters.json does not parse");
+        return j;
+    }();
+    std::vector<std::string> paths;
+    if (db.is_object() && db.contains("characters")) {
+        const nlohmann::json& chars = db["characters"];
+        std::string pick = id;
+        if (pick == "random" && !chars.empty()) {
+            auto it = chars.begin();
+            std::advance(it, std::rand() % static_cast<int>(chars.size()));
+            pick = it.key();
+        }
+        if (chars.contains(pick)) paths = chars[pick].get<std::vector<std::string>>();
+        else log::warn("squadfare: no character '{}' in characters.json", id);
+        paths.push_back(db.value("fallback", std::string("assets/sprites/test/placeholder.json")));
+    } else {
+        paths.push_back("assets/sprites/test/placeholder.json");
+    }
+    return sprites8::loadFirstSheet(r, paths);
+}
+
+// The sheet action for the movement state (dash for the dodge, attack for the lunge, jump in the air).
+const char* actionFor(MoveState state, bool onGround) {
+    if (!onGround && state != MoveState::Dodge) return "jump";
+    switch (state) {
+    case MoveState::Walking: return "walk";
+    case MoveState::Running: return "run";
+    case MoveState::Dodge: return "dash";
+    case MoveState::Lunge: return "attack";
+    default: return "idle";
+    }
+}
+
+// --- The player's sprite (dangine_sprites8) and blob shadow: the character sf_visual names. ---------
 void playerSprite(Scene& scene, float dt, float cameraYaw) {
     Registry& reg = scene.registry;
     const Entity e = scene.playerEntity;
     if (!reg.has<Transform>(e) || !scene.renderer) return;
-    if (!reg.has<sprites8::Sprite8>(e)) {
-        const sprites8::Sheet* sheet = sprites8::loadFirstSheet(
-            *scene.renderer, {"assets_dev/sprites/male_adventurer.json", "assets/sprites/test/placeholder.json"});
+    static std::string shown;
+    const CVar* visual = cvars().find("sf_visual");
+    const std::string want = visual ? visual->value : "Male";
+    if (!reg.has<sprites8::Sprite8>(e) || want != shown) {
+        const sprites8::Sheet* sheet = characterSheet(*scene.renderer, want);
         if (!sheet) return;
-        reg.add<sprites8::Sprite8>(e, {.sheet = sheet, .facingYaw = 3.14159265f}); // facing south, at the camera
-        reg.add<SpriteVisual>(e, {.facing = SpriteFacing::Camera, .depthOffset = 0.3f});
-        reg.add<BlobShadow>(e, {.radius = 0.12f});
+        shown = want;
+        if (sprites8::Sprite8* s = reg.get<sprites8::Sprite8>(e)) {
+            s->sheet = sheet;
+            s->playing.clear();
+        } else {
+            reg.add<sprites8::Sprite8>(e, {.sheet = sheet, .facingYaw = 3.14159265f}); // facing south, at the camera
+            reg.add<SpriteVisual>(e, {.facing = SpriteFacing::Camera, .depthOffset = 0.3f});
+            reg.add<BlobShadow>(e, {.radius = 0.12f});
+        }
     }
     sprites8::Sprite8& s = *reg.get<sprites8::Sprite8>(e);
     if (scene.player) {
         const glm::vec3 v = scene.player->body().velocity;
-        const float speed = std::sqrt(v.x * v.x + v.z * v.z);
-        if (speed > 0.2f) s.facingYaw = std::atan2(-v.x, -v.z);
-        if (s.action == "idle" || s.action == "walk") s.action = speed > 0.2f ? "walk" : "idle";
+        if (std::sqrt(v.x * v.x + v.z * v.z) > 0.2f) s.facingYaw = std::atan2(-v.x, -v.z);
+        const Mover* m = reg.get<Mover>(e);
+        s.action = actionFor(m ? m->state : MoveState::Idle, scene.player->body().onGround);
     }
     flashSystem(scene, dt);
     sprites8::sprites8System(scene, dt, cameraYaw);
@@ -90,7 +143,7 @@ bool Squadfare::init(GameContext& ctx) {
     watch("sf_tick_ms", [this] { return tickMs_; }, "Squadfare's update time last tick (ms)");
     combat_.init(scene); // weapons, loot, particles (combat.h)
     const CVar* start = cvars().find("sf_start_level");
-    levelOk_ = loadLevel(scene, start ? start->value : "gym");
+    levelOk_ = loadLevel(scene, start ? start->value : "riverlands");
     rig_.setTarget(playerFeet(), true);
     return true;
 }
@@ -189,7 +242,8 @@ void Squadfare::drawHud(Renderer& r, const glm::vec3& feet) {
 GameRun gameRun(bool studio) {
     // Registered here, before the engine reads the command line, so "+sf_start_level <name>" applies
     // before init loads it (the scenarios start in sf_test).
-    cvars().add("sf_start_level", "gym", "the level Squadfare opens at start (assets/maps/<name>.json)");
+    cvars().add("sf_visual", "Male", "the player's character: an id in assets/data/characters.json (Male, Female, MaleNoGun, ... or random)");
+    cvars().add("sf_start_level", "riverlands", "the level Squadfare opens at start (assets/maps/<name>.json)");
     GameRun run;
     run.app.title = studio ? "Squadfare Editor" : "Squadfare";
     run.app.imguiLayoutFile = studio ? "editor_layout.ini" : "game_layout.ini"; // docked panels, their sizes
