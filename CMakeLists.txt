@@ -8,6 +8,8 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # All executables land next to each other, with the compiled shaders.
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 set(DANGINE_SHADER_OUT_DIR ${CMAKE_BINARY_DIR}/bin/shaders)
+# The editor's UI fonts (editor_look.h), copied next to each game's executables as fonts/.
+set(DANGINE_FONTS_DIR ${CMAKE_SOURCE_DIR}/engine/assets/fonts)
 
 option(DANGINE_BUILD_TESTS "Build unit tests" ON)
 # The games (docs/GAME_LAYOUT.md). The sandbox is parked during the Squadfare port: build it with

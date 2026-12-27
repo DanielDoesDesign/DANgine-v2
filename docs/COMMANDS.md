@@ -106,7 +106,6 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `dev_overlay` | `0` | show the developer overlay (F1); for this run only, never saved |
 | `ed_animate` | `1` | editor: animations (item spin, flames, flicker, sky) |
 | `ed_areas` | `0` | editor: outline the dungeon's areas (a colour each) and portals in the 3D and ortho views |
-| `ed_font_size` | `16` | editor: UI font size in pixels (dangine-editor) |
 | `ed_freeze_ai` | `1` | editor: Freeze monsters while editing |
 | `ed_freeze_world` | `1` | editor: the world holds still while editing |
 | `ed_gizmo_size` | `0.14` | editor: gizmo handle length as a part of the view height |

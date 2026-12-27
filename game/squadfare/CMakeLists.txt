@@ -68,6 +68,7 @@ set_target_properties(${squadfare_exes} PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${sq
 add_custom_target(squadfare_assets ALL
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${DANGINE_SHADER_OUT_DIR} ${squadfare_dir}/shaders
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/assets ${squadfare_dir}/assets
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${DANGINE_FONTS_DIR} ${squadfare_dir}/fonts
     # Dev-only third-party sheets (git-ignored, tools/sprites/pack_sprites.py), when packed.
     COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_SOURCE_DIR}/assets_dev
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/assets_dev ${squadfare_dir}/assets_dev

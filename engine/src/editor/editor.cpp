@@ -1239,7 +1239,7 @@ void Editor::studioUi() {
         else ImGui::StyleColorsDark();
     }
     // The bars are side bars of the height measured inside one (barHeight_): ImGui's own
-    // GetFrameHeight() outside a window does not include ed_font_size's scale, so the bars would
+    // GetFrameHeight() outside a window does not include the font's scale, so the bars would
     // reserve less than they draw and cover the docked panels' edges.
     ImGuiViewport* vp = ImGui::GetMainViewport();
     const float bar = barHeight_ > 0.0f ? barHeight_ : ImGui::GetFrameHeight();
@@ -1286,6 +1286,8 @@ void Editor::studioUi() {
             if (ImGui::MenuItem("3D only", nullptr, maximized_ == "3D")) setMaximized("3D"); // (each view: Maximise / Restore)
             if (has(edmod::Ortho) && ImGui::MenuItem("Frame selection", "F")) frameViews_ = true;
             if (ImGui::MenuItem("Reset layout")) layoutBuilt_ = false, maximized_.clear(), splitSizes_.clear(), restoreSplits_ = false;
+            if (CVar* prof = cvars().find("prof_window"); prof && ImGui::MenuItem("Profiler", nullptr, prof->asBool())) // its own window, in play too
+                cvars().set("prof_window", prof->asBool() ? "0" : "1");
             if (has(edmod::DataTables)) dataTablesMenuItem();
             if (CVar* px = cvars().find("ed_pixel_view"); px && view_.home() == EditorViewMode::Iso &&
                                                          ImGui::MenuItem("Pixel view", nullptr, px->asBool())) { // the game's pixel way (GameView::PixelTool)
@@ -1422,8 +1424,6 @@ void Editor::studioUi() {
     ImGui::End();
     if (ImGui::Begin("Properties")) selectionUi();
     ImGui::End();
-    static const CVar* fontSize = cvars().find("ed_font_size");
-    if (fontSize) ImGui::GetStyle().FontScaleMain = static_cast<float>(std::clamp(fontSize->asInt(), 10, 32)) / 13.0f; // (13 px base)
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
     // A maximised view: only it is submitted, so its docked neighbours give it their room.
     const auto shown = [&](const char* view) { return maximized_.empty() || maximized_ == view; };

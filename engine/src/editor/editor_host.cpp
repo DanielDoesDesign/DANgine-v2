@@ -13,6 +13,9 @@
 #include <dangine/log.h>
 #include <dangine/player.h>
 
+#include <dangine/editor/editor_look.h>
+#include <dangine/editor/profiler_window.h>
+
 #include <imgui.h>
 
 #include <cmath>
@@ -38,6 +41,7 @@ public:
             editor_->setThumbnails(thumbs_.get());
         }
         registerEditorSettings(); // the ed_* cvars
+        registerProfilerWindow(); // prof_window (before the command line's game cvars: +prof_window 1)
         cvars().set("ed_pixel_view", layer_.pixelView ? "1" : "0"); // the game's default (the saved settings may change it)
         if (layer_.addSettings) layer_.addSettings();
         registerEditorCommands(*editor_);
@@ -47,9 +51,8 @@ public:
         if (!scripted_) loadEditorSettings(!studio_); // the studio: all its settings; in game: the ed_* keys
         if (studio_) {
             cvars().set("r_fullscreen", "0"); // a maximized window, not the game's fullscreen
-            ImGuiIO& io = ImGui::GetIO();
-            io.FontDefault = io.Fonts->AddFontDefaultVector(); // scalable, so ed_font_size stays sharp
         }
+        loadEditorLook(); // the UI text profile (Settings > Look), the studio and Quick Edit alike
     }
 
     // The studio executable is the game flagged to start in the studio; from there both run alike.
@@ -108,6 +111,7 @@ public:
     }
 
     void update(Input& in, float dt) override {
+        applyPendingEditorLook(); // before this frame's ImGui
         const bool keys = editor_->cameraKeys() && !held(in, Act::Nudge); // nudging moves the selection, not the camera
         if (!editor_->ownsCamera()) {
             // Quick Edit without the editor's camera: the view is the game's, nothing moves it here
@@ -140,7 +144,10 @@ public:
         if (layer_.hooks.overlay) layer_.hooks.overlay(ctx_->scene, r);
     }
 
-    void imgui() override { editor_->imgui(); }
+    void imgui() override {
+        profilerWindow(); // the Profiler, in play too
+        editor_->imgui();
+    }
     std::optional<Camera> viewCamera() const override {
         if (!editor_->ownsCamera()) return std::nullopt;                // Quick Edit on the game's camera
         if (editor_->view().gameView(ctx_->scene)) return std::nullopt; // the game draws its own view

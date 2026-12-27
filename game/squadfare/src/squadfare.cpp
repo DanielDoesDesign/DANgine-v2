@@ -26,6 +26,7 @@
 #include <dangine/dangine.h>
 #include <dangine/console.h>
 #include <dangine/levels.h>
+#include <dangine/profiler.h>
 #include <dangine/prefabs.h>
 #include <dangine/log.h>
 #include <dangine/player.h>
@@ -168,19 +169,24 @@ void Squadfare::update(float dt) {
     const auto t0 = std::chrono::steady_clock::now();
     if (match_.update(dt)) return; // R after a match: the level loaded again
     time_ += dt;
-    updateView(dt);
-    jetPlumeSystem(ctx_->scene, combat_.particles());
-    placement_.update(cursorPoint_ ? &*cursorPoint_ : nullptr, playerFeet()); // before combat: a click builds instead of firing
-    combat_.update(ctx_->scene, dt, cursorPoint_ ? &*cursorPoint_ : nullptr, !placement_.active()); // projectiles, explosions, loot, particles
-    meleeAttackSystem(ctx_->scene, dt);
-    if (match_.spawnersOn()) spawnerSystem(ctx_->scene, occ_, dt); // the waves wait for the match
-    turretSystem(ctx_->scene, dt);
-    agentVisualSystem(ctx_->scene, dt, activeCamera(ctx_->scene).yaw);
-    sleepSystem(ctx_->scene, wakeRadius_->asFloat());
-    probedBodySystem(ctx_->scene, occ_, dt); // the mobs' bodies, by their intents (agentSystem ran in updateView)
-    nav_.tick(ctx_->scene, dt);
-    flow_.tick();
-    flowDemo_.tick(dt);
+    Scene& scene = ctx_->scene;
+    const auto timed = [](const char* zone, auto&& run) { // a profiler zone (prof_on) round one system
+        prof::Scope z(zone);
+        run();
+    };
+    timed("view and agents", [&] { updateView(dt); });
+    const glm::vec3* cursor = cursorPoint_ ? &*cursorPoint_ : nullptr; // updateView found it
+    timed("jet plume", [&] { jetPlumeSystem(scene, combat_.particles()); });
+    timed("placement", [&] { placement_.update(cursor, playerFeet()); }); // before combat: a click builds instead of firing
+    timed("combat", [&] { combat_.update(scene, dt, cursor, !placement_.active()); }); // projectiles, explosions, loot, particles
+    timed("melee", [&] { meleeAttackSystem(scene, dt); });
+    if (match_.spawnersOn()) timed("spawners", [&] { spawnerSystem(scene, occ_, dt); }); // the waves wait for the match
+    timed("turrets", [&] { turretSystem(scene, dt); });
+    timed("agent visuals", [&] { agentVisualSystem(scene, dt, activeCamera(scene).yaw); });
+    timed("sleep", [&] { sleepSystem(scene, wakeRadius_->asFloat()); });
+    timed("probed bodies", [&] { probedBodySystem(scene, occ_, dt); }); // the mobs' bodies, by their intents (agentSystem ran in updateView)
+    timed("navigation", [&] { nav_.tick(scene, dt); });
+    timed("flow fields", [&] { flow_.tick(); flowDemo_.tick(dt); });
     tickMs_ = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
 }
 
@@ -227,13 +233,22 @@ void Squadfare::render(FrameContext& frame, const Camera& camera, GameView mode)
     viewDrawn_ = true;
     ctx_->scene.drawnCamera = pixelCamera_.unsnapped(); // the editor picks with it
     const bool editing = mode == GameView::Edit;
-    drawLevel(ctx_->scene, r, view, time_, cull_, editing);
-    drawOccupancy(occ_); // occ_draw 1
-    if (editing) nav_.ensureField(ctx_->scene);
-    flow_.drawDebug(focus);
-    combat_.draw(r, frame.alpha);
-    if (!editing) placement_.draw(r);
-    if (!editing) drawHud(r);
+    drawLevel(ctx_->scene, r, view, time_, cull_, editing); // its own zone, "draw level"
+    {
+        DANGINE_ZONE("debug views");
+        drawOccupancy(occ_); // occ_draw 1
+        if (editing) nav_.ensureField(ctx_->scene);
+        flow_.drawDebug(focus);
+    }
+    {
+        DANGINE_ZONE("combat draw");
+        combat_.draw(r, frame.alpha);
+    }
+    if (!editing) {
+        DANGINE_ZONE("hud");
+        placement_.draw(r);
+        drawHud(r);
+    }
 }
 
 void Squadfare::drawHud(Renderer& r) {

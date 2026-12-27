@@ -3,6 +3,7 @@
 // of them in editor_settings.json (next to the executable), loaded after the game's settings.json,
 // so the editor's look speed or frame height never change the game's.
 #include <dangine/editor/editor.h>
+#include <dangine/editor/editor_look.h>
 
 #include <dangine/bindings.h>
 
@@ -36,7 +37,6 @@ std::vector<Category>& categories() {
         {"Editor",
          {
              {"ed_theme", "Theme", K::Choice, 0, 1, "", "Colours of the editor's windows and menus (also Settings > Light mode).", "Dark\0Light\0\0"},
-             {"ed_font_size", "UI font size", K::Int, 12, 28, "%d px", "Text size of the editor's windows and menus."},
              {"ed_gizmo_size", "Gizmo size", K::Float, 0.06f, 0.3f, "%.2f", "Gizmo handle length, as a part of the view's height."},
              {"in_mouse_sens", "Look speed", K::Float, 0.001f, 0.012f, "%.4f", "Mouse look in the 3D view (the editor's own; the game keeps its)."},
              {"ed_studio_return", "F10 from the game", K::Choice, 0, 1, "", "What the game does when F10 opens the studio: paused (F4 in the studio resumes it where it was), or stopped (the studio's level from its document; F4 launches it from the player start).", "Pause the game\0Stop the game\0\0"},
@@ -64,7 +64,6 @@ void registerEditorSettings() {
     auto& c = cvars();
     c.add("ed_theme", "0", "editor: UI colours: 0 dark, 1 light");
     c.add("ed_right_click", "0", "editor in game: right click 0 toggles the cursor (free / captured), 1 hold to look (the cursor is free otherwise)");
-    c.add("ed_font_size", "16", "editor: UI font size in pixels (dangine-editor)");
     c.add("ed_gizmo_size", "0.14", "editor: gizmo handle length as a part of the view height");
     c.add("ed_wire", "0", "editor: white full-resolution wireframe over the level geometry");
     c.add("ed_wire_alpha", "0.2", "editor: wireframe overlay opacity");
@@ -265,6 +264,7 @@ void Editor::settingsUi() {
                          },
                          game});
     }
+    pages.insert(pages.begin() + 1, SettingsPage{"Look", [] { editorLookPage(); }}); // fonts (editor_look.h)
     settingsDialog("Editor settings", &showSettings_, pages, settingsCategory_);
     if (changed && active_) applyEditCheats(false), applyEditCheats(true); // edit mode's god / frozen monsters, now
     settingsDirty_ = settingsDirty_ || changed;

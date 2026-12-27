@@ -1,4 +1,5 @@
 #include <dangine/jobs.h>
+#include <dangine/profiler.h>
 
 #include "core/jobs_internal.h"
 
@@ -155,7 +156,10 @@ bool JobSystem::prepareOne(std::unique_lock<std::mutex>& lock) {
     const std::int64_t t0 = nowNs();
     bool ok = true;
     try {
-        if (s->prepare) s->prepare();
+        if (s->prepare) {
+            DANGINE_ZONE("job");
+            s->prepare();
+        }
     } catch (const std::exception& ex) {
         log::error("job {} prepare failed: {}", s->id, ex.what());
         ok = false;
@@ -220,7 +224,10 @@ int JobSystem::pumpCommits(float budgetMs) {
         release(dead);
         if (!s) break;
         const std::int64_t c0 = nowNs();
-        if (s->commit) s->commit();
+        if (s->commit) {
+            DANGINE_ZONE("job commit");
+            s->commit();
+        }
         longest = std::max(longest, msSince(c0));
         {
             std::lock_guard lock(mutex_);

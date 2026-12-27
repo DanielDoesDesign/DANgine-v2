@@ -38,6 +38,7 @@ target_link_libraries(dangine-editor PRIVATE sandbox_game)
 # Copy assets next to the executable on every build (they are tiny; a data-only edit needs no relink).
 add_custom_target(sandbox_assets ALL
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/assets $<TARGET_FILE_DIR:sandbox>/assets
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${DANGINE_FONTS_DIR} $<TARGET_FILE_DIR:sandbox>/fonts
     COMMENT "Copying sandbox assets")
 add_dependencies(sandbox sandbox_assets)
 add_dependencies(dangine-editor sandbox_assets)

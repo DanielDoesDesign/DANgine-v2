@@ -1,5 +1,6 @@
 // Drawing with code (draw.h): the shapes as lines, queued for the backend; screen shapes straight to it.
 #include <dangine/draw.h>
+#include <dangine/profiler.h>
 
 #include <dangine/cvar.h>
 
@@ -107,6 +108,7 @@ const std::vector<Line>& lines() { return state().lines; }
 void clear() { state().lines.clear(); }
 
 std::size_t flush(Renderer& r) {
+    DANGINE_ZONE("draw flush");
     State& s = state();
     Backend& b = backend();
     b.lines(r, s.lines); // an empty frame too: the backend lets go of the last one

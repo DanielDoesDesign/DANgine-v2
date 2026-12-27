@@ -4,6 +4,7 @@
 // in editor_settings.json ("quick_edit").
 #include <dangine/editor/editor.h>
 #include <dangine/editor/data_tables_window.h>
+#include <dangine/editor/editor_look.h>
 
 #include <dangine/cvar.h>
 #include <dangine/settings_dialog.h>
@@ -129,7 +130,7 @@ void Editor::quickCamera() {
     ImGui::SetItemTooltip("Middle drag turns the camera round its point; right drag pans.");
 }
 
-// Quick Edit's settings window: View (which panels show, the game's in its colour) and Quick Edit
+// Quick Edit's settings window: View (which panels show, the game's in its colour), Look (fonts) and Quick Edit
 // (the edit-mode options a game adds: god mode, ...; kept in editor_settings.json).
 void Editor::quickSettingsUi() {
     std::vector<SettingsPage> pages;
@@ -139,6 +140,11 @@ void Editor::quickSettingsUi() {
             bool on = quickShown(c.id);
             if (ImGui::Checkbox(c.title, &on)) setQuickShown(c.id, on);
         }
+        if (const CVar* prof = cvars().find("prof_window")) { // its own window, in play too
+            settingsCell();
+            bool on = prof->asBool();
+            if (ImGui::Checkbox("Profiler", &on)) cvars().set("prof_window", on ? "1" : "0");
+        }
         ImGui::PushStyleColor(ImGuiCol_Text, editorGameColour()); // the game's panels, in its colour
         for (const QuickEditPanel& p : quick_.panels) {
             settingsCell();
@@ -147,6 +153,7 @@ void Editor::quickSettingsUi() {
         }
         ImGui::PopStyleColor();
     }});
+    pages.push_back({"Look", [] { editorLookPage(); }}); // fonts, as in the studio's Editor settings
     if (const std::vector<EditorSetting> settings = editModeSettings(); !settings.empty())
         pages.push_back({"Quick Edit", [this, settings] {
             bool changed = false;

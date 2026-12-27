@@ -19,6 +19,7 @@ add_library(dangine STATIC
     src/core/debug_reports.cpp
     src/core/input.cpp
     src/core/jobs.cpp
+    src/core/profiler.cpp
     src/render/camera.cpp
     src/render/debug_draw.cpp
     src/render/draw.cpp
@@ -49,6 +50,7 @@ add_library(dangine STATIC
     src/ui/console_view.cpp
     src/ui/engine_menu.cpp
     src/ui/settings_dialog.cpp
+    src/ui/rich_text.cpp
     src/devtools/mcp_protocol.cpp
     src/devtools/mcp_server.cpp
     src/devtools/tools.cpp
@@ -126,6 +128,7 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
 endif()
 if(WIN32)
     target_compile_definitions(dangine PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS)
+    target_link_libraries(dangine PRIVATE dbghelp) # Windows' own: the call stack in crash reports (debug_reports.cpp)
 endif()
 
 # ---- The engine executable: the engine without a game (engine menu open) ----
@@ -155,6 +158,8 @@ add_library(dangine_editor STATIC
     src/editor/editor_parents.cpp
     src/editor/editor_tools.cpp
     src/editor/quick_edit.cpp
+    src/editor/profiler_window.cpp
+    src/editor/editor_look.cpp
     src/editor/editor_view.cpp
     src/editor/editor.cpp
     src/editor/editor_host.cpp

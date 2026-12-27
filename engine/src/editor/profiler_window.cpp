@@ -1,0 +1,216 @@
+#include <dangine/editor/profiler_window.h>
+
+#include <dangine/cvar.h>
+#include <dangine/profiler.h>
+#include <dangine/rich_text.h>
+
+#include <imgui.h>
+
+#include <algorithm>
+#include <cstdint>
+#include <format>
+#include <optional>
+#include <string>
+
+namespace dangine {
+
+namespace {
+
+constexpr float kBudgetMs = 1000.0f / 60.0f;
+constexpr float kZoneBudgetMs = 4.0f; // a zone's time: amber from 2 ms, red from 4
+constexpr int kAverageFrames = 120;
+
+CVar* g_window = nullptr;
+
+// A zone's colour: one of a fixed palette, picked by its name, so a zone keeps its colour everywhere.
+ImU32 zoneColour(const char* name) {
+    static constexpr ImU32 kPalette[] = {
+        IM_COL32(102, 194, 255, 255), IM_COL32(255, 140, 90, 255),  IM_COL32(120, 220, 120, 255), IM_COL32(230, 120, 220, 255),
+        IM_COL32(255, 210, 80, 255),  IM_COL32(90, 220, 210, 255),  IM_COL32(180, 150, 255, 255), IM_COL32(255, 110, 130, 255),
+        IM_COL32(170, 210, 90, 255),  IM_COL32(240, 170, 200, 255), IM_COL32(140, 180, 220, 255), IM_COL32(210, 180, 130, 255)};
+    std::uint32_t h = 2166136261u; // FNV-1a
+    for (const char* c = name; *c; ++c) h = (h ^ static_cast<std::uint8_t>(*c)) * 16777619u;
+    return kPalette[h % (sizeof(kPalette) / sizeof(kPalette[0]))];
+}
+
+// A time's colour against the frame budget: green, amber, red.
+std::string msColour(float ms, float budget) {
+    return ms < budget * 0.5f ? "{#78dc78}" : ms < budget ? "{#ffd250}" : "{#ff6e82}";
+}
+
+// A zone's name in rich text: its colour, bold for a game's zone, plain for the engine's; a worker's
+// zones carry the worker's number, dim.
+std::string zoneText(const char* text, const char* name, bool game, int thread) {
+    std::string out = thread ? std::format("{{dim}}w{} {{/}}", thread) : std::string();
+    out += (game ? "{b}" : "") + richColour(zoneColour(name)) + text + "{/}" + (game ? "{/b}" : "");
+    return out;
+}
+void zoneLabel(const char* text, const char* name, bool game, int thread) { richText(zoneText(text, name, game, thread)); }
+
+// A time: coloured against a share of the frame (a zone's 2 ms is worth a look, a frame's 16 is fine).
+void msCell(float ms, float budget) { richText(msColour(ms, budget) + std::format("{:.3f}", ms) + "{/}"); }
+
+// A share of the frame: a thin bar in the zone's colour behind the number.
+void shareCell(float share, ImU32 colour) {
+    const ImVec2 at = ImGui::GetCursorScreenPos();
+    const float w = ImGui::GetContentRegionAvail().x, h = ImGui::GetTextLineHeight();
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    dl->AddRectFilled(ImVec2(at.x, at.y + h * 0.15f), ImVec2(at.x + w * std::clamp(share, 0.0f, 1.0f), at.y + h * 0.85f), (colour & 0x00ffffff) | 0x60000000);
+    ImGui::Text("%.0f%%", share * 100.0f);
+}
+std::optional<prof::Frame> g_held; // the clicked frame, kept while held
+bool g_wasOpen = false;
+
+// The frame times, newest on the right; a click holds a frame.
+void frameGraph() {
+    const int n = prof::count();
+    const float em = ImGui::GetFontSize();
+    const ImVec2 size(ImGui::GetContentRegionAvail().x, em * 5.0f);
+    const ImVec2 at = ImGui::GetCursorScreenPos();
+    ImGui::InvisibleButton("##frames", size);
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    dl->AddRectFilled(at, ImVec2(at.x + size.x, at.y + size.y), IM_COL32(20, 20, 24, 255));
+    float top = kBudgetMs * 2.0f;
+    for (int i = 0; i < n; ++i) top = std::max(top, prof::frame(i).ms * 1.1f);
+    const auto y = [&](float ms) { return at.y + size.y - size.y * std::min(ms / top, 1.0f); };
+    const float barW = size.x / static_cast<float>(prof::kFrames);
+    int hovered = -1;
+    for (int i = 0; i < n; ++i) {
+        const prof::Frame& f = prof::frame(i);
+        const float x = at.x + size.x - barW * static_cast<float>(n - i);
+        const bool held = g_held && g_held->index == f.index;
+        const float w = std::max(barW - 1.0f, 1.0f);
+        dl->AddRectFilled(ImVec2(x, y(f.ms)), ImVec2(x + w, at.y + size.y), IM_COL32(110, 110, 120, 255)); // time in no zone
+        float stacked = 0.0f; // the top-level zones, stacked in their colours
+        for (const prof::Zone& z : f.zones) {
+            if (z.parent >= 0 || z.thread) continue;
+            dl->AddRectFilled(ImVec2(x, y(stacked + z.ms)), ImVec2(x + w, y(stacked)), zoneColour(z.name));
+            stacked += z.ms;
+        }
+        if (held) dl->AddRect(ImVec2(x - 1.0f, y(f.ms) - 1.0f), ImVec2(x + w + 1.0f, at.y + size.y), IM_COL32(255, 255, 255, 255));
+        if (ImGui::IsItemHovered() && ImGui::GetIO().MousePos.x >= x && ImGui::GetIO().MousePos.x < x + barW) hovered = i;
+    }
+    for (const float line : {kBudgetMs, kBudgetMs * 2.0f}) { // 60 fps, 30 fps
+        dl->AddLine(ImVec2(at.x, y(line)), ImVec2(at.x + size.x, y(line)), IM_COL32(255, 255, 255, 60));
+        dl->AddText(ImVec2(at.x + 3.0f, y(line) - em), IM_COL32(255, 255, 255, 110), line < kBudgetMs * 1.5f ? "16.7 ms" : "33.3 ms");
+    }
+    if (hovered >= 0) {
+        const prof::Frame& f = prof::frame(hovered);
+        ImGui::BeginTooltip();
+        richText(std::format("{{b}}frame {}{{/b}}  ", f.index) + msColour(f.ms, kBudgetMs) + std::format("{:.2f} ms{{/}}", f.ms));
+        for (const prof::Zone& z : f.zones)
+            if (z.parent < 0 && !z.thread) richText("  " + zoneText(z.name, z.name, z.game, 0) + std::format("  {:.2f} ms", z.ms));
+        richText("{dim}click to hold it{/}");
+        ImGui::EndTooltip();
+        if (ImGui::IsItemClicked()) g_held = f;
+    }
+}
+
+const char* leaf(const std::string& path) { return path.c_str() + (path.rfind('/') == std::string::npos ? 0 : path.rfind('/') + 1); }
+
+void averageTable() {
+    const std::vector<prof::Stat> stats = prof::stats(kAverageFrames);
+    float frameAvg = 0.0f;
+    const int n = prof::count(), first = std::max(0, n - kAverageFrames);
+    for (int i = first; i < n; ++i) frameAvg += prof::frame(i).ms;
+    frameAvg /= static_cast<float>(std::max(1, n - first));
+    if (!ImGui::BeginTable("##avg", 5, ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY | ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_BordersInnerV))
+        return;
+    ImGui::TableSetupScrollFreeze(0, 1);
+    ImGui::TableSetupColumn("zone", ImGuiTableColumnFlags_WidthStretch, 4.0f);
+    ImGui::TableSetupColumn("avg ms");
+    ImGui::TableSetupColumn("% frame");
+    ImGui::TableSetupColumn("max ms");
+    ImGui::TableSetupColumn("calls");
+    ImGui::TableHeadersRow();
+    for (const prof::Stat& st : stats) {
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        ImGui::Indent(static_cast<float>(st.depth) * ImGui::GetFontSize());
+        zoneLabel(leaf(st.path), st.name, st.game, st.thread);
+        ImGui::Unindent(static_cast<float>(st.depth) * ImGui::GetFontSize());
+        ImGui::TableNextColumn();
+        msCell(st.avgMs, kZoneBudgetMs);
+        ImGui::TableNextColumn();
+        if (!st.thread) shareCell(frameAvg > 0.0f ? st.avgMs / frameAvg : 0.0f, zoneColour(st.name));
+        ImGui::TableNextColumn();
+        msCell(st.maxMs, kZoneBudgetMs);
+        ImGui::TableNextColumn();
+        ImGui::TextDisabled("%.1f", st.calls);
+    }
+    ImGui::EndTable();
+}
+
+void frameTable(const prof::Frame& f) {
+    if (!ImGui::BeginTable("##frame", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY | ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_BordersInnerV))
+        return;
+    ImGui::TableSetupScrollFreeze(0, 1);
+    ImGui::TableSetupColumn("zone", ImGuiTableColumnFlags_WidthStretch, 4.0f);
+    ImGui::TableSetupColumn("ms");
+    ImGui::TableSetupColumn("% frame");
+    ImGui::TableSetupColumn("at ms");
+    ImGui::TableHeadersRow();
+    for (const prof::Zone& z : f.zones) {
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        ImGui::Indent(static_cast<float>(z.depth) * ImGui::GetFontSize());
+        zoneLabel(z.name, z.name, z.game, z.thread);
+        ImGui::Unindent(static_cast<float>(z.depth) * ImGui::GetFontSize());
+        ImGui::TableNextColumn();
+        msCell(z.ms, kZoneBudgetMs);
+        ImGui::TableNextColumn();
+        if (!z.thread) shareCell(f.ms > 0.0f ? z.ms / f.ms : 0.0f, zoneColour(z.name));
+        ImGui::TableNextColumn();
+        ImGui::TextDisabled("%.2f", z.startMs);
+    }
+    ImGui::EndTable();
+}
+
+} // namespace
+
+void registerProfilerWindow() {
+    g_window = cvars().add("prof_window", "0", "the Profiler window (frame times, zones), in play too; showing it turns the profiler on (prof_on)");
+}
+
+void profilerWindow() {
+    if (!g_window) return;
+    const bool open = g_window->asBool();
+    if (open != g_wasOpen) { // showing it measures; closing it stops
+        cvars().set("prof_on", open ? "1" : "0");
+        g_wasOpen = open;
+        if (!open) g_held.reset();
+    }
+    if (!open) return;
+    const float em = ImGui::GetFontSize();
+    ImGui::SetNextWindowSize(ImVec2(em * 34.0f, em * 30.0f), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowPos(ImVec2(ImGui::GetIO().DisplaySize.x - em * 36.0f, em * 3.0f), ImGuiCond_FirstUseEver);
+    bool keep = true;
+    if (ImGui::Begin("Profiler", &keep)) {
+        const int n = prof::count();
+        float avg = 0.0f, worst = 0.0f;
+        for (int i = 0; i < n; ++i) avg += prof::frame(i).ms, worst = std::max(worst, prof::frame(i).ms);
+        avg /= static_cast<float>(std::max(1, n));
+        const float fps = ImGui::GetIO().Framerate;
+        richText(std::format("{{b}}{}{{/b}} {{dim}}frames{{/}}   {{dim}}avg{{/}} ", n) + msColour(avg, kBudgetMs) + std::format("{{b}}{:.2f}{{/b}} ms{{/}}", avg) +
+                 "   {dim}worst{/} " + msColour(worst, kBudgetMs) + std::format("{{b}}{:.2f}{{/b}} ms{{/}}", worst) + "   " +
+                 msColour(1000.0f / std::max(fps, 1.0f), kBudgetMs) + std::format("{{b}}{:.0f}{{/b}} fps{{/}}", fps));
+        if (g_held) {
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Live")) g_held.reset();
+        }
+        ImGui::SameLine();
+        if (ImGui::SmallButton("Reset")) prof::reset(), g_held.reset();
+        frameGraph();
+        if (g_held) {
+            richText(std::format("{{b}}Frame {}{{/b}}  ", g_held->index) + msColour(g_held->ms, kBudgetMs) + std::format("{:.2f} ms{{/}}  {{dim}}(held){{/}}", g_held->ms));
+            frameTable(*g_held);
+        } else {
+            richText(std::format("{{dim}}Average of the last {} frames; click a bar to hold that frame.{{/}}  {{b}}Bold{{/b}}{{dim}}: the game's zones.{{/}}", kAverageFrames));
+            averageTable();
+        }
+    }
+    ImGui::End();
+    if (!keep) cvars().set("prof_window", "0");
+}
+
+} // namespace dangine

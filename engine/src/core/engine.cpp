@@ -7,6 +7,7 @@
 #include "devtools/mcp_server.h"
 #include "devtools/perf_watch.h"
 #include <dangine/debug_draw.h>
+#include <dangine/profiler.h>
 #include <dangine/draw.h>
 #include <dangine/devtools.h>
 #include "devtools/script.h"
@@ -194,6 +195,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
     registerEngineCommands(e);
     registerHitchWatches(e);
     draw::registerDraw();
+    prof::registerProfiler(); // prof_on, the profile tool
     debug::registerDebugDraw();
     watch("eng_ticks", [&e] { return static_cast<double>(e.ticksLastFrame); }, "game updates (ticks of 1/60 s) the last frame ran");
     watch("eng_alpha", [&e] { return static_cast<double>(e.alpha); }, "how far the last frame was between ticks (0..1; 1 paused)");
@@ -359,6 +361,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         const std::uint64_t now = SDL_GetPerformanceCounter();
         const double realDt = static_cast<double>(now - last) / static_cast<double>(freq);
         last = now;
+        prof::beginFrame(e.frameIndex); // the profiler's frame (prof_on)
 
         const auto escape = [&] {
             if (consoleView().open()) {
@@ -377,6 +380,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
             setEngineMenuOpen(!engineMenuOpen());
             if (engineMenuOpen()) in.setMouseCaptured(false); // the cursor, for the menus
         };
+        prof::Scope eventsZone("events");
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
             ImGui_ImplSDL3_ProcessEvent(&event);
@@ -481,7 +485,9 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
             e.alpha = 1.0f;
             if (e.stepFrames > 0) ticks = 1, --e.stepFrames;
         }
+        eventsZone.end();
         for (int i = 0; i < ticks; ++i) {
+            DANGINE_ZONE("tick");
             e.gameTime += kTickSeconds;
             if (!escapeEvent && in.pressed(Key::Escape)) escape(); // injected (MCP / scripts): same as the key
             if (!engineMenuKey && in.pressed(Key::F12)) toggleEngineMenu(); // likewise
@@ -513,9 +519,15 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         e.renderer->setLightLevels(std::max(lightBands->asInt(), 0));
         e.renderer->setBrightness(brightness->asFloat());
         FrameContext frame{e.gameTime, dt, *e.renderer, e.alpha};
-        app.onRender(frame);
+        {
+            DANGINE_ZONE("render");
+            app.onRender(frame);
+        }
         e.renderer->resetViewport();
-        debug::flush(*e.renderer, e.renderer->viewProjection()); // debug_draw.h: over the frame, full res
+        {
+            DANGINE_ZONE("debug draw");
+            debug::flush(*e.renderer, e.renderer->viewProjection()); // debug_draw.h: over the frame, full res
+        }
 
         { // A captured mouse belongs to the game: ImGui gets no pointer (nothing hovers or clicks)
             // and the cursor is held in the scene area, let go at its centre.
@@ -539,7 +551,10 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
             drawDebugOverlay(e);
         }
         drawEngineMenu(e); // before the app's windows: a menu bar of the app's (the editor studio's) goes below it
-        app.onImGui();
+        {
+            DANGINE_ZONE("ui");
+            app.onImGui();
+        }
         debug::drawLabels(); // the debug-draw texts, crisp over the frame
         if (showFps->asBool()) drawFpsCounter(e);
         drawControlIndicator(e); // always visible, even with the overlay hidden
@@ -550,6 +565,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
             SDL_GetWindowSizeInPixels(e.window, &ww, &wh);
             const ScreenRect a = sceneArea();
             const Viewport area{static_cast<int>(a.x), wh - static_cast<int>(a.y + a.h), static_cast<int>(a.w), static_cast<int>(a.h)};
+            DANGINE_ZONE("present");
             e.renderer->endFrame(ImGui::GetDrawData(), cv.integerScale->asBool(), area, !app.showsFrame());
             CapturedImage shot;
             if (!windowCaptures.empty() && e.renderer->takeWindowCapture(shot)) {
@@ -582,6 +598,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
                 std::ofstream("perf_reports.jsonl", std::ios::app) << line.dump() << '\n';
             });
         }
+        prof::endFrame();
         ++e.frameIndex;
     }
 

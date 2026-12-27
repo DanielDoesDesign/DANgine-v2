@@ -24,7 +24,7 @@ window (watch `ed_scene_full`). The bar: **Quick Edit** (Save, Settings, Data ta
 and **Settings**, a click that opens Quick Edit's settings window (`settings_dialog.h`, the settings
 blueprint: pages on the left, each page in two columns). Its pages: **View**, a tick box for each
 floating panel (the console: `ed_quick [<id> 0|1]`,
-watch `ed_quick_shown`), and **Quick Edit**, the edit-mode options a game adds (god mode, ...). A panel's close button unticks it. A game's panels are drawn in the game
+watch `ed_quick_shown`; the Profiler, `docs/engine/profiler.md`), **Look** (below) and **Quick Edit**, the edit-mode options a game adds (god mode, ...). A panel's close button unticks it. A game's panels are drawn in the game
 colour; the colour, not a name, says a panel is the game's.
 
 | Id | Side | Panel |
@@ -54,6 +54,17 @@ field, Tile mesh and Chunk outlines; the last two draw in play too) and Tile (th
 game that sets nothing gets the pause, the bar and the editor's panels.
 
 Both faces use the same game, systems and renderer.
+
+## Look
+
+Settings > Look (the studio's Editor settings and Quick Edit's settings show the same page,
+`editor_look.h`) sets the editor's text, as PRIZM does: profiles (one for the laptop screen, one for
+a 1080p monitor; New, Delete, a name), each a font, a size (10 to 32 px) and a hinting (None, Light,
+Full). FreeType draws the text (vcpkg `imgui[freetype]`). Inter, DejaVu Sans, Roboto and Noto Sans
+ship in `engine/assets/fonts` with their licences, copied next to each game's executables as
+`fonts/`; installed Windows UI fonts (Segoe UI, Calibri, Arial, Tahoma, Verdana) are listed too.
+The active font has a bold copy (FreeType's emboldening) for rich text's `{b}` (`rich_text.h`). Kept
+under `look` in `editor_settings.json`; without the font files ImGui's own font is used.
 
 ## The editor host: how a game gets the editor
 

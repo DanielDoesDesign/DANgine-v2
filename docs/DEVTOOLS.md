@@ -11,6 +11,7 @@ CLAUDE.md). From a shell, `python tools/mcp.py <tool> '<json args>'` calls any t
 | Tool | Use |
 |---|---|
 | `engine_status`, `engine_log` | fps, frame times, draw stats, control state; recent log lines |
+| `profile` | the profiler (`on`, `reset`, `frames`): frame times, each zone's average (engine or game side), the worst frame's zones (`docs/engine/profiler.md`) |
 | `console_exec`, `cvar_get`, `cvar_set` | console commands and settings |
 | `engine_pause`, `engine_step` | freeze the game; advance exact fixed 1/60 s updates |
 | `input_inject` | hold keys (SDL names: `W`, `Space`, `Left Shift`; game mouse buttons `Mouse 1`/`Mouse 2`/`Mouse 3`) / mouse delta for N game updates; free cursor: `pointer` [x, y] (UI pixels), `buttons` (`left`/`right`/`middle`, `[]` releases), `wheel` (see below) |

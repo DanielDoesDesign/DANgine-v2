@@ -1,4 +1,5 @@
 #include <dangine/core_systems.h>
+#include <dangine/profiler.h>
 
 #include <dangine/camera/active_camera.h>
 #include <dangine/camera/view_ray.h>
@@ -336,6 +337,7 @@ void drawCollisionView(Scene& scene, Renderer& r, const Camera& camera) {
 } // namespace
 
 LevelDrawStats drawLevel(Scene& scene, Renderer& r, const Camera& camera, double time, AreaCull& cull, bool editing) {
+    DANGINE_ZONE("draw level");
     const LevelView& view = scene.world.view;
     const auto on = [](const char* name) { const CVar* v = cvars().find(name); return !v || v->asBool(); };
     const bool haze = on("r_haze");        // off: distance fog only
