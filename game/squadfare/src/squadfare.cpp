@@ -248,6 +248,7 @@ void Squadfare::update(float dt) {
     timed("turrets", [&] { turretSystem(scene, dt); });
     buildingVisualSystem(scene); // a model per damage state
     debugBoxesSystem(scene);     // the state boxes over the agents
+    meleeDebugDraw(scene);       // the open melee hitboxes
     timed("agent visuals", [&] { agentVisualSystem(scene, dt, activeCamera(scene)); });
     timed("sleep", [&] { sleepSystem(scene, wakeRadius_->asFloat()); });
     timed("probed bodies", [&] { probedBodySystem(scene, occ_, dt); }); // the mobs' bodies, by their intents (agentSystem ran in updateView)

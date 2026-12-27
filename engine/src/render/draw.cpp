@@ -90,6 +90,17 @@ void circle(const glm::vec3& centre, float radius, const Style& s, int sides) {
     }
 }
 
+void sphere(const glm::vec3& centre, float radius, const Style& s, int sides) {
+    sides = std::max(sides, 3);
+    for (int i = 0; i < sides; ++i) {
+        const float a0 = glm::two_pi<float>() * i / sides, a1 = glm::two_pi<float>() * (i + 1) / sides;
+        const float c0 = radius * std::cos(a0), s0 = radius * std::sin(a0), c1 = radius * std::cos(a1), s1 = radius * std::sin(a1);
+        line(centre + glm::vec3(c0, 0, s0), centre + glm::vec3(c1, 0, s1), s);
+        line(centre + glm::vec3(c0, s0, 0), centre + glm::vec3(c1, s1, 0), s);
+        line(centre + glm::vec3(0, c0, s0), centre + glm::vec3(0, c1, s1), s);
+    }
+}
+
 void rect(const glm::vec3& c, const glm::vec2& h, const Style& s) {
     const glm::vec3 p[4] = {c + glm::vec3(-h.x, 0, -h.y), c + glm::vec3(h.x, 0, -h.y), c + glm::vec3(h.x, 0, h.y), c + glm::vec3(-h.x, 0, h.y)};
     polyline(p, s, true);

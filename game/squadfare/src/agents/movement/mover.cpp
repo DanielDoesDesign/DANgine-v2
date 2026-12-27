@@ -8,6 +8,7 @@
 #include <glm/geometric.hpp>
 #include <glm/trigonometric.hpp>
 #include <algorithm>
+#include <utility>
 #include <cmath>
 
 namespace squadfare {
@@ -55,6 +56,7 @@ void playerMoveTick(PlayerInput& in, const BodyState& body, const glm::vec3& pos
     const MoveRules& r = m.rules;
     in.thrust = glm::vec2(0.0f);
     m.cooldown = std::max(0.0f, m.cooldown - dt);
+    const bool lunge = std::exchange(m.lungeQueued, false); // on_melee_triggered: not in knockback, a dodge or a lunge
 
     // Knockback owns the body until it ends (and cuts a dodge or lunge short).
     if (body.knockedBack) {
@@ -83,7 +85,7 @@ void playerMoveTick(PlayerInput& in, const BodyState& body, const glm::vec3& pos
         m.cooldown = r.dodgeCooldown;
         if (st) st->drain(st->dodgeCost);
         burstTick(m, in, dt);
-    } else if (in.hit(act.melee) && (!st || st->hasEnough(st->meleeCost))) {
+    } else if (lunge && (!st || st->hasEnough(st->meleeCost))) {
         // Towards the aim point when there is one, else the facing.
         glm::vec2 to = m.facing;
         if (in.hasAim) {

@@ -18,6 +18,7 @@ lines over the frame at the window's full resolution.
 | `cross(at, size, style)` | three axis lines |
 | `box(min, max, style)` | axis-aligned box |
 | `circle(centre, radius, style, sides)` | flat, on the ground plane |
+| `sphere(centre, radius, style, sides)` | three great circles (xz, xy, yz) |
 | `rect(centre, halfSize, style)` | flat, x / z half sizes |
 | `grid(min, max, step, y, style)` | flat grid lines at height `y`, end to end over x / z, every `step`, the far edges too |
 | `capsule(base, radius, height, style)` | upright, feet at `base` |

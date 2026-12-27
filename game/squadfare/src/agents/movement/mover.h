@@ -24,6 +24,7 @@ struct Mover {
     glm::vec2 burst{0.0f};        // the dodge's or lunge's velocity while it lasts
     float burstLeft = 0.0f;       // seconds of it left
     float cooldown = 0.0f;        // seconds until the next dodge
+    bool lungeQueued = false;     // the melee weapon swung (attack_triggered): lunge on the next tick
 };
 
 // The player's rules, one tick: snaps to 8 ways, runs on stamina, dodges and lunges as thrust, stops
