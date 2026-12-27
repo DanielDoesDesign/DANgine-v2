@@ -16,6 +16,7 @@
 #include "items/inventory.h"
 #include "navigation/tile_navigation.h"
 
+#include <dangine/tweaks.h>
 #include <dangine/ai/brain.h>
 #include <dangine/ai/navigation.h>
 #include <dangine/combat/combat.h>
@@ -125,6 +126,7 @@ EntityId spawnAiAgent(Scene& scene, const MoveRules& rules, const PlayerArchetyp
     reg.add<Visual>(e, {""});
     reg.add<PartVisual>(e);
     addRespawn(scene, e); // AdvancedAIAgent.tscn's Respawn
+    applyTweaks(scene, e);
     return e;
 }
 
@@ -158,6 +160,7 @@ EntityId spawnMob(Scene& scene, Occupancy& occ, const MobArchetype& m, glm::vec2
     // How it looks.
     reg.add<Visual>(e, {m.visual});
     reg.add<Tint>(e, {kEnemyTint});
+    applyTweaks(scene, e); // its kind's (the archetype id) tweaks, over the table's values (tweaks.h)
     return place(scene, occ, e) ? e : kNoEntity;
 }
 

@@ -56,7 +56,6 @@ std::optional<glm::vec3> flatAim(const Scene& scene, const Transform& t, const g
 
 void GunController::init(Scene& scene, particles::ParticleSystem& particles) {
     particles_ = &particles;
-    guns_ = loadGuns();
     registerProjectileLauncher();
     registerShotgun();
     registerLaserRifle();
@@ -82,7 +81,7 @@ void GunController::init(Scene& scene, particles::ParticleSystem& particles) {
         if (a.size() > 1) {
             float n = 0.0f;
             int slot = number(a[1], n) ? static_cast<int>(n) : 0;
-            for (const GunSpec& g : guns_)
+            for (const GunSpec& g : gunSpecs())
                 if (g.id == a[1]) slot = g.slot;
             if (!select(slot)) return void(out += std::format("no gun '{}'\n", a[1]));
         }
@@ -99,7 +98,7 @@ void GunController::init(Scene& scene, particles::ParticleSystem& particles) {
 const GunSpec* GunController::active() const { return inSlot(slot_); }
 
 const GunSpec* GunController::bySlot(int slot) const {
-    for (const GunSpec& g : guns_)
+    for (const GunSpec& g : gunSpecs())
         if (g.slot == slot) return &g;
     return nullptr;
 }
@@ -108,7 +107,7 @@ const GunSpec* GunController::inSlot(int slot) const {
     if (loadout_.empty()) return bySlot(slot);
     if (slot < 1 || slot > static_cast<int>(loadout_.size())) return nullptr;
     const std::string& id = loadout_[static_cast<std::size_t>(slot - 1)];
-    for (const GunSpec& g : guns_)
+    for (const GunSpec& g : gunSpecs())
         if (!id.empty() && g.id == id) return &g;
     return nullptr;
 }

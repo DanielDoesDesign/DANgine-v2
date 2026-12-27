@@ -8,7 +8,7 @@
 #include <dangine/combat/damage.h>
 #include <dangine/components.h>
 #include <dangine/cvar.h>
-#include <dangine/data_table.h>
+#include <dangine/data_tables.h>
 #include <dangine/editor/editor.h>
 #include <dangine/editor/entity_props.h>
 #include <dangine/files.h>
@@ -100,28 +100,22 @@ EntityId liveSpawner(Scene& scene, const glm::vec3& at) {
     return best;
 }
 
-// The difficulty table back to its file (the source tree's when known, and the build's copy).
+// The difficulty table back to its file through the engine's table store (the source tree's and the
+// build's copy), as the Tables tab saves.
 void saveDifficulties(std::string& message) {
-    const std::filesystem::path src = sourceAssets();
-    for (const std::filesystem::path& path : {src.empty() ? std::filesystem::path() : src / "data" / "spawner_difficulty.csv",
-                                             std::filesystem::path(kSpawnerDifficultyTable)}) {
-        if (path.empty()) continue;
-        DataTable t;
-        std::string error;
-        if (!t.load(path.string(), error)) return void(message = error);
-        for (const SpawnerDifficulty& d : spawnerDifficulties()) {
-            int row = t.findRow(std::to_string(d.level));
-            if (row < 0) row = t.addRow(std::to_string(d.level));
-            t.setFloat(row, "spawn_delay", d.spawnDelay);
-            t.setInt(row, "quantity", d.quantity);
-            for (const auto& [id, w] : d.ratios) {
-                t.addColumn(id, "0");
-                t.setFloat(row, id, w);
-            }
+    DataTable* t = dataTable("spawner_difficulty");
+    if (!t) return void(message = "no spawner_difficulty table");
+    for (const SpawnerDifficulty& d : spawnerDifficulties()) {
+        int row = t->findRow(std::to_string(d.level));
+        if (row < 0) row = t->addRow(std::to_string(d.level));
+        t->setFloat(row, "spawn_delay", d.spawnDelay);
+        t->setInt(row, "quantity", d.quantity);
+        for (const auto& [id, w] : d.ratios) {
+            t->addColumn(id, "0");
+            t->setFloat(row, id, w);
         }
-        if (!t.save(path.string(), error)) return void(message = error);
     }
-    message = "saved spawner_difficulty.csv";
+    saveDataTable("spawner_difficulty", message);
 }
 
 // The wave a difficulty sends, editable (the table in memory; Save writes it).

@@ -139,7 +139,8 @@ grenade's `health` and `impact_damage`), `assets/data/explosions.csv` (radius, e
 damage, knockback, falloff powers, horizontal / vertical / upward, damp) and
 `assets/data/guns.csv` (slot, name, fire mode, interval, projectile and speed, the hitscan guns'
 pellets, spread, range, damage, knockback, damp, pierce, the repair gun's heal, reach, latch).
-Edit them in the source tree and run `sf_reload_data`: the next shot uses them. Knockback is half
+Edit them in the studio's Tables tab and the next shot uses them (the engine's table store; after
+editing a CSV by hand, `sf_reload_data` reads the files again). Knockback is half
 the source's values (the user found the source's too strong). The player has
 `SelfHit Ignore` (PlayerAgent.tscn), so its own blasts never touch it.
 

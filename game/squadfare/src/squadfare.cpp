@@ -1,5 +1,7 @@
 #include "squadfare.h"
 
+#include "data/reflection.h"
+
 #include "scenes/level_state.h"
 #include "scenes/loading_state.h"
 #include "scenes/menu_state.h"
@@ -24,6 +26,7 @@ std::string Squadfare::firstState() const {
 }
 
 bool Squadfare::init(GameContext& ctx) {
+    registerSquadfareReflection(); // its table structs and tuned components (reflect.h): the inspector, tweaks, readRows
     GameContext* c = &ctx;
     SceneMachine* m = &ctx.scenes;
     LevelLoad* load = &load_;

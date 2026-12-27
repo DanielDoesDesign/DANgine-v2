@@ -38,8 +38,6 @@ class GunController {
 public:
     // Loads guns.csv, registers the fire modes; commands (sf_fire, sf_weapon, sf_pitch) and watches.
     void init(dangine::Scene& scene, dangine::particles::ParticleSystem& particles);
-    // guns.csv again (sf_reload_data); the slot in hand stays.
-    void reload(const std::string& path) { guns_ = loadGuns(path); }
     // The fixed tick: slot keys, pitch, the trigger. canFire false: the click is someone else's
     // (placing a building, the weapon HUD).
     void update(dangine::Scene& scene, float dt, const glm::vec3* aim, bool canFire);
@@ -53,7 +51,7 @@ public:
     // removed, the bought ones in slots 1..n, the first equipped). Empty ids are empty slots. Until
     // then the player holds all eight in their own slots, as the source's PlayerAgent.
     void setLoadout(const std::vector<std::string>& gunIds);
-    const std::vector<GunSpec>& guns() const { return guns_; }
+    const std::vector<GunSpec>& guns() const { return gunSpecs(); } // guns.csv, kept in step with the table
     const GunSpec* active() const;
     const GunSpec* inSlot(int slot) const; // the player's: null when none there
     const GunSpec* bySlot(int slot) const; // guns.csv's own slot (an AI agent's eight)
@@ -67,7 +65,6 @@ private:
     bool fire(dangine::Scene& scene, dangine::EntityId shooter, const GunSpec& gun, const glm::vec3* aim, float pitchDeg);
 
     dangine::particles::ParticleSystem* particles_ = nullptr;
-    std::vector<GunSpec> guns_;
     std::vector<std::string> loadout_; // setLoadout's; empty: every gun in its own slot
     int slot_ = 3;
     float cooldown_ = 0.0f;

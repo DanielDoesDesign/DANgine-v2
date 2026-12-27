@@ -17,13 +17,14 @@ class ParticleSystem;
 
 namespace squadfare {
 
-// Defines (again) every projectile in the table: what sf_reload_data calls.
-void loadProjectiles(const std::string& path = "assets/data/projectiles.csv");
+// Defines every projectile in projectiles.csv (the engine's table store), and again after every change
+// to the table (a reflected field per column, data/reflection.cpp; on_hit/on_world/on_expire parsed).
+void trackProjectiles();
 
 class Projectiles {
 public:
     // Loads the table, defines the "impact" burst, subscribes to impacts.
-    void init(dangine::particles::ParticleSystem& particles, const std::string& path = "assets/data/projectiles.csv");
+    void init(dangine::particles::ParticleSystem& particles);
     // Dresses projectiles fired since the last tick with their sprite.
     void dress(dangine::Scene& scene);
 

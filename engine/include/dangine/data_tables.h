@@ -10,6 +10,7 @@
 // table (into a game struct) register onDataTableChanged so an edit in the studio reaches them;
 // pollDataTables, every frame, runs the callbacks of tables whose version moved.
 #include <dangine/data_table.h>
+#include <dangine/reflect.h>
 
 #include <filesystem>
 #include <functional>
@@ -33,5 +34,33 @@ bool reloadDataTable(std::string_view name, std::string& message);
 void onDataTableChanged(std::string_view name, std::function<void(const DataTable&)> fn);
 // Runs the callbacks of the tables that changed since the last call (the engine, every frame).
 void pollDataTables();
+
+// A reflected struct per row (reflect.h's readRow: a column per field, missing columns and empty
+// cells keep the C++ default); `extra` reads what reflection does not (lists, several columns into
+// one field, defaults that depend on the row).
+template <class T>
+std::vector<T> readRows(const DataTable& table, const std::function<void(T&, const DataTable&, int row)>& extra = {}) {
+    std::vector<T> out;
+    out.reserve(static_cast<std::size_t>(table.rowCount()));
+    for (int row = 0; row < table.rowCount(); ++row) {
+        T& v = out.emplace_back();
+        readRow(table, row, v);
+        if (extra) extra(v, table, row);
+    }
+    return out;
+}
+
+// A table's rows as reflected structs (readRows), kept in step with the table: refilled after every
+// change. The vector is the same object for the whole run (one per T); its elements are replaced.
+template <class T>
+const std::vector<T>& tableRows(std::string_view name, std::function<void(T&, const DataTable&, int row)> extra = {}) {
+    static std::vector<T> rows;
+    static const bool tracked = [&] {
+        onDataTableChanged(name, [extra](const DataTable& t) { rows = readRows<T>(t, extra); });
+        return true;
+    }();
+    (void)tracked;
+    return rows;
+}
 
 } // namespace dangine

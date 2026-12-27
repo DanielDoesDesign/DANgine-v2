@@ -9,6 +9,7 @@
 #include <charconv>
 #include <deque>
 #include <format>
+#include <utility>
 
 namespace dangine {
 
@@ -49,9 +50,11 @@ namespace reflect {
 
 std::string snakeCase(std::string_view member) {
     std::string out;
+    bool upper = false; // a run of capitals is one word: terminalXZ -> terminal_xz
     for (const char c : member) {
-        if (std::isupper(static_cast<unsigned char>(c))) {
-            if (!out.empty()) out += '_';
+        const bool was = std::exchange(upper, std::isupper(static_cast<unsigned char>(c)) != 0);
+        if (upper) {
+            if (!out.empty() && !was) out += '_';
             out += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
         } else {
             out += c;

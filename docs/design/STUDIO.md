@@ -1,6 +1,6 @@
 # The studio's tabs, reflection and tweaks
 
-Status (2026-12-28): approved; steps 1 to 7 done. It takes over `SCENE_TREE.md` step 6
+Status (2026-12-28): approved; steps 1 to 8 done. It takes over `SCENE_TREE.md` step 6
 (the UI viewer workspace); that plan's step 7 (the game's screens as panel folders) stays there.
 
 ## Decisions (the user, 2026-12-28)
@@ -113,6 +113,15 @@ Status (2026-12-28): approved; steps 1 to 7 done. It takes over `SCENE_TREE.md` 
    - Its per-kind structs (`MobArchetype` and the other table readers) and its components.
    - One generic `readRow<T>(table, row)` replaces the hand-written readers. Proven: the same
      values as before, field by field, on every table.
+   *Done:* `game/squadfare/src/data/reflection.cpp` reflects its 10 table structs (mobs, players,
+   ammo, guns, armor, movement, spawner difficulty, buildings, and the combat module's explosion and
+   projectile specs as its columns name them, `DANGINE_FIELD_AS`) and 6 components (MeleeAttack,
+   Stamina, Jetpack, Spawner, TurretGun, MeleeEnemyTuning); the combat module reflects Health,
+   Hurtbox, Team. Every reader is `readRows` / `tableRows` on the engine's store, kept in step with
+   the table (no more private loads; `sf_reload_data` reloads the store). Agents the factory makes
+   get their kind's tweaks. Proven: `sf_data_dump` before and after, 610 lines identical; a
+   `table_set` reaches the game's copy at once; a kind tweak on `zombie_grunt` reaches the next one
+   spawned, not a scout.
 9. **Tables and tweaks together.**
    - A cell edit becomes a kind tweak: still highlighted after a restart, and shown as tweaked in
      the inspector, and the other way round.

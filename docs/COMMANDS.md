@@ -215,6 +215,7 @@ Change with `set <name> <value>`, read with `get <name>`.
 |---|---|
 | `sf_building` | sf_building <kind> <x> <z> [team] [health]: a building on the ground (command, spawner, turret, generator) |
 | `sf_carry` | sf_carry: pick up the carryable under the cursor at once (as holding E) |
+| `sf_data_dump` | sf_data_dump [file]: every data table's rows as the game holds them, field by field (to the file, else here) |
 | `sf_ed_brush` | sf_ed_brush <tileset\|texture\|colour\|height> [size or radius] [preset or material or delta] [rotation] [level]: the tile editor's brush |
 | `sf_ed_paint` | sf_ed_paint <x> <z>: one dab of the tile editor's brush at that tile (its mode, size, preset...) |
 | `sf_ed_pick` | sf_ed_pick <ox> <oy> <oz> <dx> <dy> <dz>: the tile a ray meets, as the editor's mouse picks it (sf_ed_tile_x / _z) |
@@ -234,7 +235,7 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `sf_pitch` | sf_pitch [0..6]: the arm's pitch level (3 flat, 6 the highest: +30 degrees) |
 | `sf_place` | sf_place: toggle building placement (the B key) |
 | `sf_place_at` | sf_place_at <x> <z>: build a turret at that tile for the player's team, as a click would |
-| `sf_reload_data` | sf_reload_data: reads projectiles.csv, explosions.csv, guns.csv, mobs.csv and spawner_difficulty.csv again |
+| `sf_reload_data` | sf_reload_data: reads every data table's CSV again (the game's copies follow at once) |
 | `sf_screen` | sf_screen <menu\|levels\|pause\|none>: the menu state's title screen or level select, the paused state, or the level (from the menu: sf_start_level) |
 | `sf_spawn` | sf_spawn <archetype> x z [n]: n mobs of an archetype (assets/data/mobs.csv) around (x, z) |
 | `sf_stamina` | sf_stamina [value]: show or set the player's stamina |

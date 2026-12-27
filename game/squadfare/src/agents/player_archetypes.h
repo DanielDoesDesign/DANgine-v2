@@ -18,6 +18,5 @@ struct PlayerArchetype {
 const std::vector<PlayerArchetype>& playerArchetypes();
 // The archetype `id`, else the first (null when the table is empty).
 const PlayerArchetype* findPlayerArchetype(std::string_view id);
-void reloadPlayerArchetypes(const std::string& path);
 
 } // namespace squadfare

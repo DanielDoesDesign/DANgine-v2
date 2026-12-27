@@ -25,8 +25,13 @@ describe(*typeOf<MobArchetype>(), &archetype); // "speed_factor = 1.5" per line
 
 ## Rules
 
-- **Names:** a field's name is its member in snake_case (`speedFactor` → `speed_factor`). That is the
-  data table column it reads and the key of a tweak. Its label defaults to "Speed factor".
+- **Names:** a field's name is its member in snake_case (`speedFactor` → `speed_factor`, a run of
+  capitals is one word: `terminalXZ` → `terminal_xz`). That is the data table column it reads and
+  the key of a tweak. Its label defaults to "Speed factor". A column named otherwise:
+  `DANGINE_FIELD_AS(expandTime, "expand")`.
+- **Tables:** `readRows<T>(table, extra)` reads every row; `tableRows<T>(name, extra)` keeps them in
+  step with the engine's table store (`data_tables.h`). `extra` reads what a field cannot: lists,
+  several columns into one field, defaults that depend on the row.
 - **Types:** bool, int (and enums the size of an int), float, `glm::vec2` / `vec3` / `vec4`
   (`DANGINE_COLOUR` marks a colour), `std::string`. Anything else does not compile.
 - **Components** (`DANGINE_REFLECT_COMPONENT`) also get `has` / `get` on an entity, and are listed by
@@ -38,6 +43,8 @@ describe(*typeOf<MobArchetype>(), &archetype); // "speed_factor = 1.5" per line
 - **A level entry's `"components"`** (`componentsFromJson`): `{"Tint": {"color": [1, 0.5, 0]}}` sets
   those fields on the components the placed entity carries (it adds none). It is the layer before
   the tweaks (@ref tweaks).
+- **Modules and games reflect their own:** the combat module its Health, Hurtbox and Team;
+  Squadfare its table structs and tuned components (`game/squadfare/src/data/reflection.cpp`).
 - **What the engine reflects:** only the fields a designer tunes (Transform, SpriteVisual,
   BlobShadow, Draw3D, ModelVisual, RigVisual, LightSource, Tint, Interactable, Portal, Sealed,
   Squash, Npc, UiPanel). Handles, pointers and run-time state stay out.

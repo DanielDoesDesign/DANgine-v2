@@ -132,6 +132,8 @@ std::string describe(const TypeInfo& type, const void* obj);
 } // namespace dangine
 
 #define DANGINE_FIELD(member, ...) ::dangine::reflect::field(#member, &Self::member, false __VA_OPT__(, ) __VA_ARGS__)
+// A field whose table column (and tweak key) is not its member in snake_case: DANGINE_FIELD_AS(expandTime, "expand").
+#define DANGINE_FIELD_AS(member, column, ...) ::dangine::reflect::field(column, &Self::member, false __VA_OPT__(, ) __VA_ARGS__)
 #define DANGINE_COLOUR(member, ...) ::dangine::reflect::field(#member, &Self::member, true __VA_OPT__(, ) __VA_ARGS__)
 #define DANGINE_REFLECT(T, ...) \
     ::dangine::reflectType<T>(#T, [] { using Self = T; return std::vector<::dangine::FieldInfo>{__VA_ARGS__}; }())

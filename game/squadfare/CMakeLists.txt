@@ -6,6 +6,7 @@
 # Both executables build into a folder of their own (build/<preset>/squadfare/) with the shaders and assets.
 add_library(squadfare_game STATIC
     src/squadfare.cpp
+    src/data/reflection.cpp
     src/scenes/level_state.cpp
     src/scenes/paused_state.cpp
     src/scenes/loading_state.cpp

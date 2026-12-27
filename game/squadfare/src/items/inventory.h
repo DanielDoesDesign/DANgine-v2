@@ -28,7 +28,6 @@ struct AmmoType {
 };
 const std::vector<AmmoType>& ammoTypes();
 const AmmoType* findAmmoType(std::string_view id);
-void reloadAmmoTypes(const std::string& path);
 
 // PlayerAgent.tscn's Inventory: starting_ammo bullets, grenades and discs, 999 each.
 void giveStartingAmmo(Inventory& inv);

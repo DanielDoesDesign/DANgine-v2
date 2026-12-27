@@ -1,4 +1,6 @@
 #include "buildings/building.h"
+
+#include "data/reflection.h"
 #include "buildings/building_parts.h"
 #include "interaction/carry.h"
 #include "buildings/spawner/spawner.h"
@@ -11,7 +13,7 @@
 #include <dangine/combat/damage.h>
 #include <dangine/combat/team.h>
 #include <dangine/components.h>
-#include <dangine/data_table.h>
+#include <dangine/data_tables.h>
 #include <dangine/devtools.h>
 #include <dangine/log.h>
 #include <dangine/prefabs.h>
@@ -32,58 +34,39 @@ namespace cb = dangine::combat;
 namespace {
 constexpr int kTagBase = 0x5F000000; // collider tags: one per building (base + entity id)
 
-// A building kind: assets/data/buildings.csv (the source's BuildingData and its scene's shapes:
-// commandBuilding.tscn, spawner.tscn, turret.tscn, generator.tscn).
-struct Kind {
-    std::string name;
-    glm::vec3 size{1.0f}; // metres (the source's collision boxes)
-    int health = 100;     // the source's Health
-    int cost = 0;         // gold to build one (0: not built by players)
-    std::array<std::string, 4> models; // by BuildingState (building_visual.h); none: the blockout box
-    float modelScale = 1.0f, modelLift = 0.0f;
-    std::string healthBar; // the HealthBarBroadcaster's overlay (health_bars.h): health, building, or none
-    float healthBarLift = 0.0f; // its HealthOverlayPosition (the generator's PromptOverlayPosition), metres
-    bool requiresFlat = true;   // PlaceableObject.requires_flat: placement wants level ground under it
-    int footprint = 0;          // PlaceableObject.footprint_size: occupancy cells across (0: its box)
-};
+std::vector<std::string_view>& names() {
+    static std::vector<std::string_view> n;
+    return n;
+}
 
-const std::vector<Kind>& kinds() {
-    static const std::vector<Kind> all = [] {
-        std::vector<Kind> out;
-        DataTable t;
-        std::string error;
-        if (!t.load("assets/data/buildings.csv", error)) {
-            log::warn("squadfare: {}", error);
-            return out;
-        }
-        for (int row = 0; row < t.rowCount(); ++row) {
-            Kind k;
-            k.name = t.id(row);
-            k.size = {t.getFloat(row, "size_x", 1.0f), t.getFloat(row, "size_y", 1.0f), t.getFloat(row, "size_z", 1.0f)};
-            k.health = t.getInt(row, "health", k.health);
-            k.cost = t.getInt(row, "cost", k.cost);
-            k.models = {t.getString(row, "model"), t.getString(row, "model_half_damaged"), t.getString(row, "model_quarter_damaged"),
-                        t.getString(row, "model_destroyed")};
-            k.modelScale = t.getFloat(row, "model_scale", k.modelScale);
-            k.modelLift = t.getFloat(row, "model_lift", k.modelLift);
-            k.healthBar = t.getString(row, "health_bar");
-            k.healthBarLift = t.getFloat(row, "health_bar_lift", 0.0f);
-            k.requiresFlat = t.getInt(row, "requires_flat", 1) != 0;
-            k.footprint = t.getInt(row, "footprint", 0);
-            out.push_back(std::move(k));
-        }
-        return out;
+// buildings.csv, kept in step with the table: a reflected field per column (data/reflection.cpp),
+// the box from size_x/y/z and the four models by damage read here. The prefab names follow it.
+const std::vector<BuildingKind>& kinds() {
+    static std::vector<BuildingKind> all;
+    static const bool tracked = [] {
+        registerSquadfareReflection();
+        onDataTableChanged("buildings", [](const DataTable& t) {
+            all = readRows<BuildingKind>(t, [](BuildingKind& k, const DataTable& t, int row) {
+                k.size = {t.getFloat(row, "size_x", 1.0f), t.getFloat(row, "size_y", 1.0f), t.getFloat(row, "size_z", 1.0f)};
+                k.models = {t.getString(row, "model"), t.getString(row, "model_half_damaged"), t.getString(row, "model_quarter_damaged"),
+                            t.getString(row, "model_destroyed")};
+            });
+            names().clear();
+            for (const BuildingKind& k : all) names().emplace_back(k.name);
+        });
+        return true;
     }();
+    (void)tracked;
     return all;
 }
 
-const Kind* kindOf(std::string_view name) {
-    for (const Kind& k : kinds())
+const BuildingKind* kindOf(std::string_view name) {
+    for (const BuildingKind& k : kinds())
         if (name == k.name) return &k;
     return nullptr;
 }
 
-bool modelled(const Kind& k) { return !k.models[0].empty(); }
+bool modelled(const BuildingKind& k) { return !k.models[0].empty(); }
 
 glm::vec3 teamTint(int team) {
     return team == 1 ? glm::vec3(0.55f, 0.75f, 1.2f) : team == 2 ? glm::vec3(1.25f, 0.5f, 0.45f) : glm::vec3(0.8f);
@@ -97,19 +80,15 @@ int teamOf(const nlohmann::json& entry) {
 }
 
 const std::vector<std::string_view>& kindNames() {
-    static const std::vector<std::string_view> names = [] {
-        std::vector<std::string_view> n;
-        for (const Kind& k : kinds()) n.emplace_back(k.name);
-        return n;
-    }();
-    return names;
+    kinds();
+    return names();
 }
 
 constexpr ParamSpec kBuildingParams[] = {
     {"team", ParamKind::Text, "0", "the side: 1 allies (the player's), 2 enemies, 0 none"},
 };
 
-EntityId spawnBuilding(Scene& scene, const Kind& k, const glm::vec3& at, float yawDeg) {
+EntityId spawnBuilding(Scene& scene, const BuildingKind& k, const glm::vec3& at, float yawDeg) {
     Registry& reg = scene.registry;
     const EntityId e = reg.create();
     reg.add<Name>(e, {k.name});
@@ -153,11 +132,13 @@ bool insideBuilding(Scene& scene, const glm::vec3& p) {
 }
 } // namespace
 
+const std::vector<BuildingKind>& buildingKinds() { return kinds(); }
+
 void registerBuildings(Scene& scene, Occupancy& occ) {
     Scene* s = &scene;
     scene.prefabs.names = []() -> const std::vector<std::string_view>& { return kindNames(); };
     scene.prefabs.spawn = [s](std::string_view kind, const glm::vec3& at, float yawDeg) {
-        const Kind* k = kindOf(kind);
+        const BuildingKind* k = kindOf(kind);
         return k ? spawnBuilding(*s, *k, at, yawDeg) : kNoEntity;
     };
     scene.prefabs.group = [](std::string_view kind) { return kindOf(kind) ? std::string_view("Buildings") : std::string_view(); };
@@ -188,7 +169,7 @@ void registerBuildings(Scene& scene, Occupancy& occ) {
     };
     console().addCommand("sf_building", "sf_building <kind> <x> <z> [team] [health]: a building on the ground (command, spawner, turret, generator)",
                          [s, &occ](const Console::Args& a, std::string& out) {
-                             const Kind* k = a.size() > 3 ? kindOf(a[1]) : nullptr;
+                             const BuildingKind* k = a.size() > 3 ? kindOf(a[1]) : nullptr;
                              if (!k) return void(out += "usage: sf_building <command|spawner|turret|generator> <x> <z> [team]\n");
                              const float x = std::stof(a[2]), z = std::stof(a[3]);
                              const int team = a.size() > 4 ? std::stoi(a[4]) : 0;
@@ -218,7 +199,7 @@ void registerBuildings(Scene& scene, Occupancy& occ) {
 }
 
 EntityId placeBuilding(Scene& scene, std::string_view kind, const glm::vec3& at, int team) {
-    const Kind* k = kindOf(kind);
+    const BuildingKind* k = kindOf(kind);
     if (!k) return kNoEntity;
     const EntityId e = spawnBuilding(scene, *k, at, 0.0f);
     scene.registry.get<cb::Team>(e)->id = team;
@@ -228,22 +209,22 @@ EntityId placeBuilding(Scene& scene, std::string_view kind, const glm::vec3& at,
 }
 
 glm::vec3 buildingSize(std::string_view kind) {
-    const Kind* k = kindOf(kind);
+    const BuildingKind* k = kindOf(kind);
     return k ? k->size : glm::vec3(0.0f);
 }
 
 int buildingCost(std::string_view kind) {
-    const Kind* k = kindOf(kind);
+    const BuildingKind* k = kindOf(kind);
     return k ? k->cost : 0;
 }
 
 int buildingFootprint(std::string_view kind) {
-    const Kind* k = kindOf(kind);
+    const BuildingKind* k = kindOf(kind);
     return k ? k->footprint : 0;
 }
 
 bool buildingRequiresFlat(std::string_view kind) {
-    const Kind* k = kindOf(kind);
+    const BuildingKind* k = kindOf(kind);
     return !k || k->requiresFlat;
 }
 

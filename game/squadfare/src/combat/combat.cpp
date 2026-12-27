@@ -20,6 +20,7 @@
 #include <dangine/combat/team.h>
 #include <dangine/console.h>
 #include <dangine/devtools.h>
+#include <dangine/data_tables.h>
 #include <dangine/files.h>
 #include <dangine/loot/pickup.h>
 
@@ -29,22 +30,13 @@ using namespace dangine;
 namespace cb = dangine::combat;
 namespace lt = dangine::loot;
 
-namespace {
-// A data table to reload: the source tree's (the CSV you edit) when the build knows it, else the copy.
-std::string dataTable(const char* file) {
-    const std::filesystem::path& src = sourceAssets();
-    const std::filesystem::path dir = src.empty() ? std::filesystem::path("assets") : src;
-    return (dir / "data" / file).string();
-}
-} // namespace
-
 void Combat::init(Scene& scene) {
     cb::registerCombat(scene);
     lt::registerLoot(scene, 1);
     particles::registerParticles(particles_);
     registerExplosions(particles_);
     projectiles_.init(particles_);
-    loadLootTables();
+    trackLootTables();
     // What the events mean here. Hits: the flash and sparks, the knockback, the number.
     registerHitFlash(particles_);
     registerHurtboxKnockback();
@@ -58,17 +50,16 @@ void Combat::init(Scene& scene) {
     Scene* sc = &scene;
     watch("sf_player_hp", [sc] { const cb::Health* h = sc->registry.get<cb::Health>(sc->playerEntity); return h ? h->value : -1.0; },
           "the player's health (-1: none yet)");
-    // Tuning while playing: edit the tables, then reload them. Shots in flight keep their old spec.
-    console().addCommand("sf_reload_data", "sf_reload_data: reads projectiles.csv, explosions.csv, guns.csv, mobs.csv and spawner_difficulty.csv again",
-                         [this](const Console::Args&, std::string& out) {
-                             loadProjectiles(dataTable("projectiles.csv"));
-                             loadExplosions(dataTable("explosions.csv"));
-                             guns_.reload(dataTable("guns.csv"));
-                             reloadMobArchetypes(dataTable("mobs.csv"));
-                             reloadSpawnerDifficulties(dataTable("spawner_difficulty.csv"));
-                             reloadPlayerArchetypes(dataTable("players.csv"));
-                             reloadAmmoTypes(dataTable("ammo.csv"));
-                             out += "reloaded " + dataTable("") + " projectiles, explosions, guns, mobs, spawner_difficulty, players, ammo\n";
+    // Tuning while playing: an edit in the studio's tables reaches the game by itself (the engine's
+    // table store); after editing a CSV by hand, read the files again. Shots in flight keep their spec.
+    console().addCommand("sf_reload_data", "sf_reload_data: reads every data table's CSV again (the game's copies follow at once)",
+                         [](const Console::Args&, std::string& out) {
+                             for (const std::string& name : dataTableNames()) {
+                                 std::string message;
+                                 reloadDataTable(name, message);
+                                 out += message + "\n";
+                             }
+                             pollDataTables();
                          });
     watch("sf_numbers", [this] { return static_cast<double>(labels_.count()); }, "floating damage numbers showing");
 }

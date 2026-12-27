@@ -9,11 +9,29 @@
 #include <dangine/occupancy/occupancy.h>
 #include <dangine/scene.h>
 
+#include <array>
 #include <string>
 #include <string_view>
 #include <vector>
 
 namespace squadfare {
+
+// A building kind: assets/data/buildings.csv (the source's BuildingData and its scene's shapes:
+// commandBuilding.tscn, spawner.tscn, turret.tscn, generator.tscn).
+struct BuildingKind {
+    std::string name;
+    glm::vec3 size{1.0f}; // metres (the source's collision boxes)
+    int health = 100;     // the source's Health
+    int cost = 0;         // gold to build one (0: not built by players)
+    std::array<std::string, 4> models; // by BuildingState (building_visual.h); none: the blockout box
+    float modelScale = 1.0f, modelLift = 0.0f;
+    std::string healthBar; // the HealthBarBroadcaster's overlay (health_bars.h): health, building, or none
+    float healthBarLift = 0.0f; // its HealthOverlayPosition (the generator's PromptOverlayPosition), metres
+    bool requiresFlat = true;   // PlaceableObject.requires_flat: placement wants level ground under it
+    int footprint = 0;          // PlaceableObject.footprint_size: occupancy cells across (0: its box)
+};
+// The kinds, in the table's order.
+const std::vector<BuildingKind>& buildingKinds();
 
 struct Building {
     std::string kind;     // "command", "spawner", "turret", "generator", "inventory_station"

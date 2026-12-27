@@ -174,7 +174,9 @@ hidden. It lists every table's pinned rows, editable, with Save and Revert. The 
 `assets/data/*.csv` by itself. The editor host gives it to the tables window when the game
 registers no `DataTableSource` of its own, so any game gets the Tables tab and Quick Edit's
 floating Data tables window. A game's readers that copy a table's values out register
-`onDataTableChanged` so an edit reaches them live.
+`onDataTableChanged` so an edit reaches them live. With a reflected struct (@ref reflect) a reader
+is one line: `tableRows<MobArchetype>("mobs")` gives the rows, a field per column, kept in step with
+the table (`readRows` for a reader that sorts or defines its rows somewhere else).
 
 Saved custom layouts come later (`docs/design/STUDIO.md`). The code that saves and switches them is
 kept (`workspaces.h`, console `ed_workspace [<name>|save <name>|delete <name>]`); the bar's

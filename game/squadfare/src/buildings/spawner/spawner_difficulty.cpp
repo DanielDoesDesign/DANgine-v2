@@ -1,7 +1,8 @@
 #include "buildings/spawner/spawner_difficulty.h"
 
-#include <dangine/data_table.h>
-#include <dangine/log.h>
+#include "data/reflection.h"
+
+#include <dangine/data_tables.h>
 
 #include <algorithm>
 
@@ -10,39 +11,31 @@ namespace squadfare {
 using namespace dangine;
 
 namespace {
-std::vector<SpawnerDifficulty> load(const std::string& path) {
-    std::vector<SpawnerDifficulty> out;
-    DataTable t;
-    std::string error;
-    if (!t.load(path, error)) {
-        log::warn("squadfare: {}", error);
-        return out;
-    }
-    for (int row = 0; row < t.rowCount(); ++row) {
-        SpawnerDifficulty d;
-        d.level = t.getInt(row, "id", row + 1);
-        d.spawnDelay = t.getFloat(row, "spawn_delay", d.spawnDelay);
-        d.quantity = t.getInt(row, "quantity", d.quantity);
-        for (int c = 1; c < t.columnCount(); ++c) { // every other column is an archetype's weight
-            const std::string& name = t.columnName(c);
-            if (name == "spawn_delay" || name == "quantity") continue;
-            d.ratios.emplace_back(name, t.getFloat(row, name, 0.0f));
-        }
-        out.push_back(std::move(d));
-    }
-    std::sort(out.begin(), out.end(), [](const SpawnerDifficulty& a, const SpawnerDifficulty& b) { return a.level < b.level; });
-    return out;
-}
-
+// spawner_difficulty.csv, level 1 first, kept in step with the table: the level, delay and quantity
+// reflected (data/reflection.cpp); every other column is an archetype's weight.
 std::vector<SpawnerDifficulty>& table() {
-    static std::vector<SpawnerDifficulty> all = load(kSpawnerDifficultyTable);
+    static std::vector<SpawnerDifficulty> all;
+    static const bool tracked = [] {
+        registerSquadfareReflection();
+        onDataTableChanged("spawner_difficulty", [](const DataTable& t) {
+            all = readRows<SpawnerDifficulty>(t, [](SpawnerDifficulty& d, const DataTable& t, int row) {
+                if (t.getString(row, "id").empty()) d.level = row + 1;
+                for (int c = 1; c < t.columnCount(); ++c) {
+                    const std::string& name = t.columnName(c);
+                    if (name == "spawn_delay" || name == "quantity") continue;
+                    d.ratios.emplace_back(name, t.getFloat(row, name, 0.0f));
+                }
+            });
+            std::sort(all.begin(), all.end(), [](const SpawnerDifficulty& a, const SpawnerDifficulty& b) { return a.level < b.level; });
+        });
+        return true;
+    }();
+    (void)tracked;
     return all;
 }
 } // namespace
 
 const std::vector<SpawnerDifficulty>& spawnerDifficulties() { return table(); }
-
-void reloadSpawnerDifficulties(const std::string& path) { table() = load(path); }
 
 SpawnerDifficulty* spawnerDifficulty(int level) {
     std::vector<SpawnerDifficulty>& all = table();

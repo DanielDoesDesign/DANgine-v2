@@ -4,7 +4,9 @@
 
 #include <dangine/combat/projectile.h>
 #include <dangine/components.h>
-#include <dangine/data_table.h>
+#include "data/reflection.h"
+
+#include <dangine/data_tables.h>
 #include <dangine/log.h>
 #include <dangine/particles/particles.h>
 #include <dangine/scene.h>
@@ -17,34 +19,24 @@ namespace squadfare {
 using namespace dangine;
 namespace cb = dangine::combat;
 
-void loadProjectiles(const std::string& path) {
-    DataTable t;
-    std::string error;
-    if (!t.load(path, error)) return void(log::warn("squadfare: {}", error));
-    for (int row = 0; row < t.rowCount(); ++row) {
-        cb::ProjectileSpec p;
-        p.name = t.id(row);
-        p.speed = t.getFloat(row, "speed", p.speed);
-        p.lifetime = t.getFloat(row, "lifetime", p.lifetime);
-        p.radius = t.getFloat(row, "radius", p.radius);
-        p.gravity = t.getFloat(row, "gravity", p.gravity);
-        p.bounce = t.getFloat(row, "bounce", p.bounce);
-        p.health = t.getFloat(row, "health", p.health);               // grenade.gd grenade_health
-        p.impactDamage = t.getFloat(row, "impact_damage", p.impactDamage); // grenade.gd impact_damage_factor
-        p.damage = t.getInt(row, "damage", p.damage);
-        p.knockback = t.getFloat(row, "knockback", p.knockback);
-        p.damp = t.getFloat(row, "damp", p.damp);
-        p.hitType = t.getString(row, "hit_type");
-        p.onHit = cb::parseOnContact(t.getString(row, "on_hit"), p.onHit);
-        p.onWorld = cb::parseOnContact(t.getString(row, "on_world"), p.onWorld);
-        p.onExpire = cb::parseOnContact(t.getString(row, "on_expire"), p.onExpire);
-        p.explosion = t.getString(row, "explosion"); // explosions.csv
-        cb::defineProjectile(p);
-    }
+void trackProjectiles() {
+    static const bool tracked = [] {
+        registerSquadfareReflection();
+        onDataTableChanged("projectiles", [](const DataTable& t) {
+            const auto contacts = [](cb::ProjectileSpec& p, const DataTable& t, int row) {
+                p.onHit = cb::parseOnContact(t.getString(row, "on_hit"), p.onHit);
+                p.onWorld = cb::parseOnContact(t.getString(row, "on_world"), p.onWorld);
+                p.onExpire = cb::parseOnContact(t.getString(row, "on_expire"), p.onExpire);
+            };
+            for (const cb::ProjectileSpec& p : readRows<cb::ProjectileSpec>(t, contacts)) cb::defineProjectile(p);
+        });
+        return true;
+    }();
+    (void)tracked;
 }
 
-void Projectiles::init(particles::ParticleSystem& particles, const std::string& path) {
-    loadProjectiles(path);
+void Projectiles::init(particles::ParticleSystem& particles) {
+    trackProjectiles();
     colours_ = {{"disc", {0.55f, 0.75f, 1.0f}}, {"grenade", {0.35f, 0.55f, 0.25f}}, {"bullet", {1.0f, 0.9f, 0.4f}}};
     particles.define({.name = "impact", .count = 6, .speedMin = 0.5f, .speedMax = 1.5f, .lifeMin = 0.15f, .lifeMax = 0.3f,
                       .sizeStart = 0.05f, .sizeEnd = 0.02f, .colorStart = {0.8f, 0.8f, 0.75f, 1.0f}, .colorEnd = {0.5f, 0.5f, 0.5f, 1.0f},

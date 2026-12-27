@@ -35,12 +35,10 @@ struct MoveRules {
     float walkSpeed() const { return std::max(baseSpeed * speedFactor + speedBonus, 0.0f); } // MoveSpeed.get_speed
 };
 
-inline constexpr const char* kMoveTable = "assets/data/movement.csv";
-
 // The row `id` of a loaded table (missing cells keep the defaults above; false: no such row).
 bool moveRulesFromTable(const dangine::DataTable& table, std::string_view id, MoveRules& out);
-// Loads kMoveTable (or `path`) and reads row `id`.
-bool loadMoveRules(std::string_view id, MoveRules& out, std::string& error, const std::string& path = kMoveTable);
+// Row `id` of movement.csv (the engine's table store).
+bool loadMoveRules(std::string_view id, MoveRules& out, std::string& error);
 
 // The engine character body's settings for these rules: direct velocity, speeds, gravity, mass, the capsule.
 void applyMoveRules(const MoveRules& rules, dangine::PlayerMoveSettings& s);

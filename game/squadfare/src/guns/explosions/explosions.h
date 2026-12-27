@@ -11,9 +11,10 @@ class ParticleSystem;
 
 namespace squadfare {
 
-// Loads the table, defines the "explosion" burst, subscribes to explosions.
-// Defines (again) every explosion in the table: what sf_reload_data calls.
-void loadExplosions(const std::string& path = "assets/data/explosions.csv");
-void registerExplosions(dangine::particles::ParticleSystem& particles, const std::string& path = "assets/data/explosions.csv");
+// Defines every explosion in explosions.csv (the engine's table store), and again after every change
+// to the table (a reflected field per column, data/reflection.cpp).
+void trackExplosions();
+// trackExplosions, the "explosion" burst, the subscription to explosions.
+void registerExplosions(dangine::particles::ParticleSystem& particles);
 
 } // namespace squadfare

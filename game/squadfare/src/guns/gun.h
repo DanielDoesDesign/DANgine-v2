@@ -50,7 +50,7 @@ struct GunSpec {
 };
 
 // The guns.csv rows, by slot order. Logs and returns what loaded.
-std::vector<GunSpec> loadGuns(const std::string& path = "assets/data/guns.csv");
+const std::vector<GunSpec>& gunSpecs();
 
 // One pull of the trigger.
 struct Shot {

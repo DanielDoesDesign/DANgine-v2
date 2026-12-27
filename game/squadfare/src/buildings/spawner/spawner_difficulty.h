@@ -17,12 +17,8 @@ struct SpawnerDifficulty {
     std::vector<std::pair<std::string, float>> ratios; // archetype id, weight (table column order)
 };
 
-inline constexpr const char* kSpawnerDifficultyTable = "assets/data/spawner_difficulty.csv";
-
-// Every level, 1 first (loaded on first use; a missing table: none, with a warning).
+// Every level, 1 first: spawner_difficulty.csv in the engine's table store, kept in step with it.
 const std::vector<SpawnerDifficulty>& spawnerDifficulties();
-// Reads the table again (sf_reload_data), from `path`.
-void reloadSpawnerDifficulties(const std::string& path);
 // The level's row, clamped to the table (get_difficulty); null for an empty table.
 SpawnerDifficulty* spawnerDifficulty(int level);
 // Picks an archetype by the row's weights for a roll in [0, 1) (_pick_archetype_id); `fallback`

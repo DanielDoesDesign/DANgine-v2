@@ -5,6 +5,7 @@
 #include <dangine/console.h>
 #include <dangine/cvar.h>
 #include <dangine/devtools.h>
+#include <dangine/reflect.h>
 
 #include <format>
 #include <stdexcept>
@@ -49,7 +50,18 @@ bool vec3At(const Console::Args& a, std::size_t at, glm::vec3& v) {
 }
 } // namespace
 
+// The module's components a designer tunes, for the inspector and the tweaks (reflect.h): once.
+static void reflectCombat() {
+    static bool done = false;
+    if (done) return;
+    done = true;
+    DANGINE_REFLECT_COMPONENT(Health, DANGINE_FIELD(value), DANGINE_FIELD(max));
+    DANGINE_REFLECT_COMPONENT(Hurtbox, DANGINE_FIELD(radius, "Radius", 0.0f, 2.0f), DANGINE_FIELD(height, "Height", 0.0f, 4.0f));
+    DANGINE_REFLECT_COMPONENT(Team, DANGINE_FIELD(id, "Team", 0.0f, 8.0f));
+}
+
 void registerCombat(Scene& scene) {
+    reflectCombat();
     detail::State& st = detail::state();
     st.stats = {};
     st.friendlyFire = cvars().add("cb_friendly_fire", "2",

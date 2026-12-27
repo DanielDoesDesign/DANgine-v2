@@ -30,12 +30,9 @@ struct MobArchetype {
     std::string loot = "basic_enemy";  // a loot table; "-" for none
 };
 
-inline constexpr const char* kMobTable = "assets/data/mobs.csv";
-
-// Every row of kMobTable, loaded on first use (a missing table: none, with a warning).
+// Every row of mobs.csv (the engine's table store), kept in step with the table: mobs spawned after
+// an edit use it.
 const std::vector<MobArchetype>& mobArchetypes();
 const MobArchetype* findMobArchetype(std::string_view id);
-// Reads the table again (sf_reload_data): mobs spawned from now on use it.
-void reloadMobArchetypes(const std::string& path);
 
 } // namespace squadfare

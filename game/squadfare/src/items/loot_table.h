@@ -5,6 +5,7 @@
 
 namespace squadfare {
 
-void loadLootTables(const std::string& path = "assets/data/loot.csv");
+// Defines every table in loot.csv (the engine's table store), and again after every change to it.
+void trackLootTables();
 
 } // namespace squadfare
