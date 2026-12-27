@@ -1,5 +1,6 @@
-// The engine's host for a game (game.h): owns the scene and the player, runs the game layer, and
-// switches to the tool (the editor) on the edit key.
+// The engine's host for a game (game.h): owns the player and the scene state machine (the engine's
+// intro, then the game's states, each on its own scene), and switches to the tool (the editor) on the
+// edit key. The tool follows the current state's scene.
 #include <dangine/scene_helpers.h>
 #include <dangine/profiler.h>
 #include <dangine/bindings.h>
@@ -26,106 +27,135 @@ public:
     GameHost(Game& game, GameTool* tool) : game_(game), tool_(tool) {}
 
     bool onInit(Renderer& renderer) override {
-        scene_.renderer = &renderer;
-        scene_.player = &player_;
-        ctx_ = std::make_unique<GameContext>(GameContext{scene_, player_, renderer});
-        registerBindings();
-        registerSceneWatches(scene_);
-        player_.registerWatches();
-        registerSceneTools(player_, scene_); // player_look, player_teleport, player_goto...
-        registerSceneCommands(scene_, game_.helpHeader());
-        registerSceneHelpers(); // dbg_parents, dbg_origins, ... (the engine menu's Helpers)
-        scene_.takeControl = [this] { // `level` and the like while a tool is active: back to the game
-            if (tool_ && tool_->active()) tool_->toggle();
+        ctx_ = std::make_unique<GameContext>(GameContext{scenes_, player_, renderer});
+        // Every scene a state makes (docs/engine/scenes.md): the renderer, the player, and `level`
+        // and the like taking control back from a tool.
+        scenes_.prepare = [this, &renderer](Scene& s) {
+            s.renderer = &renderer;
+            s.player = &player_;
+            s.takeControl = [this] {
+                if (tool_ && tool_->active()) tool_->toggle();
+            };
         };
-        if (tool_) tool_->attach(*ctx_);
-        // The scene state machine (SCENE_STACK.md step 2): the engine's intro, then "game", which for
-        // now is the game as it ran before, on the host's scene (the states move to the game in step 4).
-        scenes_.prepare = [&renderer](Scene& s) { s.renderer = &renderer; };
-        addEngineIntro(scenes_, "game");
-        scenes_.add({.name = "game", .ownsScene = false, .make = [] { return std::make_unique<SceneState>(); }});
+        setActiveSceneSource([this] { return scenes_.currentScene(); });
+        const SceneSource current = [] { return activeScene(); };
+        registerBindings();
+        registerSceneWatches(current);
+        player_.registerWatches();
+        registerSceneTools(player_, current); // player_look, player_teleport, player_goto...
+        registerSceneCommands(current, game_.helpHeader());
+        registerSceneHelpers(); // dbg_parents, dbg_origins, ... (the engine menu's Helpers)
         registerSceneMachineCommands(scenes_);
-        return game_.init(*ctx_);
+        if (tool_) tool_->attach(*ctx_);
+        if (!game_.init(*ctx_)) return false;
+        addEngineIntro(scenes_, game_.firstState());
+        return true;
+    }
+
+    void onShutdown() override {
+        setActiveSceneSource({});
     }
 
     void onUpdate(float dt) override {
         Input& in = input();
-        if (!started_) { // the first update: a tool that starts in charge (the studio) takes over; else the game has the mouse
+        if (!started_) { // the first update: the intro, or the game's first state (the studio starts straight in)
             started_ = true;
-            if (tool_) tool_->start();
-            scenes_.go(introWanted() && !editing_() ? "intro" : "game"); // the studio starts straight in
-            if (!editing_()) in.setMouseCaptured(game_.wantsMouseCapture());
+            scenes_.go(introWanted() && !(tool_ && tool_->startsActive()) ? "intro" : game_.firstState());
         }
         scenes_.apply();
-        if (scenes_.current() == "intro") { // the game waits behind it
-            scenes_.update(dt);
-            return;
+        Scene* scene = scenes_.currentScene();
+        syncTool(scene);
+        if (tool_ && !toolStarted_ && scene && scenes_.current() != "intro") { // a tool starts on the first scene
+            toolStarted_ = true;
+            tool_->start();
+            if (!editing_()) in.setMouseCaptured(stateWantsMouse());
         }
-        if (tool_ && hit(in, Act::Studio)) tool_->openStudio();
-        if (tool_ && hit(in, Act::Edit)) tool_->toggle();
+        if (tool_ && toolStarted_ && scene) {
+            if (hit(in, Act::Studio)) tool_->openStudio();
+            if (hit(in, Act::Edit)) tool_->toggle();
+        }
         if (tool_ && tool_->active()) {
             DANGINE_ZONE("editor update");
             tool_->update(in, dt);
         }
         const bool editing = editing_();
-        in.setFreeCursor(!editing && game_.freeCursor()); // the tool has the plain cursor
-        if (wasEditing_ && !editing) in.setMouseCaptured(game_.wantsMouseCapture()); // the game has the mouse again
+        const SceneState* top = scenes_.currentState();
+        in.setFreeCursor(!editing && top && top->freeCursor()); // the tool has the plain cursor
+        if (wasEditing_ != editing || lastState_ != scenes_.current()) in.setMouseCaptured(editing ? tool_->wantsMouseCapture() : stateWantsMouse());
         wasEditing_ = editing;
+        lastState_ = scenes_.current();
         if (!editing) {
-            poseSnapshotSystem(scene_); // where movers stood, for drawing between ticks
+            if (scene) poseSnapshotSystem(*scene); // where movers stood, for drawing between ticks
             DANGINE_ZONE("game update");
-            game_.update(dt);
-        } else if (!tool_->viewCamera()) {
-            poseSnapshotSystem(scene_); // the game's camera may move (the editor pans it): drawn blended as in play
+            scenes_.update(dt);
+        } else if (scene && !tool_->viewCamera()) {
+            poseSnapshotSystem(*scene); // the state's camera may move (the editor pans it): drawn blended as in play
         }
     }
 
     void onRender(FrameContext& frame) override {
-        if (scenes_.current() == "intro") return scenes_.render(frame);
-        const bool editing = editing_();
+        Scene* scene = scenes_.currentScene();
+        const bool editing = editing_() && scene;
         const std::optional<Camera> tool = editing ? tool_->viewCamera() : std::nullopt;
-        const Camera camera = tool ? *tool : activeViewCamera(scene_);
-        {
+        SceneFrame f{frame, Camera{}, !editing ? GameView::Play : !tool ? GameView::Edit : tool_->pixelView() ? GameView::PixelTool : GameView::Tool};
+        if (scene) {
+            f.camera = tool ? *tool : activeViewCamera(*scene);
             DANGINE_ZONE("helpers");
-            drawSceneHelpers(scene_); // queued on the debug layer, drawn after the game's frame
+            drawSceneHelpers(*scene); // queued on the debug layer, drawn after the frame
+            scene->drawnCamera = f.camera; // a state drawing through its own camera replaces it
         }
-        scene_.drawnCamera = camera; // a game drawing through its own camera replaces it
         {
             DANGINE_ZONE("game render");
-            game_.render(frame, camera, !editing ? GameView::Play : !tool ? GameView::Edit : tool_->pixelView() ? GameView::PixelTool : GameView::Tool);
+            scenes_.render(f);
         }
+        if (!scene || !tool_ || !toolStarted_) return;
         DANGINE_ZONE("editor render");
         if (editing) tool_->render(frame.renderer);
-        else if (tool_) tool_->renderInPlay(frame.renderer);
+        else tool_->renderInPlay(frame.renderer);
     }
 
     void onImGui() override {
-        if (tool_) tool_->imgui();
-        if (!editing_()) game_.imgui();
+        if (tool_ && toolStarted_) tool_->imgui();
+        if (!editing_()) {
+            game_.imgui();
+            scenes_.imgui();
+        }
     }
 
     bool onEscape() override {
-        if (tool_ && tool_->onEscape()) return true;
-        return !editing_() && game_.onEscape();
+        if (tool_ && toolStarted_ && tool_->onEscape()) return true;
+        return !editing_() && scenes_.onEscape();
     }
-    bool wantsMouseCapture() const override { return editing_() ? tool_->wantsMouseCapture() : game_.wantsMouseCapture(); }
-    ScreenRect sceneArea() const override { return tool_ ? tool_->sceneArea() : ScreenRect{}; }
-    bool showsFrame() const override { return tool_ && tool_->showsFrame(); }
-    float idleWaitSeconds() const override { return tool_ ? tool_->idleWaitSeconds() : 0.0f; }
+    bool wantsMouseCapture() const override { return editing_() ? tool_->wantsMouseCapture() : stateWantsMouse(); }
+    ScreenRect sceneArea() const override { return tool_ && toolStarted_ ? tool_->sceneArea() : ScreenRect{}; }
+    bool showsFrame() const override { return tool_ && toolStarted_ && tool_->showsFrame(); }
+    float idleWaitSeconds() const override { return tool_ && toolStarted_ ? tool_->idleWaitSeconds() : 0.0f; }
     bool devOverlayKey() const override { return !tool_ || tool_->devOverlayKey(); }
     std::string perfContext() const override { return game_.perfContext(); }
     bool perfCounts() const override { return !editing_(); }
 
 private:
-    bool editing_() const { return tool_ && tool_->active(); }
+    bool editing_() const { return tool_ && toolStarted_ && tool_->active(); }
+    bool stateWantsMouse() const {
+        const SceneState* top = scenes_.currentState();
+        return top && top->wantsMouseCapture();
+    }
+    // The tool follows the current state's scene.
+    void syncTool(Scene* scene) {
+        if (!tool_ || scene == toolScene_) return;
+        toolScene_ = scene;
+        tool_->setScene(scene);
+    }
 
     Game& game_;
     GameTool* tool_;
-    Player player_; // before the scene, as every host: the scene goes first
-    Scene scene_;
+    Player player_; // before the machine: the states' scenes point at it
     std::unique_ptr<GameContext> ctx_;
-    SceneMachine scenes_; // after the scene: its states go first
+    SceneMachine scenes_;
+    Scene* toolScene_ = nullptr;
+    std::string lastState_;
     bool started_ = false;
+    bool toolStarted_ = false;
     bool wasEditing_ = false;
 };
 

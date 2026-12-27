@@ -30,7 +30,8 @@ public:
 
     void onRender(dangine::FrameContext& frame) override {
         if (scenes_.current().empty()) frame.renderer.clear({0.04f, 0.04f, 0.06f, 1.0f});
-        scenes_.render(frame);
+        dangine::SceneFrame f{frame, {}};
+        scenes_.render(f);
     }
 
     bool wantsMouseCapture() const override { return false; } // nothing to look around in

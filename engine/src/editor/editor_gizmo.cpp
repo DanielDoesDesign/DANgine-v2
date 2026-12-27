@@ -80,7 +80,7 @@ void Editor::setLift(float lift) {
     if (!dragRecorded_) edit(false), dragRecorded_ = true;
     if (std::abs(lift) < 1e-4f) it->erase("lift");
     else (*it)["lift"] = lift;
-    if (Transform* t = scene_.registry.get<Transform>(entityFor(selected_))) t->position.y += lift - was; // on screen now
+    if (Transform* t = scene_->registry.get<Transform>(entityFor(selected_))) t->position.y += lift - was; // on screen now
     changed();
 }
 
@@ -94,7 +94,7 @@ void Editor::scaleEntityBy(float metres, bool fine) {
     if (!dragRecorded_) edit(false), dragRecorded_ = true;
     if (std::abs(s - 1.0f) < 1e-4f) it->erase("scale");
     else (*it)["scale"] = round2(s);
-    if (Transform* t = scene_.registry.get<Transform>(entityFor(selected_))) t->scale *= s / was; // on screen now
+    if (Transform* t = scene_->registry.get<Transform>(entityFor(selected_))) t->scale *= s / was; // on screen now
     changed();
 }
 
@@ -166,7 +166,7 @@ void Editor::gizmoUpdate(const glm::vec3& origin, const glm::vec3& dir) {
         record();
         if (ring != 1 && std::abs(angle) < 1e-3f) it->erase(key); // level files keep only real tilts
         else (*it)[key] = angle;
-        if (Transform* t = blockSel_ ? nullptr : scene_.registry.get<Transform>(entityFor(selected_))) // on screen now
+        if (Transform* t = blockSel_ ? nullptr : scene_->registry.get<Transform>(entityFor(selected_))) // on screen now
             (ring == 1 ? t->yawDeg : ring == 0 ? t->pitchDeg : t->rollDeg) = angle;
         changed();
         return;
@@ -278,7 +278,7 @@ glm::vec3 Editor::chipTarget(const Panel& p, glm::vec2 mouse) {
     const glm::vec3 size = glm::max(blockSize_, glm::vec3(0.05f));
     glm::vec3 base(snapTo(at.x, snap_), snapTo(at.y - size.y * 0.5f, snap_), snapTo(at.z, snap_));
     // Never into the ground: on the floor (dungeons) or the terrain under it, if it would sink.
-    const float ground = scene_.world.terrain ? scene_.world.terrain->heightAt(base.x, base.z) : 0.0f;
+    const float ground = scene_->world.terrain ? scene_->world.terrain->heightAt(base.x, base.z) : 0.0f;
     base.y = std::max(base.y, std::round(ground * 100.0f) / 100.0f);
     return base;
 }

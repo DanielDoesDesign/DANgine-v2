@@ -84,7 +84,7 @@ public:
 private:
     Player player_;
     Scene scene_;
-    Editor editor_{scene_};
+    Editor editor_{&scene_};
     AreaCull cull_;
     double time_ = 0.0;
     bool levelOk_ = false;

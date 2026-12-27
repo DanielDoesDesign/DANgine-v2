@@ -9,10 +9,10 @@
 namespace dangine {
 
 void Editor::paintAreas(BLContext& c, const OrthoView& v, const std::function<BLPoint(const glm::vec3&)>& px, double k) {
-    const AreaGraph& graph = levelAreas(scene_);
+    const AreaGraph& graph = levelAreas(*scene_);
     const std::vector<glm::vec4>& palette = areaPalette();
     std::vector<BLPath> paths(palette.size() + 1); // per colour, then the portals
-    for (const AreaLine& line : areaLines(graph, scene_.world.map)) {
+    for (const AreaLine& line : areaLines(graph, scene_->world.map)) {
         BLPath& path = paths[line.colour < 0 ? palette.size() : static_cast<std::size_t>(line.colour)];
         path.moveTo(px(line.a));
         path.lineTo(px(line.b));
@@ -42,7 +42,7 @@ void Editor::paintAreas(BLContext& c, const OrthoView& v, const std::function<BL
 
 std::string Editor::areaHover(const glm::vec3& point, bool column) const {
     if (!areasShown(true)) return "";
-    const AreaGraph& graph = levelAreas(scene_);
+    const AreaGraph& graph = levelAreas(*scene_);
     if (graph.areas.empty()) return "";
     const int id = column ? areaAtTile(graph, {static_cast<int>(std::floor(point.x / graph.tileSize)),
                                                         static_cast<int>(std::floor(point.z / graph.tileSize))})

@@ -99,7 +99,16 @@ void SceneMachine::update(float dt) {
     if (Scene* s = currentScene()) running_.back().state->update(*s, dt);
 }
 
-void SceneMachine::render(FrameContext& frame) {
+void SceneMachine::imgui() {
+    if (Scene* s = currentScene()) running_.back().state->imgui(*s);
+}
+
+bool SceneMachine::onEscape() {
+    Scene* s = currentScene();
+    return s && running_.back().state->onEscape(*s);
+}
+
+void SceneMachine::render(SceneFrame& frame) {
     for (size_t i = 0; i < running_.size(); ++i)
         if (Scene* s = sceneAt(i)) running_[i].state->render(*s, frame);
 }
@@ -125,7 +134,17 @@ std::vector<std::string> SceneMachine::running() const {
 
 namespace {
 SceneMachine* g_commandsMachine = nullptr;
+std::function<Scene*()> g_activeScene; // setActiveSceneSource
 } // namespace
+
+Scene* activeScene() { return g_activeScene ? g_activeScene() : nullptr; }
+void setActiveSceneSource(std::function<Scene*()> source) { g_activeScene = std::move(source); }
+
+Scene* activeSceneOr(std::string& out) {
+    Scene* s = activeScene();
+    if (!s) out += "no scene is running\n";
+    return s;
+}
 
 void registerSceneMachineCommands(SceneMachine& machine) {
     const bool first = g_commandsMachine == nullptr;

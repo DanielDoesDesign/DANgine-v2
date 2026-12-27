@@ -1,6 +1,6 @@
 # Scene state machine: the menu is a scene, levels load behind a loading screen
 
-Status: steps 1–2 done (2026-12-27); step 3 next. Guide: `docs/engine/scenes.md`. The UI plan (`UI.md`) builds on it.
+Status: steps 1–4 done (2026-12-27); step 5 (paused) next. Guide: `docs/engine/scenes.md`. The UI plan (`UI.md`) builds on it.
 
 ## What the user asked
 
@@ -84,14 +84,24 @@ v1's StateStack. **The states and their scenes live in the game.**
 2. **Done.** **The engine's intro:** the machine's first real state, on its own scene, handing over to the
    game's current single scene as it is today. Proves enter, exit and the hand-over. `dangine.exe`
    runs the intro, then the engine's "no game" state.
-3. **The engine stops assuming one scene:** the host owns the machine; scene commands, watches, MCP
+3. **Done.** **The engine stops assuming one scene:** the host owns the machine; scene commands, watches, MCP
    tools and helpers look up the current scene. The engine suite passes.
-4. **Squadfare split:** game-wide registrations stay in `init`; everything per level moves into the
+4. **Done** (first cut). **Squadfare split:** game-wide registrations stay in `init`; everything per level moves into the
    level state's setup. The game plays as now, with the level as a state.
 5. **The paused state:** the level frozen and drawn beneath the pause menu.
 6. **The loading state:** the level built in the background with progress, then swapped in.
 7. **The menu state:** its own scene, rebuilt on every entry; exiting a game frees the level.
 8. **The editor:** attaches to the current scene and lets go of it.
+
+**Notes from steps 3–4:**
+- The user chose (2026-12-27) that **the states run the frames** (B): gameplay levels are one kind of
+  scene among many (video, credits, settings menus). `Game` keeps only game-wide things.
+- Squadfare's game class became `scenes/level_state` almost whole: its init is the level state's
+  enter, so its commands and watches are registered on each entry (a name registered again replaces
+  the old one). Before the menu state (step 7), the ones that reach the level state's members must
+  find it through the machine, or they point at a freed state from the menu.
+- `scene_go level` from a level rebuilds it from scratch (the old scene freed): checked, the game and
+  Quick Edit run on the new one.
 
 Then the UI (`UI.md`): RmlUi behind the Bridge, first in the menu scene.
 

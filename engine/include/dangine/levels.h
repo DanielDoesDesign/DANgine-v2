@@ -6,6 +6,7 @@
 // registry and rebuilds everything for the level. The game takes part through Scene::levelHooks
 // (what carries across, generators, its entity params, the player); an outdoor level needs
 // Scene::chunks.
+#include <dangine/scene_commands.h>
 #include <dangine/scene.h>
 
 #include <functional>
@@ -100,5 +101,7 @@ inline constexpr const char* kLoadPhases[] = {"read", "parse", "clear", "generat
 // (map_w, map_h, map_origin_c, map_origin_r), sleep (sl_awake, sl_asleep), areas (ar_entities_tracked,
 // ar_player_area), drawing (r_statics_drawn, r_statics_culled) and the mouse (in_captured).
 void registerSceneWatches(const Scene& scene);
+// The same on whatever scene `source` gives each time (0 without one).
+void registerSceneWatches(SceneSource source);
 
 } // namespace dangine

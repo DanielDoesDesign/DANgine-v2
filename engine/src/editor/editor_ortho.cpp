@@ -79,11 +79,11 @@ int Editor::orthoGizmoMode(const OrthoView& v) {
 }
 
 bool Editor::entityBox(EntityId e, std::array<glm::vec3, 8>& corners) const {
-    const Transform* t = scene_.registry.get<Transform>(e);
+    const Transform* t = scene_->registry.get<Transform>(e);
     if (!t) return false;
     glm::vec3 lo(1e30f), hi(-1e30f); // model space: scaled, before yaw
     const auto grow = [&](const glm::vec3& a, const glm::vec3& b) { lo = glm::min(lo, a), hi = glm::max(hi, b); };
-    if (const ModelVisual* m = scene_.registry.get<ModelVisual>(e); m && m->model) {
+    if (const ModelVisual* m = scene_->registry.get<ModelVisual>(e); m && m->model) {
         glm::vec3 a = m->model->obj.boundsMin * t->scale, b = m->model->obj.boundsMax * t->scale;
         if (m->spin != 0.0f) { // it turns: the circle it sweeps, as a square
             const float r = std::max({std::abs(a.x), std::abs(a.z), std::abs(b.x), std::abs(b.z)});
@@ -91,16 +91,16 @@ bool Editor::entityBox(EntityId e, std::array<glm::vec3, 8>& corners) const {
         }
         grow(a + glm::vec3(0.0f, m->lift, 0.0f), b + glm::vec3(0.0f, m->lift, 0.0f));
     }
-    if (const RigVisual* r = scene_.registry.get<RigVisual>(e); r && r->rig) grow(r->rig->rig.boundsMin * t->scale, r->rig->rig.boundsMax * t->scale);
-    if (const SpriteVisual* s = scene_.registry.get<SpriteVisual>(e)) { // a billboard: as wide as it is deep
+    if (const RigVisual* r = scene_->registry.get<RigVisual>(e); r && r->rig) grow(r->rig->rig.boundsMin * t->scale, r->rig->rig.boundsMax * t->scale);
+    if (const SpriteVisual* s = scene_->registry.get<SpriteVisual>(e)) { // a billboard: as wide as it is deep
         const float half = s->size.x * 0.5f;
         grow({-half, s->lift, -half}, {half, s->lift + s->size.y, half});
     }
     if (lo.x > hi.x) { // no visual: the body, else the collider
-        if (const Body* b = scene_.registry.get<Body>(e)) {
+        if (const Body* b = scene_->registry.get<Body>(e)) {
             const float half = b->settings.halfWidth;
             grow({-half, 0.0f, -half}, {half, b->settings.height, half});
-        } else if (const Solid* s = scene_.registry.get<Solid>(e)) { // world aligned already
+        } else if (const Solid* s = scene_->registry.get<Solid>(e)) { // world aligned already
             for (int i = 0; i < 8; ++i) corners[static_cast<std::size_t>(i)] = {(i & 1) ? s->box.max.x : s->box.min.x, (i & 2) ? s->box.max.y : s->box.min.y,
                                                                                (i & 4) ? s->box.max.z : s->box.min.z};
             return true;
@@ -121,7 +121,7 @@ glm::vec3 Editor::orthoAnchor() {
     if (json* b = blockSel_ ? item() : nullptr) return vec3Of((*b)["pos"]) + glm::vec3(0.0f, (*b)["size"][1].get<float>() * 0.5f, 0.0f);
     const EntityId e = entityFor(selected_);
     if (std::array<glm::vec3, 8> box; e != kNoEntity && entityBox(e, box)) return (box[0] + box[7]) * 0.5f;
-    if (const Transform* t = e == kNoEntity ? nullptr : scene_.registry.get<Transform>(e)) return t->position + glm::vec3(0.0f, 0.4f, 0.0f);
+    if (const Transform* t = e == kNoEntity ? nullptr : scene_->registry.get<Transform>(e)) return t->position + glm::vec3(0.0f, 0.4f, 0.0f);
     const glm::vec2 xz = item() ? entryPos(*item()) : glm::vec2(0.0f);
     return {xz.x, 0.0f, xz.y};
 }
@@ -197,7 +197,7 @@ bool Editor::orthoGizmo(OrthoView& v, ImVec2 mid, bool hovered) {
         if (std::abs(it->value("yaw", 0.0f) - yaw) < 1e-3f) return true;
         record();
         (*it)["yaw"] = yaw;
-        if (Transform* t = blockSel_ ? nullptr : scene_.registry.get<Transform>(entityFor(selected_))) t->yawDeg = yaw;
+        if (Transform* t = blockSel_ ? nullptr : scene_->registry.get<Transform>(entityFor(selected_))) t->yawDeg = yaw;
         changed();
         return true;
     }
@@ -311,9 +311,9 @@ void Editor::ensureGeometry() {
     if (geometryFor_ == reloads_) return;
     geometryFor_ = reloads_;
     geometry_.clear();
-    geometry_ = gridOutlines(scene_.world.map);
-    if (scene_.world.terrain) {
-        const Heightfield& hf = *scene_.world.terrain;
+    geometry_ = gridOutlines(scene_->world.map);
+    if (scene_->world.terrain) {
+        const Heightfield& hf = *scene_->world.terrain;
         float lo = 1e9f, hi = -1e9f;
         for (const float h : hf.heights) lo = std::min(lo, h), hi = std::max(hi, h);
         // About 12 contour levels over the terrain's range, at a round interval.
@@ -398,7 +398,7 @@ void Editor::paintOrtho(OrthoView& v, int w, int h, float k) {
     const auto pf = [&](const glm::vec3& p) { return BLPoint(mx + (glm::dot(p, v.u) - v.centre.x) * s, my + (glm::dot(p, v.v) - v.centre.y) * s); };
     const bool top = isTop(v.v);
     const double minDot = 3.0 * k, minShape = 7.0 * k;
-    scene_.registry.each<LevelRef, Transform>([&](EntityId e, LevelRef& ref, Transform& tr) {
+    scene_->registry.each<LevelRef, Transform>([&](EntityId e, LevelRef& ref, Transform& tr) {
         Mark m{e, ref.index};
         std::array<glm::vec3, 8> box;
         if (entityBox(e, box)) {
@@ -429,8 +429,8 @@ void Editor::paintOrtho(OrthoView& v, int w, int h, float k) {
     std::sort(marks.begin(), marks.end(), [](const Mark& a, const Mark& b) { return a.area > b.area; });
     for (const Mark& m : marks) {
         const bool sel = !blockSel_ && selected_ == m.index;
-        const EditorHooks::Mark mark = hooks_.mark ? hooks_.mark(scene_.registry, m.e) : EditorHooks::Mark::Plain;
-        const BLRgba32 color = scene_.registry.get<LightSource>(m.e) ? in.light : mark == EditorHooks::Mark::Monster ? in.monster
+        const EditorHooks::Mark mark = hooks_.mark ? hooks_.mark(scene_->registry, m.e) : EditorHooks::Mark::Plain;
+        const BLRgba32 color = scene_->registry.get<LightSource>(m.e) ? in.light : mark == EditorHooks::Mark::Monster ? in.monster
                              : mark == EditorHooks::Mark::Pickup ? in.pickup : in.entity;
         if (m.n == 0) {
             const double r = (m.hi.x - m.lo.x) * 0.5, cx = m.lo.x + r, cy = m.lo.y + r;
@@ -449,7 +449,7 @@ void Editor::paintOrtho(OrthoView& v, int w, int h, float k) {
             c.strokePath(shape, sel ? in.chosen : color);
         }
         c.setStrokeWidth(1.0);
-        const Name* name = scene_.registry.get<Name>(m.e);
+        const Name* name = scene_->registry.get<Name>(m.e);
         if (text && name && v.scale > 28.0f) c.fillUtf8Text(BLPoint(m.hi.x + 4 * k, m.lo.y + 9 * k), font, name->kind.c_str(), SIZE_MAX, in.name);
     }
     { // the camera: a crosshair through where it came to rest (a 3D reference across the views)

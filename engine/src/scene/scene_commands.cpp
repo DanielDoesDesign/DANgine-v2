@@ -65,11 +65,10 @@ std::string clipList(const Scene& scene, EntityId e) {
     return out;
 }
 
-void levelCommands(Scene& scene) {
-    Scene* s = &scene;
+void levelCommands(const SceneSource& src) {
     Console& c = console();
     c.addCommand("level", "level [name] [spawn]: show or change the level (overworld, test_room)",
-                 [s](const Console::Args& a, std::string& out) {
+                 [src](const Console::Args& a, std::string& out) { Scene* s = src(); if (!s) return void(out += "no scene is running\n");
                      if (a.size() < 2) {
                          out += std::format("{} ({})\n", s->world.name, s->world.title);
                          return;
@@ -78,30 +77,32 @@ void levelCommands(Scene& scene) {
                      out += enterLevel(*s, a[1], a.size() > 2 ? a[2] : "start") ? "ok\n" : "failed (see log)\n";
                  });
     c.addCommand("scene_graph", "scene_graph: the entities as a tree (children under their parent): id, kind, category, local position",
-                 [s](const Console::Args&, std::string& out) { out += printSceneGraph(*s); });
-    const auto firstChild = [s] {
+                 [src](const Console::Args&, std::string& out) { Scene* s = src(); if (!s) return void(out += "no scene is running\n"); out += printSceneGraph(*s); });
+    const auto firstChild = [src] {
         EntityId found = kNoEntity;
+        Scene* s = src();
+        if (!s) return found;
         s->registry.each<LevelRef>([&](EntityId e, LevelRef&) { found = found ? found : (parentOf(*s, e) != kNoEntity ? e : kNoEntity); });
         return found;
     };
-    watch("lvl_parented", [s] {
+    watch("lvl_parented", [src]() -> double { Scene* s = src(); if (!s) return 0.0;
         double n = 0;
         s->registry.each<LevelRef>([&](EntityId e, LevelRef&) { n += parentOf(*s, e) != kNoEntity; });
         return n;
     }, "placed entities hanging under another (a level file's \"parent\")");
-    watch("lvl_child_x", [s, firstChild] { const EntityId e = firstChild(); return e ? worldPosition(*s, e).x : 0.0; },
+    watch("lvl_child_x", [src, firstChild] { const EntityId e = firstChild(); Scene* s = src(); return e && s ? worldPosition(*s, e).x : 0.0; },
           "the first such child's world position, x");
-    watch("lvl_child_z", [s, firstChild] { const EntityId e = firstChild(); return e ? worldPosition(*s, e).z : 0.0; },
+    watch("lvl_child_z", [src, firstChild] { const EntityId e = firstChild(); Scene* s = src(); return e && s ? worldPosition(*s, e).z : 0.0; },
           "the first such child's world position, z");
     c.addCommand("respawn", "restart the current level: player to its start, items and monsters back",
-                 [s](const Console::Args&, std::string& out) {
+                 [src](const Console::Args&, std::string& out) { Scene* s = src(); if (!s) return void(out += "no scene is running\n");
                      if (s->levelHooks.respawn) s->levelHooks.respawn(*s); // a fresh start: nothing carries over
                      s->flags.clear();                                       // quests, cleared dungeons: the world forgets
                      enterLevel(*s, s->world.name, "start");
                      out += "ok\n";
                  });
     c.addCommand("spawn", "spawn <prefab> [distance=2]: create a prefab in front of the player",
-                 [s](const Console::Args& a, std::string& out) {
+                 [src](const Console::Args& a, std::string& out) { Scene* s = src(); if (!s) return void(out += "no scene is running\n");
                      if (a.size() < 2) {
                          out += "usage: spawn <prefab> [distance]\n";
                          return;
@@ -122,12 +123,12 @@ void levelCommands(Scene& scene) {
                      out += std::format("spawned {} #{} at ({:.1f}, {:.1f})\n", a[1], e, at.x, at.z);
                  });
     c.addCommand("flag", "flag [name]: list world flags, or set one (e.g. cleared:crypt)",
-                 [s](const Console::Args& a, std::string& out) {
+                 [src](const Console::Args& a, std::string& out) { Scene* s = src(); if (!s) return void(out += "no scene is running\n");
                      if (a.size() > 1) s->flags.insert(a[1]);
                      for (const std::string& f : s->flags) out += f + "\n";
                  });
     c.addCommand("area_stream", "area_stream load|unload [area]: run the area streaming hooks (area_entities.h) on an area, the player's by default",
-                 [s](const Console::Args& a, std::string& out) {
+                 [src](const Console::Args& a, std::string& out) { Scene* s = src(); if (!s) return void(out += "no scene is running\n");
                      const InArea* here = s->registry.get<InArea>(s->playerEntity);
                      const int area = a.size() > 2 ? std::stoi(a[2]) : here ? here->area : -1;
                      if (a.size() < 2 || area < 0 || area >= static_cast<int>(s->world.areas.areas.size())) {
@@ -143,11 +144,10 @@ void levelCommands(Scene& scene) {
                  });
 }
 
-void storyCommands(Scene& scene) {
-    Scene* s = &scene;
+void storyCommands(const SceneSource& src) {
     Console& c = console();
     c.addCommand("cutscene", "cutscene <name> | stop: play assets/cutscenes/<name>.json, or end the one playing",
-                 [s](const Console::Args& a, std::string& out) {
+                 [src](const Console::Args& a, std::string& out) { Scene* s = src(); if (!s) return void(out += "no scene is running\n");
                      if (a.size() < 2) {
                          out += cutsceneActive() ? std::format("{} (step {})\n", cutsceneName(), cutsceneStep()) : "none\n";
                          return;
@@ -163,7 +163,7 @@ void storyCommands(Scene& scene) {
                      out += playCutscene(*s, a[1], activeCamera(*s), why) ? "ok\n" : why + "\n";
                  });
     c.addCommand("errand", "errand <kind> <what> | stop: let the bot do it (built in: visit <npc>, enter <level>; the game adds its own)",
-                 [s](const Console::Args& a, std::string& out) {
+                 [src](const Console::Args& a, std::string& out) { Scene* s = src(); if (!s) return void(out += "no scene is running\n");
                      if (a.size() == 2 && a[1] == "stop") {
                          stopErrand(*s, "stopped");
                          out += "stopped\n";
@@ -176,26 +176,25 @@ void storyCommands(Scene& scene) {
                      std::string error;
                      out += startErrand(*s, a[1], a[2], error) ? "started\n" : error + "\n";
                  });
-    c.addCommand("quests", "show the quest journal", [s](const Console::Args&, std::string& out) {
+    c.addCommand("quests", "show the quest journal", [src](const Console::Args&, std::string& out) { Scene* s = src(); if (!s) return void(out += "no scene is running\n");
         out += s->quests ? questJournal(*s, *s->quests) : "no quests loaded\n";
     });
-    c.addCommand("say", "say <text>: print a line in the HUD message log", [s](const Console::Args& a, std::string& out) {
+    c.addCommand("say", "say <text>: print a line in the HUD message log", [src](const Console::Args& a, std::string& out) { Scene* s = src(); if (!s) return void(out += "no scene is running\n");
         if (s->say) s->say(joined(a, 1));
         out += "ok\n";
     });
 }
 
-void viewCommands(Scene& scene) {
-    Scene* s = &scene;
+void viewCommands(const SceneSource& src) {
     Console& c = console();
-    c.addCommand("noclip", "toggle flying through walls (N)", [s](const Console::Args&, std::string& out) {
+    c.addCommand("noclip", "toggle flying through walls (N)", [src](const Console::Args&, std::string& out) { Scene* s = src(); if (!s) return void(out += "no scene is running\n");
         if (!s->player) return;
         s->player->setNoclip(!s->player->noclip());
         out += s->player->noclip() ? "noclip on\n" : "noclip off\n";
     });
     c.addCommand("cam_look", "cam_look yaw pitch (degrees; yaw 0 = north/-Z, 90 = west/-X): the active camera at once (a game's "
                              "own rule may snap it: Squadfare's 8 directions), the body faces the yaw",
-                 [s](const Console::Args& a, std::string& out) {
+                 [src](const Console::Args& a, std::string& out) { Scene* s = src(); if (!s) return void(out += "no scene is running\n");
                      if (a.size() < 3 || !s->player) {
                          out += "usage: cam_look yaw pitch\n";
                          return;
@@ -210,12 +209,12 @@ void viewCommands(Scene& scene) {
                      out += "ok\n";
                  });
     c.addCommand("look", "what the crosshair is on (the game says: an exhibit's label, a use prompt)",
-                 [s](const Console::Args&, std::string& out) {
+                 [src](const Console::Args&, std::string& out) { Scene* s = src(); if (!s) return void(out += "no scene is running\n");
                      const std::string t = s->lookText ? s->lookText(*s) : std::string();
                      out += t.empty() ? "nothing" : t;
                  });
     c.addCommand("flash", "flash [entity|player] [seconds=0.15]: draw an entity's sprite white for a while (the hit flash)",
-                 [s](const Console::Args& a, std::string& out) {
+                 [src](const Console::Args& a, std::string& out) { Scene* s = src(); if (!s) return void(out += "no scene is running\n");
                      const EntityId e = (a.size() < 2 || a[1] == "player") ? s->playerEntity : static_cast<EntityId>(std::stoul(a[1]));
                      if (!s->registry.has<Transform>(e)) {
                          out += "no such entity\n";
@@ -224,11 +223,11 @@ void viewCommands(Scene& scene) {
                      flash(*s, e, a.size() > 2 ? std::stof(a[2]) : 0.15f);
                      out += "ok\n";
                  });
-    watch("flash_player", [s] {
+    watch("flash_player", [src]() -> double { Scene* s = src(); if (!s) return 0.0;
         const Flash* f = s->registry.get<Flash>(s->playerEntity);
         return f ? static_cast<double>(f->time) : 0.0;
     }, "seconds the player's hit flash has left (0: not flashing)");
-    watch("r_flashed_sprites", [s] { return s->renderer ? static_cast<double>(s->renderer->lastFrameStats().flashedSprites) : 0.0; },
+    watch("r_flashed_sprites", [src]() -> double { Scene* s = src(); if (!s) return 0.0; return s->renderer ? static_cast<double>(s->renderer->lastFrameStats().flashedSprites) : 0.0; },
           "sprites drawn white (a hit flash) last frame");
     c.addCommand("wireframe", "toggle drawing the world as lines (F12 > View > Wireframe)", [](const Console::Args&, std::string& out) {
         CVar* v = cvars().find("r_wireframe");
@@ -238,11 +237,10 @@ void viewCommands(Scene& scene) {
     });
 }
 
-void rigCommands(Scene& scene) {
-    Scene* s = &scene;
+void rigCommands(const SceneSource& src) {
     Console& c = console();
     c.addCommand("rig_spawn", "rig_spawn <model.bbmodel> [clip]: an animated model 3 m in front of the player (clip loops)",
-                 [s](const Console::Args& a, std::string& out) {
+                 [src](const Console::Args& a, std::string& out) { Scene* s = src(); if (!s) return void(out += "no scene is running\n");
                      if (a.size() < 2 || !s->player) {
                          out += "usage: rig_spawn <model.bbmodel> [clip]\n";
                          return;
@@ -262,7 +260,7 @@ void rigCommands(Scene& scene) {
                      out += std::format("spawned rig #{} at ({:.1f}, {:.1f}, {:.1f}) clips:{}\n", e, at.x, at.y, at.z, clipList(*s, e));
                  });
     c.addCommand("rig_play", "rig_play <clip> [once|loop|hold] [speed]: play a clip on the nearest rig ('stop' stops it)",
-                 [s](const Console::Args& a, std::string& out) {
+                 [src](const Console::Args& a, std::string& out) { Scene* s = src(); if (!s) return void(out += "no scene is running\n");
                      const EntityId e = s->player ? nearestRig(*s) : kNoEntity;
                      if (e == kNoEntity) {
                          out += "no rig in the level\n";
@@ -292,22 +290,26 @@ void rigCommands(Scene& scene) {
                      setLastRig(e);
                      out += std::format("rig #{} plays {}\n", e, a[1]);
                  });
-    watch("rig_count", [s] { return static_cast<double>(s->registry.count<RigVisual>()); }, "animated models (rigs) in the level");
-    watch("rig_time", [s] {
+    watch("rig_count", [src]() -> double { Scene* s = src(); if (!s) return 0.0; return static_cast<double>(s->registry.count<RigVisual>()); }, "animated models (rigs) in the level");
+    watch("rig_time", [src]() -> double { Scene* s = src(); if (!s) return 0.0;
         const Animator* a = s->registry.get<Animator>(lastRig());
         return a && a->player.clip() ? static_cast<double>(a->player.time()) : -1.0;
     }, "clip time (s) of the rig last spawned or played on (-1 none)");
-    watch("rig_finished", [s] { return clipFinished(*s, lastRig()) ? 1.0 : 0.0; }, "1 when the rig last played on has no clip running");
+    watch("rig_finished", [src]() -> double { Scene* s = src(); if (!s) return 0.0; return clipFinished(*s, lastRig()) ? 1.0 : 0.0; }, "1 when the rig last played on has no clip running");
     watch("rig_events", [] { return static_cast<double>(rigEventsFired()); }, "clip events fired since start (all animators)");
 }
 
 } // namespace
 
 void registerSceneCommands(Scene& scene, std::string_view gameDocIntro) {
-    levelCommands(scene);
-    storyCommands(scene);
-    viewCommands(scene);
-    rigCommands(scene);
+    registerSceneCommands([s = &scene] { return s; }, gameDocIntro);
+}
+
+void registerSceneCommands(SceneSource source, std::string_view gameDocIntro) {
+    levelCommands(source);
+    storyCommands(source);
+    viewCommands(source);
+    rigCommands(source);
     console().addCommand("doc_commands", "doc_commands [file]: write every command and setting to a Markdown file",
                          [intro = std::string(gameDocIntro)](const Console::Args& a, std::string& out) {
                              const std::string path = a.size() > 1 ? a[1] : "COMMANDS.md";

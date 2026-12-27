@@ -32,7 +32,7 @@ public:
 
     void attach(GameContext& ctx) override {
         ctx_ = &ctx;
-        editor_ = std::make_unique<Editor>(ctx.scene, layer_.hooks);
+        editor_ = std::make_unique<Editor>(ctx.scene(), layer_.hooks); // rebound by setScene
         editor_->setModules(layer_.modules);
         editor_->setQuickEdit(layer_.quickEdit);
         editor_->setViewHomes(EditorViewMode::Game, layer_.studioView);
@@ -63,6 +63,13 @@ public:
     }
 
     bool active() const override { return editor_ && editor_->active(); }
+    bool startsActive() const override { return studio_; }
+
+    // The current state's scene changed: the editor follows it (editing ends when it goes away).
+    void setScene(Scene* scene) override {
+        if (!scene && editor_->active()) editor_->end();
+        editor_->setScene(scene);
+    }
 
     // F4: in the studio, resume the paused game or launch the level; in the game, the quick edit mode
     // (the game paused) in and out.
@@ -91,14 +98,14 @@ public:
         if (!ret || ret->asInt() == 0) {
             paused_ = true;
             gameSpot_ = here();
-            if (studioLevel_.empty()) studioLevel_ = ctx_->scene.world.name;
+            if (studioLevel_.empty()) studioLevel_ = ctx_->scene()->world.name;
             enterStudio();
             if (studioCamera_) editor_->restore();
             return showSim();
         }
         paused_ = false;
         if (studioLevel_.empty()) {
-            Scene& scene = ctx_->scene;
+            Scene& scene = *ctx_->scene();
             scene.levelOverride.clear(); // the file, not the live edits
             if (!enterLevel(scene, scene.world.name, "start")) log::warn("studio: level {} did not load from its file", scene.world.name);
             cvars().set("r_fullscreen", "0");
@@ -128,7 +135,7 @@ public:
         }
         editor_->update(in, dt);
         if (editor_->takePlay()) toggle(); // Play from the menu: as F4 (also sets the sim state)
-        if (const std::string level = editor_->takeOpenLevel(); !level.empty() && enterLevel(ctx_->scene, level, "start")) {
+        if (const std::string level = editor_->takeOpenLevel(); !level.empty() && enterLevel(*ctx_->scene(), level, "start")) {
             editor_->end();
             begin();
         }
@@ -136,12 +143,12 @@ public:
     }
 
     void render(Renderer& r) override {
-        if (thumbs_) thumbs_->update(ctx_->scene, r); // the Place palette (a few per frame, then nothing)
+        if (thumbs_) thumbs_->update(*ctx_->scene(), r); // the Place palette (a few per frame, then nothing)
         editor_->draw(r);                // after the thumbnails: it sets the frame's camera back
     }
 
     void renderInPlay(Renderer& r) override { // the views Quick Edit left on
-        if (layer_.hooks.overlay) layer_.hooks.overlay(ctx_->scene, r);
+        if (layer_.hooks.overlay) layer_.hooks.overlay(*ctx_->scene(), r);
     }
 
     void imgui() override {
@@ -155,7 +162,7 @@ public:
     }
     std::optional<Camera> viewCamera() const override {
         if (!editor_->ownsCamera()) return std::nullopt;                // Quick Edit on the game's camera
-        if (editor_->view().gameView(ctx_->scene)) return std::nullopt; // the game draws its own view
+        if (editor_->view().gameView(*ctx_->scene())) return std::nullopt; // the game draws its own view
         if (walking()) return ctx_->player.viewCamera();                // the sandbox: the player's eyes, blended
         return editor_->viewCamera();
     }
@@ -203,7 +210,7 @@ private:
     // Game mode with no camera entity: the player walks (the sandbox's first person).
     bool walking() const {
         const EditorView& v = editor_->view();
-        return v.mode() == EditorViewMode::Game && !v.gameView(ctx_->scene);
+        return v.mode() == EditorViewMode::Game && !v.gameView(*ctx_->scene());
     }
 
     void enterStudio() {
@@ -248,7 +255,7 @@ private:
 
     // The studio's Play: from the level's player start, the studio's camera kept for the way back.
     void play() {
-        studioLevel_ = ctx_->scene.world.name;
+        studioLevel_ = ctx_->scene()->world.name;
         studioCamera_ = here();
         const std::optional<SpawnPoint> start = editor_->playerStart();
         editor_->end();
@@ -263,7 +270,7 @@ private:
 
     // Back to the studio: the level rebuilt from the document, the camera where it was.
     void backToStudio() {
-        if (ctx_->scene.world.name != studioLevel_ && !enterLevel(ctx_->scene, studioLevel_, "start")) return;
+        if (ctx_->scene()->world.name != studioLevel_ && !enterLevel(*ctx_->scene(), studioLevel_, "start")) return;
         enterStudio();
         if (studioCamera_) {
             ctx_->player.teleport(studioCamera_->feet);

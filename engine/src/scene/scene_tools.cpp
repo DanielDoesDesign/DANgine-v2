@@ -28,6 +28,7 @@ json parseArgs(std::string_view text) {
 }
 
 dangine::ToolReply ok(const json& j) { return {j.dump(2), false}; }
+dangine::ToolReply noScene() { return {"no scene is running", true}; }
 dangine::ToolReply err(std::string message) { return {std::move(message), true}; }
 
 json vec(const glm::vec3& v) {
@@ -99,17 +100,19 @@ json stateJson(const dangine::Player& p, const dangine::GridMap& map, const dang
 } // namespace
 
 void dangine::registerSceneTools(Player& player, Scene& scene, SceneToolHooks hooks) {
+    registerSceneTools(player, [c = &scene] { return c; }, std::move(hooks));
+}
+
+void dangine::registerSceneTools(Player& player, SceneSource src, SceneToolHooks hooks) {
     using dangine::ToolSpec;
     dangine::Player* p = &player;
-    const dangine::GridMap* m = &scene.world.map; // a member of the scene: its address never changes
-    Scene* c = &scene;
 
     dangine::addTool(ToolSpec{
         "entity_list",
         "Entities in the level with their components: kind, position, tile, distance from the player, "
         "and when present hp, AI state, pickup item, solid, light. Optional \"kind\" filter. Sorted by distance. \"pos\" is in the world; a parented entity also has \"parent\" and \"local\" (its position relative to the parent).",
         R"json({"type":"object","properties":{"kind":{"type":"string"}}})json", false,
-        [p, m, c, hooks](std::string_view text) {
+        [p, hooks, src](std::string_view text) { Scene* c = src(); if (!c) return noScene(); const dangine::GridMap* m = &c->world.map; (void)m;
             const std::string kind = parseArgs(text).value("kind", "");
             const glm::vec3 feet = p->body().position;
             json list = json::array();
@@ -147,7 +150,7 @@ void dangine::registerSceneTools(Player& player, Scene& scene, SceneToolHooks ho
         "camera rig with its direction 0-7, 0 north and clockwise, or the first-person camera). World: +X east, "
         "+Z south, yaw 0 faces north (-Z), 90 faces west.",
         R"json({"type":"object","properties":{}})json", false,
-        [p, m, c](std::string_view) { return ok(stateJson(*p, *m, *c)); }});
+        [p, src](std::string_view) { Scene* c = src(); if (!c) return noScene(); const dangine::GridMap* m = &c->world.map; (void)m; return ok(stateJson(*p, *m, *c)); }});
 
     dangine::addTool(ToolSpec{
         "player_goto",
@@ -159,7 +162,7 @@ void dangine::registerSceneTools(Player& player, Scene& scene, SceneToolHooks ho
             "tile":{"type":"array","items":{"type":"integer"},"description":"[column, row] from map_view"},
             "run":{"type":"boolean","description":"run instead of walk (default false)"}}})json",
         true,
-        [p, m](std::string_view text) {
+        [p, src](std::string_view text) { Scene* c = src(); if (!c) return noScene(); const dangine::GridMap* m = &c->world.map; (void)m;
             const json a = parseArgs(text);
             glm::vec3 target;
             std::string error;
@@ -183,7 +186,7 @@ void dangine::registerSceneTools(Player& player, Scene& scene, SceneToolHooks ho
             "duration":{"type":"number","description":"seconds to ease the turn (default 0 = instant)"},
             "track":{"description":"[x, y, z] to follow, or false to stop"}}})json",
         true,
-        [p, c](std::string_view text) {
+        [p, src](std::string_view text) { Scene* c = src(); if (!c) return noScene(); const dangine::GridMap* m = &c->world.map; (void)m;
             const json a = parseArgs(text);
             const float duration = a.value("duration", 0.0f);
             const auto point = [](const json& v) {
@@ -236,7 +239,7 @@ void dangine::registerSceneTools(Player& player, Scene& scene, SceneToolHooks ho
         R"json({"type":"object","properties":{"x":{"type":"number"},"y":{"type":"number"},"z":{"type":"number"},
             "tile":{"type":"array","items":{"type":"integer"}},
             "duration":{"type":"number"},"ease":{"type":"boolean"}}})json",
-        true, [p, m, c](std::string_view text) {
+        true, [p, src](std::string_view text) { Scene* c = src(); if (!c) return noScene(); const dangine::GridMap* m = &c->world.map; (void)m;
             const json a = parseArgs(text);
             glm::vec3 target;
             std::string error;
@@ -278,7 +281,7 @@ void dangine::registerSceneTools(Player& player, Scene& scene, SceneToolHooks ho
             "tiles":{"type":"array","items":{"type":"array","items":{"type":"integer"}}},
             "points":{"type":"array","items":{"type":"array","items":{"type":"number"}}},
             "eye":{"type":"number"},"speed":{"type":"number","description":"m/s, default 4"}}})json",
-        true, [p, m](std::string_view text) {
+        true, [p, src](std::string_view text) { Scene* c = src(); if (!c) return noScene(); const dangine::GridMap* m = &c->world.map; (void)m;
             const json a = parseArgs(text);
             std::vector<glm::vec3> pts;
             const float eye = a.value("eye", 1.6f);
@@ -313,7 +316,7 @@ void dangine::registerSceneTools(Player& player, Scene& scene, SceneToolHooks ho
             "yaw":{"type":"number"},"pitch":{"type":"number"},"at":{"type":"array","items":{"type":"number"}},
             "fan":{"type":"object","properties":{"count":{"type":"integer"},"spread":{"type":"number"}}},
             "max":{"type":"number"},"cursor":{"type":"boolean"}}})json",
-        false, [p, c, hooks](std::string_view text) {
+        false, [p, hooks, src](std::string_view text) { Scene* c = src(); if (!c) return noScene(); const dangine::GridMap* m = &c->world.map; (void)m;
             const json a = parseArgs(text);
             if (a.value("cursor", false)) {
                 const auto ray = c->renderer ? dangine::cursorRay(dangine::activeCamera(*c), *c->renderer) : std::nullopt;
@@ -358,10 +361,8 @@ void dangine::registerSceneTools(Player& player, Scene& scene, SceneToolHooks ho
     dangine::addTool(ToolSpec{
         "map_view",
         "ASCII top-down map: # wall, . floor, player as ^ < v > (facing), X goto target, * path. "
-        "Rows count from north (-Z), labelled with world rows; tile [c, r] spans x [c, c+1) and z [r, r+1) times tileSize. Entities are "
-        "letters, one per kind (legend under the map); {\"entities\": false} hides them.",
-        R"json({"type":"object","properties":{"entities":{"type":"boolean"}}})json", false,
-        [p, m, ctx = c](std::string_view text) {
+        "Rows count from north (-Z), labelled with world rows; tile [c, r] spans x [c+1) and z [r, r+1) times tileSize. Entities are "
+        "letters, one per kind (legend under the map); {\"entities\": false} hides them.", R"json({"type":"object", "properties":{"entities":{"type":"boolean"}}})json", false, [p, src](std::string_view text) { Scene* ctx = src(); if (!ctx) return noScene(); const dangine::GridMap* m = &ctx->world.map;
             std::vector<std::string> rows = m->rows;
             for (auto& row : rows) {
                 row.resize(static_cast<std::size_t>(m->width()), ' ');

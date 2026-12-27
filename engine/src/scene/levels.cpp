@@ -795,37 +795,40 @@ bool reloadChangedScene(Scene& scene) {
 }
 
 void registerSceneWatches(const Scene& scene) {
+    registerSceneWatches([s = const_cast<Scene*>(&scene)] { return s; });
+}
+
+void registerSceneWatches(SceneSource src) {
     watch("ld_scene_reloads", [] { return static_cast<double>(sceneReloads); }, "scene levels reloaded because their .glb changed");
-    watch("ld_scene", [&scene] { return scene.world.scene.empty() ? 0.0 : 1.0; }, "1 when the level is a scene level (a Blender export)");
-    const Scene* s = &scene;
-    watch("ld_ms_total", [s] { return s->loadStats.totalMs; }, "last level load: milliseconds in all");
+    watch("ld_scene", [src]() -> double { const Scene* s = src(); if (!s) return 0.0; return s->world.scene.empty() ? 0.0 : 1.0; }, "1 when the level is a scene level (a Blender export)");
+    watch("ld_ms_total", [src]() -> double { const Scene* s = src(); if (!s) return 0.0; return s->loadStats.totalMs; }, "last level load: milliseconds in all");
     for (const char* phase : kLoadPhases) {
-        watch(std::string("ld_ms_") + phase, [s, phase] { return s->loadStats.ms(phase); }, std::string("last level load: milliseconds in phase ") + phase);
+        watch(std::string("ld_ms_") + phase, [src, phase]() -> double { const Scene* s = src(); if (!s) return 0.0; return s->loadStats.ms(phase); }, std::string("last level load: milliseconds in phase ") + phase);
     }
-    watch("ld_ms_assets", [s] { return s->loadStats.assetMs; }, "last level load: milliseconds reading models/textures from disk (inside the phases)");
-    watch("ld_asset_loads", [s] { return static_cast<double>(s->loadStats.assetLoads); }, "last level load: models/textures read from disk");
-    watch("ld_entities", [s] { return static_cast<double>(s->loadStats.entities); }, "last level load: entities");
-    watch("ld_colliders", [s] { return static_cast<double>(s->loadStats.colliders); }, "last level load: collision boxes");
-    watch("ld_statics", [s] { return static_cast<double>(s->loadStats.statics); }, "last level load: level meshes (statics)");
-    watch("map_w", [s] { return static_cast<double>(s->world.map.width()); }, "loaded grid: width in tiles");
-    watch("map_h", [s] { return static_cast<double>(s->world.map.height()); }, "loaded grid: height in tiles");
-    watch("map_origin_c", [s] { return static_cast<double>(s->world.map.origin.x); }, "loaded grid: world column of its first tile");
-    watch("map_origin_r", [s] { return static_cast<double>(s->world.map.origin.y); }, "loaded grid: world row of its first tile");
-    watch("ld_outdoors", [s] { return s->world.terrain ? 1.0 : 0.0; }, "1 on a terrain level (the overworld), 0 underground");
-    watch("ld_texture_squares", [s] {
+    watch("ld_ms_assets", [src]() -> double { const Scene* s = src(); if (!s) return 0.0; return s->loadStats.assetMs; }, "last level load: milliseconds reading models/textures from disk (inside the phases)");
+    watch("ld_asset_loads", [src]() -> double { const Scene* s = src(); if (!s) return 0.0; return static_cast<double>(s->loadStats.assetLoads); }, "last level load: models/textures read from disk");
+    watch("ld_entities", [src]() -> double { const Scene* s = src(); if (!s) return 0.0; return static_cast<double>(s->loadStats.entities); }, "last level load: entities");
+    watch("ld_colliders", [src]() -> double { const Scene* s = src(); if (!s) return 0.0; return static_cast<double>(s->loadStats.colliders); }, "last level load: collision boxes");
+    watch("ld_statics", [src]() -> double { const Scene* s = src(); if (!s) return 0.0; return static_cast<double>(s->loadStats.statics); }, "last level load: level meshes (statics)");
+    watch("map_w", [src]() -> double { const Scene* s = src(); if (!s) return 0.0; return static_cast<double>(s->world.map.width()); }, "loaded grid: width in tiles");
+    watch("map_h", [src]() -> double { const Scene* s = src(); if (!s) return 0.0; return static_cast<double>(s->world.map.height()); }, "loaded grid: height in tiles");
+    watch("map_origin_c", [src]() -> double { const Scene* s = src(); if (!s) return 0.0; return static_cast<double>(s->world.map.origin.x); }, "loaded grid: world column of its first tile");
+    watch("map_origin_r", [src]() -> double { const Scene* s = src(); if (!s) return 0.0; return static_cast<double>(s->world.map.origin.y); }, "loaded grid: world row of its first tile");
+    watch("ld_outdoors", [src]() -> double { const Scene* s = src(); if (!s) return 0.0; return s->world.terrain ? 1.0 : 0.0; }, "1 on a terrain level (the overworld), 0 underground");
+    watch("ld_texture_squares", [src]() -> double { const Scene* s = src(); if (!s) return 0.0;
         std::set<TextureHandle> seen;
         for (const auto& st : s->world.view.statics) seen.insert(st.texture);
         return static_cast<double>(seen.size());
     }, "distinct textures on the level's floor, walls and ceiling");
-    watch("sl_awake", [s] { return static_cast<double>(sleepCounts(*s).awake); }, "brains, bodies and animators awake (near the player)");
-    watch("sl_asleep", [s] { return static_cast<double>(sleepCounts(*s).asleep); }, "brains, bodies and animators asleep (far away)");
-    watch("ar_entities_tracked", [s] { return static_cast<double>(areaTrackedCount(*s)); }, "entities carrying their dungeon area (InArea)");
-    watch("ar_player_area", [s] {
+    watch("sl_awake", [src]() -> double { const Scene* s = src(); if (!s) return 0.0; return static_cast<double>(sleepCounts(*s).awake); }, "brains, bodies and animators awake (near the player)");
+    watch("sl_asleep", [src]() -> double { const Scene* s = src(); if (!s) return 0.0; return static_cast<double>(sleepCounts(*s).asleep); }, "brains, bodies and animators asleep (far away)");
+    watch("ar_entities_tracked", [src]() -> double { const Scene* s = src(); if (!s) return 0.0; return static_cast<double>(areaTrackedCount(*s)); }, "entities carrying their dungeon area (InArea)");
+    watch("ar_player_area", [src]() -> double { const Scene* s = src(); if (!s) return 0.0;
         const InArea* a = s->registry.get<InArea>(s->playerEntity);
         return a ? a->area : -1.0;
     }, "the dungeon area the player is in (-1: none)");
-    watch("r_statics_drawn", [s] { return static_cast<double>(s->staticsDrawn); }, "level meshes drawn last frame");
-    watch("r_statics_culled", [s] { return static_cast<double>(s->staticsCulled); }, "level meshes skipped last frame: outside the view (r_cull)");
+    watch("r_statics_drawn", [src]() -> double { const Scene* s = src(); if (!s) return 0.0; return static_cast<double>(s->staticsDrawn); }, "level meshes drawn last frame");
+    watch("r_statics_culled", [src]() -> double { const Scene* s = src(); if (!s) return 0.0; return static_cast<double>(s->staticsCulled); }, "level meshes skipped last frame: outside the view (r_cull)");
     watch("in_captured", [] { return input().mouseCaptured() ? 1.0 : 0.0; }, "the mouse is captured (look)");
 }
 

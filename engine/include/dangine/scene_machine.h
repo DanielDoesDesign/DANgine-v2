@@ -26,6 +26,7 @@
 //   m.allow("paused", {"level", "menu"});
 //   m.go("level"); m.apply();
 #include <dangine/app.h>
+#include <dangine/camera.h>
 
 #include <functional>
 #include <memory>
@@ -37,6 +38,23 @@ namespace dangine {
 
 struct Scene;
 
+// How a frame is drawn (the host picks it from the tool's state):
+//   Play       the scene's active view, with the HUD;
+//   Edit       the editor's F4 mode over the state's own view: the same picture as in play (a state
+//              with its own way of drawing, say a pixel camera, keeps it), no HUD, debug overlays on;
+//   PixelTool  a tool's orthographic camera with its viewport's pixel view on (the studio's iso view):
+//              drawn the state's own pixel way, sized by that camera; a state without one draws Tool;
+//   Tool       through a tool's own camera (the editor's views): the world as the editor shows it.
+enum class GameView { Play, Edit, Tool, PixelTool };
+
+// A frame as a state draws it: the engine's frame, the camera (blended between ticks) and the view.
+// A state drawing through a camera of its own puts it in Scene::drawnCamera (the editor picks with it).
+struct SceneFrame {
+    FrameContext& frame;
+    Camera camera;
+    GameView view = GameView::Play;
+};
+
 // One entry of a state: made when it is entered, destroyed when it is left. Each hook gets its scene
 // (or the one beneath, when it owns none).
 class SceneState {
@@ -44,8 +62,13 @@ public:
     virtual ~SceneState() = default;
     virtual void enter(Scene&) {}                 // build into the new scene
     virtual void exit(Scene&) {}                  // before the scene is freed (or uncovered)
-    virtual void update(Scene&, float /*dt*/) {}  // a tick, the top state only
-    virtual void render(Scene&, FrameContext&) {} // every running state, bottom first
+    virtual void update(Scene&, float /*dt*/) {}  // a tick, the top state only (not while a tool is active)
+    virtual void render(Scene&, SceneFrame&) {}   // every running state, bottom first
+    // The top state only:
+    virtual void imgui(Scene&) {}                        // every frame, not while a tool is active
+    virtual bool onEscape(Scene&) { return false; }      // true if taken
+    virtual bool wantsMouseCapture() const { return false; } // as App::wantsMouseCapture
+    virtual bool freeCursor() const { return false; }    // Input::setFreeCursor (aimed with the mouse)
 };
 
 // A state as registered: its name, how it sits, and its factory.
@@ -85,7 +108,10 @@ public:
     // The top state's update, on its scene.
     void update(float dt);
     // Every running state's render, bottom first.
-    void render(FrameContext& frame);
+    void render(SceneFrame& frame);
+    // The top state's imgui and escape (false with none running).
+    void imgui();
+    bool onEscape();
 
     // The top state's name ("" when none runs); the request not yet applied ("" when none).
     const std::string& current() const;
@@ -113,6 +139,14 @@ private:
     std::vector<Running> running_;
     std::string pending_;
 };
+
+// The scene the running host's current state works on (null: none, as in the intro or a menu
+// without one). Engine and game commands, tools and watches registered once look it up each time
+// instead of holding a scene. The host sets the source (its machine's currentScene).
+Scene* activeScene();
+void setActiveSceneSource(std::function<Scene*()> source);
+// activeScene(), or null with "no scene is running" added to `out` (for console commands and tools).
+Scene* activeSceneOr(std::string& out);
 
 // Console commands on `machine`: `scenes` (the running states, bottom first, and any request) and
 // `scene_go <name>` (asks for a transition). One machine at a time: the latest registered.

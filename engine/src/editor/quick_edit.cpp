@@ -72,7 +72,7 @@ void Editor::viewControls() {
 
 void Editor::gameToolControls() {
     for (const EditorSetting& o : editorToolControls()) editorSettingWidget(o);
-    if (hooks_.tools) hooks_.tools(scene_);
+    if (hooks_.tools) hooks_.tools(*scene_);
 }
 
 void Editor::quickEditUi() {
@@ -124,7 +124,7 @@ void Editor::quickSelection() {
 }
 
 void Editor::quickCamera() {
-    if (!view_.isoView(scene_)) return ImGui::TextDisabled("Nothing to set for this camera.");
+    if (!view_.isoView(*scene_)) return ImGui::TextDisabled("Nothing to set for this camera.");
     bool rotate = view_.freeRotation(); // the game camera's own (the source's)
     if (ImGui::Checkbox("Free rotation", &rotate)) view_.setFreeRotation(rotate);
     ImGui::SetItemTooltip("Middle drag turns the camera round its point; right drag pans.");
@@ -171,7 +171,7 @@ void Editor::quickSettingsUi() {
 void Editor::quickEditBar() {
     if (!ImGui::BeginMainMenuBar()) return;
     if (ImGui::BeginMenu("Quick Edit")) {
-        ImGui::TextDisabled("%s%s", scene_.world.name.c_str(), dirty_ ? "  *" : "");
+        ImGui::TextDisabled("%s%s", scene_->world.name.c_str(), dirty_ ? "  *" : "");
         ImGui::Separator();
         if (ImGui::MenuItem("Save")) {
             if (savedAs_.empty()) openSaveAs_ = true;

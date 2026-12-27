@@ -33,10 +33,29 @@ after another, the brief's line under it, a fade; about 2.6 s, any key or click 
 asks for `next`. The cvar `intro`: 0 off, 1 on (default; hidden runs and the studio skip it), 2 even
 in hidden runs (tests). dangine.exe runs the intro, then "no_game" (`addEngineNoGame`).
 
-## In the host (for now)
+## In the host
 
-`runGame`'s host runs the intro, then a "game" state that is the game as it ran before, on the host's
-own scene. Steps 3 and 4 of the plan move the scene into the states and the states into the game.
+`runGame`'s host owns the machine and the player, not a scene. The game's `init` registers its states
+(and game-wide commands and cvars) and `firstState()` names the one after the intro. Each frame:
+
+- **update:** the top state's `update`, on its scene (not while the editor is active);
+- **render:** every running state's `render(scene, SceneFrame)`, bottom first. `SceneFrame` carries the
+  frame, the camera (the scene's active view, or the editor's) and the view (`GameView`: Play, Edit,
+  Tool, PixelTool);
+- **imgui, escape, mouse capture, free cursor:** the top state's.
+
+**The scene, found each time.** `activeScene()` (scene_machine.h) is the current state's scene, or
+null. The engine's scene commands, MCP tools and watches (`registerSceneCommands`, `registerSceneTools`,
+`registerSceneWatches` with a `SceneSource`) look it up on every call and answer "no scene is running"
+without one. An app that owns one scene for the whole run passes it instead (the overloads taking a
+`Scene&`).
+
+**The editor follows the current scene.** The host calls `GameTool::setScene` when it changes; the
+editor rebinds (`Editor::setScene`) and ends editing when the scene goes. A tool that starts in charge
+(`startsActive`: the studio) skips the intro, and the tool starts once the first scene exists.
+
+**Known gap (for the loading and menu steps):** background jobs that finish into a scene (area
+streaming, tile meshing) hold it by reference; a scene freed while one runs must cancel or ignore them.
 
 ## Console
 

@@ -59,6 +59,9 @@ for menus and HUDs.
 7. **The other screens** (title, level select, settings, pre-game, post-game, station) once the user
    has picked.
 
+**The studio can make UI** (the user, 2026-12-27): the editor follows the current scene, so a
+menu scene whose panels are data (the panel model) opens and edits in the studio like a level.
+
 **Open, for the user:** the module names; whether a scene's backend choice is a cvar or part of the
 scene's definition; which library besides RmlUi to try second.
 

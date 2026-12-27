@@ -7,12 +7,18 @@
 //   doc_commands: COMMANDS.md, the engine's half then the game's (`gameDocIntro` opens the game's half)
 // The game's part comes through the scene's hooks: takeControl (level, cutscene), lookText (look),
 // levelHooks.respawn and levelHooks.entered.
+#include <functional>
 #include <string_view>
 
 namespace dangine {
 
 struct Scene;
+// Where commands, tools and watches registered once find the scene each time (null: none runs).
+using SceneSource = std::function<Scene*()>;
 
+// The commands on whatever scene `source` gives each time ("no scene is running" without one).
+void registerSceneCommands(SceneSource source, std::string_view gameDocIntro);
+// The same on one scene for the whole run (an app that owns its scene).
 void registerSceneCommands(Scene& scene, std::string_view gameDocIntro);
 
 } // namespace dangine

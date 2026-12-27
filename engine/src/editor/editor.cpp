@@ -125,7 +125,7 @@ void growGrid(json& doc, int west, int north, int east, int south) {
 
 bool Editor::begin(std::string& why) {
     storey_ = 0;
-    json doc = json::parse(scene_.world.source, nullptr, false);
+    json doc = json::parse(scene_->world.source, nullptr, false);
     if (!doc.is_object()) {
         why = "the level's JSON is not available";
         return false;
@@ -134,45 +134,45 @@ bool Editor::begin(std::string& why) {
         why = "the gallery is laid out in code (gallery.cpp) and cannot be edited here";
         return false;
     }
-    if (doc_.is_null() || doc_.value("_level", std::string()) != scene_.world.name) { // a fresh document
+    if (doc_.is_null() || doc_.value("_level", std::string()) != scene_->world.name) { // a fresh document
         undo_.clear();
         redo_.clear();
         dirty_ = false;
-        savedAs_ = scene_.world.name;
+        savedAs_ = scene_->world.name;
         if (doc.contains("generate")) { // a generated layout: edit the result, save it under a new name
             doc.erase("generate");
             savedAs_.clear();
         }
-        doc["_level"] = scene_.world.name;
+        doc["_level"] = scene_->world.name;
         doc_ = std::move(doc);
         selected_ = -1;
     }
     for (OrthoView& v : views_) v.touched = false, v.fitSize = glm::vec2(0.0f); // fit the new level
     ++reloads_;
-    if (validName(scene_.world.name)) recent_.add(scene_.world.name);
+    if (validName(scene_->world.name)) recent_.add(scene_->world.name);
     if (!toolUsable(static_cast<int>(tool_))) tool_ = Tool::Select; // e.g. Raise, and now a dungeon
     active_ = true;
     rightMode_ = -1; // hold mode frees the cursor on the first update
-    wasNoclip_ = scene_.player->noclip();
+    wasNoclip_ = scene_->player->noclip();
     applyEditCheats(true);
     if (ownsCamera()) {
-        view_.begin(scene_, studio_ ? homeStudio_ : homeGame_); // the viewport's own cameras (editor_view.h)
+        view_.begin(*scene_, studio_ ? homeStudio_ : homeGame_); // the viewport's own cameras (editor_view.h)
         if (isoView()) input().setMouseCaptured(false);           // picked with the cursor
     }
-    status_ = savedAs_.empty() ? "Generated level: Save as a new name to keep it" : "Editing " + scene_.world.name;
+    status_ = savedAs_.empty() ? "Generated level: Save as a new name to keep it" : "Editing " + scene_->world.name;
     return true;
 }
 
 void Editor::end() {
     flush();
     active_ = false;
-    scene_.highlight = scene_.selectedEntity = kNoEntity; // the game draws its marks no more
-    scene_.highlightBlock = scene_.selectedBlock = -1;
-    if (ownsCamera()) view_.end(scene_);
+    scene_->highlight = scene_->selectedEntity = kNoEntity; // the game draws its marks no more
+    scene_->highlightBlock = scene_->selectedBlock = -1;
+    if (ownsCamera()) view_.end(*scene_);
     aim3D_ = false;
     applyEditCheats(false);
-    scene_.player->setNoclip(wasNoclip_);
-    if (dirty_ && scene_.say) scene_.say("The level has unsaved edits (Quick Edit > Save).");
+    scene_->player->setNoclip(wasNoclip_);
+    if (dirty_ && scene_->say) scene_->say("The level has unsaved edits (Quick Edit > Save).");
 }
 
 int Editor::entityCount() const {
@@ -186,14 +186,14 @@ json* Editor::entry(int index) {
 
 EntityId Editor::entityFor(int index) const {
     EntityId found = kNoEntity;
-    scene_.registry.each<LevelRef>([&](EntityId e, LevelRef& ref) {
+    scene_->registry.each<LevelRef>([&](EntityId e, LevelRef& ref) {
         if (ref.index == index) found = e;
     });
     return found;
 }
 
 std::string Editor::prefabName() const {
-    const auto& names = scene_.prefabs.list();
+    const auto& names = scene_->prefabs.list();
     return names.empty() ? std::string() : std::string(names[static_cast<std::size_t>(prefab_) % names.size()]);
 }
 
@@ -209,13 +209,13 @@ void Editor::edit(bool rebuild) {
 void Editor::reload() {
     ++revision_;
     ++reloads_;
-    Player& p = *scene_.player;
+    Player& p = *scene_->player;
     const glm::vec3 feet = p.body().position;
     const float yaw = glm::degrees(p.camera().yaw), pitch = glm::degrees(p.camera().pitch);
     json doc = doc_;
     doc.erase("_level");
-    scene_.levelOverride = doc.dump();
-    if (!loadLevel(scene_, scene_.world.name, "start")) status_ = "Rebuild failed: see the log";
+    scene_->levelOverride = doc.dump();
+    if (!loadLevel(*scene_, scene_->world.name, "start")) status_ = "Rebuild failed: see the log";
     p.teleport(feet);
     p.lookAngles(yaw, pitch);
     rebuildIn_ = -1.0f; // the viewport's cameras are made again where they were (EditorView::ensure)
@@ -224,8 +224,8 @@ void Editor::reload() {
 void Editor::updateView(Input& in, float dt, bool keys) {
     // Fly: the mouse looks unless a gizmo handle holds it. An iso view: the right button held pans (below).
     const bool mouse = view_.mode() == EditorViewMode::Fly ? !holdsCamera() : false;
-    view_.update(scene_, in, dt, keys, mouse, hover3D_ && !wheelTool());
-    if (isoView() && looking_ && in.mouseCaptured()) view_.pan(scene_, in.mouseDelta(), viewHeight_);
+    view_.update(*scene_, in, dt, keys, mouse, hover3D_ && !wheelTool());
+    if (isoView() && looking_ && in.mouseCaptured()) view_.pan(*scene_, in.mouseDelta(), viewHeight_);
 }
 
 // Edit mode's own god mode and frozen monsters (Settings > Edit mode); the game's come back after.
@@ -249,8 +249,8 @@ void Editor::applyEditCheats(bool editing) {
 }
 
 std::optional<SpawnPoint> Editor::playerStart() const {
-    const auto it = scene_.world.spawns.find("start");
-    if (it == scene_.world.spawns.end()) return std::nullopt;
+    const auto it = scene_->world.spawns.find("start");
+    if (it == scene_->world.spawns.end()) return std::nullopt;
     return it->second;
 }
 
@@ -259,12 +259,12 @@ std::optional<SpawnPoint> Editor::playerStart() const {
 bool Editor::setPlayerStart(const glm::vec3& at, float yawDeg) {
     if (!doc_.is_object()) return false;
     if (doc_.contains("grid")) {
-        const glm::ivec2 t = gridTileAt(scene_.world.map, at);
-        if (!scene_.world.map.isOpen(t.x, t.y)) {
+        const glm::ivec2 t = gridTileAt(scene_->world.map, at);
+        if (!scene_->world.map.isOpen(t.x, t.y)) {
             status_ = std::format("Player start: tile {}, {} is not open floor", t.x, t.y);
             return false;
         }
-    } else if (scene_.world.terrain && (at.x < 0.0f || at.z < 0.0f || at.x > scene_.world.terrain->width() || at.z > scene_.world.terrain->width())) {
+    } else if (scene_->world.terrain && (at.x < 0.0f || at.z < 0.0f || at.x > scene_->world.terrain->width() || at.z > scene_->world.terrain->width())) {
         status_ = "Player start: outside the terrain";
         return false;
     }
@@ -312,7 +312,7 @@ json* Editor::item() {
 
 void Editor::changed() {
     ++revision_;
-    if (blockSel_) rebuildBlocks(scene_, nlohmann::json::parse(doc_.value("blocks", json::array()).dump())); // cheap: just the blocks
+    if (blockSel_) rebuildBlocks(*scene_, nlohmann::json::parse(doc_.value("blocks", json::array()).dump())); // cheap: just the blocks
     else rebuildIn_ = std::max(rebuildIn_, 0.0f) > 0.0f ? rebuildIn_ : 0.3f;
 }
 
@@ -338,7 +338,7 @@ void Editor::rotate(float degrees) {
     float yaw = std::fmod(e->value("yaw", 0.0f) + degrees, 360.0f);
     if (yaw < 0.0f) yaw += 360.0f;
     (*e)["yaw"] = yaw;
-    if (Transform* t = blockSel_ ? nullptr : scene_.registry.get<Transform>(entityFor(selected_))) t->yawDeg = yaw;
+    if (Transform* t = blockSel_ ? nullptr : scene_->registry.get<Transform>(entityFor(selected_))) t->yawDeg = yaw;
     changed();
 }
 
@@ -396,7 +396,7 @@ int Editor::pickBlock(const glm::vec3& origin, const glm::vec3& dir, float* dist
 }
 
 bool Editor::place(const std::string& prefab, glm::vec2 xz, float yawDeg) {
-    const auto& names = scene_.prefabs.list();
+    const auto& names = scene_->prefabs.list();
     if (std::find(names.begin(), names.end(), prefab) == names.end()) {
         status_ = "No prefab '" + prefab + "'";
         return false;
@@ -412,7 +412,7 @@ bool Editor::place(const std::string& prefab, glm::vec2 xz, float yawDeg) {
 }
 
 bool Editor::paint(glm::ivec2 tile, bool wall) {
-    if (scene_.world.terrain || !doc_.contains("grid")) {
+    if (scene_->world.terrain || !doc_.contains("grid")) {
         status_ = "Walls and floors are painted in dungeon (grid) levels";
         return false;
     }
@@ -451,7 +451,7 @@ bool Editor::paint(glm::ivec2 tile, bool wall) {
 
 bool Editor::grow(int amount, char side) {
     if (amount <= 0) return false;
-    if (scene_.world.terrain && doc_.contains("terrain")) { // outdoors: metres, east and south (see header)
+    if (scene_->world.terrain && doc_.contains("terrain")) { // outdoors: metres, east and south (see header)
         json& t = doc_["terrain"];
         const float cell = t.value("cellSize", 2.0f);
         const int cells = std::max(1, static_cast<int>(std::ceil(static_cast<float>(amount) / cell)));
@@ -488,7 +488,7 @@ std::string Editor::bounds() const {
 }
 
 void Editor::sculpt(glm::vec2 xz, float height) {
-    if (!scene_.world.terrain) {
+    if (!scene_->world.terrain) {
         status_ = "Raise and Lower work on outdoor terrain";
         return;
     }
@@ -499,7 +499,7 @@ void Editor::sculpt(glm::vec2 xz, float height) {
     lastStroke_ = at;
     if (!doc_.contains("sculpt")) doc_["sculpt"] = json::array();
     doc_["sculpt"].push_back({{"pos", {at.x, at.y}}, {"radius", brush_}, {"height", height}});
-    sculptTerrain(scene_, at, brush_, height); // just the terrain, live: the same as a rebuild would give
+    sculptTerrain(*scene_, at, brush_, height); // just the terrain, live: the same as a rebuild would give
     ++reloads_;                              // (and the ortho views' contours follow)
 }
 
@@ -556,8 +556,8 @@ bool Editor::save(const std::string& name, std::string& message) {
         message = "Could not write " + levelFileName(target);
         return false;
     }
-    if (target != scene_.world.name) { // from now on this is that level (respawn, travel back)
-        scene_.world.name = target;
+    if (target != scene_->world.name) { // from now on this is that level (respawn, travel back)
+        scene_->world.name = target;
         doc_["_level"] = target;
     }
     savedAs_ = target;
@@ -576,19 +576,19 @@ std::optional<Editor::Hit> Editor::castRay(const glm::vec3& origin, const glm::v
         if (block >= 0 && t >= blockT) { // a block's top (or a ramp's slope) is a floor to build on; its sides are walls
             const glm::vec3 q = origin + dir * blockT;
             const bool top = blockNormal.y >= kWalkableNormalY;
-            return Hit{q, !scene_.world.terrain ? gridTileAt(scene_.world.map, q) : glm::ivec2(-1), !top};
+            return Hit{q, !scene_->world.terrain ? gridTileAt(scene_->world.map, q) : glm::ivec2(-1), !top};
         }
-        if (scene_.world.terrain) {
-            if (p.y <= scene_.world.terrain->heightAt(p.x, p.z)) return Hit{p, {-1, -1}, false};
+        if (scene_->world.terrain) {
+            if (p.y <= scene_->world.terrain->heightAt(p.x, p.z)) return Hit{p, {-1, -1}, false};
             continue;
         }
-        const glm::ivec2 tile = gridTileAt(scene_.world.map, p);
-        if (!scene_.world.map.contains(tile.x, tile.y)) { // past the grid: an open floor plane to build out on
+        const glm::ivec2 tile = gridTileAt(scene_->world.map, p);
+        if (!scene_->world.map.contains(tile.x, tile.y)) { // past the grid: an open floor plane to build out on
             if (p.y <= 0.0f) return Hit{{p.x, 0.0f, p.z}, tile, false};
             continue;
         }
-        if (!scene_.world.map.isOpen(tile.x, tile.y)) return Hit{p, tile, true};
-        if (!gridPointOpen(scene_.world.map, p)) return Hit{{p.x, gridFloorHeight(scene_.world.map, p), p.z}, tile, false};
+        if (!scene_->world.map.isOpen(tile.x, tile.y)) return Hit{p, tile, true};
+        if (!gridPointOpen(scene_->world.map, p)) return Hit{{p.x, gridFloorHeight(scene_->world.map, p), p.z}, tile, false};
     }
     return std::nullopt;
 }
@@ -598,8 +598,8 @@ int Editor::pickEntity(const glm::vec3& origin, const glm::vec3& dir) const {
     const float limit = wall ? glm::length(wall->point - origin) + 0.6f : 80.0f;
     int best = -1;
     float bestT = limit;
-    scene_.registry.each<LevelRef, Transform>([&](EntityId e, LevelRef& ref, Transform&) {
-        const glm::vec3 centre = worldPosition(scene_, e) + glm::vec3(0.0f, 0.5f, 0.0f);
+    scene_->registry.each<LevelRef, Transform>([&](EntityId e, LevelRef& ref, Transform&) {
+        const glm::vec3 centre = worldPosition(*scene_, e) + glm::vec3(0.0f, 0.5f, 0.0f);
         const float along = glm::dot(centre - origin, dir);
         if (along < 0.3f || along > bestT) return;
         if (glm::length(centre - (origin + dir * along)) < 0.6f) best = ref.index, bestT = along;
@@ -611,8 +611,8 @@ int Editor::pickEntity(const glm::vec3& origin, const glm::vec3& dir) const {
             const EntityId n = todo.back();
             todo.pop_back();
             AABB b;
-            if (entityBounds(scene_, n, b)) box = any ? AABB{glm::min(box.min, b.min), glm::max(box.max, b.max)} : b, any = true;
-            for (const EntityId c : childrenOf(scene_, n)) todo.push_back(c);
+            if (entityBounds(*scene_, n, b)) box = any ? AABB{glm::min(box.min, b.min), glm::max(box.max, b.max)} : b, any = true;
+            for (const EntityId c : childrenOf(*scene_, n)) todo.push_back(c);
         }
         if (!any) return;
         if (const float t = rayBox(origin, dir, box); t >= 0.0f && t < bestT) best = ref.index, bestT = t;
@@ -625,8 +625,8 @@ glm::vec3 Editor::focus() const {
         return {(*b)["pos"][0].get<float>(), (*b)["pos"][1].get<float>(), (*b)["pos"][2].get<float>()};
     }
     const EntityId e = entityFor(selected_);
-    if (e != kNoEntity && scene_.registry.has<Transform>(e)) return worldPosition(scene_, e);
-    return scene_.player->body().position;
+    if (e != kNoEntity && scene_->registry.has<Transform>(e)) return worldPosition(*scene_, e);
+    return scene_->player->body().position;
 }
 
 void Editor::setPos(glm::vec2 p) {
@@ -645,14 +645,14 @@ void Editor::setPos(glm::vec2 p) {
         const float c = std::cos(glm::radians(up.yawDeg)), s = std::sin(glm::radians(up.yawDeg));
         const glm::vec2 d = p - up.xz, local(d.x * c - d.y * s, d.x * s + d.y * c);
         (*e)["pos"] = {std::round(local.x * 1000.0f) / 1000.0f, std::round(local.y * 1000.0f) / 1000.0f};
-        if (Transform* t = scene_.registry.get<Transform>(entityFor(selected_))) t->position.x = local.x, t->position.z = local.y;
+        if (Transform* t = scene_->registry.get<Transform>(entityFor(selected_))) t->position.x = local.x, t->position.z = local.y;
         return;
     }
     (*e)["pos"] = {std::round(p.x * 1000.0f) / 1000.0f, std::round(p.y * 1000.0f) / 1000.0f};
-    if (Transform* t = scene_.registry.get<Transform>(entityFor(selected_))) { // on screen now, rebuilt soon
+    if (Transform* t = scene_->registry.get<Transform>(entityFor(selected_))) { // on screen now, rebuilt soon
         t->position.x = p.x;
         t->position.z = p.y;
-        if (scene_.world.terrain) t->position.y = scene_.world.terrain->heightAt(p.x, p.y) + e->value("lift", 0.0f);
+        if (scene_->world.terrain) t->position.y = scene_->world.terrain->heightAt(p.x, p.y) + e->value("lift", 0.0f);
     }
 }
 
@@ -670,14 +670,14 @@ void Editor::moveTo(glm::vec2 xz) {
 }
 
 void Editor::update(const Input& in, float dt) {
-    if (doc_.value("_level", std::string()) != scene_.world.name) { // the level changed under us (console)
+    if (doc_.value("_level", std::string()) != scene_->world.name) { // the level changed under us (console)
         end();
         return;
     }
     if (rebuildIn_ >= 0.0f && (rebuildIn_ -= dt) <= 0.0f) reload();
     if (aim3D_ && !input().mouseCaptured()) aim3D_ = false, focus3D_ = false; // Esc let the mouse go
-    scene_.selectedEntity = !blockSel_ && selected_ >= 0 ? entityFor(selected_) : kNoEntity; // drawn gold by the game
-    scene_.selectedBlock = blockSel_ ? selected_ : -1;
+    scene_->selectedEntity = !blockSel_ && selected_ >= 0 ? entityFor(selected_) : kNoEntity; // drawn gold by the game
+    scene_->selectedBlock = blockSel_ ? selected_ : -1;
     if (ownsCamera()) trackCamera(dt);
     if (!picks()) return; // Quick Edit without the cursor's tools: nothing more to do
     if (looking_) lookHeld_ += dt;
@@ -754,7 +754,7 @@ void Editor::update(const Input& in, float dt) {
         }
     }
     if (hit(in, Act::Fly) && view_.home() != EditorViewMode::Fly) { // the viewport's other camera mode
-        view_.toggleFly(scene_);
+        view_.toggleFly(*scene_);
         status_ = flying() ? "Flying: the fly key goes back" : std::string("Camera: ") + editorViewModeName(view_.mode());
     }
     // The gizmo's three modes, one key each (side by side on the keyboard; Editor controls rebinds them).
@@ -820,7 +820,7 @@ void Editor::act(const glm::vec3& origin, const glm::vec3& dir) {
         if (hit && (!hit->wall || storey_ > 0)) paint(hit->tile, true);
         break;
     case Tool::Floor: // a wall, or the floor plane past the grid (it grows); upper storeys: any tile
-        if (hit && (hit->wall || storey_ > 0 || (!scene_.world.map.contains(hit->tile.x, hit->tile.y)))) paint(hit->tile, false);
+        if (hit && (hit->wall || storey_ > 0 || (!scene_->world.map.contains(hit->tile.x, hit->tile.y)))) paint(hit->tile, false);
         break;
     case Tool::Raise:
     case Tool::Lower:
@@ -838,13 +838,13 @@ void Editor::actAt(glm::vec3 point) {
     case Tool::Place: place(prefabName(), xz, 0.0f); break;
     case Tool::Wall:
     case Tool::Floor:
-        paint(gridTileAt(scene_.world.map, point), tool_ == Tool::Wall);
+        paint(gridTileAt(scene_->world.map, point), tool_ == Tool::Wall);
         break;
     case Tool::Raise:
     case Tool::Lower: sculpt(xz, sculptHeight()); break;
-    case Tool::Block: placeBlock({xz.x, scene_.world.terrain ? scene_.world.terrain->heightAt(xz.x, xz.y) : 0.0f, xz.y}, 0.0f); break;
+    case Tool::Block: placeBlock({xz.x, scene_->world.terrain ? scene_->world.terrain->heightAt(xz.x, xz.y) : 0.0f, xz.y}, 0.0f); break;
     case Tool::Select: break;
-    default: useTool(Hit{point, !scene_.world.terrain ? gridTileAt(scene_.world.map, point) : glm::ivec2(-1), false}); break;
+    default: useTool(Hit{point, !scene_->world.terrain ? gridTileAt(scene_->world.map, point) : glm::ivec2(-1), false}); break;
     }
 }
 
@@ -869,13 +869,13 @@ void Editor::draw(Renderer& r) {
     if (wire && wire->asBool()) { // white full-resolution lines over walls, floors, terrain and blocks
         const glm::vec4 white(1.0f, 1.0f, 1.0f, std::clamp(wireAlpha ? wireAlpha->asFloat() : 0.2f, 0.0f, 1.0f));
         const bool edgesOnly = wireMode && wireMode->asInt() == 1; // only where the shape has an edge
-        for (const LevelView::Static& s : scene_.world.view.statics) {
+        for (const LevelView::Static& s : scene_->world.view.statics) {
             if (!edgesOnly) r.drawOverlayWire(s.mesh, glm::mat4(1.0f), white);
             else r.drawOverlayWire(s.mesh, glm::mat4(1.0f), s.edges ? white : glm::vec4(0.0f), s.edges); // (still hides what is behind)
         }
     }
-    if (hooks_.overlay) hooks_.overlay(scene_, r); // the game's views, as in play
-    if (hooks_.draw) hooks_.draw(scene_, r);       // the game's (its editor layer)
+    if (hooks_.overlay) hooks_.overlay(*scene_, r); // the game's views, as in play
+    if (hooks_.draw) hooks_.draw(*scene_, r);       // the game's (its editor layer)
     if (!picks()) return;
     drawPlayerStart(r);
     drawGizmo(r);
@@ -912,8 +912,8 @@ void Editor::view3D(ImVec2 min, ImVec2 size, bool hovered, ImDrawList* dl) {
         if (hover == selected_ && !blockSel_) hover = -1;
         if (hoverBlock == selected_ && blockSel_) hoverBlock = -1;
     }
-    scene_.highlight = hover >= 0 ? entityFor(hover) : kNoEntity; // drawn brighter by the game
-    scene_.highlightBlock = hoverBlock;
+    scene_->highlight = hover >= 0 ? entityFor(hover) : kNoEntity; // drawn brighter by the game
+    scene_->highlightBlock = hoverBlock;
     const float k = io.DisplayFramebufferScale.x > 0.0f ? io.DisplayFramebufferScale.x : 1.0f;
     const int W = std::max(1, static_cast<int>(size.x * k)), H = std::max(1, static_cast<int>(size.y * k));
     glm::vec3 rayO, rayD; // the ray under the cursor
@@ -921,12 +921,12 @@ void Editor::view3D(ImVec2 min, ImVec2 size, bool hovered, ImDrawList* dl) {
     cursorRay_ = hovered, cursorO_ = rayO, cursorD_ = rayD; // the status bar: what the cursor is on
     if (hooks_.pointer) { // the game's pick (its editor tools)
         const EditorHooks::Ray ray{rayO, rayD};
-        hooks_.pointer(scene_, hovered && !aiming ? &ray : nullptr);
+        hooks_.pointer(*scene_, hovered && !aiming ? &ray : nullptr);
     }
     viewHeight_ = size.y;
     if (hovered && !aiming && isoView() && ImGui::IsMouseDown(ImGuiMouseButton_Middle)) { // the iso view: a middle drag
-        if (view_.freeRotation()) view_.rotate(scene_, {io.MouseDelta.x, io.MouseDelta.y}); // turns it (free rotation)
-        else view_.pan(scene_, {io.MouseDelta.x, io.MouseDelta.y}, size.y);                      // or pans
+        if (view_.freeRotation()) view_.rotate(*scene_, {io.MouseDelta.x, io.MouseDelta.y}); // turns it (free rotation)
+        else view_.pan(*scene_, {io.MouseDelta.x, io.MouseDelta.y}, size.y);                      // or pans
     }
     if (hovered && !aiming && !chipDrag_) wheelBrush(io.MouseWheel);
     if (gizmoDrag_ < 0 && !aiming) gizmoHover_ = hovered ? gizmoPick(rayO, rayD) : -1;
@@ -1095,7 +1095,7 @@ void Editor::orthoView(OrthoView& v) {
             return;
         }
         const glm::vec3 w = toWorld(io.MousePos);
-        if ((tool_ == Tool::Wall || tool_ == Tool::Floor)) paint(gridTileAt(scene_.world.map, w), tool_ == Tool::Wall);
+        if ((tool_ == Tool::Wall || tool_ == Tool::Floor)) paint(gridTileAt(scene_->world.map, w), tool_ == Tool::Wall);
         else if (toolDrags()) actAt(w); // Raise / Lower, and table tools that drag
         return;
     }
@@ -1115,7 +1115,7 @@ void Editor::orthoView(OrthoView& v) {
     // cursor, else a block under the cursor; then drag it.
     int best = -1;
     float bestArea = 1e30f;
-    scene_.registry.each<LevelRef, Transform>([&](EntityId e, LevelRef& ref, Transform& tr) {
+    scene_->registry.each<LevelRef, Transform>([&](EntityId e, LevelRef& ref, Transform& tr) {
         ImVec2 lo(1e30f, 1e30f), hi(-1e30f, -1e30f);
         if (std::array<glm::vec3, 8> box; entityBox(e, box)) {
             for (const glm::vec3& corner : box) {
@@ -1280,7 +1280,7 @@ void Editor::studioUi() {
             if (ImGui::MenuItem("Open level...", "Ctrl+O")) openDialog_ = true;
             if (ImGui::BeginMenu("Recent", !recent_.names().empty())) {
                 for (const std::string& level : recent_.names()) {
-                    if (ImGui::MenuItem(level.c_str(), nullptr, level == scene_.world.name)) openLevel_ = level;
+                    if (ImGui::MenuItem(level.c_str(), nullptr, level == scene_->world.name)) openLevel_ = level;
                 }
                 ImGui::EndMenu();
             }
@@ -1301,8 +1301,8 @@ void Editor::studioUi() {
             const std::string flyKey = keyName(boundKey(Act::Fly));
             if (view_.home() != EditorViewMode::Fly) {
                 const char* home = view_.home() == EditorViewMode::Iso ? "Camera: iso (pan, zoom)" : "Camera: the game's";
-                if (ImGui::MenuItem(home, nullptr, view_.mode() == view_.home())) view_.setMode(scene_, view_.home());
-                if (ImGui::MenuItem("Camera: fly", flyKey.c_str(), flying())) view_.setMode(scene_, EditorViewMode::Fly);
+                if (ImGui::MenuItem(home, nullptr, view_.mode() == view_.home())) view_.setMode(*scene_, view_.home());
+                if (ImGui::MenuItem("Camera: fly", flyKey.c_str(), flying())) view_.setMode(*scene_, EditorViewMode::Fly);
                 ImGui::Separator();
             }
             if (has(edmod::Ortho) && ImGui::MenuItem("Four views", nullptr, maximized_.empty())) showOrtho_ = true, setMaximized("");
@@ -1317,7 +1317,7 @@ void Editor::studioUi() {
                 cvars().set("ed_pixel_view", px->asBool() ? "0" : "1");
                 saveEditorSettings(false);
             }
-            if (view_.isoView(scene_) && ImGui::MenuItem("Free rotation", nullptr, view_.freeRotation())) // middle drag turns the iso view
+            if (view_.isoView(*scene_) && ImGui::MenuItem("Free rotation", nullptr, view_.freeRotation())) // middle drag turns the iso view
                 view_.setFreeRotation(!view_.freeRotation());
             CVar* wire = cvars().find("r_wireframe");
             if (wire && ImGui::MenuItem("Wireframe 3D", nullptr, wire->asBool())) cvars().set("r_wireframe", wire->asBool() ? "0" : "1");
@@ -1364,7 +1364,7 @@ void Editor::studioUi() {
             }
             ImGui::EndMenu();
         }
-        const std::string title = scene_.world.name + (dirty_ ? "  (unsaved)" : "");
+        const std::string title = scene_->world.name + (dirty_ ? "  (unsaved)" : "");
         ImGui::SameLine(io.DisplaySize.x - ImGui::CalcTextSize(title.c_str()).x - ImGui::GetFontSize() * 2.7f);
         simBadge();
         ImGui::SameLine();
@@ -1517,7 +1517,7 @@ void Editor::tiltFields(json& it) {
         v = std::round(std::clamp(v, -180.0f, 180.0f));
         if (v == 0.0f) it.erase(key);
         else it[key] = v;
-        if (Transform* t = blockSel_ ? nullptr : scene_.registry.get<Transform>(entityFor(selected_))) (key[0] == 'p' ? t->pitchDeg : t->rollDeg) = v;
+        if (Transform* t = blockSel_ ? nullptr : scene_->registry.get<Transform>(entityFor(selected_))) (key[0] == 'p' ? t->pitchDeg : t->rollDeg) = v;
         changed();
     }
 }
@@ -1586,7 +1586,7 @@ void Editor::selectionUi() {
             props_.levels = levelNames(props_.mapsDir);
             props_.flags = listFlags(props_.mapsDir);
             props_.onBeforeChange = [this] { edit(); };
-            props_.specs = [this](std::string_view type) { return scene_.prefabs.paramsOf(type); };
+            props_.specs = [this](std::string_view type) { return scene_->prefabs.paramsOf(type); };
             props_.ownKeys = hooks_.propertyKeys; // the game's own panel, below
         }
         if (editEntityProperties(*e, props_)) changed();
@@ -1614,7 +1614,7 @@ void Editor::outlinerUi() {
     // folder so a match is never hidden in a closed one, and so does a selection made elsewhere (a
     // click in a view) for its own folder.
     struct Row { std::string label; bool block; int index; };
-    std::vector<std::string> kFolders(scene_.prefabs.groups.begin(), scene_.prefabs.groups.end());
+    std::vector<std::string> kFolders(scene_->prefabs.groups.begin(), scene_->prefabs.groups.end());
     const auto folderOf = [&](std::string_view group) {
         const auto it = std::find(kFolders.begin(), kFolders.end(), group);
         if (it != kFolders.end()) return static_cast<int>(it - kFolders.begin());
@@ -1643,7 +1643,7 @@ void Editor::outlinerUi() {
         for (const int c : kids[static_cast<std::size_t>(k)]) self(c, depth + 1, group, self);
     };
     for (int k = 0; k < count; ++k)
-        if (outlinerFilter_[0] || parentIndex(k) < 0) rowOf(k, 0, scene_.prefabs.groupOf(entry(k)->value("type", "?")), rowOf);
+        if (outlinerFilter_[0] || parentIndex(k) < 0) rowOf(k, 0, scene_->prefabs.groupOf(entry(k)->value("type", "?")), rowOf);
     int i = 0;
     for (const json& b : doc_.value("blocks", json::array())) {
         std::string label = std::format("[{}]  block {}", b.value("shape", "box"), i);
@@ -1653,7 +1653,7 @@ void Editor::outlinerUi() {
     const bool selectionMoved = selected_ != outlinerShown_.first || blockSel_ != outlinerShown_.second;
     outlinerShown_ = {selected_, blockSel_};
     const int level = folderOf("Level"); // last, unless the game placed it
-    const bool levelPlaced = std::ranges::find(scene_.prefabs.groups, std::string_view("Level")) != scene_.prefabs.groups.end();
+    const bool levelPlaced = std::ranges::find(scene_->prefabs.groups, std::string_view("Level")) != scene_->prefabs.groups.end();
     folders.resize(kFolders.size());
     std::vector<int> order;
     for (int f = 0; f < static_cast<int>(kFolders.size()); ++f) {

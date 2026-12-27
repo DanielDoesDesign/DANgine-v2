@@ -65,8 +65,8 @@ struct Poison { float dps = 5.0f; float radius = 1.5f; float life = 4.0f; };
 2. **System** (`systems.cpp`): reads `Transform` and `Poison`, hurts the player, and destroys
    expired clouds.
 ```
-void poisonSystem(GameContext& ctx, float dt) {
-    auto& reg = ctx.scene.registry;
+void poisonSystem(dangine::Scene& scene, float dt) {
+    auto& reg = scene.registry; // the state's own scene
     reg.each<dangine::Transform, Poison>([&](dangine::EntityId e, dangine::Transform& t, Poison& p) {
         // hurt the player if within p.radius, then p.life -= dt; destroy(e) when <= 0
     });

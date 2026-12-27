@@ -1,17 +1,19 @@
 #pragma once
-// A game as the engine runs it (docs/GAME_LAYOUT.md). The engine's host owns the main loop, the
-// scene and the player; the game is a layer on them: it registers its prefabs, hooks and commands,
-// loads its first level, and then updates and draws the game each frame.
+// A game as the engine runs it (docs/GAME_LAYOUT.md, docs/engine/scenes.md). The engine's host owns
+// the main loop, the player and the scene state machine; the game registers its game-wide things
+// (commands, cvars, data) and its scene states, and names the one to enter first. Each state builds
+// and runs its own scene: a level, a menu, credits. Nothing assumes a scene exists.
 //
 // A tool (GameTool) can switch in over the running game: the level editor in debug builds
-// (dangine_editor's runGameWithEditor). While it is active the game holds still and the tool runs;
-// when it lets go the game carries on from where it was. The engine names no tool: a release build
-// is the same game run with no tool at all.
+// (dangine_editor's runGameWithEditor). While it is active the states hold still and the tool runs
+// on the current scene; when it lets go the game carries on from where it was. The engine names no
+// tool: a release build is the same game run with no tool at all.
 //
 //   class MyGame final : public dangine::Game { ... };
 //   int main(int argc, char** argv) { MyGame g; return dangine::runGame(g, {.app = {.title = "Mine"}}, argc, argv); }
 #include <dangine/app.h>
 #include <dangine/camera.h>
+#include <dangine/scene_machine.h>
 
 #include <optional>
 #include <string>
@@ -22,43 +24,26 @@ class Input;
 class Player;
 struct Scene;
 
-// What the host hands the game and its tool: the scene (registry, world, hooks), the player
-// (body and camera) and the renderer. The host owns them for the whole run.
+// What the host hands the game and its tool: the scene state machine, the player (body and camera)
+// and the renderer. The host owns them for the whole run.
 struct GameContext {
-    Scene& scene;
+    SceneMachine& scenes;
     Player& player;
     Renderer& renderer;
+    // The scene the current state works on; null when none (the intro, a state without one).
+    Scene* scene() const { return scenes.currentScene(); }
 };
 
 // The game layer: everything the final game plays, and nothing of the editor.
-// How Game::render draws a frame.
-enum class GameView { Play, Edit, Tool, PixelTool };
-
 class Game {
 public:
     virtual ~Game() = default;
     // After the engine's own registrations (bindings, scene commands, tools and watches): register
-    // the game's prefabs, hooks, commands and watches, and load the first level. False quits.
+    // the game's commands, cvars and watches, and its scene states on ctx.scenes. False quits.
     virtual bool init(GameContext& ctx) = 0;
-    // One tick of the game: dt is always kTickSeconds (app.h); not while a tool is active. The host
-    // has just noted where the movers stand (poseSnapshotSystem), so draw them with shownTransform.
-    virtual void update(float dt) = 0;
-    // Draws the frame from `camera` (blended between ticks), as `view` says:
-    //   Play  the scene's active view (activeViewCamera: the scene's activeCamera, else the player's
-    //         first person), with the HUD;
-    //   Edit  the editor's F4 mode over the game's own view: the same picture as in play (a game with
-    //         its own way of drawing, say a pixel camera, keeps it), no HUD, the debug overlays on;
-    //   PixelTool  a tool's orthographic camera with its viewport's pixel view on (the studio's iso
-    //         view): drawn the game's own pixel way (a pixel camera's viewFrom), sized by that
-    //         camera; a game without one draws it as Tool;
-    //   Tool  through a tool's own camera (the editor's fly camera, the studio's views): the world as
-    //         the editor shows it, no HUD or view model.
-    // A game drawing through a camera of its own puts it in Scene::drawnCamera (the editor picks with it).
-    virtual void render(FrameContext& frame, const Camera& camera, GameView view) = 0;
-    virtual void imgui() {}                              // the game's ImGui windows (not while editing)
-    virtual bool onEscape() { return false; }            // as App::onEscape, in play
-    virtual bool wantsMouseCapture() const { return true; } // as App::wantsMouseCapture, in play
-    virtual bool freeCursor() const { return false; }       // in play: Input::setFreeCursor (aimed with the mouse)
+    // The state entered first (after the engine's intro).
+    virtual std::string firstState() const = 0;
+    virtual void imgui() {} // game-wide ImGui windows (not while editing); a state has its own
     virtual std::string perfContext() const { return {}; }
     // The console's `help` header for the game's own commands.
     virtual std::string helpHeader() const { return {}; }
@@ -72,11 +57,16 @@ public:
     virtual void attach(GameContext& ctx) = 0;
     // The first update, the game's level loaded: a tool that starts in charge (the studio) begins here.
     virtual void start() {}
+    // The scene the current state works on changed (null: none). The host calls it before any other
+    // call that frame.
+    virtual void setScene(Scene*) {}
+    // It takes charge from the start (the studio): the engine's intro is skipped.
+    virtual bool startsActive() const { return false; }
     virtual bool active() const = 0;     // the game holds still while true
     virtual void toggle() = 0;           // the edit key (F4): switch in, or hand the game back
     virtual void openStudio() {}         // the studio key (F10): the heavy editor, the game stopped
-    virtual void update(Input& in, float dt) = 0; // instead of Game::update while active
-    virtual void render(Renderer& r) = 0;         // after the game drew the world, while active
+    virtual void update(Input& in, float dt) = 0; // instead of the states' update while active
+    virtual void render(Renderer& r) = 0;         // after the states drew the world, while active
     virtual void renderInPlay(Renderer&) {}       // after the game drew the world, while not active (views the tool left on)
     virtual void imgui() = 0;                     // every frame (a tool may show a window in play)
     virtual ScreenRect sceneArea() const { return {}; }

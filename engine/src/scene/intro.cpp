@@ -53,8 +53,8 @@ public:
         }
     }
 
-    void render(Scene&, FrameContext& frame) override {
-        Renderer& r = frame.renderer;
+    void render(Scene&, SceneFrame& f) override {
+        Renderer& r = f.frame.renderer;
         r.clear(kBack);
         const glm::vec2 ui = r.uiSize();
         const float fade = 1.0f - smooth((t_ - kHold) / kFade);
@@ -86,8 +86,8 @@ private:
 
 class NoGameState final : public SceneState {
 public:
-    void render(Scene&, FrameContext& frame) override {
-        Renderer& r = frame.renderer;
+    void render(Scene&, SceneFrame& f) override {
+        Renderer& r = f.frame.renderer;
         r.clear({0.05f, 0.05f, 0.07f, 1.0f});
         const glm::vec2 ui = r.uiSize();
         constexpr std::string_view kTitle = "DANgine - no game running";

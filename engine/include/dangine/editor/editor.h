@@ -144,10 +144,13 @@ public:
     // here (tool() is then a value past Block; find them by id).
     enum class Tool { Select, Place, Wall, Floor, Raise, Lower, Block };
 
-    explicit Editor(Scene& scene, EditorHooks hooks = {}) : scene_(scene), hooks_(std::move(hooks)) {}
+    // `scene` may be null (no state runs one): the host rebinds it with setScene as the current state changes.
+    explicit Editor(Scene* scene, EditorHooks hooks = {}) : scene_(scene), hooks_(std::move(hooks)) {}
 
     bool active() const { return active_; }
-    Scene& scene() { return scene_; } // the scene it edits
+    Scene& scene() { return *scene_; } // the scene it edits (only while hasScene())
+    bool hasScene() const { return scene_ != nullptr; }
+    void setScene(Scene* scene) { scene_ = scene; } // the current state's scene (null: none)
     // Starts editing the current level (false, with a reason in `why`, if it cannot be edited).
     bool begin(std::string& why);
     void end();
@@ -188,12 +191,12 @@ public:
     bool flying() const { return view_.mode() == EditorViewMode::Fly; }
     EditorView& view() { return view_; }
     const EditorView& view() const { return view_; }
-    Camera viewCamera() const { return view_.camera(scene_); }
+    Camera viewCamera() const { return view_.camera(*scene_); }
     // The viewport's home camera mode, in game and in the studio (EditorLayer::view / studioView).
     void setViewHomes(EditorViewMode inGame, EditorViewMode studio) { homeGame_ = inGame, homeStudio_ = studio; }
     // The viewport looks through a camera the cursor picks with and drags pan: the studio's iso camera,
     // or the game's own (F4 over a camera entity).
-    bool isoView() const { return view_.mode() == EditorViewMode::Iso || view_.gameView(scene_); }
+    bool isoView() const { return view_.mode() == EditorViewMode::Iso || view_.gameView(*scene_); }
     // Each frame but walking (the host updates the player then): `keys` fly or pan.
     void updateView(Input& in, float dt, bool keys);
     // The player start (the level's "start" spawn): Play begins there, never at the camera.
@@ -438,7 +441,7 @@ private:
     void unparentRemoved(int removed); // before entry `removed` goes: indices and orphans fixed
     std::string prefabName() const;
 
-    Scene& scene_;
+    Scene* scene_ = nullptr;
     EditorHooks hooks_;
     bool active_ = false;
     bool wasNoclip_ = false;
@@ -449,7 +452,7 @@ private:
     bool dirty_ = false;       // differs from the file on disk
     float rebuildIn_ = -1.0f;  // seconds until the pending rebuild (< 0: none)
     int selected_ = -1;
-    int prefab_ = 0;           // index into scene_.prefabs.list()
+    int prefab_ = 0;           // index into scene_->prefabs.list()
     float snap_ = 0.25f;       // metres, for nudges and placement
     glm::vec2 entityOnGrid(glm::vec2 xz) const; // the game's entity grid (EditorHooks::entityGrid), else as is
     float brush_ = 4.0f;       // terrain brush radius

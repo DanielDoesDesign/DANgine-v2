@@ -253,7 +253,7 @@ unsigned Editor::underCursor(std::string* label) const {
         return edtool::Block;
     }
     if (!hit) return say("nothing"), edtool::Nothing;
-    if (scene_.world.terrain) return say(std::format("terrain {:.1f}, {:.1f}", hit->point.x, hit->point.z)), edtool::Ground;
+    if (scene_->world.terrain) return say(std::format("terrain {:.1f}, {:.1f}", hit->point.x, hit->point.z)), edtool::Ground;
     say(std::format("{} tile {}, {}", hit->wall ? "wall" : "floor", hit->tile.x, hit->tile.y));
     return edtool::Tile;
 }
@@ -303,7 +303,7 @@ void Editor::placeUi() {
         if (ImGui::BeginChild("##palette", ImVec2(-1, 320))) prefabPalette(*thumbs_, prefab_, prefabFilter_, 56.0f);
         ImGui::EndChild();
     } else if (ImGui::BeginListBox("##prefabs", ImVec2(-1, 220))) {
-        const auto& names = scene_.prefabs.list();
+        const auto& names = scene_->prefabs.list();
         for (int i = 0; i < static_cast<int>(names.size()); ++i) {
             const std::string n(names[static_cast<std::size_t>(i)]);
             if (prefabFilter_[0] && n.find(prefabFilter_) == std::string::npos) continue;
@@ -366,7 +366,7 @@ void Editor::gameToolsUi() {
     ImGui::SeparatorText("Game tools");
     ImGui::PopStyleColor();
     for (const EditorSetting& o : editorToolControls()) editorSettingWidget(o);
-    if (hooks_.tools) hooks_.tools(scene_);
+    if (hooks_.tools) hooks_.tools(*scene_);
 }
 
 void Editor::selectionActionsUi() {

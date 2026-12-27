@@ -1,35 +1,10 @@
 #pragma once
-// Squadfare's game layer (docs/design/SQUADFARE.md): everything the final game plays, and nothing of
-// the editor (src/editor/ adds that in debug builds; the build checks that no file here includes it).
-// The player is an agent (agents/agent_factory.h) moving by Squadfare's rules (agents/movement/) under
-// the camera rig (Q/E turn, Up/Down pitch, the mouse a free cursor), seen through the pixel camera
-// (dangine_pixelcam); combat (combat/combat.h); the match loop arrives in later steps.
-#include "agents/weapon/aim_controller.h"
-#include "combat/combat.h"
-#include "buildings/placement.h"
-#include "interaction/interaction.h"
-#include "ui/screens/station_screen.h"
-#include "interaction/carry.h"
-#include "match/match.h"
-#include "game_types/team_game.h"
-#include "agents/movement/move_rules.h"
-#include "navigation/tile_navigation.h"
-#include "ui/screens/screen_router.h"
-#include "camera/observer.h"
-#include "ui/hud/hud.h"
-#include "ui/screens/post_game_screen.h"
-#include "ui/screens/pre_game_screen.h"
-
-#include <dangine/area_cull.h>
-#include <dangine/cvar.h>
-#include <dangine/flowfield/flow_demo.h>
-#include <dangine/flowfield/flow_fields.h>
+// Squadfare as the engine runs it (docs/engine/scenes.md): the game registers its scene states on the
+// engine's state machine and names the first. Each state builds and runs its own scene:
+//   level  a Squadfare level (scenes/level_state.h): the map, the match, the HUD and the screens over it.
+// The menu, loading and paused states come next (docs/design/SCENE_STACK.md).
 #include <dangine/game.h>
-#include <dangine/occupancy/occupancy.h>
-#include <dangine/pixelcam/pixel_camera.h>
 
-#include <glm/vec3.hpp>
-#include <optional>
 #include <string>
 
 namespace squadfare {
@@ -37,51 +12,11 @@ namespace squadfare {
 class Squadfare final : public dangine::Game {
 public:
     bool init(dangine::GameContext& ctx) override;
-    void update(float dt) override;
-    void render(dangine::FrameContext& frame, const dangine::Camera& camera, dangine::GameView mode) override;
+    std::string firstState() const override { return "level"; }
     std::string helpHeader() const override { return "# Squadfare\n"; }
-    bool wantsMouseCapture() const override { return false; } // aimed with the free cursor
-    bool freeCursor() const override { return true; }
-    bool onEscape() override { return carry_.escape() || station_.escape() || screens_.escape(levelOk_); } // the station; the level select back to the title; pause
-
-private:
-    void drawHud(dangine::Renderer& r); // the screen layer: title, zoom, jetpack fuel
-    void updateView(float dt); // the camera rig and the player's body under it
-    glm::vec3 playerFeet() const; // the player entity's position (its Body's feet)
-
-    dangine::GameContext* ctx_ = nullptr;
-    dangine::pixelcam::PixelCamera pixelCamera_;
-    MoveRules playerRules_; // assets/data/movement.csv, row "player"
-    dangine::flowfield::FlowFields flow_;                 // flow fields (dangine_flowfield); terrain from the tiles after step 8
-    dangine::flowfield::FlowDemo flowDemo_{flow_};        // ff_demo: a demo terrain and mover (tests, MCP)
-    dangine::AreaCull cull_;
-    std::optional<glm::vec3> cursorPoint_;  // where the free cursor points in the world (this tick)
-    Combat combat_; // step 14: weapons, loot, particles
-    PreGameScreen preGame_;   // READY and the countdown
-    PostGameScreen postGame_; // VICTORY / DEFEAT, return, play again
-    bool pendingReady_ = false;
-    PostGameScreen::Choice pendingPost_ = PostGameScreen::Choice::None;
-    Hud hud_;             // hudUI.gd: currency, status panel, weapon slots, match timer (ui/hud/)
-    Observer observer_;   // dead: the camera on an ally, a click respawns (camera/observer.h)
-    TeamGame teamGame_;   // War: both teams through the agent factory (game_types/)
-    Match match_;         // TowerD: pre-game, countdown, running, won / lost (match/match.h)
-    ScreenRouter screens_; // the title screen and the level select (ui/screens/)
-    StationScreen station_; // the inventory station's loadout screen
-    Interaction interaction_; // E: the interactables (interaction/interaction.h)
-    Placement placement_; // B: build turrets with the team's gold (buildings/placement.h)
-    Carry carry_;         // hold E over a carryable: carry it, place it with the ghost (interaction/carry.h)
-    double time_ = 0.0;
-    bool levelOk_ = false;
-    std::string startVisual_; // the level's player_start "visual" (empty: sf_visual)
-    bool viewDrawn_ = false; // the pixel camera has drawn a frame (its unsnapped camera aims the cursor)
-    dangine::Occupancy occ_; // many movers (dangine_occupancy): the grid and the probed bodies' ground
-    AimController aim_;      // the cursor through the corrected plane: the aim target (agents/weapon/aim_controller.h)
-    TileNavigation nav_;     // tile levels feed occ_ and flow_; the mobs' flow field towards the player
-    double tickMs_ = 0.0;    // update's time last tick (watch sf_tick_ms)
-    dangine::CVar* wakeRadius_ = nullptr; // sf_wake_radius
 };
 
-// The window and ImGui layout settings, for the game (studio false) or the studio.
+// The run's settings and the cvars the command line may set before init.
 dangine::GameRun gameRun(bool studio);
 
 } // namespace squadfare
