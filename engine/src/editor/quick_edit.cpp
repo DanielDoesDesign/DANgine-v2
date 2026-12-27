@@ -200,6 +200,8 @@ void Editor::quickEditBar() {
         ImGui::EndMenu();
     }
     if (ImGui::MenuItem("Settings")) showQuickSettings_ = true; // a click: the settings window
+    if (ImGui::MenuItem(editorLookLight() ? "Dark mode" : "Light mode")) toggleEditorLightDark(); // a quick switch over the theme (editor_look.h)
+    ImGui::SetItemTooltip("Switch the editor between light and dark. Your theme stays as it is (Settings > Look).");
     if (quick_.menus) quick_.menus(*this);
     simBadge();
     if (!status_.empty()) ImGui::TextDisabled("%s", status_.c_str());

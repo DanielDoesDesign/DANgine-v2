@@ -1,4 +1,5 @@
 #include <dangine/editor/editor_commands.h>
+#include <dangine/editor/editor_look.h>
 
 #include <glm/trigonometric.hpp>
 
@@ -18,6 +19,7 @@ void registerEditorCommands(Editor& editor) {
     watch("ed_paint_ms", [ed] { return static_cast<double>(ed->paintMs()); }, "ms the editor spent drawing its Blend2D views last frame");
     watch("ed_paints", [ed] { return static_cast<double>(ed->paints()); }, "Blend2D views redrawn last frame");
     watch("ed_active", [ed] { return ed->active() ? 1.0 : 0.0; }, "1 while the level editor is on");
+    watch("ed_light", [] { return editorLookLight() ? 1.0 : 0.0; }, "editor: 1 while its look is light (the bar's Light mode / Dark mode switch, or a light theme)");
     watch("ed_selected", [ed] { return static_cast<double>(ed->selected()); }, "editor: selected entity index (-1 none)");
     watch("ed_entities", [ed] { return static_cast<double>(ed->entityCount()); }, "editor: entities in the level document");
     watch("ed_blocks", [ed] { return static_cast<double>(ed->blockCount()); }, "editor: blockout shapes in the document");

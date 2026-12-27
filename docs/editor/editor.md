@@ -60,7 +60,9 @@ Both faces use the same game, systems and renderer.
 
 ## The studio's bar and panels
 
-The studio follows Quick Edit's model: a short bar, and Settings as one click.
+The studio follows Quick Edit's model: a short bar, and Settings as one click. The two faces are
+different interfaces, but they must not drift: a feature added to one is offered in the other, and
+how it appears there is the user's call (asked each time; `CLAUDE.md`).
 
 | Menu | What |
 |---|---|
@@ -69,6 +71,7 @@ The studio follows Quick Edit's model: a short bar, and Settings as one click.
 | View | the viewport only: the camera (home mode, fly, free rotation over an iso camera) and the views' layout (Four views, 3D only, Frame selection, Reset layout) |
 | Play | Play from the player start (F4), Edit in the full window on foot (Enter) |
 | Settings | a click: the Editor settings window |
+| Light mode / Dark mode | a click: the light / dark switch (below); in Quick Edit's bar too |
 
 The Editor settings window's pages: **View**, a tick box per panel as Quick Edit's (Tools, Outliner,
 Properties, the Profiler, and the game's `QuickEdit::panels` in the game colour); **Editor**;
@@ -94,7 +97,9 @@ settings show the same three pages (`editor_look.h`):
   to the theme.
 - **Colours:** every ImGui colour, with a filter; a changed colour has its own Reset, and Reset all.
 
-The ortho views and the game colour follow whether the look is light (`editorTheme()`). FreeType draws the
+The bar's **Light mode / Dark mode** switch (the studio's and Quick Edit's) is a quick override:
+it puts the other brightness's colours (Light over a dark theme, Slate over a light one) over the
+active profile without changing it, and is kept with the look (`flipped`; watch `ed_light`). The ortho views and the game colour follow whether the look is light (`editorTheme()`). FreeType draws the
 text (vcpkg `imgui[freetype]`). Inter, DejaVu Sans, Roboto and Noto Sans ship in
 `engine/assets/fonts` with their licences, copied next to each game's executables as `fonts/`;
 installed Windows UI fonts (Segoe UI, Calibri, Arial, Tahoma, Verdana) are listed too. The active

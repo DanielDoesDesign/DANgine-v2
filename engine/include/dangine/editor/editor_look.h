@@ -26,6 +26,11 @@ void loadEditorLook();
 void applyPendingEditorLook();
 // The active profile's look, as last applied: the editor draws its windows inside it.
 const ImGuiLook& editorLook();
+// The bar's light / dark switch (the studio's and Quick Edit's): a quick override that puts the
+// other brightness's colours over the active profile (Light over a dark theme, Slate over a light
+// one) without changing the profile; kept with the look ("flipped").
+bool editorLookLight(); // the look as drawn is light
+void toggleEditorLightDark();
 
 // The settings pages; each applies and saves on a change.
 void editorLookPage();    // profile, theme preset, font, size, hinting, preview

@@ -94,6 +94,7 @@ int g_active = 0;
 bool g_pending = false; // a change waits for the next frame (the atlas is not touched mid-frame)
 bool g_dirty = false;   // saved once no slider is held
 ImGuiLook g_look;
+bool g_flipped = false; // the bar's light / dark switch: the other brightness's colours over the profile
 
 LookProfile& active() { return g_profiles[static_cast<std::size_t>(g_active)]; }
 
@@ -101,6 +102,10 @@ void apply() {
     g_pending = false;
     const LookProfile& p = active();
     g_look.style = p.style;
+    if (g_flipped) { // the colours of the other brightness, the profile's sizes kept
+        const ImGuiStyle other = themePreset(isLightStyle(p.style) ? "Slate" : "Light");
+        std::copy(std::begin(other.Colors), std::end(other.Colors), std::begin(g_look.style.Colors));
+    }
     g_look.size = p.size;
     g_look.font = loadUiFont(p.font, p.hinting, false);
     g_look.bold = loadUiFont(p.font, p.hinting, true);
@@ -152,7 +157,7 @@ LookProfile loadProfile(const json& j) {
 void save() {
     json list = json::array();
     for (const LookProfile& p : g_profiles) list.push_back(saveProfile(p));
-    setEditorSettingsEntry("look", {{"active", g_active}, {"profiles", list}});
+    setEditorSettingsEntry("look", {{"active", g_active}, {"flipped", g_flipped}, {"profiles", list}});
 }
 
 // After a page's change: applied next frame, saved once no slider or picker is held.
@@ -180,6 +185,7 @@ void loadEditorLook() {
         g_profiles.clear();
         for (const json& p : j["profiles"]) g_profiles.push_back(loadProfile(p));
         g_active = std::clamp(j.value("active", 0), 0, static_cast<int>(g_profiles.size()) - 1);
+        g_flipped = j.value("flipped", false);
     }
     apply();
 }
@@ -189,6 +195,14 @@ void applyPendingEditorLook() {
 }
 
 const ImGuiLook& editorLook() { return g_look; }
+
+bool editorLookLight() { return isLightStyle(g_look.style); }
+
+void toggleEditorLightDark() {
+    g_flipped = !g_flipped;
+    g_pending = true;
+    save();
+}
 
 void editorLookPage() {
     bool dirty = false;
