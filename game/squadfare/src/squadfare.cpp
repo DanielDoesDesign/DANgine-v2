@@ -5,6 +5,7 @@
 #include "buildings/turret.h"
 #include "agents/visual/torso.h"
 #include "camera/camera_rig.h"
+#include "common/team.h"
 #include "agents/agent_factory.h"
 #include "agents/brain/melee_enemy_brain.h"
 #include "agents/brain/wander_brain.h"
@@ -143,7 +144,7 @@ bool Squadfare::init(GameContext& ctx) {
     registerEconomy(scene);         // team gold (buildings/economy.h)
     placement_.init(scene, occ_);   // B: the turret ghost (buildings/placement.h)
     match_.init(scene);             // the match states (match/match.h)
-    combat_.init(scene); // weapons, loot, particles (combat.h)
+    combat_.init(scene); // guns, projectiles, explosions, loot, particles (combat/combat.h)
     defineJetPlume(combat_.particles());
     const CVar* start = cvars().find("sf_start_level");
     levelOk_ = loadLevel(scene, start ? start->value : "riverlands");

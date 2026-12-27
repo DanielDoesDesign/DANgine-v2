@@ -3,8 +3,8 @@
 // the editor (src/editor/ adds that in debug builds; the build checks that no file here includes it).
 // The player is an agent (agents/agent_factory.h) moving by Squadfare's rules (agents/movement/) under
 // the camera rig (Q/E turn, Up/Down pitch, the mouse a free cursor), seen through the pixel camera
-// (dangine_pixelcam); combat (combat.h); the match loop arrives in later steps.
-#include "combat.h"
+// (dangine_pixelcam); combat (combat/combat.h); the match loop arrives in later steps.
+#include "combat/combat.h"
 #include "buildings/placement.h"
 #include "match/match.h"
 #include "agents/movement/move_rules.h"

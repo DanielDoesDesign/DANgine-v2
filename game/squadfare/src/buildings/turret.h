@@ -1,7 +1,7 @@
 #pragma once
 // Turrets (gameplay/buildings/SmallTurret/small_turret.gd): a turret keeps one target, an enemy agent
 // within its detection radius (10 m), and fires at it every 0.5 s (the "turret_bullet" row of
-// assets/data/weapons.csv: 30 m/s); when the target dies or leaves, the nearest other enemy.
+// assets/data/projectiles.csv: 30 m/s); when the target dies or leaves, the nearest other enemy.
 #include <dangine/scene.h>
 
 namespace squadfare {

@@ -1,7 +1,7 @@
 #include "agents/movement/jetpack.h"
 
 #include "agents/movement/move_actions.h"
-#include "combat.h"
+#include "common/ground.h"
 
 #include <dangine/components.h>
 #include <dangine/particles/particles.h>

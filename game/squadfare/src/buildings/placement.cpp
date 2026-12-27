@@ -1,7 +1,7 @@
 #include "buildings/placement.h"
 #include "buildings/building.h"
 #include "buildings/economy.h"
-#include "combat.h"
+#include "common/team.h"
 
 #include <dangine/combat/damage.h>
 #include <dangine/console.h>

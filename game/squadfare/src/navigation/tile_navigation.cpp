@@ -2,7 +2,7 @@
 
 #include "buildings/building.h"
 #include "buildings/spawner.h"
-#include "combat.h"
+#include "common/team.h"
 
 #include <dangine/ai/navigation.h>
 #include <dangine/components.h>

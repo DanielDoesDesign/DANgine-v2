@@ -7,7 +7,8 @@
 #include "agents/movement/mover.h"
 #include "agents/stats/stamina.h"
 #include "agents/weapon/melee_attack.h"
-#include "combat.h"
+#include "common/death_drop.h"
+#include "common/team.h"
 #include "navigation/tile_navigation.h"
 
 #include <dangine/ai/brain.h>

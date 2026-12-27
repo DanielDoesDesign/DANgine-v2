@@ -1,6 +1,6 @@
 #include "match/match.h"
 #include "buildings/building.h"
-#include "combat.h"
+#include "common/team.h"
 
 #include <dangine/combat/damage.h>
 #include <dangine/console.h>

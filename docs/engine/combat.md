@@ -101,9 +101,22 @@ capped (`cap`, 4096). Watches `pt_count`, `pt_spawned`, `pt_drawn`; commands `pt
 
 ## In Squadfare
 
-`game/squadfare/src/combat.*` (`Combat`, owned by the game) loads `assets/data/weapons.csv` (a
-projectile per row, plus its explosion's `ex_*` columns) and `assets/data/loot.csv`, and gives the
-events their meaning:
+Squadfare's combat is split as the source's folders are; `src/combat/combat.*` (`Combat`, owned
+by the game) only owns the parts and runs them in order:
+
+| Part | Source | What |
+|---|---|---|
+| `guns/projectiles/projectiles.*` | `gameplay/guns/Projectiles/` | `assets/data/projectiles.csv` (a projectile per row; `explosion` names one), their sprites, impact dust |
+| `guns/explosions/explosions.*` | `common/explosion.gd`, `guns/Explosions/` | `assets/data/explosions.csv`, the explosion burst |
+| `guns/gun_controller.*` | `gameplay/guns/GunController.gd` | firing (`sf_fire`, `sf_weapon`) |
+| `common/hit_flash.*`, `common/hurtbox.*` | `common/hit_flash.gd`, `hurtbox.gd` | a hit's flash and sparks; its knockback to the body |
+| `common/death_drop.*`, `common/death.*` | `common/death_drop.gd`, `death.gd` | the `LootDrop` table drops, then the body goes |
+| `common/damage_labels.*` | `common/damage_labels.gd`, `floating_numbers.gd` | floating damage numbers |
+| `items/loot_table.*`, `items/dropped_item.*` | `gameplay/items/` | `assets/data/loot.csv`; pickups' sprites, the player's tally |
+| `gameplay_elements/training_target.*` | the Gym's dummies | `sf_target` and its watches |
+| `common/team.h` | `common/team.gd` | the team ids |
+
+The events' meaning:
 
 - a hit: a white flash (`flash()`, 0.15 s as the source's HitFlash), a spark burst, and a floating
   damage number rising 0.6 m over 0.75 s (ease-out quart, the source's tween), drawn in the pixel

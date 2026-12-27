@@ -1,5 +1,5 @@
 #include "buildings/economy.h"
-#include "combat.h"
+#include "common/team.h"
 
 #include <dangine/combat/team.h>
 #include <dangine/console.h>

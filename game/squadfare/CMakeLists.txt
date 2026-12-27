@@ -6,7 +6,20 @@
 # Both executables build into a folder of their own (build/<preset>/squadfare/) with the shaders and assets.
 add_library(squadfare_game STATIC
     src/squadfare.cpp
-    src/combat.cpp
+    src/combat/combat.cpp
+    src/common/damage_labels.cpp
+    src/common/death.cpp
+    src/common/death_drop.cpp
+    src/common/dot_sprite.cpp
+    src/common/ground.cpp
+    src/common/hit_flash.cpp
+    src/common/hurtbox.cpp
+    src/gameplay_elements/training_target.cpp
+    src/guns/explosions/explosions.cpp
+    src/guns/gun_controller.cpp
+    src/guns/projectiles/projectiles.cpp
+    src/items/dropped_item.cpp
+    src/items/loot_table.cpp
     src/buildings/building.cpp
     src/buildings/economy.cpp
     src/buildings/placement.cpp
