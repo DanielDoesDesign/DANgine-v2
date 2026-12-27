@@ -6,13 +6,15 @@
 #include <RmlUi/Core.h>
 
 #include <chrono>
+#include <cstdlib>
 #include <set>
 #include <vector>
 
-namespace dangine::ui_rmlui {
+namespace dangine::ui {
 namespace {
 
 Renderer* g_renderer = nullptr;
+bool g_shutDown = false;
 
 class System final : public Rml::SystemInterface {
 public:
@@ -93,12 +95,19 @@ void ensureRmlUi() {
     static bool started = false;
     if (started) return;
     started = true;
-    static System system;
-    static Render render;
-    Rml::SetSystemInterface(&system);
-    Rml::SetRenderInterface(&render);
-    if (!Rml::Initialise()) log::error("rmlui: Initialise failed");
+    // Kept for the whole run (never destroyed): RmlUi still refers to them at exit.
+    static System* system = new System;
+    static Render* render = new Render;
+    Rml::SetSystemInterface(system);
+    Rml::SetRenderInterface(render);
+    if (!Rml::Initialise()) return log::error("rmlui: Initialise failed");
+    std::atexit([] { // before RmlUi's own statics go
+        g_shutDown = true;
+        Rml::Shutdown();
+    });
 }
+
+bool rmlShutDown() { return g_shutDown; }
 
 void setRenderTarget(Renderer* renderer) { g_renderer = renderer; }
 
@@ -114,4 +123,4 @@ bool ensureFont(const std::string& path) {
     return true;
 }
 
-} // namespace dangine::ui_rmlui
+} // namespace dangine::ui

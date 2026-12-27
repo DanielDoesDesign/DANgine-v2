@@ -1,8 +1,9 @@
 # UI: the game's panels on swappable libraries
 
-Status (2026-12-28): steps 2 and 5 built, 3 in part, the title screen of step 7 on it. Squadfare's
-menu shows its title on RmlUi and swaps backend (`ui_backend`) and theme (`ui_theme`) live. The guide:
-`docs/engine/ui.md`. The advice it grew from follows the plan. It builds on `SCENE_STACK.md` (the menu is a scene): the scene stack comes first.
+Status (2026-12-28): superseded. Steps 2 and 5 were built (the panel model, a draw backend and an
+RmlUi backend behind a Bridge); then the user made **RmlUi the standard** and the Bridge, the draw
+backend and the C++ panel model were removed: panels are `.rml` / `.rcss` files with a mediator each
+(`docs/engine/ui.md`). What is still to come is in `SCENE_TREE.md`. Kept as the record of how it began. The advice it grew from follows the plan. It builds on `SCENE_STACK.md` (the menu is a scene): the scene stack comes first.
 
 ## The plan
 

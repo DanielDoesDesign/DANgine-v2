@@ -1,27 +1,36 @@
-# Scene tree, and RmlUi as the game UI standard
+# Scene tree, studio workspaces, and RmlUi as the game UI standard
 
-Status: plan (2026-12-28), waiting on the user's answers to the open questions below. Builds on
-`UI.md` (the panel library: mediators, panel manager, the RmlUi backend) and `SCENE_GRAPH.md`
-(parented entities).
+Status (2026-12-28): step 1 done; step 2 next. Builds on `UI.md` (how the panel library began) and
+`SCENE_GRAPH.md` (parented entities).
 
-## Decisions so far (the user, 2026-12-28)
+## Decisions (the user, 2026-12-28)
 
-- **RmlUi is the standard** for the game's UI. Code stays modular: each panel is its own folder in
-  the game, its mediator in C++ and its layout and style in RmlUi files:
+- **RmlUi is the standard** for the game's UI. The draw backend, the Bridge and the C++ panel model
+  are removed ("moving to another ui library is a problem only when it is a problem"). Code stays
+  modular: each panel is its own folder in the game, its mediator in C++ and its layout and style in
+  RmlUi files:
   ```
   game/squadfare/src/ui/panels/<name>/<name>_panel.h / .cpp   its mediator (logic, bound to element ids)
   game/squadfare/assets/ui/panels/<name>.rml / .rcss          its layout and style
   game/squadfare/assets/ui/themes/<theme>.rcss                shared styles
   ```
+- **Sides:** layer visibility, `Hidden`, the panel reference and the tree model in the engine; the
+  tree panel, the inspectors, workspaces and the UI screen in the editor; the panels in the game.
 - **A scene tree** in the editor, more in depth than the Outliner: the scene's layers and its
   entities, a visibility toggle on every row, every row selectable with inspector options. **No**
   inserting or reparenting from the tree.
-- **Entities that own a panel are highlighted** in the tree (the inventory station and its popup):
-  the row shows the panel it opens.
-- **The UI viewer / editor is its own screen in the studio** (beside the level screen), where a
-  panel is opened to inspect it; the tree's highlight leads there.
-- **Quick Edit gets the toggleable scene tree only,** for ease of selection: a panel in its
-  Settings > View ticks. No UI viewer in Quick Edit.
+- **Entities that own a panel are highlighted** in the tree (the inventory station and its popup).
+- **The UI viewer / editor is its own screen in the studio,** where a panel is opened to inspect it;
+  the tree's highlight leads there.
+- **Studio workspaces:** a dropdown in the studio's top bar switches between workspaces: the
+  initial view (today's layout), the UI viewer, and the custom layouts the user saves. All ImGui: a
+  workspace saves the panels' state (shown or not), places, docking and sizes. Saved into each
+  game's editor folder. Saving and loading layouts is a core editor feature (engine side, editor
+  library).
+- **Quick Edit** gets the toggleable scene tree only, for ease of selection (a panel in its Settings >
+  View). No UI viewer and no workspaces: it is a single design state, always as it last was (per
+  game), as today.
+- **Order:** mine to pick (below).
 
 ## The tree
 
@@ -50,21 +59,20 @@ Scene: riverlands
 
 ## Steps (numbered, each tested over MCP before the next)
 
-1. Engine: per-layer visibility in the renderer, the `Hidden` component, the panel-reference
+1. **RmlUi as the standard.** *Done:* `dangine_ui` on RmlUi alone (`docs/engine/ui.md`): panels
+   from `assets/ui/panels/<name>.rml`, themes `assets/ui/themes/*.rcss`, fonts from `assets/ui/fonts`;
+   console `ui_panels` (elements with their boxes, for MCP clicks), `ui_reload`, `ui_themes`. The
+   title screen moved to `title.rml` with its mediator in `ui/panels/title/`.
+2. **Studio workspaces:** the layout save / load core (ImGui's ini per workspace, plus the panels'
+   shown state), files in the game's editor folder; the top bar's workspace dropdown with the
+   initial view and saved layouts; Save layout as.
+3. **Engine:** per-layer visibility in the renderer, the `Hidden` component, the panel-reference
    component, and a scene tree model the editor reads (layers, groups, entities with parents);
    console `scene_tree` and watches.
-2. Editor: the Scene tree panel in the studio (eyes, selection, filter, panel highlight), replacing
-   the Outliner; the same tree as a toggleable panel in Quick Edit.
-3. Editor: the inspector for spawned entities and layers.
-4. Game: panels as folders with `.rml` / `.rcss`: the title screen moved over, then the pause menu,
-   then the inventory station popup.
-5. Studio: the UI screen: open a panel's `.rml` (from the tree's highlight or a list), shown through
-   the RmlUi backend with placeholder data; planned in detail once step 4 works.
-
-## Open, for the user
-
-1. Sides: layer visibility, `Hidden`, the panel reference and the tree model in the engine; the tree
-   panel, inspectors and UI screen in the editor; the panels in the game?
-2. The built-in "draw" backend and the C++ panel model (`ui::Panel`): remove now that RmlUi is the
-   standard, or keep them for tests?
-3. Order: the scene tree first (steps 1–3), or the RmlUi panels first (step 4)?
+4. **Editor:** the Scene tree panel in the studio (eyes, selection, filter, panel highlight),
+   replacing the Outliner; the same tree as a toggleable panel in Quick Edit.
+5. **Editor:** the inspector for spawned entities and layers.
+6. **Studio: the UI viewer workspace:** open a panel's `.rml` (from the tree's highlight or a list),
+   shown through RmlUi with placeholder data; `ui_reload` on save. Planned in detail when reached.
+7. **Game:** the other screens as panel folders: the pause menu, the inventory station popup, the
+   level select, settings, pre-game and post-game.

@@ -1,17 +1,22 @@
 #pragma once
-// The mediators and the panel manager (docs/engine/ui.md; docs/design/UI.md).
+// The game's UI on RmlUi (docs/engine/ui.md): panels, their mediators and the panel manager.
 //
-// - A Mediator per open panel: opening the panel makes it, closing destroys it. The panel's widgets
-//   report only to it (by id), never to each other nor to game code; it edits its panel (then
-//   changed()) and calls the game. The same panel open twice has two mediators.
-// - The PanelManager: the stack of open panels (the top one gets the input), and the mediator between
-//   panels: a panel asks it to open another by name, never reaching it directly. It owns the scene's
-//   backend and theme.
+// - A panel is a RmlUi document: assets/ui/panels/<name>.rml (with its own .rcss beside it), styled
+//   by the current theme (assets/ui/themes/<theme>.rcss, put in front of the panel's own styles).
+// - A Mediator per open panel (the game's C++, one folder per panel): opening the panel makes it,
+//   closing destroys it. The panel's elements report to it by id (clicks, changes); it edits its
+//   document, calls the game, closes, or asks the manager to open another panel by name. The same
+//   panel open twice has two mediators.
+// - The PanelManager: the stack of open panels (the top one gets the keys) and the mediator between
+//   panels. Each owns a RmlUi context.
 //
 //   class TitleMediator : public Mediator { void onEvent(const Event& e) override { if (e.id == "quit") ... } };
-//   manager.define("title", [] { return Opened{titlePanel(), std::make_unique<TitleMediator>()}; });
+//   manager.define("title", [] { return std::make_unique<TitleMediator>(); }); // panels/title.rml
 //   manager.open("title");  ...each frame, in the state's render:  manager.frame(r, canvas);
-#include <dangine/ui/backend.h>
+#include <RmlUi/Core/ElementDocument.h>
+#include <RmlUi/Core/EventListener.h>
+
+#include <glm/vec2.hpp>
 
 #include <functional>
 #include <memory>
@@ -19,22 +24,48 @@
 #include <string_view>
 #include <vector>
 
+namespace dangine {
+class Renderer;
+}
+
 namespace dangine::ui {
 
 class PanelManager;
 
+// What the player did to an element, by the id of the element hit (or its nearest parent with one).
+struct Event {
+    enum class Type { Clicked, Changed };
+    Type type = Type::Clicked;
+    int panel = -1;
+    std::string id;
+    std::string value; // Changed: the form control's value
+};
+
+// The frame's input as the UI reads it, on the canvas (the manager fills it from dangine::input()).
+struct FrameInput {
+    glm::vec2 pointer{-1.0f}; // canvas pixels; negative: none (captured, outside)
+    bool pointerDown = false; // the left button held
+    bool clicked = false;     // it went down this frame
+    bool up = false, down = false, left = false, right = false; // navigation keys pressed this frame
+    bool accept = false;      // Enter: clicks the focused element
+    bool tab = false;
+};
+
 class Mediator {
 public:
     virtual ~Mediator() = default;
+    // The document is loaded (also after a reload or a theme change): fill it from the game.
+    virtual void onOpen() {}
     virtual void onEvent(const Event& event) = 0;
     // Escape on its panel (the top one): true when taken. Default: no.
     virtual bool onBack() { return false; }
 
 protected:
-    Panel& panel();           // its panel, to edit; then changed()
-    void changed();           // the backend rebuilds the panel
-    void close();             // after this event
-    PanelManager& manager();  // to open another panel by name
+    Rml::ElementDocument* document();
+    Rml::Element* element(std::string_view id); // null when the document has none
+    void setText(std::string_view id, std::string_view text); // an element's contents, as plain text
+    void close();                                              // after this event
+    PanelManager& manager();                                   // to open another panel by name
 
 private:
     friend class PanelManager;
@@ -42,64 +73,66 @@ private:
     int id_ = -1;
 };
 
-// A panel ready to open, and its mediator.
-struct Opened {
-    Panel panel;
-    std::unique_ptr<Mediator> mediator;
-};
-
-class PanelManager {
+class PanelManager : public Rml::EventListener {
 public:
-    PanelManager() = default;
-    ~PanelManager();
+    PanelManager();
+    ~PanelManager() override;
     PanelManager(const PanelManager&) = delete;
     PanelManager& operator=(const PanelManager&) = delete;
 
-    // The backend the panels are built on (the scene's pick); the open panels move onto a new one.
-    void setBackend(std::unique_ptr<Backend> backend);
-    Backend* backend() const { return backend_.get(); }
-    void setTheme(const Theme& theme);
-    const Theme& theme() const { return theme_; }
-
-    // A panel it can open by name (one panel asks for another: "settings" from the pause menu).
-    void define(std::string name, std::function<Opened()> make);
-    // Opens a defined panel on top; its id, or -1 if `name` is not defined.
+    // A panel it can open by name: its document is panels/<name>.rml.
+    void define(std::string name, std::function<std::unique_ptr<Mediator>()> make);
+    // Opens a defined panel on top; its id, or -1 if `name` is not defined or its document fails.
     int open(std::string_view name);
-    int open(Opened opened);
     void close(int id);
     void closeAll();
-
-    bool empty() const { return open_.empty(); }
-    std::string top() const;                // the top panel's name ("" none)
+    bool empty() const;
+    std::string top() const; // the top panel's name ("" none)
     bool isOpen(std::string_view name) const;
-    Panel* panel(int id);
-    void changed(int id); // the panel's model changed: rebuilt by the backend
+    Rml::ElementDocument* document(int id);
 
-    // The frame, from a state's render: reads dangine::input() onto `canvas`, runs the backend (the
-    // top panel gets the input), hands the events to the mediators, then closes what they closed.
+    // Reads every open panel's files again (and the theme): an edited .rml shows at once.
+    void reload();
+
+    // The frame, from a state's render: reads dangine::input() onto `canvas` (the current UI layer's
+    // size), hands the input to RmlUi (keys to the top panel), the events to the mediators, then draws
+    // the open panels in order on the renderer's current UI layer.
     void frame(Renderer& r, glm::vec2 canvas);
-    // The same with input given (tests, a state's own mapping).
     void frame(Renderer& r, glm::vec2 canvas, const FrameInput& input);
-    // Hands events to their panels' mediators (the backend's, or a test's).
-    void dispatch(const std::vector<Event>& events);
+    // Without drawing (tests): input, then the events.
+    void update(glm::vec2 canvas, const FrameInput& input);
+    // Hands the queued events to their mediators (frame does; tests that click elements directly).
+    void dispatchPending();
     // Escape: the top panel's mediator first; true when taken.
     bool back();
+
+    // Each open panel, its focused element and its elements with an id (text, box in canvas pixels), for ui_panels.
+    std::string describe() const;
+
+    void ProcessEvent(Rml::Event& event) override;
 
 private:
     struct Open {
         int id;
-        Panel panel;
+        std::string name;
+        Rml::ElementDocument* doc = nullptr;
         std::unique_ptr<Mediator> mediator;
         bool closing = false;
     };
     Open* find(int id);
-    void sweep(); // removes the panels closed during dispatch
+    Open* topOpen();
+    bool load(Open& o); // (re)loads its document with the theme in front
+    void focusFirst(Open& o);
+    void sweep();       // removes the panels closed during dispatch
 
-    std::unique_ptr<Backend> backend_;
-    Theme theme_;
-    std::vector<std::pair<std::string, std::function<Opened()>>> defined_;
+    std::string contextName_;
+    Rml::Context* context_ = nullptr;
+    std::string theme_; // the theme the documents were loaded with
+    std::vector<std::pair<std::string, std::function<std::unique_ptr<Mediator>()>>> defined_;
     std::vector<Open> open_;
+    std::vector<Event> pending_;
     int nextId_ = 1;
+    bool wasDown_ = false;
 };
 
 } // namespace dangine::ui

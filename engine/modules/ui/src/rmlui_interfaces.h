@@ -7,14 +7,21 @@
 #include <RmlUi/Core/SystemInterface.h>
 
 #include <string>
+#include <vector>
 
-namespace dangine::ui_rmlui {
+namespace dangine::ui {
+
+class PanelManager;
+// The panel managers alive (the console's ui_panels and ui_reload go through them).
+std::vector<PanelManager*>& liveManagers();
 
 // Starts RmlUi once (its interfaces set, then Rml::Initialise); later calls do nothing.
 void ensureRmlUi();
+// RmlUi was shut down (at exit): a panel manager still alive then leaves its context alone.
+bool rmlShutDown();
 // The renderer RmlUi draws on during a context's Render (set around it).
 void setRenderTarget(Renderer* renderer);
 // Loads a font face once per path (Rml::LoadFontFace); false if it cannot.
 bool ensureFont(const std::string& path);
 
-} // namespace dangine::ui_rmlui
+} // namespace dangine::ui

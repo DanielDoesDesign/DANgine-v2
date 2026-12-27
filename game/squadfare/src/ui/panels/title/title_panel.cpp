@@ -1,8 +1,7 @@
-#include "ui/panels/title_panel.h"
+#include "ui/panels/title/title_panel.h"
 
 #include <dangine/console.h>
 
-#include <memory>
 #include <utility>
 
 namespace squadfare {
@@ -27,11 +26,6 @@ private:
 
 } // namespace
 
-Opened titlePanel(std::function<void()> start) {
-    Panel p{.name = "title",
-            .root = column({label("PROJECT SQUADFARE", "title"), label(" "), button("start", "START"), button("options", "OPTIONS"), button("quit", "QUIT")}),
-            .frame = false};
-    return {std::move(p), std::make_unique<TitleMediator>(std::move(start))};
-}
+std::unique_ptr<Mediator> titleMediator(std::function<void()> start) { return std::make_unique<TitleMediator>(std::move(start)); }
 
 } // namespace squadfare

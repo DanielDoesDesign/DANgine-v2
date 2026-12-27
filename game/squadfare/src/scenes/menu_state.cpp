@@ -1,6 +1,6 @@
 #include "scenes/menu_state.h"
 
-#include "ui/panels/title_panel.h"
+#include "ui/panels/title/title_panel.h"
 
 #include <dangine/cvar.h>
 #include <dangine/devtools.h>
@@ -23,29 +23,15 @@ void MenuState::enter(Scene& scene) {
         backdrop_ = uploadImage(*renderer_, image, "menu backdrop");
         backdropSize_ = {static_cast<float>(image.width), static_cast<float>(image.height)};
     }
-    panels_.define("title", [this] { return titlePanel([this] { pendingLevels_ = true; }); });
-    followSettings();
+    panels_.define("title", [this] { return titleMediator([this] { pendingLevels_ = true; }); });
     goTo(page_);
     watch("ui_menu_panels", [this] { return panels_.empty() ? 0.0 : 1.0; }, "1 while the menu shows a dangine_ui panel (the title)");
-    watch("ui_menu_rmlui", [this] { return panels_.backend() && panels_.backend()->name() == "rmlui" ? 1.0 : 0.0; },
-          "1 when the menu's panels are on RmlUi (0: another backend, ui_backend)");
 }
 
 void MenuState::exit(Scene&) {
     panels_.closeAll();
-    panels_.setBackend(nullptr);
     if (renderer_ && backdrop_) renderer_->destroyTexture(backdrop_);
     backdrop_ = 0;
-}
-
-void MenuState::followSettings() {
-    const std::string backend = ui::backendFor(kBackend);
-    if (!panels_.backend() || panels_.backend()->name() != backend) {
-        log::info("menu: UI on '{}'", backend);
-        panels_.setBackend(ui::makeBackend(backend));
-    }
-    const ui::Theme* theme = ui::currentTheme();
-    if (theme && theme->name != themeName_) themeName_ = theme->name, panels_.setTheme(*theme);
 }
 
 void MenuState::goTo(Page page) {
@@ -68,7 +54,6 @@ void MenuState::render(Scene&, SceneFrame& f) {
         r.drawImage(backdrop_, at.x, at.y, size.x, size.y, {0.0f, 0.0f, 1.0f, 1.0f}, {0.173f, 0.173f, 0.173f, 1.0f});
     }
     if (page_ == Page::Title) {
-        followSettings();
         panels_.frame(r, canvas);
         if (pendingLevels_) pendingLevels_ = false, goTo(Page::Levels);
         return;

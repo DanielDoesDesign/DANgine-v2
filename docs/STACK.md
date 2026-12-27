@@ -28,7 +28,7 @@ user approves them (see CLAUDE.md).
 | **Blend2D** | anti-aliased 2D vector drawing for the editor's ortho views (editor library only) |
 | **cgltf** | reading glTF (`.glb`): the Blender cave levels (`gltf_model.h`) |
 | **Jolt Physics** | the collision world: static solids and terrain, casts, raycasts, overlaps, and the player and monsters as `CharacterVirtual` capsules (`collision.h`); built with clang-cl (`triplets/`) |
-| **RmlUi** (with FreeType) | the game's panels on HTML/CSS-like documents: one backend of the UI library (`dangine_ui_rmlui`, `docs/engine/ui.md`) |
+| **RmlUi** (with FreeType) | the game's UI standard: panels as RML / RCSS documents with a C++ mediator each (`dangine_ui`, `docs/engine/ui.md`) |
 | **doctest** | unit tests (`tests/test_*.cpp`) |
 
 Planned for M15 steps 15–21, already approved: **recastnavigation**

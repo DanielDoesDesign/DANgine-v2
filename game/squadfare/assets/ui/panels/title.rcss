@@ -1,0 +1,2 @@
+/* The title screen's own styles, after the theme's. */
+.title { margin-bottom: 4px; }

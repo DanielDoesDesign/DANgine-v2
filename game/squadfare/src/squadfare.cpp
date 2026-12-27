@@ -4,15 +4,13 @@
 #include "scenes/loading_state.h"
 #include "scenes/menu_state.h"
 #include "scenes/paused_state.h"
-#include "ui/themes.h"
 
 #include <dangine/console.h>
 #include <dangine/cvar.h>
 #include <dangine/devtools.h>
 #include <dangine/levels.h>
 #include <dangine/scene_machine.h>
-#include <dangine/ui/backend.h>
-#include <dangine/ui_rmlui/rmlui_backend.h>
+#include <dangine/ui/ui.h>
 
 #include <memory>
 
@@ -42,10 +40,8 @@ bool Squadfare::init(GameContext& ctx) {
     ctx.scenes.allow("loading", {"level"});
     ctx.scenes.allow("paused", {"level", "menu"});
 
-    // The game's UI (dangine_ui): the libraries to compare (draw built in, RmlUi), the source's themes.
-    ui::registerSettings();
-    ui_rmlui::registerBackend();
-    registerThemes();
+    // The game's UI (dangine_ui on RmlUi): panels, themes and fonts under assets/ui/.
+    ui::start("assets/ui");
 
     // What the level select picked (the source's SceneRouter meta): read by the level's game type.
     cvars().add("sf_game_type", "free", "the game type the level select picked last (a level's modes entry: free, war, ctf, deathmatch)");

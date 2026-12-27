@@ -1,0 +1,17 @@
+<!-- The title screen (main_menu.tscn): its mediator is src/ui/panels/title/title_panel.cpp.
+     Styled by the theme (assets/ui/themes/), then title.rcss. -->
+<rml>
+<head>
+    <title>title</title>
+    <link type="text/rcss" href="title.rcss"/>
+</head>
+<body>
+    <div class="col">
+        <p class="title">PROJECT SQUADFARE</p>
+        <p>&nbsp;</p>
+        <div id="start" class="btn" autofocus>START</div>
+        <div id="options" class="btn">OPTIONS</div>
+        <div id="quit" class="btn">QUIT</div>
+    </div>
+</body>
+</rml>

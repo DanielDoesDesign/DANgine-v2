@@ -94,7 +94,8 @@ Every key is a `bind_*` setting, rebindable in Settings > Controls.
 | `spawn` | spawn <prefab> [distance=2]: create a prefab in front of the player |
 | `step` | advance N game frames while paused |
 | `tile_at` | tile_at <x> <z>: the tile there (level, preset, rotation, material) and its surface height |
-| `ui_backends` | ui_backends: the UI libraries offered (ui_backend picks one) |
+| `ui_panels` | ui_panels: each open UI panel, its focused element and its elements with an id (text, box in canvas pixels) |
+| `ui_reload` | ui_reload: reads the open UI panels' .rml / .rcss files again |
 | `ui_themes` | ui_themes: the UI themes offered (ui_theme picks one) |
 | `wireframe` | toggle drawing the world as lines (F12 > View > Wireframe) |
 
@@ -184,9 +185,8 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `r_vsync` | `1` | wait for vertical sync |
 | `r_width` | `320` | internal (low-res) render width (ignored while r_fit is 1) |
 | `r_wireframe` | `0` | draw the world as lines (debug) |
-| `ui_backend` | `` | the game's UI library for every scene (draw, rmlui, ...: ui_backends); empty: each scene's own pick |
 | `ui_scale` | `0` | 2D overlay pixel size (0 = auto: about 400 UI lines, never below 1 pixel) |
-| `ui_theme` | `` | the game's UI theme by name (ui_themes); empty: the first |
+| `ui_theme` | `` | the game's UI theme by name (assets/ui/themes/<name>.rcss; ui_themes); empty: the first |
 
 # Squadfare
 

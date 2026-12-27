@@ -1,81 +1,78 @@
 # The game UI library {#ui}
 
-`dangine_ui` (`engine/modules/ui/`) is the opt-in module for a game's own panels: menus, HUDs and
-screens. The editor and the debug panels stay on Dear ImGui. A panel is plain data that names no
-library; a **backend** (the Bridge) builds it, draws it and reports what the player did. Each library
-is its own backend, so the same panel runs on any of them and they can be compared in the running
-game. The plan and its status: `docs/design/UI.md`.
+`dangine_ui` (`engine/modules/ui/`) is the opt-in module for a game's own panels (menus, HUDs,
+popups) on **RmlUi**, the standard for game UI (the user, 2026-12-28). The editor and the debug panels
+stay on Dear ImGui. RmlUi draws HTML/CSS-like documents (RML and RCSS) through the engine's renderer.
+The plans: `docs/design/UI.md` (how it began), `docs/design/SCENE_TREE.md` (what comes next).
 
 | Header | What |
 |---|---|
-| `dangine/ui/panel.h` | the panel model: `Widget` (column, row, label, button, toggle, selector, slider), `Panel` (name, root, anchor, frame, dimBelow), `Event` |
-| `dangine/ui/theme.h` | `Theme`: colours, font, sizes, spacing, border; a registry of named themes |
-| `dangine/ui/backend.h` | `Backend` (the Bridge), `FrameInput`, the backend registry, the `ui_backend` / `ui_theme` cvars |
-| `dangine/ui/panel_manager.h` | `Mediator` (one per open panel) and `PanelManager` (the stack of open panels) |
-| `dangine/ui_rmlui/rmlui_backend.h` | module `dangine_ui_rmlui`: the RmlUi backend, `registerBackend()` |
+| `dangine/ui/ui.h` | `ui::start(root)`: RmlUi, fonts, themes, the `ui_theme` cvar and the console commands |
+| `dangine/ui/panel_manager.h` | `Mediator` (one per open panel), `PanelManager` (the stack of open panels), `Event`, `FrameInput` |
 
-## The shape
+## A panel: files and a mediator
+
+Each panel is a folder of the game's code plus its RmlUi files:
 
 ```
-game logic ←→ Mediator (one per open panel) ←→ Panel (ours) ←→ Backend
-                   ↑                                            ├ "draw"  (built in, draw.h)
-              PanelManager (the stack)                          └ "rmlui" (dangine_ui_rmlui)
+game/<game>/src/ui/panels/<name>/<name>_panel.h / .cpp   its mediator: the logic, by element id
+game/<game>/assets/ui/panels/<name>.rml / .rcss          its layout and its own styles
+game/<game>/assets/ui/themes/<theme>.rcss                shared styles, put in front of every panel's
+game/<game>/assets/ui/fonts/**.ttf                       every font face, loaded at start
 ```
 
-- **Mediator.** Opening a panel makes its mediator; closing destroys it. Widgets report only to it, by
-  id (`Event::Clicked`, `Event::Changed` with `on`, `index` or `value`). It edits its panel and calls
-  `changed()`, calls the game, `close()`s, or asks `manager()` to open another panel by name.
-- **PanelManager.** The stack of open panels; the top one gets the input. It owns the scene's backend
-  and theme. `define(name, make)` registers a panel it can open; `frame(r, canvas)` from a state's
-  render reads `dangine::input()`, runs the backend, writes changed values into the model and hands
-  the events to the mediators. `back()` gives Escape to the top mediator.
-- **Backend.** `show`, `hide`, `setTheme` and `frame(r, canvas, input)` returning events. Backends
-  register by name (`registerBackend`); `makeBackend(name)` makes one, so a scene picks its library at
-  run time. `setBackend` moves the open panels onto the new one.
+- **The document** is plain RML; any element with an `id` reports clicks and changes. A click on an
+  element without an id goes to its nearest parent with one. `disabled` on an element silences it.
+  `autofocus` picks the element the keys start on (else the first `.btn`, `button` or `input`).
+- **The theme** (`ui_theme`, the first theme file by name when unset) is linked into the document's
+  head in front of its own styles, so a panel only adds what is its own. Squadfare's themes, `dan`
+  and `soft_retro`, define the classes its panels use: `.panel`, `.col`, `.row`, `.title`,
+  `.small`, `.btn`, `.disabled`, `body.dim`.
+- **The mediator** gets the events (`Event::Clicked` / `Changed` with the element id and value),
+  fills its document in `onOpen` (`setText(id, text)`, `element(id)`, `document()`), calls the
+  game, `close()`s, or asks `manager()` to open another panel by name. `onBack` takes Escape.
 
 ```cpp
 class TitleMediator : public ui::Mediator {
     void onEvent(const ui::Event& e) override { if (e.id == "quit") ... }
 };
-panels.define("title", [] { return ui::Opened{titlePanel(), std::make_unique<TitleMediator>()}; });
+panels.define("title", [] { return std::make_unique<TitleMediator>(); }); // assets/ui/panels/title.rml
 panels.open("title");
-// each frame, in the state's render:
+// each frame, in the state's render, on the UI layer it draws on:
 panels.frame(r, canvas);
 ```
 
-## The backends
+## The panel manager
 
-- **draw** (`src/draw_backend.cpp`, built in): an immediate layout on `draw.h` text and rects. Focus
-  moves with Up/Down/Tab, Left/Right turn selectors and sliders, Enter clicks; the mouse hovers and
-  clicks.
-- **rmlui** (`dangine_ui_rmlui`, RmlUi 6 with FreeType): each panel becomes an RML document with RCSS
-  made from the theme (`rml_document.cpp`); one RmlUi context per backend. RmlUi's render interface
-  draws through the renderer's `drawTriangles` (textured triangles on the UI batch) and clips with
-  `setUIClip` (a scissor per batch range); its textures are un-premultiplied to the UI shader's
-  straight alpha. Input comes from `FrameInput`: the pointer and buttons, Up/Down/Tab to RmlUi's
-  focus, Left/Right for selectors and ranges, Enter clicks the focused element. Fonts are loaded from
-  the theme's font path the first time a theme names them.
+The stack of open panels for a scene state (each manager owns a RmlUi context). The top panel gets
+the keys: Up / Down move the focus (RCSS `nav`), Tab, Left / Right for range inputs, Enter clicks the
+focused element; the mouse goes to whatever it is over. `frame(r, canvas)` reads `dangine::input()`
+on the canvas, hands the events to the mediators, then draws on the renderer's current UI layer.
+`update(canvas, input)` and `dispatchPending()` do the same without drawing (tests). Panels opened
+by a mediator during an event are shown at once; a closed one goes after the events.
 
-## Settings
+A modal is a panel opened on top: only the top panel takes the keys, and `body.dim` darkens what is
+beneath.
+
+## Console, for MCP
 
 | Name | What |
 |---|---|
-| `ui_backend` | cvar: the backend the panels use, for scenes that follow it (`ui_backends` lists them) |
-| `ui_theme` | cvar: the theme by name (`ui_themes` lists them) |
+| `ui_theme` | cvar: the theme by name; switching reloads the open panels |
+| `ui_themes` | the themes offered (`*` the current one) |
+| `ui_panels` | each open panel, its focused element, and every element with an id: its text and its box in canvas pixels (click it with `input_inject {"pointer": [x, y], ...}` at the box's centre) |
+| `ui_reload` | reads the open panels' `.rml` / `.rcss` files again: an edited file shows at once |
 
-A game calls `ui::registerSettings()` once, then registers its backends and themes. Squadfare's menu
-follows both live (`docs/squadfare/`), so `ui_backend draw` / `ui_backend rmlui` and
-`ui_theme soft_retro` swap the title screen without a restart.
+## Under it
 
-## Renderer support
+- RmlUi's render interface draws through `Renderer::drawTriangles` (textured triangles on the UI
+  batch, `Vertex2D`) and clips with `Renderer::setUIClip` (a scissor per batch range); its textures
+  are un-premultiplied to the UI shader's straight alpha. Its system interface is the engine's clock
+  and log. `Rml::Shutdown` runs at exit.
+- The UI root must be relative to the working folder (RmlUi reads `C:/` as a URL protocol and drops a
+  leading `..`); games use `assets/ui`.
+- Input injection (`input_inject`) keeps the pointer one update after held buttons are let go, so an
+  injected click is released where it was pressed (RmlUi fires `click` on the release).
 
-Two generic renderer calls back the libraries: `Renderer::drawTriangles(texture, vertices, indices,
-offset)` with `Vertex2D` (position, colour, uv), and `Renderer::setUIClip(rect)` (zero size: no clip).
-The UI batch splits its ranges where the clip changes and the GL backend sets a scissor per range.
-
-Input injection (`input_inject`) keeps the pointer one update after held buttons are let go, so an
-injected click is released where it was pressed (RmlUi fires `click` only on a release over the same
-element).
-
-Tests: `tests/test_ui_panels.cpp` (the model, the manager and mediators, the backend registry; no
-drawing).
+Tests: `tests/test_ui_panels.cpp` (documents loaded from a test folder, elements clicked directly:
+the theme, `onOpen`, events by id, disabled elements, a mediator opening and closing panels, Escape).

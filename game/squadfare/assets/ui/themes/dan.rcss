@@ -1,0 +1,52 @@
+/* Theme "dan": the source's default font VT323 (size 25 at its 1080 lines, about 16 here) and
+   ui/screens/widgets' dark look. Every panel gets it in front of its own styles (docs/engine/ui.md).
+   Classes panels use: .panel (a framed box), .col / .row, .title, .small, .btn, .disabled. */
+
+body {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    font-family: VT323;
+    font-size: 16px;
+    color: rgba(242, 242, 242, 255);
+}
+div, p { display: block; }
+body.dim { background-color: rgba(0, 0, 0, 140); }
+
+.panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin: 16px;
+    padding: 8px;
+    background-color: rgba(20, 23, 31, 217);
+    border: 1px rgba(140, 153, 179, 255);
+}
+.col { display: flex; flex-direction: column; align-items: center; }
+.row { display: flex; flex-direction: row; align-items: center; justify-content: center; }
+.col > * { margin: 3px 0px; }
+.row > * { margin: 0px 3px; }
+
+.title { font-size: 28px; color: rgba(255, 219, 89, 255); }
+.small { font-size: 12px; }
+.disabled { color: rgba(128, 128, 140, 255); }
+
+.btn {
+    min-width: 110px;
+    height: 20px;
+    line-height: 20px;
+    padding: 0px 8px;
+    text-align: center;
+    background-color: rgba(20, 23, 31, 217);
+    color: rgba(242, 242, 242, 255);
+    border: 1px rgba(140, 153, 179, 255);
+    tab-index: auto;
+    focus: auto;
+    nav: vertical;
+}
+.btn:hover { background-color: rgba(56, 77, 107, 242); }
+.btn:focus { background-color: rgba(56, 77, 107, 242); border-color: rgba(255, 219, 89, 255); }
+.btn.disabled { color: rgba(128, 128, 140, 255); }
