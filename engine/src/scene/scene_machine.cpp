@@ -1,0 +1,125 @@
+#include <dangine/scene_machine.h>
+
+#include <dangine/log.h>
+#include <dangine/scene.h>
+
+#include <algorithm>
+
+namespace dangine {
+
+SceneMachine::SceneMachine() = default;
+
+SceneMachine::~SceneMachine() {
+    while (!running_.empty()) leaveTop(); // every state exits before its scene goes
+}
+
+bool SceneMachine::add(SceneStateKind kind) {
+    if (kind.name.empty() || !kind.make) return false;
+    for (auto& k : kinds_)
+        if (k->name == kind.name) {
+            *k = std::move(kind);
+            return true;
+        }
+    kinds_.push_back(std::make_unique<SceneStateKind>(std::move(kind)));
+    return true;
+}
+
+bool SceneMachine::has(std::string_view name) const { return find(name) != nullptr; }
+
+void SceneMachine::allow(std::string_view from, std::vector<std::string> to) {
+    for (auto& [name, list] : allows_)
+        if (name == from) {
+            list = std::move(to);
+            return;
+        }
+    allows_.emplace_back(std::string(from), std::move(to));
+}
+
+const SceneStateKind* SceneMachine::find(std::string_view name) const {
+    for (const auto& k : kinds_)
+        if (k->name == name) return k.get();
+    return nullptr;
+}
+
+bool SceneMachine::allowed(std::string_view from, std::string_view to) const {
+    if (from.empty()) return true; // the first state: anything
+    for (const auto& [name, list] : allows_)
+        if (name == from) return std::find(list.begin(), list.end(), to) != list.end();
+    return true; // lists none: any
+}
+
+bool SceneMachine::go(std::string_view name) {
+    if (!find(name)) {
+        log::warn("scenes: no state '{}'", name);
+        return false;
+    }
+    if (!allowed(current(), name)) {
+        log::warn("scenes: '{}' may not go to '{}'", current(), name);
+        return false;
+    }
+    pending_ = std::string(name);
+    return true;
+}
+
+void SceneMachine::leaveTop() {
+    if (Scene* s = sceneAt(running_.size() - 1)) running_.back().state->exit(*s);
+    running_.pop_back(); // the state, then its scene if it owns one
+}
+
+bool SceneMachine::apply() {
+    if (pending_.empty()) return false;
+    const SceneStateKind* next = find(pending_);
+    pending_.clear();
+    if (!next || !allowed(current(), next->name)) return false; // removed or changed since asked
+
+    // Back from a state on top to the one beneath it: that one resumes as it was.
+    if (running_.size() >= 2 && running_.back().kind->over && running_[running_.size() - 2].kind == next) {
+        leaveTop();
+        return true;
+    }
+    Running r{next, nullptr, next->make()}; // made first: a factory that fails leaves all as it was
+    if (!r.state) {
+        log::warn("scenes: state '{}' made nothing", next->name);
+        return false;
+    }
+    if (!next->over)
+        while (!running_.empty()) leaveTop(); // everything running is left, top first
+    if (next->ownsScene) {
+        r.scene = std::make_unique<Scene>();
+        if (prepare) prepare(*r.scene);
+    }
+    running_.push_back(std::move(r));
+    if (Scene* s = sceneAt(running_.size() - 1)) running_.back().state->enter(*s);
+    return true;
+}
+
+void SceneMachine::update(float dt) {
+    if (running_.empty()) return;
+    if (Scene* s = currentScene()) running_.back().state->update(*s, dt);
+}
+
+void SceneMachine::render(FrameContext& frame) {
+    for (size_t i = 0; i < running_.size(); ++i)
+        if (Scene* s = sceneAt(i)) running_[i].state->render(*s, frame);
+}
+
+const std::string& SceneMachine::current() const {
+    static const std::string kNone;
+    return running_.empty() ? kNone : running_.back().kind->name;
+}
+
+Scene* SceneMachine::sceneAt(size_t index) const {
+    for (size_t i = index + 1; i-- > 0;)
+        if (running_[i].scene) return running_[i].scene.get();
+    return nullptr;
+}
+
+Scene* SceneMachine::currentScene() const { return running_.empty() ? nullptr : sceneAt(running_.size() - 1); }
+
+std::vector<std::string> SceneMachine::running() const {
+    std::vector<std::string> out;
+    for (const Running& r : running_) out.push_back(r.kind->name);
+    return out;
+}
+
+} // namespace dangine
