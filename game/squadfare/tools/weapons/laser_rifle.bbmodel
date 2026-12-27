@@ -1,0 +1,287 @@
+{
+ "meta": {
+  "format_version": "4.10",
+  "model_format": "free",
+  "box_uv": false
+ },
+ "name": "laser_rifle",
+ "resolution": {
+  "width": 16,
+  "height": 16
+ },
+ "elements": [
+  {
+   "name": "body",
+   "type": "cube",
+   "uuid": "8a1f1e80-dc4b-4582-aabd-9da703702cd0",
+   "from": [
+    -0.48,
+    0.0,
+    -2.0000000000000004
+   ],
+   "to": [
+    0.48,
+    0.96,
+    6.800000000000001
+   ],
+   "origin": [
+    0.0,
+    0.48,
+    2.4
+   ],
+   "rotation": [
+    -0.0,
+    0.0,
+    -0.0
+   ],
+   "autouv": 0,
+   "color": 0,
+   "faces": {
+    "north": {
+     "uv": [
+      1,
+      1,
+      3,
+      3
+     ],
+     "texture": 0
+    },
+    "south": {
+     "uv": [
+      1,
+      1,
+      3,
+      3
+     ],
+     "texture": 0
+    },
+    "west": {
+     "uv": [
+      1,
+      1,
+      3,
+      3
+     ],
+     "texture": 0
+    },
+    "east": {
+     "uv": [
+      1,
+      1,
+      3,
+      3
+     ],
+     "texture": 0
+    },
+    "down": {
+     "uv": [
+      1,
+      1,
+      3,
+      3
+     ],
+     "texture": 0
+    },
+    "up": {
+     "uv": [
+      1,
+      1,
+      3,
+      3
+     ],
+     "texture": 0
+    }
+   }
+  },
+  {
+   "name": "scope",
+   "type": "cube",
+   "uuid": "b6800125-eff2-427c-98fd-6faeb534c186",
+   "from": [
+    -0.44480000000000003,
+    -0.13280000000000003,
+    3.5344
+   ],
+   "to": [
+    0.6112,
+    4.747199999999999,
+    4.590400000000001
+   ],
+   "origin": [
+    0.0832,
+    2.3072,
+    4.0624
+   ],
+   "rotation": [
+    90.0,
+    0.0,
+    -0.0
+   ],
+   "autouv": 0,
+   "color": 0,
+   "faces": {
+    "north": {
+     "uv": [
+      1,
+      1,
+      3,
+      3
+     ],
+     "texture": 0
+    },
+    "south": {
+     "uv": [
+      1,
+      1,
+      3,
+      3
+     ],
+     "texture": 0
+    },
+    "west": {
+     "uv": [
+      1,
+      1,
+      3,
+      3
+     ],
+     "texture": 0
+    },
+    "east": {
+     "uv": [
+      1,
+      1,
+      3,
+      3
+     ],
+     "texture": 0
+    },
+    "down": {
+     "uv": [
+      1,
+      1,
+      3,
+      3
+     ],
+     "texture": 0
+    },
+    "up": {
+     "uv": [
+      1,
+      1,
+      3,
+      3
+     ],
+     "texture": 0
+    }
+   }
+  },
+  {
+   "name": "barrel",
+   "type": "cube",
+   "uuid": "50277cbe-cf78-45f4-bce6-281914d137f8",
+   "from": [
+    -0.288,
+    -4.16,
+    6.4319999999999995
+   ],
+   "to": [
+    0.288,
+    5.4399999999999995,
+    7.008
+   ],
+   "origin": [
+    0.0,
+    0.64,
+    6.72
+   ],
+   "rotation": [
+    90.0,
+    0.0,
+    -0.0
+   ],
+   "autouv": 0,
+   "color": 0,
+   "faces": {
+    "north": {
+     "uv": [
+      1,
+      1,
+      3,
+      3
+     ],
+     "texture": 0
+    },
+    "south": {
+     "uv": [
+      1,
+      1,
+      3,
+      3
+     ],
+     "texture": 0
+    },
+    "west": {
+     "uv": [
+      1,
+      1,
+      3,
+      3
+     ],
+     "texture": 0
+    },
+    "east": {
+     "uv": [
+      1,
+      1,
+      3,
+      3
+     ],
+     "texture": 0
+    },
+    "down": {
+     "uv": [
+      1,
+      1,
+      3,
+      3
+     ],
+     "texture": 0
+    },
+    "up": {
+     "uv": [
+      1,
+      1,
+      3,
+      3
+     ],
+     "texture": 0
+    }
+   }
+  }
+ ],
+ "outliner": [
+  "8a1f1e80-dc4b-4582-aabd-9da703702cd0",
+  "b6800125-eff2-427c-98fd-6faeb534c186",
+  "50277cbe-cf78-45f4-bce6-281914d137f8"
+ ],
+ "textures": [
+  {
+   "name": "laser_rifle.png",
+   "id": "0",
+   "uuid": "6ce6d093-e470-4ff1-bd81-444198209682",
+   "width": 16,
+   "height": 16,
+   "uv_width": 16,
+   "uv_height": 16,
+   "particle": false,
+   "render_mode": "default",
+   "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAGElEQVR4nGNQU3OAIwZiwCDUMApGAZUAABLYCMH5pNXNAAAAAElFTkSuQmCC"
+  }
+ ],
+ "muzzle": [
+  0.0,
+  0.04,
+  0.75
+ ]
+}

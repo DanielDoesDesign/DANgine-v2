@@ -30,3 +30,14 @@ a voxel, the same as MagicaVoxel's OBJ export). So a building's model in
 `assets/data/buildings.csv` can be either a generated or hand-edited `.vox`, or an OBJ exported from
 MagicaVoxel, as the Command's is. `model_scale` sizes it in game (the Command: 0.390625, the
 source's 0.625 x 0.625), and there is a column for each damage state.
+
+## weapons/
+
+The guns, from the source's gun scenes (`gameplay/guns/*/*.tscn`, primitives only; the Quaternius
+pack models the machine gun and plasma launcher add on top are left out).
+
+- `tscn_guns.py <source guns dir> > guns.json`: every box, cylinder, sphere and torus in gun space
+  (metres, +Z forward, +Y up), with its `albedo_color` and the muzzle.
+- `build_guns.py`: `guns.json` to `assets/models/guns/<id>/<id>.obj` (+ `.mtl`, 16x16 palette `.png`)
+  and `<id>.bbmodel` here. Cylinders become square blocks. Edit a gun in Blockbench and export its OBJ
+  over the asset; rerunning `build_guns.py` overwrites hand edits.

@@ -1,0 +1,3 @@
+newmtl disc_launcher
+Kd 1 1 1
+map_Kd disc_launcher.png

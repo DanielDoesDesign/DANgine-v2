@@ -1,0 +1,3 @@
+newmtl grenade_launcher
+Kd 1 1 1
+map_Kd grenade_launcher.png

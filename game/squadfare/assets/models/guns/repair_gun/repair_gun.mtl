@@ -1,0 +1,3 @@
+newmtl repair_gun
+Kd 1 1 1
+map_Kd repair_gun.png

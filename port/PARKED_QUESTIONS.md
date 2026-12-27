@@ -25,3 +25,7 @@ done and what to confirm.
    stays on team 1: which team you play changes Commands, spawners and gold, so it waits for you.
 7. **Main menu backdrop.** The source shows `Assets/images/bg3.jpg`; ours dims the loaded level
    behind (`sf_start_level`). Copy bg3.jpg across instead? OPTIONS does nothing, as in the source.
+8. **Gun models are built but not shown.** `assets/models/guns/` holds all eight (from the source
+   scenes, `tools/weapons/`). The source hangs the active gun on the agent's hand marker; our player
+   is an 8-direction sprite with the gun drawn in. Show the 3D gun at a hand point over the sprite,
+   or keep them for pickups and the HUD? The machine gun's colour is a guess (its `.material` is binary).

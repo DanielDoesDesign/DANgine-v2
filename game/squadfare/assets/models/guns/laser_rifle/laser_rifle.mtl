@@ -1,0 +1,3 @@
+newmtl laser_rifle
+Kd 1 1 1
+map_Kd laser_rifle.png
