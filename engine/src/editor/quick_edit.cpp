@@ -56,6 +56,11 @@ void Editor::setStudioShown(const std::string& id, bool on) {
 
 void Editor::loadQuickEdit() {
     if (const json w = editorSettingsEntry("workspace"); w.is_string()) workspace_ = w.get<std::string>(); // the studio's last workspace (its layout: editor_layout.ini)
+    if (const json t = editorSettingsEntry("studio_tab"); t.is_string()) { // the studio's last tab
+        const std::string tab = t.get<std::string>();
+        studioTab_ = tab == "Tables" ? StudioTab::Tables : tab == "UI" ? StudioTab::Ui : StudioTab::Level;
+        selectTab_ = true;
+    }
     const json j = editorSettingsEntry("quick_edit");
     if (!j.is_object()) return;
     if (const auto it = j.find("shown"); it != j.end() && it->is_object())
@@ -195,7 +200,7 @@ void Editor::quickEditBar() {
             if (savedAs_.empty()) openSaveAs_ = true;
             else save("", status_);
         }
-        if (has(edmod::DataTables)) dataTablesMenuItem();
+        dataTablesMenuItem();
         if (ImGui::MenuItem("Controls...")) showControls_ = true;
         ImGui::Separator();
         if (ImGui::MenuItem("Exit", "F4")) playRequested_ = true; // the host ends it, as F4

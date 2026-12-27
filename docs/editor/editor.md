@@ -72,7 +72,6 @@ how it appears there is the user's call (asked each time; `CLAUDE.md`).
 | Play | Play from the player start (F4), Edit in the full window on foot (Enter) |
 | Settings | a click: the Editor settings window |
 | Light mode / Dark mode | a click: the light / dark switch (below); in Quick Edit's bar too |
-| Workspace: <name> | the layouts: switch workspace, Save, Save as, Delete (below); the studio only |
 
 The Editor settings window's pages: **View**, a tick box per panel as Quick Edit's (Tools, Scene tree,
 Properties, the Profiler, and the game's `QuickEdit::panels` in the game colour); **Editor**;
@@ -140,20 +139,32 @@ code.
 
 Watch `ed_tree_entity`. Console `scene_entity <id>` prints what the inspector shows.
 
-## Workspaces (the studio only)
+## The studio's tabs (workspaces)
 
-A workspace is a saved layout of the studio's ImGui windows: where each window is, the docking tree
-and its sizes, which panels show, the maximised view and the ortho views. The bar's **Workspace**
-menu switches between the built-in **Initial view** (the default layout, built again, every panel
-shown) and the ones saved with **Save as**; **Save** keeps the current layout in the current custom
-workspace, **Delete** removes it. A switch is applied between frames (ImGui's settings loaded from
-memory). The last workspace's name is kept (`workspace` in `editor_settings.json`); the live layout
-itself stays in `editor_layout.ini`. Console: `ed_workspace [<name>|save <name>|delete <name>]`.
+Tabs run along the top of the studio, under the menu bar. Each tab is a workspace with its own dock
+space, so each keeps its own layout in `editor_layout.ini`:
 
-Files (`workspaces.h`): one JSON each, `<executable>/editor/workspaces/<name>.json` and the same in
-the source tree beside the game's assets (`game/<game>/editor/workspaces/`), so a saved layout
-survives the next build. The UI viewer workspace comes with the UI viewer (`docs/design/SCENE_TREE.md`
-step 6). Quick Edit has no workspaces: it is one layout that keeps itself per game (`game_layout.ini`).
+| Tab | What it holds |
+|---|---|
+| **Level** | the level editor: tools, the scene tree, Properties, the 3D and ortho views, the game's panels |
+| **Tables** | the data tables full screen (`dataTablesContents`), and at the right the selected row as a form (`dataTablesRowPanel`: a field per column with its description, Save, Revert, Undo) |
+| **UI** | the game's RmlUi panels (below) |
+
+The tabs and the Tables and UI workspaces are the engine's, the same for every game. Only the Level
+tab's contents come from the game. File > Data tables opens the Tables tab. The last tab is kept
+(`studio_tab` in `editor_settings.json`). Console `ed_tab [level|tables|ui]`, watch `ed_tab`
+(0, 1, 2). Each tab's own hint is in the hint bar; the status bar shows the last message.
+
+**Data tables are core.** The engine's table store (`data_tables.h`) finds every
+`assets/data/*.csv` by itself. The editor host gives it to the tables window when the game
+registers no `DataTableSource` of its own, so any game gets the Tables tab and Quick Edit's
+floating Data tables window. A game's readers that copy a table's values out register
+`onDataTableChanged` so an edit reaches them live.
+
+Saved custom layouts come later (`docs/design/STUDIO.md`). The code that saves and switches them is
+kept (`workspaces.h`, console `ed_workspace [<name>|save <name>|delete <name>]`); the bar's
+Workspace menu is gone. Quick Edit has no tabs: it is one layout that keeps itself per game
+(`game_layout.ini`).
 
 ## The editor host: how a game gets the editor
 
@@ -211,7 +222,6 @@ The editor is a core that every game gets, plus opt-in modules a game switches o
 | `edmod::Sculpt` | outdoor terrain: raise, lower |
 | `edmod::Blocks` | blockout boxes and ramps: the tool and its Lift / Lower / Box-ramp actions |
 | `edmod::Thumbnails` | pictures in the Place palette |
-| `edmod::DataTables` | the data tables window |
 
 A module that is off shows none of its tools, actions, views or windows, and its `edit` verbs refuse.
 Squadfare runs the core only (its tile tools will be its own); an `Editor` made directly, as the
@@ -241,9 +251,9 @@ The editor knows nothing about any game. It gets everything through the Scene an
   - `addEditModeOverride` swaps a game cvar while editing (the sandbox: god mode and frozen AI).
   
   A game's options are drawn in the game colour (`editorGameColour`, amber), so they read apart from the editor's own.
-- **Data tables**: `registerDataTablesCommands(DataTableSource)` (`data_tables_window.h`) gives the
-  Data tables window the game's tables, how to save and reload them, and the choices for a column
-  (the weapons' attack clips).
+- **Data tables**: nothing to do, the engine's store finds `assets/data/*.csv`. A game that needs
+  more (the choices for a column: the sandbox's attack clips) passes its own `DataTableSource` to
+  `registerDataTablesCommands` (`data_tables_window.h`).
 - **Commands**: `registerEditorCommands(editor)` adds the `edit` console command and the `ed_*`
   watches.
 

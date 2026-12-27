@@ -1,0 +1,104 @@
+// The studio's tabs along the top (docs/design/STUDIO.md): Level (the level editor), Tables (the data
+// tables, full screen) and UI (the game's RmlUi panels). Each tab is a workspace: its own dock space,
+// so each keeps its own layout in the one ImGui file. The tabs and the Tables and UI workspaces are the
+// same for every game; only the Level tab's contents come from the game (its panels, tools, prefabs).
+#include <dangine/editor/editor.h>
+#include <dangine/editor/data_tables_window.h>
+
+#include <imgui.h>
+#include <imgui_internal.h> // DockBuilder, BeginViewportSideBar
+
+#include <functional>
+
+namespace dangine {
+
+namespace {
+
+const char* tabName(Editor::StudioTab tab) {
+    switch (tab) {
+    case Editor::StudioTab::Tables: return "Tables";
+    case Editor::StudioTab::Ui: return "UI";
+    default: return "Level";
+    }
+}
+
+// A workspace's panel: docked, no close button (the tab owns its panels).
+void dockedPanel(const char* name, const std::function<void()>& body, ImGuiWindowFlags flags = 0) {
+    ImGuiWindowClass cls;
+    cls.DockNodeFlagsOverrideSet = ImGuiDockNodeFlags_NoCloseButton;
+    ImGui::SetNextWindowClass(&cls);
+    if (ImGui::Begin(name, nullptr, flags)) body();
+    ImGui::End();
+}
+
+// The dock space of a tab; `build` lays it out the first time (a layout from editor_layout.ini stays).
+ImGuiID tabDock(ImGuiViewport* vp, const char* id, bool& checked, const std::function<void(ImGuiID)>& build) {
+    const ImGuiID dock = ImGui::DockSpaceOverViewport(ImHashStr(id), vp);
+    if (!checked) {
+        checked = true;
+        const ImGuiDockNode* node = ImGui::DockBuilderGetNode(dock);
+        if (!node || !node->IsSplitNode()) {
+            ImGui::DockBuilderRemoveNode(dock);
+            ImGui::DockBuilderAddNode(dock, ImGuiDockNodeFlags_DockSpace);
+            ImGui::DockBuilderSetNodeSize(dock, vp->WorkSize);
+            build(dock);
+            ImGui::DockBuilderFinish(dock);
+        }
+    }
+    return dock;
+}
+
+} // namespace
+
+void Editor::setStudioTab(StudioTab tab) {
+    studioTab_ = tab;
+    selectTab_ = true;
+    focus3D_ = false; // the 3D view's keys stay with it only on the Level tab
+    setEditorSettingsEntry("studio_tab", tabName(tab));
+}
+
+void Editor::studioTabBar(ImGuiViewport* vp, float height) {
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(ImGui::GetStyle().WindowPadding.x, 2.0f));
+    const bool open = ImGui::BeginViewportSideBar("##studio_tabs", vp, ImGuiDir_Up, height, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings);
+    ImGui::PopStyleVar();
+    if (open && ImGui::BeginTabBar("##studio_tabbar", ImGuiTabBarFlags_NoTooltip)) {
+        for (StudioTab tab : {StudioTab::Level, StudioTab::Tables, StudioTab::Ui}) {
+            const ImGuiTabItemFlags flags = selectTab_ && tab == studioTab_ ? ImGuiTabItemFlags_SetSelected : 0;
+            if (ImGui::BeginTabItem(tabName(tab), nullptr, flags)) {
+                if (!selectTab_ && tab != studioTab_) setStudioTab(tab), selectTab_ = false; // a click
+                ImGui::EndTabItem();
+            }
+        }
+        selectTab_ = false;
+        ImGui::EndTabBar();
+    }
+    ImGui::End();
+}
+
+// The Tables tab: the tables in the middle, the selected row as a form at the right.
+void Editor::tablesWorkspace(ImGuiViewport* vp) {
+    static bool checked = false;
+    tabDock(vp, "studio_tables", checked, [](ImGuiID dock) {
+        ImGuiID centre = dock;
+        const ImGuiID right = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Right, 0.28f, nullptr, &centre);
+        ImGui::DockBuilderDockWindow("Tables###tables_sheet", centre);
+        ImGui::DockBuilderDockWindow("Row###tables_row", right);
+    });
+    dockedPanel("Tables###tables_sheet", [] { dataTablesContents(); });
+    dockedPanel("Row###tables_row", [] { dataTablesRowPanel(); });
+}
+
+// The UI tab: the game's RmlUi panels (step 3 draws them).
+void Editor::uiWorkspace(ImGuiViewport* vp) {
+    static bool checked = false;
+    tabDock(vp, "studio_ui", checked, [](ImGuiID dock) {
+        ImGuiID centre = dock;
+        const ImGuiID left = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Left, 0.2f, nullptr, &centre);
+        ImGui::DockBuilderDockWindow("Panels###ui_list", left);
+        ImGui::DockBuilderDockWindow("Panel###ui_view", centre);
+    });
+    dockedPanel("Panels###ui_list", [] { ImGui::TextDisabled("The game's UI panels"); });
+    dockedPanel("Panel###ui_view", [] {});
+}
+
+} // namespace dangine

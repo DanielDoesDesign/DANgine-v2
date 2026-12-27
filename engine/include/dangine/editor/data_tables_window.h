@@ -32,6 +32,15 @@ struct DataTableSource {
 
 // The game's tables, console commands and watches (ed_tables_open, ed_tables_dirty). Once, at start-up.
 void registerDataTablesCommands(DataTableSource tables);
+// The same on the engine's table store (data_tables.h: every assets/data/*.csv), the standard: the
+// editor host calls it when the game registered no source of its own.
+void registerDataTablesCommands();
+bool dataTablesRegistered();
+// The tables (a tab each) inside the current window: the studio's Tables tab docks them.
+void dataTablesContents();
+// The selected row as a form (a field per column, its description), with Save / Revert / Undo:
+// the Tables tab's side panel.
+void dataTablesRowPanel();
 // A menu item (the studio's View menu, Quick Edit's menu) that opens and closes the window.
 void dataTablesMenuItem();
 // Draws the window while it is open (every frame, inside the ImGui pass).

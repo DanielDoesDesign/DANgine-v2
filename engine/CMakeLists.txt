@@ -65,6 +65,7 @@ add_library(dangine STATIC
     src/devtools/perf_watch.cpp
     src/devtools/ui_items.cpp
     src/data/data_table.cpp
+    src/data/data_tables.cpp
     src/ui/control_indicator.cpp
     src/ui/fps_counter.cpp
     src/ui/speech_bubble.cpp
@@ -163,6 +164,7 @@ add_library(dangine_editor STATIC
     src/editor/editor_vertical.cpp
     src/editor/editor_settings.cpp
     src/editor/editor_scene_tree.cpp
+    src/editor/editor_studio_tabs.cpp
     src/editor/editor_gizmo.cpp
     src/editor/editor_parents.cpp
     src/editor/editor_tools.cpp

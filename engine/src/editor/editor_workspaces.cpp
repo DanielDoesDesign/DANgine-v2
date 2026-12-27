@@ -1,4 +1,4 @@
-// The studio's workspaces: the bar's Workspace menu, saving the layout, switching between frames
+// Saved studio layouts: saving the layout, switching between frames
 // (workspaces.h for the files; docs/editor/editor.md).
 #include <dangine/editor/editor.h>
 #include <dangine/editor/workspaces.h>
@@ -6,7 +6,6 @@
 #include <imgui.h>
 
 #include <algorithm>
-#include <cstdio>
 
 namespace dangine {
 
@@ -73,43 +72,6 @@ void Editor::applyPendingWorkspace() {
     workspace_ = name;
     setEditorSettingsEntry("workspace", workspace_);
     saveQuickEdit(); // the panels' ticks
-}
-
-// The bar's Workspace menu: the built-in layouts and the saved ones, then save / delete.
-void Editor::workspaceMenu() {
-    if (ImGui::BeginMenu(("Workspace: " + workspace_ + "###workspace").c_str())) {
-        for (const std::string& name : workspaces())
-            if (ImGui::MenuItem(name.c_str(), nullptr, name == workspace_)) switchWorkspace(name);
-        ImGui::Separator();
-        const bool custom = workspace_ != kInitialView;
-        if (ImGui::MenuItem("Save", nullptr, false, custom)) saveWorkspace(workspace_);
-        ImGui::SetItemTooltip("Keep the layout as it is now in this workspace.");
-        if (ImGui::MenuItem("Save as...")) {
-            saveWorkspacePopup_ = true;
-            std::snprintf(workspaceNameBuf_, sizeof(workspaceNameBuf_), "%s", custom ? workspace_.c_str() : "");
-        }
-        if (ImGui::MenuItem("Delete", nullptr, false, custom)) removeWorkspace(workspace_);
-        ImGui::EndMenu();
-    }
-    if (saveWorkspacePopup_) {
-        ImGui::OpenPopup("Save workspace");
-        saveWorkspacePopup_ = false;
-    }
-    if (ImGui::BeginPopupModal("Save workspace", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-        ImGui::TextUnformatted("The layout as it is now: windows, docking, which panels show.");
-        if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
-        const bool enter = ImGui::InputTextWithHint("##name", "name", workspaceNameBuf_, sizeof(workspaceNameBuf_), ImGuiInputTextFlags_EnterReturnsTrue);
-        const std::string name = workspaceName(workspaceNameBuf_);
-        ImGui::BeginDisabled(name.empty() || name == kInitialView);
-        if (ImGui::Button("Save") || (enter && !name.empty() && name != kInitialView)) {
-            saveWorkspace(name);
-            ImGui::CloseCurrentPopup();
-        }
-        ImGui::EndDisabled();
-        ImGui::SameLine();
-        if (ImGui::Button("Cancel")) ImGui::CloseCurrentPopup();
-        ImGui::EndPopup();
-    }
 }
 
 } // namespace dangine

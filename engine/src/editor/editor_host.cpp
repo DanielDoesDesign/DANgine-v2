@@ -7,6 +7,7 @@
 #include <dangine/scene_node.h>
 #include <dangine/cvar.h>
 #include <dangine/engine_menu.h>
+#include <dangine/editor/data_tables_window.h>
 #include <dangine/editor/editor_commands.h>
 #include <dangine/editor/editor_tools.h>
 #include <dangine/editor/thumbnails.h>
@@ -60,6 +61,7 @@ public:
     // The studio executable is the game flagged to start in the studio; from there both run alike.
     void start() override {
         if (!scripted_) editor_->loadQuickEdit(); // the game's view controls exist now (Game::init)
+        if (!dataTablesRegistered()) registerDataTablesCommands(); // the engine's table store: every assets/data/*.csv (the standard)
         if (studio_) enterStudio();
         showSim();
     }
@@ -163,6 +165,7 @@ public:
         }
         profilerWindow(); // the Profiler, in play too
         editor_->imgui();
+        if (!(editor_->active() && editor_->studio())) dataTablesWindow(); // Quick Edit's floating window (the studio has its Tables tab)
     }
     std::optional<Camera> viewCamera() const override {
         if (!editor_->ownsCamera()) return std::nullopt;                // Quick Edit on the game's camera

@@ -1,0 +1,102 @@
+# The studio's tabs, reflection and tweaks
+
+Status (2026-12-28): approved; steps 1 and 2 done. It takes over `SCENE_TREE.md` step 6
+(the UI viewer workspace); that plan's step 7 (the game's screens as panel folders) stays there.
+
+## Decisions (the user, 2026-12-28)
+
+- **Tabs along the top of the studio, one per workspace,** so it is clear where you are:
+  - **Level:** the studio as it is today: the level editor, the scene tree, the inspector, the views.
+  - **Tables:** the CSV table viewer, full screen. The panels beside it edit values and save them.
+    The Tweaks panel lives here too.
+  - **UI:** the game's RmlUi panels drawn in a window. No controls for now.
+- **Quick Edit is left alone.** It keeps opening the table editor in a window as today.
+- **An inspector like Unity's components:** a folding section per component, each field with its
+  own control. Not too generic: a game picks which of its structs show up (opt-in reflection), and
+  the editor keeps its shape.
+- **Reflection:** a small C++ macro describes a struct's fields (name, label, type, range). The
+  entity and its components stay plain structs: no base class, no cost per entity, no scripting.
+- **Tweaks:** every edit is a tweak until it is baked.
+  - A value is built from layers, each overriding the one before:
+    1. the C++ default;
+    2. the data table;
+    3. the level file's entry;
+    4. the tweaks.
+  - The table and the inspector are two views of the same values. A table cell edit is a tweak for
+    the whole kind. An inspector edit is a tweak for the whole kind or for this entity only (the
+    user picks). Both views show a tweaked value as tweaked.
+  - Tweaks are kept in one file per game in the source tree (`game/<game>/editor/tweaks.json`), so
+    they survive restarts.
+  - **Bake** sends each tweak to its real home: a table value into its CSV, a placed entity's into
+    the level file (both done by the editor), a C++ default into the source (by the LLM, when the
+    user asks).
+- **The Tweaks panel** is a summary of the tweaks file: each tweak, where it applies, the old and
+  new value, with revert, bake and clear. Studio only, in the Tables tab.
+- **Release builds ignore the tweaks file:** baking comes before a release.
+- **Sides:**
+  - engine: the reflection macro and registry, the tweak layers and file;
+  - editor: the tabs, the inspector's controls, the scope menu, the Tables and UI tabs, the Tweaks
+    panel;
+  - game: Squadfare registers its own structs and components.
+
+## Steps (numbered, each tested over MCP before the next)
+
+1. **Editor: the tabs.** A tab bar under the studio's menu bar: Level, Tables, UI. Each tab is a
+   workspace with its own docking layout, kept per game (`workspaces.h`), swapped between frames as
+   workspaces are now. The bar's Workspace menu goes. Level is today's layout. Proven by `ui_items`:
+   the tab bar, and each tab's windows after a switch.
+   *Done:* one dock space per tab (no layout swapping: each keeps its own in `editor_layout.ini`; Level
+   keeps today's, so a saved arrangement stays); `ed_tab`, watch `ed_tab`; the tab is kept.
+2. **Editor: the Tables tab.**
+   - The data tables window fills the middle, docked.
+   - A side panel works on the selected cell and row: the column, the value, Save, Revert, Undo, the
+     file.
+   - Quick Edit's window is unchanged.
+   *Done:* the engine's table store (`data_tables.h`: every `assets/data/*.csv`, read from the source
+   tree, saved to both; `onDataTableChanged`, polled each frame) is the standard source. Squadfare
+   had none, so its window was empty. The tables are core, not the opt-in `edmod::DataTables`. Proven
+   over MCP: `ed_tables` lists Squadfare's 11 tables; the Tables tab docks the sheet and the Row
+   panel; a row picked shows its form; `table_set` / `table_revert`; Quick Edit's window opens.
+3. **Editor: the UI tab.**
+   - A list of the game's panels (`assets/ui/panels/*.rml`).
+   - The chosen panel is drawn by its own `PanelManager` into an offscreen picture shown in a window.
+     No placeholder data, no controls.
+   - `ui_reload` refreshes it.
+4. **Engine: reflection** (`dangine/reflect.h`).
+   - `DANGINE_REFLECT(Type, field(...), ...)` builds a field table: name, label, type (bool, int,
+     float, vec2/3, colour, string, enum), range.
+   - A registry of reflected components, each with type-erased has / get on an entity.
+   - The engine registers its own components (Transform, Tint, LightSource, ...).
+   - Unit tests.
+5. **Editor: the component inspector.**
+   - Properties draws a folding section per reflected component an entity carries, a typed control
+     per field.
+   - Edits apply live.
+   - The scene tree's spawned entities use it too.
+6. **Engine: tweaks.**
+   - `tweaks.json` per game, the scopes (kind, or one placed entity by level and index) and the
+     layers.
+   - Applied at spawn, and live to the entities already there.
+   - Ignored in release builds.
+   - Console `tweaks` (list), `tweaks_clear`, and watches.
+7. **Editor: scopes in the inspector.**
+   - A right click on a field: this entity, all of its kind, revert.
+   - A marker on tweaked fields.
+8. **Game: Squadfare reflected.**
+   - Its per-kind structs (`MobArchetype` and the other table readers) and its components.
+   - One generic `readRow<T>(table, row)` replaces the hand-written readers. Proven: the same
+     values as before, field by field, on every table.
+9. **Tables and tweaks together.**
+   - A cell edit becomes a kind tweak: still highlighted after a restart, and shown as tweaked in
+     the inspector, and the other way round.
+   - Reflected columns get typed cells.
+   - The table's Save bakes its tweaks into the CSV.
+10. **Editor: the Tweaks panel** in the Tables tab.
+    - The list, with revert, clear, bake.
+    - Bake writes table tweaks to the CSVs and entity tweaks to the level file, and lists the C++
+      ones for the LLM: console `tweaks_bake_list` gives each one with where its default lives.
+
+## Open
+
+- Saved custom layouts (today's Save as): kept per tab, or dropped now that the tabs are the
+  workspaces?

@@ -21,6 +21,16 @@ void registerEditorCommands(Editor& editor) {
     watch("ed_active", [ed] { return ed->active() ? 1.0 : 0.0; }, "1 while the level editor is on");
     watch("ed_light", [] { return editorLookLight() ? 1.0 : 0.0; }, "editor: 1 while its look is light (the bar's Light mode / Dark mode switch, or a light theme)");
     watch("ed_selected", [ed] { return static_cast<double>(ed->selected()); }, "editor: selected entity index (-1 none)");
+    watch("ed_tab", [ed] { return static_cast<double>(ed->studioTab()); }, "editor: the studio's tab (0 Level, 1 Tables, 2 UI)");
+    console().addCommand("ed_tab", "ed_tab [level|tables|ui]: show or switch the studio's tab",
+                         [ed](const Console::Args& a, std::string& out) {
+                             if (a.size() > 1) {
+                                 using T = Editor::StudioTab;
+                                 ed->setStudioTab(a[1] == "tables" ? T::Tables : a[1] == "ui" ? T::Ui : T::Level);
+                             }
+                             static const char* kNames[] = {"level", "tables", "ui"};
+                             out += std::format("tab {}\n", kNames[static_cast<int>(ed->studioTab())]);
+                         });
     watch("ed_tree_entity", [ed] { return static_cast<double>(ed->treeEntity()); }, "editor: the spawned entity picked in the scene tree (0 none)");
     watch("ed_entities", [ed] { return static_cast<double>(ed->entityCount()); }, "editor: entities in the level document");
     watch("ed_blocks", [ed] { return static_cast<double>(ed->blockCount()); }, "editor: blockout shapes in the document");

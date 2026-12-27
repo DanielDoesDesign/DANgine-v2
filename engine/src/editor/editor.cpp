@@ -1282,10 +1282,8 @@ void Editor::studioMenuBar() {
             }
             ImGui::EndMenu();
         }
-        if (has(edmod::DataTables)) {
-            ImGui::Separator();
-            dataTablesMenuItem();
-        }
+        ImGui::Separator();
+        if (ImGui::MenuItem("Data tables")) setStudioTab(StudioTab::Tables); // the Tables tab
         ImGui::Separator();
         if (ImGui::MenuItem("Quit")) console().exec("quit");
         ImGui::EndMenu();
@@ -1331,7 +1329,6 @@ void Editor::studioMenuBar() {
     if (ImGui::MenuItem("Settings")) showSettings_ = true; // a click: the settings window, as Quick Edit's
     if (ImGui::MenuItem(editorLookLight() ? "Dark mode" : "Light mode")) toggleEditorLightDark(); // a quick switch over the theme (editor_look.h)
     ImGui::SetItemTooltip("Switch the editor between light and dark. Your theme stays as it is (Settings > Look).");
-    workspaceMenu(); // the layouts: the initial view and the saved ones (editor_workspaces.cpp)
     const std::string title = scene_->world.name + (dirty_ ? "  (unsaved)" : "");
     ImGui::SameLine(io.DisplaySize.x - ImGui::CalcTextSize(title.c_str()).x - ImGui::GetFontSize() * 2.7f);
     simBadge();
@@ -1344,6 +1341,13 @@ void Editor::studioMenuBar() {
 void Editor::studioStatusBar() {
     const ImGuiIO& io = ImGui::GetIO();
     const float em = ImGui::GetFontSize(); // columns in font units, so a bigger font still fits
+    if (studioTab_ != StudioTab::Level) { // the other tabs: the last message and the frame rate
+        ImGui::TextUnformatted(status_.c_str());
+        const float fpsW = ImGui::CalcTextSize("0000 fps").x;
+        ImGui::SameLine(io.DisplaySize.x - fpsW - em * 0.5f);
+        ImGui::Text("%.0f fps", io.Framerate);
+        return;
+    }
     ImGui::Text("%s", currentTool().label);
     ImGui::SameLine(em * 7.0f);
     ImGui::TextDisabled("%s", hoverShown_.empty() ? hoverText().c_str() : hoverShown_.c_str());
@@ -1386,11 +1390,33 @@ void Editor::studioUi() {
     ImGui::End();
     if (ImGui::BeginViewportSideBar("##hint", vp, ImGuiDir_Down, bar, kBar)) {
         if (ImGui::BeginMenuBar()) { // the tool's hint: what the mouse will do, and what the cursor is on
-            ImGui::TextUnformatted(mouseLine().c_str());
+            ImGui::TextUnformatted(studioTab_ == StudioTab::Tables ? "Tables: edits apply live in the game; Save writes the CSV (Ctrl+S)"
+                                   : studioTab_ == StudioTab::Ui  ? "UI: the game's panels as RmlUi draws them"
+                                                                  : mouseLine().c_str());
             ImGui::EndMenuBar();
         }
     }
     ImGui::End();
+    studioTabBar(vp, bar); // under the menu bar: Level, Tables, UI (editor_studio_tabs.cpp)
+    if (studioTab_ == StudioTab::Tables) tablesWorkspace(vp);
+    else if (studioTab_ == StudioTab::Ui) uiWorkspace(vp);
+    else levelWorkspace(vp);
+    saveAsPopup();
+    settingsUi();
+    controlsUi();
+    helpUi();
+    contextMenuUi();
+    std::string name;
+    if (openDialog_ && openLevelDialog(openDialog_, name)) openLevel_ = name;
+    if (newDialog_ && newLevelDialog(newDialog_, newOptions_, name)) {
+        if (writeLevel(name, newLevelTemplate(newOptions_))) openLevel_ = name;
+        else status_ = "Could not write " + levelFileName(name);
+    }
+}
+
+// The Level tab: the level editor (tools, the scene tree, properties, the 3D and ortho views).
+void Editor::levelWorkspace(ImGuiViewport* vp) {
+    const ImGuiIO& io = ImGui::GetIO();
     const ImGuiID dock = ImGui::DockSpaceOverViewport(0, vp, ImGuiDockNodeFlags_PassthruCentralNode);
     if (!layoutChecked_) { // a layout loaded from editor_layout.ini (the engine's ImGui file) stays as it was arranged
         layoutChecked_ = true;
@@ -1493,18 +1519,8 @@ void Editor::studioUi() {
       ImGui::End();
     }
     ImGui::PopStyleVar();
-    saveAsPopup();
-    settingsUi();
-    controlsUi();
-    helpUi();
-    contextMenuUi();
-    std::string name;
-    if (openDialog_ && openLevelDialog(openDialog_, name)) openLevel_ = name;
-    if (newDialog_ && newLevelDialog(newDialog_, newOptions_, name)) {
-        if (writeLevel(name, newLevelTemplate(newOptions_))) openLevel_ = name;
-        else status_ = "Could not write " + levelFileName(name);
-    }
 }
+
 std::string Editor::hoverText() const {
     // What the mouse points at in the 3D view, else the crosshair.
     const Camera& cam = viewCamera();

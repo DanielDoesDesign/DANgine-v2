@@ -25,6 +25,7 @@
 #include <dangine/console.h>
 #include <dangine/engine_menu.h>
 #include <dangine/cvar.h>
+#include <dangine/data_tables.h>
 #include <dangine/files.h>
 #include <dangine/imgui_look.h>
 #include <dangine/log.h>
@@ -595,6 +596,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
             if (e.stepFrames > 0) ticks = 1, --e.stepFrames;
         }
         eventsZone.end();
+        pollDataTables(); // readers of an edited table rebuild before the tick (data_tables.h)
         for (int i = 0; i < ticks; ++i) {
             DANGINE_ZONE("tick");
             e.gameTime += kTickSeconds;

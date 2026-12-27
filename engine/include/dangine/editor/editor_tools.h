@@ -44,8 +44,7 @@ enum Module : unsigned {
     Sculpt = 4,      // outdoor terrain: raise, lower
     Blocks = 8,      // blockout boxes and ramps: the tool and its actions
     Thumbnails = 16, // pictures in the Place palette
-    DataTables = 32, // the data tables window
-    All = 63,
+    All = 31, // (the data tables are core: the studio's Tables tab, Quick Edit's window)
 };
 } // namespace edmod
 

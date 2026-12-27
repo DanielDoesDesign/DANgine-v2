@@ -551,8 +551,13 @@ private:
     void setStudioShown(const std::string& id, bool on);
     void studioViewPage(); // the studio settings' View page: a tick box per panel, the camera's options
     void studioMenuBar();  // File, Edit, View, Play, Settings (a click), the level's name
-    // Studio workspaces (workspaces.h): the bar's Workspace menu, and a switch applied between frames.
+    // Saved layouts (workspaces.h): the console's ed_workspace, a switch applied between frames (custom
+    // layouts in the UI come later: docs/design/STUDIO.md).
 public:
+    // The studio's tabs along the top, each a workspace with its own dock space (editor_studio_tabs.cpp).
+    enum class StudioTab { Level, Tables, Ui };
+    StudioTab studioTab() const { return studioTab_; }
+    void setStudioTab(StudioTab tab); // kept in editor_settings.json; the tab bar follows next frame
     static constexpr const char* kInitialView = "Initial view"; // the built-in default layout
     const std::string& workspace() const { return workspace_; }
     std::vector<std::string> workspaces() const; // the built-in ones, then the saved ones
@@ -561,12 +566,15 @@ public:
     bool removeWorkspace(const std::string& name);
     void applyPendingWorkspace(); // the host's update, before ImGui's frame
 private:
-    void workspaceMenu();
     nlohmann::json captureWorkspace() const;
     std::string workspace_ = kInitialView;
     std::string pendingWorkspace_;
-    bool saveWorkspacePopup_ = false;
-    char workspaceNameBuf_[64] = {};
+    StudioTab studioTab_ = StudioTab::Level;
+    bool selectTab_ = true; // the tab bar brings studioTab_ forward next frame (at start, or a switch from code)
+    void studioTabBar(ImGuiViewport* vp, float height);
+    void levelWorkspace(ImGuiViewport* vp); // the level editor: today's studio
+    void tablesWorkspace(ImGuiViewport* vp); // the data tables, full screen
+    void uiWorkspace(ImGuiViewport* vp);     // the game's RmlUi panels
     void studioStatusBar();
     std::vector<std::string> savedOverrides_; // the game's values of the edit-mode overrides, back when editing ends
     void applyEditCheats(bool editing);

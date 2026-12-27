@@ -87,7 +87,6 @@ Scene: riverlands
    (`componentsOf`). A placed entity gains a Components header. Console `scene_entity`. Proven over
    MCP: the World layer's settings in Properties (`ui_items`), a turret part's inspector (Yaw,
    Components), `scene_entity` on the turret and its parts.
-6. **Studio: the UI viewer workspace:** open a panel's `.rml` (from the tree's highlight or a list),
-   shown through RmlUi with placeholder data; `ui_reload` on save. Planned in detail when reached.
+6. **Studio: the UI viewer.** Moved to `STUDIO.md` (step 3, the studio's UI tab).
 7. **Game:** the other screens as panel folders: the pause menu, the inventory station popup, the
    level select, settings, pre-game and post-game.

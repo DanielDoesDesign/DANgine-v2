@@ -9,6 +9,8 @@
 // edits, sync() puts the edits back and raises the "changed on disk" notice (Reload / Keep mine).
 #include <dangine/editor/data_tables_window.h>
 
+#include <dangine/data_tables.h>
+
 #include <dangine/console.h>
 #include <dangine/data_table.h>
 #include <dangine/devtools.h>
@@ -675,7 +677,26 @@ std::string listing() {
 
 } // namespace
 
+static bool g_registered = false;
+
+void registerDataTablesCommands() {
+    DataTableSource src;
+    src.names = [] () -> const std::vector<std::string>& {
+        static std::vector<std::string> names = dataTableNames();
+        return names;
+    };
+    src.table = [](std::string_view name) { return dataTable(name); };
+    src.path = [](std::string_view name) { return dataTablePath(name); };
+    src.save = [](std::string_view name, std::string& message) { return saveDataTable(name, message); };
+    src.reload = [](std::string_view name, std::string& message) { return reloadDataTable(name, message); };
+    src.helpFile = [] { return dataTablePath("README").replace_extension(".md"); };
+    registerDataTablesCommands(std::move(src));
+}
+
+bool dataTablesRegistered() { return g_registered; }
+
 void registerDataTablesCommands(DataTableSource tables) {
+    g_registered = true;
     source() = std::move(tables);
     auto& c = console();
     c.addCommand("ed_tables", "ed_tables [open|close]: the Data tables window; lists the tables (rows, unsaved edits)",
@@ -762,10 +783,9 @@ void dataTablesWindow() {
         st.focused = false;
         return;
     }
-    // While the window has focus the keyboard is its own (Ctrl+S saves the table, not the level).
-    if (st.focused) ImGui::SetNextFrameWantCaptureKeyboard(true);
     const float em = ImGui::GetFontSize();
-    ImGui::SetNextWindowSize(ImVec2(em * 60.0f, em * 26.0f), ImGuiCond_FirstUseEver);
+    const ImVec2 screen = ImGui::GetMainViewport()->WorkSize; // never wider or taller than the window
+    ImGui::SetNextWindowSize(ImVec2(std::min(em * 60.0f, screen.x * 0.9f), std::min(em * 26.0f, screen.y * 0.8f)), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_FirstUseEver, ImVec2(0.5f, 0.5f));
     std::vector<Sheet>& list = sheets();
     bool anyDirty = false;
@@ -776,6 +796,14 @@ void dataTablesWindow() {
         ImGui::End();
         return;
     }
+    dataTablesContents();
+    ImGui::End();
+}
+
+void dataTablesContents() {
+    State& st = state();
+    if (st.focused) ImGui::SetNextFrameWantCaptureKeyboard(true); // the keyboard is the tables' (Ctrl+S saves the table, not the level)
+    std::vector<Sheet>& list = sheets();
     st.focused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
     if (list.empty()) ImGui::TextDisabled("No data tables loaded");
     if (ImGui::BeginTabBar("##tables")) {
@@ -792,7 +820,52 @@ void dataTablesWindow() {
         st.selectTab = -1;
         ImGui::EndTabBar();
     }
-    ImGui::End();
+}
+
+void dataTablesRowPanel() {
+    State& st = state();
+    std::vector<Sheet>& list = sheets();
+    if (list.empty() || st.current < 0 || st.current >= static_cast<int>(list.size())) return ImGui::TextDisabled("No data tables loaded");
+    Sheet& s = list[static_cast<std::size_t>(st.current)];
+    DataTable& t = *tableOf(s);
+    const float em = ImGui::GetFontSize();
+    ImGui::Text("%s", s.name.c_str());
+    ImGui::SameLine();
+    ImGui::TextDisabled("%d rows, %d columns", t.rowCount(), t.columnCount());
+    ImGui::BeginDisabled(!s.dirty);
+    if (ImGui::Button("Save")) save(s);
+    ImGui::SetItemTooltip("Write %s.csv to the source tree and next to the game", s.name.c_str());
+    ImGui::SameLine();
+    if (ImGui::Button("Revert")) revert(s);
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    ImGui::BeginDisabled(s.undo.empty());
+    if (ImGui::Button("Undo")) undo(s);
+    ImGui::EndDisabled();
+    if (s.dirty) ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.3f, 1.0f), "unsaved (%d cells)", changedCells(s));
+    else ImGui::TextDisabled("saved");
+    if (!s.status.empty()) ImGui::TextDisabled("%s", s.status.c_str());
+    ImGui::Separator();
+    const int row = s.selected;
+    if (row < 0 || row >= t.rowCount()) return ImGui::TextDisabled("Click a row's id to edit it here.");
+    ImGui::Text("Row  %s", t.id(row).c_str());
+    if (!ImGui::BeginTable("##row", 2, ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY)) return;
+    ImGui::TableSetupColumn("column", ImGuiTableColumnFlags_WidthFixed, em * 9.0f);
+    ImGui::TableSetupColumn("value", ImGuiTableColumnFlags_WidthStretch);
+    const bool fresh = !s.savedRows.contains(t.id(row));
+    for (int c = 1; c < t.columnCount(); ++c) {
+        ImGui::TableNextRow();
+        ImGui::PushID(c);
+        ImGui::TableSetColumnIndex(0);
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted(t.columnName(c).c_str());
+        if (const std::string& help = columnHelp(s.name, t.columnName(c)); !help.empty()) ImGui::SetItemTooltip("%s", help.c_str());
+        ImGui::TableSetColumnIndex(1);
+        if (cellChanged(s, t, row, c)) ImGui::TableSetBgColor(ImGuiTableBgTarget_CellBg, fresh ? IM_COL32(40, 130, 60, 110) : IM_COL32(150, 105, 20, 110));
+        cellUi(s, t, row, c);
+        ImGui::PopID();
+    }
+    ImGui::EndTable();
 }
 
 } // namespace dangine
