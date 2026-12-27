@@ -61,5 +61,6 @@ death action.
 
 ## Next (parked 2026-12-27)
 
-- The terrain generator (WorldGen/TerrainGen + Features: Perlin via glm::simplex, smoothing, TileResolver, CliffBrush reusing the tile editor's patterns) as a tile-editor tool. Not started.
+- The terrain generator (WorldGen/TerrainGen + Features: Perlin via glm::simplex, smoothing, TileResolver, CliffBrush reusing the tile editor's patterns) as a tile-editor tool. **Paused by the user.**
+- Combat will change a lot (the user, 2026-12-27): no combat tests; keep combat work to what the port needs.
 - The slash VFX (slash.res and its shader).
