@@ -30,7 +30,7 @@
 
 #include <dangine/dangine.h>
 
-namespace dangine { class Thumbnails; struct TypeInfo; }
+namespace dangine { class Thumbnails; struct TypeInfo; struct FieldInfo; }
 #include <imgui.h>
 #include <nlohmann/json.hpp>
 
@@ -418,6 +418,8 @@ private:
     void layerUi();     // Properties for a layer picked in the tree
     void componentsUi(EntityId e); // the components an entity carries (Properties): a section per reflected one
     void componentFieldsUi(EntityId e, const TypeInfo& type);
+    void fieldScopeMenu(EntityId e, const TypeInfo& type, const FieldInfo& field); // right click: keep for / revert
+    void commitTweak(); // an inspector edit, once its control is let go, becomes a tweak (tweaks.h)
     void saveAsPopup();
     static bool writeLevel(const std::string& name, const nlohmann::ordered_json& doc); // both asset trees
     std::string hoverText() const;
@@ -486,6 +488,13 @@ private:
     std::pair<int, bool> treeShown_{-1, false}; // the selection the scene tree last drew (opens its folders when it changes)
     EntityId treeShownEntity_ = kNoEntity;
     EntityId treeEntity_ = kNoEntity; // a spawned entity picked in the scene tree (it has no document entry)
+    struct PendingTweak {
+        EntityId e = kNoEntity;
+        std::string component, field;
+        nlohmann::json was; // the value before the edit
+    };
+    std::optional<PendingTweak> tweakPending_; // an inspector edit not let go yet
+    bool tweakForKind_ = false; // new inspector tweaks: the whole kind, else this entity
     std::string treeLayer_;           // a layer picked in the scene tree ("" none)
     void pickInTree(EntityId e, const std::string& layer); // a spawned entity or a layer (the other cleared)
     bool openSaveAs_ = false;

@@ -10,6 +10,7 @@
 #include <dangine/scene_node.h>
 #include <dangine/scene_tree.h>
 #include <dangine/editor/reflect_widgets.h>
+#include <dangine/tweaks.h>
 
 #include <imgui.h>
 
@@ -197,13 +198,34 @@ void Editor::spawnedUi() {
 }
 
 // The entity's components, Unity style: a folding section per reflected component (the engine's and
-// the game's, reflect.h) with a control per field, edited live; the others named below them.
+// the game's, reflect.h) with a control per field, edited live; the others named below them. An edit
+// becomes a tweak (tweaks.h) when its control is let go: for this placed entity or its whole kind.
 void Editor::componentsUi(EntityId e) {
+    commitTweak();
     Registry& reg = scene_->registry;
-    std::vector<std::string> shown;
-    for (const TypeInfo* t : reflectedComponents()) {
-        if (!t->has(reg, e)) continue;
-        shown.push_back(t->name);
+    std::vector<const TypeInfo*> shown;
+    for (const TypeInfo* t : reflectedComponents())
+        if (t->has(reg, e)) shown.push_back(t);
+    if (!shown.empty() && kTweaksEnabled) {
+        const Name* name = reg.get<Name>(e);
+        const LevelRef* ref = reg.get<LevelRef>(e);
+        const bool kind = name && !name->kind.empty(), placed = ref && ref->index >= 0;
+        if (!kind && !placed) {
+            ImGui::TextDisabled("Edits are live only (no kind, no level entry)");
+        } else {
+            ImGui::TextDisabled("Edits kept for:");
+            ImGui::SameLine();
+            ImGui::BeginDisabled(!placed);
+            if (ImGui::RadioButton("This entity", placed && (!tweakForKind_ || !kind))) tweakForKind_ = false;
+            ImGui::EndDisabled();
+            ImGui::SameLine();
+            ImGui::BeginDisabled(!kind);
+            const std::string all = kind ? "All " + name->kind : std::string("All of its kind");
+            if (ImGui::RadioButton(all.c_str(), kind && (tweakForKind_ || !placed))) tweakForKind_ = true;
+            ImGui::EndDisabled();
+        }
+    }
+    for (const TypeInfo* t : shown) {
         ImGui::PushID(t->name.c_str());
         if (ImGui::TreeNodeEx(t->name.c_str(), ImGuiTreeNodeFlags_SpanAvailWidth | ImGuiTreeNodeFlags_FramePadding)) {
             componentFieldsUi(e, *t);
@@ -213,7 +235,7 @@ void Editor::componentsUi(EntityId e) {
     }
     std::string line;
     for (const std::string& c : componentsOf(*scene_, e))
-        if (std::ranges::find(shown, c) == shown.end()) line += (line.empty() ? "" : ", ") + c;
+        if (std::ranges::none_of(shown, [&](const TypeInfo* t) { return t->name == c; })) line += (line.empty() ? "" : ", ") + c;
     if (shown.empty() && line.empty()) return ImGui::TextDisabled("None of the engine's (the game's own are not reflected yet)");
     if (!line.empty()) {
         ImGui::PushTextWrapPos(0.0f);
@@ -222,15 +244,71 @@ void Editor::componentsUi(EntityId e) {
     }
 }
 
-// One component's fields, live (the game may set them again).
+// One component's fields, live (the game may set them again); a tweaked one in the tweak colour.
 void Editor::componentFieldsUi(EntityId e, const TypeInfo& type) {
     void* obj = type.get(scene_->registry, e);
     if (!obj) return;
     for (const FieldInfo& f : type.fields) {
+        const Tweak* tw = findTweak(*scene_, e, type.name, f.name);
+        const std::string note = tw ? std::format("tweaked for {} (was {}); right click: keep for, revert", tw->where(), tw->was.dump()) : "";
+        const nlohmann::json before = tweakPending_ ? nlohmann::json() : fieldToJson(f, obj);
         ImGui::PushID(f.name.c_str());
-        fieldWidget(f, obj);
+        if (fieldWidget(f, obj, tw ? note.c_str() : nullptr) && !tweakPending_) tweakPending_ = PendingTweak{e, type.name, f.name, before};
+        if (ImGui::BeginPopupContextItem("##scope")) {
+            fieldScopeMenu(e, type, f);
+            ImGui::EndPopup();
+        }
         ImGui::PopID();
     }
+}
+
+// A field's right-click menu: keep its value for this entity or the whole kind (moving a tweak that
+// is in the other scope), or revert its tweak.
+void Editor::fieldScopeMenu(EntityId e, const TypeInfo& type, const FieldInfo& field) {
+    ImGui::TextDisabled("%s.%s", type.name.c_str(), field.name.c_str());
+    ImGui::Separator();
+    const Tweak* tw = findTweak(*scene_, e, type.name, field.name);
+    const auto keep = [&](Tweak::Scope scope) {
+        Tweak t;
+        if (!tweakFor(*scene_, e, scope, type.name, field.name, t)) return;
+        const std::optional<std::string> moved = tw && tw->scope != scope ? std::optional(tw->key()) : std::nullopt;
+        if (tw) t.was = tw->was;
+        std::string why;
+        if (!setTweak(*scene_, t, &why)) return void(status_ = why);
+        if (moved) revertTweak(*scene_, *moved);
+        status_ = "tweaked " + t.key();
+    };
+    Tweak probe;
+    const bool placed = tweakFor(*scene_, e, Tweak::Scope::Entity, type.name, field.name, probe);
+    // `tw` points into the tweak list: each action changes it, so each returns.
+    if (ImGui::MenuItem("Keep for this entity", nullptr, tw && tw->scope == Tweak::Scope::Entity, placed && kTweaksEnabled))
+        return keep(Tweak::Scope::Entity);
+    const bool kind = tweakFor(*scene_, e, Tweak::Scope::Kind, type.name, field.name, probe);
+    const std::string all = kind ? "Keep for all " + probe.kind : std::string("Keep for all of its kind");
+    if (ImGui::MenuItem(all.c_str(), nullptr, tw && tw->scope == Tweak::Scope::Kind, kind && kTweaksEnabled)) return keep(Tweak::Scope::Kind);
+    const std::string revert = tw ? "Revert (" + tw->where() + ")" : std::string("Revert");
+    if (ImGui::MenuItem(revert.c_str(), nullptr, false, tw != nullptr)) {
+        status_ = "reverted " + tw->key();
+        revertTweak(*scene_, tw->key());
+    }
+}
+
+// The edit made in the inspector, once no control is held: a tweak in the field's tweak's scope, or
+// the scope picked above the components (the other one when that one does not apply).
+void Editor::commitTweak() {
+    if (!tweakPending_ || ImGui::IsAnyItemActive()) return;
+    const PendingTweak p = *tweakPending_;
+    tweakPending_.reset();
+    if (!kTweaksEnabled || !scene_->registry.alive(p.e)) return;
+    const Tweak* old = findTweak(*scene_, p.e, p.component, p.field);
+    const Tweak::Scope first = old ? old->scope : tweakForKind_ ? Tweak::Scope::Kind : Tweak::Scope::Entity;
+    const Tweak::Scope second = first == Tweak::Scope::Kind ? Tweak::Scope::Entity : Tweak::Scope::Kind;
+    Tweak t;
+    if (!tweakFor(*scene_, p.e, first, p.component, p.field, t) && (old || !tweakFor(*scene_, p.e, second, p.component, p.field, t)))
+        return void(status_ = p.component + "." + p.field + ": live only (no kind, no level entry)");
+    if (!old) t.was = p.was;
+    std::string why;
+    status_ = setTweak(*scene_, t, &why) ? "tweaked " + t.key() : why;
 }
 
 void Editor::pickInTree(EntityId e, const std::string& layer) {

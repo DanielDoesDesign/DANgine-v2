@@ -1,6 +1,6 @@
 # The studio's tabs, reflection and tweaks
 
-Status (2026-12-28): approved; steps 1 to 6 done. It takes over `SCENE_TREE.md` step 6
+Status (2026-12-28): approved; steps 1 to 7 done. It takes over `SCENE_TREE.md` step 6
 (the UI viewer workspace); that plan's step 7 (the game's screens as panel folders) stays there.
 
 ## Decisions (the user, 2026-12-28)
@@ -105,6 +105,10 @@ Status (2026-12-28): approved; steps 1 to 6 done. It takes over `SCENE_TREE.md` 
 7. **Editor: scopes in the inspector.**
    - A right click on a field: this entity, all of its kind, revert.
    - A marker on tweaked fields.
+   *Done:* an inspector edit becomes a tweak when its control is let go (the field's tweak's scope,
+   else the "Edits kept for" choice above the sections); right click: keep for this entity / all of
+   the kind (moving the tweak), revert. Proven over MCP in the studio: a tick on a sprite's
+   Fullbright makes an entity tweak; moved to the kind (every sprite follows) and back; reverted.
 8. **Game: Squadfare reflected.**
    - Its per-kind structs (`MobArchetype` and the other table readers) and its components.
    - One generic `readRow<T>(table, row)` replaces the hand-written readers. Proven: the same

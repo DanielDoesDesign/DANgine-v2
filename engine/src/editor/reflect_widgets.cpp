@@ -10,7 +10,8 @@
 
 namespace dangine {
 
-bool fieldWidget(const FieldInfo& f, void* obj, bool marked) {
+bool fieldWidget(const FieldInfo& f, void* obj, const char* tweak) {
+    const bool marked = tweak != nullptr;
     void* p = f.at(obj);
     const bool ranged = f.max > f.min;
     const float speed = ranged ? (f.max - f.min) / 300.0f : 0.01f;
@@ -31,23 +32,8 @@ bool fieldWidget(const FieldInfo& f, void* obj, bool marked) {
     case FieldType::String: changed = ImGui::InputText(label, static_cast<std::string*>(p)); break;
     }
     if (marked) ImGui::PopStyleColor();
-    ImGui::SetItemTooltip("%s%s", f.name.c_str(), marked ? "  (tweaked)" : "");
+    ImGui::SetItemTooltip("%s%s%s", f.name.c_str(), marked ? "\n" : "", marked ? tweak : "");
     return changed;
-}
-
-bool typeWidgets(const TypeInfo& type, void* obj, const FieldInfo** changed) {
-    bool any = false;
-    ImGui::PushID(type.name.c_str());
-    for (const FieldInfo& f : type.fields) {
-        ImGui::PushID(f.name.c_str());
-        if (fieldWidget(f, obj)) {
-            any = true;
-            if (changed) *changed = &f;
-        }
-        ImGui::PopID();
-    }
-    ImGui::PopID();
-    return any;
 }
 
 } // namespace dangine

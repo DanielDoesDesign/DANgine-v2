@@ -131,7 +131,15 @@ code.
 - **A placed entity or a block** is selected as the views select it. Its properties are as before,
   plus a Components header: a folding section per reflected component it carries (`docs/engine/reflect.md`),
   with a control per field (checkbox, drag, colour picker, text), then the names of the components that
-  are not reflected. Edits apply live to the entity and are not saved (tweaks come later, STUDIO.md).
+  are not reflected. Edits apply live, and when the control is let go each becomes a tweak
+  (`docs/engine/tweaks.md`), kept across restarts until baked or reverted:
+  - **Scope:** "Edits kept for: This entity / All <kind>" above the sections picks it for new tweaks;
+    a field already tweaked keeps its tweak's scope. An entity with no kind and no level entry is
+    edited live only.
+  - **Marker:** a tweaked field is drawn in the tweak colour; its tooltip says where the tweak
+    applies and the value before it.
+  - **Right click a field:** Keep for this entity, Keep for all <kind> (moves a tweak between the
+    two), Revert.
 - **A spawned entity:** what it is, its world position, its parent (with Select parent), its children,
   its panel, its eye, its components. Its transform (position local to its parent, yaw, scale) can be
   dragged live; that is never saved, and the game may set it again.

@@ -8,9 +8,8 @@
 namespace dangine {
 
 // The field's control (a checkbox, drag, colour picker or text box) under its label. True when the
-// value changed this frame. `marked`: drawn in the tweak colour (a value that differs from its source).
-bool fieldWidget(const FieldInfo& field, void* obj, bool marked = false);
-// Every field of `type` in `obj`; true when one changed (`changed` gets which, when given).
-bool typeWidgets(const TypeInfo& type, void* obj, const FieldInfo** changed = nullptr);
+// value changed this frame. `tweak`: the field is tweaked (tweaks.h): drawn in the tweak colour, with
+// this text in its tooltip (where the tweak applies, the old value).
+bool fieldWidget(const FieldInfo& field, void* obj, const char* tweak = nullptr);
 
 } // namespace dangine
