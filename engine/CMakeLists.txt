@@ -68,6 +68,7 @@ add_library(dangine STATIC
     src/data/data_table.cpp
     src/data/data_tables.cpp
     src/data/reflect.cpp
+    src/data/tweaks.cpp
     src/ui/control_indicator.cpp
     src/ui/fps_counter.cpp
     src/ui/speech_bubble.cpp
@@ -108,6 +109,7 @@ add_library(dangine STATIC
     src/scene/biomes.cpp
     src/scene/rigs.cpp
     src/scene/scene_commands.cpp
+    src/scene/tweak_commands.cpp
     src/scene/scene_machine.cpp
     src/scene/intro.cpp
     src/scene/scene_node.cpp

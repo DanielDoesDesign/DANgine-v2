@@ -123,6 +123,9 @@ template <class T> int readRow(const DataTable& table, int row, T& obj) {
     const TypeInfo* t = typeOf<T>();
     return t ? readRow(*t, table, row, &obj) : 0;
 }
+// {"Tint": {"color": [1, 0.5, 0]}, ...} onto entity `e`'s reflected components it carries (a level
+// entry's "components", the layer before the tweaks); the fields set.
+int componentsFromJson(Registry& reg, EntityId e, const nlohmann::json& components);
 // "name = value" per field, one per line (tools, MCP).
 std::string describe(const TypeInfo& type, const void* obj);
 

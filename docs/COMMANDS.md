@@ -47,7 +47,10 @@ Every key is a `bind_*` setting, rebindable in Settings > Controls.
 | `doc_commands` | doc_commands [file]: write every command and setting to a Markdown file |
 | `echo` | print the arguments |
 | `ed_quick` | ed_quick [<id> 0\|1]: Quick Edit's panels (the bar's Panels), * shown; or show / hide one |
+| `ed_tab` | ed_tab [level\|tables\|ui]: show or switch the studio's tab |
+| `ed_tables` | ed_tables [open\|close]: the Data tables window; lists the tables (rows, unsaved edits) |
 | `ed_tools` | the editor's tools for this level (keys, * current) and the selection's actions |
+| `ed_ui` | ed_ui [panel]: the panel the studio's UI tab shows (lists them) |
 | `ed_workspace` | ed_workspace [<name>\|save <name>\|delete <name>]: the studio's workspaces (* current); switch to one, save the layout as one, or delete one |
 | `edit` | edit [on\|off\|tool <name>\|select <i>\|nudge <dx> <dz>\|parent [<i>]\|rotate <deg>\|delete\|dup\|place <prefab> <x> <z> [yaw]\|paint wall\|floor <col> <row>\|sculpt <x> <z> <h>\|block <x> <y> <z> [yaw]\|selblock <i>\|raise <dy>\|grow <n> [n\|s\|e\|w]\|storey [n\|add [height]]\|bounds\|undo\|redo\|save [name]\|aim]: the level editor |
 | `engine_menu` | engine_menu [open\|close\|toggle\|settings]: the engine menu (F12; debug builds), or its settings window; lists its menus |
@@ -81,12 +84,13 @@ Every key is a `bind_*` setting, rebindable in Settings > Controls.
 | `quests` | show the quest journal |
 | `quit` | exit the engine |
 | `r_window_size` | r_window_size <w> <h>: size the window in pixels (leaves fullscreen) |
+| `reflect_types` | reflect_types [type]: the reflected types (components marked *), or one type's fields |
 | `release` | take control back from Claude (same as F2) |
 | `respawn` | restart the current level: player to its start, items and monsters back |
 | `rig_play` | rig_play <clip> [once\|loop\|hold] [speed]: play a clip on the nearest rig ('stop' stops it) |
 | `rig_spawn` | rig_spawn <model.bbmodel> [clip]: an animated model 3 m in front of the player (clip loops) |
 | `say` | say <text>: print a line in the HUD message log |
-| `scene_entity` | scene_entity <entity>: one entity as the scene tree's inspector sees it: kind, parent, children, world position, components |
+| `scene_entity` | scene_entity <entity> [Component]: one entity as the scene tree's inspector sees it: kind, parent, children, world position, components; or one reflected component's fields (reflect.h) |
 | `scene_go` | scene_go <state>: ask the scene state machine for a transition |
 | `scene_graph` | scene_graph: the entities as a tree (children under their parent): id, kind, category, local position |
 | `scene_hide` | scene_hide <entity> 0\|1: the scene tree's eye: hide an entity (and its children) in the view, gameplay unchanged |
@@ -98,7 +102,18 @@ Every key is a `bind_*` setting, rebindable in Settings > Controls.
 | `sp8_face` | sp8_face <degrees> [entity]: turn a sprite's facing in the world (0 north/-Z, 90 west/-X) |
 | `spawn` | spawn <prefab> [distance=2]: create a prefab in front of the player |
 | `step` | advance N game frames while paused |
+| `table_pin` | table_pin [<table> <id> [0\|1]]: pin a row for Quick Edit's Quick tables (lists the pins) |
+| `table_revert` | table_revert <table\|all>: read the table(s) from disk again, dropping edits |
+| `table_row` | table_row add\|dup\|del <table> <id> [new id]: add, duplicate or delete a row (unsaved) |
+| `table_save` | table_save <table\|all>: write the table(s) (source tree and next to the game) |
+| `table_set` | table_set <table> <id> <column> <value>: edit a cell as the Data tables window does (live, unsaved) |
+| `table_undo` | table_undo <table>: undo the table's last edit in the Data tables window |
 | `tile_at` | tile_at <x> <z>: the tile there (level, preset, rotation, material) and its surface height |
+| `tweak` | tweak kind\|entity <entity> <Component.field> <value>: a tweak of that field for the entity's whole kind, or for this placed entity only (value as JSON: 2.5, true, [1,0.5,0], "text"); applied live and kept |
+| `tweak_revert` | tweak_revert <index>: forget one tweak (see tweaks); its old value goes back on the entities |
+| `tweaks` | tweaks: the tweaks not baked yet (index, where, Component.field = value, was) and their file |
+| `tweaks_clear` | tweaks_clear: forget every tweak (their old values go back on the entities) |
+| `tweaks_reload` | tweaks_reload: read the tweaks file again and apply it to the live entities |
 | `ui_panels` | ui_panels: each open UI panel, its focused element and its elements with an id (text, box in canvas pixels) |
 | `ui_reload` | ui_reload: reads the open UI panels' .rml / .rcss files again |
 | `ui_themes` | ui_themes: the UI themes offered (ui_theme picks one) |

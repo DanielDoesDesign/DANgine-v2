@@ -20,5 +20,7 @@ using SceneSource = std::function<Scene*()>;
 void registerSceneCommands(SceneSource source, std::string_view gameDocIntro);
 // The same on one scene for the whole run (an app that owns its scene).
 void registerSceneCommands(Scene& scene, std::string_view gameDocIntro);
+// The tweaks' commands and watches (tweaks.h; tweak_commands.cpp), part of registerSceneCommands.
+void tweakCommands(const SceneSource& src);
 
 } // namespace dangine

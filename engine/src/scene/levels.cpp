@@ -19,9 +19,11 @@
 #include <dangine/devtools.h>
 #include <dangine/files.h>
 #include <dangine/gltf_model.h>
+#include <dangine/reflect.h>
 #include <dangine/rigs.h>
 #include <dangine/scene_level.h>
 #include <dangine/terrain_shape.h>
+#include <dangine/tweaks.h>
 
 #include <nlohmann/json.hpp>
 
@@ -522,6 +524,13 @@ static void applyPanelParam(Scene& scene, EntityId e, const json& entry) {
     if (const auto p = entry.find("panel"); p != entry.end() && p->is_string()) scene.registry.add<UiPanel>(e, {p->get<std::string>()});
 }
 
+// The last layers of a placed entity's values: its entry's "components", then the tweaks (tweaks.h).
+static void applyEntryLayers(Scene& scene, EntityId e, const json* entry) {
+    if (entry && entry->is_object())
+        if (const auto c = entry->find("components"); c != entry->end()) componentsFromJson(scene.registry, e, *c);
+    applyTweaks(scene, e);
+}
+
 EntityId spawnOutdoorEntity(Scene& scene, const json& e, int index) {
     const glm::vec2 p(e["pos"][0].get<float>(), e["pos"][1].get<float>());
     const float ground = scene.world.terrain ? scene.world.terrain->heightAt(p.x, p.y) : 0.0f;
@@ -534,6 +543,7 @@ EntityId spawnOutdoorEntity(Scene& scene, const json& e, int index) {
     applyRigParams(scene, spawned, e);
     applyPanelParam(scene, spawned, e);
     if (scene.levelHooks.entityParams) scene.levelHooks.entityParams(scene, spawned, e, index);
+    applyEntryLayers(scene, spawned, &e);
     return spawned;
 }
 
@@ -554,6 +564,7 @@ EntityId spawnMapEntity(Scene& scene, std::size_t i, const json& entries) {
         if (scene.levelHooks.entityParams) scene.levelHooks.entityParams(scene, e, entries[i], static_cast<int>(i));
         applyPose(scene, e, entries[i]);
     }
+    applyEntryLayers(scene, e, i < entries.size() ? &entries[i] : nullptr);
     return e;
 }
 

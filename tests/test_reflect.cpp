@@ -84,3 +84,16 @@ TEST_CASE("reflect: a component on an entity") {
     CHECK(fieldFromJson(t.fields[0], t.get(reg, e), 3.5));
     CHECK(reg.get<Glow>(e)->strength == doctest::Approx(3.5f));
 }
+
+TEST_CASE("reflect: a level entry's components, and floats written short") {
+    DANGINE_REFLECT_COMPONENT(Glow, DANGINE_FIELD(strength, "Strength", 0.0f, 5.0f));
+    Registry reg;
+    const EntityId e = reg.create(), bare = reg.create();
+    reg.add<Glow>(e, {});
+    const nlohmann::json entry = nlohmann::json::parse(R"({"Glow": {"strength": 1.2, "nope": 1}, "Unknown": {"x": 1}})");
+    CHECK(componentsFromJson(reg, e, entry) == 1);
+    CHECK(reg.get<Glow>(e)->strength == doctest::Approx(1.2f));
+    CHECK(componentsFromJson(reg, bare, entry) == 0); // no Glow on it: nothing added
+    CHECK_FALSE(reg.has<Glow>(bare));
+    CHECK(fieldToJson(typeOf<Glow>()->fields[0], reg.get<Glow>(e)).dump() == "1.2");
+}

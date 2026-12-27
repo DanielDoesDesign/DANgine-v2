@@ -34,9 +34,13 @@ describe(*typeOf<MobArchetype>(), &archetype); // "speed_factor = 1.5" per line
   `findType(name)`.
 - **Values:** `fieldToJson` / `fieldFromJson` (vectors as arrays), `fieldToText` / `fieldFromText`
   (a data table cell; vectors as `1;0.5;0`). An empty cell leaves the field as it is, so the C++
-  default stays.
+  default stays. Floats are written in their shortest form (`1.2`, not `1.2000000476837158`).
+- **A level entry's `"components"`** (`componentsFromJson`): `{"Tint": {"color": [1, 0.5, 0]}}` sets
+  those fields on the components the placed entity carries (it adds none). It is the layer before
+  the tweaks (@ref tweaks).
 - **What the engine reflects:** only the fields a designer tunes (Transform, SpriteVisual,
   BlobShadow, Draw3D, ModelVisual, RigVisual, LightSource, Tint, Interactable, Portal, Sealed,
   Squash, Npc, UiPanel). Handles, pointers and run-time state stay out.
 
-Console `reflect_types [type]`: the reflected components, or one type's fields.
+Console `reflect_types [type]`: the reflected components, or one type's fields. `scene_entity <entity>
+<Component>` prints one component's fields on an entity.

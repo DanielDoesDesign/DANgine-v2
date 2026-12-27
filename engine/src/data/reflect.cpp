@@ -88,20 +88,36 @@ std::vector<const TypeInfo*> reflectedComponents() {
     return out;
 }
 
+// A float as the double its shortest text reads back as (1.2f is 1.2, not 1.2000000476837158).
+static double shortest(float v) { return std::stod(std::format("{}", v)); }
+
 nlohmann::json fieldToJson(const FieldInfo& f, const void* obj) {
     void* p = f.at(const_cast<void*>(obj));
     switch (f.type) {
     case FieldType::Bool: return *static_cast<const bool*>(p);
     case FieldType::Int: return *static_cast<const int*>(p);
-    case FieldType::Float: return *static_cast<const float*>(p);
+    case FieldType::Float: return shortest(*static_cast<const float*>(p));
     case FieldType::String: return *static_cast<const std::string*>(p);
     default: {
         nlohmann::json a = nlohmann::json::array();
         const float* v = static_cast<const float*>(p);
-        for (int i = 0; i < components(f.type); ++i) a.push_back(v[i]);
+        for (int i = 0; i < components(f.type); ++i) a.push_back(shortest(v[i]));
         return a;
     }
     }
+}
+
+int componentsFromJson(Registry& reg, EntityId e, const nlohmann::json& components) {
+    if (!components.is_object()) return 0;
+    int n = 0;
+    for (const auto& [name, fields] : components.items()) {
+        const TypeInfo* t = findType(name);
+        if (!t || !t->component || !fields.is_object() || !t->has(reg, e)) continue;
+        void* obj = t->get(reg, e);
+        for (const auto& [field, value] : fields.items())
+            if (const FieldInfo* f = t->field(field)) n += fieldFromJson(*f, obj, value);
+    }
+    return n;
 }
 
 bool fieldFromJson(const FieldInfo& f, void* obj, const nlohmann::json& value) {

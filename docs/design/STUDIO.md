@@ -1,6 +1,6 @@
 # The studio's tabs, reflection and tweaks
 
-Status (2026-12-28): approved; steps 1 to 4 done. It takes over `SCENE_TREE.md` step 6
+Status (2026-12-28): approved; steps 1 to 6 done. It takes over `SCENE_TREE.md` step 6
 (the UI viewer workspace); that plan's step 7 (the game's screens as panel folders) stays there.
 
 ## Decisions (the user, 2026-12-28)
@@ -96,6 +96,12 @@ Status (2026-12-28): approved; steps 1 to 4 done. It takes over `SCENE_TREE.md` 
    - Applied at spawn, and live to the entities already there.
    - Ignored in release builds.
    - Console `tweaks` (list), `tweaks_clear`, and watches.
+   *Done:* `tweaks.h` (`docs/engine/tweaks.md`); the level entry's `"components"` (layer 3,
+   `componentsFromJson`); applied in `spawnMapEntity` / `spawnOutdoorEntity`. Console `tweak`,
+   `tweaks`, `tweak_revert`, `tweaks_clear`, `tweaks_reload`; watch `tweak_count`. Proven over MCP on
+   Riverlands: a kind tweak and an entity tweak over it, live; kept across a restart; revert falls
+   back to the kind's value; clear puts the old values back. Entities a game makes itself (Squadfare's
+   agents) get them when the game calls `applyTweaks` (step 8).
 7. **Editor: scopes in the inspector.**
    - A right click on a field: this entity, all of its kind, revert.
    - A marker on tweaked fields.

@@ -14,6 +14,7 @@
 #include <dangine/levels.h>
 #include <dangine/player.h>
 #include <dangine/quests.h>
+#include <dangine/reflect.h>
 #include <dangine/rigs.h>
 #include <dangine/scene.h>
 #include <dangine/scene_node.h>
@@ -94,7 +95,8 @@ void levelCommands(const SceneSource& src) {
                      setViewHidden(*s, e, a[2] != "0");
                      out += "ok\n";
                  });
-    c.addCommand("scene_entity", "scene_entity <entity>: one entity as the scene tree's inspector sees it: kind, parent, children, world position, components",
+    c.addCommand("scene_entity", "scene_entity <entity> [Component]: one entity as the scene tree's inspector sees it: kind, parent, children, world position, "
+                                 "components; or one reflected component's fields (reflect.h)",
                  [src](const Console::Args& a, std::string& out) { Scene* s = src(); if (!s) return void(out += "no scene is running\n");
                      if (a.size() < 2) return void(out += "usage: scene_entity <entity>\n");
                      const EntityId e = static_cast<EntityId>(std::stoul(a[1]));
@@ -106,6 +108,11 @@ void levelCommands(const SceneSource& src) {
                      std::string comps;
                      for (const std::string& name : componentsOf(*s, e)) comps += (comps.empty() ? "" : ", ") + name;
                      out += "components: " + (comps.empty() ? std::string("none of the engine's") : comps) + "\n";
+                     if (a.size() > 2) {
+                         const TypeInfo* t = findType(a[2]);
+                         if (!t || !t->component || !t->has(s->registry, e)) return void(out += std::format("no reflected {} on it\n", a[2]));
+                         out += describe(*t, t->get(s->registry, e));
+                     }
                  });
     watch("scene_layers_hidden", [src]() -> double { Scene* s = src(); if (!s) return 0.0;
         double n = 0;
@@ -354,6 +361,7 @@ void registerSceneCommands(SceneSource source, std::string_view gameDocIntro) {
     storyCommands(source);
     viewCommands(source);
     rigCommands(source);
+    tweakCommands(source);
     console().addCommand("doc_commands", "doc_commands [file]: write every command and setting to a Markdown file",
                          [intro = std::string(gameDocIntro)](const Console::Args& a, std::string& out) {
                              const std::string path = a.size() > 1 ? a[1] : "COMMANDS.md";
