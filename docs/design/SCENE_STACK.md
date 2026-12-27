@@ -34,8 +34,15 @@ picking a level loads it behind a loading screen.
 **A scene state machine** (the user, 2026-12-27): the scene kinds are its states, and the game
 declares the transitions it allows (menu → loading → level, level → menu, level → loading → another
 level). A transition is a request, applied between frames: the current scene's exit runs, then the
-next one's enter. Over the current state sits a small stack of overlays (the pause menu over a paused
-level), as v1's StateStack drew a paused state beneath. An illegal transition is refused and logged.
+next one's enter. An illegal transition is refused and logged.
+
+**The user's answers (2026-12-27):**
+- **Paused is a state of the machine** (level ⇄ paused): the level stays in memory, frozen and drawn,
+  and the pause menu shows over it. Resuming goes back to the same level, as it was.
+- **The main menu is rebuilt** every time it is entered: exiting a game to the main menu frees the
+  level and builds the menu fresh.
+- **No separate click fix:** the UI library goes in behind a Bridge instead (it takes the window's
+  input events itself), `UI.md`.
 
 **The idea:** the engine owns a stack of scenes instead of one scene. Each entry is a complete
 `Scene` (its registry and scene graph, world, hooks, assets) plus what the game wants alongside it.
@@ -43,8 +50,8 @@ The top scene is the one played and edited; ones beneath can still be drawn.
 
 - **A scene kind**, registered by the game: what to build, its layers, its context objects, and
   which UI backend its panels use (`UI.md`). Squadfare registers "menu", "loading" and "level".
-- **Visibility as v1:** Active, Paused (drawn, frozen), Hidden. The pause menu becomes a panel or a
-  small scene over the paused level.
+- **Visibility as v1:** Active, Paused (drawn, frozen), Hidden: the paused state keeps the level
+  scene, frozen and drawn, under the pause menu.
 - **Layers:** a scene's draw order as named layer roots in its scene graph (v1's Background /
   TileMap / Objects), so the menu can have a backdrop layer, a 3D layer and a UI layer.
 - **Contexts:** the engine's context (renderer, input, jobs, audio later) is shared by all scenes;
@@ -58,7 +65,7 @@ The top scene is the one played and edited; ones beneath can still be drawn.
 
 **Engine or game:** the stack, scene kinds, visibility, layers, contexts and the loading mechanism
 are engine (every game needs them); the editor follows the top scene. Squadfare's menu, loading
-screen look and level scene are the game's. *To confirm with the user, per CLAUDE.md.*
+screen look and level scene are the game's. Confirmed by the user (2026-12-27): the state machine is the engine's.
 
 **Steps** (each tested before the next):
 

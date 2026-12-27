@@ -47,8 +47,8 @@ for menus and HUDs.
 
 **Steps** (each tested before the next):
 
-1. **The click fix (engine):** keep each frame's click and key edges until the frame has drawn
-   (`input().uiClicked()` and the like), so today's buttons work. The cause is below.
+1. ~~The click fix~~: dropped (the user, 2026-12-27). The library goes in behind the Bridge
+   instead, and it reads the window's input events itself, so the edge problem below goes away.
 2. **`dangine_ui` core:** the panel model, mediator base, panel manager, theme and `UiBackend`, with
    unit tests on the model and the manager (no drawing).
 3. **The draw.h backend:** today's widgets (`ui/screens/widgets`) move behind the interface.
