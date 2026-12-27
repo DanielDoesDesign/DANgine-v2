@@ -33,6 +33,17 @@ TEST_CASE("draw: shapes become lines") {
     CHECK(draw::lines().empty());
 }
 
+TEST_CASE("draw: a grid is straight lines end to end at its height") {
+    draw::clear();
+    draw::grid({0, 0}, {40, 16}, 16.0f); // x at 0, 16, 32, 40 (the far edge); z at 0, 16
+    REQUIRE(draw::lines().size() == 4 + 2);
+    for (const draw::Line& l : draw::lines()) CHECK((l.a.y == 0.0f && l.b.y == 0.0f));
+    CHECK(draw::lines()[3].a.x == doctest::Approx(40.0f));
+    CHECK(draw::lines()[0].b.z == doctest::Approx(16.0f)); // across the whole map
+    CHECK(draw::lines()[5].b.x == doctest::Approx(40.0f));
+    draw::clear();
+}
+
 TEST_CASE("draw: dashed lines split into dashes, rects close") {
     draw::clear();
     draw::line({0, 0, 0}, {1, 0, 0}, {.dashed = true}); // 0.2 on, 0.12 off: dashes at 0, 0.32, 0.64, 0.96

@@ -31,7 +31,8 @@ The last 300 frames are kept while `prof_on` is 1 (watches `prof_frame_ms`, `pro
 Quick Edit's Settings > View) shows the Profiler, in play too, and turns `prof_on` on; closing it
 turns it off.
 
-- The header: frames, average, worst and fps, green / amber / red against 16.7 ms.
+- The header: frames, average, worst and fps, green / amber / red against 16.7 ms; **Stop** / **Start**
+  (`prof_on`: stopped, the frames so far stay to look at) and **Reset**.
 - The frame graph: one bar per frame, its top-level zones stacked in their colours, grey for time
   in no zone, lines at 60 and 30 fps. A click holds that frame (Live goes back).
 - The table: the average of the last 120 frames (or the held frame's zones) as a tree. Each zone has

@@ -56,6 +56,16 @@ void arrow(const glm::vec3& from, const glm::vec3& to, const Style& s) {
     for (const glm::vec3& side : {s1, -s1, s2, -s2}) push(to, base + side * (head * 0.45f), s.colour);
 }
 
+void grid(const glm::vec2& mn, const glm::vec2& mx, float step, float y, const Style& s) {
+    if (step <= 0.0f) return;
+    const auto lines = [&](float from, float to, auto&& at) {
+        for (float v = from; v < to - 1e-4f; v += step) at(v);
+        at(to); // the far edge, also when the span is not a whole number of steps
+    };
+    lines(mn.x, mx.x, [&](float x) { line({x, y, mn.y}, {x, y, mx.y}, s); });
+    lines(mn.y, mx.y, [&](float z) { line({mn.x, y, z}, {mx.x, y, z}, s); });
+}
+
 void cross(const glm::vec3& at, float size, const Style& s) {
     line(at - glm::vec3(size, 0, 0), at + glm::vec3(size, 0, 0), s);
     line(at - glm::vec3(0, size, 0), at + glm::vec3(0, size, 0), s);

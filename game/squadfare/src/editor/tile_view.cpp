@@ -52,34 +52,14 @@ std::optional<glm::ivec2> pickTile(const tl::TileMap& map, glm::vec3 o, glm::vec
     return std::nullopt;
 }
 
-// A line on the tile surface along x = `x` (alongZ) or z = `x`, over the top of any wall it crosses.
-void surfaceLine(const tl::TileMap& map, float x, bool alongZ, const glm::vec4& colour) {
-    const int length = alongZ ? map.height : map.width;
-    const float lift = 0.04f, e = 0.01f;
-    const auto at = [&](float s) {
-        const float px = alongZ ? x : s, pz = alongZ ? s : x;
-        const float h = alongZ ? std::max(tl::tileHeightAt(map, std::max(px - e, 0.0f), pz), tl::tileHeightAt(map, std::min(px + e, map.width - e), pz))
-                               : std::max(tl::tileHeightAt(map, px, std::max(pz - e, 0.0f)), tl::tileHeightAt(map, px, std::min(pz + e, map.height - e)));
-        return glm::vec3(px, h + lift, pz);
-    };
-    glm::vec3 prev = at(0.0f);
-    for (float s = 0.5f; s <= static_cast<float>(length) + 1e-3f; s += 0.5f) {
-        const glm::vec3 p = at(std::min(s, length - e));
-        draw::line(prev, p, {colour});
-        prev = p;
-    }
-}
-
 void drawChunks(const tl::TileMap& map) {
     const glm::vec4 colour(1.0f, 0.72f, 0.3f, 1.0f);
-    for (int x = 0; x <= map.width; x += tl::kChunkTiles) surfaceLine(map, std::min(static_cast<float>(x), map.width - 0.01f), true, colour);
-    if (map.width % tl::kChunkTiles) surfaceLine(map, map.width - 0.01f, true, colour);
-    for (int z = 0; z <= map.height; z += tl::kChunkTiles) surfaceLine(map, std::min(static_cast<float>(z), map.height - 0.01f), false, colour);
-    if (map.height % tl::kChunkTiles) surfaceLine(map, map.height - 0.01f, false, colour);
+    // Straight lines end to end at world y 0, not following the ground.
+    draw::grid({0.0f, 0.0f}, {static_cast<float>(map.width), static_cast<float>(map.height)}, static_cast<float>(tl::kChunkTiles), 0.0f, {colour});
     for (int cz = 0; cz < map.chunksZ(); ++cz)
         for (int cx = 0; cx < map.chunksX(); ++cx) {
             const int tx = std::min(cx * tl::kChunkTiles + tl::kChunkTiles / 2, map.width - 1), tz = std::min(cz * tl::kChunkTiles + tl::kChunkTiles / 2, map.height - 1);
-            debug::text(tl::tileTopCentre(map, tx, tz) + glm::vec3(0.0f, 0.3f, 0.0f), std::format("{},{}", cx, cz), colour);
+            debug::text(glm::vec3(static_cast<float>(tx), 0.3f, static_cast<float>(tz)), std::format("{},{}", cx, cz), colour);
         }
 }
 
@@ -97,7 +77,7 @@ void drawHovered(const tl::TileMap& map, glm::ivec2 t) {
 
 void addTileView(EditorLayer& layer) {
     gMesh = cvars().add("sf_ed_tile_mesh", "0", "editor (Squadfare): the tile grid and its crease lines over the level");
-    gChunks = cvars().add("sf_ed_chunks", "0", "editor (Squadfare): the 16 x 16 chunk borders on the ground, each chunk's index");
+    gChunks = cvars().add("sf_ed_chunks", "0", "editor (Squadfare): the 16 x 16 chunk borders as straight grid lines at world y 0, each chunk's index");
     console().addCommand("sf_ed_pick", "sf_ed_pick <ox> <oy> <oz> <dx> <dy> <dz>: the tile a ray meets, as the editor's mouse picks it (sf_ed_tile_x / _z)",
                          [](const Console::Args& a, std::string& out) {
                              const tl::TileMap* map = tl::currentTileMap();
@@ -116,7 +96,7 @@ void addTileView(EditorLayer& layer) {
         addEditorViewControl({"sf_ed_tile_mesh", "Tile mesh", K::Toggle, 0.0f, 1.0f, "%.0f",
                               "The tile grid, and brighter where the ground creases (a tile's rim, slopes meeting); no diagonals inside a tile."});
         addEditorViewControl({"sf_ed_chunks", "Chunk outlines", K::Toggle, 0.0f, 1.0f, "%.0f",
-                              "The 16 x 16 tile chunks' borders on the ground, and each chunk's index (x, z)."});
+                              "The 16 x 16 tile chunks' borders as straight grid lines at world y 0, end to end, and each chunk's index (x, z)."});
     };
     EditorHooks& h = layer.hooks;
     h.pointer = [prev = std::move(h.pointer)](Scene& s, const EditorHooks::Ray* ray) {

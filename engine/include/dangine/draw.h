@@ -46,6 +46,8 @@ void box(const glm::vec3& min, const glm::vec3& max, const Style& s = {});      
 void circle(const glm::vec3& centre, float radius, const Style& s = {}, int sides = 24); // flat, on the ground plane
 void rect(const glm::vec3& centre, const glm::vec2& halfSize, const Style& s = {});  // flat, x / z half sizes
 void capsule(const glm::vec3& base, float radius, float height, const Style& s = {}); // upright, feet at `base`
+// Flat grid lines at height `y`, end to end over [min, max] (x / z), every `step`; the far edges too.
+void grid(const glm::vec2& min, const glm::vec2& max, float step, float y = 0.0f, const Style& s = {});
 
 // One queued world line.
 struct Line {

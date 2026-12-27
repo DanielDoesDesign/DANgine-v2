@@ -199,7 +199,17 @@ void profilerWindow() {
             if (ImGui::SmallButton("Live")) g_held.reset();
         }
         ImGui::SameLine();
+        const bool running = prof::on();
+        ImGui::PushStyleColor(ImGuiCol_Button, running ? ImVec4(0.6f, 0.2f, 0.25f, 1.0f) : ImVec4(0.2f, 0.5f, 0.25f, 1.0f));
+        if (ImGui::SmallButton(running ? "Stop" : "Start")) cvars().set("prof_on", running ? "0" : "1"); // stopped: the frames so far stay
+        ImGui::PopStyleColor();
+        ImGui::SetItemTooltip(running ? "Stop measuring; the frames so far stay to look at." : "Measure again, after the frames kept.");
+        ImGui::SameLine();
         if (ImGui::SmallButton("Reset")) prof::reset(), g_held.reset();
+        if (!running) {
+            ImGui::SameLine();
+            richText("{#ff6e82}{b}stopped{/b}{/}");
+        }
         frameGraph();
         if (g_held) {
             richText(std::format("{{b}}Frame {}{{/b}}  ", g_held->index) + msColour(g_held->ms, kBudgetMs) + std::format("{:.2f} ms{{/}}  {{dim}}(held){{/}}", g_held->ms));
