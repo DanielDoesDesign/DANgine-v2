@@ -49,7 +49,7 @@ counts mean little. Click and drag a gem in the studio's Top view, then look:
 **Widgets by name, not pixels.** Dear ImGui is built with its test engine hooks
 (`triplets/arm64-windows.cmake`, `IMGUI_ENABLE_TEST_ENGINE`; no test engine library), which the engine
 uses to record every widget each frame. `ui_items` lists windows and widgets as text, so a layout
-check needs no capture: a docked tab that is not shown says `"tab_shown": false, "behind": "Outliner"`,
+check needs no capture: a docked tab that is not shown says `"tab_shown": false, "behind": "Scene tree"`,
 a window past the screen edge says `"off_screen": {"right": 40}`, a half-scrolled button says
 `"visible": 0.5`. `input_inject` clicks a widget by its label (exact, else the only one containing
 it; `in` narrows to a window, `index` picks among several, `click_button` right / middle):

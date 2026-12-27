@@ -294,12 +294,14 @@ void Editor::flush() {
 
 bool Editor::select(int index) {
     blockSel_ = false;
+    treeEntity_ = kNoEntity;
     selected_ = entry(index) ? index : -1;
     return selected_ >= 0;
 }
 
 bool Editor::selectBlock(int index) {
     blockSel_ = true;
+    treeEntity_ = kNoEntity;
     selected_ = index >= 0 && index < blockCount() ? index : -1;
     if (selected_ < 0) blockSel_ = false;
     return selected_ >= 0;
@@ -1393,7 +1395,10 @@ void Editor::studioUi() {
         const ImGuiDockNode* node = ImGui::DockBuilderGetNode(dock);
         layoutBuilt_ = node && node->IsSplitNode();
     }
-    if (!layoutBuilt_) { // tools left, outliner and properties right, the four views in the middle
+    if (layoutBuilt_ && !ImGui::FindWindowSettingsByID(ImHashStr("Scene tree"))) // a layout from before the Scene tree: it takes the Outliner's place
+        if (const ImGuiWindowSettings* old = ImGui::FindWindowSettingsByID(ImHashStr("Outliner")); old && old->DockId)
+            ImGui::DockBuilderDockWindow("Scene tree", old->DockId);
+    if (!layoutBuilt_) { // tools left, the scene tree and properties right, the four views in the middle
         layoutBuilt_ = true;
         ImGui::DockBuilderRemoveNode(dock);
         ImGui::DockBuilderAddNode(dock, ImGuiDockNodeFlags_DockSpace);
@@ -1404,7 +1409,7 @@ void Editor::studioUi() {
         if (!quick_.panels.empty()) gameNode = ImGui::DockBuilderSplitNode(left, ImGuiDir_Down, 0.45f, nullptr, &left);
         ImGuiID right = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Right, 0.24f, nullptr, &centre);
         ImGuiID props = 0;
-        const ImGuiID outliner = ImGui::DockBuilderSplitNode(right, ImGuiDir_Up, 0.45f, nullptr, &props);
+        const ImGuiID tree = ImGui::DockBuilderSplitNode(right, ImGuiDir_Up, 0.45f, nullptr, &props);
         ImGuiID bottom = 0;
         ImGuiID topRow = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Up, 0.5f, nullptr, &bottom);
         ImGuiID topRight = 0, bottomRight = 0;
@@ -1412,7 +1417,7 @@ void Editor::studioUi() {
         const ImGuiID bottomLeft = ImGui::DockBuilderSplitNode(bottom, ImGuiDir_Left, 0.5f, nullptr, &bottomRight);
         ImGui::DockBuilderDockWindow("Tools", left);
         for (const QuickEditPanel& p : quick_.panels) ImGui::DockBuilderDockWindow(std::format("{}###studio_{}", p.title, p.id).c_str(), gameNode);
-        ImGui::DockBuilderDockWindow("Outliner", outliner);
+        ImGui::DockBuilderDockWindow("Scene tree", tree);
         ImGui::DockBuilderDockWindow("Properties", props);
         ImGui::DockBuilderDockWindow("Top", topLeft);
         ImGui::DockBuilderDockWindow("3D", topRight);
@@ -1447,7 +1452,7 @@ void Editor::studioUi() {
         if (!open) setStudioShown(id, false);
     };
     panel("tools", "Tools", false, [this] { toolsUi(); });
-    panel("outliner", "Outliner", false, [this] { outlinerUi(); });
+    panel("scene_tree", "Scene tree", false, [this] { sceneTreeUi(); });
     panel("properties", "Properties", false, [this] { selectionUi(); });
     for (const QuickEditPanel& p : quick_.panels) // the game's, as in Quick Edit
         panel(p.id.c_str(), std::format("{}###studio_{}", p.title, p.id), true, [this, &p] { p.draw(*this); });
@@ -1596,7 +1601,8 @@ void Editor::selectionUi() {
         if (editEntityProperties(*e, props_)) changed();
         if (hooks_.properties && hooks_.properties(*e, props_)) changed(); // the game's panel (the sandbox: a chest's loot)
     } else {
-        ImGui::TextDisabled("Nothing selected");
+        if (treeEntity_ != kNoEntity && scene_->registry.alive(treeEntity_)) spawnedUi();
+        else ImGui::TextDisabled("Nothing selected");
         return;
     }
     if (ImGui::Button("Duplicate")) duplicate();
@@ -1604,82 +1610,6 @@ void Editor::selectionUi() {
     if (ImGui::Button("Delete")) remove();
     ImGui::SameLine();
     if (ImGui::Button("Frame")) frameViews_ = true;
-}
-
-void Editor::outlinerUi() {
-    ImGui::InputTextWithHint("##find", "filter", outlinerFilter_, sizeof(outlinerFilter_));
-    if (!ImGui::BeginChild("##list")) {
-        ImGui::EndChild();
-        return;
-    }
-    // Folders: the prefabs' groups (PrefabRegistry::group) in the game's order (groups), any others
-    // after them, and Level (props, buildings, lights, portals, then the blocks) last. Each row: its
-    // label, whether it is a block, its index. Empty folders are left out; a filter opens every
-    // folder so a match is never hidden in a closed one, and so does a selection made elsewhere (a
-    // click in a view) for its own folder.
-    struct Row { std::string label; bool block; int index; };
-    std::vector<std::string> kFolders(scene_->prefabs.groups.begin(), scene_->prefabs.groups.end());
-    const auto folderOf = [&](std::string_view group) {
-        const auto it = std::find(kFolders.begin(), kFolders.end(), group);
-        if (it != kFolders.end()) return static_cast<int>(it - kFolders.begin());
-        kFolders.emplace_back(group);
-        return static_cast<int>(kFolders.size()) - 1;
-    };
-    std::vector<std::vector<Row>> folders;
-    const auto add = [&](std::string_view group, Row row) {
-        const int f = folderOf(group);
-        if (static_cast<int>(folders.size()) <= f) folders.resize(static_cast<std::size_t>(f) + 1);
-        folders[static_cast<std::size_t>(f)].push_back(std::move(row));
-    };
-    const auto matches = [&](const std::string& s) { return !outlinerFilter_[0] || s.find(outlinerFilter_) != std::string::npos; };
-    // Children under their parent, indented, in the parent's folder (a filter lists every match flat).
-    const int count = entityCount();
-    std::vector<std::vector<int>> kids(static_cast<std::size_t>(count));
-    for (int k = 0; k < count; ++k)
-        if (const int p = parentIndex(k); p >= 0 && !descends(p, k)) kids[static_cast<std::size_t>(p)].push_back(k);
-    const auto rowOf = [&](int k, int depth, std::string_view group, auto&& self) -> void {
-        const json& e = *entry(k);
-        const glm::vec2 p = entryPos(e);
-        const std::string type = e.value("type", "?");
-        std::string label = std::format("{}{}  #{}  ({:.1f}, {:.1f})", std::string(static_cast<std::size_t>(depth) * 3, ' '), type, k, p.x, p.y);
-        if (matches(label)) add(group, {std::move(label), false, k});
-        if (outlinerFilter_[0]) return;
-        for (const int c : kids[static_cast<std::size_t>(k)]) self(c, depth + 1, group, self);
-    };
-    for (int k = 0; k < count; ++k)
-        if (outlinerFilter_[0] || parentIndex(k) < 0) rowOf(k, 0, scene_->prefabs.groupOf(entry(k)->value("type", "?")), rowOf);
-    int i = 0;
-    for (const json& b : doc_.value("blocks", json::array())) {
-        std::string label = std::format("[{}]  block {}", b.value("shape", "box"), i);
-        if (matches(label)) add("Level", {std::move(label), true, i});
-        ++i;
-    }
-    const bool selectionMoved = selected_ != outlinerShown_.first || blockSel_ != outlinerShown_.second;
-    outlinerShown_ = {selected_, blockSel_};
-    const int level = folderOf("Level"); // last, unless the game placed it
-    const bool levelPlaced = std::ranges::find(scene_->prefabs.groups, std::string_view("Level")) != scene_->prefabs.groups.end();
-    folders.resize(kFolders.size());
-    std::vector<int> order;
-    for (int f = 0; f < static_cast<int>(kFolders.size()); ++f) {
-        if (f != level || levelPlaced) order.push_back(f);
-    }
-    if (!levelPlaced) order.push_back(level);
-    for (const int f : order) {
-        if (folders[f].empty()) continue;
-        const bool holdsSelection = std::ranges::any_of(folders[f], [&](const Row& r) { return r.block == blockSel_ && r.index == selected_; });
-        if (outlinerFilter_[0] || (selectionMoved && holdsSelection)) ImGui::SetNextItemOpen(true);
-        const std::string head = std::format("{} ({})###{}", kFolders[static_cast<std::size_t>(f)], folders[f].size(), kFolders[static_cast<std::size_t>(f)]);
-        if (!ImGui::TreeNodeEx(head.c_str(), ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_SpanAvailWidth)) continue;
-        for (const Row& r : folders[f]) {
-            const bool isSel = r.block == blockSel_ && r.index == selected_;
-            ImGui::PushID(r.block ? -1 - r.index : r.index);
-            if (ImGui::Selectable(r.label.c_str(), isSel)) r.block ? selectBlock(r.index) : select(r.index);
-            if (isSel && selectionMoved) ImGui::SetScrollHereY();
-            ImGui::PopID();
-        }
-        ImGui::TreePop();
-    }
-    ImGui::EndChild();
 }
 
 void Editor::saveAsPopup() {

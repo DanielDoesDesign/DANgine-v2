@@ -35,7 +35,7 @@ namespace dangine {
 class Editor;
 
 // The editor's opt-in modules (bit flags). The core is always there: the 3D view, Select and Place,
-// the gizmo, the outliner and properties, save and load, undo and the console. A game picks the
+// the gizmo, the scene tree and properties, save and load, undo and the console. A game picks the
 // rest in its EditorLayer (editor_host.h); an Editor made directly has them all.
 namespace edmod {
 enum Module : unsigned {

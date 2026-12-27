@@ -252,7 +252,7 @@ void setEditorSettingsEntry(const char* key, const json& value) {
 
 // The studio settings' View page, as Quick Edit's: a tick box per panel (the game's in its colour).
 void Editor::studioViewPage() {
-    for (const auto& [id, title] : {std::pair{"tools", "Tools"}, std::pair{"outliner", "Outliner"}, std::pair{"properties", "Properties"}}) {
+    for (const auto& [id, title] : {std::pair{"tools", "Tools"}, std::pair{"scene_tree", "Scene tree"}, std::pair{"properties", "Properties"}}) {
         settingsCell();
         bool on = studioShown(id);
         if (ImGui::Checkbox(title, &on)) setStudioShown(id, on);

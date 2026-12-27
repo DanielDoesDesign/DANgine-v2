@@ -7,7 +7,7 @@ It edits **levels** (@ref levels) in place, and it comes in two faces.
 | | Quick Edit (in game) | Studio (`dangine-editor.exe`) |
 |---|---|---|
 | Open | F4, or F12 > Edit > Level editor; the game pauses | the whole program (`<game>-editor.exe`); `+ed_level name` |
-| UI | a customisable space: the whole window stays the scene; a menu bar and the panels its Settings window ticks, floating (dockable to each other) | a set workspace, saved: dockable ImGui windows (tools, outliner, properties, 3D view, Top / Front / Side ortho views) |
+| UI | a customisable space: the whole window stays the scene; a menu bar and the panels its Settings window ticks, floating (dockable to each other) | a set workspace, saved: dockable ImGui windows (tools, scene tree, properties, 3D view, Top / Front / Side ortho views) |
 | Flag | `Editor::studio_` false | `setStudio(true)`; `App::showsFrame()` true, so the frame is an ImGui texture |
 | Play | F4 again (or Quick Edit > Exit): the game carries on where you left it | F4 / Play starts the game at the player start; F4 or Esc goes back |
 
@@ -74,7 +74,7 @@ how it appears there is the user's call (asked each time; `CLAUDE.md`).
 | Light mode / Dark mode | a click: the light / dark switch (below); in Quick Edit's bar too |
 | Workspace: <name> | the layouts: switch workspace, Save, Save as, Delete (below); the studio only |
 
-The Editor settings window's pages: **View**, a tick box per panel as Quick Edit's (Tools, Outliner,
+The Editor settings window's pages: **View**, a tick box per panel as Quick Edit's (Tools, Scene tree,
 Properties, the Profiler, and the game's `QuickEdit::panels` in the game colour); **Editor**;
 **Look**, **Style**, **Colours** (below); **Display** (the overlays: wireframes, Areas, Pixel view,
 Chunks, vsync); then the game's own pages. Every panel has a close button on its tab that unticks
@@ -107,6 +107,26 @@ installed Windows UI fonts (Segoe UI, Calibri, Arial, Tahoma, Verdana) are liste
 font has a bold copy (FreeType's emboldening) for rich text's `{b}` (`rich_text.h`). Kept under
 `look` in `editor_settings.json` (sizes all, colours only where they differ from the preset);
 without the font files ImGui's own font is used.
+
+## Scene tree (both faces)
+
+The scene as it runs (`scene_tree.h`, [scene_tree.md](../engine/scene_tree.md)): in the studio, a
+panel where the Outliner was; in Quick Edit, a panel ticked on Settings > View. Both show the same thing:
+
+- **Layers:** sky, world, sprites, frame 2D, screen (HUD and the game's UI), overlay, debug draw.
+  Each row has an eye that hides the layer in the view.
+- **Entities**, in the prefab folders, with each entity's children under it. That includes what the
+  game spawned at run time, such as a turret's parts; the ones without a name show what they carry:
+  `(model)`, `(sprite)`. Each row's eye hides the entity and its children in the view (`ViewHidden`).
+  Gameplay is unchanged and nothing is saved.
+- **Blocks** go in the Level folder.
+- **Filter:** typing in it lists the matches flat.
+- **Panel owners:** an entity that opens a game UI panel (`UiPanel`) is drawn in the highlight colour,
+  with `[ui: name]` after it.
+
+A click selects a row. A placed entity or a block is selected as the views select it. A spawned
+entity shows read only in Properties: what it is, its world position, its parent (Select parent),
+its children, its panel. Watch `ed_tree_entity`.
 
 ## Workspaces (the studio only)
 
@@ -173,7 +193,7 @@ The editor is a core that every game gets, plus opt-in modules a game switches o
 
 | Part | What |
 |---|---|
-| core (always) | the 3D view, Select and Place, the gizmo, outliner and properties, save and load, undo, the console, debug drawing |
+| core (always) | the 3D view, Select and Place, the gizmo, the scene tree and properties, save and load, undo, the console, debug drawing |
 | `edmod::Ortho` | the studio's Top / Front / Side views and Frame selection |
 | `edmod::GridTools` | grid dungeon painting: wall, floor, height, slope, chamfer, storeys, grow |
 | `edmod::Sculpt` | outdoor terrain: raise, lower |
@@ -190,7 +210,7 @@ field (`EditorTool`, `EditorAction`).
 
 The editor knows nothing about any game. It gets everything through the Scene and a few hooks:
 
-- **Prefabs** (`scene.prefabs`, see @ref scene): the Place palette, the outliner's folders
+- **Prefabs** (`scene.prefabs`, see @ref scene): the Place palette, the scene tree's folders
   (`groups`, `group`), each prefab's editable params (`params`, as `ParamSpec`s), and a scratch
   scene for thumbnails.
 - **`EditorHooks`** (`editor.h`), in the game's `EditorLayer` (a game on the host) or passed to the

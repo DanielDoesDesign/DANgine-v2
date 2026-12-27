@@ -13,7 +13,7 @@
 // then the actions for the selection. The status bar says what the mouse will do. Ctrl+Z / Ctrl+Y undo.
 //
 // Two faces: the level design tool (dangine-editor) is an ImGui studio with dockable windows:
-// tools, outliner, properties, the 3D view (the game's frame) and Top / Front / Side ortho views:
+// tools, scene tree, properties, the 3D view (the game's frame) and Top / Front / Side ortho views:
 // wireframe drawings of walls, blocks, terrain and entities made from the level data, where you
 // select, drag, place and paint. In game, F4 is Quick Edit: the game paused under a menu bar, the
 // whole window still the scene, and whatever windows the game's QuickEdit lays out (below). In the
@@ -165,7 +165,7 @@ public:
     void update(const Input& in, float dt);
     void draw(Renderer& r); // the frame size, and the gizmo / ghost as overlay meshes
     void imgui();                          // windows and overlay lines (window pixels)
-    // The level design tool (dangine-editor): menu bar, tool, outliner and property panels around
+    // The level design tool (dangine-editor): menu bar, tool, scene tree and property panels around
     // the views. Off: Quick Edit (the game's QuickEdit says what it shows).
     void setStudio(bool on) { studio_ = on; }
     void setQuickEdit(QuickEdit quick) { quick_ = std::move(quick); }
@@ -278,6 +278,7 @@ public:
     void placeBlock(glm::vec3 base, float yawDeg); // the panel's shape and size
     void raise(float dy);                          // a block, up or down
     int selected() const { return selected_; }
+    EntityId treeEntity() const { return treeEntity_; } // a spawned entity picked in the scene tree, else none
     void nudge(glm::vec2 deltaXZ);
     void parentSelection(int parent) { setParent(selected_, parent); } // -1: none; keeps its place
     void rotate(float degrees);
@@ -411,7 +412,8 @@ private:
     void toolListUi();         // toolsUi's parts: the tools and the current one's options,
     void gameToolsUi();        // the game's tool controls (in its colour),
     void selectionActionsUi(); // the selection's actions
-    void outlinerUi();
+    void sceneTreeUi(); // the Scene tree panel (editor_scene_tree.cpp)
+    void spawnedUi();   // Properties for a spawned entity picked in the tree
     void saveAsPopup();
     static bool writeLevel(const std::string& name, const nlohmann::ordered_json& doc); // both asset trees
     std::string hoverText() const;
@@ -476,8 +478,10 @@ private:
     bool frameViews_ = false;  // centre the ortho views on the selection this frame
     ScreenRect area_; // the 3D window's content (framebuffer pixels)
     char prefabFilter_[32] = {};
-    char outlinerFilter_[32] = {};
-    std::pair<int, bool> outlinerShown_{-1, false}; // the selection the outliner last drew (opens its folder when it changes)
+    char treeFilter_[32] = {};
+    std::pair<int, bool> treeShown_{-1, false}; // the selection the scene tree last drew (opens its folders when it changes)
+    EntityId treeShownEntity_ = kNoEntity;
+    EntityId treeEntity_ = kNoEntity; // a spawned entity picked in the scene tree (it has no document entry)
     bool openSaveAs_ = false;
     bool openDialog_ = false, newDialog_ = false;
     NewLevelOptions newOptions_;
@@ -535,7 +539,7 @@ private:
     void quickCamera();    // the Camera panel: free rotation
     QuickEdit quick_;
     std::map<std::string, bool> quickShown_; // Settings > View's ticks (a panel not in it: shown)
-    // The studio's panels (Settings > View): Tools, Outliner, Properties and the game's
+    // The studio's panels (Settings > View): Tools, Scene tree, Properties and the game's
     // (QuickEdit::panels, docked under Tools), each closable; kept in "quick_edit" too ("studio").
     std::map<std::string, bool> studioShown_;
     bool studioShown(const std::string& id) const;

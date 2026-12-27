@@ -73,8 +73,14 @@ Scene: riverlands
    `sceneTreeNodes`; console `scene_tree`, `scene_layer`, `scene_hide`; watches `scene_layers_hidden`,
    `scene_eye_off`, `scene_panels`. Proven over MCP on Squadfare's first map: World off takes the draw
    calls from 79 to 10, Sprites off to 71, the generator's eye off to 73.
-4. **Editor:** the Scene tree panel in the studio (eyes, selection, filter, panel highlight),
-   replacing the Outliner; the same tree as a toggleable panel in Quick Edit.
+4. **Editor.** *Done:* `editor_scene_tree.cpp`: the Scene tree panel replaces the Outliner in the
+   studio (a saved layout puts it where the Outliner was) and is a Quick Edit panel ticked on its
+   Settings > View page. Layers with eyes, then the prefab folders with each entity's runtime children
+   under it (unnamed ones by what they carry: `(model)`, `(sprite)`), the blocks in Level; filter;
+   panel owners in the highlight colour with `[ui: name]`; a spawned entity selected shows read only in
+   Properties (kind, world position, parent with Select parent). Watch `ed_tree_entity`. Proven over
+   MCP in the studio and in Quick Edit: eyes (`scene_layers_hidden`, `scene_eye_off`), a turret's part
+   picked then its parent (`ed_tree_entity` 47, `ed_selected` 43), the Quick Edit tick.
 5. **Editor:** the inspector for spawned entities and layers.
 6. **Studio: the UI viewer workspace:** open a panel's `.rml` (from the tree's highlight or a list),
    shown through RmlUi with placeholder data; `ui_reload` on save. Planned in detail when reached.

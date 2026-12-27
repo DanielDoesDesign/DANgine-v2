@@ -28,7 +28,7 @@ bool setSceneLayerShown(Scene& scene, std::string_view id, bool shown);
 
 struct SceneTreeNode {
     EntityId id = kNoEntity;
-    std::string kind;       // Name.kind, else "entity"
+    std::string kind;       // Name.kind, else what it carries in brackets: "(model)", "(sprite)", ...
     int depth = 0;          // 0 for a root
     int levelIndex = -1;    // LevelRef.index; -1: spawned at run time
     std::string panel;      // UiPanel.name, empty without one

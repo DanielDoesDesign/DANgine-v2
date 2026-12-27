@@ -1,5 +1,5 @@
 // Quick Edit (F4 in the game, editor.h QuickEdit): floating panels over the scene and the bar. The
-// bar's Settings opens its settings window, whose View page ticks which panels show: the editor's (Tools, Selection, Camera) and the game's
+// bar's Settings opens its settings window, whose View page ticks which panels show: the editor's (Tools, Selection, Camera, Scene tree) and the game's
 // (QuickEdit::panels, in the game colour). The ticks and the game's view controls' values are kept
 // in editor_settings.json ("quick_edit").
 #include <dangine/editor/editor.h>
@@ -24,7 +24,7 @@ struct CorePanel {
     const char* id;
     const char* title;
 };
-constexpr CorePanel kCorePanels[] = {{"tools", "Tools"}, {"selection", "Selection"}, {"camera", "Camera"}};
+constexpr CorePanel kCorePanels[] = {{"tools", "Tools"}, {"selection", "Selection"}, {"camera", "Camera"}, {"scene_tree", "Scene tree"}};
 } // namespace
 
 std::vector<std::string> Editor::quickItems() const {
@@ -99,6 +99,7 @@ void Editor::quickEditUi() {
     quickWindow("tools", "Tools", {left, top}, {em * 18.0f, io.DisplaySize.y * 0.4f}, false, [this] { quickTools(); });
     quickWindow("camera", "Camera", {left, top + io.DisplaySize.y * 0.4f + em}, {em * 18.0f, em * 4.0f}, false, [this] { quickCamera(); });
     quickWindow("selection", "Selection", {right, top}, {em * 20.0f, io.DisplaySize.y * 0.4f}, false, [this] { quickSelection(); });
+    quickWindow("scene_tree", "Scene tree", {left, top + io.DisplaySize.y * 0.4f + em * 6.0f}, {em * 18.0f, io.DisplaySize.y * 0.35f}, false, [this] { sceneTreeUi(); });
     float y = top + io.DisplaySize.y * 0.4f + em; // the game's down the right
     for (const QuickEditPanel& p : quick_.panels) {
         quickWindow(p.id, p.title, {right, y}, {em * 20.0f, em * 9.0f}, true, [this, &p] { p.draw(*this); });

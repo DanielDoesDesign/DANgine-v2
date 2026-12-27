@@ -162,6 +162,7 @@ add_library(dangine_editor STATIC
     src/editor/editor_ortho.cpp
     src/editor/editor_vertical.cpp
     src/editor/editor_settings.cpp
+    src/editor/editor_scene_tree.cpp
     src/editor/editor_gizmo.cpp
     src/editor/editor_parents.cpp
     src/editor/editor_tools.cpp

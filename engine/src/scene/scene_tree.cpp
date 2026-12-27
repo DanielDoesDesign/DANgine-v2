@@ -30,13 +30,24 @@ constexpr std::array<LayerDef, 7> kLayers{{
     {"debug", "Debug draw", RenderLayer::Count},
 }};
 
+// An entity without a Name, by what it carries: "(model)", "(sprite)", ...
+std::string unnamedKind(const Registry& reg, EntityId e) {
+    if (reg.has<RigVisual>(e)) return "(rig)";
+    if (reg.has<ModelVisual>(e)) return "(model)";
+    if (reg.has<SpriteVisual>(e)) return "(sprite)";
+    if (reg.has<LightSource>(e)) return "(light)";
+    if (reg.has<BlobShadow>(e)) return "(shadow)";
+    if (reg.has<Solid>(e)) return "(solid)";
+    return "(entity)";
+}
+
 void addNode(const Scene& scene, EntityId e, int depth, std::vector<SceneTreeNode>& out) {
     const Registry& reg = scene.registry;
     if (reg.has<ToolOnly>(e)) return;
     SceneTreeNode n;
     n.id = e;
     const Name* name = reg.get<Name>(e);
-    n.kind = name && !name->kind.empty() ? name->kind : "entity";
+    n.kind = name && !name->kind.empty() ? name->kind : unnamedKind(reg, e);
     n.depth = depth;
     if (const LevelRef* ref = reg.get<LevelRef>(e)) n.levelIndex = ref->index;
     if (const UiPanel* p = reg.get<UiPanel>(e)) n.panel = p->name;

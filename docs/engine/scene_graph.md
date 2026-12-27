@@ -36,7 +36,7 @@ An entry of a level's `"entities"` can name another entry as its parent: `"paren
 `"pos"` (`[x, z]` with `"lift"` as the height, or `[x, y, z]`) and angles are then local to the
 parent. Every loader calls `linkLevelParents` (`levels.h`) after spawning; area streaming links the
 ones whose parent is loaded too. Entities with a physics body are not hung (Jolt owns their poses):
-parent visuals, lights and markers. In the editor, the outliner nests children under their parent,
+parent visuals, lights and markers. In the editor, the scene tree nests children under their parent,
 Properties has a Parent field (console `edit parent <i>`, none without an index), reparenting keeps
 the entity where it is, moving a parent carries its children, and deleting one leaves its children
 in place, free. Watches: `lvl_parented`, `lvl_child_x`, `lvl_child_z`.
