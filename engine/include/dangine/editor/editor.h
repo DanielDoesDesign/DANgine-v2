@@ -116,8 +116,9 @@ struct EditorHooks {
 class Editor;
 
 // Quick Edit (F4 in the game): a customisable space of floating panels over the scene, which keeps
-// the whole window. The bar: Quick Edit (Save, Settings, Controls, Exit) and Panels, a popup of tick
-// boxes for which panels show. The editor's panels: Tools, Selection, Camera; the game's (its
+// the whole window. The bar: Quick Edit (Save, Data tables, Controls, Exit) and Settings, a click
+// that opens its settings window (settings_dialog.h): View, a tick box each for which panels show,
+// and Quick Edit, the edit-mode options. The editor's panels: Tools, Selection, Camera; the game's (its
 // `panels`) in the game colour. The ticks and the game's view controls' values are kept in
 // editor_settings.json, and the values hold in play (a view turned on stays on). Panels float and
 // may be docked to each other (game_layout.ini). Nothing of the studio's layout carries over.
@@ -163,7 +164,7 @@ public:
     void setQuickEdit(QuickEdit quick) { quick_ = std::move(quick); }
     bool ownsCamera() const { return studio_ || quick_.camera; } // the editor's camera drives the view
     bool picks() const { return studio_ || quick_.picking; }     // the cursor, gizmo and tools act in the 3D view
-    // Quick Edit's panels (quick_edit.cpp): their ids, and whether one is shown (Panels; the
+    // Quick Edit's panels (quick_edit.cpp): their ids, and whether one is shown (Settings > View; the
     // console's ed_quick). Ids: tools, selection, camera, then the game's (game_<id>).
     std::vector<std::string> quickItems() const;
     bool quickShown(const std::string& id) const;
@@ -517,13 +518,15 @@ private:
     void simBadge() const; // the sim state's square, its words on hover
     void quickEditBar();   // Quick Edit's menu bar
     void quickEditUi();    // the bar and the shown components' windows
-    void quickPanelsPopup(); // Panels: a tick box per panel
+    void quickSettingsUi(); // Quick Edit's settings window: View (a tick box per panel), Quick Edit (the edit-mode options)
+    bool showQuickSettings_ = false;
+    int quickSettingsPage_ = 0;
     void quickWindow(const std::string& id, const std::string& title, ImVec2 at, ImVec2 size, bool game, const std::function<void()>& body);
     void quickTools();     // the Tools panel: the tools, the current one's options, the mouse hint
     void quickSelection(); // the Selection panel: what the cursor is on, the selection and its actions, undo / redo
     void quickCamera();    // the Camera panel: free rotation
     QuickEdit quick_;
-    std::map<std::string, bool> quickShown_; // Panels' ticks (a panel not in it: shown)
+    std::map<std::string, bool> quickShown_; // Settings > View's ticks (a panel not in it: shown)
     std::vector<std::string> savedOverrides_; // the game's values of the edit-mode overrides, back when editing ends
     void applyEditCheats(bool editing);
     void drawPlayerStart(Renderer& r);

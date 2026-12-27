@@ -44,7 +44,7 @@ M15 step 14). The movement feel (acceleration, friction, jumps) stays in our cod
   destroyed, and is remade after `clear()`; a copy starts empty. Jolt's character has one slope
   limit, so each move uses the strictest limit (solids or terrain) of the sloped surfaces it last
   touched. Characters are not solids: `raycast`, `overlaps` and `move` do not see them.
-- **Collision view:** F12 > View > Collision (cvar `r_show_collision`) draws the Jolt shapes within
+- **Collision view:** F12 > Settings > Debug > Collision (cvar `r_show_collision`) draws the Jolt shapes within
   20 m of the camera as lines, orange for solids and green for terrain, over the game and the editor
   (`debugTriangles`).
 

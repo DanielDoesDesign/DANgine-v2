@@ -1,6 +1,7 @@
 #pragma once
-// The engine menu: a bar across the top of the window (File, Edit, View, the app's own menus, About)
-// with drop-down menus. The engine's loop draws it over whatever app runs, the game included: it is
+// The engine menu: a bar across the top of the window (File, Edit, View, the app's own menus,
+// Settings, About) with drop-down menus. Settings is a click: the engine's settings window
+// (settings_dialog.h; pages Display, Rendering, Debug, and those added with addEngineSettingsPage). The engine's loop draws it over whatever app runs, the game included: it is
 // the way into the engine. F12 shows and hides it.
 //
 // Debug builds only (DANGINE_ENGINE_MENU). In a release build there is no menu, F12 does nothing and
@@ -17,13 +18,13 @@ struct EngineMenuItem {
     std::function<void()> run;
     std::function<bool()> checked;  // optional: shown with a tick when true
     std::string shortcut;           // optional: shown on the right ("F4")
-    // Optional: a dropdown that sets the cvar `cvar` to one of `choices` (in place of a clickable item).
-    std::string cvar;
-    std::vector<std::string> choices;
 };
 
 // Adds an item at the end of its menu.
 void addEngineMenuItem(EngineMenuItem item);
+struct SettingsPage;
+// Adds a page to the engine's settings window (after Display, Rendering, Debug).
+void addEngineSettingsPage(SettingsPage page);
 // Whether this build has the menu (a debug build).
 bool engineMenuAvailable();
 bool engineMenuOpen();

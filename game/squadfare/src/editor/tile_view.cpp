@@ -32,8 +32,6 @@ CVar* gChunks = nullptr; // sf_ed_chunks
 std::optional<glm::ivec2> gMouseTile;   // under the cursor, this frame
 std::optional<glm::ivec2> gConsoleTile; // from sf_ed_pick (kept until the mouse points at the view)
 
-bool viewOn() { return (gMesh && gMesh->asBool()) || (gChunks && gChunks->asBool()); }
-
 std::optional<glm::ivec2> hovered() { return gMouseTile ? gMouseTile : gConsoleTile; }
 
 // The first tile the ray meets on the tile surface (the same surface the mesh and collision have):
@@ -116,7 +114,7 @@ void addTileView(EditorLayer& layer) {
         if (prev) prev();
         using K = EditorSetting::Kind;
         addEditorViewControl({"sf_ed_tile_mesh", "Tile mesh", K::Toggle, 0.0f, 1.0f, "%.0f",
-                              "The tile grid, and brighter where the ground creases (a tile's rim, slopes meeting); no diagonals inside a tile. With it (or Chunk outlines) on, the mouse highlights a tile."});
+                              "The tile grid, and brighter where the ground creases (a tile's rim, slopes meeting); no diagonals inside a tile."});
         addEditorViewControl({"sf_ed_chunks", "Chunk outlines", K::Toggle, 0.0f, 1.0f, "%.0f",
                               "The 16 x 16 tile chunks' borders on the ground, and each chunk's index (x, z)."});
     };
@@ -125,7 +123,7 @@ void addTileView(EditorLayer& layer) {
         if (prev) prev(s, ray);
         const tl::TileMap* map = tl::currentTileMap();
         gMouseTile.reset();
-        if (!map || !viewOn() || !ray) return;
+        if (!map || !ray) return; // the tile under the cursor, grid shown or not
         gMouseTile = pickTile(*map, ray->origin, ray->dir);
         gConsoleTile.reset(); // the mouse has the view now
     };
@@ -144,15 +142,13 @@ void addTileView(EditorLayer& layer) {
         if (prev) prev(s, r);
         const tl::TileMap* map = tl::currentTileMap();
         if (!map) return;
-        if (viewOn())
-            if (const auto t = hovered()) drawHovered(*map, *t);
+        if (const auto t = hovered()) drawHovered(*map, *t);
     };
     h.tools = [prev = std::move(h.tools)](Scene& s) {
         if (prev) prev(s);
         const tl::TileMap* map = tl::currentTileMap();
         if (!map) return ImGui::TextDisabled("Tiles: not a tile level.");
         const auto t = hovered();
-        if (!viewOn()) return ImGui::TextDisabled("Tiles: turn on View > Tile mesh or Chunk outlines to pick a tile.");
         if (!t || !map->contains(t->x, t->y)) return ImGui::TextDisabled("Tiles: point at a tile.");
         const tl::Tile& tile = map->at(t->x, t->y);
         ImGui::PushStyleColor(ImGuiCol_Text, editorGameColour());

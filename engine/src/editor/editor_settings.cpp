@@ -9,7 +9,9 @@
 #include <dangine/cvar.h>
 #include <dangine/log.h>
 #include <dangine/files.h>
+#include <dangine/settings_dialog.h>
 
+#include <algorithm>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -246,42 +248,24 @@ void setEditorSettingsEntry(const char* key, const json& value) {
 
 void Editor::settingsUi() {
     if (!showSettings_) return;
-    ImGui::SetNextWindowSize(ImVec2(ImGui::GetFontSize() * 44.0f, ImGui::GetFontSize() * 27.0f), ImGuiCond_FirstUseEver);
-    if (!ImGui::Begin("Editor settings", &showSettings_, ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoCollapse)) {
-        ImGui::End();
-        return;
-    }
-    const std::vector<Category>& cats = categories();
-    settingsCategory_ = std::clamp(settingsCategory_, 0, static_cast<int>(cats.size()) - 1);
-    if (ImGui::BeginChild("##categories", ImVec2(ImGui::GetFontSize() * 9.0f, 0.0f), ImGuiChildFlags_Borders)) {
-        for (int i = 0; i < static_cast<int>(cats.size()); ++i) {
-            if (ImGui::Selectable(cats[static_cast<std::size_t>(i)].name, settingsCategory_ == i)) settingsCategory_ = i;
-        }
-    }
-    ImGui::EndChild();
-    ImGui::SameLine();
     bool changed = false;
-    if (ImGui::BeginChild("##options", ImVec2(0.0f, 0.0f))) {
-        const Category& cat = cats[static_cast<std::size_t>(settingsCategory_)];
-        ImGui::SeparatorText(cat.name);
-        if (ImGui::BeginTable("##grid", 2, ImGuiTableFlags_SizingStretchSame | ImGuiTableFlags_PadOuterX)) {
-            for (const Option& o : cat.options) {
-                CVar* v = cvars().find(o.cvar);
-                if (!v) continue;
-                ImGui::TableNextColumn();
-                changed = editorSettingWidget(o) || changed;
-                ImGui::PushID(o.cvar);
-                ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-                ImGui::TextWrapped("%s", o.help);
-                ImGui::PopStyleColor();
-                ImGui::Dummy(ImVec2(0.0f, ImGui::GetFontSize() * 0.4f));
-                ImGui::PopID();
-            }
-            ImGui::EndTable();
-        }
+    std::vector<SettingsPage> pages;
+    for (const Category& cat : categories()) {
+        const bool game = std::any_of(cat.options.begin(), cat.options.end(), [](const Option& o) { return o.game; }) &&
+                          std::all_of(cat.options.begin(), cat.options.end(), [](const Option& o) { return o.game; });
+        pages.push_back({cat.name, [&cat, &changed] {
+                             for (const Option& o : cat.options) {
+                                 if (!cvars().find(o.cvar)) continue;
+                                 settingsCell();
+                                 changed = editorSettingWidget(o) || changed;
+                                 ImGui::PushID(o.cvar);
+                                 settingsHelp(o.help);
+                                 ImGui::PopID();
+                             }
+                         },
+                         game});
     }
-    ImGui::EndChild();
-    ImGui::End();
+    settingsDialog("Editor settings", &showSettings_, pages, settingsCategory_);
     if (changed && active_) applyEditCheats(false), applyEditCheats(true); // edit mode's god / frozen monsters, now
     settingsDirty_ = settingsDirty_ || changed;
     if (settingsDirty_ && !ImGui::IsAnyItemActive()) { // written once a slider is let go

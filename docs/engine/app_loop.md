@@ -64,17 +64,20 @@ Watches: `eng_ticks` (ticks the last frame ran) and `eng_alpha`.
 ## The engine menu (F12)
 
 The engine menu is part of the loop, not of any game: it is the way into the engine. It is a bar
-across the top of the window (File, Edit, View, the app's own menus, About) drawn before the app's
+across the top of the window (File, Edit, View, the app's own menus, Settings, About) drawn before the app's
 ImGui. In debug builds it always exists; in release builds it is compiled out
 (`DANGINE_ENGINE_MENU`). Because a game runs inside the engine, F12 opens it in the game and in the
 editor too.
 
-- Built-in items: File > Quit; View > Console, Debug overlay, Wireframe, Fullscreen; About > About
-  DANgine.
+- Built-in items: File > Quit; View > Console; About > About DANgine.
+- **Settings** is a click, not a drop-down: it opens the engine's settings window (`settings_dialog.h`,
+  the settings blueprint: pages on the left, each page in two columns). Pages: Display (Fullscreen,
+  FPS counter, Vsync), Rendering (Draw backend, Wireframe), Debug (Debug overlay, Collision); a module
+  or app adds one with `addEngineSettingsPage`.
 - An app adds its items with `addEngineMenuItem({menu, label, run, checked, shortcut})`
   (`engine_menu.h`). The sandbox adds Edit > Level editor and Edit > Data tables.
-- Opening it frees a captured mouse. Console: `engine_menu [open|close|toggle]`. Watches:
-  `engine_menu_open`, `engine_about_open`.
+- Opening it frees a captured mouse. Console: `engine_menu [open|close|toggle|settings]`. Watches:
+  `engine_menu_open`, `engine_settings_open`, `engine_about_open`.
 
 ## Targets
 

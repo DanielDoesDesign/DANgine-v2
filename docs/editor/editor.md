@@ -7,7 +7,7 @@ It edits **levels** (@ref levels) in place, and it comes in two faces.
 | | Quick Edit (in game) | Studio (`dangine-editor.exe`) |
 |---|---|---|
 | Open | F4, or F12 > Edit > Level editor; the game pauses | the whole program (`<game>-editor.exe`); `+ed_level name` |
-| UI | a customisable space: the whole window stays the scene; a menu bar and the panels its Panels popup ticks, floating (dockable to each other) | a set workspace, saved: dockable ImGui windows (tools, outliner, properties, 3D view, Top / Front / Side ortho views) |
+| UI | a customisable space: the whole window stays the scene; a menu bar and the panels its Settings window ticks, floating (dockable to each other) | a set workspace, saved: dockable ImGui windows (tools, outliner, properties, 3D view, Top / Front / Side ortho views) |
 | Flag | `Editor::studio_` false | `setStudio(true)`; `App::showsFrame()` true, so the frame is an ImGui texture |
 | Play | F4 again (or Quick Edit > Exit): the game carries on where you left it | F4 / Play starts the game at the player start; F4 or Esc goes back |
 
@@ -21,8 +21,10 @@ keeps the same core / game split, but its workspace is set and saved.
 
 The core pauses the game, frees the cursor and draws a bar over the scene, which keeps the whole
 window (watch `ed_scene_full`). The bar: **Quick Edit** (Save, Settings, Data tables, Controls, Exit)
-and **Panels**, a popup of tick boxes for which floating panels show (the console: `ed_quick [<id> 0|1]`,
-watch `ed_quick_shown`). A panel's close button unticks it. A game's panels are drawn in the game
+and **Settings**, a click that opens Quick Edit's settings window (`settings_dialog.h`, the settings
+blueprint: pages on the left, each page in two columns). Its pages: **View**, a tick box for each
+floating panel (the console: `ed_quick [<id> 0|1]`,
+watch `ed_quick_shown`), and **Quick Edit**, the edit-mode options a game adds (god mode, ...). A panel's close button unticks it. A game's panels are drawn in the game
 colour; the colour, not a name, says a panel is the game's.
 
 | Id | Side | Panel |

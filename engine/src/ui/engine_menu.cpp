@@ -7,6 +7,7 @@
 #include <dangine/console.h>
 #include <dangine/cvar.h>
 #include <dangine/devtools.h>
+#include <dangine/settings_dialog.h>
 
 #include <imgui.h>
 #include <imgui_internal.h> // BeginViewportSideBar
@@ -32,7 +33,10 @@ constexpr bool kAvailable = false;
 struct MenuState {
     bool open = false;
     bool about = false; // the About window
+    bool settings = false; // the settings window
+    int settingsPage = 0;
     std::vector<EngineMenuItem> items;
+    std::vector<SettingsPage> pages;
 };
 
 MenuState& state() {
@@ -40,13 +44,25 @@ MenuState& state() {
     return s;
 }
 
-void toggleCvar(const char* name) {
-    if (const CVar* v = cvars().find(name)) cvars().set(name, v->asBool() ? "0" : "1");
-}
-
-bool cvarOn(const char* name) {
-    const CVar* v = cvars().find(name);
-    return v && v->asBool();
+// The engine's settings pages (the window's left column), then the ones added.
+void addCorePages() {
+    std::vector<SettingsPage>& pages = state().pages;
+    pages.insert(pages.begin(), {
+        {"Display", [] {
+             settingsToggle("r_fullscreen", "Fullscreen", "The window covers the screen (F11).");
+             settingsToggle("r_fps", "FPS counter", "Frames per second in the corner.");
+             settingsToggle("r_vsync", "Vsync", "Wait for the display (caps the frame rate).");
+         }},
+        {"Rendering", [] {
+             settingsChoice("draw_backend", "Draw backend", {"gl", "blend2d"},
+                            "What draws the debug shapes (lines, boxes, arrows): the GL overlay, or Blend2D on the screen layer.");
+             settingsToggle("r_wireframe", "Wireframe", "The low-res world drawn as lines.");
+         }},
+        {"Debug", [] {
+             settingsToggle("dev_overlay", "Debug overlay", "Frame time, the level, watches (F1).");
+             settingsToggle("r_show_collision", "Collision", "The collision shapes over the world.");
+         }},
+    });
 }
 
 // The menus in bar order: File, Edit, View, the app's own (first use), About.
@@ -81,6 +97,10 @@ void addEngineMenuItem(EngineMenuItem item) {
     if (kAvailable) state().items.push_back(std::move(item));
 }
 
+void addEngineSettingsPage(SettingsPage page) {
+    if (kAvailable) state().pages.push_back(std::move(page));
+}
+
 bool engineMenuAvailable() { return kAvailable; }
 bool engineMenuOpen() { return kAvailable && state().open; }
 void setEngineMenuOpen(bool open) {
@@ -92,20 +112,16 @@ void registerEngineMenu(EngineState& engine) {
     EngineState* e = &engine;
     addEngineMenuItem({.menu = "File", .label = "Quit", .run = [e] { e->quit = true; }});
     addEngineMenuItem({.menu = "View", .label = "Console", .run = [] { consoleView().toggle(); }, .checked = [] { return consoleView().open(); }, .shortcut = "`"});
-    addEngineMenuItem({.menu = "View", .label = "Debug overlay", .run = [] { toggleCvar("dev_overlay"); }, .checked = [] { return cvarOn("dev_overlay"); }, .shortcut = "F1"});
-    addEngineMenuItem({.menu = "View", .label = "FPS counter", .run = [] { toggleCvar("r_fps"); }, .checked = [] { return cvarOn("r_fps"); }});
-    addEngineMenuItem({.menu = "View", .label = "Wireframe", .run = [] { toggleCvar("r_wireframe"); }, .checked = [] { return cvarOn("r_wireframe"); }});
-    addEngineMenuItem({.menu = "View", .label = "Collision", .run = [] { toggleCvar("r_show_collision"); }, .checked = [] { return cvarOn("r_show_collision"); }});
-    addEngineMenuItem({.menu = "View", .label = "Fullscreen", .run = [] { toggleCvar("r_fullscreen"); }, .checked = [] { return cvarOn("r_fullscreen"); }, .shortcut = "F11"});
-    addEngineMenuItem({.menu = "Settings", .label = "Draw backend", .cvar = "draw_backend", .choices = {"gl", "blend2d"}});
+    addCorePages();
     addEngineMenuItem({.menu = "About", .label = "About DANgine", .run = [] { state().about = true; }});
-    console().addCommand("engine_menu", "engine_menu [open|close|toggle]: the engine menu (F12; debug builds); lists its menus",
+    console().addCommand("engine_menu", "engine_menu [open|close|toggle|settings]: the engine menu (F12; debug builds), or its settings window; lists its menus",
                          [](const Console::Args& a, std::string& out) {
                              MenuState& s = state();
                              if (a.size() > 1 && a[1] == "open") s.open = true;
                              if (a.size() > 1 && a[1] == "close") s.open = false;
                              if (a.size() > 1 && a[1] == "toggle") s.open = !s.open;
-                             out += std::format("engine menu {}\n", s.open ? "open" : "closed");
+                             if (a.size() > 1 && a[1] == "settings") s.settings = !s.settings;
+                             out += std::format("engine menu {}, settings {}\n", s.open ? "open" : "closed", s.settings ? "open" : "closed");
                              for (const std::string& menu : menuOrder()) {
                                  out += menu + ":";
                                  for (const EngineMenuItem& it : s.items) {
@@ -115,6 +131,7 @@ void registerEngineMenu(EngineState& engine) {
                              }
                          });
     watch("engine_menu_open", [] { return state().open ? 1.0 : 0.0; }, "the engine menu (F12) is showing");
+    watch("engine_settings_open", [] { return state().settings ? 1.0 : 0.0; }, "the engine's settings window (F12 > Settings) is open");
     watch("engine_about_open", [] { return state().about ? 1.0 : 0.0; }, "the engine menu's About window is open");
 }
 
@@ -127,22 +144,12 @@ void drawEngineMenu(EngineState& engine) {
         if (ImGui::BeginViewportSideBar("##engine_menu", ImGui::GetMainViewport(), ImGuiDir_Up, ImGui::GetFrameHeight(), flags) &&
             ImGui::BeginMenuBar()) {
             for (const std::string& menu : menuOrder()) {
+                if (menu == "About" && ImGui::MenuItem("Settings")) s.settings = true; // a click: the settings window
                 if (!ImGui::BeginMenu(menu.c_str())) continue;
                 bool any = false;
                 for (const EngineMenuItem& it : s.items) {
                     if (it.menu != menu) continue;
                     any = true;
-                    if (!it.choices.empty()) { // a dropdown for a cvar
-                        const CVar* v = cvars().find(it.cvar);
-                        const std::string now = v ? v->value : "";
-                        ImGui::SetNextItemWidth(ImGui::CalcTextSize("wwwwwwwwww").x);
-                        if (ImGui::BeginCombo(it.label.c_str(), now.c_str())) {
-                            for (const std::string& c : it.choices)
-                                if (ImGui::Selectable(c.c_str(), c == now)) cvars().set(it.cvar, c);
-                            ImGui::EndCombo();
-                        }
-                        continue;
-                    }
                     const bool ticked = it.checked && it.checked();
                     if (ImGui::MenuItem(it.label.c_str(), it.shortcut.empty() ? nullptr : it.shortcut.c_str(), ticked) && it.run) it.run();
                 }
@@ -154,6 +161,7 @@ void drawEngineMenu(EngineState& engine) {
         ImGui::End();
         ImGui::PopStyleColor();
     }
+    settingsDialog("Engine settings", &s.settings, s.pages, s.settingsPage);
     aboutWindow(engine);
 }
 

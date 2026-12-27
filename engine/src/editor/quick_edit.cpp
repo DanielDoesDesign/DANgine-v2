@@ -1,11 +1,12 @@
 // Quick Edit (F4 in the game, editor.h QuickEdit): floating panels over the scene and the bar. The
-// bar's Panels popup ticks which panels show: the editor's (Tools, Selection, Camera) and the game's
+// bar's Settings opens its settings window, whose View page ticks which panels show: the editor's (Tools, Selection, Camera) and the game's
 // (QuickEdit::panels, in the game colour). The ticks and the game's view controls' values are kept
 // in editor_settings.json ("quick_edit").
 #include <dangine/editor/editor.h>
 #include <dangine/editor/data_tables_window.h>
 
 #include <dangine/cvar.h>
+#include <dangine/settings_dialog.h>
 
 #include <imgui.h>
 
@@ -75,6 +76,7 @@ void Editor::gameToolControls() {
 
 void Editor::quickEditUi() {
     quickEditBar();
+    quickSettingsUi();
     const ImGuiIO& io = ImGui::GetIO();
     const float em = ImGui::GetFontSize(), top = ImGui::GetFrameHeight() * 2.5f; // under the menu bars
     const float left = em, right = io.DisplaySize.x - em * 21.0f;
@@ -127,21 +129,35 @@ void Editor::quickCamera() {
     ImGui::SetItemTooltip("Middle drag turns the camera round its point; right drag pans.");
 }
 
-// Panels: which panels show, a tick box each (the game's in its colour); the popup stays open while ticking.
-void Editor::quickPanelsPopup() {
-    if (!ImGui::BeginPopup("##quick_panels")) return;
-    for (const CorePanel& c : kCorePanels) {
-        bool on = quickShown(c.id);
-        if (ImGui::Checkbox(c.title, &on)) setQuickShown(c.id, on);
-    }
-    if (!quick_.panels.empty()) ImGui::Separator();
-    ImGui::PushStyleColor(ImGuiCol_Text, editorGameColour());
-    for (const QuickEditPanel& p : quick_.panels) {
-        bool on = quickShown(p.id);
-        if (ImGui::Checkbox(std::format("{}##{}", p.title, p.id).c_str(), &on)) setQuickShown(p.id, on);
-    }
-    ImGui::PopStyleColor();
-    ImGui::EndPopup();
+// Quick Edit's settings window: View (which panels show, the game's in its colour) and Quick Edit
+// (the edit-mode options a game adds: god mode, ...; kept in editor_settings.json).
+void Editor::quickSettingsUi() {
+    std::vector<SettingsPage> pages;
+    pages.push_back({"View", [this] { // which panels show
+        for (const CorePanel& c : kCorePanels) {
+            settingsCell();
+            bool on = quickShown(c.id);
+            if (ImGui::Checkbox(c.title, &on)) setQuickShown(c.id, on);
+        }
+        ImGui::PushStyleColor(ImGuiCol_Text, editorGameColour()); // the game's panels, in its colour
+        for (const QuickEditPanel& p : quick_.panels) {
+            settingsCell();
+            bool on = quickShown(p.id);
+            if (ImGui::Checkbox(std::format("{}##{}", p.title, p.id).c_str(), &on)) setQuickShown(p.id, on);
+        }
+        ImGui::PopStyleColor();
+    }});
+    if (const std::vector<EditorSetting> settings = editModeSettings(); !settings.empty())
+        pages.push_back({"Quick Edit", [this, settings] {
+            bool changed = false;
+            for (const EditorSetting& o : settings) {
+                settingsCell();
+                changed |= editorSettingWidget(o);
+                settingsHelp(o.help);
+            }
+            if (changed) applyEditCheats(false), applyEditCheats(true), saveEditorSettings(fromStudio_ ? false : true);
+        }});
+    settingsDialog("Quick Edit settings", &showQuickSettings_, pages, quickSettingsPage_);
 }
 
 // Quick Edit's bar, over the scene (the engine menu's, F12, stays above it).
@@ -154,26 +170,13 @@ void Editor::quickEditBar() {
             if (savedAs_.empty()) openSaveAs_ = true;
             else save("", status_);
         }
-        if (const std::vector<EditorSetting> settings = editModeSettings(); !settings.empty() && ImGui::BeginMenu("Settings")) {
-            bool changed = false; // a game's own (god mode, ...); kept in editor_settings.json
-            for (const EditorSetting& o : settings) {
-                const CVar* v = cvars().find(o.cvar);
-                bool on = v && v->asBool();
-                if (v && ImGui::MenuItem(o.label, nullptr, &on)) cvars().set(o.cvar, on ? "1" : "0"), changed = true;
-            }
-            if (changed) applyEditCheats(false), applyEditCheats(true), saveEditorSettings(fromStudio_ ? false : true);
-            ImGui::EndMenu();
-        }
         if (has(edmod::DataTables)) dataTablesMenuItem();
         if (ImGui::MenuItem("Controls...")) showControls_ = true;
         ImGui::Separator();
         if (ImGui::MenuItem("Exit", "F4")) playRequested_ = true; // the host ends it, as F4
         ImGui::EndMenu();
     }
-    if (ImGui::Selectable("Panels", false, 0, ImVec2(ImGui::CalcTextSize("Panels").x, 0.0f)))
-        ImGui::OpenPopup("##quick_panels");
-    ImGui::SetItemTooltip("Which panels Quick Edit shows");
-    quickPanelsPopup();
+    if (ImGui::MenuItem("Settings")) showQuickSettings_ = true; // a click: the settings window
     if (quick_.menus) quick_.menus(*this);
     simBadge();
     if (!status_.empty()) ImGui::TextDisabled("%s", status_.c_str());
