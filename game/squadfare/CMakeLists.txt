@@ -69,6 +69,7 @@ add_library(squadfare_game STATIC
     src/agents/brain/wander_brain.cpp
     src/agents/debug/mob_commands.cpp
     src/agents/debug/movement_debug.cpp
+    src/agents/debug/debug_boxes.cpp
     src/agents/input/game_keys.cpp
     src/agents/input/player_intent.cpp
     src/agents/movement/jetpack.cpp

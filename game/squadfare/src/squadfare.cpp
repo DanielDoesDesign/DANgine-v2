@@ -15,6 +15,7 @@
 #include "agents/brain/melee_enemy_brain.h"
 #include "agents/brain/wander_brain.h"
 #include "agents/debug/mob_commands.h"
+#include "agents/debug/debug_boxes.h"
 #include "agents/debug/movement_debug.h"
 #include "agents/input/player_intent.h"
 #include "agents/movement/jetpack.h"
@@ -103,6 +104,7 @@ bool Squadfare::init(GameContext& ctx) {
     std::string error;
     if (!loadMoveRules("player", playerRules_, error)) log::warn("{}", error);
     registerMovementDebug(scene);
+    registerDebugBoxes();
     registerMoverRules(); // "squadfare" (the player's), "squadfare_mob"
     // The player is an agent (agent.h): Squadfare's controller and movement rules, possessed.
     registerController("squadfare_player", [this](Agent& a, float) {
@@ -245,6 +247,7 @@ void Squadfare::update(float dt) {
     if (match_.spawnersOn()) timed("spawners", [&] { spawnerSystem(scene, occ_, dt); }); // the waves wait for the match
     timed("turrets", [&] { turretSystem(scene, dt); });
     buildingVisualSystem(scene); // a model per damage state
+    debugBoxesSystem(scene);     // the state boxes over the agents
     timed("agent visuals", [&] { agentVisualSystem(scene, dt, activeCamera(scene)); });
     timed("sleep", [&] { sleepSystem(scene, wakeRadius_->asFloat()); });
     timed("probed bodies", [&] { probedBodySystem(scene, occ_, dt); }); // the mobs' bodies, by their intents (agentSystem ran in updateView)

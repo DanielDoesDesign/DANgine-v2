@@ -23,6 +23,8 @@ terrain generator.
   instantiate null. The port uses the building's own kind (DECISIONS: Carrying).
 - **The brain's task queue**: nothing pushes tasks in the source. Ported, with `sf_task` to push them.
 - **The perception's co-directional dampening**: its intent check is always false. Left out.
+- **Upgradable** (small turret upgrades): no scene carries it, and task_upgrade_building is a TODO.
+- **SelectionManager / selectable.gd**: the RTS camera's, out by plan.
 
 ## Areas
 
@@ -31,7 +33,7 @@ terrain generator.
 | Tile world, maps | all nine maps through the exporter; tiles, mesher, collision, heights, materials; the tile editor (paint modes, stamps, heights, undo, save) | The tile editor's Save is untested (it would overwrite a real map's sidecar); the flow fields keep the old map until a reload; the editor's Ctrl+Z does not undo tile strokes (Undo stroke does). The loader puts entities on the ground, so source heights in the entity files (a flag at 2.03 m) are dropped. |
 | Camera, pixel look | the pixel camera, upscale, texel snap, the iso rig with 45° turns, zoom | |
 | Player | movement (run, dodge, lunge, stamina), the jetpack, the two-layer sprites, aim, keys as bindings | The player's legs and torso sheets have no death action, so the player stands while dead (the character sheets have one). |
-| Mobs | archetypes, strategies, the melee brain (flow, aggro, attack), separation and resolve_movement, the death action | The port's melee brain targets the nearest enemy (the player or an enemy building) and leaves aggro beyond 1.5 × the radius; the source aggroes on its flow target. Attack range: the source uses 1.5 m or an adjacent cell for static targets and 0.8 m for agents; the port uses 0.8 m to a building's face. |
+| Mobs | archetypes, strategies, the melee brain (flow, aggro, attack), separation and resolve_movement, the death action, the state debug boxes over every agent (cvar sf_debug_boxes) | The port's melee brain targets the nearest enemy (the player or an enemy building) and leaves aggro beyond 1.5 × the radius; the source aggroes on its flow target. Attack range: the source uses 1.5 m or an adjacent cell for static targets and 0.8 m for agents; the port uses 0.8 m to a building's face. |
 | AI agents | the AI brain (agro, wander, tasks, the obstacle-ray jet), ammo, respawn | The jet ray is Godot's default (1 m down), so they hop (PARKED 13). Move to point goes straight (no navmesh). |
 | Combat | guns, projectiles, explosions, health, teams and friendly fire, knockback (halved), loot, pickups (bubble 3 m), damage labels, hit flash, health bars | |
 | Buildings | Command (model and damage states), spawners and waves, turrets, generator, inventory station, resource node, flags | Only the Command has a model; the rest are blockout boxes. Flags have no CTF rules (none in the source). |
