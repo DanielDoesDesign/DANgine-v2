@@ -1,6 +1,7 @@
 #include "interaction/interaction.h"
 
 #include "agents/input/key_cvar.h"
+#include "buildings/building_visual.h"
 
 #include <dangine/combat/damage.h>
 #include <dangine/components.h>
@@ -61,7 +62,8 @@ void Interaction::update(Scene& scene, bool keyAllowed) {
     float best = std::numeric_limits<float>::max();
     bool lastInside = false;
     reg.each<Interactable, Transform>([&](EntityId e, Interactable& i, Transform& t) {
-        if (const cb::Health* h = reg.get<cb::Health>(e); h && h->dead) return;
+        // Building._transition_to_state: QUARTER_DAMAGED and DESTROYED disable the interaction.
+        if (const cb::Health* h = reg.get<cb::Health>(e); h && (h->dead || buildingState(h->value, h->max) >= BuildingState::QuarterDamaged)) return;
         const glm::vec3 c = centreOf(t, i);
         if (!overlaps(sphere, c, i)) return;
         if (e == last_) lastInside = true;

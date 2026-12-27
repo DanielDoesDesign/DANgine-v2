@@ -36,9 +36,9 @@ terrain generator.
 | Combat | guns, projectiles, explosions, health, teams and friendly fire, knockback (halved), loot, pickups (bubble 3 m), damage labels, hit flash, health bars | |
 | Buildings | Command (model and damage states), spawners and waves, turrets, generator, inventory station, resource node, flags | Only the Command has a model; the rest are blockout boxes. Flags have no CTF rules (none in the source). |
 | Placement, carrying | the ghost (Mouse 4 toggles, a left click builds, gold), carrying (hold E, Mouse 4 places, G stores, Escape drops) | The source's agent placement confirms with place_mode (Mouse 4) and starts at the aim; the port's own build mode confirms with the left click. G stores and also zooms out (both the source's defaults). |
-| Economy, match | gold per team, match states, TowerD, War (teams), FreeRoam | |
+| Economy, match | gold per team, match states (5 s countdown, the count-up MATCH TIMER), TowerD (a Command's death ends it), War (teams), FreeRoam | The source's COUNT_DOWN timer mode and match_length are not ported: nothing sets them. |
 | Screens | title, level select, pre-game, post-game, pause, settings, the station's loadout screen | **Clicks barely register** (input edges are consumed before the render runs: `docs/design/UI.md`); the station's purchase is untested for that reason. The settings menu acts only on RESOLUTION, as the source's (nothing reads its downscale settings, and the camera's apply_camera_scale is gone). The main menu has no backdrop picture (PARKED 7). |
-| Interaction | interactables (E, prompts), the inventory station | |
+| Interaction | interactables (E, prompts), the inventory station; a building at a quarter health or less takes no focus (Building.gd QUARTER_DAMAGED) | |
 | Editor | the core, Quick Edit, the studio, the spawner panel, game keys in Quick Edit, the tile editor | The tile editor's keys (W/S, A/D, Q/E) are the plugin's and may meet the editor camera's while Paint tiles is on. |
 
 ## Engine notes found on the way
