@@ -30,8 +30,12 @@ struct GameContext {
     SceneMachine& scenes;
     Player& player;
     Renderer& renderer;
-    // The scene the current state works on; null when none (the intro, a state without one).
-    Scene* scene() const { return scenes.currentScene(); }
+    // The level the editor works on: the current state's scene when it is editable (a level); null
+    // for a menu, a loading screen, the intro (SceneState::editable). A state keeps its own scene.
+    Scene* scene() const {
+        const SceneState* top = scenes.currentState();
+        return top && top->editable() ? scenes.currentScene() : nullptr;
+    }
 };
 
 // The game layer: everything the final game plays, and nothing of the editor.

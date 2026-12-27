@@ -69,6 +69,18 @@ streaming and tile meshing check a generation), its meshes and textures freed.
 its loading screen); `apply()` applies it in the same frame, so the new state never runs a frame
 half-built.
 
+**What a state registers:** the console commands and watches a state's `enter` registers are
+recorded (`RegistrationScope`, `console.h`) and removed when the state is left, after its `exit` and
+before it is freed: a level's commands capture it and its scene. Cvars stay.
+
+**The editor and the states:** `SceneState::editable()` (default true) says whether the editor works on
+the state's scene. A menu, a loading screen and the intro return false: `GameContext::scene()` is null,
+the editor lets go of the scene, F4 / F10 and `edit on` do nothing, its watches read 0.
+
+**Input while drawing:** states that draw menus read `pressed()` and `pointerClicked()` in `render`,
+after the frame's ticks consumed them; while the engine draws a frame, `Input` also answers for the
+presses and clicks that frame's ticks saw, once per frame.
+
 ## Loading screens
 
 A loading screen is an over-state that covers the new state beneath it (`drawsBelow` false) and builds

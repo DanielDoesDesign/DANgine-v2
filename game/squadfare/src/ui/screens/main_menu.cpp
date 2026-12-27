@@ -10,8 +10,7 @@ namespace squadfare {
 using namespace dangine;
 
 MainMenu::Choice MainMenu::draw(Renderer& r, glm::vec2 canvas, const ScreenPointer& p) {
-    // The source's backdrop is a picture (Assets/images/bg3.jpg); ours is the level behind, dimmed.
-    draw::screenRect(r, 0.0f, 0.0f, canvas.x, canvas.y, {0.02f, 0.02f, 0.04f, 0.55f});
+    // The backdrop (Assets/images/bg3.jpg) is the menu state's (scenes/menu_state.h).
     const float cx = canvas.x * 0.5f;
     screenTextCentred(r, cx, canvas.y * 0.22f, "PROJECT SQUADFARE", {1.0f, 0.86f, 0.35f, 1.0f});
 

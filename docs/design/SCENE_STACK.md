@@ -1,6 +1,6 @@
 # Scene state machine: the menu is a scene, levels load behind a loading screen
 
-Status: steps 1–6 done (2026-12-27); step 7 (the menu) next. Guide: `docs/engine/scenes.md`. The UI plan (`UI.md`) builds on it.
+Status: steps 1–8 done (2026-12-27); the UI plan (`UI.md`) next. Guide: `docs/engine/scenes.md`. The UI plan (`UI.md`) builds on it.
 
 ## What the user asked
 
@@ -95,8 +95,17 @@ v1's StateStack. **The states and their scenes live in the game.**
    (`sf_loading` both / real / fake / off). The real load stays on the main thread and redraws the bar
    from its progress reports (`presentNow`). A freed scene's jobs are dropped (`unloadLevel`). Still
    loading at once: the pause menu's LOAD and the level select's PLAY (`level <name>`), until step 7.
-7. **The menu state:** its own scene, rebuilt on every entry; exiting a game frees the level.
-8. **The editor:** attaches to the current scene and lets go of it.
+7. **Done.** **The menu state:** its own scene, rebuilt on every entry; exiting a game frees the level.
+   The user: a 2D menu, no camera (the frame's 2D layer, the source's bg3 backdrop). Squadfare starts
+   in it (`sf_menu`); PLAY sets `sf_start_level` and goes to the level (behind the loading screen); the
+   post-game RETURN goes back to it; the pause menu's LOAD starts a new level state. `ScreenRouter`
+   is gone (`sf_screen` is game-wide). What a state's enter registers (commands, watches) is removed
+   when it is left (`RegistrationScope`), so nothing reaches a freed level. Found on the way: presses
+   and clicks read while drawing were lost to the ticks (the "clicks hardly ever register" bug);
+   `Input` now keeps the frame's for its drawing.
+8. **Done.** **The editor:** blocked in menus (the user): `SceneState::editable()` false for the menu,
+   the loading screen and the intro; `GameContext::scene()` is null there, F4 / F10 and `edit on` refuse,
+   the editor's watches read 0.
 
 **Notes from steps 3–4:**
 - The user chose (2026-12-27) that **the states run the frames** (B): gameplay levels are one kind of

@@ -11,6 +11,10 @@ namespace dangine {
 
 void registerEditorCommands(Editor& editor) {
     Editor* ed = &editor;
+    // The editor is blocked where no level runs (a menu, a loading screen): its watches read 0 there.
+    const auto watch = [ed](std::string_view name, std::function<double()> get, std::string_view description) {
+        dangine::watch(name, [ed, get = std::move(get)] { return ed->hasScene() ? get() : 0.0; }, description);
+    };
     watch("ed_paint_ms", [ed] { return static_cast<double>(ed->paintMs()); }, "ms the editor spent drawing its Blend2D views last frame");
     watch("ed_paints", [ed] { return static_cast<double>(ed->paints()); }, "Blend2D views redrawn last frame");
     watch("ed_active", [ed] { return ed->active() ? 1.0 : 0.0; }, "1 while the level editor is on");
@@ -39,7 +43,7 @@ void registerEditorCommands(Editor& editor) {
     watch("ed_scene_full", [ed] { const ScreenRect a = ed->sceneArea(); return a.w <= 0.0f || a.h <= 0.0f ? 1.0 : 0.0; },
           "editor: the scene has the whole window (Quick Edit always; the studio puts it in its 3D window)");
     watch("ed_view", [ed] { return static_cast<double>(ed->view().mode()); }, "editor: the 3D view's camera mode (0 the game's view, 1 fly, 2 iso)");
-    watch("ed_on_rig", [ed] { return ed->view().onRig(ed->scene()) ? 1.0 : 0.0; }, "editor: the iso view hangs on the editor's rig (1)");
+    watch("ed_on_rig", [ed] { return ed->hasScene() && ed->view().onRig(ed->scene()) ? 1.0 : 0.0; }, "editor: the iso view hangs on the editor's rig (1)");
     watch("ed_cam_x", [ed] { return ed->viewCamera().position.x; }, "editor: the 3D view's camera position, x");
     watch("ed_cam_y", [ed] { return ed->viewCamera().position.y; }, "editor: the 3D view's camera position, y");
     watch("ed_cam_z", [ed] { return ed->viewCamera().position.z; }, "editor: the 3D view's camera position, z");
@@ -50,6 +54,7 @@ void registerEditorCommands(Editor& editor) {
     watch("ed_help", [ed] { return ed->helpOpen() ? 1.0 : 0.0; }, "editor: the F1 help window is open");
     watch("ed_dirty",[ed] { return ed->dirty() ? 1.0 : 0.0; }, "editor: unsaved edits");
     watch("ed_ground", [ed] {
+        if (!ed->hasScene() || !ed->scene().player) return 0.0; // no level (a menu)
         const glm::vec3 p = ed->scene().player->body().position;
         return ed->scene().world.terrain ? static_cast<double>(ed->scene().world.terrain->heightAt(p.x, p.z)) : 0.0;
     }, "terrain height under the player (m; 0 underground)");

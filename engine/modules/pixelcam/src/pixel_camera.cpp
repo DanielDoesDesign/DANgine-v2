@@ -146,6 +146,8 @@ void PixelCamera::attach(Renderer& renderer, const ZoomConfig& config) {
 void PixelCamera::detach() {
     if (!renderer_) return;
     setFrameSizeHook({});
+    renderer_->setBlit({});              // the next state (a 2D menu) shows its whole frame
+    renderer_->setScreenCanvas({0.0f, 0.0f});
     for (const char* name : kWatches) unwatch(name);
     if (g_attached == this) g_attached = nullptr;
     renderer_ = nullptr;

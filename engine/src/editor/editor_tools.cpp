@@ -404,8 +404,8 @@ void Editor::selectionActionsUi() {
 void registerEditorTools(Editor& editor) {
 
     Editor* ed = &editor;
-    watch("ed_tool", [ed] { return static_cast<double>(static_cast<int>(ed->tool())); }, "editor: the current tool (index in the tool table)");
-    watch("ed_tools_shown", [ed] { return static_cast<double>(ed->visibleTools().size()); }, "editor: tools shown for this level");
+    watch("ed_tool", [ed] { return !ed->hasScene() ? 0.0 : static_cast<double>(static_cast<int>(ed->tool())); }, "editor: the current tool (index in the tool table)");
+    watch("ed_tools_shown", [ed] { return !ed->hasScene() ? 0.0 : static_cast<double>(ed->visibleTools().size()); }, "editor: tools shown for this level");
     for (int i = 0; i < static_cast<int>(Editor::toolTable().size()); ++i) {
         const EditorTool& t = Editor::toolTable()[static_cast<std::size_t>(i)];
         watch(std::format("ed_tool_{}", t.id), [ed, i] {

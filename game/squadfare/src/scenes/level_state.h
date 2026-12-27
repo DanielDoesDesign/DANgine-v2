@@ -14,7 +14,6 @@
 #include "game_types/team_game.h"
 #include "agents/movement/move_rules.h"
 #include "navigation/tile_navigation.h"
-#include "ui/screens/screen_router.h"
 #include "camera/observer.h"
 #include "ui/hud/hud.h"
 #include "ui/screens/post_game_screen.h"
@@ -47,10 +46,10 @@ public:
     void render(dangine::Scene& scene, dangine::SceneFrame& f) override;
     bool wantsMouseCapture() const override { return false; } // aimed with the free cursor
     bool freeCursor() const override { return true; }
-    // The carry, the station, the level select back to the title; else in a level: the paused state.
+    // The carry, the station; else the paused state.
     bool onEscape(dangine::Scene&) override {
-        if (carry_.escape() || station_.escape() || screens_.escape(levelOk_)) return true;
-        return levelOk_ && !screens_.open() && ctx_->scenes.go("paused");
+        if (carry_.escape() || station_.escape()) return true;
+        return levelOk_ && ctx_->scenes.go("paused");
     }
 
 private:
@@ -76,7 +75,6 @@ private:
     Observer observer_;   // dead: the camera on an ally, a click respawns (camera/observer.h)
     TeamGame teamGame_;   // War: both teams through the agent factory (game_types/)
     Match match_;         // TowerD: pre-game, countdown, running, won / lost (match/match.h)
-    ScreenRouter screens_; // the title screen and the level select (ui/screens/)
     StationScreen station_; // the inventory station's loadout screen
     Interaction interaction_; // E: the interactables (interaction/interaction.h)
     Placement placement_; // B: build turrets with the team's gold (buildings/placement.h)

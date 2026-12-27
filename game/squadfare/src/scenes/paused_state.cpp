@@ -21,8 +21,9 @@ void PausedState::render(Scene&, SceneFrame& f) {
     case PauseMenu::Choice::Load: // SceneRouter.go_to_gameplay(meta, mode): the level loads the pick
         if (const LevelEntry* level = menu_.level()) {
             cvars().set("sf_game_type", menu_.mode());
+            cvars().set("sf_start_level", level->name);
+            load_.restart = true; // the level, resumed, starts a new level state (paused cannot: going back resumes)
             machine_.go("level");
-            console().exec("level " + level->name);
         }
         break;
     case PauseMenu::Choice::Quit: console().exec("quit"); break;

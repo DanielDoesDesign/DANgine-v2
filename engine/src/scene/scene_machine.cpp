@@ -7,6 +7,7 @@
 #include <dangine/scene.h>
 
 #include <algorithm>
+#include <utility>
 
 namespace dangine {
 
@@ -70,6 +71,7 @@ void SceneMachine::leaveTop() {
     // Its level freed while the state still lives (the level's hooks may reach it): background jobs
     // dropped, meshes and textures freed.
     if (top.scene) unloadLevel(*top.scene);
+    if (top.registered) top.registered->undo(); // its commands and watches capture it or its scene
     running_.pop_back(); // the state, then its scene if it owns one
 }
 
@@ -109,7 +111,13 @@ bool SceneMachine::applyOne() {
         if (prepare) prepare(*r.scene);
     }
     running_.push_back(std::move(r));
-    if (Scene* s = sceneAt(running_.size() - 1)) running_.back().state->enter(*s);
+    if (Scene* s = sceneAt(running_.size() - 1)) {
+        // What enter registers (commands, watches) goes when the state is left (console.h).
+        running_.back().registered = std::make_unique<RegistrationScope>();
+        RegistrationScope* const outer = std::exchange(currentRegistrationScope(), running_.back().registered.get());
+        running_.back().state->enter(*s);
+        currentRegistrationScope() = outer;
+    }
     return true;
 }
 

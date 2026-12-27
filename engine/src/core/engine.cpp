@@ -384,6 +384,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
     // The render half of a frame: the app's picture, ImGui, presented. The loop calls it every frame;
     // presentNow calls it from inside a long main-thread job (a loading screen's progress). Returns the target size.
     const auto drawFrame = [&](float dt, double realDt) -> glm::ivec2 {
+        in.setDrawing(true); // menus read this frame's presses and clicks as they draw (input_impl.h)
         int targetW = cv.width->asInt();
         int targetH = std::max(1, cv.height->asInt());
         const ScreenRect frameArea = sceneArea();
@@ -455,6 +456,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
                 windowCaptures.clear();
             }
         }
+        in.setDrawing(false);
         return {targetW, targetH};
     };
     g_drawFrame = [&] {

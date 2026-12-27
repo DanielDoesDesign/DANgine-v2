@@ -5,9 +5,11 @@
 // darkened level.
 //
 // - Escape or RESUME: back to the level as it was.
-// - LOAD (its level select): back to the level, which loads the pick (`level <name>`).
+// - LOAD (its level select): a new level state for the pick, built behind the loading screen.
 // - QUIT: quits.
 #include "ui/screens/pause_menu.h"
+
+#include "scenes/loading_state.h"
 
 #include <dangine/scene_machine.h>
 
@@ -15,13 +17,14 @@ namespace squadfare {
 
 class PausedState final : public dangine::SceneState {
 public:
-    explicit PausedState(dangine::SceneMachine& machine) : machine_(machine) {}
+    PausedState(dangine::SceneMachine& machine, LevelLoad& load) : machine_(machine), load_(load) {}
     void enter(dangine::Scene& scene) override;
     void render(dangine::Scene& scene, dangine::SceneFrame& f) override;
     bool onEscape(dangine::Scene& scene) override;
 
 private:
     dangine::SceneMachine& machine_;
+    LevelLoad& load_;
     PauseMenu menu_;
 };
 

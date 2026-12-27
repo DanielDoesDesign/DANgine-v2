@@ -29,6 +29,8 @@ public:
     std::string exec(std::string_view line);
 
     std::vector<std::pair<std::string, std::string>> commandList() const; // name, help
+    // Removes a command (call before whatever it reaches goes away). Nothing if unknown.
+    void removeCommand(std::string_view name);
 
     // Splits on whitespace, honouring "double quoted strings".
     static Args tokenize(std::string_view line);
@@ -44,5 +46,15 @@ private:
 
 // The global console.
 Console& console(); // global console
+
+// The console commands and watches (devtools.h) registered while a scope is current, so they can be
+// taken away together: the scene machine opens one around each state's enter and undoes it when the
+// state is left, so nothing registered by a freed state (capturing it or its scene) is left behind.
+struct RegistrationScope {
+    std::vector<std::string> commands, watches;
+    void undo(); // removes them all, and forgets them
+};
+// The scope recording now (null: none); set and restored by its owner.
+RegistrationScope*& currentRegistrationScope();
 
 } // namespace dangine

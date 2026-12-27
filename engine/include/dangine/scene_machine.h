@@ -38,6 +38,7 @@
 namespace dangine {
 
 struct Scene;
+struct RegistrationScope;
 
 // How a frame is drawn (the host picks it from the tool's state):
 //   Play       the scene's active view, with the HUD;
@@ -71,6 +72,9 @@ public:
     virtual bool onEscape(Scene&) { return false; }      // true if taken
     virtual bool wantsMouseCapture() const { return false; } // as App::wantsMouseCapture
     virtual bool freeCursor() const { return false; }    // Input::setFreeCursor (aimed with the mouse)
+    // Does the editor work on this state's scene (a level)? False: a menu, a loading screen, the
+    // intro; the editor lets go of the scene and F4 / F10 do nothing.
+    virtual bool editable() const { return true; }
 
     // DANgine v1's filters, read from the top state down: what this state lets through to the states
     // beneath it. The defaults suit a state over another (paused): the one beneath is drawn, frozen
@@ -142,6 +146,7 @@ private:
         const SceneStateKind* kind;
         std::unique_ptr<Scene> scene;      // null when the state owns none (declared first: freed last)
         std::unique_ptr<SceneState> state; // freed before its scene
+        std::unique_ptr<RegistrationScope> registered; // the commands and watches its enter registered
     };
     const SceneStateKind* find(std::string_view name) const;
     bool allowed(std::string_view from, std::string_view to) const;

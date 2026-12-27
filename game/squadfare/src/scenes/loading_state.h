@@ -20,6 +20,7 @@ namespace squadfare {
 struct LevelLoad {
     std::string level;     // the level to load (assets/maps/<level>.SFlevel)
     bool finished = false; // set when the load ran; the level state takes `ok` and clears it
+    bool restart = false;  // the pause menu's LOAD: the level state, resumed, starts a new one (sf_start_level)
     bool ok = false;
     // For the watches (sf_load_*):
     bool running = false; // the loading state is up
@@ -46,6 +47,7 @@ public:
     void render(dangine::Scene& scene, dangine::SceneFrame& f) override;
     bool onEscape(dangine::Scene&) override { return true; } // no way out of a load
     bool drawsBelow() const override { return false; }       // covers the half-built level
+    bool editable() const override { return false; }         // not while it builds
 
 private:
     float bar() const; // the whole bar, 0..1

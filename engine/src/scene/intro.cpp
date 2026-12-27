@@ -53,6 +53,7 @@ public:
         }
     }
 
+    bool editable() const override { return false; }
     void render(Scene&, SceneFrame& f) override {
         Renderer& r = f.frame.renderer;
         r.clear(kBack);
@@ -86,6 +87,7 @@ private:
 
 class NoGameState final : public SceneState {
 public:
+    bool editable() const override { return false; }
     void render(Scene&, SceneFrame& f) override {
         Renderer& r = f.frame.renderer;
         r.clear({0.05f, 0.05f, 0.07f, 1.0f});

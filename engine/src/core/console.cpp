@@ -1,5 +1,6 @@
 #include <dangine/console.h>
 #include <dangine/cvar.h>
+#include <dangine/devtools.h>
 
 #include <format>
 
@@ -7,6 +8,23 @@ namespace dangine {
 
 void Console::addCommand(std::string_view name, std::string_view help, Command fn, std::source_location where) {
     commands_[std::string(name)] = Entry{std::string(help), std::move(fn), fromEngineSource(where.file_name())};
+    if (RegistrationScope* scope = currentRegistrationScope()) scope->commands.emplace_back(name);
+}
+
+void Console::removeCommand(std::string_view name) {
+    if (auto it = commands_.find(name); it != commands_.end()) commands_.erase(it);
+}
+
+RegistrationScope*& currentRegistrationScope() {
+    static RegistrationScope* scope = nullptr;
+    return scope;
+}
+
+void RegistrationScope::undo() {
+    for (const std::string& name : commands) console().removeCommand(name);
+    for (const std::string& name : watches) unwatch(name);
+    commands.clear();
+    watches.clear();
 }
 
 bool Console::commandFromEngine(std::string_view name) const {

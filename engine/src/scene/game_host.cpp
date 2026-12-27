@@ -64,13 +64,16 @@ public:
         }
         scenes_.apply();
         Scene* scene = scenes_.currentScene();
-        syncTool(scene);
-        if (tool_ && !toolStarted_ && scene && scenes_.current() != "intro") { // a tool starts on the first scene
+        // The editor works on a level only: not on a menu's scene, nor a level still being built.
+        const SceneState* state = scenes_.currentState();
+        Scene* editable = state && state->editable() ? scene : nullptr;
+        syncTool(editable);
+        if (tool_ && !toolStarted_ && editable) { // a tool starts on the first level
             toolStarted_ = true;
             tool_->start();
             if (!editing_()) in.setMouseCaptured(stateWantsMouse());
         }
-        if (tool_ && toolStarted_ && scene) {
+        if (tool_ && toolStarted_ && editable) {
             if (hit(in, Act::Studio)) tool_->openStudio();
             if (hit(in, Act::Edit)) tool_->toggle();
         }
@@ -109,7 +112,7 @@ public:
             DANGINE_ZONE("game render");
             scenes_.render(f);
         }
-        if (!scene || !tool_ || !toolStarted_) return;
+        if (!scene || !ctx_->scene() || !tool_ || !toolStarted_) return; // the editor draws on levels only
         DANGINE_ZONE("editor render");
         if (editing) tool_->render(frame.renderer);
         else tool_->renderInPlay(frame.renderer);

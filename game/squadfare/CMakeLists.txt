@@ -9,6 +9,7 @@ add_library(squadfare_game STATIC
     src/scenes/level_state.cpp
     src/scenes/paused_state.cpp
     src/scenes/loading_state.cpp
+    src/scenes/menu_state.cpp
     src/combat/combat.cpp
     src/common/damage_labels.cpp
     src/common/death.cpp
@@ -57,7 +58,6 @@ add_library(squadfare_game STATIC
     src/ui/screens/post_game_screen.cpp
     src/ui/screens/pause_menu.cpp
     src/ui/screens/pre_game_screen.cpp
-    src/ui/screens/screen_router.cpp
     src/ui/screens/settings_menu.cpp
     src/ui/screens/station_screen.cpp
     src/ui/screens/widgets.cpp

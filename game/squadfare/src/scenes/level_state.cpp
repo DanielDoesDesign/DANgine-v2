@@ -187,9 +187,8 @@ void LevelState::enter(Scene& scene) {
         *load_ = {.level = level};
         ctx.scenes.go("loading");
     } else {
-        levelOk_ = loadLevel(scene, level); // sf_loading off: at once, behind the title screen too
+        levelOk_ = loadLevel(scene, level); // sf_loading off: at once
     }
-    screens_.init(); // sf_menu: the title screen first
 }
 
 void LevelState::updateView(float dt) {
@@ -217,12 +216,16 @@ glm::vec3 LevelState::playerFeet() const {
 
 void LevelState::update(Scene&, float dt) {
     if (load_->finished) levelOk_ = load_->ok, load_->finished = false; // back from the loading state
-    screens_.tick(*scene_, levelOk_); // PLAY on the level select: its map loads
-    if (!levelOk_ || screens_.open()) return; // a screen is up: the game holds still behind it
+    if (load_->restart) { // the pause menu's LOAD: a new level state, built behind the loading screen
+        load_->restart = false;
+        ctx_->scenes.go("level");
+        return;
+    }
+    if (!levelOk_) return;
     const auto t0 = std::chrono::steady_clock::now();
     if (pendingReady_) match_.ready(), pendingReady_ = false; // the pre-game screen's READY
     if (const auto post = std::exchange(pendingPost_, PostGameScreen::Choice::None); post != PostGameScreen::Choice::None) {
-        if (post == PostGameScreen::Choice::Return) return screens_.goTo(ScreenRouter::Screen::MainMenu); // acknowledge_post_game
+        if (post == PostGameScreen::Choice::Return) return void(ctx_->scenes.go("menu")); // acknowledge_post_game: the level is freed
         if (match_.restart()) return; // PLAY AGAIN
     }
     if (match_.update(dt)) return; // R after a match: the level loaded again
@@ -330,10 +333,6 @@ void LevelState::render(Scene&, SceneFrame& f) {
 void LevelState::drawHud(Renderer& r) {
     pixelCamera_.beginScreenUI();
     const glm::vec2 canvas = pixelCamera_.screenCanvas();
-    if (screens_.open()) { // the title screen or the level select, no HUD
-        screens_.draw(r, canvas);
-        return pixelCamera_.endScreenUI();
-    }
     drawHealthBars(r, *scene_, pixelCamera_); // the overlays (OverlayManager), under the HUD
     interaction_.drawPrompt(r, *scene_, pixelCamera_); // PromptOverlay
     pixelcam::drawScreenSprites(*scene_, pixelCamera_, r); // world-anchored, under the HUD

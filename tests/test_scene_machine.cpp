@@ -1,3 +1,5 @@
+#include <dangine/console.h>
+#include <dangine/devtools.h>
 #include <dangine/scene.h>
 #include <dangine/scene_machine.h>
 
@@ -159,4 +161,34 @@ TEST_CASE("scene machine: updates go down from the top while each state lets the
     g_log.clear();
     f.m.update(1.0f / 60.0f);
     CHECK(g_log == std::vector<std::string>{"update overlay", "update level"}); // top first, then through
+}
+
+namespace {
+// Registers a command and a watch that reach it, as a level state does.
+class RegisteringState final : public SceneState {
+public:
+    void enter(Scene&) override {
+        console().addCommand("test_state_cmd", "test", [this](const Console::Args&, std::string& out) { out += std::to_string(value); });
+        watch("test_state_watch", [this] { return static_cast<double>(value); });
+    }
+    int value = 7;
+};
+bool hasCommand(std::string_view name) {
+    for (const auto& [n, help] : console().commandList())
+        if (n == name) return true;
+    return false;
+}
+} // namespace
+
+TEST_CASE("scene machine: what a state's enter registers goes when the state is left") {
+    SceneMachine m;
+    m.add<RegisteringState>({.name = "level"});
+    m.add<LoggedStateDefault>({.name = "menu"});
+    m.go("level");
+    m.apply();
+    CHECK(hasCommand("test_state_cmd"));
+    CHECK(console().exec("test_state_cmd") == "7");
+    m.go("menu");
+    m.apply();
+    CHECK_FALSE(hasCommand("test_state_cmd")); // (its watch goes the same way: RegistrationScope::undo)
 }

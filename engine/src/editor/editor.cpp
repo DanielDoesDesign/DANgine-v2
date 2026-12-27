@@ -124,6 +124,10 @@ void growGrid(json& doc, int west, int north, int east, int south) {
 } // namespace
 
 bool Editor::begin(std::string& why) {
+    if (!scene_) { // a menu, a loading screen: the editor works on levels only
+        why = "no level is running (scenes: the current state has none to edit)";
+        return false;
+    }
     storey_ = 0;
     json doc = json::parse(scene_->world.source, nullptr, false);
     if (!doc.is_object()) {

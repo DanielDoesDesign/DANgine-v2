@@ -1,5 +1,7 @@
 #include "devtools/watch.h"
 
+#include <dangine/console.h>
+
 #include <map>
 
 namespace dangine {
@@ -16,6 +18,7 @@ std::map<std::string, Entry, std::less<>>& registry() {
 
 void watch(std::string_view name, std::function<double()> getter, std::string_view description) {
     registry()[std::string(name)] = Entry{std::move(getter), std::string(description)};
+    if (RegistrationScope* scope = currentRegistrationScope()) scope->watches.emplace_back(name); // console.h
 }
 
 void unwatch(std::string_view name) {

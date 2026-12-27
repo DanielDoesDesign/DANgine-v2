@@ -51,6 +51,8 @@ void InputImpl::handleEvent(const SDL_Event& e) {
 
 void InputImpl::endEvents(bool keyboardBlocked) {
     frameWheel_ = std::exchange(eventWheel_, 0.0f);
+    framePressed_.fill(false); // a new frame: the last one's drawing has seen its presses
+    frameClicked_ = false;
     int count = 0;
     const bool* state = SDL_GetKeyboardState(&count);
     for (std::size_t i = 0; i < kKeys; ++i) real_[i] = !keyboardBlocked && static_cast<int>(i) < count && state[i];
@@ -64,6 +66,8 @@ void InputImpl::endEvents(bool keyboardBlocked) {
 }
 
 void InputImpl::afterUpdate() {
+    for (std::size_t i = 0; i < kKeys; ++i) framePressed_[i] = framePressed_[i] || (current_[i] && !previous_[i]); // for drawing
+    frameClicked_ = frameClicked_ || clicked_ || injectedClick_;
     consumeEdges();
     for (int& frames : injected_) {
         if (frames > 0) --frames;
@@ -89,7 +93,7 @@ bool InputImpl::pointerDown(int button) const {
 std::optional<Key> InputImpl::anyPressed() const {
     if (muted_) return std::nullopt;
     for (std::size_t i = 0; i < kKeys; ++i) {
-        if (current_[i] && !previous_[i]) return static_cast<Key>(i);
+        if ((current_[i] && !previous_[i]) || (drawing_ && framePressed_[i])) return static_cast<Key>(i);
     }
     return std::nullopt;
 }
@@ -127,7 +131,7 @@ bool InputImpl::down(Key key) const {
 bool InputImpl::pressed(Key key) const {
     if (muted_) return false;
     const auto i = static_cast<std::size_t>(key);
-    return i < kKeys && current_[i] && !previous_[i];
+    return i < kKeys && ((current_[i] && !previous_[i]) || (drawing_ && framePressed_[i]));
 }
 
 void InputImpl::setMouseCaptured(bool captured) {
