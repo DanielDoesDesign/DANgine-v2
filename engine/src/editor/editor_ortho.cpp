@@ -28,7 +28,7 @@ float round3(float v) { return std::round(v * 1000.0f) / 1000.0f; }
 
 int axisOf(const glm::vec3& d) { return std::abs(d.x) > 0.5f ? 0 : std::abs(d.y) > 0.5f ? 1 : 2; } // a view axis: which world axis
 
-// The views' colours, one set per editor theme (ed_theme): dark lines on white in light mode.
+// The views' colours, one set per editor theme (light or dark: editorTheme): dark lines on white in light mode.
 struct Ink {
     BLRgba32 background, gridMinor, gridMajor, gridAxes;
     BLRgba32 kinds[9]; // CadKind: Wall, WallVertical, Contour, ContourMajor, ProfileX, ProfileZ, TerrainOutline, Block, BlockVertical

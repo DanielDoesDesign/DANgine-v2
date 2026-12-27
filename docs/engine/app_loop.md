@@ -143,4 +143,4 @@ keeps every floating window's left, top, width and height as fractions of the ga
 (`[RelativeWindow]`, `src/ui/relative_windows.h`): a window takes its fractions when it first
 appears, and floating windows keep theirs when the game window changes size (fullscreen, another
 monitor), so they grow and shrink with it. Docked windows follow their dock; windows that place
-themselves (no move, no saved settings) are left alone. Text size is not scaled (Settings > Look).
+themselves (no move, no saved settings) are left alone. Text size is not scaled (the looks: F12 > Settings > Look, the editor settings > Look).

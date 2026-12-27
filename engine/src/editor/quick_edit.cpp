@@ -153,7 +153,9 @@ void Editor::quickSettingsUi() {
         }
         ImGui::PopStyleColor();
     }});
-    pages.push_back({"Look", [] { editorLookPage(); }}); // fonts, as in the studio's Editor settings
+    pages.push_back({"Look", [] { editorLookPage(); }}); // as in the studio's Editor settings (editor_look.h)
+    pages.push_back({"Style", [] { editorStylePage(); }});
+    pages.push_back({"Colours", [] { editorColoursPage(); }});
     if (const std::vector<EditorSetting> settings = editModeSettings(); !settings.empty())
         pages.push_back({"Quick Edit", [this, settings] {
             bool changed = false;

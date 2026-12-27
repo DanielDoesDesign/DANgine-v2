@@ -60,14 +60,27 @@ Both faces use the same game, systems and renderer.
 
 ## Look
 
-Settings > Look (the studio's Editor settings and Quick Edit's settings show the same page,
-`editor_look.h`) sets the editor's text, as PRIZM does: profiles (one for the laptop screen, one for
-a 1080p monitor; New, Delete, a name), each a font, a size (10 to 32 px) and a hinting (None, Light,
-Full). FreeType draws the text (vcpkg `imgui[freetype]`). Inter, DejaVu Sans, Roboto and Noto Sans
-ship in `engine/assets/fonts` with their licences, copied next to each game's executables as
-`fonts/`; installed Windows UI fonts (Segoe UI, Calibri, Arial, Tahoma, Verdana) are listed too.
-The active font has a bold copy (FreeType's emboldening) for rich text's `{b}` (`rich_text.h`). Kept
-under `look` in `editor_settings.json`; without the font files ImGui's own font is used.
+The editor has its own look, kept apart from the engine's (F12 > Settings > Look, @ref imgui_look):
+its windows are drawn inside a `LookScope` with it. The studio's Editor settings and Quick Edit's
+settings show the same three pages (`editor_look.h`):
+
+- **Look:** profiles (one for the laptop screen, one for a 1080p monitor; New, Delete, a name), each
+  a theme preset (Retro, Dark, Light, Classic, Slate; Slate by default), a font, a size (10 to 32 px)
+  and a hinting (None, Light, Full). Picking a theme again resets the profile's style to it.
+- **Style:** the sizes, grouped: rounding (windows, child panels, fields and buttons, popups, tabs,
+  slider grabs, scrollbars), borders, spacing (window and field padding, item spacing, table cells,
+  tree indent), sizes (scrollbar, slider grab, opacity) and alignment (titles, button text). Reset
+  to the theme.
+- **Colours:** every ImGui colour, with a filter; a changed colour has its own Reset, and Reset all.
+
+Settings > Light mode puts the active profile on the Light preset (or back on Slate); the ortho
+views and the game colour follow whether the look is light (`editorTheme()`). FreeType draws the
+text (vcpkg `imgui[freetype]`). Inter, DejaVu Sans, Roboto and Noto Sans ship in
+`engine/assets/fonts` with their licences, copied next to each game's executables as `fonts/`;
+installed Windows UI fonts (Segoe UI, Calibri, Arial, Tahoma, Verdana) are listed too. The active
+font has a bold copy (FreeType's emboldening) for rich text's `{b}` (`rich_text.h`). Kept under
+`look` in `editor_settings.json` (sizes all, colours only where they differ from the preset);
+without the font files ImGui's own font is used.
 
 ## The editor host: how a game gets the editor
 

@@ -1,4 +1,5 @@
 #include <dangine/editor/editor.h>
+#include <dangine/editor/editor_look.h>
 #include <dangine/editor/area_view.h>
 #include <dangine/editor/editor_math.h>
 #include <dangine/editor/data_tables_window.h>
@@ -1260,11 +1261,6 @@ void Editor::setMaximized(const std::string& view) {
 
 void Editor::studioUi() {
     const ImGuiIO& io = ImGui::GetIO();
-    if (static int applied = -1; editorTheme() != applied) { // only on change: StyleColors* resets every colour
-        applied = editorTheme();
-        if (applied == 1) ImGui::StyleColorsLight();
-        else ImGui::StyleColorsDark();
-    }
     // The bars are side bars of the height measured inside one (barHeight_): ImGui's own
     // GetFrameHeight() outside a window does not include the font's scale, so the bars would
     // reserve less than they draw and cover the docked panels' edges.
@@ -1352,10 +1348,7 @@ void Editor::studioUi() {
         if (ImGui::BeginMenu("Settings")) {
             if (ImGui::MenuItem("Editor settings...")) showSettings_ = true;
             if (ImGui::MenuItem("Editor controls...")) showControls_ = true;
-            if (CVar* t = cvars().find("ed_theme"); t && ImGui::MenuItem("Light mode", nullptr, t->asInt() == 1)) {
-                cvars().set("ed_theme", t->asInt() == 1 ? "0" : "1");
-                saveEditorSettings(false);
-            }
+            if (ImGui::MenuItem("Light mode", nullptr, editorLightMode())) setEditorLightMode(!editorLightMode()); // the look's theme
             ImGui::EndMenu();
         }
         if (ImGui::BeginMenu("Play")) {

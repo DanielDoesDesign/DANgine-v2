@@ -148,6 +148,7 @@ and up). Prefer text tools (`entity_list`, `map_view`, `player_state`, `watch_ge
 | Engine | |
 |---|---|
 | @ref app_loop | the loop, the engine menu, the targets |
+| @ref imgui_look | the engine's ImGui look (theme presets, fonts, `LookScope`; F12 > Settings > Look), kept apart from the editor's |
 | @ref scene | entities, components, prefabs, World and Scene, the hooks |
 | @ref rendering | the low-res target, meshes, sprites, the UI canvas, overlays |
 | @ref physics | collision and the Quake-style controller (moving to Jolt in M15) |

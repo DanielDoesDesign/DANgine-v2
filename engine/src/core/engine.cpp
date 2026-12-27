@@ -26,6 +26,7 @@
 #include <dangine/engine_menu.h>
 #include <dangine/cvar.h>
 #include <dangine/files.h>
+#include <dangine/imgui_look.h>
 #include <dangine/log.h>
 
 #include <SDL3/SDL.h>
@@ -174,16 +175,6 @@ CommandLine parseCommandLine(int argc, char** argv) {
     return cl;
 }
 
-void applyRetroImGuiStyle() {
-    ImGui::StyleColorsDark();
-    ImGuiStyle& s = ImGui::GetStyle();
-    s.WindowRounding = 0.0f;
-    s.FrameRounding = 0.0f;
-    s.GrabRounding = 0.0f;
-    s.ScrollbarRounding = 0.0f;
-    s.WindowBorderSize = 1.0f;
-}
-
 } // namespace
 
 namespace {
@@ -301,7 +292,6 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
     if (!config.imguiLayoutFile.empty() && !cmdLine.hidden) layoutFile = executableDir() + "/" + config.imguiLayoutFile;
     ImGui::GetIO().IniFilename = layoutFile.empty() ? nullptr : layoutFile.c_str();
     relwin::install(); // floating windows kept as fractions of the game window (relative_windows.h)
-    applyRetroImGuiStyle();
     if (!e.renderer->imguiInit()) {
         log::error("ImGui backend init failed");
         return 1;
@@ -309,6 +299,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
 
     startEngineJobs(); // before onInit: games may submit jobs there
     registerEngineMenu(e); // before onInit: the engine's items come first, the app adds its own
+    registerEngineLook(); // dev_theme / dev_font / dev_font_size, kept with the engine settings (imgui_look.h)
     setEngineMenuOpen(config.engineMenuOpen);
     if (!app.onInit(*e.renderer)) {
         log::error("App::onInit failed");
@@ -426,6 +417,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
             const float kx = pw > 0 ? static_cast<float>(ww) / pw : 1.0f, ky = ph > 0 ? static_cast<float>(wh) / ph : 1.0f;
             inputImpl().setCaptureArea({static_cast<int>(a.x * kx), static_cast<int>(a.y * ky), static_cast<int>(a.w * kx), static_cast<int>(a.h * ky)});
         }
+        applyEngineLook(); // the engine's ImGui look, when its settings changed (fonts only between frames)
         e.renderer->imguiNewFrame();
         ImGui_ImplSDL3_NewFrame();
         inputImpl().feedImGui(); // injected window pointer (MCP)

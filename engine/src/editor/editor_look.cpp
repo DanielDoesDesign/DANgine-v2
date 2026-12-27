@@ -1,23 +1,17 @@
-// The editor's look: UI text profiles drawn by FreeType (editor_look.h).
+// The editor's look: profiles of a font, a theme preset and the style's changes (editor_look.h).
 #include <dangine/editor/editor_look.h>
 
 #include <dangine/editor/editor.h>
-#include <dangine/files.h>
-#include <dangine/log.h>
 #include <dangine/rich_text.h>
 #include <dangine/settings_dialog.h>
 
 #include <imgui.h>
-#include <imgui_freetype.h>
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
-#include <cstdlib>
-#include <filesystem>
-#include <map>
-#include <tuple>
 
 namespace dangine {
 
@@ -28,93 +22,163 @@ using json = nlohmann::json;
 constexpr float kMinSize = 10.0f, kMaxSize = 32.0f;
 constexpr const char* kHinting[] = {"None", "Light", "Full"};
 
-struct FontFile {
-    const char* name;
-    const char* file;
+// The style's sizes on the Style page, in groups.
+struct FloatField {
+    const char* key;
+    const char* label;
+    float ImGuiStyle::*member;
+    float min, max;
+    const char* format;
 };
-// The first is the default and the fallback.
-constexpr FontFile kBundled[] = {{"Inter", "Inter.ttf"}, {"DejaVu Sans", "DejaVuSans.ttf"}, {"Roboto", "Roboto.ttf"}, {"Noto Sans", "NotoSans.ttf"}};
-constexpr FontFile kWindows[] = {{"Segoe UI", "segoeui.ttf"}, {"Calibri", "calibri.ttf"}, {"Arial", "arial.ttf"}, {"Tahoma", "tahoma.ttf"}, {"Verdana", "verdana.ttf"}};
+struct Vec2Field {
+    const char* key;
+    const char* label;
+    ImVec2 ImGuiStyle::*member;
+    float min, max;
+    const char* format;
+};
+struct Group {
+    const char* name;
+    std::vector<FloatField> floats;
+    std::vector<Vec2Field> vecs;
+    const char* help;
+};
+
+const std::vector<Group>& groups() {
+    static const std::vector<Group> list = {
+        {"Rounding",
+         {{"window_rounding", "Windows", &ImGuiStyle::WindowRounding, 0, 14, "%.0f"},
+          {"child_rounding", "Child panels", &ImGuiStyle::ChildRounding, 0, 14, "%.0f"},
+          {"frame_rounding", "Fields and buttons", &ImGuiStyle::FrameRounding, 0, 12, "%.0f"},
+          {"popup_rounding", "Popups and menus", &ImGuiStyle::PopupRounding, 0, 12, "%.0f"},
+          {"tab_rounding", "Tabs", &ImGuiStyle::TabRounding, 0, 12, "%.0f"},
+          {"grab_rounding", "Slider grabs", &ImGuiStyle::GrabRounding, 0, 12, "%.0f"},
+          {"scrollbar_rounding", "Scrollbars", &ImGuiStyle::ScrollbarRounding, 0, 12, "%.0f"}},
+         {},
+         "Corner radius in pixels; 0 is square."},
+        {"Borders",
+         {{"window_border", "Windows", &ImGuiStyle::WindowBorderSize, 0, 2, "%.1f"},
+          {"child_border", "Child panels", &ImGuiStyle::ChildBorderSize, 0, 2, "%.1f"},
+          {"popup_border", "Popups and menus", &ImGuiStyle::PopupBorderSize, 0, 2, "%.1f"},
+          {"frame_border", "Fields and buttons", &ImGuiStyle::FrameBorderSize, 0, 2, "%.1f"},
+          {"tab_border", "Tabs", &ImGuiStyle::TabBorderSize, 0, 2, "%.1f"},
+          {"tab_bar_border", "Under the tab bar", &ImGuiStyle::TabBarBorderSize, 0, 2, "%.1f"}},
+         {},
+         "Outline thickness in pixels; 0 hides it."},
+        {"Spacing",
+         {{"indent", "Tree indent", &ImGuiStyle::IndentSpacing, 0, 30, "%.0f"}},
+         {{"window_padding", "Window padding", &ImGuiStyle::WindowPadding, 0, 20, "%.0f"},
+          {"frame_padding", "Field padding", &ImGuiStyle::FramePadding, 0, 20, "%.0f"},
+          {"item_spacing", "Between items", &ImGuiStyle::ItemSpacing, 0, 20, "%.0f"},
+          {"item_inner_spacing", "Inside items", &ImGuiStyle::ItemInnerSpacing, 0, 20, "%.0f"},
+          {"cell_padding", "Table cells", &ImGuiStyle::CellPadding, 0, 20, "%.0f"}},
+         "Room around and between things, in pixels (x, y)."},
+        {"Sizes",
+         {{"scrollbar_size", "Scrollbar width", &ImGuiStyle::ScrollbarSize, 6, 24, "%.0f"},
+          {"grab_min", "Slider grab", &ImGuiStyle::GrabMinSize, 4, 24, "%.0f"},
+          {"alpha", "Opacity", &ImGuiStyle::Alpha, 0.3f, 1, "%.2f"},
+          {"disabled_alpha", "Disabled opacity", &ImGuiStyle::DisabledAlpha, 0.1f, 1, "%.2f"}},
+         {},
+         "Scrollbars, slider grabs and how see-through the windows and disabled items are."},
+        {"Alignment",
+         {},
+         {{"title_align", "Window titles", &ImGuiStyle::WindowTitleAlign, 0, 1, "%.2f"},
+          {"button_align", "Button text", &ImGuiStyle::ButtonTextAlign, 0, 1, "%.2f"}},
+         "0 left or top, 0.5 centred, 1 right or bottom."},
+    };
+    return list;
+}
 
 std::vector<LookProfile> g_profiles = {LookProfile{}};
 int g_active = 0;
 bool g_pending = false; // a change waits for the next frame (the atlas is not touched mid-frame)
+bool g_dirty = false;   // saved once no slider is held
+ImGuiLook g_look;
 
-unsigned int loaderFlags(int hinting, bool bold) {
-    unsigned int flags = hinting == 0 ? ImGuiFreeTypeLoaderFlags_NoHinting : hinting == 1 ? ImGuiFreeTypeLoaderFlags_LightHinting : 0u;
-    return bold ? flags | ImGuiFreeTypeLoaderFlags_Bold : flags;
-}
-
-// Loaded fonts by (path, hinting, bold): a font is added to the atlas once; its sizes are on demand.
-ImFont* loadFont(const std::string& path, int hinting, bool bold) {
-    static std::map<std::tuple<std::string, int, bool>, ImFont*> loaded;
-    ImFont*& font = loaded[{path, hinting, bold}];
-    if (!font) {
-        ImFontConfig config;
-        config.FontLoaderFlags = loaderFlags(hinting, bold);
-        font = ImGui::GetIO().Fonts->AddFontFromFileTTF(path.c_str(), 16.0f, &config) /* sizes are on demand */;
-        if (!font) log::warn("editor look: could not load the font {}", path);
-    }
-    return font;
-}
+LookProfile& active() { return g_profiles[static_cast<std::size_t>(g_active)]; }
 
 void apply() {
     g_pending = false;
-    const LookProfile& p = g_profiles[static_cast<std::size_t>(g_active)];
-    const std::vector<UiFontChoice>& fonts = availableUiFonts();
-    auto it = std::find_if(fonts.begin(), fonts.end(), [&](const UiFontChoice& f) { return f.name == p.font; });
-    if (it == fonts.end()) it = fonts.begin();
-    ImGuiIO& io = ImGui::GetIO();
-    if (ImFont* font = it != fonts.end() && std::filesystem::exists(it->path) ? loadFont(it->path, p.hinting, false) : nullptr) {
-        io.FontDefault = font;
-        setRichTextBold(loadFont(it->path, p.hinting, true));
-    } else { // no font files (a test folder): ImGui's own
-        static ImFont* fallback = io.Fonts->AddFontDefaultVector();
-        io.FontDefault = fallback;
-        setRichTextBold(nullptr);
+    const LookProfile& p = active();
+    g_look.style = p.style;
+    g_look.size = p.size;
+    g_look.font = loadUiFont(p.font, p.hinting, false);
+    g_look.bold = loadUiFont(p.font, p.hinting, true);
+}
+
+json colour(const ImVec4& c) { return json::array({c.x, c.y, c.z, c.w}); }
+
+// The profile as saved: its sizes all, its colours only where they differ from the preset.
+json saveProfile(const LookProfile& p) {
+    json sizes = json::object();
+    for (const Group& g : groups()) {
+        for (const FloatField& f : g.floats) sizes[f.key] = p.style.*f.member;
+        for (const Vec2Field& f : g.vecs) sizes[f.key] = json::array({(p.style.*f.member).x, (p.style.*f.member).y});
     }
-    ImGuiStyle& style = ImGui::GetStyle();
-    style.FontSizeBase = p.size;
-    style.FontScaleMain = 1.0f;
+    const ImGuiStyle preset = themePreset(p.theme);
+    json colours = json::object();
+    for (int i = 0; i < ImGuiCol_COUNT; ++i) {
+        const ImVec4 &a = p.style.Colors[i], &b = preset.Colors[i];
+        if (a.x != b.x || a.y != b.y || a.z != b.z || a.w != b.w) colours[ImGui::GetStyleColorName(i)] = colour(a);
+    }
+    return {{"name", p.name}, {"font", p.font}, {"size", p.size}, {"hinting", p.hinting}, {"theme", p.theme}, {"sizes", sizes}, {"colours", colours}};
+}
+
+LookProfile loadProfile(const json& j) {
+    LookProfile p;
+    p.name = j.value("name", p.name);
+    p.font = j.value("font", p.font);
+    p.size = std::clamp(j.value("size", p.size), kMinSize, kMaxSize);
+    p.hinting = std::clamp(j.value("hinting", p.hinting), 0, 2);
+    p.theme = j.value("theme", p.theme);
+    p.style = themePreset(p.theme);
+    if (const auto s = j.find("sizes"); s != j.end() && s->is_object()) {
+        for (const Group& g : groups()) {
+            for (const FloatField& f : g.floats)
+                if (const auto v = s->find(f.key); v != s->end() && v->is_number()) p.style.*f.member = std::clamp(v->get<float>(), f.min, f.max);
+            for (const Vec2Field& f : g.vecs)
+                if (const auto v = s->find(f.key); v != s->end() && v->is_array() && v->size() == 2)
+                    p.style.*f.member = ImVec2(std::clamp((*v)[0].get<float>(), f.min, f.max), std::clamp((*v)[1].get<float>(), f.min, f.max));
+        }
+    }
+    if (const auto c = j.find("colours"); c != j.end() && c->is_object()) {
+        for (int i = 0; i < ImGuiCol_COUNT; ++i)
+            if (const auto v = c->find(ImGui::GetStyleColorName(i)); v != c->end() && v->is_array() && v->size() == 4)
+                p.style.Colors[i] = ImVec4((*v)[0].get<float>(), (*v)[1].get<float>(), (*v)[2].get<float>(), (*v)[3].get<float>());
+    }
+    return p;
 }
 
 void save() {
     json list = json::array();
-    for (const LookProfile& p : g_profiles) list.push_back({{"name", p.name}, {"font", p.font}, {"size", p.size}, {"hinting", p.hinting}});
+    for (const LookProfile& p : g_profiles) list.push_back(saveProfile(p));
     setEditorSettingsEntry("look", {{"active", g_active}, {"profiles", list}});
 }
 
-} // namespace
-
-const std::vector<UiFontChoice>& availableUiFonts() {
-    static const std::vector<UiFontChoice> fonts = [] {
-        std::vector<UiFontChoice> list;
-        const std::filesystem::path dir = std::filesystem::path(executableDir()) / "fonts";
-        for (const FontFile& f : kBundled) list.push_back({f.name, (dir / f.file).string()});
-        if (const char* windows = std::getenv("WINDIR")) {
-            for (const FontFile& f : kWindows) {
-                const std::filesystem::path path = std::filesystem::path(windows) / "Fonts" / f.file;
-                std::error_code ec;
-                if (std::filesystem::is_regular_file(path, ec)) list.push_back({f.name, path.string()});
-            }
-        }
-        return list;
-    }();
-    return fonts;
+// After a page's change: applied next frame, saved once no slider or picker is held.
+void changed() {
+    g_pending = true;
+    g_dirty = true;
 }
+void saveWhenLetGo() {
+    if (g_dirty && !ImGui::IsAnyItemActive()) {
+        save();
+        g_dirty = false;
+    }
+}
+
+void setTheme(LookProfile& p, const std::string& theme) {
+    p.theme = theme;
+    p.style = themePreset(theme);
+}
+
+} // namespace
 
 void loadEditorLook() {
     const json j = editorSettingsEntry("look");
     if (j.is_object() && j.contains("profiles") && j["profiles"].is_array() && !j["profiles"].empty()) {
         g_profiles.clear();
-        for (const json& p : j["profiles"]) {
-            LookProfile profile;
-            profile.name = p.value("name", profile.name);
-            profile.font = p.value("font", profile.font);
-            profile.size = std::clamp(p.value("size", profile.size), kMinSize, kMaxSize);
-            profile.hinting = std::clamp(p.value("hinting", profile.hinting), 0, 2);
-            g_profiles.push_back(profile);
-        }
+        for (const json& p : j["profiles"]) g_profiles.push_back(loadProfile(p));
         g_active = std::clamp(j.value("active", 0), 0, static_cast<int>(g_profiles.size()) - 1);
     }
     apply();
@@ -124,28 +188,37 @@ void applyPendingEditorLook() {
     if (g_pending) apply();
 }
 
+const ImGuiLook& editorLook() { return g_look; }
+
+bool editorLightMode() { return active().theme == "Light"; }
+
+void setEditorLightMode(bool light) {
+    setTheme(active(), light ? "Light" : "Slate");
+    g_pending = true;
+    save();
+}
+
 void editorLookPage() {
-    bool changed = false;
-    LookProfile& active = g_profiles[static_cast<std::size_t>(g_active)];
+    bool dirty = false;
 
     settingsCell();
     ImGui::TextUnformatted("Profile");
     ImGui::SetNextItemWidth(-ImGui::GetFontSize() * 9.0f);
-    if (ImGui::BeginCombo("##profile", active.name.c_str())) {
+    if (ImGui::BeginCombo("##profile", active().name.c_str())) {
         for (int i = 0; i < static_cast<int>(g_profiles.size()); ++i) {
             ImGui::PushID(i);
-            if (ImGui::Selectable(g_profiles[static_cast<std::size_t>(i)].name.c_str(), i == g_active)) g_active = i, changed = true;
+            if (ImGui::Selectable(g_profiles[static_cast<std::size_t>(i)].name.c_str(), i == g_active)) g_active = i, dirty = true;
             ImGui::PopID();
         }
         ImGui::EndCombo();
     }
     ImGui::SameLine();
     if (ImGui::Button("New")) {
-        LookProfile copy = active;
+        LookProfile copy = active();
         copy.name = "Profile " + std::to_string(g_profiles.size() + 1);
         g_profiles.push_back(copy);
         g_active = static_cast<int>(g_profiles.size()) - 1;
-        changed = true;
+        dirty = true;
     }
     ImGui::SetItemTooltip("A new profile, copied from this one.");
     ImGui::SameLine();
@@ -153,25 +226,35 @@ void editorLookPage() {
     if (ImGui::Button("Delete")) {
         g_profiles.erase(g_profiles.begin() + g_active);
         g_active = std::min(g_active, static_cast<int>(g_profiles.size()) - 1);
-        changed = true;
+        dirty = true;
     }
     ImGui::EndDisabled();
     settingsHelp("Switch between setups, e.g. one for the laptop screen and one for a 1080p monitor.");
 
-    LookProfile& p = g_profiles[static_cast<std::size_t>(g_active)]; // New / Delete may have moved it
+    LookProfile& p = active(); // New / Delete may have moved it
     settingsCell();
     ImGui::TextUnformatted("Name");
     char name[64];
     std::snprintf(name, sizeof(name), "%s", p.name.c_str());
     ImGui::SetNextItemWidth(-FLT_MIN);
-    if (ImGui::InputText("##name", name, sizeof(name)) && name[0]) p.name = name, changed = true;
+    if (ImGui::InputText("##name", name, sizeof(name)) && name[0]) p.name = name, dirty = true;
+
+    settingsCell();
+    ImGui::TextUnformatted("Theme");
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    if (ImGui::BeginCombo("##theme", p.theme.c_str())) {
+        for (const std::string& t : themePresets())
+            if (ImGui::Selectable(t.c_str(), t == p.theme)) setTheme(p, t), dirty = true;
+        ImGui::EndCombo();
+    }
+    settingsHelp("A starting point for the colours and shapes; the Style and Colours pages change it from there. Picking one again resets them.");
 
     settingsCell();
     ImGui::TextUnformatted("Font");
     ImGui::SetNextItemWidth(-FLT_MIN);
     if (ImGui::BeginCombo("##font", p.font.c_str())) {
         for (const UiFontChoice& f : availableUiFonts())
-            if (ImGui::Selectable(f.name.c_str(), f.name == p.font)) p.font = f.name, changed = true;
+            if (ImGui::Selectable(f.name.c_str(), f.name == p.font)) p.font = f.name, dirty = true;
         ImGui::EndCombo();
     }
     settingsHelp("The editor's text. Inter, DejaVu Sans, Roboto and Noto Sans come with the engine; installed Windows fonts are listed too.");
@@ -179,12 +262,12 @@ void editorLookPage() {
     settingsCell();
     ImGui::TextUnformatted("Size");
     ImGui::SetNextItemWidth(-FLT_MIN);
-    if (ImGui::SliderFloat("##size", &p.size, kMinSize, kMaxSize, "%.0f px", ImGuiSliderFlags_AlwaysClamp)) p.size = std::round(p.size), changed = true;
+    if (ImGui::SliderFloat("##size", &p.size, kMinSize, kMaxSize, "%.0f px", ImGuiSliderFlags_AlwaysClamp)) p.size = std::round(p.size), dirty = true;
 
     settingsCell();
     ImGui::TextUnformatted("Hinting");
     for (int h = 0; h < 3; ++h)
-        if (ImGui::RadioButton(kHinting[h], &p.hinting, h)) changed = true;
+        if (ImGui::RadioButton(kHinting[h], &p.hinting, h)) dirty = true;
     settingsHelp("How letters snap to the pixel grid. Full is the sharpest at 100% scaling (1080p); Light keeps the letter shapes; None is the softest.");
 
     settingsCell();
@@ -192,10 +275,86 @@ void editorLookPage() {
     richText("Regular text, {b}bold text{/b}, {#66c2ff}colour{/} and {dim}dim{/}.");
     richText("{b}{#ffd250}0123456789{/}{/b} ms  {#78dc78}game{/}  {#ff8c5a}engine{/}");
 
-    if (changed) {
-        g_pending = true;
-        save();
+    if (dirty) changed();
+    saveWhenLetGo();
+}
+
+void editorStylePage() {
+    ImGuiStyle& s = active().style;
+    bool dirty = false;
+    for (const Group& g : groups()) {
+        for (const FloatField& f : g.floats) {
+            settingsCell();
+            ImGui::Text("%s: %s", g.name, f.label);
+            ImGui::SetNextItemWidth(-FLT_MIN);
+            ImGui::PushID(f.key);
+            dirty |= ImGui::SliderFloat("##v", &(s.*f.member), f.min, f.max, f.format, ImGuiSliderFlags_AlwaysClamp);
+            ImGui::PopID();
+        }
+        for (const Vec2Field& f : g.vecs) {
+            settingsCell();
+            ImGui::Text("%s: %s", g.name, f.label);
+            ImGui::SetNextItemWidth(-FLT_MIN);
+            ImGui::PushID(f.key);
+            dirty |= ImGui::SliderFloat2("##v", &(s.*f.member).x, f.min, f.max, f.format, ImGuiSliderFlags_AlwaysClamp);
+            ImGui::PopID();
+        }
+        settingsHelp(g.help);
     }
+    settingsCell();
+    if (ImGui::Button("Reset to the theme")) {
+        const ImGuiStyle preset = themePreset(active().theme);
+        for (const Group& g : groups()) {
+            for (const FloatField& f : g.floats) s.*f.member = preset.*f.member;
+            for (const Vec2Field& f : g.vecs) s.*f.member = preset.*f.member;
+        }
+        dirty = true;
+    }
+    settingsHelp("The sizes back to the theme preset's (the colours stay).");
+    if (dirty) changed();
+    saveWhenLetGo();
+}
+
+void editorColoursPage() {
+    static char filter[64] = "";
+    ImGuiStyle& s = active().style;
+    const ImGuiStyle preset = themePreset(active().theme);
+    bool dirty = false;
+
+    settingsCell();
+    ImGui::TextUnformatted("Filter");
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    ImGui::InputTextWithHint("##filter", "e.g. button, tab, text", filter, sizeof(filter));
+    settingsCell();
+    if (ImGui::Button("Reset all colours")) {
+        std::copy(std::begin(preset.Colors), std::end(preset.Colors), std::begin(s.Colors));
+        dirty = true;
+    }
+    settingsHelp("Every colour back to the theme preset's. A changed colour has a Reset button of its own.");
+
+    auto lower = [](std::string text) {
+        std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        return text;
+    };
+    const std::string needle = lower(filter);
+    for (int i = 0; i < ImGuiCol_COUNT; ++i) {
+        const char* name = ImGui::GetStyleColorName(i);
+        if (!needle.empty() && lower(name).find(needle) == std::string::npos) continue;
+        settingsCell();
+        ImGui::PushID(i);
+        ImVec4& c = s.Colors[i];
+        dirty |= ImGui::ColorEdit4("##c", &c.x, ImGuiColorEditFlags_AlphaBar | ImGuiColorEditFlags_AlphaPreviewHalf | ImGuiColorEditFlags_NoInputs);
+        ImGui::SameLine();
+        ImGui::TextUnformatted(name);
+        const ImVec4& b = preset.Colors[i];
+        if (c.x != b.x || c.y != b.y || c.z != b.z || c.w != b.w) {
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Reset")) c = b, dirty = true;
+        }
+        ImGui::PopID();
+    }
+    if (dirty) changed();
+    saveWhenLetGo();
 }
 
 } // namespace dangine

@@ -152,6 +152,7 @@ public:
     }
 
     void imgui() override {
+        const LookScope look(editorLook()); // the editor's own look (editor_look.h), not the engine's
         if (!(editor_->active() && editor_->studio())) { // Quick Edit and play: panels dock to the window's edges too
             // Its own id (not the studio's dockspace); the middle stays the scene: clicks pass, nothing docks over it.
             ImGui::DockSpaceOverViewport(ImGui::GetID("quick_dock"), ImGui::GetMainViewport(),
