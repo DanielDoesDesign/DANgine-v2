@@ -49,6 +49,7 @@ void PixelCamera::attach(Renderer& renderer, const ZoomConfig& config) {
     zoomStep_ = r.add("pc_zoom_step", "0.1", "pixel camera zoom: levels per wheel notch (0.1: ten notches to double the view)");
     resScale_ = r.add("pc_res_scale", "1", "pixel camera pixel density: the internal resolution x this, the view the same (0.25..2; below 1 chunkier texels)");
     snapOn_ = r.add("pc_snap", "1", "pixel camera: snap to whole texels and hide the snap with a sub-pixel blit shift");
+    subtexel_ = r.add("pc_subtexel", "0", "pixel camera: 1 the picture glides by parts of a texel (the snap hidden at the blit); 0 it steps whole texels like a 2D game (a followed player stays still)");
     upscale_ = r.add("pc_upscale", "1", "pixel camera upscale: 0 nearest, 1 smooth pixel (hard texels, antialiased edges)");
     uiHeight_ = r.add("pc_ui_height", "360", "pixel camera screen layer (HUD after the upscale): canvas height in UI pixels");
     zoom_ = std::clamp(zoomTarget_->asFloat(), config_.zoomMin, config_.zoomMax);
@@ -196,10 +197,14 @@ Camera PixelCamera::finish(const Camera& cam, const glm::vec3& target) {
     if (!snapping_) snap_.position = cam.position, snap_.error = {}, snap_.texelError = {};
     errPeak_ = std::max({errPeak_, std::abs(snap_.texelError.x), std::abs(snap_.texelError.y)});
     target_ = target;
+    // Whole texels: the blit shows the snapped picture as it is, and the screen layer and the cursor
+    // ray go through the snapped camera, so all of it steps together.
+    const bool glide = !snapping_ || subtexel_->asBool();
+    if (!glide) unsnapped_.position = snap_.position;
     takeProbe();
 
     BlitSettings blit;
-    blit.source = source_ = blitSource(internal_, shown_, snap_.texelError);
+    blit.source = source_ = blitSource(internal_, shown_, glide ? snap_.texelError : glm::vec2(0.0f));
     blit.filter = upscale_->asInt() == 1 ? BlitFilter::SmoothPixel : BlitFilter::Nearest;
     renderer_->setBlit(blit);
     canvas_ = screenCanvasFor(shown_, std::max(uiHeight_->asFloat(), 1.0f));

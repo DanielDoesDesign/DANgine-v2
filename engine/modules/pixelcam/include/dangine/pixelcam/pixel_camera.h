@@ -108,6 +108,7 @@ private:
     CVar* zoomStep_ = nullptr;
     CVar* resScale_ = nullptr;
     CVar* snapOn_ = nullptr;
+    CVar* subtexel_ = nullptr;
     CVar* upscale_ = nullptr;
     CVar* uiHeight_ = nullptr;
     float zoom_ = 0.0f;
