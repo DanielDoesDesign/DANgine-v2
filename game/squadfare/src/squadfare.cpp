@@ -8,6 +8,7 @@
 #include "agents/visual/torso.h"
 #include "camera/camera_rig.h"
 #include "camera/zoom_keys.h"
+#include "common/death.h"
 #include "common/team.h"
 #include "agents/agent_factory.h"
 #include "agents/brain/ai_brain.h"
@@ -230,7 +231,10 @@ void Squadfare::update(float dt) {
     timed("jet plume", [&] { jetPlumeSystem(scene, combat_.particles()); });
     timed("placement", [&] { placement_.update(cursor, playerFeet()); }); // before combat: a click builds instead of firing
     updatePlayerTracker(ctx_->scene);
-    timed("respawn", [&] { respawnSystem(scene, dt); });
+    timed("respawn", [&] {
+        respawnSystem(scene, dt);
+        dyingSystem(scene, dt); // the dead mobs' death action, then away
+    });
     const bool playerDown = isDead(scene, scene.playerEntity);
     timed("interaction", [&] {
         interaction_.update(scene, !playerDown);

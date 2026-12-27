@@ -1,5 +1,6 @@
 #include "agents/brain/melee_enemy_brain.h"
 
+#include "agents/brain/ai_brain.h"
 #include "agents/movement/move_actions.h"
 #include "agents/perception/perception.h"
 #include "buildings/building.h"
@@ -99,7 +100,7 @@ void registerMeleeEnemyBrain(Occupancy& occ) {
         MeleeEnemyTuning* t = a.get<MeleeEnemyTuning>();
         Intent& in = a.intent();
         in = Intent{}; // decided fresh each tick
-        if (!t) return;
+        if (!t || a.has<Frozen>()) return; // dying (common/death.h)
         Scene& scene = a.scene();
         const glm::vec3 from = a.transform().position;
         const cb::Team* team = a.get<cb::Team>();

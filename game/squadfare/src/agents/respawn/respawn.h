@@ -7,7 +7,8 @@
 //   left click, manual_respawn). Each respawn costs a life (lives_left 3); at 0 it stays dead.
 //   respawn_me: the game type's spawn point (FreeRoam: spawn_freeroam, else spawn_any; TeamGame has
 //   none, so it stands up where it fell), full health, shown again.
-// The death animation is not played yet (the sheets have no death action).
+// The death action plays while dead (agent_visual.cpp), where the sheet has one (the character
+// sheets do; the player's legs and torso do not).
 #include <dangine/registry.h>
 #include <dangine/scene.h>
 

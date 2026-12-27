@@ -2,8 +2,10 @@
 
 #include "agents/visual/characters.h"
 #include "agents/visual/torso.h"
+#include "agents/respawn/respawn.h"
 
 #include <dangine/agent.h>
+#include <dangine/combat/damage.h>
 #include <dangine/core_systems.h>
 #include <dangine/math.h>
 #include <dangine/sprites8/sprites8.h>
@@ -72,6 +74,11 @@ void agentVisualSystem(Scene& scene, float dt, const Camera& camera) {
         const MoveState state = m ? m->state : MoveState::Idle;
         if (reg.has<Torso>(e)) { // the legs: idle or walk by the movement state (the sheets the rig renders)
             s.action = state == MoveState::Idle ? "idle" : "walk";
+            return;
+        }
+        const combat::Health* h = reg.get<combat::Health>(e);
+        if ((h && h->dead) || isDead(scene, e)) { // die(): set_action(DEATH), held on its last frame
+            s.action = "death";
             return;
         }
         if (math::flatLength(v) > kFacingSpeed) s.facingYaw = math::viewYaw(v);
