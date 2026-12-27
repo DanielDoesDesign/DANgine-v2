@@ -1,6 +1,6 @@
 # The studio's tabs, reflection and tweaks
 
-Status (2026-12-28): approved; steps 1 to 3b done. It takes over `SCENE_TREE.md` step 6
+Status (2026-12-28): approved; steps 1 to 4 done. It takes over `SCENE_TREE.md` step 6
 (the UI viewer workspace); that plan's step 7 (the game's screens as panel folders) stays there.
 
 ## Decisions (the user, 2026-12-28)
@@ -80,6 +80,9 @@ Status (2026-12-28): approved; steps 1 to 3b done. It takes over `SCENE_TREE.md`
    - A registry of reflected components, each with type-erased has / get on an entity.
    - The engine registers its own components (Transform, Tint, LightSource, ...).
    - Unit tests.
+   *Done:* `reflect.h` (`docs/engine/reflect.md`): `DANGINE_REFLECT`, `DANGINE_REFLECT_COMPONENT`,
+   `DANGINE_FIELD`, `DANGINE_COLOUR`; JSON and text values; `readRow`; 14 engine components;
+   console `reflect_types`. `tests/test_reflect.cpp`: 3 cases, 39 assertions.
 5. **Editor: the component inspector.**
    - Properties draws a folding section per reflected component an entity carries, a typed control
      per field.
