@@ -21,6 +21,11 @@ namespace {
 
 PixelCamera* g_attached = nullptr; // what pc_peak_reset and the watches read
 
+// The frame's shape is held to this range (width / height): 1:4 tall to 4:1 wide covers every real
+// window and panel, 32:9 included.
+constexpr float kMinAspect = 0.25f;
+constexpr float kMaxAspect = 4.0f;
+
 constexpr std::initializer_list<const char*> kWatches = {
     "pc_active", "pc_zoom", "pc_internal_w", "pc_internal_h", "pc_shown_w", "pc_shown_h", "pc_ortho_h", "pc_texel_err_x", "pc_texel_err_y",
     "pc_texel_err_peak", "pc_snap", "pc_upscale", "pc_capacity_w", "pc_capacity_h", "pc_target_allocs",
@@ -118,8 +123,11 @@ void PixelCamera::attach(Renderer& renderer, const ZoomConfig& config) {
         active_ = viewed_; // only frames the game draws through view(): the editor's are the engine's
         viewed_ = false;
         if (!active_) return engineSize;
-        const float aspect = area.x > 0.0f && area.y > 0.0f ? area.x / area.y
-                                                            : static_cast<float>(engineSize.x) / static_cast<float>(std::max(engineSize.y, 1));
+        // The area's shape, kept sane: while a window or a docked view is being laid out it can be a
+        // sliver (4096 x 768 was seen in the editor), and the frame would follow it.
+        const float aspect = std::clamp(area.x > 0.0f && area.y > 0.0f ? area.x / area.y
+                                                                       : static_cast<float>(engineSize.x) / static_cast<float>(std::max(engineSize.y, 1)),
+                                        kMinAspect, kMaxAspect);
         const glm::ivec2 cap = zoomCapacity(aspect, config_);
         if (allocBase_ < 0) allocBase_ = static_cast<long long>(renderer_->targetAllocations());
         renderer_->reserveTarget(cap.x, cap.y); // allocated once, at the largest zoom-out
