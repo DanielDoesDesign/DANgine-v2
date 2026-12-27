@@ -1,6 +1,6 @@
 # The studio's tabs, reflection and tweaks
 
-Status (2026-12-28): approved; steps 1 to 8 done. It takes over `SCENE_TREE.md` step 6
+Status (2026-12-28): approved; steps 1 to 9 done. It takes over `SCENE_TREE.md` step 6
 (the UI viewer workspace); that plan's step 7 (the game's screens as panel folders) stays there.
 
 ## Decisions (the user, 2026-12-28)
@@ -127,6 +127,15 @@ Status (2026-12-28): approved; steps 1 to 8 done. It takes over `SCENE_TREE.md` 
      the inspector, and the other way round.
    - Reflected columns get typed cells.
    - The table's Save bakes its tweaks into the CSV.
+   *Done:* cell tweaks (a third scope) are the tables window's cell edits against the file, applied
+   by the store at load; Save bakes, Revert drops. A component field linked to a table column
+   (`linkTableColumn`, the row being the entity's kind) shows the cell tweak in the inspector, and
+   an inspector edit for the whole kind becomes one. Reflected tables type their cells. Proven over
+   MCP: `table_set mobs zombie_grunt damage 25` is a cell tweak, a live grunt's MeleeAttack.damage
+   follows; after a restart the table is still "tweaked, not saved" and a new grunt has 25; `tweak
+   kind` on MeleeEnemyTuning.attack_range writes the mobs cell, both linked fields follow; Revert
+   drops both; Save on buildings.csv bakes (turret health 300 in the CSV, no tweaks left; restored
+   after); the mobs Row form shows rush_target as a checkbox.
 10. **Editor: the Tweaks panel** in the Tables tab.
     - The list, with revert, clear, bake.
     - Bake writes table tweaks to the CSVs and entity tweaks to the level file, and lists the C++

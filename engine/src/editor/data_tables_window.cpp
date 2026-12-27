@@ -15,6 +15,8 @@
 #include <dangine/console.h>
 #include <dangine/data_table.h>
 #include <dangine/devtools.h>
+#include <dangine/reflect.h>
+#include <dangine/tweaks.h>
 
 #include <imgui.h>
 #include <imgui_stdlib.h>
@@ -55,6 +57,7 @@ struct Sheet {
     bool dirty = false;
     std::string mine;            // the edited text while dirty (put back over a reload from disk)
     bool diskChanged = false;    // the file changed on disk under unsaved edits
+    bool tweaksStale = false;    // edited since the table's cell tweaks were last written (tweaks.h)
     std::vector<std::string> undo; // snapshots (serialize()) before each edit
     std::vector<Column> columns;
     std::vector<int> order;      // rows in display order (sorted)
@@ -193,6 +196,32 @@ void buildColumns(Sheet& s) {
         const bool switchy = help.find("1 =") != std::string::npos || help.find("0/1") != std::string::npos ||
                              help.find("1/0") != std::string::npos || help.find("yes/no") != std::string::npos ||
                              help.find("true/false") != std::string::npos;
+        // A reflected table (tableType): the field's type decides, the cells only the format.
+        const TypeInfo* type = tableType(s.name);
+        const FieldInfo* field = type ? type->field(t.columnName(c)) : nullptr;
+        if (field) {
+            switch (field->type) {
+            case FieldType::Bool:
+                col.kind = Kind::Bool;
+                if (words && (firstWord == "true" || firstWord == "false")) col.yes = "true", col.no = "false";
+                else if (words) col.yes = "yes", col.no = "no";
+                continue;
+            case FieldType::Int:
+                col.kind = Kind::Int;
+                col.speed = field->max > field->min ? std::max(0.05f, (field->max - field->min) / 200.0f) : static_cast<float>(std::max(0.05, maxAbs / 200.0));
+                col.format = "%d";
+                continue;
+            case FieldType::Float:
+                col.kind = Kind::Float;
+                col.decimals = std::clamp(std::max(decimals, 2), 1, 4);
+                col.speed = field->max > field->min ? (field->max - field->min) / 300.0f
+                                                    : static_cast<float>(std::max(std::pow(10.0, -col.decimals), maxAbs / 300.0));
+                col.format = std::format("%.{}f", col.decimals);
+                continue;
+            case FieldType::String: col.kind = Kind::Text; continue;
+            default: break; // vectors: as the cells read
+            }
+        }
         if (filled == 0) {
             col.kind = Kind::Text;
         } else if (words) {
@@ -226,9 +255,18 @@ void setSaved(Sheet& s, const std::string& text) {
 void resetSaved(Sheet& s) {
     DataTable* t = tableOf(s);
     if (!t) return;
-    setSaved(s, t->serialize());
-    s.dirty = false;
-    s.mine.clear();
+    // The file's values: the table less its cell tweaks (each knows the value it replaced), so a
+    // tweaked cell stays highlighted, and unsaved, across restarts.
+    DataTable file = *t;
+    for (const Tweak& tw : tweaks()) {
+        if (tw.scope != Tweak::Scope::Cell || tw.table != s.name || !tw.was.is_string()) continue;
+        const int r = file.findRow(tw.row), c = file.findColumn(tw.column);
+        if (r >= 0 && c >= 0) file.setCell(r, c, tw.was.get<std::string>());
+    }
+    setSaved(s, file.serialize());
+    const std::string text = t->serialize();
+    s.dirty = text != s.savedText;
+    s.mine = s.dirty ? text : std::string();
     s.diskChanged = false;
     s.known = t->version();
     s.resort = true;
@@ -269,6 +307,8 @@ void sync(Sheet& s) {
     buildColumns(s);
 }
 
+void flushTweaks(Sheet& s);
+
 std::vector<Sheet>& sheets() {
     State& st = state();
     if (st.sheets.empty()) {
@@ -279,7 +319,10 @@ std::vector<Sheet>& sheets() {
             resetSaved(s);
         }
     }
-    for (Sheet& s : st.sheets) sync(s);
+    for (Sheet& s : st.sheets) {
+        sync(s);
+        if (s.tweaksStale && !ImGui::IsAnyItemActive()) flushTweaks(s);
+    }
     return st.sheets;
 }
 
@@ -309,6 +352,31 @@ void edited(Sheet& s, bool structure = false) {
         s.resort = true;
         buildColumns(s);
     }
+    s.tweaksStale = true;
+    if (!ImGui::IsAnyItemActive()) flushTweaks(s); // not mid-drag: once the control is let go
+}
+
+// Every cell that differs from the file, in a row and a column the file has, is a cell tweak
+// (tweaks.h): kept across restarts until Save bakes it into the CSV or Revert drops it. New rows,
+// deleted rows and renames are not tweaks: they stay unsaved edits of this run.
+void flushTweaks(Sheet& s) {
+    s.tweaksStale = false;
+    const DataTable* t = tableOf(s);
+    if (!t || !kTweaksEnabled) return;
+    std::vector<Tweak> cells;
+    for (int r = 0; r < t->rowCount(); ++r) {
+        const auto it = s.savedRows.find(t->id(r));
+        if (it == s.savedRows.end()) continue;
+        for (int c = 1; c < t->columnCount(); ++c) {
+            const int sc = s.saved.findColumn(t->columnName(c));
+            if (sc < 0 || s.saved.cell(it->second, sc) == t->cell(r, c)) continue;
+            Tweak tw;
+            tw.scope = Tweak::Scope::Cell, tw.row = t->id(r), tw.column = t->columnName(c);
+            tw.value = t->cell(r, c), tw.was = s.saved.cell(it->second, sc);
+            cells.push_back(std::move(tw));
+        }
+    }
+    setTableTweaks(s.name, std::move(cells));
 }
 
 void setCell(Sheet& s, int row, int column, const std::string& value, bool recordUndo = true) {
@@ -366,16 +434,21 @@ bool undo(Sheet& s) {
     return true;
 }
 
+// Save bakes: the CSV takes the table as it is, its cell tweaks go.
 bool save(Sheet& s) {
     std::string message;
+    if (s.tweaksStale) flushTweaks(s);
     const bool ok = source().save(s.name, message);
-    if (ok) resetSaved(s);
+    if (ok) clearTableTweaks(s.name, false), resetSaved(s);
     s.status = message;
     return ok;
 }
 
+// Revert drops the edits and the table's cell tweaks (the linked fields get their old values).
 bool revert(Sheet& s) {
     std::string message;
+    clearTableTweaks(s.name, true);
+    s.tweaksStale = false;
     const bool ok = source().reload(s.name, message);
     resetSaved(s);
     s.undo.clear();
@@ -709,7 +782,7 @@ void sheetUi(Sheet& s) {
     const std::string where = source().path(s.name).filename().string();
     ImGui::TextDisabled("%s   %d rows   %d columns", where.c_str(), t.rowCount(), columns);
     ImGui::SameLine();
-    if (s.dirty) ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.3f, 1.0f), "  unsaved (%d cells)", changedCells(s));
+    if (s.dirty) ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.3f, 1.0f), "  tweaked, not saved (%d cells)", changedCells(s));
     else ImGui::TextDisabled("  saved");
     if (!s.status.empty()) {
         ImGui::SameLine();
@@ -722,7 +795,7 @@ std::string listing() {
     for (Sheet& s : sheets()) {
         const DataTable& t = *tableOf(s);
         out += std::format("{:<10} {:>3} rows {:>3} columns  {}{}{}\n", s.name, t.rowCount(), t.columnCount(),
-                           s.dirty ? std::format("unsaved ({} cells)", changedCells(s)) : "saved",
+                           s.dirty ? std::format("tweaked, not saved ({} cells)", changedCells(s)) : "saved",
                            s.diskChanged ? "  changed on disk" : "", s.undo.empty() ? "" : std::format("  undo {}", s.undo.size()));
     }
     return out;
@@ -752,10 +825,12 @@ void registerDataTablesCommands(DataTableSource tables) {
     g_registered = true;
     source() = std::move(tables);
     auto& c = console();
-    c.addCommand("ed_tables", "ed_tables [open|close]: the Data tables window; lists the tables (rows, unsaved edits)",
+    c.addCommand("ed_tables", "ed_tables [open|close|<table>]: the Data tables window (a table: its tab brought forward); lists the tables (rows, tweaked cells)",
                  [](const Console::Args& a, std::string& out) {
                      if (a.size() > 1 && a[1] == "open") state().open = true;
                      if (a.size() > 1 && a[1] == "close") state().open = false;
+                     for (std::size_t i = 0; a.size() > 1 && i < sheets().size(); ++i)
+                         if (sheets()[i].name == a[1]) state().selectTab = static_cast<int>(i);
                      out += listing();
                  });
     const auto sheetArg = [](const Console::Args& a, std::size_t i, std::string& out) -> Sheet* {
@@ -956,7 +1031,7 @@ void dataTablesRowPanel() {
     ImGui::BeginDisabled(s.undo.empty());
     if (ImGui::Button("Undo")) undo(s);
     ImGui::EndDisabled();
-    if (s.dirty) ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.3f, 1.0f), "unsaved (%d cells)", changedCells(s));
+    if (s.dirty) ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.3f, 1.0f), "tweaked, not saved (%d cells)", changedCells(s));
     else ImGui::TextDisabled("saved");
     if (!s.status.empty()) ImGui::TextDisabled("%s", s.status.c_str());
     ImGui::Separator();

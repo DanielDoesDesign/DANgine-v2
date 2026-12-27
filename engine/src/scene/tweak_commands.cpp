@@ -3,6 +3,7 @@
 
 #include <dangine/console.h>
 #include <dangine/devtools.h>
+#include <dangine/reflect.h>
 #include <dangine/scene.h>
 #include <dangine/tweaks.h>
 
@@ -20,6 +21,7 @@ std::string line(std::size_t i, const Tweak& t) {
 } // namespace
 
 void tweakCommands(const SceneSource& src) {
+    setTweaksScene(src); // table edits reach the linked fields of the scene running
     Console& c = console();
     c.addCommand("tweaks", "tweaks: the tweaks not baked yet (index, where, Component.field = value, was) and their file",
                  [](const Console::Args&, std::string& out) {
@@ -46,6 +48,16 @@ void tweakCommands(const SceneSource& src) {
                      t.value = nlohmann::json::parse(text, nullptr, false);
                      if (t.value.is_discarded()) t.value = text;
                      t.was = nullptr;
+                     if (t.scope == Tweak::Scope::Cell) { // a linked field: its table cell, as the field writes it
+                         const TypeInfo* type = findType(a[3].substr(0, dot));
+                         const FieldInfo* f = type ? type->field(a[3].substr(dot + 1)) : nullptr;
+                         void* obj = f ? type->get(s->registry, e) : nullptr;
+                         if (!obj) return void(out += "not on that entity\n");
+                         const nlohmann::json old = fieldToJson(*f, obj);
+                         if (!fieldFromJson(*f, obj, t.value)) return void(out += std::format("{} does not fit {}\n", t.value.dump(), a[3]));
+                         t.value = fieldToText(*f, obj);
+                         fieldFromJson(*f, obj, old);
+                     }
                      std::string why;
                      out += setTweak(*s, t, &why) ? std::format("tweaked {} = {}\n", t.key(), t.value.dump()) : why + "\n";
                  });

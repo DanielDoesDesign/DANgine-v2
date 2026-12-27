@@ -271,8 +271,9 @@ void Editor::fieldScopeMenu(EntityId e, const TypeInfo& type, const FieldInfo& f
     const auto keep = [&](Tweak::Scope scope) {
         Tweak t;
         if (!tweakFor(*scene_, e, scope, type.name, field.name, t)) return;
-        const std::optional<std::string> moved = tw && tw->scope != scope ? std::optional(tw->key()) : std::nullopt;
-        if (tw) t.was = tw->was;
+        const bool kindWide = scope != Tweak::Scope::Entity; // a Kind or (linked field) Cell tweak
+        const std::optional<std::string> moved = tw && (tw->scope != Tweak::Scope::Entity) != kindWide ? std::optional(tw->key()) : std::nullopt;
+        if (tw && (tw->scope == Tweak::Scope::Cell) == (t.scope == Tweak::Scope::Cell)) t.was = tw->was;
         std::string why;
         if (!setTweak(*scene_, t, &why)) return void(status_ = why);
         if (moved) revertTweak(*scene_, *moved);
@@ -285,7 +286,9 @@ void Editor::fieldScopeMenu(EntityId e, const TypeInfo& type, const FieldInfo& f
         return keep(Tweak::Scope::Entity);
     const bool kind = tweakFor(*scene_, e, Tweak::Scope::Kind, type.name, field.name, probe);
     const std::string all = kind ? "Keep for all " + probe.kind : std::string("Keep for all of its kind");
-    if (ImGui::MenuItem(all.c_str(), nullptr, tw && tw->scope == Tweak::Scope::Kind, kind && kTweaksEnabled)) return keep(Tweak::Scope::Kind);
+    if (ImGui::MenuItem(all.c_str(), nullptr, tw && tw->scope != Tweak::Scope::Entity, kind && kTweaksEnabled)) return keep(Tweak::Scope::Kind);
+    if (const TableLink* l = tableLinkFor(*scene_, e, type.name, field.name))
+        ImGui::TextDisabled("all of the kind: table %s, column %s", l->table.c_str(), l->column.c_str());
     const std::string revert = tw ? "Revert (" + tw->where() + ")" : std::string("Revert");
     if (ImGui::MenuItem(revert.c_str(), nullptr, false, tw != nullptr)) {
         status_ = "reverted " + tw->key();
@@ -301,12 +304,13 @@ void Editor::commitTweak() {
     tweakPending_.reset();
     if (!kTweaksEnabled || !scene_->registry.alive(p.e)) return;
     const Tweak* old = findTweak(*scene_, p.e, p.component, p.field);
-    const Tweak::Scope first = old ? old->scope : tweakForKind_ ? Tweak::Scope::Kind : Tweak::Scope::Entity;
+    const Tweak::Scope first = old ? (old->scope == Tweak::Scope::Cell ? Tweak::Scope::Kind : old->scope)
+                                   : tweakForKind_ ? Tweak::Scope::Kind : Tweak::Scope::Entity;
     const Tweak::Scope second = first == Tweak::Scope::Kind ? Tweak::Scope::Entity : Tweak::Scope::Kind;
     Tweak t;
     if (!tweakFor(*scene_, p.e, first, p.component, p.field, t) && (old || !tweakFor(*scene_, p.e, second, p.component, p.field, t)))
         return void(status_ = p.component + "." + p.field + ": live only (no kind, no level entry)");
-    if (!old) t.was = p.was;
+    if (!old && t.scope != Tweak::Scope::Cell) t.was = p.was; // a Cell: the table still holds the old value
     std::string why;
     status_ = setTweak(*scene_, t, &why) ? "tweaked " + t.key() : why;
 }

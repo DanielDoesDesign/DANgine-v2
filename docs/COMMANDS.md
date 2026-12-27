@@ -48,7 +48,7 @@ Every key is a `bind_*` setting, rebindable in Settings > Controls.
 | `echo` | print the arguments |
 | `ed_quick` | ed_quick [<id> 0\|1]: Quick Edit's panels (the bar's Panels), * shown; or show / hide one |
 | `ed_tab` | ed_tab [level\|tables\|ui]: show or switch the studio's tab |
-| `ed_tables` | ed_tables [open\|close]: the Data tables window; lists the tables (rows, unsaved edits) |
+| `ed_tables` | ed_tables [open\|close\|<table>]: the Data tables window (a table: its tab brought forward); lists the tables (rows, tweaked cells) |
 | `ed_tools` | the editor's tools for this level (keys, * current) and the selection's actions |
 | `ed_ui` | ed_ui [panel]: the panel the studio's UI tab shows (lists them) |
 | `ed_workspace` | ed_workspace [<name>\|save <name>\|delete <name>]: the studio's workspaces (* current); switch to one, save the layout as one, or delete one |

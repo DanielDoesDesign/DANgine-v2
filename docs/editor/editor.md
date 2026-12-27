@@ -178,6 +178,12 @@ floating Data tables window. A game's readers that copy a table's values out reg
 is one line: `tableRows<MobArchetype>("mobs")` gives the rows, a field per column, kept in step with
 the table (`readRows` for a reader that sorts or defines its rows somewhere else).
 
+**Tables and tweaks.** A cell edit is a cell tweak (`docs/engine/tweaks.md`): highlighted and
+"tweaked, not saved" until Save bakes it into the CSV or Revert drops it, and kept across restarts.
+A table whose rows read into a reflected struct (`reflectTable`, done by `tableRows`) types its cells
+by the struct's fields (a bool is a checkbox, a float a drag with decimals) instead of guessing from
+the cells. `ed_tables <table>` brings a table's tab forward.
+
 Saved custom layouts come later (`docs/design/STUDIO.md`). The code that saves and switches them is
 kept (`workspaces.h`, console `ed_workspace [<name>|save <name>|delete <name>]`); the bar's
 Workspace menu is gone. Quick Edit has no tabs: it is one layout that keeps itself per game

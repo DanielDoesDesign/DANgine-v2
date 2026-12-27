@@ -35,6 +35,11 @@ void onDataTableChanged(std::string_view name, std::function<void(const DataTabl
 // Runs the callbacks of the tables that changed since the last call (the engine, every frame).
 void pollDataTables();
 
+// The reflected struct a table's rows read into (a column per field): the tables window types its
+// cells by it. tableRows registers it; a game reading rows itself calls reflectTable.
+void reflectTable(std::string_view name, const TypeInfo& type);
+const TypeInfo* tableType(std::string_view name); // null: none registered
+
 // A reflected struct per row (reflect.h's readRow: a column per field, missing columns and empty
 // cells keep the C++ default); `extra` reads what reflection does not (lists, several columns into
 // one field, defaults that depend on the row).
@@ -56,6 +61,7 @@ template <class T>
 const std::vector<T>& tableRows(std::string_view name, std::function<void(T&, const DataTable&, int row)> extra = {}) {
     static std::vector<T> rows;
     static const bool tracked = [&] {
+        if (const TypeInfo* type = typeOf<T>()) reflectTable(name, *type);
         onDataTableChanged(name, [extra](const DataTable& t) { rows = readRows<T>(t, extra); });
         return true;
     }();

@@ -3,6 +3,7 @@
 
 #include <dangine/files.h>
 #include <dangine/log.h>
+#include <dangine/tweaks.h>
 
 #include <algorithm>
 #include <format>
@@ -48,6 +49,7 @@ bool load(std::string_view name, Entry& e, std::string* message) {
     e.loaded = true;
     e.failed = !e.table.load(path.string(), error);
     if (e.failed) log::warn("data: {}", error);
+    else applyCellTweaks(name, e.table); // the edits not baked yet (tweaks.h)
     if (message) *message = e.failed ? error : std::format("reloaded {}", path.filename().string());
     return !e.failed;
 }
@@ -95,6 +97,20 @@ void onDataTableChanged(std::string_view name, std::function<void(const DataTabl
     if (!e.failed) fn(e.table);
     e.listeners.push_back(std::move(fn));
     e.seen = e.table.version();
+}
+
+namespace {
+std::map<std::string, const TypeInfo*, std::less<>>& tableTypes() {
+    static std::map<std::string, const TypeInfo*, std::less<>> m;
+    return m;
+}
+} // namespace
+
+void reflectTable(std::string_view name, const TypeInfo& type) { tableTypes()[std::string(name)] = &type; }
+
+const TypeInfo* tableType(std::string_view name) {
+    const auto it = tableTypes().find(name);
+    return it == tableTypes().end() ? nullptr : it->second;
 }
 
 void pollDataTables() {

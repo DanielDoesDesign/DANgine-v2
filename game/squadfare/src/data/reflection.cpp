@@ -20,6 +20,7 @@
 #include <dangine/console.h>
 #include <dangine/data_tables.h>
 #include <dangine/reflect.h>
+#include <dangine/tweaks.h>
 
 #include <format>
 #include <fstream>
@@ -66,6 +67,33 @@ void tables() {
                     DANGINE_FIELD(gravity), DANGINE_FIELD(bounce), DANGINE_FIELD(health), DANGINE_FIELD(impactDamage),
                     DANGINE_FIELD(damage), DANGINE_FIELD(knockback), DANGINE_FIELD(damp), DANGINE_FIELD(hitType),
                     DANGINE_FIELD(explosion));
+}
+
+// The tables whose rows read into those structs (the tables window types their cells by them).
+void tableTypes() {
+    reflectTable("mobs", *typeOf<MobArchetype>());
+    reflectTable("players", *typeOf<PlayerArchetype>());
+    reflectTable("ammo", *typeOf<AmmoType>());
+    reflectTable("guns", *typeOf<GunSpec>());
+    reflectTable("armor", *typeOf<ArmorClass>());
+    reflectTable("movement", *typeOf<MoveRules>());
+    reflectTable("spawner_difficulty", *typeOf<SpawnerDifficulty>());
+    reflectTable("buildings", *typeOf<BuildingKind>());
+    reflectTable("explosions", *typeOf<cb::ExplosionSpec>());
+    reflectTable("projectiles", *typeOf<cb::ProjectileSpec>());
+}
+
+// The component fields the factory and the buildings fill from a table row (the row: the entity's
+// kind, a mob archetype or a building kind). The inspector shows a cell tweak on them; an edit for
+// the whole kind goes into the table (tweaks.h).
+void links() {
+    for (const char* f : {"damage", "knockback", "knockback_up"}) linkTableColumn("MeleeAttack", f, "mobs", f);
+    linkTableColumn("MeleeAttack", "reach", "mobs", "attack_range");
+    for (const char* f : {"aggro_radius", "attack_range", "forward_weight", "strafe_weight", "preferred_range", "strafe_flip_interval",
+                          "rush_target", "separation_strength", "separation_radius"})
+        linkTableColumn("MeleeEnemyTuning", f, "mobs", f);
+    linkTableColumn("Health", "max", "mobs", "health");
+    linkTableColumn("Health", "max", "buildings", "health");
 }
 
 void components() {
@@ -133,7 +161,9 @@ void registerSquadfareReflection() {
     if (done) return;
     done = true;
     tables();
+    tableTypes();
     components();
+    links();
     console().addCommand("sf_data_dump", "sf_data_dump [file]: every data table's rows as the game holds them, field by field (to the file, else here)",
                          [](const Console::Args& a, std::string& out) {
                              const std::string text = dump();
