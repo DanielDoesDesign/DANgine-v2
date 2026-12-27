@@ -67,6 +67,7 @@ add_library(dangine STATIC
     src/devtools/ui_items.cpp
     src/data/data_table.cpp
     src/data/data_tables.cpp
+    src/data/reflect.cpp
     src/ui/control_indicator.cpp
     src/ui/fps_counter.cpp
     src/ui/speech_bubble.cpp
@@ -111,6 +112,7 @@ add_library(dangine STATIC
     src/scene/intro.cpp
     src/scene/scene_node.cpp
     src/scene/scene_tree.cpp
+    src/scene/core_reflection.cpp
     src/scene/core_systems.cpp
     src/scene/message_log.cpp
     src/scene/scene_helpers.cpp

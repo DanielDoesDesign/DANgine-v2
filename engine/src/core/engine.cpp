@@ -26,6 +26,7 @@
 #include <dangine/engine_menu.h>
 #include <dangine/cvar.h>
 #include <dangine/data_tables.h>
+#include <dangine/reflect.h>
 #include <dangine/files.h>
 #include <dangine/imgui_look.h>
 #include <dangine/log.h>
@@ -299,6 +300,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
     }
 
     startEngineJobs(); // before onInit: games may submit jobs there
+    registerCoreReflection(); // the engine's components for the inspector and the tweaks (reflect.h)
     registerEngineMenu(e); // before onInit: the engine's items come first, the app adds its own
     registerEngineLook(); // dev_theme / dev_font / dev_font_size, kept with the engine settings (imgui_look.h)
     setEngineMenuOpen(config.engineMenuOpen);
