@@ -243,6 +243,16 @@ bool PixelCamera::toScreen(const glm::vec3& world, glm::vec2& out) const {
     return projectToScreen(unsnapped_, internal_, shown_, canvas_, world, out);
 }
 
+ScreenAnchor PixelCamera::anchor(const glm::vec3& world, float density, bool scaleWithZoom) const {
+    ScreenAnchor a;
+    a.inFront = toScreen(world, a.at);
+    // Canvas units per world texel: the canvas over the texels shown now, or at zoom 0.
+    const float res = std::max(resScale_ ? resScale_->asFloat() : 1.0f, 0.01f);
+    const float texels = scaleWithZoom ? std::max(shown_.y, 1.0f) : config_.baseHeight * res;
+    a.scale = canvas_.y / texels / std::max(density, 0.01f);
+    return a;
+}
+
 Camera PixelCamera::windowCamera() const {
     Camera cam = unsnapped_;
     if (internal_.y > 0) cam.orthoHeight *= shown_.y / static_cast<float>(internal_.y); // the shown part is centred

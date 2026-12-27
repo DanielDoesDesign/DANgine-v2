@@ -37,6 +37,20 @@ the margin round the shown part hiding the edge. The picture moves smoothly, by 
 texel, though everything in it was drawn on whole texels. It snaps while zooming too (the texels
 keep their size); `pc_snap 0` turns it off.
 
+**Screen sprites: world-anchored, not in the world.** A bar over a head, a speech bubble, a marker
+with graphics: drawn on the screen layer (never snapped, upscaled or in the low-res frame), placed
+from the world through the camera, and grown or shrunk with the zoom like the world's pixel art at
+their own resolution. Game code does no conversion: an entity with a `ScreenSprite` and a
+`Transform` (`dangine/pixelcam/screen_sprite.h`), parented to what it follows (its Transform the
+offset, scene_node.h), is drawn by `drawScreenSprites(scene, camera, renderer)` inside
+`beginScreenUI` / `endScreenUI`, at its shown (blended) pose. `density` is its pixels per world
+texel (2: twice the world's resolution); `scaleWithZoom` off keeps its zoom-0 size; `pivot` is the
+point of it on the anchor; `visible` hides it. Drawing by hand: `PixelCamera::anchor(world,
+density, scaleWithZoom)` gives the canvas point and the canvas units per local pixel (`map`).
+Squadfare's test: a bubble over the player's head (`ui/overlays/player_tracker`, H, `sf_tracker`).
+This is the source's OverlayManager problem (overlays converting from the zooming SubViewport by
+hand) solved once in the module.
+
 **The picture fills the area.** The blit fits the shown part by its exact fractional shape
 (`placeBlit`), so at the window's aspect it fills the area at every zoom: no edge creeps in or out
 as the shown size changes. The full-resolution overlay (debug lines, gizmos) is drawn at the

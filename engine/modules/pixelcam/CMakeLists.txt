@@ -5,4 +5,5 @@
 dangine_module(pixelcam
     src/pixel_math.cpp
     src/pixel_camera.cpp
+    src/screen_sprite.cpp
 )

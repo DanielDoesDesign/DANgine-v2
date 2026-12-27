@@ -16,6 +16,7 @@
 #include "agents/visual/agent_visual.h"
 #include "agents/visual/characters.h"
 #include "agents/weapon/melee_attack.h"
+#include "ui/overlays/player_tracker.h"
 
 #include <dangine/agent.h>
 #include <dangine/area_stream.h>
@@ -33,6 +34,7 @@
 #include <dangine/scene.h>
 #include <dangine/sleep.h>
 #include <dangine/sprites8/sprites8.h>
+#include <dangine/pixelcam/screen_sprite.h>
 #include <dangine/tiles/tile_level.h>
 
 #include <nlohmann/json.hpp>
@@ -60,6 +62,7 @@ glm::vec3 groundLookPoint(const Camera& camera, float height) {
 bool Squadfare::init(GameContext& ctx) {
     ctx_ = &ctx;
     pixelCamera_.attach(ctx.renderer);
+    registerPlayerTracker(ctx.scene, pixelCamera_); // the screen-layer test sprite over the player (H)
     flow_.attach();
     flowDemo_.attach(ctx.scene.registry);
     Scene& scene = ctx.scene;
@@ -97,6 +100,7 @@ bool Squadfare::init(GameContext& ctx) {
         const CVar* v = cvars().find("sf_visual");
         wirePlayer(s, playerRules_, startVisual_.empty() ? (v ? v->value : "Male") : startVisual_);
         if (s.player) spawnCameraRig(s, s.player->body().position); // the view, made with each level
+        spawnPlayerTracker(s, ctx_->renderer);
     };
     // The editor's Properties: a player_start picks the player's character from a dropdown.
     registerParamChoices("characters", characterIds);
@@ -178,6 +182,7 @@ void Squadfare::update(float dt) {
     const glm::vec3* cursor = cursorPoint_ ? &*cursorPoint_ : nullptr; // updateView found it
     timed("jet plume", [&] { jetPlumeSystem(scene, combat_.particles()); });
     timed("placement", [&] { placement_.update(cursor, playerFeet()); }); // before combat: a click builds instead of firing
+    updatePlayerTracker(ctx_->scene);
     timed("combat", [&] { combat_.update(scene, dt, cursor, !placement_.active()); }); // projectiles, explosions, loot, particles
     timed("melee", [&] { meleeAttackSystem(scene, dt); });
     if (match_.spawnersOn()) timed("spawners", [&] { spawnerSystem(scene, occ_, dt); }); // the waves wait for the match
@@ -254,11 +259,13 @@ void Squadfare::render(FrameContext& frame, const Camera& camera, GameView mode)
 void Squadfare::drawHud(Renderer& r) {
     pixelCamera_.beginScreenUI();
     const glm::vec2 canvas = pixelCamera_.screenCanvas();
+    pixelcam::drawScreenSprites(ctx_->scene, pixelCamera_, r); // world-anchored, under the HUD
     const glm::vec4 white(1.0f), grey(0.75f, 0.75f, 0.8f, 1.0f), fuel(1.0f, 0.6f, 0.15f, 1.0f), dark(0.1f, 0.1f, 0.12f, 1.0f);
     r.drawText(6.0f, 6.0f, "SQUADFARE", white);
     const glm::vec4 gold(1.0f, 0.82f, 0.2f, 1.0f);
     r.drawText(canvas.x - 70.0f, 6.0f, std::format("gold {}", teamGold(kPlayerTeam)), gold);
     if (placement_.active()) r.drawText(canvas.x - 70.0f, 16.0f, "placing (B)", grey);
+    drawPlayerTrackerHud(r, canvas.x - 94.0f, 26.0f);
     const glm::ivec2 size = pixelCamera_.internalSize();
     r.drawText(6.0f, canvas.y - 14.0f, std::format("zoom {:+.2f}  {}x{}", pixelCamera_.zoom(), size.x, size.y), grey);
     if (const Jetpack* jet = ctx_->scene.registry.get<Jetpack>(ctx_->scene.playerEntity)) { // the fuel bar

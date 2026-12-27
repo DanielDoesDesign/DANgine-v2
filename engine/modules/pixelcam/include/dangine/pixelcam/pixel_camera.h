@@ -30,6 +30,14 @@ struct CVar;
 namespace dangine::pixelcam {
 
 // The camera and its frame. One per game; attach once.
+// A world point on the screen layer (PixelCamera::anchor).
+struct ScreenAnchor {
+    glm::vec2 at{0.0f};  // the point on the screen canvas
+    float scale = 1.0f;  // canvas units per local pixel
+    bool inFront = false; // in front of the camera (it may still be off the canvas)
+    glm::vec2 map(glm::vec2 local) const { return at + local * scale; }
+};
+
 class PixelCamera {
 public:
     PixelCamera() = default;
@@ -63,6 +71,10 @@ public:
     // A world point on the screen canvas, through the unsnapped camera of the last view(). True when
     // in front of the camera (it may still be off the canvas).
     bool toScreen(const glm::vec3& world, glm::vec2& out) const;
+    // A point in the world as a drawing space on the screen layer: draw at `at + local * scale`, local
+    // in pixels of `density` per world texel (2: twice the world's resolution). With scaleWithZoom it
+    // grows and shrinks with the zoom like the world; without, it keeps its zoom-0 size. After view().
+    ScreenAnchor anchor(const glm::vec3& world, float density = 1.0f, bool scaleWithZoom = true) const;
 
     // Adds `levels` to pc_zoom (clamped to the zoom range): what a zoom key calls.
     void zoomBy(float levels);

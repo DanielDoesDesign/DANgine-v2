@@ -15,6 +15,7 @@ add_library(squadfare_game STATIC
     src/camera/camera_rig.cpp
     src/navigation/tile_navigation.cpp
     src/match/match.cpp
+    src/ui/overlays/player_tracker.cpp
     src/agents/agent_factory.cpp
     src/agents/archetypes.cpp
     src/agents/brain/melee_enemy_brain.cpp
