@@ -127,7 +127,7 @@ std::vector<Stat> stats(int frames) {
                                      : (z.thread ? std::format("worker {}/{}", z.thread, z.name) : std::string(z.name));
             auto [it, fresh] = at.try_emplace(paths[k], out.size());
             if (fresh) {
-                out.push_back({paths[k], z.name, z.depth, z.thread, z.game});
+                out.push_back({paths[k], z.name, z.depth, z.thread, z.game, z.wait});
                 thisFrame.push_back(0.0f);
                 calls.push_back(0.0f);
             }
@@ -163,14 +163,16 @@ std::vector<Stat> stats(int frames) {
     return ordered;
 }
 
-Scope::Scope(const char* name, std::source_location where) {
+Scope::Scope(const char* name, Kind kind, std::source_location where) {
     if (!on()) return;
     State& s = state();
     game_ = gameSource(where.file_name());
+    wait_ = kind == Kind::Wait;
     if (std::this_thread::get_id() == s.mainThread) {
         if (!s.open) return;
         Zone z{name};
         z.game = game_;
+        z.wait = wait_;
         z.parent = s.stack.empty() ? -1 : s.stack.back();
         z.depth = static_cast<std::uint8_t>(std::min<std::size_t>(s.stack.size(), 255));
         start_ = nowNs();
@@ -200,6 +202,7 @@ void Scope::end() {
         --t_workerDepth;
         Zone z{nameForWorker_};
         z.game = game_;
+        z.wait = wait_;
         z.thread = t_workerId;
         z.startMs = msBetween(s.frameStart, start_);
         z.ms = msBetween(start_, end);
@@ -261,13 +264,13 @@ void registerProfiler() {
                                    {"max", r(sorted.back())}};
             }
             nlohmann::json zones = nlohmann::json::array();
-            for (const Stat& st : stats(frames)) zones.push_back({{"zone", st.path}, {"side", st.game ? "game" : "engine"}, {"avg_ms", r(st.avgMs)}, {"max_ms", r(st.maxMs)}, {"calls", r(st.calls)}});
+            for (const Stat& st : stats(frames)) zones.push_back({{"zone", st.path}, {"side", st.game ? "game" : "engine"}, {"wait", st.wait}, {"avg_ms", r(st.avgMs)}, {"max_ms", r(st.maxMs)}, {"calls", r(st.calls)}});
             out["zones"] = zones;
             if (const int w = worstFrame(frames); w >= 0) {
                 const Frame& f = frame(w);
                 nlohmann::json wz = nlohmann::json::array();
                 for (const Zone& z : f.zones)
-                    if (z.ms >= 0.1f) wz.push_back({{"zone", z.name}, {"side", z.game ? "game" : "engine"}, {"depth", z.depth}, {"thread", z.thread}, {"ms", r(z.ms)}});
+                    if (z.ms >= 0.1f) wz.push_back({{"zone", z.name}, {"side", z.game ? "game" : "engine"}, {"wait", z.wait}, {"depth", z.depth}, {"thread", z.thread}, {"ms", r(z.ms)}});
                 out["worst"] = {{"frame", f.index}, {"ms", r(f.ms)}, {"zones", wz}};
             }
             return ToolReply{out.dump()};

@@ -22,6 +22,7 @@ struct Zone {
     std::uint8_t depth = 0;
     std::uint8_t thread = 0; // 0 the main thread, 1.. a worker
     bool game = false;       // timed in a game's code (not under engine/): drawn in the game colour
+    bool wait = false;       // waiting, not working (the swap's vsync wait): drawn grey
     float startMs = 0.0f, ms = 0.0f; // from the frame's start
 };
 
@@ -38,6 +39,7 @@ struct Stat {
     int depth = 0;
     std::uint8_t thread = 0;
     bool game = false;
+    bool wait = false; // a wait zone (Zone::wait)
     float avgMs = 0.0f, maxMs = 0.0f, lastMs = 0.0f;
     float calls = 0.0f; // per frame, on average
 };
@@ -56,10 +58,14 @@ std::vector<Stat> stats(int frames);
 int worstFrame(int frames);
 void reset(); // forget the kept frames
 
+// Work (the default) or a wait: time spent blocked (the swap waiting for the display), not processing.
+enum class Kind { Work, Wait };
+
 class Scope {
 public:
     // `where` says whose code it is (a file under engine/ is the engine's, any other a game's).
-    explicit Scope(const char* name, std::source_location where = std::source_location::current());
+    explicit Scope(const char* name, std::source_location where = std::source_location::current()) : Scope(name, Kind::Work, where) {}
+    Scope(const char* name, Kind kind, std::source_location where = std::source_location::current());
     ~Scope() { end(); }
     void end(); // closes it before the block ends (once)
     Scope(const Scope&) = delete;
@@ -70,6 +76,7 @@ private:
     std::int64_t start_ = 0;
     const char* nameForWorker_ = nullptr;
     bool game_ = false;
+    bool wait_ = false;
 };
 
 // The prof_* cvar, watches, commands and the `profile` MCP tool. Once, at start.
@@ -81,3 +88,5 @@ void registerProfiler();
 #define DANGINE_ZONE_CAT(a, b) DANGINE_ZONE_CAT2(a, b)
 // Times the rest of the enclosing block as a zone named `name` (a string literal).
 #define DANGINE_ZONE(name) ::dangine::prof::Scope DANGINE_ZONE_CAT(dangineZone_, __LINE__)(name)
+// The same for time spent waiting (blocked, not processing): shown grey, under its parent.
+#define DANGINE_WAIT_ZONE(name) ::dangine::prof::Scope DANGINE_ZONE_CAT(dangineZone_, __LINE__)(name, ::dangine::prof::Kind::Wait)

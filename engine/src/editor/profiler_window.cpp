@@ -40,17 +40,23 @@ std::string msColour(float ms, float budget) {
     return ms < budget * 0.5f ? "{#78dc78}" : ms < budget ? "{#ffd250}" : "{#ff6e82}";
 }
 
-// A zone's name in rich text: its colour, bold for a game's zone, plain for the engine's; a worker's
-// zones carry the worker's number, dim.
-std::string zoneText(const char* text, const char* name, bool game, int thread) {
+constexpr ImU32 kWaitColour = IM_COL32(120, 120, 128, 255); // a wait zone (blocked, not working)
+
+// A zone's name in rich text: its colour, bold for a game's zone, plain for the engine's; a wait
+// zone grey; a worker's zones carry the worker's number, dim.
+std::string zoneText(const char* text, const char* name, bool game, int thread, bool wait = false) {
     std::string out = thread ? std::format("{{dim}}w{} {{/}}", thread) : std::string();
+    if (wait) return out + "{dim}" + text + "{/}";
     out += (game ? "{b}" : "") + richColour(zoneColour(name)) + text + "{/}" + (game ? "{/b}" : "");
     return out;
 }
-void zoneLabel(const char* text, const char* name, bool game, int thread) { richText(zoneText(text, name, game, thread)); }
+void zoneLabel(const char* text, const char* name, bool game, int thread, bool wait) { richText(zoneText(text, name, game, thread, wait)); }
 
-// A time: coloured against a share of the frame (a zone's 2 ms is worth a look, a frame's 16 is fine).
-void msCell(float ms, float budget) { richText(msColour(ms, budget) + std::format("{:.3f}", ms) + "{/}"); }
+// A time: coloured against a share of the frame (a zone's 2 ms is worth a look, a frame's 16 is fine);
+// a wait's grey (not work to cut).
+void msCell(float ms, float budget, bool wait = false) {
+    richText((wait ? std::string("{dim}") : msColour(ms, budget)) + std::format("{:.3f}", ms) + "{/}");
+}
 
 // A share of the frame: a thin bar in the zone's colour behind the number.
 void shareCell(float share, ImU32 colour) {
@@ -117,10 +123,16 @@ void frameGraph() {
         const bool held = g_held && g_held->index == f.index;
         const float w = std::max(barW - 1.0f, 1.0f);
         dl->AddRectFilled(ImVec2(x, y(f.ms)), ImVec2(x + w, at.y + size.y), IM_COL32(110, 110, 120, 255)); // time in no zone
-        float stacked = 0.0f; // the top-level zones, stacked in their colours
-        for (const prof::Zone& z : f.zones) {
+        float stacked = 0.0f; // the top-level zones, stacked in their colours; their waits grey on top
+        for (std::size_t k = 0; k < f.zones.size(); ++k) {
+            const prof::Zone& z = f.zones[k];
             if (z.parent >= 0 || z.thread) continue;
-            dl->AddRectFilled(ImVec2(x, y(stacked + z.ms)), ImVec2(x + w, y(stacked)), zoneColour(z.name));
+            float waited = z.wait ? z.ms : 0.0f;
+            for (const prof::Zone& c : f.zones)
+                if (c.wait && c.parent == static_cast<int>(k)) waited += c.ms;
+            const float work = std::max(z.ms - waited, 0.0f);
+            dl->AddRectFilled(ImVec2(x, y(stacked + work)), ImVec2(x + w, y(stacked)), zoneColour(z.name));
+            if (waited > 0.0f) dl->AddRectFilled(ImVec2(x, y(stacked + z.ms)), ImVec2(x + w, y(stacked + work)), IM_COL32(70, 70, 78, 255));
             stacked += z.ms;
         }
         if (held) dl->AddRect(ImVec2(x - 1.0f, y(f.ms) - 1.0f), ImVec2(x + w + 1.0f, at.y + size.y), IM_COL32(255, 255, 255, 255));
@@ -136,7 +148,8 @@ void frameGraph() {
         ImGui::BeginTooltip();
         richText(std::format("{{b}}frame {}{{/b}}  ", f.index) + msColour(f.ms, kBudgetMs) + std::format("{:.2f} ms{{/}}", f.ms));
         for (const prof::Zone& z : f.zones)
-            if (z.parent < 0 && !z.thread) richText("  " + zoneText(z.name, z.name, z.game, 0) + std::format("  {:.2f} ms", z.ms));
+            if (!z.thread && (z.parent < 0 || z.wait))
+                richText((z.parent < 0 ? "  " : "    ") + zoneText(z.name, z.name, z.game, 0, z.wait) + std::format("  {:.2f} ms", z.ms));
         richText("{dim}click to hold it{/}");
         ImGui::EndTooltip();
         if (ImGui::IsItemClicked()) g_held = f;
@@ -164,9 +177,9 @@ std::pair<int, bool> sortSpec() {
 }
 
 // A zone's name in a flat list: its parents dim before it.
-std::string flatName(const std::string& path, const char* name, bool game, int thread) {
+std::string flatName(const std::string& path, const char* name, bool game, int thread, bool wait) {
     const std::size_t cut = path.rfind('/');
-    return (cut == std::string::npos ? std::string() : "{dim}" + path.substr(0, cut + 1) + "{/}") + zoneText(leaf(path), name, game, thread);
+    return (cut == std::string::npos ? std::string() : "{dim}" + path.substr(0, cut + 1) + "{/}") + zoneText(leaf(path), name, game, thread, wait);
 }
 
 void averageTable() {
@@ -188,18 +201,18 @@ void averageTable() {
     for (const prof::Stat* st : rows) {
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
-        if (column > 0) richText(flatName(st->path, st->name, st->game, st->thread));
+        if (column > 0) richText(flatName(st->path, st->name, st->game, st->thread, st->wait));
         else {
             ImGui::Indent(static_cast<float>(st->depth) * ImGui::GetFontSize());
-            zoneLabel(leaf(st->path), st->name, st->game, st->thread);
+            zoneLabel(leaf(st->path), st->name, st->game, st->thread, st->wait);
             ImGui::Unindent(static_cast<float>(st->depth) * ImGui::GetFontSize());
         }
         ImGui::TableNextColumn();
-        msCell(st->avgMs, kZoneBudgetMs);
+        msCell(st->avgMs, kZoneBudgetMs, st->wait);
         ImGui::TableNextColumn();
-        if (!st->thread) shareCell(g_shown.frameAvg > 0.0f ? st->avgMs / g_shown.frameAvg : 0.0f, zoneColour(st->name));
+        if (!st->thread) shareCell(g_shown.frameAvg > 0.0f ? st->avgMs / g_shown.frameAvg : 0.0f, st->wait ? kWaitColour : zoneColour(st->name));
         ImGui::TableNextColumn();
-        msCell(st->maxMs, kZoneBudgetMs);
+        msCell(st->maxMs, kZoneBudgetMs, st->wait);
         ImGui::TableNextColumn();
         ImGui::TextDisabled("%.1f", st->calls);
     }
@@ -226,12 +239,12 @@ void frameTable(const prof::Frame& f) {
         ImGui::TableNextColumn();
         const float indent = column > 0 ? 0.0f : static_cast<float>(z->depth) * ImGui::GetFontSize();
         if (indent > 0.0f) ImGui::Indent(indent);
-        zoneLabel(z->name, z->name, z->game, z->thread);
+        zoneLabel(z->name, z->name, z->game, z->thread, z->wait);
         if (indent > 0.0f) ImGui::Unindent(indent);
         ImGui::TableNextColumn();
-        msCell(z->ms, kZoneBudgetMs);
+        msCell(z->ms, kZoneBudgetMs, z->wait);
         ImGui::TableNextColumn();
-        if (!z->thread) shareCell(f.ms > 0.0f ? z->ms / f.ms : 0.0f, zoneColour(z->name));
+        if (!z->thread) shareCell(f.ms > 0.0f ? z->ms / f.ms : 0.0f, z->wait ? kWaitColour : zoneColour(z->name));
         ImGui::TableNextColumn();
         ImGui::TextDisabled("%.2f", z->startMs);
     }

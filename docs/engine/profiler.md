@@ -13,13 +13,16 @@ until asked for: performance tests run only when the user asks, in a visible win
 ## Zones
 
 `DANGINE_ZONE("name")` times the rest of its block; `prof::Scope z("name")` does the same with an
-`end()` for a part of a block. Zones nest. A zone's side comes from its source file: under
+`end()` for a part of a block. `DANGINE_WAIT_ZONE("name")` marks time spent blocked rather than
+working: the swap's `vsync wait` (`swap wait` with vsync off) under `present`. A wait is grey in the
+window (its name, time and share bar, and its part of the graph's bars) and `"wait": true` over MCP,
+so a long `present` reads as waiting for the display, not as work. Zones nest. A zone's side comes from its source file: under
 `engine/` it is the engine's, anything else is the game's (`std::source_location`), so a game marks
 its own code the same way and it shows apart. A zone on a job worker is kept per worker (`w1 job`).
 
 The engine's zones: `events`, `tick` (`editor update`, `game update`, `helpers`), `render`
 (`game render`, `draw level`, `editor render`), `debug draw`, `ui`, `present`, `draw flush`, and
-`job` / `job commit` for the jobs. Squadfare marks its systems (combat, navigation, flow fields,
+`job` / `job commit` for the jobs; `present` holds the `vsync wait` / `swap wait` wait zone. Squadfare marks its systems (combat, navigation, flow fields,
 ...) in `update` and its draws in `render`.
 
 The last 300 frames are kept while `prof_on` is 1 (watches `prof_frame_ms`, `prof_frame_max_ms`,

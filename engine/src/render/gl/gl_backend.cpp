@@ -8,6 +8,7 @@
 #include "render/ui_batch.h"
 
 #include <dangine/log.h>
+#include <dangine/profiler.h>
 
 #include <glad/glad.h>
 
@@ -713,10 +714,13 @@ public:
             for (int y = 0; y < wh; ++y) std::copy_n(bottomUp.data() + (wh - 1 - y) * row, row, windowShot_.rgba.data() + y * row);
             haveWindow_ = true;
         }
+        // The swap blocks until the display takes the frame: with vsync that is mostly waiting.
+        DANGINE_WAIT_ZONE(vsync_ ? "vsync wait" : "swap wait");
         SDL_GL_SwapWindow(window_);
     }
 
     void setVsync(bool enabled) override {
+        vsync_ = enabled;
         if (!SDL_GL_SetSwapInterval(enabled ? 1 : 0)) {
             log::warn("GL: could not set swap interval: {}", SDL_GetError());
         }
@@ -1057,6 +1061,7 @@ private:
     bool wantWindow_ = false, haveWindow_ = false;
     CapturedImage windowShot_;
     bool wireframe_ = false;
+    bool vsync_ = false; // setVsync: names the swap's wait zone
     Viewport vp_; // 3D draw rectangle in target pixels, origin top-left (setViewport)
     GLuint testProgram_ = 0, blitProgram_ = 0, worldProgram_ = 0, uiProgram_ = 0, emptyVao_ = 0;
     GLuint uiUbo_ = 0, uiVbo_ = 0, uiVao_ = 0, spriteVbo_ = 0, spriteVao_ = 0, skyProgram_ = 0, skyUbo_ = 0;
