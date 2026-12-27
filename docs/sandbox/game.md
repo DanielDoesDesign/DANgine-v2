@@ -7,6 +7,16 @@ game: its prefabs and rules, its content, and its HUD. Everything generic lives 
 the game needs something another game could use, it moves into the engine (see
 `docs/design/ENGINE_SPLIT.md`).
 
+## When it is unparked
+
+The sandbox is parked (off by default, `DANGINE_BUILD_SANDBOX`). Things to do when it comes back:
+
+- **The editor's View > Areas toggle** (the user, 2026-12-27): it now shows only where the open level
+  has dungeon areas (`levelAreas`), so Squadfare does not get it. Check it is back for the sandbox's
+  dungeons; if not, add it back for the sandbox.
+- **The scene state machine** (`docs/engine/scenes.md`): the sandbox runs on its own `App`, not
+  `runGame`, so it still owns one scene. Move it onto scene states like Squadfare.
+
 ## Each update
 
 `Sandbox::onUpdate` (`main.cpp`) runs the engine's systems (`dangine::`) and the game's in this
