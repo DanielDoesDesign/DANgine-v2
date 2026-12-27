@@ -10,7 +10,7 @@ improving. Decisions behind each line are in `port/DECISIONS.md`; open questions
 Out of the port, as the plan and the interview decided: multiplayer, the RTS and FPS cameras
 (CameraManager), vehicles (Riverlands' `bike` entry is skipped on load), the overworld hub, its portal
 and PlayerMeta, audio (hit sounds, the music player UI, `Game/Audio/`), height fog, fog of war, the
-terrain generator. The tile editing tools are next (below).
+terrain generator.
 
 ## Not ported, because the source never runs them
 
@@ -28,7 +28,7 @@ terrain generator. The tile editing tools are next (below).
 
 | Area | Across | Gaps and improvements |
 |---|---|---|
-| Tile world, maps | all nine maps through the exporter; tiles, mesher, collision, heights, materials | Tile editing (paint, raise and lower, stamps: `WorldGen/TileEditor.gd`) is next. The loader puts entities on the ground, so source heights in the entity files (a flag at 2.03 m) are dropped. |
+| Tile world, maps | all nine maps through the exporter; tiles, mesher, collision, heights, materials; the tile editor (paint modes, stamps, heights, undo, save) | The tile editor's Save is untested (it would overwrite a real map's sidecar); the flow fields keep the old map until a reload; the editor's Ctrl+Z does not undo tile strokes (Undo stroke does). The loader puts entities on the ground, so source heights in the entity files (a flag at 2.03 m) are dropped. |
 | Camera, pixel look | the pixel camera, upscale, texel snap, the iso rig with 45° turns, zoom | |
 | Player | movement (run, dodge, lunge, stamina), the jetpack, the two-layer sprites, aim, keys as bindings | The player's legs and torso sheets have no death action, so the player stands while dead (the character sheets have one). |
 | Mobs | archetypes, strategies, the melee brain (flow, aggro, attack), separation and resolve_movement, the death action | The port's melee brain targets the nearest enemy (the player or an enemy building) and leaves aggro beyond 1.5 × the radius; the source aggroes on its flow target. Attack range: the source uses 1.5 m or an adjacent cell for static targets and 0.8 m for agents; the port uses 0.8 m to a building's face. |
@@ -39,7 +39,7 @@ terrain generator. The tile editing tools are next (below).
 | Economy, match | gold per team, match states, TowerD, War (teams), FreeRoam | |
 | Screens | title, level select, pre-game, post-game, pause, settings, the station's loadout screen | **Clicks barely register** (input edges are consumed before the render runs: `docs/design/UI.md`); the station's purchase is untested for that reason. The settings menu acts only on RESOLUTION. The main menu has no backdrop picture (PARKED 7). |
 | Interaction | interactables (E, prompts), the inventory station | |
-| Editor | the core, Quick Edit, the studio, the spawner panel, game keys in Quick Edit | The tile editor is next. |
+| Editor | the core, Quick Edit, the studio, the spawner panel, game keys in Quick Edit, the tile editor | The tile editor's keys (W/S, A/D, Q/E) are the plugin's and may meet the editor camera's while Paint tiles is on. |
 
 ## Engine notes found on the way
 

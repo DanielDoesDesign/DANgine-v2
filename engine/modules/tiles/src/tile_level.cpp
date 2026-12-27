@@ -47,7 +47,10 @@ struct CachedLines {
 
 struct TileLevelState {
     TileLevelSettings settings;
-    std::shared_ptr<const TileMap> map; // null: not a tile level
+    std::shared_ptr<TileMap> map; // null: not a tile level (the jobs read it as const; edits come after loading)
+    std::string sidecar;          // the level's "tiles" path relative to assets/ ("": a flat floor)
+    TextureHandle atlas = 0;      // the textured statics' texture (0: white)
+    std::vector<std::vector<MeshHandle>> chunkMeshes; // each chunk's statics (row-major), for rebuilding it
     std::vector<Job> jobs;               // the chunks still meshing
     int generation = 0;                  // bumped by every clear: late commits of an old level are dropped
     int chunks = 0, chunksReady = 0, triangles = 0;
@@ -59,6 +62,8 @@ struct TileLevelState {
     std::shared_ptr<const TileLook> look;
     CachedLines edgeLines, gridLines; // tileEdges, tileGrid: made on first ask
 };
+
+constexpr int kChunkTagBase = 0x7A000000; // a chunk's collision tag: base + its index
 
 // A chunk as a job's prepare leaves it: its meshes and its collision shape.
 struct ChunkBuilt {
@@ -147,6 +152,8 @@ void clearTiles(Scene&) {
     for (const Job& j : s.jobs) j.cancel();
     s.jobs.clear();
     s.map.reset();
+    s.sidecar.clear();
+    s.chunkMeshes.clear();
     for (CachedLines* c : {&s.edgeLines, &s.gridLines}) {
         if (c->mesh && c->renderer) c->renderer->destroyMesh(c->mesh);
         *c = {};
@@ -176,6 +183,8 @@ bool loadTiles(Scene& scene, const json& level) {
     const auto materials = std::make_shared<const TileMaterials>(loadMaterials(s.settings.materials, level.value("materials", std::string()), atlasPath));
     const auto look = std::make_shared<const TileLook>(lookOf(level));
     s.map = map;
+    s.sidecar = level.contains("tiles") ? level.value("tiles", std::string()) : std::string();
+    s.chunkMeshes.assign(static_cast<std::size_t>(map->chunksX() * map->chunksZ()), {});
     s.materials = materials;
     s.look = look;
     s.chunks = map->chunksX() * map->chunksZ();
@@ -208,11 +217,13 @@ bool loadTiles(Scene& scene, const json& level) {
         s.whiteFor = &r;
     }
     const TextureHandle atlas = atlasPath.empty() ? 0 : scene.assets.texture(r, atlasPath);
+    s.atlas = atlas;
     const TextureHandle white = s.white;
     const int generation = s.generation;
     std::shared_ptr<const TileMap> shared = map;
     for (int cz = 0; cz < map->chunksZ(); ++cz) {
         for (int cx = 0; cx < map->chunksX(); ++cx) {
+            const int index = cz * map->chunksX() + cx;
             s.jobs.push_back(jobs().submit(
                 static_cast<float>(cz * map->chunksX() + cx),
                 [shared, materials, look, cx, cz] {
@@ -221,7 +232,7 @@ bool loadTiles(Scene& scene, const json& level) {
                     built.shape = prepareTriangleMesh(built.mesh.collision); // Jolt's shape too: the slow part
                     return built;
                 },
-                [&scene, atlas, white, generation](ChunkBuilt& chunk) {
+                [&scene, atlas, white, generation, index](ChunkBuilt& chunk) {
                     TileChunkMesh& c = chunk.mesh;
                     TileLevelState& st = state();
                     if (st.generation != generation) return;
@@ -233,8 +244,9 @@ bool loadTiles(Scene& scene, const json& level) {
                         st2.texture = texture;
                         st2.bounds = meshBounds(*mesh);
                         scene.world.view.statics.push_back(st2);
+                        st.chunkMeshes[static_cast<std::size_t>(index)].push_back(st2.mesh);
                     }
-                    scene.world.collision.addTriangleMesh(chunk.shape);
+                    scene.world.collision.addTriangleMesh(chunk.shape, -1, kChunkTagBase + index);
                     st.triangles += static_cast<int>(c.collision.size() / 3);
                     ++st.chunksReady;
                 }));
@@ -303,6 +315,42 @@ bool loadTiles(Scene& scene, const json& level) {
 } // namespace
 
 const TileMap* currentTileMap() { return state().map.get(); }
+TileMap* editableTileMap() { return state().map.get(); }
+const std::string& currentTileSidecar() { return state().sidecar; }
+
+void rebuildTileChunks(Scene& scene, const std::vector<glm::ivec2>& chunks) {
+    TileLevelState& s = state();
+    if (!s.map || !s.materials || !s.look || !scene.renderer) return;
+    Renderer& r = *scene.renderer;
+    std::vector<MeshHandle> gone;
+    for (const glm::ivec2 c : chunks) {
+        if (c.x < 0 || c.y < 0 || c.x >= s.map->chunksX() || c.y >= s.map->chunksZ()) continue;
+        const int index = c.y * s.map->chunksX() + c.x;
+        std::vector<MeshHandle>& meshes = s.chunkMeshes[static_cast<std::size_t>(index)];
+        gone.insert(gone.end(), meshes.begin(), meshes.end());
+        meshes.clear();
+        scene.world.collision.removeTagged(kChunkTagBase + index);
+        const TileChunkMesh built = buildTileChunk(*s.map, *s.materials, *s.look, c.x, c.y);
+        for (const auto& [mesh, texture] : {std::pair{&built.textured, s.atlas ? s.atlas : s.white}, std::pair{&built.coloured, s.white}}) {
+            if (mesh->vertices.empty()) continue;
+            LevelView::Static st;
+            st.mesh = r.createMesh(*mesh);
+            st.texture = texture;
+            st.bounds = meshBounds(*mesh);
+            scene.world.view.statics.push_back(st);
+            meshes.push_back(st.mesh);
+        }
+        if (!built.collision.empty()) scene.world.collision.addTriangleMesh(built.collision, -1, kChunkTagBase + index);
+    }
+    std::vector<LevelView::Static>& statics = scene.world.view.statics;
+    std::erase_if(statics, [&](const LevelView::Static& st) { return std::find(gone.begin(), gone.end(), st.mesh) != gone.end(); });
+    for (const MeshHandle m : gone) r.destroyMesh(m);
+    scene.world.collision.optimize();
+    for (CachedLines* c : {&s.edgeLines, &s.gridLines}) { // made again on the next ask
+        if (c->mesh && c->renderer) c->renderer->destroyMesh(c->mesh);
+        *c = {};
+    }
+}
 
 namespace {
 

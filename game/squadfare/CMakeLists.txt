@@ -102,6 +102,7 @@ set(squadfare_exes squadfare)
 if(DANGINE_EDITOR)
     add_library(squadfare_editor STATIC
         src/editor/squadfare_editor.cpp
+        src/editor/tile_editor.cpp
         src/editor/tile_view.cpp
         src/editor/spawner_panel.cpp
     )

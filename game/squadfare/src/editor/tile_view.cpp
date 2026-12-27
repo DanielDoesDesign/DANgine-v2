@@ -75,6 +75,8 @@ void drawHovered(const tl::TileMap& map, glm::ivec2 t) {
 }
 } // namespace
 
+std::optional<glm::ivec2> editorHoveredTile() { return hovered(); }
+
 void addTileView(EditorLayer& layer) {
     gMesh = cvars().add("sf_ed_tile_mesh", "0", "editor (Squadfare): the tile grid and its crease lines over the level");
     gChunks = cvars().add("sf_ed_chunks", "0", "editor (Squadfare): the 16 x 16 chunk borders as straight grid lines at world y 0, each chunk's index");

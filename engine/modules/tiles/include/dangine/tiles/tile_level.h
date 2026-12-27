@@ -20,7 +20,10 @@
 #include <dangine/renderer.h>
 #include <dangine/tiles/tile_map.h>
 
+#include <glm/vec2.hpp>
+
 #include <string>
+#include <vector>
 
 namespace dangine {
 struct Scene;
@@ -42,6 +45,16 @@ void registerTileLevels(Scene& scene, TileLevelSettings settings = {});
 
 // The loaded tile level's map; null when the current level is not a tile level.
 const TileMap* currentTileMap();
+
+// Editing the loaded level (a game's tile tools): change tiles through editableTileMap(), then
+// rebuildTileChunks with the chunks (x, z) that hold them, and their neighbours where a changed tile
+// sits on a chunk edge (the walls between heights belong to both sides). It meshes them again on this
+// thread and swaps their statics and collision. The height query (tileHeightAt) reads the map, so
+// probes see edits at once. Saving is the caller's: encodeTileSidecar to currentTileSidecar()
+// (relative to assets/; empty for a level with no sidecar, a flat floor).
+TileMap* editableTileMap();
+void rebuildTileChunks(Scene& scene, const std::vector<glm::ivec2>& chunks);
+const std::string& currentTileSidecar();
 
 // The loaded tile level's shape as lines (a line mesh for Renderer::drawOverlayWire's `edges`):
 // only where the ground folds (a tile's rim against a wall, a slope meeting flat) and the map's

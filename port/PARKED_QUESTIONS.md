@@ -47,6 +47,10 @@ done and what to confirm.
 14. **Brain tasks: game side.** The task queue (brain/tasks/) went into `agents/brain/ai_brain` with a
    console command (`sf_task`), as nothing in the source pushes tasks. The engine has `dangine/ai/brain.h`
    (registerBrain, Blackboard); should a priority task queue live there for other games (and GOAP)?
+15. **Tile editing: the mechanism in the engine, the tools in the game.** `dangine_tiles` gained
+   editableTileMap / rebuildTileChunks / currentTileSidecar (any tile game can edit its map); the brush,
+   the paint modes and the source's height patterns are Squadfare's editor layer (`editor/tile_editor`),
+   as the plan said. Or should the tools become an opt-in engine editor module (edmod) for other games?
 
 ## Answers (2026-12-27)
 

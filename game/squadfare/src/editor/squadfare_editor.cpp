@@ -1,5 +1,6 @@
 #include "editor/squadfare_editor.h"
 #include "editor/spawner_panel.h"
+#include "editor/tile_editor.h"
 #include "editor/tile_view.h"
 
 #include <dangine/editor/editor.h>
@@ -27,6 +28,7 @@ dangine::EditorLayer editorLayer() {
                                        "The mobs' flow field: arrows (green near the target, red far), closed tiles, targets."});
     };
     addTileView(layer); // View > Tile mesh, Chunk outlines; the hovered tile (editor/tile_view.h)
+    addTileEditor(layer); // painting tiles: presets, heights, textures, colours (editor/tile_editor.h)
     // Quick Edit (F4): the game camera on the editor's rig and the cursor's tools, and two panels of
     // its own: View (the view controls above and editor/tile_view.h's, which hold in play) and Tile
     // (the tile under the cursor).

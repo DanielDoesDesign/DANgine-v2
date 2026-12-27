@@ -5,10 +5,15 @@
 // shows that tile's fields. Console sf_ed_pick (a ray, for scenarios); watches sf_ed_tile_x, sf_ed_tile_z.
 #include <dangine/editor/editor_host.h>
 
+#include <glm/vec2.hpp>
+#include <optional>
+
 namespace squadfare {
 
 // Its cvars and console command now; its view controls (in `layer.addSettings`, chained) and the
 // editor hooks (pointer, draw, tools; chained).
 void addTileView(dangine::EditorLayer& layer);
+// The tile under the editor's cursor this frame (or the last sf_ed_pick's); none off the map.
+std::optional<glm::ivec2> editorHoveredTile();
 
 } // namespace squadfare
