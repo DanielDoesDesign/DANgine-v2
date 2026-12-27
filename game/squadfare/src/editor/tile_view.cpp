@@ -27,6 +27,7 @@ namespace tl = dangine::tiles;
 
 namespace {
 CVar* gMesh = nullptr;   // sf_ed_tile_mesh
+int gGridDraws = 0;      // sf_ed_grid_draws
 CVar* gChunks = nullptr; // sf_ed_chunks
 std::optional<glm::ivec2> gMouseTile;   // under the cursor, this frame
 std::optional<glm::ivec2> gConsoleTile; // from sf_ed_pick (kept until the mouse points at the view)
@@ -107,6 +108,7 @@ void addTileView(EditorLayer& layer) {
                              gConsoleTile = pickTile(*map, {f(1), f(2), f(3)}, {f(4), f(5), f(6)});
                              out += gConsoleTile ? std::format("tile {} {}\n", gConsoleTile->x, gConsoleTile->y) : "no tile\n";
                          });
+    watch("sf_ed_grid_draws", [] { return static_cast<double>(gGridDraws); }, "editor (Squadfare): frames the tile grid was drawn (in play too)");
     watch("sf_ed_tile_x", [] { const auto t = hovered(); return t ? static_cast<double>(t->x) : -1.0; }, "editor (Squadfare): the hovered tile's x (-1 none)");
     watch("sf_ed_tile_z", [] { const auto t = hovered(); return t ? static_cast<double>(t->y) : -1.0; }, "editor (Squadfare): the hovered tile's z (-1 none)");
 
@@ -127,16 +129,21 @@ void addTileView(EditorLayer& layer) {
         gMouseTile = pickTile(*map, ray->origin, ray->dir);
         gConsoleTile.reset(); // the mouse has the view now
     };
-    h.draw = [prev = std::move(h.draw)](Scene& s, Renderer& r) {
+    h.overlay = [prev = std::move(h.overlay)](Scene& s, Renderer& r) { // in play too
         if (prev) prev(s, r);
         const tl::TileMap* map = tl::currentTileMap();
         if (!map) return;
         if (gMesh->asBool()) { // the tile grid as long lines, the creases over it; no diagonals inside a tile
             for (const LevelView::Static& st : s.world.view.statics) r.drawOverlayWire(st.mesh, glm::mat4(1.0f), glm::vec4(0.0f)); // hides lines behind hills
-            if (const MeshHandle grid = tl::tileGrid(r)) r.drawOverlayWire(grid, glm::mat4(1.0f), {0.4f, 0.9f, 1.0f, 0.3f}, grid);
+            if (const MeshHandle grid = tl::tileGrid(r)) r.drawOverlayWire(grid, glm::mat4(1.0f), {0.4f, 0.9f, 1.0f, 0.3f}, grid), ++gGridDraws;
             if (const MeshHandle edges = tl::tileEdges(r)) r.drawOverlayWire(edges, glm::mat4(1.0f), {0.4f, 0.9f, 1.0f, 0.7f}, edges);
         }
         if (gChunks->asBool()) drawChunks(*map);
+    };
+    h.draw = [prev = std::move(h.draw)](Scene& s, Renderer& r) { // editing: the tile under the cursor
+        if (prev) prev(s, r);
+        const tl::TileMap* map = tl::currentTileMap();
+        if (!map) return;
         if (viewOn())
             if (const auto t = hovered()) drawHovered(*map, *t);
     };

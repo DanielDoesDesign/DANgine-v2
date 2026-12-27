@@ -4,7 +4,6 @@
 #include <dangine/editor/editor.h>
 #include <dangine/files.h>
 
-#include <imgui.h>
 
 namespace squadfare {
 
@@ -27,23 +26,11 @@ dangine::EditorLayer editorLayer() {
                                        "The mobs' flow field: arrows (green near the target, red far), closed tiles, targets."});
     };
     addTileView(layer); // View > Tile mesh, Chunk outlines; the hovered tile (editor/tile_view.h)
-    // Quick Edit (F4): the game camera on the editor's rig, the cursor's tools, and three floating
-    // windows over the whole picture (the scene keeps the window; nothing resizes).
+    // Quick Edit (F4): the game camera on the editor's rig and the cursor's tools; its view controls
+    // (above, editor/tile_view.h) in the Squadfare menu, which hold in play.
     layer.quickEdit.camera = true;
     layer.quickEdit.picking = true;
-    layer.quickEdit.windows = [](dangine::Editor& ed) {
-        const ImGuiIO& io = ImGui::GetIO();
-        const float em = ImGui::GetFontSize(), top = ImGui::GetFrameHeight() * 2.5f; // under the menu bars
-        const auto window = [&](const char* name, ImVec2 at, ImVec2 size, void (dangine::Editor::*panel)()) {
-            ImGui::SetNextWindowPos(at, ImGuiCond_FirstUseEver);
-            ImGui::SetNextWindowSize(size, ImGuiCond_FirstUseEver);
-            if (ImGui::Begin(name, nullptr, ImGuiWindowFlags_NoDocking)) (ed.*panel)();
-            ImGui::End();
-        };
-        window("Tools", {em, top}, {em * 18.0f, io.DisplaySize.y * 0.55f}, &dangine::Editor::toolsPanel);
-        window("View", {em, top + io.DisplaySize.y * 0.55f + em}, {em * 18.0f, em * 12.0f}, &dangine::Editor::viewPanel);
-        window("Properties", {io.DisplaySize.x - em * 21.0f, top}, {em * 20.0f, io.DisplaySize.y * 0.6f}, &dangine::Editor::propertiesPanel);
-    };
+    layer.quickEdit.gameMenu = "Squadfare";
     return layer;
 }
 

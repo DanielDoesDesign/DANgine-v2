@@ -71,6 +71,7 @@ public:
         scene_.drawnCamera = camera; // a game drawing through its own camera replaces it
         game_.render(frame, camera, !editing ? GameView::Play : !tool ? GameView::Edit : tool_->pixelView() ? GameView::PixelTool : GameView::Tool);
         if (editing) tool_->render(frame.renderer);
+        else if (tool_) tool_->renderInPlay(frame.renderer);
     }
 
     void onImGui() override {

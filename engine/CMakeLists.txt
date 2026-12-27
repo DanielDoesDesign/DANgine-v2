@@ -153,6 +153,7 @@ add_library(dangine_editor STATIC
     src/editor/editor_gizmo.cpp
     src/editor/editor_parents.cpp
     src/editor/editor_tools.cpp
+    src/editor/quick_edit.cpp
     src/editor/editor_view.cpp
     src/editor/editor.cpp
     src/editor/editor_host.cpp

@@ -227,6 +227,23 @@ void saveEditorSettings(bool editorKeysOnly) {
     std::ofstream(settingsFile()) << j.dump(2) << "\n";
 }
 
+json editorSettingsEntry(const char* key) {
+    std::ifstream f(settingsFile());
+    if (!f) return nullptr;
+    const json j = json::parse(f, nullptr, false);
+    return j.is_object() && j.contains(key) ? j[key] : json(nullptr);
+}
+
+void setEditorSettingsEntry(const char* key, const json& value) {
+    json j = json::object();
+    if (std::ifstream f(settingsFile()); f) {
+        j = json::parse(f, nullptr, false);
+        if (!j.is_object()) j = json::object();
+    }
+    j[key] = value;
+    std::ofstream(settingsFile()) << j.dump(2) << "\n";
+}
+
 void Editor::settingsUi() {
     if (!showSettings_) return;
     ImGui::SetNextWindowSize(ImVec2(ImGui::GetFontSize() * 44.0f, ImGui::GetFontSize() * 27.0f), ImGuiCond_FirstUseEver);

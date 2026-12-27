@@ -77,6 +77,7 @@ public:
     virtual void openStudio() {}         // the studio key (F10): the heavy editor, the game stopped
     virtual void update(Input& in, float dt) = 0; // instead of Game::update while active
     virtual void render(Renderer& r) = 0;         // after the game drew the world, while active
+    virtual void renderInPlay(Renderer&) {}       // after the game drew the world, while not active (views the tool left on)
     virtual void imgui() = 0;                     // every frame (a tool may show a window in play)
     virtual ScreenRect sceneArea() const { return {}; }
     // The camera the game draws through while the tool is active (GameView::Tool); none: the game's

@@ -54,6 +54,7 @@ public:
 
     // The studio executable is the game flagged to start in the studio; from there both run alike.
     void start() override {
+        if (!scripted_) editor_->loadQuickEdit(); // the game's view controls exist now (Game::init)
         if (studio_) enterStudio();
         showSim();
     }
@@ -133,6 +134,10 @@ public:
     void render(Renderer& r) override {
         if (thumbs_) thumbs_->update(ctx_->scene, r); // the Place palette (a few per frame, then nothing)
         editor_->draw(r);                // after the thumbnails: it sets the frame's camera back
+    }
+
+    void renderInPlay(Renderer& r) override { // the views Quick Edit left on
+        if (layer_.hooks.overlay) layer_.hooks.overlay(ctx_->scene, r);
     }
 
     void imgui() override { editor_->imgui(); }

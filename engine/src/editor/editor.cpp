@@ -851,7 +851,8 @@ void Editor::draw(Renderer& r) {
             else r.drawOverlayWire(s.mesh, glm::mat4(1.0f), s.edges ? white : glm::vec4(0.0f), s.edges); // (still hides what is behind)
         }
     }
-    if (hooks_.draw) hooks_.draw(scene_, r); // the game's (its editor layer)
+    if (hooks_.overlay) hooks_.overlay(scene_, r); // the game's views, as in play
+    if (hooks_.draw) hooks_.draw(scene_, r);       // the game's (its editor layer)
     if (!picks()) return;
     drawPlayerStart(r);
     drawGizmo(r);
@@ -1179,72 +1180,13 @@ void Editor::imgui() {
             view3D(ImVec2(r.x / fb.x, r.y / fb.y), ImVec2(r.w / fb.x, r.h / fb.y),
                    !ImGui::IsWindowHovered(ImGuiHoveredFlags_AnyWindow | ImGuiHoveredFlags_AllowWhenBlockedByActiveItem), ImGui::GetBackgroundDrawList());
         }
-        quickEditBar();
-        if (quick_.windows) quick_.windows(*this);
+        quickEditUi();
         controlsUi();
         saveAsPopup();
         return;
     }
     studioUi();
     frameViews_ = false;
-}
-
-// Quick Edit's bar, over the scene (the engine menu's, F12, stays above it).
-void Editor::quickEditBar() {
-    if (!ImGui::BeginMainMenuBar()) return;
-    if (ImGui::BeginMenu("Quick Edit")) {
-        ImGui::TextDisabled("%s%s", scene_.world.name.c_str(), dirty_ ? "  *" : "");
-        ImGui::Separator();
-        if (ImGui::MenuItem("Save")) {
-            if (savedAs_.empty()) openSaveAs_ = true;
-            else save("", status_);
-        }
-        if (const std::vector<EditorSetting> settings = editModeSettings(); !settings.empty() && ImGui::BeginMenu("Settings")) {
-            bool changed = false; // a game's own (god mode, ...); kept in editor_settings.json
-            for (const EditorSetting& o : settings) {
-                const CVar* v = cvars().find(o.cvar);
-                bool on = v && v->asBool();
-                if (v && ImGui::MenuItem(o.label, nullptr, &on)) cvars().set(o.cvar, on ? "1" : "0"), changed = true;
-            }
-            if (changed) applyEditCheats(false), applyEditCheats(true), saveEditorSettings(fromStudio_ ? false : true);
-            ImGui::EndMenu();
-        }
-        if (has(edmod::DataTables)) dataTablesMenuItem();
-        if (ImGui::MenuItem("Controls...")) showControls_ = true;
-        ImGui::Separator();
-        if (ImGui::MenuItem("Exit", "F4")) playRequested_ = true; // the host ends it, as F4
-        ImGui::EndMenu();
-    }
-    if (quick_.menus) quick_.menus(*this);
-    simBadge();
-    if (!status_.empty()) ImGui::TextDisabled("%s", status_.c_str());
-    ImGui::EndMainMenuBar();
-}
-
-void Editor::viewPanel() {
-    if (view_.isoView(scene_)) { // the game camera's own: free rotation (the source's)
-        bool rotate = view_.freeRotation();
-        if (ImGui::Checkbox("Free rotation", &rotate)) view_.setFreeRotation(rotate);
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Middle drag turns the camera round its point; right drag pans.");
-    }
-    for (const EditorSetting& o : editorViewControls()) editorSettingWidget(o);
-}
-
-void Editor::toolsPanel() {
-    toolsUi();
-    ImGui::Separator();
-    ImGui::PushTextWrapPos(0.0f);
-    ImGui::TextUnformatted(mouseLine().c_str());
-    ImGui::PopTextWrapPos();
-}
-
-void Editor::propertiesPanel() {
-    ImGui::TextDisabled("%s", hoverText().c_str());
-    selectionUi();
-    ImGui::Separator();
-    if (ImGui::Button("Undo")) undo();
-    ImGui::SameLine();
-    if (ImGui::Button("Redo")) redo();
 }
 
 // A view's own title bar (its dock tab bar is hidden): the name on the left, Maximise / Restore on

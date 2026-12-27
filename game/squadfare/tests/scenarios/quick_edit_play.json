@@ -1,0 +1,25 @@
+{
+  "name": "Quick Edit's components: Customise hides and shows them; a view turned on there (Tile mesh) stays on in play",
+  "steps": [
+    {"step": 3},
+    {"exec": "level riverlands", "note": "a tile level"},
+    {"step": 3},
+    {"hold": ["F4"], "frames": 1},
+    {"step": 3},
+    {"expect": "ed_active", "eq": 1},
+    {"expect": "ed_quick_shown", "eq": 9, "note": "Tools, Selection, Free rotation, Squadfare tools and its five view controls"},
+    {"exec": "ed_quick tools 0"},
+    {"expect": "ed_quick_shown", "eq": 8},
+    {"exec": "ed_quick tools 1"},
+    {"expect": "ed_quick_shown", "eq": 9},
+    {"exec": "sf_ed_tile_mesh 1", "note": "Squadfare > Tile mesh"},
+    {"step": 3},
+    {"expect": "sf_ed_grid_draws", "gt": 0},
+    {"expect": "sf_ed_grid_draws", "lt": 10},
+    {"hold": ["F4"], "frames": 1},
+    {"step": 3},
+    {"expect": "ed_active", "eq": 0},
+    {"step": 30},
+    {"expect": "sf_ed_grid_draws", "gt": 30, "note": "still drawn in play"}
+  ]
+}
