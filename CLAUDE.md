@@ -21,6 +21,7 @@ simple graphics, but craftly made. Old school vibes.
   - `AI.md`: backlog: GOAP decision making for allies, NPCs and enemies; recruiting companions.
   - `SCENE_STACK.md`: the menu as its own scene (like DANgine v1's state stack), levels behind a loading screen; before the UI plan.
   - `UI.md`: the game's panels on swappable UI libraries (a mediator per open panel, backends picked per scene, themes); why the current buttons miss clicks.
+  - `SCENE_TREE.md`: the editor's scene tree (layers and entities, visibility, inspector; panel owners highlighted) and RmlUi as the game UI standard (a folder per panel); the studio's UI screen.
   - `AUDIO.md`: audio library options for Squadfare (miniaudio recommended), waiting on the user's pick.
 
 ## The engine / game line
