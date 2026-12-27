@@ -68,11 +68,11 @@ void Mediator::setText(std::string_view id, std::string_view text) {
 void Mediator::close() { manager_->close(id_); }
 PanelManager& Mediator::manager() { return *manager_; }
 
-PanelManager::PanelManager() {
+PanelManager::PanelManager(Rml::RenderInterface* render) {
     ensureRmlUi();
     static int count = 0;
     contextName_ = "dangine_ui_" + std::to_string(++count);
-    context_ = Rml::CreateContext(contextName_, Rml::Vector2i(640, 400));
+    context_ = Rml::CreateContext(contextName_, Rml::Vector2i(640, 400), render);
     if (!context_) log::error("ui: cannot create a RmlUi context");
     liveManagers().push_back(this);
 }

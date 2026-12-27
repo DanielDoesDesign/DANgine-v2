@@ -4,6 +4,7 @@
 // same for every game; only the Level tab's contents come from the game (its panels, tools, prefabs).
 #include <dangine/editor/editor.h>
 #include <dangine/editor/data_tables_window.h>
+#include <dangine/ui_preview.h>
 
 #include <imgui.h>
 #include <imgui_internal.h> // DockBuilder, BeginViewportSideBar
@@ -88,7 +89,8 @@ void Editor::tablesWorkspace(ImGuiViewport* vp) {
     dockedPanel("Row###tables_row", [] { dataTablesRowPanel(); });
 }
 
-// The UI tab: the game's RmlUi panels (step 3 draws them).
+// The UI tab: the game's panels at the left, the one picked drawn as the game would (ui_preview.h:
+// the game's UI module draws it into the window). No controls yet.
 void Editor::uiWorkspace(ImGuiViewport* vp) {
     static bool checked = false;
     tabDock(vp, "studio_ui", checked, [](ImGuiID dock) {
@@ -97,8 +99,19 @@ void Editor::uiWorkspace(ImGuiViewport* vp) {
         ImGui::DockBuilderDockWindow("Panels###ui_list", left);
         ImGui::DockBuilderDockWindow("Panel###ui_view", centre);
     });
-    dockedPanel("Panels###ui_list", [] { ImGui::TextDisabled("The game's UI panels"); });
-    dockedPanel("Panel###ui_view", [] {});
+    const UiPreview* preview = uiPreview();
+    dockedPanel("Panels###ui_list", [&] {
+        if (!preview) return ImGui::TextDisabled("This game has no UI library (dangine_ui).");
+        for (const std::string& name : preview->panels())
+            if (ImGui::Selectable(name.c_str(), name == uiPanel_)) uiPanel_ = name;
+    });
+    dockedPanel("Panel###ui_view", [&] {
+        if (!preview) return;
+        if (uiPanel_.empty()) return ImGui::TextDisabled("Pick a panel at the left.");
+        const ImVec2 avail = ImGui::GetContentRegionAvail();
+        if (!renderer_ || !preview->draw(uiPanel_, *renderer_, {avail.x, avail.y}))
+            ImGui::TextDisabled("Cannot load %s.rml", uiPanel_.c_str());
+    }, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
 }
 
 } // namespace dangine

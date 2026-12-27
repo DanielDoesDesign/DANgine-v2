@@ -1,6 +1,6 @@
 # The studio's tabs, reflection and tweaks
 
-Status (2026-12-28): approved; steps 1 and 2 done. It takes over `SCENE_TREE.md` step 6
+Status (2026-12-28): approved; steps 1 to 3 done. It takes over `SCENE_TREE.md` step 6
 (the UI viewer workspace); that plan's step 7 (the game's screens as panel folders) stays there.
 
 ## Decisions (the user, 2026-12-28)
@@ -62,6 +62,15 @@ Status (2026-12-28): approved; steps 1 and 2 done. It takes over `SCENE_TREE.md`
    - The chosen panel is drawn by its own `PanelManager` into an offscreen picture shown in a window.
      No placeholder data, no controls.
    - `ui_reload` refreshes it.
+   *Done:* `ui_preview.h`, an engine hook the UI module fills in `ui::start`, so the editor never links
+   a UI library. The preview is a `PanelManager` with its own RmlUi render interface that writes the
+   panel's triangles into the ImGui window's draw list (scaled to the room, about 400 UI lines), and a
+   mediator that does nothing. Console `ed_ui [panel]` (lists them, then the panel's elements and the
+   triangles drawn). Proven over MCP: the title panel's buttons laid out, 98 triangles drawn, a
+   `ui_theme` switch reloads it.
+3b. **Pinned rows and Quick tables** (asked during step 3). A pin tick column in the Tables tab;
+   the pinned rows are kept with Quick Edit's settings (per game). Quick Edit gets a "Quick tables"
+   panel (Settings > View) that shows only the pinned rows, editable, in a floating window.
 4. **Engine: reflection** (`dangine/reflect.h`).
    - `DANGINE_REFLECT(Type, field(...), ...)` builds a field table: name, label, type (bool, int,
      float, vec2/3, colour, string, enum), range.

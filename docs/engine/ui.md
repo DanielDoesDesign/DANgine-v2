@@ -63,6 +63,14 @@ beneath.
 | `ui_panels` | each open panel, its focused element, and every element with an id: its text and its box in canvas pixels (click it with `input_inject {"pointer": [x, y], ...}` at the box's centre) |
 | `ui_reload` | reads the open panels' `.rml` / `.rcss` files again: an edited file shows at once |
 
+## The studio's preview
+
+`ui::start` also registers the studio's UI tab (`dangine/ui_preview.h`, an engine hook, so the
+editor links no UI library). The preview is a `PanelManager` built with its own RmlUi render interface
+(`PanelManager(Rml::RenderInterface*)`), which writes the panel's triangles into the current ImGui
+window's draw list instead of the renderer's UI layer. Each panel gets a mediator that does nothing.
+`ui_reload` and `ui_theme` reach it as they reach the game's managers.
+
 ## Under it
 
 - RmlUi's render interface draws through `Renderer::drawTriangles` (textured triangles on the UI

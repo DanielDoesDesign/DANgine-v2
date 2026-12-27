@@ -2,6 +2,7 @@
 #include <dangine/ui/ui.h>
 
 #include "rmlui_interfaces.h"
+#include "ui_preview_internal.h"
 
 #include <dangine/console.h>
 #include <dangine/cvar.h>
@@ -30,6 +31,7 @@ void start(std::string folder) {
         if (f.is_regular_file() && (ext == ".ttf" || ext == ".otf") && ensureFont(f.path().generic_string())) ++fonts;
     }
     log::info("ui: {} font faces from {}/fonts, themes: {}", fonts, g_root, themes().size());
+    registerUiPreview(); // the studio's UI tab (ui_preview.h)
 
     cvars().add("ui_theme", "", "the game's UI theme by name (assets/ui/themes/<name>.rcss; ui_themes); empty: the first");
     console().addCommand("ui_themes", "ui_themes: the UI themes offered (ui_theme picks one)", [](const Console::Args&, std::string& out) {

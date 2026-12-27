@@ -15,6 +15,7 @@
 //   manager.open("title");  ...each frame, in the state's render:  manager.frame(r, canvas);
 #include <RmlUi/Core/ElementDocument.h>
 #include <RmlUi/Core/EventListener.h>
+#include <RmlUi/Core/RenderInterface.h>
 
 #include <glm/vec2.hpp>
 
@@ -75,7 +76,9 @@ private:
 
 class PanelManager : public Rml::EventListener {
 public:
-    PanelManager();
+    // `render`: the RmlUi render interface for its context (null: the engine's, on the renderer's UI
+    // layer; the studio's UI preview draws into an ImGui window instead).
+    explicit PanelManager(Rml::RenderInterface* render = nullptr);
     ~PanelManager() override;
     PanelManager(const PanelManager&) = delete;
     PanelManager& operator=(const PanelManager&) = delete;

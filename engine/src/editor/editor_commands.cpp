@@ -1,5 +1,6 @@
 #include <dangine/editor/editor_commands.h>
 #include <dangine/editor/editor_look.h>
+#include <dangine/ui_preview.h>
 
 #include <glm/trigonometric.hpp>
 
@@ -30,6 +31,14 @@ void registerEditorCommands(Editor& editor) {
                              }
                              static const char* kNames[] = {"level", "tables", "ui"};
                              out += std::format("tab {}\n", kNames[static_cast<int>(ed->studioTab())]);
+                         });
+    console().addCommand("ed_ui", "ed_ui [panel]: the panel the studio's UI tab shows (lists them)",
+                         [ed](const Console::Args& a, std::string& out) {
+                             if (a.size() > 1) ed->setUiPanel(a[1]);
+                             const UiPreview* p = uiPreview();
+                             if (!p) return void(out += "no UI library in this game\n");
+                             for (const std::string& n : p->panels()) out += (n == ed->uiPanel() ? "* " : "  ") + n + "\n";
+                             if (p->describe) out += p->describe();
                          });
     watch("ed_tree_entity", [ed] { return static_cast<double>(ed->treeEntity()); }, "editor: the spawned entity picked in the scene tree (0 none)");
     watch("ed_entities", [ed] { return static_cast<double>(ed->entityCount()); }, "editor: entities in the level document");

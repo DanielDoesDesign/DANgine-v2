@@ -558,6 +558,8 @@ public:
     enum class StudioTab { Level, Tables, Ui };
     StudioTab studioTab() const { return studioTab_; }
     void setStudioTab(StudioTab tab); // kept in editor_settings.json; the tab bar follows next frame
+    const std::string& uiPanel() const { return uiPanel_; } // the panel the UI tab shows ("" none)
+    void setUiPanel(const std::string& name) { uiPanel_ = name; }
     static constexpr const char* kInitialView = "Initial view"; // the built-in default layout
     const std::string& workspace() const { return workspace_; }
     std::vector<std::string> workspaces() const; // the built-in ones, then the saved ones
@@ -570,6 +572,7 @@ private:
     std::string workspace_ = kInitialView;
     std::string pendingWorkspace_;
     StudioTab studioTab_ = StudioTab::Level;
+    std::string uiPanel_;
     bool selectTab_ = true; // the tab bar brings studioTab_ forward next frame (at start, or a switch from code)
     void studioTabBar(ImGuiViewport* vp, float height);
     void levelWorkspace(ImGuiViewport* vp); // the level editor: today's studio
