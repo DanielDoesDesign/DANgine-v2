@@ -11,6 +11,8 @@
 #include <format>
 #include <optional>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace dangine {
 
@@ -60,10 +62,44 @@ void shareCell(float share, ImU32 colour) {
 }
 std::optional<prof::Frame> g_held; // the clicked frame, kept while held
 bool g_wasOpen = false;
+CVar* g_refresh = nullptr; // prof_refresh: seconds between the numbers' updates
 
-// The frame times, newest on the right; a click holds a frame.
-void frameGraph() {
+// What the window shows, refreshed every prof_refresh seconds (the profiler measures every frame).
+struct Shown {
+    double at = -1.0e9;
+    int frames = 0;
+    float avg = 0.0f, worst = 0.0f, fps = 0.0f, frameAvg = 0.0f;
+    std::vector<prof::Stat> stats;
+};
+Shown g_shown;
+
+void refresh() {
+    const double now = ImGui::GetTime();
+    if (now - g_shown.at < std::max(g_refresh ? g_refresh->asFloat() : 0.5f, 0.0f)) return;
+    g_shown.at = now;
     const int n = prof::count();
+    g_shown.frames = n;
+    g_shown.avg = g_shown.worst = 0.0f;
+    for (int i = 0; i < n; ++i) g_shown.avg += prof::frame(i).ms, g_shown.worst = std::max(g_shown.worst, prof::frame(i).ms);
+    g_shown.avg /= static_cast<float>(std::max(1, n));
+    g_shown.fps = ImGui::GetIO().Framerate;
+    const int first = std::max(0, n - kAverageFrames);
+    g_shown.frameAvg = 0.0f;
+    for (int i = first; i < n; ++i) g_shown.frameAvg += prof::frame(i).ms;
+    g_shown.frameAvg /= static_cast<float>(std::max(1, n - first));
+    g_shown.stats = prof::stats(kAverageFrames);
+}
+
+// The graph's frames: the live ring, or a copy taken when the mouse came over the graph, so the
+// bars stand still while one is picked.
+std::vector<prof::Frame> g_still;
+bool g_graphHovered = false;
+int graphCount() { return g_graphHovered ? static_cast<int>(g_still.size()) : prof::count(); }
+const prof::Frame& graphFrame(int i) { return g_graphHovered ? g_still[static_cast<std::size_t>(i)] : prof::frame(i); }
+
+// The frame times, newest on the right; still while the mouse is over it; a click holds a frame.
+void frameGraph() {
+    const int n = graphCount();
     const float em = ImGui::GetFontSize();
     const ImVec2 size(ImGui::GetContentRegionAvail().x, em * 5.0f);
     const ImVec2 at = ImGui::GetCursorScreenPos();
@@ -71,12 +107,12 @@ void frameGraph() {
     ImDrawList* dl = ImGui::GetWindowDrawList();
     dl->AddRectFilled(at, ImVec2(at.x + size.x, at.y + size.y), IM_COL32(20, 20, 24, 255));
     float top = kBudgetMs * 2.0f;
-    for (int i = 0; i < n; ++i) top = std::max(top, prof::frame(i).ms * 1.1f);
+    for (int i = 0; i < n; ++i) top = std::max(top, graphFrame(i).ms * 1.1f);
     const auto y = [&](float ms) { return at.y + size.y - size.y * std::min(ms / top, 1.0f); };
     const float barW = size.x / static_cast<float>(prof::kFrames);
     int hovered = -1;
     for (int i = 0; i < n; ++i) {
-        const prof::Frame& f = prof::frame(i);
+        const prof::Frame& f = graphFrame(i);
         const float x = at.x + size.x - barW * static_cast<float>(n - i);
         const bool held = g_held && g_held->index == f.index;
         const float w = std::max(barW - 1.0f, 1.0f);
@@ -94,8 +130,9 @@ void frameGraph() {
         dl->AddLine(ImVec2(at.x, y(line)), ImVec2(at.x + size.x, y(line)), IM_COL32(255, 255, 255, 60));
         dl->AddText(ImVec2(at.x + 3.0f, y(line) - em), IM_COL32(255, 255, 255, 110), line < kBudgetMs * 1.5f ? "16.7 ms" : "33.3 ms");
     }
+    if (g_graphHovered) dl->AddText(ImVec2(at.x + size.x - em * 3.2f, at.y + 2.0f), IM_COL32(255, 255, 255, 140), "still");
     if (hovered >= 0) {
-        const prof::Frame& f = prof::frame(hovered);
+        const prof::Frame& f = graphFrame(hovered);
         ImGui::BeginTooltip();
         richText(std::format("{{b}}frame {}{{/b}}  ", f.index) + msColour(f.ms, kBudgetMs) + std::format("{:.2f} ms{{/}}", f.ms));
         for (const prof::Zone& z : f.zones)
@@ -104,64 +141,99 @@ void frameGraph() {
         ImGui::EndTooltip();
         if (ImGui::IsItemClicked()) g_held = f;
     }
+    const bool over = ImGui::IsItemHovered();
+    if (over && !g_graphHovered) { // the mouse came over: keep these frames still
+        g_still.clear();
+        for (int i = 0; i < prof::count(); ++i) g_still.push_back(prof::frame(i));
+    }
+    if (!over) g_still.clear();
+    g_graphHovered = over;
 }
 
 const char* leaf(const std::string& path) { return path.c_str() + (path.rfind('/') == std::string::npos ? 0 : path.rfind('/') + 1); }
 
+constexpr ImGuiTableFlags kTable = ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY | ImGuiTableFlags_SizingStretchProp |
+                                   ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_Sortable;
+
+// The sort the table's headers ask for: column 0 is the tree (the default); another column sorts a
+// flat list by it (slowest first unless flipped). Returns {column, descending}.
+std::pair<int, bool> sortSpec() {
+    const ImGuiTableSortSpecs* specs = ImGui::TableGetSortSpecs();
+    if (!specs || specs->SpecsCount == 0) return {0, false};
+    return {specs->Specs[0].ColumnIndex, specs->Specs[0].SortDirection == ImGuiSortDirection_Descending};
+}
+
+// A zone's name in a flat list: its parents dim before it.
+std::string flatName(const std::string& path, const char* name, bool game, int thread) {
+    const std::size_t cut = path.rfind('/');
+    return (cut == std::string::npos ? std::string() : "{dim}" + path.substr(0, cut + 1) + "{/}") + zoneText(leaf(path), name, game, thread);
+}
+
 void averageTable() {
-    const std::vector<prof::Stat> stats = prof::stats(kAverageFrames);
-    float frameAvg = 0.0f;
-    const int n = prof::count(), first = std::max(0, n - kAverageFrames);
-    for (int i = first; i < n; ++i) frameAvg += prof::frame(i).ms;
-    frameAvg /= static_cast<float>(std::max(1, n - first));
-    if (!ImGui::BeginTable("##avg", 5, ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY | ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_BordersInnerV))
-        return;
+    if (!ImGui::BeginTable("##avg", 5, kTable)) return;
     ImGui::TableSetupScrollFreeze(0, 1);
-    ImGui::TableSetupColumn("zone", ImGuiTableColumnFlags_WidthStretch, 4.0f);
-    ImGui::TableSetupColumn("avg ms");
-    ImGui::TableSetupColumn("% frame");
-    ImGui::TableSetupColumn("max ms");
-    ImGui::TableSetupColumn("calls");
+    ImGui::TableSetupColumn("zone", ImGuiTableColumnFlags_WidthStretch | ImGuiTableColumnFlags_DefaultSort, 4.0f);
+    ImGui::TableSetupColumn("avg ms", ImGuiTableColumnFlags_PreferSortDescending);
+    ImGui::TableSetupColumn("% frame", ImGuiTableColumnFlags_PreferSortDescending);
+    ImGui::TableSetupColumn("max ms", ImGuiTableColumnFlags_PreferSortDescending);
+    ImGui::TableSetupColumn("calls", ImGuiTableColumnFlags_PreferSortDescending);
     ImGui::TableHeadersRow();
-    for (const prof::Stat& st : stats) {
+    const auto [column, descending] = sortSpec();
+    std::vector<const prof::Stat*> rows;
+    for (const prof::Stat& st : g_shown.stats) rows.push_back(&st);
+    if (column > 0) {
+        const auto key = [c = column](const prof::Stat* s) { return c == 3 ? s->maxMs : c == 4 ? s->calls : s->avgMs; };
+        std::stable_sort(rows.begin(), rows.end(), [&](const prof::Stat* a, const prof::Stat* b) { return descending ? key(a) > key(b) : key(a) < key(b); });
+    }
+    for (const prof::Stat* st : rows) {
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
-        ImGui::Indent(static_cast<float>(st.depth) * ImGui::GetFontSize());
-        zoneLabel(leaf(st.path), st.name, st.game, st.thread);
-        ImGui::Unindent(static_cast<float>(st.depth) * ImGui::GetFontSize());
+        if (column > 0) richText(flatName(st->path, st->name, st->game, st->thread));
+        else {
+            ImGui::Indent(static_cast<float>(st->depth) * ImGui::GetFontSize());
+            zoneLabel(leaf(st->path), st->name, st->game, st->thread);
+            ImGui::Unindent(static_cast<float>(st->depth) * ImGui::GetFontSize());
+        }
         ImGui::TableNextColumn();
-        msCell(st.avgMs, kZoneBudgetMs);
+        msCell(st->avgMs, kZoneBudgetMs);
         ImGui::TableNextColumn();
-        if (!st.thread) shareCell(frameAvg > 0.0f ? st.avgMs / frameAvg : 0.0f, zoneColour(st.name));
+        if (!st->thread) shareCell(g_shown.frameAvg > 0.0f ? st->avgMs / g_shown.frameAvg : 0.0f, zoneColour(st->name));
         ImGui::TableNextColumn();
-        msCell(st.maxMs, kZoneBudgetMs);
+        msCell(st->maxMs, kZoneBudgetMs);
         ImGui::TableNextColumn();
-        ImGui::TextDisabled("%.1f", st.calls);
+        ImGui::TextDisabled("%.1f", st->calls);
     }
     ImGui::EndTable();
 }
 
 void frameTable(const prof::Frame& f) {
-    if (!ImGui::BeginTable("##frame", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY | ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_BordersInnerV))
-        return;
+    if (!ImGui::BeginTable("##frame", 4, kTable)) return;
     ImGui::TableSetupScrollFreeze(0, 1);
-    ImGui::TableSetupColumn("zone", ImGuiTableColumnFlags_WidthStretch, 4.0f);
-    ImGui::TableSetupColumn("ms");
-    ImGui::TableSetupColumn("% frame");
+    ImGui::TableSetupColumn("zone", ImGuiTableColumnFlags_WidthStretch | ImGuiTableColumnFlags_DefaultSort, 4.0f);
+    ImGui::TableSetupColumn("ms", ImGuiTableColumnFlags_PreferSortDescending);
+    ImGui::TableSetupColumn("% frame", ImGuiTableColumnFlags_PreferSortDescending);
     ImGui::TableSetupColumn("at ms");
     ImGui::TableHeadersRow();
-    for (const prof::Zone& z : f.zones) {
+    const auto [column, descending] = sortSpec();
+    std::vector<const prof::Zone*> rows;
+    for (const prof::Zone& z : f.zones) rows.push_back(&z);
+    if (column > 0) {
+        const auto key = [c = column](const prof::Zone* z) { return c == 3 ? z->startMs : z->ms; };
+        std::stable_sort(rows.begin(), rows.end(), [&](const prof::Zone* a, const prof::Zone* b) { return descending ? key(a) > key(b) : key(a) < key(b); });
+    }
+    for (const prof::Zone* z : rows) {
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
-        ImGui::Indent(static_cast<float>(z.depth) * ImGui::GetFontSize());
-        zoneLabel(z.name, z.name, z.game, z.thread);
-        ImGui::Unindent(static_cast<float>(z.depth) * ImGui::GetFontSize());
+        const float indent = column > 0 ? 0.0f : static_cast<float>(z->depth) * ImGui::GetFontSize();
+        if (indent > 0.0f) ImGui::Indent(indent);
+        zoneLabel(z->name, z->name, z->game, z->thread);
+        if (indent > 0.0f) ImGui::Unindent(indent);
         ImGui::TableNextColumn();
-        msCell(z.ms, kZoneBudgetMs);
+        msCell(z->ms, kZoneBudgetMs);
         ImGui::TableNextColumn();
-        if (!z.thread) shareCell(f.ms > 0.0f ? z.ms / f.ms : 0.0f, zoneColour(z.name));
+        if (!z->thread) shareCell(f.ms > 0.0f ? z->ms / f.ms : 0.0f, zoneColour(z->name));
         ImGui::TableNextColumn();
-        ImGui::TextDisabled("%.2f", z.startMs);
+        ImGui::TextDisabled("%.2f", z->startMs);
     }
     ImGui::EndTable();
 }
@@ -170,6 +242,7 @@ void frameTable(const prof::Frame& f) {
 
 void registerProfilerWindow() {
     g_window = cvars().add("prof_window", "0", "the Profiler window (frame times, zones), in play too; showing it turns the profiler on (prof_on)");
+    g_refresh = cvars().add("prof_refresh", "0.5", "the Profiler window: seconds between its numbers' updates (it measures every frame)");
 }
 
 void profilerWindow() {
@@ -186,14 +259,11 @@ void profilerWindow() {
     ImGui::SetNextWindowPos(ImVec2(ImGui::GetIO().DisplaySize.x - em * 36.0f, em * 3.0f), ImGuiCond_FirstUseEver);
     bool keep = true;
     if (ImGui::Begin("Profiler", &keep)) {
-        const int n = prof::count();
-        float avg = 0.0f, worst = 0.0f;
-        for (int i = 0; i < n; ++i) avg += prof::frame(i).ms, worst = std::max(worst, prof::frame(i).ms);
-        avg /= static_cast<float>(std::max(1, n));
-        const float fps = ImGui::GetIO().Framerate;
-        richText(std::format("{{b}}{}{{/b}} {{dim}}frames{{/}}   {{dim}}avg{{/}} ", n) + msColour(avg, kBudgetMs) + std::format("{{b}}{:.2f}{{/b}} ms{{/}}", avg) +
-                 "   {dim}worst{/} " + msColour(worst, kBudgetMs) + std::format("{{b}}{:.2f}{{/b}} ms{{/}}", worst) + "   " +
-                 msColour(1000.0f / std::max(fps, 1.0f), kBudgetMs) + std::format("{{b}}{:.0f}{{/b}} fps{{/}}", fps));
+        refresh();
+        richText(std::format("{{b}}{}{{/b}} {{dim}}frames{{/}}   {{dim}}avg{{/}} ", g_shown.frames) + msColour(g_shown.avg, kBudgetMs) +
+                 std::format("{{b}}{:.2f}{{/b}} ms{{/}}", g_shown.avg) + "   {dim}worst{/} " + msColour(g_shown.worst, kBudgetMs) +
+                 std::format("{{b}}{:.2f}{{/b}} ms{{/}}", g_shown.worst) + "   " + msColour(1000.0f / std::max(g_shown.fps, 1.0f), kBudgetMs) +
+                 std::format("{{b}}{:.0f}{{/b}} fps{{/}}", g_shown.fps));
         if (g_held) {
             ImGui::SameLine();
             if (ImGui::SmallButton("Live")) g_held.reset();
@@ -205,7 +275,17 @@ void profilerWindow() {
         ImGui::PopStyleColor();
         ImGui::SetItemTooltip(running ? "Stop measuring; the frames so far stay to look at." : "Measure again, after the frames kept.");
         ImGui::SameLine();
-        if (ImGui::SmallButton("Reset")) prof::reset(), g_held.reset();
+        if (ImGui::SmallButton("Reset")) prof::reset(), g_held.reset(), g_shown.at = -1.0e9;
+        ImGui::SameLine();
+        static constexpr float kRates[] = {0.25f, 0.5f, 1.0f};
+        const float rate = g_refresh->asFloat();
+        ImGui::SetNextItemWidth(em * 4.5f);
+        if (ImGui::BeginCombo("##refresh", std::format("{:g} s", rate).c_str())) {
+            for (const float r : kRates)
+                if (ImGui::Selectable(std::format("{:g} s", r).c_str(), r == rate)) cvars().set("prof_refresh", std::format("{:g}", r));
+            ImGui::EndCombo();
+        }
+        ImGui::SetItemTooltip("How often the numbers update (prof_refresh). It still measures every frame.");
         if (!running) {
             ImGui::SameLine();
             richText("{#ff6e82}{b}stopped{/b}{/}");
@@ -215,7 +295,7 @@ void profilerWindow() {
             richText(std::format("{{b}}Frame {}{{/b}}  ", g_held->index) + msColour(g_held->ms, kBudgetMs) + std::format("{:.2f} ms{{/}}  {{dim}}(held){{/}}", g_held->ms));
             frameTable(*g_held);
         } else {
-            richText(std::format("{{dim}}Average of the last {} frames; click a bar to hold that frame.{{/}}  {{b}}Bold{{/b}}{{dim}}: the game's zones.{{/}}", kAverageFrames));
+            richText(std::format("{{dim}}Last {} frames. Mouse on the graph: still, click holds. Headers sort.{{/}}  {{b}}Bold{{/b}}{{dim}}: game{{/}}", kAverageFrames));
             averageTable();
         }
     }

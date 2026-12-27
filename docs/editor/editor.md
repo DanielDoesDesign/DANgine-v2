@@ -37,8 +37,11 @@ colour; the colour, not a name, says a panel is the game's.
 The ticks and the view controls' values are kept in `editor_settings.json` (`quick_edit`; not in
 scripted runs) and loaded after `Game::init`. The values hold in play: a game draws such views from
 `EditorHooks::overlay`, which runs while editing and, through `GameTool::renderInPlay`, in play.
-Panels float where they first open and may be docked to each other; ImGui keeps where they are
-(`game_layout.ini`).
+Panels float where they first open and dock to each other or to the window's edges: in Quick Edit
+and in play the editor host puts a dockspace over the window (its own, not the studio's) whose
+middle stays the scene (clicks pass through, nothing docks over it). ImGui keeps where they are
+(`game_layout.ini`); floating windows are kept as fractions of the game window, so they stay in
+place and in proportion when it changes size (`docs/engine/app_loop.md`).
 
 The game sets `EditorLayer::quickEdit` (`QuickEdit`, `editor.h`):
 

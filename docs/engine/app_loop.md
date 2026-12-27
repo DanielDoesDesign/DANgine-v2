@@ -134,3 +134,13 @@ build if it does.
 - Logging: `log.h`. Files: `files.h` (`executableDir`, and `sourceAssets` for saving into the
   source tree in development).
 - See also @ref rendering, @ref devtools, @ref architecture.
+
+## ImGui window layout
+
+The engine owns the ImGui context and its layout file (`AppConfig::imguiLayoutFile`, next to the
+executable; none in hidden runs). Docking is on. Besides ImGui's own entries (pixels), the file
+keeps every floating window's left, top, width and height as fractions of the game window
+(`[RelativeWindow]`, `src/ui/relative_windows.h`): a window takes its fractions when it first
+appears, and floating windows keep theirs when the game window changes size (fullscreen, another
+monitor), so they grow and shrink with it. Docked windows follow their dock; windows that place
+themselves (no move, no saved settings) are left alone. Text size is not scaled (Settings > Look).

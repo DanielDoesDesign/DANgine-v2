@@ -13,6 +13,7 @@
 #include "devtools/script.h"
 #include "devtools/tools.h"
 #include "render/render_util.h"
+#include "ui/relative_windows.h"
 #include "ui/console_view.h"
 #include "ui/control_indicator.h"
 #include "ui/engine_menu_view.h"
@@ -273,6 +274,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
     static std::string layoutFile; // ImGui keeps the pointer
     if (!config.imguiLayoutFile.empty() && !cmdLine.hidden) layoutFile = executableDir() + "/" + config.imguiLayoutFile;
     ImGui::GetIO().IniFilename = layoutFile.empty() ? nullptr : layoutFile.c_str();
+    relwin::install(); // floating windows kept as fractions of the game window (relative_windows.h)
     applyRetroImGuiStyle();
     if (!e.renderer->imguiInit()) {
         log::error("ImGui backend init failed");

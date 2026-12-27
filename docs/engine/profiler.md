@@ -32,12 +32,16 @@ Quick Edit's Settings > View) shows the Profiler, in play too, and turns `prof_o
 turns it off.
 
 - The header: frames, average, worst and fps, green / amber / red against 16.7 ms; **Stop** / **Start**
-  (`prof_on`: stopped, the frames so far stay to look at) and **Reset**.
+  (`prof_on`: stopped, the frames so far stay to look at), **Reset**, and how often the numbers
+  update (`prof_refresh`: 0.25, 0.5 or 1 s; it still measures every frame).
 - The frame graph: one bar per frame, its top-level zones stacked in their colours, grey for time
-  in no zone, lines at 60 and 30 fps. A click holds that frame (Live goes back).
+  in no zone, lines at 60 and 30 fps. It stands still while the mouse is over it; a click holds
+  that frame (Live goes back).
 - The table: the average of the last 120 frames (or the held frame's zones) as a tree. Each zone has
   its own colour, the same everywhere; the game's zones are **bold**, the engine's plain. Times are
   green / amber / red (2 and 4 ms for a zone); the share of the frame has a bar in the zone's colour.
+  The headers sort: zone is the tree (the default); avg, %, max or calls a flat list, slowest first
+  (a second click flips it), each zone with its parents dim before it.
 
 Bold is the editor font's bold copy (Settings > Look, `docs/editor/editor.md`).
 

@@ -51,6 +51,7 @@ add_library(dangine STATIC
     src/ui/engine_menu.cpp
     src/ui/settings_dialog.cpp
     src/ui/rich_text.cpp
+    src/ui/relative_windows.cpp
     src/devtools/mcp_protocol.cpp
     src/devtools/mcp_server.cpp
     src/devtools/tools.cpp
