@@ -6,7 +6,7 @@
 //
 // - Escape or RESUME: back to the level as it was.
 // - LOAD (its level select): a new level state for the pick, built behind the loading screen.
-// - QUIT: quits.
+// - MAIN MENU (the source's QUIT, the user's change): back to the menu state; the level is freed.
 #include "ui/screens/pause_menu.h"
 
 #include "scenes/loading_state.h"

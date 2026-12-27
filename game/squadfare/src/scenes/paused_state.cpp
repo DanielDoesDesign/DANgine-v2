@@ -26,7 +26,7 @@ void PausedState::render(Scene&, SceneFrame& f) {
             machine_.go("level");
         }
         break;
-    case PauseMenu::Choice::Quit: console().exec("quit"); break;
+    case PauseMenu::Choice::MainMenu: machine_.go("menu"); break; // the level is freed; a hard exit is the window's
     case PauseMenu::Choice::None: break;
     }
     r.setUILayer(UILayer::Frame);

@@ -40,7 +40,7 @@ bool Squadfare::init(GameContext& ctx) {
     ctx.scenes.allow("menu", {"level"});
     ctx.scenes.allow("level", {"paused", "level", "loading", "menu"});
     ctx.scenes.allow("loading", {"level"});
-    ctx.scenes.allow("paused", {"level"});
+    ctx.scenes.allow("paused", {"level", "menu"});
 
     // The game's UI (dangine_ui): the libraries to compare (draw built in, RmlUi), the source's themes.
     ui::registerSettings();

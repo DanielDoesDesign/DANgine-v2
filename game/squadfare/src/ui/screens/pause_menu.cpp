@@ -134,7 +134,7 @@ PauseMenu::Choice PauseMenu::draw(Renderer& r, glm::vec2 canvas, const ScreenPoi
         y += h + sep;
         if (pressed(screenButton(r, p, x, y, w, h, "OPTIONS", focus_ == 4), 4)) panel_ = Panel::Settings; // _on_options_button_pressed
         y += h + sep;
-        if (pressed(screenButton(r, p, x, y, w, h, "QUIT", focus_ == 5), 5)) choice = Choice::Quit;
+        if (pressed(screenButton(r, p, x, y, w, h, "MAIN MENU", focus_ == 5), 5)) choice = Choice::MainMenu;
     }
 
     // The middle.

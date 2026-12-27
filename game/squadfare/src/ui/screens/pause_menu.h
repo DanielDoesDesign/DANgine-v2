@@ -4,7 +4,7 @@
 // again or RESUME closes it.
 //
 // - the title "PROJECT SQUADFARE (working title)" across the top;
-// - bottom right: RESUME, LEVEL SELECT, OPTIONS (the settings menu), QUIT;
+// - bottom right: RESUME, LEVEL SELECT, OPTIONS (the settings menu), MAIN MENU (the source's QUIT);
 // - bottom centre: DISPLAY CONTROLS and DISPLAY INSTRUCTIONS, toggles in one group (allow_unpress);
 // - the middle shows one panel at a time: the level select (open at first), the controls text, the
 //   instructions text or the settings menu.
@@ -24,7 +24,7 @@ namespace squadfare {
 
 class PauseMenu {
 public:
-    enum class Choice { None, Resume, Load, Quit };
+    enum class Choice { None, Resume, Load, MainMenu };
     // The menu opens: the first button takes the keyboard (_notification), the maps are read once
     // (the level select's _ready).
     void open();
@@ -44,7 +44,7 @@ private:
     std::vector<LevelEntry> levels_;
     bool scanned_ = false;
     int level_ = 0, mode_ = 0;
-    int focus_ = 0; // keyboard: DISPLAY CONTROLS, DISPLAY INSTRUCTIONS, RESUME, LEVEL SELECT, OPTIONS, QUIT
+    int focus_ = 0; // keyboard: DISPLAY CONTROLS, DISPLAY INSTRUCTIONS, RESUME, LEVEL SELECT, OPTIONS, MAIN MENU
 };
 
 } // namespace squadfare
