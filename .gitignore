@@ -17,3 +17,4 @@ __pycache__/
 
 # Squadfare: dev-only third-party assets (licences forbid the repo; port/DECISIONS.md Q51)
 game/squadfare/assets_dev/
+game/squadfare/assets/music/
