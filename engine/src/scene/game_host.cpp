@@ -94,7 +94,8 @@ public:
     }
 
     void onRender(FrameContext& frame) override {
-        Scene* scene = scenes_.currentScene();
+        // A loading screen covering the level it builds: no helpers nor editor marks on a half-built scene.
+        Scene* scene = scenes_.drawsScene() ? scenes_.currentScene() : nullptr;
         const bool editing = editing_() && scene;
         const std::optional<Camera> tool = editing ? tool_->viewCamera() : std::nullopt;
         SceneFrame f{frame, Camera{}, !editing ? GameView::Play : !tool ? GameView::Edit : tool_->pixelView() ? GameView::PixelTool : GameView::Tool};

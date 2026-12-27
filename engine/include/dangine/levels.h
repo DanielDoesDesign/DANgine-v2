@@ -65,6 +65,9 @@ bool loadLevel(Scene& scene, const std::string& name, const std::string& spawn =
 // The player goes to a level (a door, a portal, the `level` command): loadLevel, then levelHooks.entered
 // (the game's greeting). The editor's reloads call loadLevel alone.
 bool enterLevel(Scene& scene, const std::string& name, const std::string& spawn = "start");
+// Frees the scene's level: its background jobs dropped (their late commits ignored), its meshes and
+// textures, its entities. The scene machine calls it before it frees a scene. Nothing without a renderer.
+void unloadLevel(Scene& scene);
 
 // One entry of an outdoor level's "entities" (its `index` in the list) spawned on the terrain, with its
 // pose, scale, LevelRef, rig params and the game's (levelHooks.entityParams); kNoEntity (logged) for an unknown type.

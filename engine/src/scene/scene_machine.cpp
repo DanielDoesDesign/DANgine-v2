@@ -2,6 +2,7 @@
 
 #include <dangine/console.h>
 #include <dangine/input.h>
+#include <dangine/levels.h>
 #include <dangine/log.h>
 #include <dangine/scene.h>
 
@@ -64,11 +65,28 @@ bool SceneMachine::go(std::string_view name) {
 }
 
 void SceneMachine::leaveTop() {
-    if (Scene* s = sceneAt(running_.size() - 1)) running_.back().state->exit(*s);
+    Running& top = running_.back();
+    if (Scene* s = sceneAt(running_.size() - 1)) top.state->exit(*s);
+    // Its level freed while the state still lives (the level's hooks may reach it): background jobs
+    // dropped, meshes and textures freed.
+    if (top.scene) unloadLevel(*top.scene);
     running_.pop_back(); // the state, then its scene if it owns one
 }
 
 bool SceneMachine::apply() {
+    bool any = false;
+    for (int i = 0; i < 8 && applyOne(); ++i) any = true; // a state's enter may ask for the next (level -> loading)
+    return any;
+}
+
+bool SceneMachine::drawsScene() const {
+    if (running_.empty()) return false;
+    size_t first = running_.size() - 1; // the lowest state drawn: is it a scene's own (not a cover over one)?
+    while (first > 0 && running_[first].state->drawsBelow()) --first;
+    return running_[first].scene != nullptr;
+}
+
+bool SceneMachine::applyOne() {
     if (pending_.empty()) return false;
     const SceneStateKind* next = find(pending_);
     pending_.clear();

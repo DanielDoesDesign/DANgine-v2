@@ -8,6 +8,7 @@ add_library(squadfare_game STATIC
     src/squadfare.cpp
     src/scenes/level_state.cpp
     src/scenes/paused_state.cpp
+    src/scenes/loading_state.cpp
     src/combat/combat.cpp
     src/common/damage_labels.cpp
     src/common/death.cpp

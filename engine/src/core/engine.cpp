@@ -191,12 +191,26 @@ ScreenRect g_sceneRect; // where the frame was blitted (window pixels, top-left 
 float g_alpha = 1.0f;    // frameAlpha(): the running engine's blend between ticks
 FrameSizeHook g_frameSizeHook; // setFrameSizeHook
 bool g_hiddenRun = false;      // hiddenRun
+std::function<void()> g_drawFrame; // presentNow: the loop's render half, set while run() runs
+bool g_inUpdate = false, g_presenting = false;
+std::uint64_t g_lastPresent = 0;
 } // namespace
 
 ScreenRect sceneRect() { return g_sceneRect; }
 void setFrameSizeHook(FrameSizeHook hook) { g_frameSizeHook = std::move(hook); }
 bool hiddenRun() { return g_hiddenRun; }
 float frameAlpha() { return g_alpha; }
+
+bool presentNow() {
+    if (!g_drawFrame || !g_inUpdate || g_presenting) return false;
+    const std::uint64_t now = SDL_GetPerformanceCounter();
+    if (g_lastPresent && static_cast<double>(now - g_lastPresent) < static_cast<double>(SDL_GetPerformanceFrequency()) / 60.0) return false;
+    g_presenting = true;
+    g_drawFrame();
+    g_presenting = false;
+    g_lastPresent = SDL_GetPerformanceCounter();
+    return true;
+}
 
 int run(App& app, const AppConfig& config, int argc, char** argv) {
     reportRuntimeAssertsToStderr();
@@ -367,6 +381,93 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
     // uses them, so a frame without a tick carries them over; the ticks must not take them then
     // for injected keys and act twice (the menu opened and closed again).
     bool escapeEvent = false, engineMenuKey = false;
+    // The render half of a frame: the app's picture, ImGui, presented. The loop calls it every frame;
+    // presentNow calls it from inside a long main-thread job (a loading screen's progress). Returns the target size.
+    const auto drawFrame = [&](float dt, double realDt) -> glm::ivec2 {
+        int targetW = cv.width->asInt();
+        int targetH = std::max(1, cv.height->asInt());
+        const ScreenRect frameArea = sceneArea();
+        if (cv.fit->asBool()) { // the frame's shape follows the area it is shown in
+            if (frameArea.w > 0 && frameArea.h > 0) targetW = std::max(1, static_cast<int>(std::lround(double(targetH) * frameArea.w / frameArea.h)));
+        }
+        if (g_frameSizeHook) { // a module sizes the frame itself (setFrameSizeHook)
+            const glm::ivec2 size = g_frameSizeHook({targetW, targetH}, {frameArea.w, frameArea.h});
+            targetW = std::max(1, size.x), targetH = std::max(1, size.y);
+        }
+        const int uiScale = cv.uiScale->asInt() > 0 ? cv.uiScale->asInt()
+                                                    : std::max(1, static_cast<int>(std::lround(targetH / 400.0)));
+        e.renderer->beginFrame(targetW, targetH, uiScale);
+        e.renderer->setWireframe(cvars().find("r_wireframe")->asBool());
+        e.renderer->setLightLevels(std::max(lightBands->asInt(), 0));
+        e.renderer->setBrightness(brightness->asFloat());
+        FrameContext frame{e.gameTime, dt, *e.renderer, e.alpha};
+        {
+            DANGINE_ZONE("render");
+            app.onRender(frame);
+        }
+        e.renderer->resetViewport();
+        {
+            DANGINE_ZONE("debug draw");
+            debug::flush(*e.renderer, e.renderer->viewProjection()); // debug_draw.h: over the frame, full res
+        }
+
+        { // A captured mouse belongs to the game: ImGui gets no pointer (nothing hovers or clicks)
+            // and the cursor is held in the scene area, let go at its centre.
+            ImGuiIO& io = ImGui::GetIO();
+            const ImGuiConfigFlags mouseOff = ImGuiConfigFlags_NoMouse | ImGuiConfigFlags_NoMouseCursorChange;
+            const bool captured = inputImpl().mouseCaptured();
+            if (captured && !(io.ConfigFlags & ImGuiConfigFlags_NoMouse)) io.AddMousePosEvent(-FLT_MAX, -FLT_MAX);
+            io.ConfigFlags = captured ? io.ConfigFlags | mouseOff : io.ConfigFlags & ~mouseOff;
+            int ww = 0, wh = 0, pw = 0, ph = 0;
+            SDL_GetWindowSize(e.window, &ww, &wh);
+            SDL_GetWindowSizeInPixels(e.window, &pw, &ph);
+            const ScreenRect a = sceneArea(); // pixels -> window coordinates
+            const float kx = pw > 0 ? static_cast<float>(ww) / pw : 1.0f, ky = ph > 0 ? static_cast<float>(wh) / ph : 1.0f;
+            inputImpl().setCaptureArea({static_cast<int>(a.x * kx), static_cast<int>(a.y * ky), static_cast<int>(a.w * kx), static_cast<int>(a.h * ky)});
+        }
+        e.renderer->imguiNewFrame();
+        ImGui_ImplSDL3_NewFrame();
+        inputImpl().feedImGui(); // injected window pointer (MCP)
+        ImGui::NewFrame();
+        if (cv.overlay->asBool() && app.devOverlayAllowed()) {
+            drawDebugOverlay(e);
+        }
+        drawEngineMenu(e); // before the app's windows: a menu bar of the app's (the editor studio's) goes below it
+        {
+            DANGINE_ZONE("ui");
+            app.onImGui();
+        }
+        debug::drawLabels(); // the debug-draw texts, crisp over the frame
+        if (showFps->asBool()) drawFpsCounter(e);
+        drawControlIndicator(e); // always visible, even with the overlay hidden
+        consoleView().draw(static_cast<float>(realDt));
+        ImGui::Render();
+        {
+            int ww = 0, wh = 0;
+            SDL_GetWindowSizeInPixels(e.window, &ww, &wh);
+            const ScreenRect a = sceneArea();
+            const Viewport area{static_cast<int>(a.x), wh - static_cast<int>(a.y + a.h), static_cast<int>(a.w), static_cast<int>(a.h)};
+            DANGINE_ZONE("present");
+            e.renderer->endFrame(ImGui::GetDrawData(), cv.integerScale->asBool(), area, !app.showsFrame());
+            CapturedImage shot;
+            if (!windowCaptures.empty() && e.renderer->takeWindowCapture(shot)) {
+                for (auto& [args, reply] : windowCaptures) reply(captureResult(e, shot, args, true));
+                windowCaptures.clear();
+            }
+        }
+        return {targetW, targetH};
+    };
+    g_drawFrame = [&] {
+        const std::uint64_t t = SDL_GetPerformanceCounter();
+        const double realDt = static_cast<double>(t - last) / static_cast<double>(freq);
+        SDL_Event event;
+        while (SDL_PollEvent(&event)) { // only the window's own: keys wait for the next tick (they are dropped)
+            ImGui_ImplSDL3_ProcessEvent(&event);
+            if (event.type == SDL_EVENT_QUIT) e.quit = true;
+        }
+        drawFrame(0.0f, realDt);
+        last = t;
+    };
     while (!e.quit) {
         // An idle app (nothing moving): sleep until input arrives or the wait runs out. Not while
         // a script runs or the game is stepped (tests and MCP drive those frame by frame).
@@ -506,7 +607,9 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
             if (!escapeEvent && in.pressed(Key::Escape)) escape(); // injected (MCP / scripts): same as the key
             if (!engineMenuKey && in.pressed(Key::F12)) toggleEngineMenu(); // likewise
             escapeEvent = engineMenuKey = true; // once per frame
+            g_inUpdate = true;
             app.onUpdate(kTickSeconds);
+            g_inUpdate = false;
             in.afterUpdate();
             scripts.afterUpdate(e);
         }
@@ -516,77 +619,8 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         g_alpha = e.alpha;
         const float dt = ticks * kTickSeconds;
 
-        int targetW = cv.width->asInt();
-        int targetH = std::max(1, cv.height->asInt());
-        const ScreenRect frameArea = sceneArea();
-        if (cv.fit->asBool()) { // the frame's shape follows the area it is shown in
-            if (frameArea.w > 0 && frameArea.h > 0) targetW = std::max(1, static_cast<int>(std::lround(double(targetH) * frameArea.w / frameArea.h)));
-        }
-        if (g_frameSizeHook) { // a module sizes the frame itself (setFrameSizeHook)
-            const glm::ivec2 size = g_frameSizeHook({targetW, targetH}, {frameArea.w, frameArea.h});
-            targetW = std::max(1, size.x), targetH = std::max(1, size.y);
-        }
-        const int uiScale = cv.uiScale->asInt() > 0 ? cv.uiScale->asInt()
-                                                    : std::max(1, static_cast<int>(std::lround(targetH / 400.0)));
-        e.renderer->beginFrame(targetW, targetH, uiScale);
-        e.renderer->setWireframe(cvars().find("r_wireframe")->asBool());
-        e.renderer->setLightLevels(std::max(lightBands->asInt(), 0));
-        e.renderer->setBrightness(brightness->asFloat());
-        FrameContext frame{e.gameTime, dt, *e.renderer, e.alpha};
-        {
-            DANGINE_ZONE("render");
-            app.onRender(frame);
-        }
-        e.renderer->resetViewport();
-        {
-            DANGINE_ZONE("debug draw");
-            debug::flush(*e.renderer, e.renderer->viewProjection()); // debug_draw.h: over the frame, full res
-        }
-
-        { // A captured mouse belongs to the game: ImGui gets no pointer (nothing hovers or clicks)
-            // and the cursor is held in the scene area, let go at its centre.
-            ImGuiIO& io = ImGui::GetIO();
-            const ImGuiConfigFlags mouseOff = ImGuiConfigFlags_NoMouse | ImGuiConfigFlags_NoMouseCursorChange;
-            const bool captured = inputImpl().mouseCaptured();
-            if (captured && !(io.ConfigFlags & ImGuiConfigFlags_NoMouse)) io.AddMousePosEvent(-FLT_MAX, -FLT_MAX);
-            io.ConfigFlags = captured ? io.ConfigFlags | mouseOff : io.ConfigFlags & ~mouseOff;
-            int ww = 0, wh = 0, pw = 0, ph = 0;
-            SDL_GetWindowSize(e.window, &ww, &wh);
-            SDL_GetWindowSizeInPixels(e.window, &pw, &ph);
-            const ScreenRect a = sceneArea(); // pixels -> window coordinates
-            const float kx = pw > 0 ? static_cast<float>(ww) / pw : 1.0f, ky = ph > 0 ? static_cast<float>(wh) / ph : 1.0f;
-            inputImpl().setCaptureArea({static_cast<int>(a.x * kx), static_cast<int>(a.y * ky), static_cast<int>(a.w * kx), static_cast<int>(a.h * ky)});
-        }
-        e.renderer->imguiNewFrame();
-        ImGui_ImplSDL3_NewFrame();
-        inputImpl().feedImGui(); // injected window pointer (MCP)
-        ImGui::NewFrame();
-        if (cv.overlay->asBool() && app.devOverlayAllowed()) {
-            drawDebugOverlay(e);
-        }
-        drawEngineMenu(e); // before the app's windows: a menu bar of the app's (the editor studio's) goes below it
-        {
-            DANGINE_ZONE("ui");
-            app.onImGui();
-        }
-        debug::drawLabels(); // the debug-draw texts, crisp over the frame
-        if (showFps->asBool()) drawFpsCounter(e);
-        drawControlIndicator(e); // always visible, even with the overlay hidden
-        consoleView().draw(static_cast<float>(realDt));
-        ImGui::Render();
-        {
-            int ww = 0, wh = 0;
-            SDL_GetWindowSizeInPixels(e.window, &ww, &wh);
-            const ScreenRect a = sceneArea();
-            const Viewport area{static_cast<int>(a.x), wh - static_cast<int>(a.y + a.h), static_cast<int>(a.w), static_cast<int>(a.h)};
-            DANGINE_ZONE("present");
-            e.renderer->endFrame(ImGui::GetDrawData(), cv.integerScale->asBool(), area, !app.showsFrame());
-            CapturedImage shot;
-            if (!windowCaptures.empty() && e.renderer->takeWindowCapture(shot)) {
-                for (auto& [args, reply] : windowCaptures) reply(captureResult(e, shot, args, true));
-                windowCaptures.clear();
-            }
-        }
+        const glm::ivec2 targetSize = drawFrame(dt, realDt);
+        const int targetW = targetSize.x, targetH = targetSize.y;
 
         e.realTime += realDt;
         e.stats.push(static_cast<float>(realDt * 1000.0));
@@ -616,6 +650,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         ++e.frameIndex;
     }
 
+    g_drawFrame = nullptr;
     log::info("shutting down");
     in.setMouseCaptured(false);
     scripts.abort("engine shutting down");

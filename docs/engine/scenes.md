@@ -61,8 +61,34 @@ without one. An app that owns one scene for the whole run passes it instead (the
 editor rebinds (`Editor::setScene`) and ends editing when the scene goes. A tool that starts in charge
 (`startsActive`: the studio) skips the intro, and the tool starts once the first scene exists.
 
-**Known gap (for the loading and menu steps):** background jobs that finish into a scene (area
-streaming, tile meshing) hold it by reference; a scene freed while one runs must cancel or ignore them.
+**Freeing a scene:** before the machine frees a state's scene it calls `unloadLevel` (`levels.h`), with
+the state still alive: the level's background jobs are cancelled and their late commits ignored (area
+streaming and tile meshing check a generation), its meshes and textures freed.
+
+**Chained transitions:** a state's `enter` may ask for the next state at once (Squadfare's level asks for
+its loading screen); `apply()` applies it in the same frame, so the new state never runs a frame
+half-built.
+
+## Loading screens
+
+A loading screen is an over-state that covers the new state beneath it (`drawsBelow` false) and builds
+into that state's scene, then goes back to it. The engine gives it three pieces:
+
+- **`ParallelTask`** (`parallel_task.h`), the SFML book's: work on a thread of its own, its completion
+  and label read under a mutex. `ParallelTask::stall(seconds)` is the book's dummy task.
+- **`Scene::loadProgress`**: a level load reports its phases as it builds (`clear`, `meshes` chunk by
+  chunk, `entities` one by one, `lighting`, `done`) through `reportLoadProgress`.
+- **`presentNow()`** (`app.h`): draws and shows a frame from inside a long main-thread job, as old
+  engines drew their loading plaque. The load stays on the main thread (it uploads meshes and spawns
+  entities); each report redraws the bar. At most 60 a second; keys pressed meanwhile are dropped.
+
+While the lowest state drawn owns no scene (`SceneMachine::drawsScene()` false), the host leaves out the
+scene's helpers and the editor's marks, so a half-built level is never drawn.
+
+Squadfare's (`scenes/loading_state.h`): `sf_loading` picks `both` (the fake task's half, then the real
+load's), `real`, `fake` (`sf_loading_fake_s` seconds, default 2), `off` (no loading state) or `auto`
+(both; hidden runs real only). The studio starts with `real`. Watches: `sf_load_running`,
+`sf_load_fake`, `sf_load_real`, `sf_load_presents`, `sf_load_ms`.
 
 ## Console
 

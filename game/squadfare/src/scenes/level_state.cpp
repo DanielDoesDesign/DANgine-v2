@@ -182,7 +182,13 @@ void LevelState::enter(Scene& scene) {
     combat_.init(scene); // guns, projectiles, explosions, loot, particles (combat/combat.h)
     defineJetPlume(combat_.particles());
     const CVar* start = cvars().find("sf_start_level");
-    levelOk_ = loadLevel(scene, start ? start->value : "riverlands"); // behind the title screen too
+    const std::string level = start ? start->value : "riverlands";
+    if (loadingScreenWanted()) { // the loading state, over this one, builds it (scenes/loading_state.h)
+        *load_ = {.level = level};
+        ctx.scenes.go("loading");
+    } else {
+        levelOk_ = loadLevel(scene, level); // sf_loading off: at once, behind the title screen too
+    }
     screens_.init(); // sf_menu: the title screen first
 }
 
@@ -210,6 +216,7 @@ glm::vec3 LevelState::playerFeet() const {
 }
 
 void LevelState::update(Scene&, float dt) {
+    if (load_->finished) levelOk_ = load_->ok, load_->finished = false; // back from the loading state
     screens_.tick(*scene_, levelOk_); // PLAY on the level select: its map loads
     if (!levelOk_ || screens_.open()) return; // a screen is up: the game holds still behind it
     const auto t0 = std::chrono::steady_clock::now();

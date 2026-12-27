@@ -19,6 +19,7 @@
 #include "ui/hud/hud.h"
 #include "ui/screens/post_game_screen.h"
 #include "ui/screens/pre_game_screen.h"
+#include "scenes/loading_state.h"
 
 #include <dangine/area_cull.h>
 #include <dangine/cvar.h>
@@ -40,7 +41,7 @@ namespace squadfare {
 // grid, the match, the HUD and the screens over it.
 class LevelState final : public dangine::SceneState {
 public:
-    explicit LevelState(dangine::GameContext& ctx) : ctx_(&ctx) {}
+    LevelState(dangine::GameContext& ctx, LevelLoad& load) : ctx_(&ctx), load_(&load) {}
     void enter(dangine::Scene& scene) override;
     void update(dangine::Scene& scene, float dt) override;
     void render(dangine::Scene& scene, dangine::SceneFrame& f) override;
@@ -58,6 +59,7 @@ private:
     glm::vec3 playerFeet() const; // the player entity's position (its Body's feet)
 
     dangine::GameContext* ctx_ = nullptr;
+    LevelLoad* load_ = nullptr; // the loading state builds the level into this state's scene (enter asks for it)
     dangine::Scene* scene_ = nullptr; // its own scene (enter)
     dangine::pixelcam::PixelCamera pixelCamera_;
     MoveRules playerRules_; // assets/data/movement.csv, row "player"

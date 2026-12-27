@@ -19,6 +19,7 @@ add_library(dangine STATIC
     src/core/debug_reports.cpp
     src/core/input.cpp
     src/core/jobs.cpp
+    src/core/parallel_task.cpp
     src/core/profiler.cpp
     src/render/camera.cpp
     src/render/debug_draw.cpp

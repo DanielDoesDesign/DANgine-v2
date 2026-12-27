@@ -25,6 +25,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -244,6 +245,10 @@ struct Scene {
     Renderer* renderer = nullptr;
     EntityId playerEntity = kNoEntity;
     LoadStats loadStats;       // the last level load
+    // A level load's progress as it runs, for a loading screen: the phase being built ("meshes",
+    // "entities", "lighting", "done") and how far into it, 0..1. Empty: nobody watches. Report through
+    // reportLoadProgress (a loader's long loops call it often; the listener throttles).
+    std::function<void(std::string_view phase, float within)> loadProgress;
     int staticsDrawn = 0, staticsCulled = 0; // level meshes the last drawLevel drew, and skipped outside the view
     std::string levelOverride; // level JSON to load instead of the file, once (the editor's reload)
     std::string levelPatch;    // JSON merge patch for the next level load, with "_for": level
@@ -256,5 +261,9 @@ struct Scene {
     int highlightBlock = -1;
     int selectedBlock = -1;
 };
+
+inline void reportLoadProgress(Scene& scene, std::string_view phase, float within) {
+    if (scene.loadProgress) scene.loadProgress(phase, within);
+}
 
 } // namespace dangine

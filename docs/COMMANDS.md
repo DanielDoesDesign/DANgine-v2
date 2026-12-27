@@ -101,8 +101,6 @@ Change with `set <name> <value>`, read with `get <name>`.
 
 | Name | Default | What it does |
 |---|---|---|
-| `ar_hops` | `2` | dungeons: areas within this many portal hops of the player's are loaded (unloaded beyond it + 2) |
-| `ar_stream` | `1` | dungeons: 1 = areas load and unload around the player, 0 = every area at once (next level load) |
 | `bind_back` | `S` | key: Move back |
 | `bind_down` | `C` | key: Fly down (noclip) |
 | `bind_edit` | `F4` | key: Quick Edit |
@@ -249,6 +247,8 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `sf_key_store` | `G` | key: Store the carried item |
 | `sf_key_zoom_in` | `T` | key: Zoom in (held) |
 | `sf_key_zoom_out` | `G` | key: Zoom out (held) |
+| `sf_loading` | `auto` | the loading screen: auto (both; hidden runs real only), both (fake task, then the real load), real (the level load's own progress), fake (a thread that stalls sf_loading_fake_s), off (no loading state: the level loads at once) |
+| `sf_loading_fake_s` | `2` | seconds the loading screen's fake task stalls (sf_loading fake / both) |
 | `sf_menu` | `1` | open the title screen at start (ui/screens/); the studio starts without it, scenarios pass +sf_menu 0 |
 | `sf_start_gold` | `10` | Squadfare: gold each team starts a level with |
 | `sf_start_level` | `riverlands` | the level Squadfare opens at start (assets/maps/<name>.SFlevel) |

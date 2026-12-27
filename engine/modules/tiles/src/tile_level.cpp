@@ -257,8 +257,10 @@ bool loadTiles(Scene& scene, const json& level) {
     // seconds without workers, it helps after all.
     const auto waitStart = std::chrono::steady_clock::now();
     const auto allDone = [&s] { return std::all_of(s.jobs.begin(), s.jobs.end(), [](const Job& j) { return j.finished(); }); };
+    const float chunkCount = static_cast<float>(std::max<std::size_t>(s.jobs.size(), 1));
     while (!allDone()) {
         jobs().pumpCommits(std::numeric_limits<float>::infinity());
+        reportLoadProgress(scene, "meshes", static_cast<float>(state().chunksReady) / chunkCount); // a loading screen's bar
         if (std::chrono::steady_clock::now() - waitStart > std::chrono::seconds(5)) jobs().flush();
         else std::this_thread::yield();
     }
@@ -279,7 +281,10 @@ bool loadTiles(Scene& scene, const json& level) {
         ent.scale = e.value("scale", 1.0f);
         grid.entities.push_back(std::move(ent));
     }
-    for (std::size_t i = 0; i < grid.entities.size(); ++i) spawnMapEntity(scene, i, entries);
+    for (std::size_t i = 0; i < grid.entities.size(); ++i) {
+        reportLoadProgress(scene, "entities", static_cast<float>(i) / static_cast<float>(grid.entities.size()));
+        spawnMapEntity(scene, i, entries);
+    }
     linkLevelParents(scene, entries);
     // The start: the player_start entity (its front, +z at yaw 0, is the facing), else the map's middle.
     const float midX = w * 0.5f, midZ = h * 0.5f;
@@ -289,6 +294,7 @@ bool loadTiles(Scene& scene, const json& level) {
     grid.spawn = start.position;
     if (scene.levelHooks.afterSpawn) scene.levelHooks.afterSpawn(scene);
     scene.loadStats.mark("entities");
+    reportLoadProgress(scene, "lighting", 0.0f);
 
     // Light for the entities: ambient and sun, blocked by the collision.
     scene.world.lighting.sunDirection = look->toSun;

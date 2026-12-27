@@ -94,6 +94,11 @@ public:
 int run(App& app, const AppConfig& config, int argc, char** argv);
 // True when run started with --hidden (tests, agents: no window on screen, no intro).
 bool hiddenRun();
+// Draws and shows a frame now, from inside a long job on the main thread during a tick (a level
+// load reporting its progress to a loading screen, as old engines drew their loading plaque): the
+// app's onRender and ImGui, no tick. Window events are read for quit only; keys pressed meanwhile are
+// dropped. At most 60 a second: false when skipped (too soon, not inside a tick, or already presenting).
+bool presentNow();
 
 // Debug builds on Windows: C runtime asserts and abort() print to stderr and stop the process instead
 // of opening a dialog (run calls it; test runners call it first). Elsewhere it does nothing.

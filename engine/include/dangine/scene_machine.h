@@ -11,7 +11,8 @@
 //   with it. A state uncovered (resumed from paused) is the same object, as it was.
 // - go(name) asks for a transition. It is checked at once (the state exists; `allow` lists it from
 //   the current state, when the current state lists any) and applied by apply(), between frames:
-//   the states left are exited (top first) and their scenes freed, then the new state is entered.
+//   the states left are exited (top first) and their scenes freed (unloadLevel first: a level's jobs
+//   and meshes go with it), then the new state is entered.
 // - A state marked `over` (paused) is entered on top of the current one, which stays in memory,
 //   frozen (not updated) but still drawn beneath. Going from it back to the state beneath resumes
 //   that one; going anywhere else leaves both.
@@ -110,7 +111,8 @@ public:
     // Asks for a transition, applied by apply(). False (and logged) when the state is unknown or the
     // current state does not allow it; a later request replaces an earlier one not yet applied.
     bool go(std::string_view name);
-    // Applies the request, if any; between frames. True when a transition happened.
+    // Applies the request, if any; between frames. A state entered may ask for the next at once (a
+    // level asking for its loading screen): that one is applied too. True when a transition happened.
     bool apply();
 
     // The top state's update, and down the stack while each lets updates through (updatesBelow).
@@ -131,6 +133,9 @@ public:
     SceneState* currentState() const { return running_.empty() ? nullptr : running_.back().state.get(); }
     // The running states, bottom first.
     std::vector<std::string> running() const;
+    // Is a scene drawn this frame? False when nothing runs, or the lowest state drawn owns no scene (a
+    // loading screen covering the level it builds): the host then leaves the scene's helpers out.
+    bool drawsScene() const;
 
 private:
     struct Running {
@@ -142,6 +147,7 @@ private:
     bool allowed(std::string_view from, std::string_view to) const;
     Scene* sceneAt(size_t index) const; // the scene the state at `index` works on
     void leaveTop();
+    bool applyOne();
 
     std::vector<std::unique_ptr<SceneStateKind>> kinds_;
     std::vector<std::pair<std::string, std::vector<std::string>>> allows_;

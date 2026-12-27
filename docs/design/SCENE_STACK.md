@@ -1,6 +1,6 @@
 # Scene state machine: the menu is a scene, levels load behind a loading screen
 
-Status: steps 1–5 done (2026-12-27); step 6 (loading) next. Guide: `docs/engine/scenes.md`. The UI plan (`UI.md`) builds on it.
+Status: steps 1–6 done (2026-12-27); step 7 (the menu) next. Guide: `docs/engine/scenes.md`. The UI plan (`UI.md`) builds on it.
 
 ## What the user asked
 
@@ -89,7 +89,12 @@ v1's StateStack. **The states and their scenes live in the game.**
 4. **Done** (first cut). **Squadfare split:** game-wide registrations stay in `init`; everything per level moves into the
    level state's setup. The game plays as now, with the level as a state.
 5. **Done.** **The paused state:** the level frozen and drawn beneath the pause menu.
-6. **The loading state:** the level built in the background with progress, then swapped in.
+6. **Done.** **The loading state:** over the new level state, covering it; it builds the level into that
+   state's scene, then goes back to it. The user (2026-12-27): like the SFML book's (v1), a fake load on
+   a thread with a mutex (`ParallelTask`, 2 s), and the real level load in the bar too, each testable
+   (`sf_loading` both / real / fake / off). The real load stays on the main thread and redraws the bar
+   from its progress reports (`presentNow`). A freed scene's jobs are dropped (`unloadLevel`). Still
+   loading at once: the pause menu's LOAD and the level select's PLAY (`level <name>`), until step 7.
 7. **The menu state:** its own scene, rebuilt on every entry; exiting a game frees the level.
 8. **The editor:** attaches to the current scene and lets go of it.
 

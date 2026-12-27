@@ -469,6 +469,10 @@ bool loadOutdoors(Scene& scene, const json& j) {
 
 } // namespace
 
+void unloadLevel(Scene& scene) {
+    if (scene.renderer) clearLevel(scene);
+}
+
 LevelMeta readLevelMeta(const json& level, const std::string& fileName) {
     LevelMeta meta;
     if (!level.is_object()) return meta;
@@ -598,6 +602,7 @@ bool loadLevel(Scene& scene, const std::string& name, const std::string& spawn) 
     if (scene.levelHooks.clearing) scene.levelHooks.clearing(scene); // e.g. the player's state, carried across
     clearLevel(scene);
     scene.loadStats.mark("clear");
+    reportLoadProgress(scene, "clear", 1.0f);
     const std::string previousName = scene.world.name;
     scene.world.name = name; // flags read while building ("opened:<level>:<index>") are this level's
 
@@ -687,6 +692,7 @@ bool loadLevel(Scene& scene, const std::string& name, const std::string& spawn) 
         if (scene.levelHooks.playerArrived) scene.levelHooks.playerArrived(scene);
     }
     scene.loadStats.mark("player");
+    reportLoadProgress(scene, "done", 1.0f);
     LoadStats& ls = scene.loadStats;
     ls.totalMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - ls.start).count();
     ls.assetMs = scene.assets.diskMs - diskMs0;
