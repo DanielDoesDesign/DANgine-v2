@@ -51,6 +51,7 @@ done and what to confirm.
    editableTileMap / rebuildTileChunks / currentTileSidecar (any tile game can edit its map); the brush,
    the paint modes and the source's height patterns are Squadfare's editor layer (`editor/tile_editor`),
    as the plan said. Or should the tools become an opt-in engine editor module (edmod) for other games?
+    **Answered (2026-12-27):** the ray points forward, the way the torso faces, not down. Done in ai_brain.cpp.
 
 ## Answers (2026-12-27)
 

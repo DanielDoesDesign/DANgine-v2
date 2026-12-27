@@ -8,6 +8,7 @@
 #include <dangine/combat/team.h>
 #include <dangine/math.h>
 #include <dangine/scene.h>
+#include <dangine/sprites8/sprites8.h>
 
 #include <array>
 #include <vector>
@@ -57,9 +58,15 @@ EntityId detect(Scene& scene, EntityId self, const glm::vec3& from, int team) {
 // The obstacle ray (PerceptionSystem/ForwardRay): a bare RayCast3D, so Godot's default target, 1 m
 // straight down from the agent's origin. It collides whenever the ground is within 1 m below, and
 // every state jets while it does (request_jet = obstacle_ray.is_colliding()).
-bool obstacleRay(const Scene& scene, const glm::vec3& feet) {
+// The ForwardRay: 1 m ahead from the torso, the way the torso faces (the user: forward, not Godot's
+// default straight down). Something in the way: the agent jets over it.
+bool obstacleRay(const Scene& scene, EntityId e, const glm::vec3& feet) {
+    constexpr float kTorso = 0.3f, kLength = 1.0f;
+    const sprites8::Sprite8* s = scene.registry.get<sprites8::Sprite8>(e);
+    const float yaw = s ? s->facingYaw : 0.0f; // math::viewYaw: 0 looks down -Z
+    const glm::vec3 dir(-std::sin(yaw), 0.0f, -std::cos(yaw));
     RayHit hit;
-    return scene.world.collision.raycast(feet + glm::vec3(0.0f, 0.01f, 0.0f), {0.0f, -1.0f, 0.0f}, 1.01f, hit);
+    return scene.world.collision.raycast(feet + glm::vec3(0.0f, kTorso, 0.0f), dir, kLength, hit);
 }
 
 const char* taskTypeName(TaskType t) {
@@ -207,7 +214,7 @@ void registerAiBrain() {
             in.hasAim = true;
         }
         in.move = s.move == glm::vec2(0.0f) ? glm::vec2(0.0f) : moveFromWorld(glm::normalize(s.move));
-        in.setAction(moveActions().jet, obstacleRay(scene, from), false); // request_jet
+        in.setAction(moveActions().jet, obstacleRay(scene, a.id(), from), false); // request_jet
     });
 }
 

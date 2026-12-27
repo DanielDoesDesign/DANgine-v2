@@ -12,8 +12,8 @@
 //     retreat from one (until `safeDistance` away). The repair, upgrade and gather tasks are the
 //     source's stubs: popped at once. Nothing in the source pushes tasks (GOAP will); the console's
 //     sf_task does.
-//   - The jet: every state holds it while the obstacle ray hits. The ray is a bare RayCast3D, 1 m straight
-//     down by Godot's default, so the agents hop on their jetpacks near the ground (port/PARKED_QUESTIONS.md).
+//   - The jet: every state holds it while the obstacle ray hits: 1 m ahead from the torso, the way the
+//     torso faces (the user's answer to PARKED 13; Godot's default pointed it straight down).
 // A Frozen agent (the countdown, team_game.gd set_frozen) wants nothing.
 #include <dangine/scene.h>
 
