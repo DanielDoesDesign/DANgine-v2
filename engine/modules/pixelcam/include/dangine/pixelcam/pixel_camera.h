@@ -64,25 +64,32 @@ public:
     // in front of the camera (it may still be off the canvas).
     bool toScreen(const glm::vec3& world, glm::vec2& out) const;
 
-    // Adds `levels` to pc_zoom (clamped to the zoom range): what a zoom key or the wheel calls.
+    // Adds `levels` to pc_zoom (clamped to the zoom range): what a zoom key calls.
     void zoomBy(float levels);
+    // The wheel: pc_zoom_step levels a notch; away from you zooms in.
+    void zoomWheel(float notches);
 
     float zoom() const { return zoom_; }                 // the current zoom level
     bool zooming() const { return zooming_; }            // it moved this tick
     glm::ivec2 internalSize() const { return internal_; } // the frame's size at the last view()
     float orthoHeight() const { return orthoHeight_; }   // metres shown vertically
+    glm::vec2 shownTexels() const { return shown_; }     // the texels the window shows (fractional)
     glm::vec2 texelError() const { return snap_.texelError; } // screen texels, x right, y down
     bool snapping() const { return snapping_; }          // the last view() snapped
-    const Camera& unsnapped() const { return unsnapped_; } // the last view()'s camera before snapping
+    const Camera& unsnapped() const { return unsnapped_; } // the last view()'s camera before snapping (framing the whole frame)
+    // The last view()'s camera as the window shows it: unsnapped, framing only the shown part. For the
+    // cursor ray and picking (window pixels to the world).
+    Camera windowCamera() const;
     const ZoomConfig& config() const { return config_; }
 
-    static constexpr int kBorder = 1; // texels cropped on each side of the frame by the blit
+    static constexpr int kBorder = kMargin; // texels kept round the shown part, at least
 
 private:
     Renderer* renderer_ = nullptr;
     ZoomConfig config_;
     CVar* zoomTarget_ = nullptr;
     CVar* zoomSpeed_ = nullptr;
+    CVar* zoomStep_ = nullptr;
     CVar* resScale_ = nullptr;
     CVar* snapOn_ = nullptr;
     CVar* upscale_ = nullptr;
@@ -92,6 +99,9 @@ private:
     bool viewed_ = false; // view() ran since the last frame-size hook
     bool active_ = false; // the hook sized this frame (the last frame had a view())
     glm::ivec2 internal_{0};
+    glm::vec2 shown_{0.0f};         // the texels shown at the last view()
+    glm::ivec2 hookInternal_{-1};   // the frame size hook's last size and shown texels (the zoom's)
+    glm::vec2 hookShown_{0.0f};
     float orthoHeight_ = 0.0f;
     SnapSpace space_;
     Snap snap_;

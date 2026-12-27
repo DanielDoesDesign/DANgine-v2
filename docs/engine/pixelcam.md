@@ -13,14 +13,19 @@ look exactly as before: the engine's defaults (whole frame, nearest, no screen l
 
 ## How it works
 
-**Zoom by internal resolution.** The frame is `270 x 2^zoom` lines tall (zoom −2…2, clamped to
-20…1080 lines, whole texels), as wide as the window's aspect, and the orthographic camera shows
-`lines / 64` metres: a texel is always 1/64 m, and zooming out shows more texels rather than smaller
-ones. The low-res target is allocated **once**, at 1080 lines (`Renderer::reserveTarget`); each frame
-uses its bottom-left corner at the zoom's size, so zooming never reallocates. The zoom closes on
-`pc_zoom` quickly (`pc_zoom_speed`, a rate: most of the way in a tenth of a second), updated once a
-frame. The game reads the wheel once a frame too and calls `zoomBy` (read in a tick, notches were
-lost on frames without one and doubled on frames with two). `pc_res_scale` multiplies the lines and
+**Zoom by texels shown.** The window shows `270 x 2^zoom` lines (zoom −2…2, clamped to 20…1080),
+as wide as the window's aspect, and that number is fractional: the zoom is smooth. The frame drawn
+is a whole, **even** number of texels a little bigger (`frameTexels`: rounded up to even, plus a
+1-texel margin each side), and the orthographic camera frames exactly `frame lines / 64` metres: a
+texel is always exactly 1/64 m and square, at every zoom, so the ground and sprites never come out
+uneven. The blit shows only the zoom's part of the frame, centred (`blitSource`), so zooming between
+texel counts happens in the upscale; the even size keeps the frame's centre, where the camera looks,
+on a texel edge. The low-res target is allocated **once**, at the largest zoom-out
+(`Renderer::reserveTarget`); each frame uses its bottom-left corner, so zooming never reallocates.
+The zoom closes on `pc_zoom` quickly (`pc_zoom_speed`, a rate: most of the way in a tenth of a
+second), updated once a frame. The game reads the wheel once a frame too and calls `zoomWheel`:
+`pc_zoom_step` levels a notch (0.1: ten notches double the view), so the zoom is snappy but fine
+(read in a tick, notches were lost on frames without one and doubled on frames with two). `pc_res_scale` multiplies the lines and
 keeps the view (the source's `t_up` / `t_down`): below 1 the same picture in chunkier texels.
 
 **Texel snap.** Before drawing, the camera's position is snapped to whole texels in its own plane
@@ -28,9 +33,9 @@ keeps the view (the source's `t_up` / `t_down`): below 1 the same picture in chu
 world while the camera moves, and restarts when it turns). Static things then land on the same texels
 every frame and never shimmer. The snap moved the camera by part of a texel (`texelError`, within
 ±0.5 texels); the blit gives it back by showing the frame shifted by that much (`BlitSettings::source`),
-with a 1-texel border cropped on each side so the shift never shows an edge. The picture moves
-smoothly, by fractions of a texel, though everything in it was drawn on whole texels. No snapping while
-zooming (the texel size changes every frame), or with `pc_snap 0`.
+the margin round the shown part hiding the edge. The picture moves smoothly, by fractions of a
+texel, though everything in it was drawn on whole texels. It snaps while zooming too (the texels
+keep their size); `pc_snap 0` turns it off.
 
 **Smooth-pixel upscale.** `pc_upscale 1` (the module's default) scales the frame up with
 `BlitFilter::SmoothPixel`, after t3ssel8r: texels stay hard, but each texel edge is blended over one
@@ -46,7 +51,9 @@ works as before (it zooms and shifts with the picture).
 **World-anchored overlays (Q43).** `toScreen(world, out)` projects a world point onto the screen
 canvas through the **unsnapped** camera, so a health bar or damage number over a moving thing glides
 with it rather than stepping a texel at a time. It lines up with the picture because the blit's shift
-puts the snapped picture where the unsnapped camera would have drawn it.
+puts the snapped picture where the unsnapped camera would have drawn it. The cursor ray and the
+editor's picking use `windowCamera()`: the unsnapped camera framing only the shown part, so window
+pixels map to the world exactly at every zoom.
 
 ## Using it
 
@@ -81,6 +88,7 @@ the same snap, blit shift and screen canvas, its lines sized from the camera's o
 |---|---|---|
 | `pc_zoom` | 0 | the zoom level, −2…2 (the camera moves toward it) |
 | `pc_zoom_speed` | 18 | how fast the zoom closes on `pc_zoom` (1/s; 0: at once) |
+| `pc_zoom_step` | 0.1 | zoom levels per wheel notch |
 | `pc_res_scale` | 1 | pixel density: the lines x this, the view the same (0.25…2) |
 | `pc_snap` | 1 | snap to texels and shift the blit |
 | `pc_upscale` | 1 | 0 nearest, 1 smooth pixel |
@@ -94,7 +102,8 @@ middle of the picture: numbers from pixels, no image).
 |---|---|
 | `pc_active` | the module sized this frame (in play) |
 | `pc_zoom` | the zoom level now (moves toward `pc_zoom`) |
-| `pc_internal_w`, `pc_internal_h` | the frame's internal resolution |
+| `pc_internal_w`, `pc_internal_h` | the frame's internal resolution (even) |
+| `pc_shown_w`, `pc_shown_h` | the texels the window shows (fractional) |
 | `pc_ortho_h` | metres shown vertically |
 | `pc_src_x`, `pc_src_y`, `pc_src_w`, `pc_src_h` | the blit's source: the sub-rectangle of the frame shown |
 | `pc_texel_err_x`, `pc_texel_err_y`, `pc_texel_err_peak` | the snap's texel error (screen texels), its peak since `pc_peak_reset` |
@@ -121,6 +130,6 @@ the blit's source, so they stay lined up with the world.
 - Unit: `tests/test_pixelcam.cpp` (zoom sizes, capacity, snapping and its remainder, the space reset,
   the blit source, the projection); `tests/test_render_util.cpp` (`placeBlit`).
 - Scenarios (Squadfare): `pixelcam_zoom.json` (sizes, blit source and canvas per zoom level, one
-  allocation, no snap while zooming, known points projected), `pixelcam_walk.json` (the texel error
+  allocation, known points projected; parked: written for the old snap-off-while-zooming), `pixelcam_walk.json` (the texel error
   stays within half a texel and the target stays at the canvas centre while walking, at zoom 0 and
   −1.3), `pixelcam_upscale.json` (the cvar switches the filter, read back from the window by `pc_probe`).

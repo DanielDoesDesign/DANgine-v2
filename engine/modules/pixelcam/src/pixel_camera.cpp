@@ -22,7 +22,7 @@ namespace {
 PixelCamera* g_attached = nullptr; // what pc_peak_reset and the watches read
 
 constexpr std::initializer_list<const char*> kWatches = {
-    "pc_active", "pc_zoom", "pc_internal_w", "pc_internal_h", "pc_ortho_h", "pc_texel_err_x", "pc_texel_err_y",
+    "pc_active", "pc_zoom", "pc_internal_w", "pc_internal_h", "pc_shown_w", "pc_shown_h", "pc_ortho_h", "pc_texel_err_x", "pc_texel_err_y",
     "pc_texel_err_peak", "pc_snap", "pc_upscale", "pc_capacity_w", "pc_capacity_h", "pc_target_allocs",
     "pc_src_x", "pc_src_y", "pc_src_w", "pc_src_h", "pc_canvas_w", "pc_canvas_h", "pc_target_sx", "pc_target_sy",
     "pc_proj_x", "pc_proj_y", "pc_proj_ok", "pc_probe_colours", "pc_probe_hash"};
@@ -46,6 +46,7 @@ void PixelCamera::attach(Renderer& renderer, const ZoomConfig& config) {
     CVarRegistry& r = cvars();
     zoomTarget_ = r.add("pc_zoom", "0", "pixel camera zoom level, -2..2: the internal height is 270 x 2^zoom lines (more lines show more world)");
     zoomSpeed_ = r.add("pc_zoom_speed", "18", "pixel camera zoom: how fast it closes on pc_zoom (1/s; 18: most of the way in 0.1 s; 0: at once)");
+    zoomStep_ = r.add("pc_zoom_step", "0.1", "pixel camera zoom: levels per wheel notch (0.1: ten notches to double the view)");
     resScale_ = r.add("pc_res_scale", "1", "pixel camera pixel density: the internal resolution x this, the view the same (0.25..2; below 1 chunkier texels)");
     snapOn_ = r.add("pc_snap", "1", "pixel camera: snap to whole texels and hide the snap with a sub-pixel blit shift");
     upscale_ = r.add("pc_upscale", "1", "pixel camera upscale: 0 nearest, 1 smooth pixel (hard texels, antialiased edges)");
@@ -59,11 +60,13 @@ void PixelCamera::attach(Renderer& renderer, const ZoomConfig& config) {
     watch("pc_zoom", pc([](PixelCamera& c) { return c.zoom_; }), "pixel camera zoom level now (moves toward pc_zoom)");
     watch("pc_internal_w", pc([](PixelCamera& c) { return c.internal_.x; }), "pixel camera internal resolution: width in texels");
     watch("pc_internal_h", pc([](PixelCamera& c) { return c.internal_.y; }), "pixel camera internal resolution: height in texels");
+    watch("pc_shown_w", pc([](PixelCamera& c) { return c.shown_.x; }), "pixel camera: texels the window shows, across (fractional: the zoom)");
+    watch("pc_shown_h", pc([](PixelCamera& c) { return c.shown_.y; }), "pixel camera: texels the window shows, down");
     watch("pc_ortho_h", pc([](PixelCamera& c) { return c.orthoHeight_; }), "metres the pixel camera shows vertically");
     watch("pc_texel_err_x", pc([](PixelCamera& c) { return c.snap_.texelError.x; }), "pixel camera snap error, screen texels right (-0.5..0.5)");
     watch("pc_texel_err_y", pc([](PixelCamera& c) { return c.snap_.texelError.y; }), "pixel camera snap error, screen texels down (-0.5..0.5)");
     watch("pc_texel_err_peak", pc([](PixelCamera& c) { return c.errPeak_; }), "largest |texel error| since pc_peak_reset");
-    watch("pc_snap", pc([](PixelCamera& c) { return c.snapping_ ? 1 : 0; }), "the pixel camera snapped this frame (off while zooming or with pc_snap 0)");
+    watch("pc_snap", pc([](PixelCamera& c) { return c.snapping_ ? 1 : 0; }), "the pixel camera snapped this frame (zooming too; off with pc_snap 0)");
     watch("pc_upscale", pc([](PixelCamera& c) { return c.renderer_->blit().filter == BlitFilter::SmoothPixel ? 1 : 0; }),
           "the filter the frame on screen was upscaled with: 0 nearest, 1 smooth pixel (pc_upscale, in play)");
     watch("pc_capacity_w", pc([](PixelCamera& c) { return c.renderer_->targetCapacity().x; }), "low-res target storage width");
@@ -120,11 +123,15 @@ void PixelCamera::attach(Renderer& renderer, const ZoomConfig& config) {
         const glm::ivec2 cap = zoomCapacity(aspect, config_);
         if (allocBase_ < 0) allocBase_ = static_cast<long long>(renderer_->targetAllocations());
         renderer_->reserveTarget(cap.x, cap.y); // allocated once, at the largest zoom-out
+        hookInternal_ = glm::ivec2(-1);
         if (sizedBy_ > 0.0f) { // a viewport's own camera: its ortho height in texels
             const float lines = std::clamp(sizedBy_ * config_.texelsPerMetre * std::max(resScale_->asFloat(), 0.01f), config_.minHeight, config_.maxHeight);
             return glm::ivec2(std::max(1, static_cast<int>(lines * aspect)), static_cast<int>(lines));
         }
-        return zoomSize(zoom_, aspect, config_, resScale_->asFloat()).internal;
+        const ZoomSize zs = zoomSize(zoom_, aspect, config_, resScale_->asFloat());
+        hookInternal_ = zs.internal;
+        hookShown_ = zs.shown;
+        return zs.internal;
     });
 }
 
@@ -150,13 +157,15 @@ Camera PixelCamera::view(const glm::vec3& target, float yaw, float pitch, float 
     if (!renderer_) return {};
     viewed_ = true;
     internal_ = {renderer_->targetWidth(), renderer_->targetHeight()};
-    const float aspect = static_cast<float>(internal_.x) / static_cast<float>(std::max(internal_.y, 1));
-    orthoHeight_ = zoomSize(zoom_, aspect, config_, resScale_->asFloat()).orthoHeight;
+    // The texels shown: the zoom's, as the frame was sized for it (a frame sized otherwise: all but the margin).
+    shown_ = internal_ == hookInternal_ ? hookShown_ : glm::vec2(internal_ - 2 * kBorder);
+    const float texelsPerMetre = config_.texelsPerMetre * std::max(resScale_->asFloat(), 0.01f);
+    orthoHeight_ = shown_.y / texelsPerMetre;
     sizedBy_ = 0.0f;
 
     Camera cam;
     cam.ortho = true;
-    cam.orthoHeight = orthoHeight_;
+    cam.orthoHeight = static_cast<float>(internal_.y) / texelsPerMetre; // the whole frame: every texel exactly 1/64 m
     cam.yaw = yaw;
     cam.pitch = pitch;
     cam.nearPlane = 0.1f;
@@ -172,25 +181,27 @@ Camera PixelCamera::viewFrom(const Camera& camera) {
     Camera cam = camera;
     cam.ortho = true;
     orthoHeight_ = sizedBy_ = std::max(cam.orthoHeight, 0.01f);
+    shown_ = glm::vec2(internal_ - 2 * kBorder);
     return finish(cam, cam.position + cam.forward() * 40.0f);
 }
 
 Camera PixelCamera::finish(const Camera& cam, const glm::vec3& target) {
     unsnapped_ = cam;
 
-    // Snap in the camera's plane (the space restarts when it turns); not while zooming.
-    snap_ = snapToTexels(space_, cam, orthoHeight_ / static_cast<float>(std::max(internal_.y, 1)));
-    snapping_ = snapOn_->asBool() && !zooming_;
+    // Snap in the camera's plane (the space restarts when it turns). Zooming too: the texels keep
+    // their size and the frame's centre stays on a texel edge, so the grid holds while the view grows.
+    snap_ = snapToTexels(space_, cam, cam.orthoHeight / static_cast<float>(std::max(internal_.y, 1)));
+    snapping_ = snapOn_->asBool();
     if (!snapping_) snap_.position = cam.position, snap_.error = {}, snap_.texelError = {};
     errPeak_ = std::max({errPeak_, std::abs(snap_.texelError.x), std::abs(snap_.texelError.y)});
     target_ = target;
     takeProbe();
 
     BlitSettings blit;
-    blit.source = source_ = blitSource(internal_, snap_.texelError, kBorder);
+    blit.source = source_ = blitSource(internal_, shown_, snap_.texelError);
     blit.filter = upscale_->asInt() == 1 ? BlitFilter::SmoothPixel : BlitFilter::Nearest;
     renderer_->setBlit(blit);
-    canvas_ = screenCanvasFor(internal_, kBorder, std::max(uiHeight_->asFloat(), 1.0f));
+    canvas_ = screenCanvasFor(shown_, std::max(uiHeight_->asFloat(), 1.0f));
     renderer_->setScreenCanvas(canvas_);
 
     Camera drawn = cam;
@@ -229,8 +240,16 @@ void PixelCamera::endScreenUI() {
 }
 
 bool PixelCamera::toScreen(const glm::vec3& world, glm::vec2& out) const {
-    return projectToScreen(unsnapped_, internal_, kBorder, canvas_, world, out);
+    return projectToScreen(unsnapped_, internal_, shown_, canvas_, world, out);
 }
+
+Camera PixelCamera::windowCamera() const {
+    Camera cam = unsnapped_;
+    if (internal_.y > 0) cam.orthoHeight *= shown_.y / static_cast<float>(internal_.y); // the shown part is centred
+    return cam;
+}
+
+void PixelCamera::zoomWheel(float notches) { zoomBy(-(zoomStep_ ? zoomStep_->asFloat() : 0.1f) * notches); }
 
 void PixelCamera::zoomBy(float levels) {
     if (!zoomTarget_) return;

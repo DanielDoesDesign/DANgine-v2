@@ -9,35 +9,53 @@
 using namespace dangine;
 using namespace dangine::pixelcam;
 
-TEST_CASE("pixelcam: zoom 0 is 270 lines at 64 texels a metre, width from the aspect") {
+TEST_CASE("pixelcam: zoom 0 shows 270 lines at 64 texels a metre, width from the aspect") {
     const ZoomSize z = zoomSize(0.0f, 16.0f / 9.0f);
-    CHECK(z.internal.y == 270);
-    CHECK(z.internal.x == 480);
-    CHECK(z.orthoHeight == doctest::Approx(270.0f / 64.0f));
+    CHECK(z.shown.y == doctest::Approx(270.0f));
+    CHECK(z.shown.x == doctest::Approx(480.0f));
+    CHECK(z.internal == glm::ivec2(482, 272)); // even, plus a texel each side
+    CHECK(z.shownHeight == doctest::Approx(270.0f / 64.0f));
+    CHECK(z.orthoHeight == doctest::Approx(272.0f / 64.0f)); // the frame's, exact texels
 }
 
-TEST_CASE("pixelcam: each zoom level doubles the lines; clamped to the range and to 1080") {
-    CHECK(zoomSize(1.0f, 1.0f).internal.y == 540);
-    CHECK(zoomSize(2.0f, 1.0f).internal.y == 1080);
-    CHECK(zoomSize(-1.0f, 1.0f).internal.y == 135);
-    CHECK(zoomSize(-2.0f, 1.0f).internal.y == 67); // 67.5, whole texels
-    CHECK(zoomSize(5.0f, 1.0f).internal.y == 1080); // the zoom range ends at 2
-    CHECK(zoomSize(-5.0f, 1.0f).internal.y == 67);
-    CHECK(zoomSize(0.5f, 1.0f).internal.y == static_cast<int>(270.0f * std::sqrt(2.0f)));
-    // A config whose range reaches past the cap: the lines stop at maxHeight, the ortho height does not.
+TEST_CASE("pixelcam: each zoom level doubles the lines shown; clamped to the range and to 1080") {
+    CHECK(zoomSize(1.0f, 1.0f).shown.y == doctest::Approx(540.0f));
+    CHECK(zoomSize(2.0f, 1.0f).shown.y == doctest::Approx(1080.0f));
+    CHECK(zoomSize(-1.0f, 1.0f).shown.y == doctest::Approx(135.0f));
+    CHECK(zoomSize(-2.0f, 1.0f).shown.y == doctest::Approx(67.5f)); // fractional: the blit shows part of a texel
+    CHECK(zoomSize(-2.0f, 1.0f).internal.y == 70);                  // 68 (even) + the margin
+    CHECK(zoomSize(5.0f, 1.0f).shown.y == doctest::Approx(1080.0f)); // the zoom range ends at 2
+    CHECK(zoomSize(-5.0f, 1.0f).shown.y == doctest::Approx(67.5f));
     ZoomConfig wide;
     wide.zoomMax = 3.0f;
     wide.zoomMin = -5.0f;
-    const ZoomSize big = zoomSize(3.0f, 1.0f, wide);
-    CHECK(big.internal.y == 1080);
-    CHECK(big.orthoHeight == doctest::Approx(2160.0f / 64.0f));
-    CHECK(zoomSize(-5.0f, 1.0f, wide).internal.y == 20); // minHeight
+    CHECK(zoomSize(3.0f, 1.0f, wide).shown.y == doctest::Approx(1080.0f));  // maxHeight
+    CHECK(zoomSize(-5.0f, 1.0f, wide).shown.y == doctest::Approx(20.0f));   // minHeight
+}
+
+TEST_CASE("pixelcam: at every zoom the texels are exactly 1/64 m and square, and the frame's centre is a texel edge") {
+    const float aspect = 16.0f / 10.0f;
+    for (float z = -2.0f; z <= 2.0f; z += 0.01f) {
+        const ZoomSize s = zoomSize(z, aspect);
+        CHECK(s.orthoHeight / static_cast<float>(s.internal.y) == doctest::Approx(1.0f / 64.0f));
+        CHECK(s.internal.x % 2 == 0);
+        CHECK(s.internal.y % 2 == 0);
+        CHECK(static_cast<float>(s.internal.x) - s.shown.x >= 2.0f * kMargin); // the margin holds
+        CHECK(static_cast<float>(s.internal.y) - s.shown.y >= 2.0f * kMargin);
+        CHECK(s.shown.x / s.shown.y == doctest::Approx(aspect)); // the window's aspect exactly
+    }
+    // A step of the wheel changes the view by a fraction of a texel's worth, not a whole one.
+    CHECK(zoomSize(-2.0f, aspect).shown.y != doctest::Approx(zoomSize(-1.99f, aspect).shown.y));
+    // Chunkier texels over the same view.
+    const ZoomSize half = zoomSize(0.0f, aspect, {}, 0.5f);
+    CHECK(half.shownHeight == doctest::Approx(270.0f / 64.0f));
+    CHECK(half.orthoHeight / static_cast<float>(half.internal.y) == doctest::Approx(1.0f / 32.0f));
 }
 
 TEST_CASE("pixelcam: the capacity holds every zoom level's frame") {
     const float aspect = 1.6f;
     const glm::ivec2 cap = zoomCapacity(aspect);
-    CHECK(cap == glm::ivec2(1728, 1080));
+    CHECK(cap == glm::ivec2(1730, 1082));
     for (float z = -2.0f; z <= 2.0f; z += 0.125f) {
         const ZoomSize s = zoomSize(z, aspect);
         CHECK(s.internal.x <= cap.x);
@@ -115,36 +133,40 @@ TEST_CASE("pixelcam: the snap space restarts when the camera turns, not when it 
     CHECK(snapToTexels(space, c, 0.1f).reset);
 }
 
-TEST_CASE("pixelcam: the blit shows the frame less a 1-texel border, moved against the texel error") {
-    const glm::vec4 none = blitSource({480, 270}, {0.0f, 0.0f});
-    CHECK(none == glm::vec4(1.0f, 1.0f, 478.0f, 268.0f));
-    const glm::vec4 moved = blitSource({480, 270}, {0.25f, -0.5f});
+TEST_CASE("pixelcam: the blit shows the zoom's texels, centred, moved against the texel error") {
+    const glm::vec4 none = blitSource({482, 272}, {480.0f, 270.0f}, {0.0f, 0.0f});
+    CHECK(none == glm::vec4(1.0f, 1.0f, 480.0f, 270.0f));
+    const glm::vec4 moved = blitSource({482, 272}, {480.0f, 270.0f}, {0.25f, -0.5f});
     CHECK(moved.x == doctest::Approx(0.75f));
     CHECK(moved.y == doctest::Approx(1.5f));
-    CHECK(moved.z == doctest::Approx(478.0f));
-    CHECK(moved.w == doctest::Approx(268.0f));
+    CHECK(moved.z == doctest::Approx(480.0f));
+    CHECK(moved.w == doctest::Approx(270.0f));
+    const glm::vec4 part = blitSource({122, 70}, {120.0f, 67.5f}, {0.0f, 0.0f}); // part of a texel shown
+    CHECK(part.y == doctest::Approx(1.25f));
+    CHECK(part.w == doctest::Approx(67.5f));
 }
 
 TEST_CASE("pixelcam: world to screen canvas through the unsnapped camera") {
-    const glm::ivec2 internal{480, 270};
-    const glm::vec2 canvas = screenCanvasFor(internal, 1, 360.0f);
+    const glm::ivec2 internal{482, 272};
+    const glm::vec2 shown{480.0f, 270.0f};
+    const glm::vec2 canvas = screenCanvasFor(shown, 360.0f);
     CHECK(canvas.y == doctest::Approx(360.0f));
-    CHECK(canvas.x == doctest::Approx(360.0f * 478.0f / 268.0f));
+    CHECK(canvas.x == doctest::Approx(360.0f * 480.0f / 270.0f));
     Camera cam = isoCamera({0.0f, 0.0f, 0.0f});
-    cam.orthoHeight = 270.0f / 64.0f;
+    cam.orthoHeight = 272.0f / 64.0f;
     const glm::vec3 target(2.0f, 0.0f, -1.0f);
     cam.position = target - cam.forward() * 40.0f;
     glm::vec2 p;
-    REQUIRE(projectToScreen(cam, internal, 1, canvas, target, p)); // what the camera looks at: the centre
+    REQUIRE(projectToScreen(cam, internal, shown, canvas, target, p)); // what the camera looks at: the centre
     CHECK(p.x == doctest::Approx(canvas.x * 0.5f).epsilon(1e-3));
     CHECK(p.y == doctest::Approx(canvas.y * 0.5f).epsilon(1e-3));
     // One texel to the camera's right is one shown texel's worth of canvas to the right.
     const float texel = cam.orthoHeight / static_cast<float>(internal.y);
     glm::vec2 q;
-    REQUIRE(projectToScreen(cam, internal, 1, canvas, target + cam.right() * texel, q));
-    CHECK(q.x - p.x == doctest::Approx(canvas.y / 268.0f).epsilon(1e-3));
+    REQUIRE(projectToScreen(cam, internal, shown, canvas, target + cam.right() * texel, q));
+    CHECK(q.x - p.x == doctest::Approx(canvas.y / 270.0f).epsilon(1e-3));
     // Up the screen is up the canvas (y down).
-    REQUIRE(projectToScreen(cam, internal, 1, canvas, target + cam.up() * texel * 10.0f, q));
+    REQUIRE(projectToScreen(cam, internal, shown, canvas, target + cam.up() * texel * 10.0f, q));
     CHECK(q.y < p.y);
-    CHECK_FALSE(projectToScreen(cam, internal, 1, canvas, cam.position - cam.forward(), q)); // behind
+    CHECK_FALSE(projectToScreen(cam, internal, shown, canvas, cam.position - cam.forward(), q)); // behind
 }

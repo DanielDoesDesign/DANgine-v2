@@ -7,19 +7,26 @@
 
 namespace dangine::pixelcam {
 
+int frameTexels(float shown) {
+    const int half = static_cast<int>(std::ceil(std::max(shown, 1.0f) * 0.5f - 1e-4f));
+    return 2 * half + 2 * kMargin;
+}
+
 ZoomSize zoomSize(float zoom, float aspect, const ZoomConfig& config, float resScale) {
     zoom = std::clamp(zoom, config.zoomMin, config.zoomMax);
-    const float height = config.baseHeight * std::exp2(zoom);
-    const float clamped = std::clamp(height * std::max(resScale, 0.01f), config.minHeight, config.maxHeight);
+    resScale = std::max(resScale, 0.01f);
+    const float texelsPerMetre = config.texelsPerMetre * resScale;
     ZoomSize out;
-    out.internal.y = static_cast<int>(clamped); // whole texels, truncated as the source's Vector2i
-    out.internal.x = std::max(1, static_cast<int>(clamped * std::max(aspect, 1e-3f)));
-    out.orthoHeight = height / config.texelsPerMetre;
+    out.shown.y = std::clamp(config.baseHeight * std::exp2(zoom) * resScale, config.minHeight, config.maxHeight);
+    out.shown.x = out.shown.y * std::max(aspect, 1e-3f);
+    out.internal = {frameTexels(out.shown.x), frameTexels(out.shown.y)};
+    out.orthoHeight = static_cast<float>(out.internal.y) / texelsPerMetre;
+    out.shownHeight = out.shown.y / texelsPerMetre;
     return out;
 }
 
 glm::ivec2 zoomCapacity(float aspect, const ZoomConfig& config) {
-    return {std::max(1, static_cast<int>(config.maxHeight * std::max(aspect, 1e-3f))), static_cast<int>(config.maxHeight)};
+    return {frameTexels(config.maxHeight * std::max(aspect, 1e-3f)), frameTexels(config.maxHeight)};
 }
 
 Snap snapToTexels(SnapSpace& space, const Camera& camera, float texelSize) {
@@ -39,26 +46,24 @@ Snap snapToTexels(SnapSpace& space, const Camera& camera, float texelSize) {
     return out;
 }
 
-glm::vec4 blitSource(glm::ivec2 internal, glm::vec2 texelError, int border) {
-    const float b = static_cast<float>(border);
-    return {b - texelError.x, b - texelError.y, static_cast<float>(internal.x) - 2.0f * b,
-            static_cast<float>(internal.y) - 2.0f * b};
+glm::vec4 blitSource(glm::ivec2 internal, glm::vec2 shown, glm::vec2 texelError) {
+    const glm::vec2 frame(internal);
+    const glm::vec2 margin = (frame - shown) * 0.5f;
+    return {margin.x - texelError.x, margin.y - texelError.y, shown.x, shown.y};
 }
 
-glm::vec2 screenCanvasFor(glm::ivec2 internal, int border, float height) {
-    const float w = static_cast<float>(std::max(internal.x - 2 * border, 1));
-    const float h = static_cast<float>(std::max(internal.y - 2 * border, 1));
-    return {height * w / h, height};
+glm::vec2 screenCanvasFor(glm::vec2 shown, float height) {
+    return {height * std::max(shown.x, 1.0f) / std::max(shown.y, 1.0f), height};
 }
 
-bool projectToScreen(const Camera& unsnapped, glm::ivec2 internal, int border, glm::vec2 canvas,
+bool projectToScreen(const Camera& unsnapped, glm::ivec2 internal, glm::vec2 shown, glm::vec2 canvas,
                      const glm::vec3& world, glm::vec2& out) {
-    // The canvas covers the shown part (the frame less its border); the whole frame reaches a border
-    // further on each side, and the camera's projection spans the whole frame.
-    const float kx = canvas.x / static_cast<float>(std::max(internal.x - 2 * border, 1));
-    const float ky = canvas.y / static_cast<float>(std::max(internal.y - 2 * border, 1));
-    const glm::vec4 rect(-static_cast<float>(border) * kx, -static_cast<float>(border) * ky,
-                         static_cast<float>(internal.x) * kx, static_cast<float>(internal.y) * ky);
+    // The canvas covers the shown part; the whole frame reaches the margin further on each side,
+    // and the camera's projection spans the whole frame.
+    const glm::vec2 frame(internal);
+    const glm::vec2 k = canvas / glm::max(shown, glm::vec2(1.0f));
+    const glm::vec2 margin = (frame - shown) * 0.5f;
+    const glm::vec4 rect(-margin.x * k.x, -margin.y * k.y, frame.x * k.x, frame.y * k.y);
     return projectToCanvas(unsnapped, rect, world, out);
 }
 

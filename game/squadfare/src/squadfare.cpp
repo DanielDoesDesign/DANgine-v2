@@ -148,7 +148,7 @@ void Squadfare::updateView(float dt) {
     cursorPoint_.reset();
     // The ray goes through the camera the picture was drawn with: the pixel camera's last view before
     // snapping (its zoom sets the size), or the rig's own before the first frame.
-    if (const auto ray = cursorRay(viewDrawn_ ? pixelCamera_.unsnapped() : activeCamera(ctx_->scene), ctx_->renderer)) {
+    if (const auto ray = cursorRay(viewDrawn_ ? pixelCamera_.windowCamera() : activeCamera(ctx_->scene), ctx_->renderer)) {
         cursorPoint_ = groundPoint(*ray, playerFeet().y); // the floor the player stands on
     }
     // The agents (agent.h): the player is an agent the local player possesses. Its controller turns the
@@ -196,7 +196,7 @@ void Squadfare::render(FrameContext& frame, const Camera& camera, GameView mode)
     if (!levelOk_) return;
     if (mode == GameView::PixelTool) { // the studio's iso view, the pixel way: sized by its camera
         const Camera view = pixelCamera_.viewFrom(camera);
-        ctx_->scene.drawnCamera = pixelCamera_.unsnapped(); // the editor picks with it
+        ctx_->scene.drawnCamera = pixelCamera_.windowCamera(); // the editor picks with it
         drawLevel(ctx_->scene, r, view, time_, cull_, true);
         drawOccupancy(occ_);
         nav_.ensureField(ctx_->scene);
@@ -225,13 +225,13 @@ void Squadfare::render(FrameContext& frame, const Camera& camera, GameView mode)
     // The wheel once a frame (in play; in F4 the editor zooms the camera, above): frameWheel, which
     // the frame's ticks do not use up (mouseWheel is 0 here on any frame that ran one). Away: zoom in.
     if (mode == GameView::Play)
-        if (const float wheel = input().frameWheel(); wheel != 0.0f) pixelCamera_.zoomBy(-0.5f * wheel);
+        if (const float wheel = input().frameWheel(); wheel != 0.0f) pixelCamera_.zoomWheel(wheel);
     pixelCamera_.update(frame.dt); // the zoom eases (also in F4, the game stopped)
     const Camera shown = iso->shownView();
     const glm::vec3 focus = shown.position + shown.forward() * iso->distance();
     const Camera view = pixelCamera_.view(focus, shown.yaw, shown.pitch);
     viewDrawn_ = true;
-    ctx_->scene.drawnCamera = pixelCamera_.unsnapped(); // the editor picks with it
+    ctx_->scene.drawnCamera = pixelCamera_.windowCamera(); // the editor picks with it
     const bool editing = mode == GameView::Edit;
     drawLevel(ctx_->scene, r, view, time_, cull_, editing); // its own zone, "draw level"
     {
