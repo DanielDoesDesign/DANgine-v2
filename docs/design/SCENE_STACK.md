@@ -1,4 +1,4 @@
-# Scene stack: the menu is a scene, levels load behind a loading screen
+# Scene state machine: the menu is a scene, levels load behind a loading screen
 
 Status: plan, nothing built (2026-12-27); waiting on the user's go. The UI plan (`UI.md`) builds on it.
 
@@ -30,6 +30,12 @@ picking a level loads it behind a loading screen.
   already runs on jobs (`jobs.h`).
 
 ## The plan
+
+**A scene state machine** (the user, 2026-12-27): the scene kinds are its states, and the game
+declares the transitions it allows (menu → loading → level, level → menu, level → loading → another
+level). A transition is a request, applied between frames: the current scene's exit runs, then the
+next one's enter. Over the current state sits a small stack of overlays (the pause menu over a paused
+level), as v1's StateStack drew a paused state beneath. An illegal transition is refused and logged.
 
 **The idea:** the engine owns a stack of scenes instead of one scene. Each entry is a complete
 `Scene` (its registry and scene graph, world, hooks, assets) plus what the game wants alongside it.
