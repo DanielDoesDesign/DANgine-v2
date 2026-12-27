@@ -1,6 +1,6 @@
 #pragma once
 // Squadfare's camera (ThirdPersonCamera.gd) as a scene graph: an empty parent entity ("camera_rig")
-// that follows the player and turns in 45-degree steps (Q counter-clockwise, E clockwise, eased), and
+// that follows the player and turns in 45-degree steps (the source's keys: hold Q, then A or D; eased), and
 // the engine's IsoCamera (camera/iso_camera.h) under it, looking at the rig's origin from its pitch
 // and distance; Up/Down pitch the camera. The rig is the game's: the engine camera only hangs on it.
 // The eight directions: 0 = north (the camera looks along -Z), then clockwise seen from above

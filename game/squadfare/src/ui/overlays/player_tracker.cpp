@@ -69,7 +69,7 @@ pixelcam::ScreenAnchor anchorNow() {
 void registerPlayerTracker(Scene& scene, const pixelcam::PixelCamera& camera) {
     g_scene = &scene;
     g_camera = &camera;
-    g_on = cvars().add("sf_tracker", "1", "Squadfare: the test picture over the player's head on the screen layer (H)");
+    g_on = cvars().add("sf_tracker", "1", "Squadfare: the test picture over the player's head on the screen layer (H is the source's t_down: no key)");
     watch("sf_tracker_on", [] { const ScreenSprite* s = sprite(); return s && s->visible ? 1.0 : 0.0; }, "Squadfare: the tracker over the player shows");
     watch("sf_tracker_x", [] { return static_cast<double>(anchorNow().at.x); }, "Squadfare: the tracker's anchor on the screen canvas, x");
     watch("sf_tracker_y", [] { return static_cast<double>(anchorNow().at.y); }, "Squadfare: the tracker's anchor on the screen canvas, y");
@@ -93,13 +93,12 @@ void spawnPlayerTracker(Scene& scene, Renderer& renderer) {
 
 void updatePlayerTracker(Scene&) {
     if (!g_on) return;
-    if (input().pressed(Key::H)) cvars().set("sf_tracker", g_on->asBool() ? "0" : "1");
     if (ScreenSprite* s = sprite()) s->visible = g_on->asBool();
 }
 
 void drawPlayerTrackerHud(Renderer& renderer, float x, float y) {
     const bool on = g_on && g_on->asBool();
-    renderer.drawText(x, y, on ? "tracker on (H)" : "tracker off (H)", on ? glm::vec4(0.98f, 0.92f, 0.77f, 1.0f) : glm::vec4(0.55f, 0.55f, 0.6f, 1.0f));
+    renderer.drawText(x, y, on ? "tracker on (sf_tracker)" : "tracker off (sf_tracker)", on ? glm::vec4(0.98f, 0.92f, 0.77f, 1.0f) : glm::vec4(0.55f, 0.55f, 0.6f, 1.0f));
 }
 
 } // namespace squadfare

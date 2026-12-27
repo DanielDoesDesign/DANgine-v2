@@ -1,13 +1,20 @@
 #include "guns/gun_controller.h"
 
+#include "agents/input/key_cvar.h"
+#include "agents/visual/torso.h"
+#include "guns/fire_modes.h"
+
 #include <dangine/combat/projectile.h>
 #include <dangine/combat/team.h>
 #include <dangine/components.h>
 #include <dangine/console.h>
+#include <dangine/devtools.h>
 #include <dangine/input.h>
 #include <dangine/player.h>
 #include <dangine/scene.h>
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <format>
 #include <stdexcept>
@@ -18,7 +25,10 @@ using namespace dangine;
 namespace cb = dangine::combat;
 
 namespace {
-constexpr float kMuzzleHeight = 0.2f; // shots fly at the agents' middle (hurtbox height 0.4)
+constexpr float kMuzzleHeight = 0.2f; // shots leave at the agents' middle (hurtbox height 0.4)
+constexpr std::array<float, kGunPitchLevels> kPitchDegrees{-30.0f, -20.0f, -10.0f, 0.0f, 10.0f, 20.0f, 30.0f}; // GunController.PITCH_LEVELS
+KeyCvar nextKey{"sf_key_next_gun"};
+KeyCvar prevKey{"sf_key_prev_gun"};
 
 bool number(const std::string& text, float& out) {
     try {
@@ -29,50 +39,124 @@ bool number(const std::string& text, float& out) {
         return false;
     }
 }
+
+// The flat direction from the player to `target`, else the way the player faces.
+std::optional<glm::vec3> flatAim(const Scene& scene, const Transform& t, const glm::vec3* target) {
+    glm::vec3 dir(0.0f);
+    if (target) dir = glm::vec3(target->x - t.position.x, 0.0f, target->z - t.position.z);
+    else if (scene.player) dir = glm::vec3(-std::sin(scene.player->camera().yaw), 0.0f, -std::cos(scene.player->camera().yaw));
+    if (glm::length(dir) < 1e-4f) return std::nullopt;
+    return glm::normalize(dir);
+}
 } // namespace
 
-void GunController::init(Scene& scene) {
+void GunController::init(Scene& scene, particles::ParticleSystem& particles) {
+    particles_ = &particles;
+    guns_ = loadGuns();
+    registerProjectileLauncher();
+    registerShotgun();
+    registerLaserRifle();
+    registerRepairGun();
+    CVarRegistry& cv = cvars();
+    cv.add("sf_key_next_gun", "=", "Squadfare: the next gun (a key name, as the bind_ cvars)");
+    cv.add("sf_key_prev_gun", "-", "Squadfare: the previous gun (a key name, as the bind_ cvars)");
+    watch("sf_gun_slot", [this] { return slot_; }, "Squadfare: the gun in hand, its slot 1..8");
+    watch("sf_gun_cooldown", [this] { return cooldown_; }, "Squadfare: seconds until the gun in hand fires again");
+    watch("sf_gun_shots", [this] { return shots_; }, "Squadfare: shots the player has fired");
+    watch("sf_gun_pitch", [this] { return pitch_; }, "Squadfare: the arm's pitch level 0..6 (3 flat, 6 the highest)");
+    watch("sf_gun_pitch_deg", [this] { return pitchDegrees(); }, "Squadfare: the arm's pitch, degrees (+ up)");
+
     Scene* sc = &scene;
     Console& con = console();
-    con.addCommand("sf_fire", "sf_fire [weapon] [x z]: fire a weapon (disc, grenade, bullet) from the player, towards (x, z) or along the view",
+    con.addCommand("sf_fire", "sf_fire [projectile] [x z]: launch a projectile (projectiles.csv) from the player, towards (x, z) or along the view",
                    [this, sc](const Console::Args& a, std::string& out) {
-                       const std::string weapon = a.size() > 1 ? a[1] : weapon_;
+                       const GunSpec* gun = active();
+                       const std::string what = a.size() > 1 ? a[1] : (gun && !gun->projectile.empty() ? gun->projectile : "disc");
                        glm::vec3 target(0.0f);
                        const bool aimed = a.size() > 3 && number(a[2], target.x) && number(a[3], target.z);
-                       const EntityId e = fireFromPlayer(*sc, weapon, aimed ? &target : nullptr);
-                       out += e ? std::format("entity {}\n", e) : std::format("can't fire '{}' (cb_list)\n", weapon);
+                       const EntityId e = fireFromPlayer(*sc, what, aimed ? &target : nullptr);
+                       out += e ? std::format("entity {}\n", e) : std::format("can't fire '{}' (cb_list)\n", what);
                    });
-    con.addCommand("sf_weapon", "sf_weapon [name]: the weapon the left mouse button fires (disc, grenade, bullet)",
-                   [this](const Console::Args& a, std::string& out) {
-                       if (a.size() > 1) {
-                           if (!cb::findProjectile(a[1])) return void(out += std::format("no weapon '{}' (cb_list)\n", a[1]));
-                           weapon_ = a[1];
-                       }
-                       out += weapon_ + "\n";
-                   });
+    con.addCommand("sf_weapon", "sf_weapon [slot|id]: the gun in hand (1..8, or a guns.csv id)", [this](const Console::Args& a, std::string& out) {
+        if (a.size() > 1) {
+            float n = 0.0f;
+            int slot = number(a[1], n) ? static_cast<int>(n) : 0;
+            for (const GunSpec& g : guns_)
+                if (g.id == a[1]) slot = g.slot;
+            if (!select(slot)) return void(out += std::format("no gun '{}'\n", a[1]));
+        }
+        const GunSpec* g = active();
+        out += g ? std::format("{} {}\n", g->slot, g->name) : "none\n";
+    });
+    con.addCommand("sf_pitch", "sf_pitch [0..6]: the arm's pitch level (3 flat, 6 the highest: +30 degrees)", [this](const Console::Args& a, std::string& out) {
+        float n = 0.0f;
+        if (a.size() > 1 && number(a[1], n)) pitch_ = std::clamp(static_cast<int>(n), 0, kGunPitchLevels - 1);
+        out += std::format("pitch {} ({:+.0f} degrees)\n", pitch_, pitchDegrees());
+    });
 }
 
-void GunController::update(Scene& scene, const glm::vec3* aim, bool canFire) {
-    if (canFire && input().pressed(Key::MouseLeft)) fireFromPlayer(scene, weapon_, aim);
+const GunSpec* GunController::active() const {
+    for (const GunSpec& g : guns_)
+        if (g.slot == slot_) return &g;
+    return nullptr;
+}
+
+bool GunController::select(int slot) {
+    for (const GunSpec& g : guns_) {
+        if (g.slot != slot) continue;
+        if (slot_ != slot) cooldown_ = 0.0f; // a fresh gun is ready
+        slot_ = slot;
+        return true;
+    }
+    return false;
+}
+
+float GunController::pitchDegrees() const { return kPitchDegrees[static_cast<std::size_t>(std::clamp(pitch_, 0, kGunPitchLevels - 1))]; }
+
+void GunController::update(Scene& scene, float dt, const glm::vec3* aim, bool canFire) {
+    Input& in = input();
+    // The source's keys (project.godot): slot_1..3 on 1..3 (4..8 unbound), next/prev_weapon on = and -.
+    for (int i = 0; i < 3; ++i)
+        if (in.pressed(static_cast<Key>(static_cast<int>(Key::Num1) + i))) select(i + 1);
+    if (!guns_.empty()) {
+        const auto at = std::find_if(guns_.begin(), guns_.end(), [this](const GunSpec& g) { return g.slot == slot_; });
+        const int index = at == guns_.end() ? 0 : static_cast<int>(at - guns_.begin()), n = static_cast<int>(guns_.size());
+        if (const auto k = nextKey.get(); k && in.pressed(*k)) select(guns_[static_cast<std::size_t>((index + 1) % n)].slot);
+        if (const auto k = prevKey.get(); k && in.pressed(*k)) select(guns_[static_cast<std::size_t>((index + n - 1) % n)].slot);
+    }
+    // pitch_up / pitch_down: the wheel (away: up). The zoom is on T and G (camera/zoom_keys.h).
+    if (const float wheel = in.mouseWheel(); wheel != 0.0f)
+        pitch_ = std::clamp(pitch_ + (wheel > 0.0f ? 1 : -1), 0, kGunPitchLevels - 1);
+    if (Torso* torso = scene.registry.get<Torso>(scene.playerEntity)) torso->pitch = (kGunPitchLevels - 1) - pitch_; // column 0: the arm highest
+
+    cooldown_ = std::max(0.0f, cooldown_ - dt);
+    const GunSpec* gun = active();
+    if (!gun || !canFire || !in.down(Key::MouseLeft) || cooldown_ > 0.0f) return;
+    if (fire(scene, *gun, aim)) cooldown_ = gun->interval, ++shots_;
+}
+
+bool GunController::fire(Scene& scene, const GunSpec& gun, const glm::vec3* aim) {
+    const Transform* t = scene.registry.get<Transform>(scene.playerEntity);
+    const FireMode* mode = findFireMode(gun.fire);
+    if (!t || !mode || !particles_) return false;
+    const auto flat = flatAim(scene, *t, aim);
+    if (!flat) return false;
+    const float up = glm::radians(pitchDegrees());
+    const glm::vec3 dir = glm::normalize(*flat * std::cos(up) + glm::vec3(0.0f, std::sin(up), 0.0f));
+    const cb::Team* team = scene.registry.get<cb::Team>(scene.playerEntity);
+    Shot shot{scene, gun, scene.playerEntity, team ? team->id : cb::kNoTeam,
+              t->position + glm::vec3(0.0f, kMuzzleHeight, 0.0f) + *flat * 0.3f, dir, aim ? *aim : t->position + *flat, *particles_};
+    return (*mode)(shot);
 }
 
 EntityId GunController::fireFromPlayer(Scene& scene, const std::string& projectile, const glm::vec3* target) {
     const Transform* t = scene.registry.get<Transform>(scene.playerEntity);
     if (!t || !cb::findProjectile(projectile)) return kNoEntity;
-    glm::vec3 dir;
-    if (target) {
-        dir = glm::vec3(target->x - t->position.x, 0.0f, target->z - t->position.z);
-    } else if (scene.player) { // along the way the player faces, level
-        const float yaw = scene.player->camera().yaw;
-        dir = glm::vec3(-std::sin(yaw), 0.0f, -std::cos(yaw));
-    } else {
-        return kNoEntity;
-    }
-    if (glm::length(dir) < 1e-4f) return kNoEntity;
-    dir = glm::normalize(dir);
+    const auto dir = flatAim(scene, *t, target);
+    if (!dir) return kNoEntity;
     const cb::Team* team = scene.registry.get<cb::Team>(scene.playerEntity);
-    const glm::vec3 muzzle = t->position + glm::vec3(0.0f, kMuzzleHeight, 0.0f) + dir * 0.3f;
-    return cb::fire(scene, projectile, muzzle, dir, scene.playerEntity, team ? team->id : cb::kNoTeam);
+    const glm::vec3 muzzle = t->position + glm::vec3(0.0f, kMuzzleHeight, 0.0f) + *dir * 0.3f;
+    return cb::fire(scene, projectile, muzzle, *dir, scene.playerEntity, team ? team->id : cb::kNoTeam);
 }
 
 } // namespace squadfare

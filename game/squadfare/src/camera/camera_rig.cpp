@@ -115,8 +115,13 @@ void turnRig(Scene& scene, int steps) {
 }
 
 void cameraRigKeys(Scene& scene, Input& in, float dt) {
-    if (in.pressed(Key::Q)) turnRig(scene, -1); // counter-clockwise
-    if (in.pressed(Key::E)) turnRig(scene, +1); // clockwise
+    // The source's camera_rotate (TexelatedCamera.handle_direction_keys): hold Q, then A or D turns
+    // 45 degrees. Its A lowers the yaw a step, which is our next direction (ours count the other way).
+    if (in.down(Key::Q)) {
+        if (in.pressed(Key::A)) turnRig(scene, +1);
+        if (in.pressed(Key::D)) turnRig(scene, -1);
+    }
+    // ThirdPersonCamera: Up / Down (KEY_UP, KEY_DOWN) pitch the camera.
     auto g = rig(scene);
     IsoCamera* cam = rigCamera(scene);
     if (!g || !cam || parentOf(scene, cam->id()) != g->e) return; // on the editor's rig: not ours

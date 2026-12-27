@@ -5,6 +5,7 @@
 #include "buildings/turret.h"
 #include "agents/visual/torso.h"
 #include "camera/camera_rig.h"
+#include "camera/zoom_keys.h"
 #include "common/team.h"
 #include "agents/agent_factory.h"
 #include "agents/brain/melee_enemy_brain.h"
@@ -73,6 +74,7 @@ bool Squadfare::init(GameContext& ctx) {
     registerAreaStream([] { return true; }); // small levels: every area at once
     sprites8::registerSprites8(scene);
     registerTorso(scene);
+    registerZoomKeys(); // sf_key_zoom_in/out, sf_key_res_up/down (T G Y H)
     aim_.init(); // sf_aim_tilt, sf_aim_radius, sf_aim_debug // sf_pitch, sf_torso_* (the two-layer player)
     tiles::registerTileLevels(scene);        // tile maps (dangine_tiles): levels with "tiles": "maps/<name>.tiles"
 
@@ -233,10 +235,9 @@ void Squadfare::render(FrameContext& frame, const Camera& camera, GameView mode)
         pixelCamera_.zoomBy(std::log2(lens.orthoHeight / rigOrthoHeight()));
         lens.orthoHeight = rigOrthoHeight();
     }
-    // The wheel once a frame (in play; in F4 the editor zooms the camera, above): frameWheel, which
-    // the frame's ticks do not use up (mouseWheel is 0 here on any frame that ran one). Away: zoom in.
-    if (mode == GameView::Play)
-        if (const float wheel = input().frameWheel(); wheel != 0.0f) pixelCamera_.zoomWheel(wheel);
+    // In play the source's keys zoom (T / G) and set the resolution (Y / H); the wheel is the arm's
+    // pitch (guns/gun_controller.h). In F4 the editor zooms the camera, above.
+    if (mode == GameView::Play) zoomKeys(pixelCamera_, frame.dt);
     pixelCamera_.update(frame.dt); // the zoom eases (also in F4, the game stopped)
     const Camera shown = iso->shownView();
     const glm::vec3 focus = shown.position + shown.forward() * iso->distance();

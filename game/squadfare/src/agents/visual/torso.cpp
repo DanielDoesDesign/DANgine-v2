@@ -111,13 +111,6 @@ void registerTorso(Scene& scene) {
         const SpriteVisual* v = t ? sc->registry.get<SpriteVisual>(t->sprite) : nullptr;
         return v ? v->lift * 64.0f : 0.0f;
     }, "Squadfare: the player's torso lift over its cell, texels");
-    console().addCommand("sf_pitch", "sf_pitch <0..6>: the player's arm pitch (the torso's column; 3 flat, 0 highest)",
-                         [player](const Console::Args& a, std::string& out) {
-                             Torso* t = player();
-                             if (!t) return void(out += "the player has no torso (its own look is swapped out: sf_visual_set none)\n");
-                             if (a.size() > 1) t->pitch = std::clamp(std::atoi(a[1].c_str()), 0, kPitchLevels - 1);
-                             out += std::format("pitch {}\n", t->pitch);
-                         });
 }
 
 } // namespace squadfare

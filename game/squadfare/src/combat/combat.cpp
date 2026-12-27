@@ -36,7 +36,7 @@ void Combat::init(Scene& scene) {
     registerDeath();
     items_.init(particles_);
     targets_.init(scene);
-    guns_.init(scene);
+    guns_.init(scene, particles_);
     Scene* sc = &scene;
     watch("sf_player_hp", [sc] { const cb::Health* h = sc->registry.get<cb::Health>(sc->playerEntity); return h ? h->value : -1.0; },
           "the player's health (-1: none yet)");
@@ -55,7 +55,7 @@ void Combat::update(Scene& scene, float dt, const glm::vec3* aim, bool canFire) 
         reg.add<cb::Team>(player, {.id = kPlayerTeam});
         reg.add<lt::Collector>(player, {}); // the source's pickup bubble: 1.2 m
     }
-    guns_.update(scene, aim, canFire);
+    guns_.update(scene, dt, aim, canFire);
     cb::combatSystem(scene, dt);
     lt::lootSystem(scene, dt);
     particles_.update(dt);

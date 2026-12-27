@@ -16,7 +16,13 @@ add_library(squadfare_game STATIC
     src/common/hurtbox.cpp
     src/gameplay_elements/training_target.cpp
     src/guns/explosions/explosions.cpp
+    src/guns/gun.cpp
     src/guns/gun_controller.cpp
+    src/guns/laser_rifle/laser_rifle.cpp
+    src/guns/projectile_launcher.cpp
+    src/guns/repair_gun/repair_gun.cpp
+    src/guns/shotgun/shotgun.cpp
+    src/guns/tracer.cpp
     src/guns/projectiles/projectiles.cpp
     src/items/dropped_item.cpp
     src/items/loot_table.cpp
@@ -26,6 +32,7 @@ add_library(squadfare_game STATIC
     src/buildings/spawner.cpp
     src/buildings/turret.cpp
     src/camera/camera_rig.cpp
+    src/camera/zoom_keys.cpp
     src/navigation/tile_navigation.cpp
     src/match/match.cpp
     src/ui/overlays/player_tracker.cpp

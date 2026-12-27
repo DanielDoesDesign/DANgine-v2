@@ -1,5 +1,6 @@
 #include "agents/input/player_intent.h"
 
+#include "agents/input/key_cvar.h"
 #include "agents/movement/move_actions.h"
 
 #include <dangine/bindings.h>
@@ -14,24 +15,9 @@ namespace squadfare {
 using namespace dangine;
 
 namespace {
-// The key a cvar names, parsed again only when the cvar's text changes.
-struct KeyCvar {
-    const char* name;
-    std::string text;
-    std::optional<Key> key;
-    std::optional<Key> get() {
-        const CVar* v = cvars().find(name);
-        if (!v) return std::nullopt;
-        if (v->value != text) {
-            text = v->value;
-            key = keyFromName(text);
-        }
-        return key;
-    }
-};
-KeyCvar dodgeKey{"sf_key_dodge", {}, {}};
-KeyCvar meleeKey{"sf_key_melee", {}, {}};
-KeyCvar jetKey{"sf_key_jet", {}, {}};
+KeyCvar dodgeKey{"sf_key_dodge"};
+KeyCvar meleeKey{"sf_key_melee"};
+KeyCvar jetKey{"sf_key_jet"};
 } // namespace
 
 void registerPlayerKeys() {

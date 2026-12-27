@@ -1,0 +1,17 @@
+#pragma once
+// The source's zoom keys (TexelatedCamera.gd, project.godot), held:
+//  - zoom_in T, zoom_out G: zoom_level_step (2) levels a second on pc_zoom (270 x 2^zoom lines, -2..2);
+//  - t_up Y, t_down H: the internal resolution one line fewer / more a frame (pc_res_scale), the view
+//    the same: chunkier or finer texels.
+// Keys are cvars (sf_key_zoom_in, sf_key_zoom_out, sf_key_res_up, sf_key_res_down).
+
+namespace dangine::pixelcam {
+class PixelCamera;
+}
+
+namespace squadfare {
+
+void registerZoomKeys();
+void zoomKeys(dangine::pixelcam::PixelCamera& camera, float dt);
+
+} // namespace squadfare

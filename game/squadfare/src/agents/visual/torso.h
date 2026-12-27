@@ -34,7 +34,7 @@ struct PartVisual {};
 struct Torso {
     dangine::EntityId sprite = dangine::kNoEntity; // the child drawing it
     const dangine::sprites8::Sheet* sheet = nullptr;
-    int pitch = kPitchFlat; // 0..6: the arm's column, 3 flat (sf_pitch)
+    int pitch = kPitchFlat; // 0..6: the arm's column, 3 flat, 0 highest (the gun controller sets it)
 };
 
 // Dresses `e` in the three-piece look (the legs' Sheet on its Sprite8, the torso child). False when
@@ -50,7 +50,7 @@ void torsoFacingSystem(dangine::Scene& scene);
 // Each torso's cell, size and lift from its agent's legs, after the sprites picked their frames.
 void torsoDrawSystem(dangine::Scene& scene, const dangine::Camera& camera);
 
-// The sf_pitch command and the sf_torso_* watches.
+// The sf_torso_* watches.
 void registerTorso(dangine::Scene& scene);
 
 } // namespace squadfare
