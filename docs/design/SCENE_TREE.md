@@ -81,7 +81,12 @@ Scene: riverlands
    Properties (kind, world position, parent with Select parent). Watch `ed_tree_entity`. Proven over
    MCP in the studio and in Quick Edit: eyes (`scene_layers_hidden`, `scene_eye_off`), a turret's part
    picked then its parent (`ed_tree_entity` 47, `ed_selected` 43), the Quick Edit tick.
-5. **Editor:** the inspector for spawned entities and layers.
+5. **Editor.** *Done:* Properties inspects what the tree picks. A layer shows what it holds, its eye
+   and its settings (cvars: wireframe, cull, collision, bands, brightness, haze, UI pixel size, the
+   helpers). A spawned entity shows its live transform (not saved) and its engine components
+   (`componentsOf`). A placed entity gains a Components header. Console `scene_entity`. Proven over
+   MCP: the World layer's settings in Properties (`ui_items`), a turret part's inspector (Yaw,
+   Components), `scene_entity` on the turret and its parts.
 6. **Studio: the UI viewer workspace:** open a panel's `.rml` (from the tree's highlight or a list),
    shown through RmlUi with placeholder data; `ui_reload` on save. Planned in detail when reached.
 7. **Game:** the other screens as panel folders: the pause menu, the inventory station popup, the

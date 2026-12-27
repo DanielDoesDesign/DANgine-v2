@@ -86,6 +86,7 @@ Every key is a `bind_*` setting, rebindable in Settings > Controls.
 | `rig_play` | rig_play <clip> [once\|loop\|hold] [speed]: play a clip on the nearest rig ('stop' stops it) |
 | `rig_spawn` | rig_spawn <model.bbmodel> [clip]: an animated model 3 m in front of the player (clip loops) |
 | `say` | say <text>: print a line in the HUD message log |
+| `scene_entity` | scene_entity <entity>: one entity as the scene tree's inspector sees it: kind, parent, children, world position, components |
 | `scene_go` | scene_go <state>: ask the scene state machine for a transition |
 | `scene_graph` | scene_graph: the entities as a tree (children under their parent): id, kind, category, local position |
 | `scene_hide` | scene_hide <entity> 0\|1: the scene tree's eye: hide an entity (and its children) in the view, gameplay unchanged |

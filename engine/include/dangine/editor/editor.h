@@ -279,6 +279,7 @@ public:
     void raise(float dy);                          // a block, up or down
     int selected() const { return selected_; }
     EntityId treeEntity() const { return treeEntity_; } // a spawned entity picked in the scene tree, else none
+    const std::string& treeLayer() const { return treeLayer_; } // a layer picked in the scene tree, else ""
     void nudge(glm::vec2 deltaXZ);
     void parentSelection(int parent) { setParent(selected_, parent); } // -1: none; keeps its place
     void rotate(float degrees);
@@ -414,6 +415,8 @@ private:
     void selectionActionsUi(); // the selection's actions
     void sceneTreeUi(); // the Scene tree panel (editor_scene_tree.cpp)
     void spawnedUi();   // Properties for a spawned entity picked in the tree
+    void layerUi();     // Properties for a layer picked in the tree
+    void componentsUi(EntityId e); // the components an entity carries (Properties)
     void saveAsPopup();
     static bool writeLevel(const std::string& name, const nlohmann::ordered_json& doc); // both asset trees
     std::string hoverText() const;
@@ -482,6 +485,8 @@ private:
     std::pair<int, bool> treeShown_{-1, false}; // the selection the scene tree last drew (opens its folders when it changes)
     EntityId treeShownEntity_ = kNoEntity;
     EntityId treeEntity_ = kNoEntity; // a spawned entity picked in the scene tree (it has no document entry)
+    std::string treeLayer_;           // a layer picked in the scene tree ("" none)
+    void pickInTree(EntityId e, const std::string& layer); // a spawned entity or a layer (the other cleared)
     bool openSaveAs_ = false;
     bool openDialog_ = false, newDialog_ = false;
     NewLevelOptions newOptions_;

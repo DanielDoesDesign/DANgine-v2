@@ -30,7 +30,7 @@ captures of a model) ignore it.
 
 ## Entities
 
-- **What a node carries:** its id, `Name.kind` (else "entity"), its depth, its `LevelRef` index (-1 for
+- **What a node carries:** its id, `Name.kind` (else what it carries: `(model)`, `(sprite)`, ...), its depth, its `LevelRef` index (-1 for
   what the game spawned at run time, such as a turret's parts), its `UiPanel` name, and whether it is
   `Hidden` (the game's) or `ViewHidden` (the eye's).
 - **The editor's own entities** (`ToolOnly`) are left out.
@@ -38,6 +38,9 @@ captures of a model) ignore it.
   apart from the game's `Hidden`, so the game showing a body again never undoes the eye.
 - **`UiPanel{name}`** names the game panel an entity opens (`assets/ui/panels/<name>.rml`); a prefab
   sets it, or a level entry's `"panel"`. The tree highlights such entities.
+- **`componentsOf(scene, e)`** names the engine components an entity carries, for an inspector; a
+  game's own components are not listed.
+- Each layer has a `help` line saying what it holds.
 
 ## Console and watches
 
@@ -46,6 +49,7 @@ captures of a model) ignore it.
 | `scene_tree` | the layers (`-name`: hidden), then the tree: id, kind, `[level n]` or `[spawned]`, `panel=`, `hidden`, `eye-off` |
 | `scene_layer <id> 0\|1` | hide or show a layer |
 | `scene_hide <entity> 0\|1` | the eye on one entity |
+| `scene_entity <entity>` | one entity as the inspector sees it: kind, parent, children, world position, its engine components (`componentsOf`) |
 | watch `scene_layers_hidden` | layers hidden |
 | watch `scene_eye_off` | entities with the eye off |
 | watch `scene_panels` | entities that own a panel |

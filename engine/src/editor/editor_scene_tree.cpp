@@ -5,6 +5,7 @@
 // are drawn in the highlight colour with their panel's name.
 #include <dangine/editor/editor.h>
 
+#include <dangine/cvar.h>
 #include <dangine/scene.h>
 #include <dangine/scene_node.h>
 #include <dangine/scene_tree.h>
@@ -49,8 +50,11 @@ void Editor::sceneTreeUi() {
         for (SceneTreeLayer l : sceneLayers(*scene_)) {
             if (eye(l.id, l.shown)) setSceneLayerShown(*scene_, l.id, l.shown);
             if (!l.shown) ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-            ImGui::TreeNodeEx(l.label.c_str(), kRow | ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen);
+            ImGui::TreeNodeEx(l.label.c_str(), kRow | ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen |
+                                                   (treeLayer_ == l.id ? ImGuiTreeNodeFlags_Selected : 0));
             if (!l.shown) ImGui::PopStyleColor();
+            if (ImGui::IsItemClicked()) pickInTree(kNoEntity, l.id);
+            ImGui::SetItemTooltip("%s", l.help.c_str());
         }
         ImGui::TreePop();
     }
@@ -113,7 +117,7 @@ void Editor::sceneTreeUi() {
         ImGui::PopStyleColor(colours);
         if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen()) {
             if (n.levelIndex >= 0) select(n.levelIndex);
-            else blockSel_ = false, selected_ = -1, treeEntity_ = n.id;
+            else pickInTree(n.id, "");
         }
         if (ImGui::IsItemHovered() && (!n.panel.empty() || n.hidden))
             ImGui::SetTooltip("%s%s", n.panel.empty() ? "" : std::format("Opens the game panel {} (assets/ui/panels/{}.rml)\n", n.panel, n.panel).c_str(),
@@ -175,13 +179,72 @@ void Editor::spawnedUi() {
         if (ImGui::SmallButton("Select parent")) {
             const LevelRef* ref = reg.get<LevelRef>(parent);
             if (ref) select(ref->index);
-            else treeEntity_ = parent;
+            else pickInTree(parent, "");
         }
     }
     if (n->children > 0) ImGui::Text("Children  %d", n->children);
     if (!n->panel.empty()) ImGui::TextColored(panelColour(), "UI panel  %s", n->panel.c_str());
     bool shown = !n->viewHidden;
     if (ImGui::Checkbox("Shown in the view", &shown)) setViewHidden(*scene_, e, !shown);
+    if (Transform* t = reg.get<Transform>(e)) { // live: the game may set it again, and it is never saved
+        ImGui::SeparatorText("Transform (live, not saved)");
+        ImGui::DragFloat3(parentOf(*scene_, e) != kNoEntity ? "Position (local)" : "Position", &t->position.x, 0.02f, 0.0f, 0.0f, "%.2f");
+        ImGui::DragFloat("Yaw", &t->yawDeg, 1.0f, -360.0f, 360.0f, "%.0f");
+        ImGui::DragFloat3("Scale", &t->scale.x, 0.01f, 0.01f, 100.0f, "%.2f");
+    }
+    if (ImGui::CollapsingHeader("Components", ImGuiTreeNodeFlags_DefaultOpen)) componentsUi(e);
+}
+
+void Editor::componentsUi(EntityId e) {
+    std::string line;
+    for (const std::string& c : componentsOf(*scene_, e)) line += (line.empty() ? "" : ", ") + c;
+    ImGui::PushTextWrapPos(0.0f);
+    ImGui::TextUnformatted(line.empty() ? "none of the engine's" : line.c_str());
+    ImGui::PopTextWrapPos();
+}
+
+void Editor::pickInTree(EntityId e, const std::string& layer) {
+    blockSel_ = false;
+    selected_ = -1;
+    treeEntity_ = e;
+    treeLayer_ = layer;
+}
+
+// Properties for a layer: what it holds, its eye, and the settings that change how it draws.
+void Editor::layerUi() {
+    const std::vector<SceneTreeLayer> layers = sceneLayers(*scene_);
+    const auto it = std::ranges::find(layers, treeLayer_, &SceneTreeLayer::id);
+    if (it == layers.end()) return ImGui::TextDisabled("Nothing selected");
+    ImGui::Text("Layer  %s", it->label.c_str());
+    ImGui::PushTextWrapPos(0.0f);
+    ImGui::TextDisabled("%s", it->help.c_str());
+    ImGui::PopTextWrapPos();
+    bool shown = it->shown;
+    if (ImGui::Checkbox("Shown in the view", &shown)) setSceneLayerShown(*scene_, it->id, shown);
+    using K = EditorSetting::Kind;
+    static const std::vector<std::pair<std::string_view, EditorSetting>> kSettings = {
+        {"sky", {"r_haze", "Height haze", K::Toggle}},
+        {"world", {"r_wireframe", "Wireframe", K::Toggle}},
+        {"world", {"r_cull", "Cull outside the view", K::Toggle}},
+        {"world", {"r_show_collision", "Collision shapes", K::Toggle}},
+        {"world", {"r_light_bands", "Light bands", K::Int, 0.0f, 16.0f, "%.0f", "0 = smooth"}},
+        {"world", {"r_brightness", "Brightness", K::Float, 0.5f, 2.0f}},
+        {"screen", {"ui_scale", "UI pixel size", K::Int, 0.0f, 8.0f, "%.0f", "0 = auto"}},
+        {"screen", {"r_fps", "Frame rate", K::Toggle}},
+        {"debug", {"dbg_parents", "Parent lines", K::Toggle}},
+        {"debug", {"dbg_origins", "Origins", K::Toggle}},
+        {"debug", {"dbg_bounds", "Bounds", K::Toggle}},
+        {"debug", {"dbg_names", "Names", K::Toggle}},
+        {"debug", {"dbg_cameras", "Cameras", K::Toggle}},
+    };
+    bool any = false;
+    for (const auto& [layer, setting] : kSettings) {
+        if (layer != it->id || !cvars().find(setting.cvar)) continue;
+        if (!any) ImGui::SeparatorText("Settings");
+        any = true;
+        editorSettingWidget(setting);
+        if (setting.help[0]) ImGui::SetItemTooltip("%s", setting.help);
+    }
 }
 
 } // namespace dangine

@@ -94,6 +94,19 @@ void levelCommands(const SceneSource& src) {
                      setViewHidden(*s, e, a[2] != "0");
                      out += "ok\n";
                  });
+    c.addCommand("scene_entity", "scene_entity <entity>: one entity as the scene tree's inspector sees it: kind, parent, children, world position, components",
+                 [src](const Console::Args& a, std::string& out) { Scene* s = src(); if (!s) return void(out += "no scene is running\n");
+                     if (a.size() < 2) return void(out += "usage: scene_entity <entity>\n");
+                     const EntityId e = static_cast<EntityId>(std::stoul(a[1]));
+                     if (!s->registry.alive(e)) return void(out += std::format("no entity {}\n", a[1]));
+                     const Name* n = s->registry.get<Name>(e);
+                     const glm::vec3 p = worldPosition(*s, e);
+                     out += std::format("{} {}  parent {}  children {}  at ({:.2f}, {:.2f}, {:.2f})\n", e, n ? n->kind : "-", parentOf(*s, e),
+                                        childrenOf(*s, e).size(), p.x, p.y, p.z);
+                     std::string comps;
+                     for (const std::string& name : componentsOf(*s, e)) comps += (comps.empty() ? "" : ", ") + name;
+                     out += "components: " + (comps.empty() ? std::string("none of the engine's") : comps) + "\n";
+                 });
     watch("scene_layers_hidden", [src]() -> double { Scene* s = src(); if (!s) return 0.0;
         double n = 0;
         for (const SceneTreeLayer& l : sceneLayers(*s)) n += !l.shown;

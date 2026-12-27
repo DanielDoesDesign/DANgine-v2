@@ -295,6 +295,7 @@ void Editor::flush() {
 bool Editor::select(int index) {
     blockSel_ = false;
     treeEntity_ = kNoEntity;
+    treeLayer_.clear();
     selected_ = entry(index) ? index : -1;
     return selected_ >= 0;
 }
@@ -302,6 +303,7 @@ bool Editor::select(int index) {
 bool Editor::selectBlock(int index) {
     blockSel_ = true;
     treeEntity_ = kNoEntity;
+    treeLayer_.clear();
     selected_ = index >= 0 && index < blockCount() ? index : -1;
     if (selected_ < 0) blockSel_ = false;
     return selected_ >= 0;
@@ -1600,8 +1602,10 @@ void Editor::selectionUi() {
         }
         if (editEntityProperties(*e, props_)) changed();
         if (hooks_.properties && hooks_.properties(*e, props_)) changed(); // the game's panel (the sandbox: a chest's loot)
+        if (const EntityId live = entityFor(selected_); live != kNoEntity && ImGui::CollapsingHeader("Components")) componentsUi(live);
     } else {
-        if (treeEntity_ != kNoEntity && scene_->registry.alive(treeEntity_)) spawnedUi();
+        if (!treeLayer_.empty()) layerUi();
+        else if (treeEntity_ != kNoEntity && scene_->registry.alive(treeEntity_)) spawnedUi();
         else ImGui::TextDisabled("Nothing selected");
         return;
     }

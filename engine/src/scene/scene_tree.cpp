@@ -18,16 +18,17 @@ struct LayerDef {
     const char* id;
     const char* label;
     RenderLayer layer; // RenderLayer::Count: the debug layer (r_debug_draw)
+    const char* help;
 };
 
 constexpr std::array<LayerDef, 7> kLayers{{
-    {"sky", "Sky", RenderLayer::Sky},
-    {"world", "World (3D)", RenderLayer::World},
-    {"sprites", "Sprites", RenderLayer::Sprites},
-    {"frame2d", "Frame 2D", RenderLayer::Frame2D},
-    {"screen", "Screen (HUD, UI)", RenderLayer::Screen2D},
-    {"overlay", "Overlay", RenderLayer::Overlay},
-    {"debug", "Debug draw", RenderLayer::Count},
+    {"sky", "Sky", RenderLayer::Sky, "the sky gradient, clouds and sun behind everything"},
+    {"world", "World (3D)", RenderLayer::World, "level meshes, tiles, blocks and models"},
+    {"sprites", "Sprites", RenderLayer::Sprites, "billboards and flat sprites: characters, foliage, pickups"},
+    {"frame2d", "Frame 2D", RenderLayer::Frame2D, "2D drawn on the low-res frame, under the upscale"},
+    {"screen", "Screen (HUD, UI)", RenderLayer::Screen2D, "the HUD and the game's UI panels, after the upscale"},
+    {"overlay", "Overlay", RenderLayer::Overlay, "full-res meshes over the picture: gizmos"},
+    {"debug", "Debug draw", RenderLayer::Count, "debug lines, boxes, labels and the screen helpers (r_debug_draw)"},
 }};
 
 // An entity without a Name, by what it carries: "(model)", "(sprite)", ...
@@ -71,7 +72,7 @@ std::vector<SceneTreeLayer> sceneLayers(const Scene& scene) {
         } else if (scene.renderer) {
             shown = scene.renderer->layerShown(d.layer);
         }
-        out.push_back({d.id, d.label, shown});
+        out.push_back({d.id, d.label, d.help, shown});
     }
     return out;
 }
@@ -90,6 +91,41 @@ bool setSceneLayerShown(Scene& scene, std::string_view id, bool shown) {
 std::vector<SceneTreeNode> sceneTreeNodes(const Scene& scene) {
     std::vector<SceneTreeNode> out;
     for (EntityId r : roots(scene)) addNode(scene, r, 0, out);
+    return out;
+}
+
+std::vector<std::string> componentsOf(const Scene& scene, EntityId e) {
+    const Registry& reg = scene.registry;
+    std::vector<std::string> out;
+    const auto has = [&]<class T>(const char* name) { if (reg.has<T>(e)) out.emplace_back(name); };
+    has.operator()<Name>("Name");
+    has.operator()<LevelRef>("LevelRef");
+    has.operator()<Transform>("Transform");
+    has.operator()<SceneNode>("SceneNode");
+    has.operator()<SpriteVisual>("SpriteVisual");
+    has.operator()<ModelVisual>("ModelVisual");
+    has.operator()<RigVisual>("RigVisual");
+    has.operator()<Animator>("Animator");
+    has.operator()<BlobShadow>("BlobShadow");
+    has.operator()<LightSource>("LightSource");
+    has.operator()<LitTint>("LitTint");
+    has.operator()<Tint>("Tint");
+    has.operator()<Flash>("Flash");
+    has.operator()<Solid>("Solid");
+    has.operator()<Body>("Body");
+    has.operator()<Interactable>("Interactable");
+    has.operator()<Portal>("Portal");
+    has.operator()<Sealed>("Sealed");
+    has.operator()<Squash>("Squash");
+    has.operator()<Npc>("Npc");
+    has.operator()<PlayerStart>("PlayerStart");
+    has.operator()<InArea>("InArea");
+    has.operator()<PrevPose>("PrevPose");
+    has.operator()<Asleep>("Asleep");
+    has.operator()<Hidden>("Hidden");
+    has.operator()<ViewHidden>("ViewHidden");
+    has.operator()<UiPanel>("UiPanel");
+    has.operator()<ToolOnly>("ToolOnly");
     return out;
 }
 

@@ -124,9 +124,18 @@ panel where the Outliner was; in Quick Edit, a panel ticked on Settings > View. 
 - **Panel owners:** an entity that opens a game UI panel (`UiPanel`) is drawn in the highlight colour,
   with `[ui: name]` after it.
 
-A click selects a row. A placed entity or a block is selected as the views select it. A spawned
-entity shows read only in Properties: what it is, its world position, its parent (Select parent),
-its children, its panel. Watch `ed_tree_entity`.
+A click selects a row, and Properties inspects it:
+
+- **A placed entity or a block** is selected as the views select it. Its properties are as before,
+  plus a Components header listing the engine components it carries.
+- **A spawned entity:** what it is, its world position, its parent (with Select parent), its children,
+  its panel, its eye, its components. Its transform (position local to its parent, yaw, scale) can be
+  dragged live; that is never saved, and the game may set it again.
+- **A layer:** what it holds, its eye, and the settings that change how it draws. World has wireframe,
+  cull, collision shapes, light bands and brightness; Sky has height haze; Screen has UI pixel size
+  and the frame rate; Debug draw has the screen helpers.
+
+Watch `ed_tree_entity`. Console `scene_entity <id>` prints what the inspector shows.
 
 ## Workspaces (the studio only)
 

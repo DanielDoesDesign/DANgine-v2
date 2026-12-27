@@ -19,6 +19,7 @@ struct Scene;
 struct SceneTreeLayer {
     std::string id;    // what setSceneLayerShown and scene_layer take
     std::string label; // what a tool shows
+    std::string help;  // what it holds, one line
     bool shown = true;
 };
 
@@ -39,6 +40,8 @@ struct SceneTreeNode {
 
 // Every entity but the editor's own (ToolOnly), parents before their children.
 std::vector<SceneTreeNode> sceneTreeNodes(const Scene& scene);
+// The engine components an entity carries, by name ("Transform", "SpriteVisual", ...), for an inspector.
+std::vector<std::string> componentsOf(const Scene& scene, EntityId e);
 // The eye: ViewHidden on or off (its children are hidden with it, as Hidden does).
 void setViewHidden(Scene& scene, EntityId e, bool hidden);
 // The layers, then the tree, one line each (the scene_tree command).
