@@ -190,10 +190,12 @@ namespace {
 ScreenRect g_sceneRect; // where the frame was blitted (window pixels, top-left origin)
 float g_alpha = 1.0f;    // frameAlpha(): the running engine's blend between ticks
 FrameSizeHook g_frameSizeHook; // setFrameSizeHook
+bool g_hiddenRun = false;      // hiddenRun
 } // namespace
 
 ScreenRect sceneRect() { return g_sceneRect; }
 void setFrameSizeHook(FrameSizeHook hook) { g_frameSizeHook = std::move(hook); }
+bool hiddenRun() { return g_hiddenRun; }
 float frameAlpha() { return g_alpha; }
 
 int run(App& app, const AppConfig& config, int argc, char** argv) {
@@ -210,6 +212,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
     watch("eng_ticks", [&e] { return static_cast<double>(e.ticksLastFrame); }, "game updates (ticks of 1/60 s) the last frame ran");
     watch("eng_alpha", [&e] { return static_cast<double>(e.alpha); }, "how far the last frame was between ticks (0..1; 1 paused)");
     const CommandLine cmdLine = parseCommandLine(argc, argv);
+    g_hiddenRun = cmdLine.hidden;
     cvars().add("r_wireframe", "0", "draw the world as lines (debug)");
     cvars().add("r_show_collision", "0", "debug: draw the collision shapes near the camera as lines (orange solids, green terrain)");
     const CVar* lightBands = cvars().add("r_light_bands", "8", "light and fog bands (0 = smooth)");

@@ -104,6 +104,7 @@ add_library(dangine STATIC
     src/scene/rigs.cpp
     src/scene/scene_commands.cpp
     src/scene/scene_machine.cpp
+    src/scene/intro.cpp
     src/scene/scene_node.cpp
     src/scene/core_systems.cpp
     src/scene/message_log.cpp

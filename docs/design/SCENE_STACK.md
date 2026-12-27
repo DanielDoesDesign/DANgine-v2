@@ -1,6 +1,6 @@
 # Scene state machine: the menu is a scene, levels load behind a loading screen
 
-Status: plan, nothing built (2026-12-27); waiting on the user's go. The UI plan (`UI.md`) builds on it.
+Status: steps 1–2 done (2026-12-27); step 3 next. Guide: `docs/engine/scenes.md`. The UI plan (`UI.md`) builds on it.
 
 ## What the user asked
 
@@ -79,9 +79,9 @@ v1's StateStack. **The states and their scenes live in the game.**
 
 **Steps** (each tested before the next; 3 and 4 back to back, the game broken between them):
 
-1. **The machine (engine):** states, allowed transitions, transitions applied between frames,
+1. **Done** (`4de1178`). **The machine (engine):** states, allowed transitions, transitions applied between frames,
    enter / exit, the scene each running state owns, paused beneath. Unit tests. Not yet used.
-2. **The engine's intro:** the machine's first real state, on its own scene, handing over to the
+2. **Done.** **The engine's intro:** the machine's first real state, on its own scene, handing over to the
    game's current single scene as it is today. Proves enter, exit and the hand-over. `dangine.exe`
    runs the intro, then the engine's "no game" state.
 3. **The engine stops assuming one scene:** the host owns the machine; scene commands, watches, MCP

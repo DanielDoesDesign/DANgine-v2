@@ -39,7 +39,7 @@ dialogue, quests, cutscenes, devtools", style=filled, fillcolor="#fff0d8"];
 
 | Target | Folder | Holds | Links |
 |---|---|---|---|
-| `dangine` | `engine/include/dangine/`, `engine/src/` | everything a game needs that is not specific to one game: the loop, rendering, physics, the scene layer (World, Scene, core components and systems, the scene graph (docs/engine/scene_graph.md), levels, streaming, player, dialogue, conversations, quests, errands, cutscenes, menu, settings, bindings), devtools and the engine menu (F12) | SDL3, OpenGL (glad), ImGui, GLM, stb, nlohmann-json, cpp-httplib |
+| `dangine` | `engine/include/dangine/`, `engine/src/` | everything a game needs that is not specific to one game: the loop, rendering, physics, the scene layer (World, Scene, core components and systems, the scene graph (docs/engine/scene_graph.md), the scene state machine and intro (docs/engine/scenes.md), levels, streaming, player, dialogue, conversations, quests, errands, cutscenes, menu, settings, bindings), devtools and the engine menu (F12) | SDL3, OpenGL (glad), ImGui, GLM, stb, nlohmann-json, cpp-httplib |
 | `dangine_editor` | `engine/include/dangine/editor/`, `engine/src/editor/` | the level editor: tools, gizmos, ortho views, outliner and properties, thumbnails, data-table window | `dangine`, Blend2D |
 | `dangine_<module>` | `engine/modules/<module>/` | opt-in engine systems a game links only if it uses them (`docs/GAME_LAYOUT.md`) | `dangine` |
 | `squadfare_game` | `game/squadfare/src/` | Squadfare, the port of the Godot game (`docs/design/SQUADFARE.md`) | `dangine`, `dangine_editor`, the modules it uses |

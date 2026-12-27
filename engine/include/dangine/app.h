@@ -92,6 +92,8 @@ public:
 //   +name value           set any cvar, e.g. +r_width 160
 // Opens the window, calls app.onInit, loops until quit, then onShutdown. Returns the exit code.
 int run(App& app, const AppConfig& config, int argc, char** argv);
+// True when run started with --hidden (tests, agents: no window on screen, no intro).
+bool hiddenRun();
 
 // Debug builds on Windows: C runtime asserts and abort() print to stderr and stop the process instead
 // of opening a dialog (run calls it; test runners call it first). Elsewhere it does nothing.

@@ -8,10 +8,12 @@
 #include <dangine/core_systems.h>
 #include <dangine/dangine.h>
 #include <dangine/game.h>
+#include <dangine/intro.h>
 #include <dangine/levels.h>
 #include <dangine/player.h>
 #include <dangine/scene.h>
 #include <dangine/scene_commands.h>
+#include <dangine/scene_machine.h>
 #include <dangine/scene_tools.h>
 
 #include <memory>
@@ -37,6 +39,12 @@ public:
             if (tool_ && tool_->active()) tool_->toggle();
         };
         if (tool_) tool_->attach(*ctx_);
+        // The scene state machine (SCENE_STACK.md step 2): the engine's intro, then "game", which for
+        // now is the game as it ran before, on the host's scene (the states move to the game in step 4).
+        scenes_.prepare = [&renderer](Scene& s) { s.renderer = &renderer; };
+        addEngineIntro(scenes_, "game");
+        scenes_.add({.name = "game", .ownsScene = false, .make = [] { return std::make_unique<SceneState>(); }});
+        registerSceneMachineCommands(scenes_);
         return game_.init(*ctx_);
     }
 
@@ -45,7 +53,13 @@ public:
         if (!started_) { // the first update: a tool that starts in charge (the studio) takes over; else the game has the mouse
             started_ = true;
             if (tool_) tool_->start();
+            scenes_.go(introWanted() && !editing_() ? "intro" : "game"); // the studio starts straight in
             if (!editing_()) in.setMouseCaptured(game_.wantsMouseCapture());
+        }
+        scenes_.apply();
+        if (scenes_.current() == "intro") { // the game waits behind it
+            scenes_.update(dt);
+            return;
         }
         if (tool_ && hit(in, Act::Studio)) tool_->openStudio();
         if (tool_ && hit(in, Act::Edit)) tool_->toggle();
@@ -67,6 +81,7 @@ public:
     }
 
     void onRender(FrameContext& frame) override {
+        if (scenes_.current() == "intro") return scenes_.render(frame);
         const bool editing = editing_();
         const std::optional<Camera> tool = editing ? tool_->viewCamera() : std::nullopt;
         const Camera camera = tool ? *tool : activeViewCamera(scene_);
@@ -109,6 +124,7 @@ private:
     Player player_; // before the scene, as every host: the scene goes first
     Scene scene_;
     std::unique_ptr<GameContext> ctx_;
+    SceneMachine scenes_; // after the scene: its states go first
     bool started_ = false;
     bool wasEditing_ = false;
 };

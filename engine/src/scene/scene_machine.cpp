@@ -1,5 +1,6 @@
 #include <dangine/scene_machine.h>
 
+#include <dangine/console.h>
 #include <dangine/log.h>
 #include <dangine/scene.h>
 
@@ -120,6 +121,29 @@ std::vector<std::string> SceneMachine::running() const {
     std::vector<std::string> out;
     for (const Running& r : running_) out.push_back(r.kind->name);
     return out;
+}
+
+namespace {
+SceneMachine* g_commandsMachine = nullptr;
+} // namespace
+
+void registerSceneMachineCommands(SceneMachine& machine) {
+    const bool first = g_commandsMachine == nullptr;
+    g_commandsMachine = &machine;
+    if (!first) return;
+    console().addCommand("scenes", "scenes: the scene state machine's running states (bottom first) and any request",
+                         [](const Console::Args&, std::string& out) {
+        if (!g_commandsMachine) return void(out += "no scene machine\n");
+        const std::vector<std::string> states = g_commandsMachine->running();
+        if (states.empty()) out += "(none)";
+        for (size_t i = 0; i < states.size(); ++i) out += (i ? " > " : "") + states[i];
+        if (!g_commandsMachine->pending().empty()) out += " (going to " + g_commandsMachine->pending() + ")";
+        out += "\n";
+    });
+    console().addCommand("scene_go", "scene_go <state>: ask the scene state machine for a transition", [](const Console::Args& a, std::string& out) {
+        if (!g_commandsMachine || a.size() < 2) return void(out += "usage: scene_go <state>\n");
+        out += (g_commandsMachine->go(a[1]) ? "going to " : "refused: ") + a[1] + "\n";
+    });
 }
 
 } // namespace dangine

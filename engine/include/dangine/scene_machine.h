@@ -114,4 +114,8 @@ private:
     std::string pending_;
 };
 
+// Console commands on `machine`: `scenes` (the running states, bottom first, and any request) and
+// `scene_go <name>` (asks for a transition). One machine at a time: the latest registered.
+void registerSceneMachineCommands(SceneMachine& machine);
+
 } // namespace dangine
