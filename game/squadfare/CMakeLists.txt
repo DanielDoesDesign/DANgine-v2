@@ -18,6 +18,7 @@ add_library(squadfare_game STATIC
     src/guns/explosions/explosions.cpp
     src/guns/gun.cpp
     src/guns/gun_controller.cpp
+    src/guns/gun_visual.cpp
     src/guns/laser_rifle/laser_rifle.cpp
     src/guns/projectile_launcher.cpp
     src/guns/repair_gun/repair_gun.cpp

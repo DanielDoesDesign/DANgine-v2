@@ -81,6 +81,7 @@ void Combat::update(Scene& scene, float dt, const glm::vec3* aim, bool canFire) 
         reg.add<lt::Collector>(player, {}); // the source's pickup bubble: 1.2 m
     }
     guns_.update(scene, dt, aim, canFire);
+    gunVisual_.update(scene, guns_.active(), guns_.pitchDegrees());
     cb::combatSystem(scene, dt);
     lt::lootSystem(scene, dt);
     particles_.update(dt);

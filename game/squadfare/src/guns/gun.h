@@ -41,6 +41,7 @@ struct GunSpec {
     int heal = 0;           // repair: health a tick
     float reach = 8.0f;     //   from the shooter, metres
     float latch = 2.0f;     //   from the aim, metres
+    std::string model;      // the gun in hand (gun_visual.h): an OBJ, from the source's gun scene
 };
 
 // The guns.csv rows, by slot order. Logs and returns what loaded.

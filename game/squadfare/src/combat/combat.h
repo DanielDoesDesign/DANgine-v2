@@ -9,6 +9,7 @@
 #include "common/damage_labels.h"
 #include "gameplay_elements/training_target.h"
 #include "guns/gun_controller.h"
+#include "guns/gun_visual.h"
 #include "guns/projectiles/projectiles.h"
 #include "items/dropped_item.h"
 
@@ -44,6 +45,7 @@ private:
     DamageLabels labels_;
     TrainingTargets targets_;
     GunController guns_;
+    GunVisual gunVisual_; // the gun in hand
 };
 
 } // namespace squadfare
