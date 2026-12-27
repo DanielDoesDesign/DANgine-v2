@@ -1,4 +1,5 @@
 #include "buildings/building.h"
+#include "buildings/building_parts.h"
 #include "interaction/carry.h"
 #include "buildings/spawner/spawner.h"
 #include "buildings/building_visual.h"
@@ -117,8 +118,10 @@ EntityId spawnBuilding(Scene& scene, const Kind& k, const glm::vec3& at, float y
         reg.add<ModelVisual>(e, {.model = scene.assets.model(*scene.renderer, k.models[0]), .lift = k.modelLift});
         reg.add<BuildingVisual>(e, {.models = k.models, .shown = 0});
         reg.add<Tint>(e, {glm::vec3(1.0f)});
+    } else if (reg.add<Transform>(e, {.position = at, .yawDeg = yawDeg}); addBuildingParts(scene, e, k.name, teamTint(0))) {
+        reg.add<Tint>(e, {teamTint(0)}); // its source scene's shapes (building_parts.h)
     } else { // the blockout box, scaled to the building and tinted by team
-        reg.add<Transform>(e, {.position = at, .yawDeg = yawDeg, .scale = k.size});
+        reg.get<Transform>(e)->scale = k.size;
         if (const ModelAsset* model = scene.assets.model(*scene.renderer, "assets/models/box.obj")) reg.add<ModelVisual>(e, {.model = model});
         reg.add<Tint>(e, {teamTint(0)});
     }
@@ -169,6 +172,7 @@ void registerBuildings(Scene& scene, Occupancy& occ) {
         const int team = teamOf(entry);
         sc.registry.get<cb::Team>(e)->id = team;
         if (!sc.registry.has<BuildingVisual>(e)) sc.registry.get<Tint>(e)->color = teamTint(team);
+        tintBuildingParts(sc, e, teamTint(team));
     };
     // A building's death: its box goes (the combat module destroys the entity after).
     cb::onDeath([](Scene& sc, const cb::Hit& h) {
@@ -219,6 +223,7 @@ EntityId placeBuilding(Scene& scene, std::string_view kind, const glm::vec3& at,
     const EntityId e = spawnBuilding(scene, *k, at, 0.0f);
     scene.registry.get<cb::Team>(e)->id = team;
     if (!scene.registry.has<BuildingVisual>(e)) scene.registry.get<Tint>(e)->color = teamTint(team);
+    tintBuildingParts(scene, e, teamTint(team));
     return e;
 }
 

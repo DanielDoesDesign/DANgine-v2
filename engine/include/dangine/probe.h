@@ -16,5 +16,7 @@ nlohmann::json probeRay(Scene& scene, const glm::vec3& origin, const glm::vec3& 
                         EntityId ignore = kNoEntity);
 // World bounds of an entity's visible/solid shape (solid box, model, sprite); false if none.
 bool entityBounds(Scene& scene, EntityId e, AABB& out);
+// Slab test: where the ray (dir unit length) enters the box, or a negative number for a miss.
+float rayBox(const glm::vec3& origin, const glm::vec3& dir, const AABB& box);
 
 } // namespace dangine

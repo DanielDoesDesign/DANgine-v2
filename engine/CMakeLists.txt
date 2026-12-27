@@ -23,6 +23,7 @@ add_library(dangine STATIC
     src/render/camera.cpp
     src/render/debug_draw.cpp
     src/render/draw.cpp
+    src/render/primitives.cpp
     src/render/draw_renderer.cpp
     src/render/draw_blend2d.cpp
     src/render/vector_canvas.cpp

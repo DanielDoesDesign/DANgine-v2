@@ -86,6 +86,15 @@ struct BlobShadow {
 
 // A model drawn at the transform. Static models get per-instance baked lighting; moving ones
 // are tinted with the light at their position every frame.
+// A mesh drawn with one flat colour (lit as moving models are), usually a primitive (primitives.h).
+// Its local bounds make it a hitbox for the editor's selection (entityBounds).
+struct Draw3D {
+    MeshHandle mesh = 0;
+    glm::vec3 colour{1.0f};
+    glm::vec3 boundsMin{0.0f}, boundsMax{0.0f}; // the mesh's, in the entity's own space
+    float coverage = 1.0f; // below 1: see-through by dithering (Renderer::drawMeshDithered)
+};
+
 struct ModelVisual {
     const ModelAsset* model = nullptr;
     std::vector<MeshHandle> baked; // static only: one lit mesh per part

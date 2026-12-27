@@ -1,4 +1,5 @@
 #include <dangine/probe.h>
+#include <dangine/scene_node.h>
 #include <dangine/components.h>
 
 #include <glm/gtc/matrix_transform.hpp>
@@ -24,8 +25,7 @@ void grow(AABB& box, bool& any, const glm::vec3& lo, const glm::vec3& hi) {
     any = true;
 }
 
-// Slab test: entry distance of the ray into the box, or a negative number for a miss.
-float rayBox(const glm::vec3& o, const glm::vec3& d, const AABB& b) {
+float rayBoxImpl(const glm::vec3& o, const glm::vec3& d, const AABB& b) {
     float t0 = 0.0f, t1 = std::numeric_limits<float>::max();
     for (int i = 0; i < 3; ++i) {
         if (std::abs(d[i]) < 1e-8f) {
@@ -43,6 +43,8 @@ float rayBox(const glm::vec3& o, const glm::vec3& d, const AABB& b) {
 
 } // namespace
 
+float rayBox(const glm::vec3& o, const glm::vec3& d, const AABB& b) { return rayBoxImpl(o, d, b); }
+
 bool entityBounds(Scene& scene, EntityId e, AABB& out) {
     const Transform* t = scene.registry.get<Transform>(e);
     if (!t) return false;
@@ -55,6 +57,15 @@ bool entityBounds(Scene& scene, EntityId e, AABB& out) {
         const glm::vec3 lo = m->model->obj.boundsMin, hi = m->model->obj.boundsMax;
         for (int i = 0; i < 8; ++i) {
             const glm::vec3 corner((i & 1) ? hi.x : lo.x, (i & 2) ? hi.y : lo.y, (i & 4) ? hi.z : lo.z);
+            const glm::vec3 w = glm::vec3(xf * glm::vec4(corner, 1.0f));
+            grow(out, any, w, w);
+        }
+    }
+    if (const Draw3D* d = scene.registry.get<Draw3D>(e)) { // a primitive: its bounds where the node is
+        const glm::mat4 xf = worldTransform(scene, e);
+        for (int i = 0; i < 8; ++i) {
+            const glm::vec3 corner((i & 1) ? d->boundsMax.x : d->boundsMin.x, (i & 2) ? d->boundsMax.y : d->boundsMin.y,
+                                   (i & 4) ? d->boundsMax.z : d->boundsMin.z);
             const glm::vec3 w = glm::vec3(xf * glm::vec4(corner, 1.0f));
             grow(out, any, w, w);
         }
@@ -77,7 +88,7 @@ json probeRay(Scene& scene, const glm::vec3& origin, const glm::vec3& dir, float
         if (e == ignore || e == scene.playerEntity) return;
         AABB box;
         if (!entityBounds(scene, e, box)) return;
-        const float t = rayBox(origin, dir, box);
+        const float t = rayBoxImpl(origin, dir, box);
         if (t >= 0.0f && t < bestT) bestT = t, best = e, bestBox = box;
     });
 

@@ -277,7 +277,22 @@ void renderSystem(Scene& scene, Renderer& r, double time, const AreaCull* cull) 
         for (std::size_t i = 0; i < m.model->meshes.size(); ++i) {
             r.drawMesh(m.model->meshes[i], m.model->textures[i], mm, tint);
         }
-    });    // Rigs (rigs.h): posed by their Animator, lit like moving models.
+    });
+    // Draw3D (primitives.h): one flat colour on a white texel, lit like moving models.
+    static Renderer* whiteFor = nullptr;
+    static TextureHandle white = 0;
+    if (whiteFor != &r) {
+        const std::uint8_t px[4] = {255, 255, 255, 255};
+        white = r.createTexture(1, 1, px);
+        whiteFor = &r;
+    }
+    reg.each<Draw3D, Transform>([&](EntityId e, Draw3D& d, Transform& now) {
+        if (!d.mesh || culled(e)) return;
+        const Transform t = shownTransform(reg, e, now);
+        const glm::vec3 light = sampleGridLight(scene.world.map, scene.world.lighting, t.position + glm::vec3(0, 0.5f, 0));
+        r.drawMeshDithered(d.mesh, white, modelMatrix(t), glm::vec4(mark(e, hurt(e, light * d.colour)), 1.0f), d.coverage);
+    });
+    // Rigs (rigs.h): posed by their Animator, lit like moving models.
     reg.each<RigVisual, Transform>([&](EntityId e, RigVisual& v, Transform& now) {
         if (!v.rig || culled(e)) return;
         const Transform t = shownTransform(reg, e, now);

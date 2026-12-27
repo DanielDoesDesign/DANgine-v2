@@ -29,6 +29,7 @@ add_library(squadfare_game STATIC
     src/items/dropped_item.cpp
     src/items/loot_table.cpp
     src/buildings/building.cpp
+    src/buildings/building_parts.cpp
     src/buildings/building_visual.cpp
     src/buildings/economy.cpp
     src/buildings/placement.cpp

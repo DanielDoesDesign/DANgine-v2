@@ -12,6 +12,7 @@
 #include <dangine/files.h>
 #include <dangine/levels.h>
 #include <dangine/player.h>
+#include <dangine/probe.h>
 #include <dangine/scene_node.h>
 
 #include <imgui.h>
@@ -601,6 +602,19 @@ int Editor::pickEntity(const glm::vec3& origin, const glm::vec3& dir) const {
         const float along = glm::dot(centre - origin, dir);
         if (along < 0.3f || along > bestT) return;
         if (glm::length(centre - (origin + dir * along)) < 0.6f) best = ref.index, bestT = along;
+        // Its hitbox: the bounds of it and its child nodes (models, sprites, Draw3D primitives).
+        AABB box;
+        bool any = false;
+        std::vector<EntityId> todo{e};
+        while (!todo.empty()) {
+            const EntityId n = todo.back();
+            todo.pop_back();
+            AABB b;
+            if (entityBounds(scene_, n, b)) box = any ? AABB{glm::min(box.min, b.min), glm::max(box.max, b.max)} : b, any = true;
+            for (const EntityId c : childrenOf(scene_, n)) todo.push_back(c);
+        }
+        if (!any) return;
+        if (const float t = rayBox(origin, dir, box); t >= 0.0f && t < bestT) best = ref.index, bestT = t;
     });
     return best;
 }
