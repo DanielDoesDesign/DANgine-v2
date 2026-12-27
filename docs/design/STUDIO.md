@@ -1,6 +1,6 @@
 # The studio's tabs, reflection and tweaks
 
-Status (2026-12-28): approved; steps 1 to 3 done. It takes over `SCENE_TREE.md` step 6
+Status (2026-12-28): approved; steps 1 to 3b done. It takes over `SCENE_TREE.md` step 6
 (the UI viewer workspace); that plan's step 7 (the game's screens as panel folders) stays there.
 
 ## Decisions (the user, 2026-12-28)
@@ -71,6 +71,9 @@ Status (2026-12-28): approved; steps 1 to 3 done. It takes over `SCENE_TREE.md` 
 3b. **Pinned rows and Quick tables** (asked during step 3). A pin tick column in the Tables tab;
    the pinned rows are kept with Quick Edit's settings (per game). Quick Edit gets a "Quick tables"
    panel (Settings > View) that shows only the pinned rows, editable, in a floating window.
+   *Done:* `pinned_rows` in `editor_settings.json`; console `table_pin`, watch `ed_pinned`. Proven
+   over MCP: a pin ticked in the Tables tab (`ed_pinned` 1); Quick tables hidden at first, ticked,
+   then showing the row's cells; `table_set` live on it.
 4. **Engine: reflection** (`dangine/reflect.h`).
    - `DANGINE_REFLECT(Type, field(...), ...)` builds a field table: name, label, type (bool, int,
      float, vec2/3, colour, string, enum), range.

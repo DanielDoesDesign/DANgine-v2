@@ -10,6 +10,7 @@
 #include <dangine/editor/data_tables_window.h>
 
 #include <dangine/data_tables.h>
+#include <dangine/editor/editor.h>
 
 #include <dangine/console.h>
 #include <dangine/data_table.h>
@@ -399,6 +400,43 @@ int changedCells(const Sheet& s) {
     return n;
 }
 
+// ---- Pinned rows (Quick Edit's Quick tables), kept in editor_settings.json ("pinned_rows") ----
+
+std::map<std::string, std::vector<std::string>>& pins() {
+    static std::map<std::string, std::vector<std::string>> p = [] {
+        std::map<std::string, std::vector<std::string>> out;
+        const nlohmann::json j = editorSettingsEntry("pinned_rows");
+        if (j.is_object())
+            for (const auto& [table, ids] : j.items())
+                if (ids.is_array())
+                    for (const auto& id : ids)
+                        if (id.is_string()) out[table].push_back(id.get<std::string>());
+        return out;
+    }();
+    return p;
+}
+
+bool pinned(const std::string& table, const std::string& id) {
+    const auto it = pins().find(table);
+    return it != pins().end() && std::find(it->second.begin(), it->second.end(), id) != it->second.end();
+}
+
+void setPinned(const std::string& table, const std::string& id, bool on) {
+    std::vector<std::string>& ids = pins()[table];
+    std::erase(ids, id);
+    if (on) ids.push_back(id);
+    if (ids.empty()) pins().erase(table);
+    nlohmann::json j = nlohmann::json::object();
+    for (const auto& [t, list] : pins()) j[t] = list;
+    setEditorSettingsEntry("pinned_rows", j);
+}
+
+int pinnedCount() {
+    int n = 0;
+    for (const auto& [t, list] : pins()) n += static_cast<int>(list.size());
+    return n;
+}
+
 // ---- The window ----
 
 void sortRows(Sheet& s, const ImGuiTableSortSpecs* specs) {
@@ -410,7 +448,9 @@ void sortRows(Sheet& s, const ImGuiTableSortSpecs* specs) {
     std::stable_sort(s.order.begin(), s.order.end(), [&](int a, int b) {
         for (int i = 0; i < specs->SpecsCount; ++i) {
             const ImGuiTableColumnSortSpecs& spec = specs->Specs[i];
-            const std::string &x = t.cell(a, spec.ColumnIndex), &y = t.cell(b, spec.ColumnIndex);
+            const int column = static_cast<int>(spec.ColumnUserID) - 1; // the table's column (user id 0: the pin)
+            if (column < 0) continue;
+            const std::string &x = t.cell(a, column), &y = t.cell(b, column);
             double dx = 0.0, dy = 0.0;
             int cmp = 0;
             if (parseNumber(x, dx) && parseNumber(y, dy)) cmp = dx < dy ? -1 : dx > dy ? 1 : 0;
@@ -580,12 +620,15 @@ void sheetUi(Sheet& s) {
                                   ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_BordersOuter |
                                   ImGuiTableFlags_Sortable | ImGuiTableFlags_SortTristate | ImGuiTableFlags_SizingFixedFit |
                                   ImGuiTableFlags_Hideable;
-    if (ImGui::BeginTable("##grid", columns, flags, ImVec2(0.0f, -footer))) {
-        ImGui::TableSetupScrollFreeze(1, 1);
+    if (ImGui::BeginTable("##grid", columns + 1, flags, ImVec2(0.0f, -footer))) { // the pin, then the table's columns
+        ImGui::TableSetupScrollFreeze(2, 1);
+        ImGui::TableSetupColumn("##pin", ImGuiTableColumnFlags_WidthFixed | ImGuiTableColumnFlags_NoSort | ImGuiTableColumnFlags_NoHide |
+                                             ImGuiTableColumnFlags_NoResize, ImGui::GetFrameHeight(), 0);
         for (int c = 0; c < columns; ++c) {
             const std::string& name = t.columnName(c);
             const float width = std::max(ImGui::CalcTextSize(name.c_str()).x + em * 1.5f, em * (c == 0 ? 8.0f : 5.0f));
-            ImGui::TableSetupColumn(name.c_str(), ImGuiTableColumnFlags_WidthFixed | (c == 0 ? ImGuiTableColumnFlags_NoHide : 0), width);
+            ImGui::TableSetupColumn(name.c_str(), ImGuiTableColumnFlags_WidthFixed | (c == 0 ? ImGuiTableColumnFlags_NoHide : 0), width,
+                                    static_cast<ImGuiID>(c + 1));
         }
         if (ImGuiTableSortSpecs* specs = ImGui::TableGetSortSpecs(); specs && (specs->SpecsDirty || s.resort || s.orderRows != t.rowCount())) {
             sortRows(s, specs);
@@ -594,8 +637,12 @@ void sheetUi(Sheet& s) {
         }
         // Header row, with each column's description as its tooltip.
         ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
+        if (ImGui::TableSetColumnIndex(0)) {
+            ImGui::TableHeader("##pin");
+            ImGui::SetItemTooltip("Pin a row: it shows in Quick Edit's Quick tables panel");
+        }
         for (int c = 0; c < columns; ++c) {
-            if (!ImGui::TableSetColumnIndex(c)) continue;
+            if (!ImGui::TableSetColumnIndex(c + 1)) continue;
             ImGui::TableHeader(t.columnName(c).c_str());
             if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort) && ImGui::BeginTooltip()) {
                 ImGui::TextUnformatted(t.columnName(c).c_str());
@@ -629,8 +676,14 @@ void sheetUi(Sheet& s) {
                 ImGui::TableNextRow();
                 ImGui::PushID(r);
                 const bool fresh = !s.savedRows.contains(t.id(r));
+                if (ImGui::TableSetColumnIndex(0)) {
+                    bool pin = pinned(s.name, t.id(r));
+                    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(1.0f, 1.0f));
+                    if (ImGui::Checkbox("##pin", &pin)) setPinned(s.name, t.id(r), pin);
+                    ImGui::PopStyleVar();
+                }
                 for (int c = 0; c < columns; ++c) {
-                    if (!ImGui::TableSetColumnIndex(c)) continue;
+                    if (!ImGui::TableSetColumnIndex(c + 1)) continue;
                     ImGui::PushID(c);
                     if (cellChanged(s, t, r, c)) ImGui::TableSetBgColor(ImGuiTableBgTarget_CellBg, fresh ? newBg : changedBg);
                     if (c == 0) {
@@ -764,6 +817,14 @@ void registerDataTablesCommands(DataTableSource tables) {
                  [sheetArg](const Console::Args& a, std::string& out) {
                      if (Sheet* s = sheetArg(a, 1, out)) out += undo(*s) ? "undone\n" : "nothing to undo\n";
                  });
+    c.addCommand("table_pin", "table_pin [<table> <id> [0|1]]: pin a row for Quick Edit's Quick tables (lists the pins)",
+                 [](const Console::Args& a, std::string& out) {
+                     if (a.size() > 2) setPinned(a[1], a[2], a.size() < 4 || a[3] != "0");
+                     for (const auto& [t, ids] : pins())
+                         for (const std::string& id : ids) out += t + " " + id + "\n";
+                     if (out.empty()) out = "no pinned rows\n";
+                 });
+    watch("ed_pinned", [] { return static_cast<double>(pinnedCount()); }, "data table rows pinned for Quick Edit's Quick tables");
     watch("ed_tables_open", [] { return state().open ? 1.0 : 0.0; }, "1 while the Data tables window is open");
     watch("ed_tables_dirty", [] {
         double n = 0.0;
@@ -820,6 +881,59 @@ void dataTablesContents() {
         st.selectTab = -1;
         ImGui::EndTabBar();
     }
+}
+
+void dataTablesQuickPanel() {
+    bool any = false;
+    for (Sheet& s : sheets()) {
+        DataTable& t = *tableOf(s);
+        std::vector<int> rows;
+        for (int r = 0; r < t.rowCount(); ++r)
+            if (pinned(s.name, t.id(r))) rows.push_back(r);
+        if (rows.empty()) continue;
+        any = true;
+        ImGui::PushID(s.name.c_str());
+        if (ImGui::CollapsingHeader(s.name.c_str(), ImGuiTreeNodeFlags_DefaultOpen)) {
+            ImGui::BeginDisabled(!s.dirty);
+            if (ImGui::SmallButton("Save")) save(s);
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Revert")) revert(s);
+            ImGui::EndDisabled();
+            const int columns = t.columnCount();
+            const float em = ImGui::GetFontSize();
+            if (columns > 0 && ImGui::BeginTable("##quick", columns, ImGuiTableFlags_ScrollX | ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV |
+                                                                         ImGuiTableFlags_SizingFixedFit, ImVec2(0.0f, 0.0f))) {
+                ImGui::TableSetupScrollFreeze(1, 1);
+                for (int c = 0; c < columns; ++c)
+                    ImGui::TableSetupColumn(t.columnName(c).c_str(), ImGuiTableColumnFlags_WidthFixed,
+                                            std::max(ImGui::CalcTextSize(t.columnName(c).c_str()).x + em, em * (c == 0 ? 6.0f : 4.5f)));
+                ImGui::TableHeadersRow();
+                for (const int r : rows) {
+                    ImGui::TableNextRow();
+                    ImGui::PushID(r);
+                    for (int c = 0; c < columns; ++c) {
+                        if (!ImGui::TableSetColumnIndex(c)) continue;
+                        ImGui::PushID(c);
+                        if (cellChanged(s, t, r, c)) ImGui::TableSetBgColor(ImGuiTableBgTarget_CellBg, IM_COL32(150, 105, 20, 110));
+                        if (c == 0) {
+                            bool pin = true;
+                            if (ImGui::Checkbox("##unpin", &pin)) setPinned(s.name, t.id(r), false);
+                            ImGui::SetItemTooltip("Unpin");
+                            ImGui::SameLine();
+                            ImGui::TextUnformatted(t.id(r).c_str());
+                        } else {
+                            cellUi(s, t, r, c);
+                        }
+                        ImGui::PopID();
+                    }
+                    ImGui::PopID();
+                }
+                ImGui::EndTable();
+            }
+        }
+        ImGui::PopID();
+    }
+    if (!any) ImGui::TextDisabled("No pinned rows. Pin rows with the tick in the studio's Tables tab.");
 }
 
 void dataTablesRowPanel() {

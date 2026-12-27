@@ -41,6 +41,8 @@ void dataTablesContents();
 // The selected row as a form (a field per column, its description), with Save / Revert / Undo:
 // the Tables tab's side panel.
 void dataTablesRowPanel();
+// The pinned rows (the tick in the Tables tab), every table's, editable: Quick Edit's Quick tables panel.
+void dataTablesQuickPanel();
 // A menu item (the studio's View menu, Quick Edit's menu) that opens and closes the window.
 void dataTablesMenuItem();
 // Draws the window while it is open (every frame, inside the ImGui pass).

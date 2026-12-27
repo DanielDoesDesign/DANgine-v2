@@ -147,13 +147,18 @@ space, so each keeps its own layout in `editor_layout.ini`:
 | Tab | What it holds |
 |---|---|
 | **Level** | the level editor: tools, the scene tree, Properties, the 3D and ortho views, the game's panels |
-| **Tables** | the data tables full screen (`dataTablesContents`), and at the right the selected row as a form (`dataTablesRowPanel`: a field per column with its description, Save, Revert, Undo) |
+| **Tables** | the data tables full screen (`dataTablesContents`), and at the right the selected row as a form (`dataTablesRowPanel`: a field per column with its description, Save, Revert, Undo). The first column's tick **pins** a row |
 | **UI** | the game's panels at the left; the one picked drawn as the game draws it, through RmlUi into the window (no controls yet). The game's UI module provides it (`ui_preview.h`, filled by `ui::start`), so the editor links no UI library. Console `ed_ui [panel]` |
 
 The tabs and the Tables and UI workspaces are the engine's, the same for every game. Only the Level
 tab's contents come from the game. File > Data tables opens the Tables tab. The last tab is kept
 (`studio_tab` in `editor_settings.json`). Console `ed_tab [level|tables|ui]`, watch `ed_tab`
 (0, 1, 2). Each tab's own hint is in the hint bar; the status bar shows the last message.
+
+**Pinned rows and Quick tables.** A row pinned in the Tables tab shows in Quick Edit's **Quick
+tables** panel (`dataTablesQuickPanel`), which is ticked on its Settings > View page and starts
+hidden. It lists every table's pinned rows, editable, with Save and Revert. The pins are kept per game
+(`pinned_rows` in `editor_settings.json`). Console `table_pin [<table> <id> [0|1]]`, watch `ed_pinned`.
 
 **Data tables are core.** The engine's table store (`data_tables.h`) finds every
 `assets/data/*.csv` by itself. The editor host gives it to the tables window when the game

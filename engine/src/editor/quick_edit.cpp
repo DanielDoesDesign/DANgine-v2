@@ -24,7 +24,10 @@ struct CorePanel {
     const char* id;
     const char* title;
 };
-constexpr CorePanel kCorePanels[] = {{"tools", "Tools"}, {"selection", "Selection"}, {"camera", "Camera"}, {"scene_tree", "Scene tree"}};
+constexpr CorePanel kCorePanels[] = {{"tools", "Tools"},           {"selection", "Selection"},       {"camera", "Camera"},
+                                     {"scene_tree", "Scene tree"}, {"quick_tables", "Quick tables"}};
+// Shown only once ticked (the others start shown).
+bool hiddenAtFirst(const std::string& id) { return id == "quick_tables"; }
 } // namespace
 
 std::vector<std::string> Editor::quickItems() const {
@@ -36,7 +39,7 @@ std::vector<std::string> Editor::quickItems() const {
 
 bool Editor::quickShown(const std::string& id) const {
     const auto it = quickShown_.find(id);
-    return it == quickShown_.end() || it->second;
+    return it == quickShown_.end() ? !hiddenAtFirst(id) : it->second;
 }
 
 void Editor::setQuickShown(const std::string& id, bool on) {
@@ -104,6 +107,8 @@ void Editor::quickEditUi() {
     quickWindow("tools", "Tools", {left, top}, {em * 18.0f, io.DisplaySize.y * 0.4f}, false, [this] { quickTools(); });
     quickWindow("camera", "Camera", {left, top + io.DisplaySize.y * 0.4f + em}, {em * 18.0f, em * 4.0f}, false, [this] { quickCamera(); });
     quickWindow("selection", "Selection", {right, top}, {em * 20.0f, io.DisplaySize.y * 0.4f}, false, [this] { quickSelection(); });
+    quickWindow("quick_tables", "Quick tables", {io.DisplaySize.x * 0.3f, io.DisplaySize.y * 0.62f}, {io.DisplaySize.x * 0.4f, io.DisplaySize.y * 0.3f}, false,
+                [] { dataTablesQuickPanel(); }); // the rows pinned in the studio's Tables tab
     quickWindow("scene_tree", "Scene tree", {left, top + io.DisplaySize.y * 0.4f + em * 6.0f}, {em * 18.0f, io.DisplaySize.y * 0.35f}, false, [this] { sceneTreeUi(); });
     float y = top + io.DisplaySize.y * 0.4f + em; // the game's down the right
     for (const QuickEditPanel& p : quick_.panels) {
