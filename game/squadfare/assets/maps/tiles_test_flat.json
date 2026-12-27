@@ -1,9 +1,0 @@
-{
-  "name": "tiles_test_flat",
-  "title": "Tile test, flat",
-  "description": "dangine_tiles: a level with no geometry (metadata and entities only) stands on a flat floor.",
-  "modes": ["free"],
-  "entities": [
-    {"type": "player_start", "pos": [19.5, -0.1, 23.75], "yaw": 0}
-  ]
-}

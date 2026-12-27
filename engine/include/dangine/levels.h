@@ -45,6 +45,18 @@ void registerLevelLoader(LevelLoader kind);
 // The registered kind matching `level`, or null (a grid, terrain or scene level).
 const LevelLoader* findLevelLoader(const nlohmann::json& level);
 
+// The game's level files: each game has its own level format, so it names their extension in
+// assets/maps (Squadfare ".SFlevel"; the sandbox keeps ".json", the default) and whether only the kinds
+// it registers load (true: a level no registered kind matches fails, never falling back to the
+// engine's grid, terrain or scene formats). Set once, before the first level loads.
+struct LevelFiles {
+    std::string extension = ".json";
+    bool onlyRegisteredKinds = false;
+};
+void setLevelFiles(LevelFiles files);
+const LevelFiles& levelFiles();
+std::string levelFileName(const std::string& name); // name + the extension
+
 // Loads `name` and places the player (levelHooks.placePlayer) at spawn point `spawn` ("start" if unknown).
 // False (logged) on failure: a missing or unparsable file leaves the old level; one that fails while
 // building leaves it cleared.

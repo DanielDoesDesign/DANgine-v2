@@ -1,4 +1,5 @@
 #include <dangine/editor/entity_props.h>
+#include <dangine/levels.h>
 
 #include <imgui.h>
 
@@ -52,7 +53,7 @@ const std::vector<std::string>& doorSuggestions(const EditContext& ctx, const st
     static std::map<std::string, std::vector<std::string>> cache;
     auto [it, fresh] = cache.try_emplace(level);
     if (fresh && !ctx.mapsDir.empty() && !level.empty()) {
-        if (const auto j = readJson(ctx.mapsDir / (level + ".json")); j && j->is_object()) {
+        if (const auto j = readJson(ctx.mapsDir / levelFileName(level)); j && j->is_object()) {
             const ojson exit = j->value("exit", ojson());
             if (exit.is_object() && exit.contains("spawn") && exit["spawn"].is_string()) it->second.push_back(exit["spawn"]);
         }
@@ -157,7 +158,7 @@ std::vector<std::string> levelNames(const std::filesystem::path& mapsDir) {
     std::vector<std::string> out;
     std::error_code ec;
     for (const auto& f : std::filesystem::directory_iterator(mapsDir, ec)) {
-        if (f.path().extension() == ".json") out.push_back(f.path().stem().string());
+        if (f.path().extension() == levelFiles().extension) out.push_back(f.path().stem().string());
     }
     std::sort(out.begin(), out.end());
     return out;
@@ -169,7 +170,7 @@ std::vector<std::string> listFlags(const std::filesystem::path& mapsDir) {
         if (v.is_string() && !v.get<std::string>().empty()) flags.insert(v.get<std::string>());
     };
     for (const std::string& level : levelNames(mapsDir)) {
-        const auto j = readJson(mapsDir / (level + ".json"));
+        const auto j = readJson(mapsDir / levelFileName(level));
         if (!j || !j->is_object()) continue;
         add(j->value("clears", ojson()));
         for (const ojson& e : j->value("entities", ojson::array())) {

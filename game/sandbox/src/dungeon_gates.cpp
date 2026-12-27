@@ -1,4 +1,5 @@
 #include "dungeon_gates.h"
+#include <dangine/levels.h>
 
 #include "hud.h"
 #include "prefabs.h"
@@ -28,7 +29,7 @@ constexpr std::array<glm::vec3, 5> kDangerColour{glm::vec3(0.5f, 1.9f, 0.6f), gl
                                                  glm::vec3(2.1f, 0.4f, 0.3f)};
 
 json readLevel(const std::string& level) {
-    std::ifstream in("assets/maps/" + level + ".json");
+    std::ifstream in("assets/maps/" + dangine::levelFileName(level));
     if (!in) return json::object();
     try {
         return json::parse(in);

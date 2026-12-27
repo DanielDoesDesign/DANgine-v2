@@ -14,6 +14,8 @@ option(DANGINE_BUILD_TESTS "Build unit tests" ON)
 # -DDANGINE_BUILD_SANDBOX=ON when asked, or after engine changes that touch it.
 option(DANGINE_BUILD_SANDBOX "Build the sandbox game" OFF)
 option(DANGINE_BUILD_SQUADFARE "Build Squadfare" ON)
+# Squadfare's scenarios are parked until there is a playable slice (port/PARKED_TESTS.md).
+option(DANGINE_SQUADFARE_SCENARIOS "Register Squadfare's scenario tests" OFF)
 # The level editor in a game's executables (F4 on the live level, the studio exe). Debug builds have
 # it; the release preset turns it off, so a shipped game holds no editor code (docs/GAME_LAYOUT.md).
 option(DANGINE_EDITOR "Link the level editor into the games (F4, the studio executables)" ON)

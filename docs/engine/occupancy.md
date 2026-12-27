@@ -104,7 +104,7 @@ spawns n on random free cells (`awake`: `StayAwake`), `sf_mobs clear` removes th
 spawns one. Squadfare runs `sleepSystem` with `sf_wake_radius` (60 m) and reports `sf_tick_ms`, its whole
 update's time last tick.
 
-Levels: `occupancy_field` (40 x 40 m, 6,400 cells) and `occupancy_awake` (a 36 m corridor with
+Levels (deleted 2026-12-27 with the port's invented maps; port/PARKED_TESTS.md): `occupancy_field` (40 x 40 m, 6,400 cells) and `occupancy_awake` (a 36 m corridor with
 `"sleep": false`). Scenarios: `occupancy_bench` (200 then 500 mobs, five seconds each, recording
 `sf_tick_ms`, `occ_ms`, `occ_count`, `occ_moving`) and `occupancy_sleep`.
 

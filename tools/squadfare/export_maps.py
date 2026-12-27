@@ -1,7 +1,7 @@
 """Export Squadfare's maps (Godot .tres / .tscn text) into DANgine's tile level format.
 
 For each map: game/squadfare/assets/maps/<name>.tiles (the tile sidecar, tiles_format.py) and
-<name>.json (metadata from metadata.tres, entities from the map's .tscn). Formats: port/AGENTS.md.
+<name>.SFlevel (Squadfare's level file, JSON inside for now; metadata from metadata.tres, entities from the map's .tscn). Formats: port/AGENTS.md.
 Guide: docs/squadfare/maps.md. Stdlib only; Godot is not needed.
 
     python tools/squadfare/export_maps.py                 export all maps
@@ -266,7 +266,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("maps", nargs="*", help=f"maps to export (default all): {', '.join(MAPS)}")
     ap.add_argument("--source", default=DEFAULT_SOURCE, help="the Squadfare project (read only)")
-    ap.add_argument("--out", default=DEFAULT_OUT, help="where <name>.json and <name>.tiles go")
+    ap.add_argument("--out", default=DEFAULT_OUT, help="where <name>.SFlevel and <name>.tiles go")
     ap.add_argument("--check", action="store_true",
                     help="write nothing: compare a fresh export with the files in --out")
     args = ap.parse_args(argv)
@@ -289,7 +289,7 @@ def main(argv=None):
             print(f"  problem: {p}")
             failed = True
         text = level_json_text(m.level)
-        json_path = os.path.join(args.out, name + ".json")
+        json_path = os.path.join(args.out, name + ".SFlevel")
         tiles_path = os.path.join(args.out, name + ".tiles")
         if args.check:
             failed |= not check_files(m, text, json_path, tiles_path)

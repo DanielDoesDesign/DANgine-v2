@@ -533,7 +533,7 @@ bool Editor::writeLevel(const std::string& name, const json& doc) {
     std::vector<std::string> dirs = {"assets/maps/"};
     if (!sourceAssets().empty()) dirs.push_back((sourceAssets() / "maps").string() + "/"); // the source tree too, when the game has one
     for (const std::string& dir : dirs) {
-        std::ofstream f(dir + name + ".json", std::ios::binary);
+        std::ofstream f(dir + levelFileName(name), std::ios::binary);
         f << text;
         ok = ok && f.good();
     }
@@ -551,7 +551,7 @@ bool Editor::save(const std::string& name, std::string& message) {
     json doc = doc_;
     doc.erase("_level");
     if (!writeLevel(target, doc)) {
-        message = "Could not write " + target + ".json";
+        message = "Could not write " + levelFileName(target);
         return false;
     }
     if (target != scene_.world.name) { // from now on this is that level (respawn, travel back)
@@ -560,7 +560,7 @@ bool Editor::save(const std::string& name, std::string& message) {
     }
     savedAs_ = target;
     dirty_ = false;
-    message = "Saved assets/maps/" + target + ".json";
+    message = "Saved assets/maps/" + levelFileName(target);
     return true;
 }
 
@@ -1468,7 +1468,7 @@ void Editor::studioUi() {
     if (openDialog_ && openLevelDialog(openDialog_, name)) openLevel_ = name;
     if (newDialog_ && newLevelDialog(newDialog_, newOptions_, name)) {
         if (writeLevel(name, newLevelTemplate(newOptions_))) openLevel_ = name;
-        else status_ = "Could not write " + name + ".json";
+        else status_ = "Could not write " + levelFileName(name);
     }
 }
 std::string Editor::hoverText() const {

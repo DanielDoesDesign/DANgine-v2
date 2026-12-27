@@ -53,4 +53,4 @@ mob's `sf_mob_state` (0 flow, 1 aggro, 2 attack), `sf_mob_x`, `sf_mob_z`, `sf_mo
 
 ## Tests
 
-`mob_chase` (sf_test): a scout closes in, attacks within reach, and its swing hurts.
+`mob_chase` (parked, port/PARKED_TESTS.md): a scout closes in, attacks within reach, and its swing hurts.

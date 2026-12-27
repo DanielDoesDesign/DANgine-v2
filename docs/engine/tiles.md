@@ -122,7 +122,6 @@ Command `tile_at <x> <z>`: the tile there and its surface height.
 
 `tile_map.h` (data, presets, height, sidecar), `tile_mesh.h` (the chunk mesher, materials),
 `tile_level.h` (the level kind). Unit tests: `tests/test_tiles.cpp`. Squadfare's test map is
-`game/squadfare/assets/maps/tiles_test.json` / `.tiles`, written by
-`game/squadfare/assets_src/maps/make_tiles_test.py` (a slope lane up to a 1 m plateau, a 3 m cliff,
-every preset in every rotation, textured patches); `tiles_test_flat.json` is a level with no tiles.
+a test map (`tiles_test`) and a level with no tiles (`tiles_test_flat`), both deleted on 2026-12-27 with
+the port's invented maps (port/PARKED_TESTS.md); the Squadfare maps (`.SFlevel`) are the tile levels now.
 Scenarios: `tiles_load`, `tiles_slope`, `tiles_flat`.

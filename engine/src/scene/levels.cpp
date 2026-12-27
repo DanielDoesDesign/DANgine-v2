@@ -495,6 +495,17 @@ void registerLevelLoader(LevelLoader kind) {
     else kinds.push_back(std::move(kind));
 }
 
+namespace {
+LevelFiles& levelFilesState() {
+    static LevelFiles files;
+    return files;
+}
+} // namespace
+
+void setLevelFiles(LevelFiles files) { levelFilesState() = std::move(files); }
+const LevelFiles& levelFiles() { return levelFilesState(); }
+std::string levelFileName(const std::string& name) { return name + levelFilesState().extension; }
+
 const LevelLoader* findLevelLoader(const json& level) {
     for (const LevelLoader& kind : levelLoaders()) {
         if (kind.matches && kind.load && kind.matches(level)) return &kind;
@@ -567,7 +578,7 @@ bool loadLevel(Scene& scene, const std::string& name, const std::string& spawn) 
     const double diskMs0 = scene.assets.diskMs;
     const int diskLoads0 = scene.assets.diskLoads;
     bool ok = false;
-    const std::string path = "assets/maps/" + name + ".json";
+    const std::string path = "assets/maps/" + levelFileName(name);
     std::string file = scene.levelOverride.empty() ? readTextAsset(path, &ok) : scene.levelOverride;
     if (!scene.levelOverride.empty()) ok = true, scene.levelOverride.clear();
     if (!ok) {
@@ -603,6 +614,10 @@ bool loadLevel(Scene& scene, const std::string& name, const std::string& spawn) 
         scene.world.source = built ? j.dump() : file;
         scene.loadStats.mark("generate");
         const LevelLoader* kind = findLevelLoader(j);
+        if (!kind && levelFiles().onlyRegisteredKinds) {
+            log::error("level: '{}' is not a level of this game (no registered kind matches it)", name);
+            return false;
+        }
         ok = kind                   ? kind->load(scene, j)
              : j.contains("terrain") ? loadOutdoors(scene, j)
              : j.contains("scene")   ? loadScene(scene, j)

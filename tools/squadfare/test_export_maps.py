@@ -101,7 +101,7 @@ class CommittedMaps(unittest.TestCase):
     def test_levels(self):
         for name, size in SIZES.items():
             with self.subTest(map=name):
-                with open(os.path.join(OUT, name + ".json"), encoding="utf-8") as f:
+                with open(os.path.join(OUT, name + ".SFlevel"), encoding="utf-8") as f:
                     level = json.load(f)
                 self.assertEqual(level["name"], name)
                 self.assertTrue(level["title"])

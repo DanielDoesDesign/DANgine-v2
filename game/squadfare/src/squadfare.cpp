@@ -258,9 +258,11 @@ void Squadfare::drawHud(Renderer& r) {
 
 GameRun gameRun(bool studio) {
     // Registered here, before the engine reads the command line, so "+sf_start_level <name>" applies
-    // before init loads it (the scenarios start in sf_test).
+    // before init loads it (the scenarios start in small_test_arena).
     cvars().add("sf_visual", "Male", "the player's character: an id in assets/data/characters.json (Male, Female, MaleNoGun, ... or random)");
-    cvars().add("sf_start_level", "riverlands", "the level Squadfare opens at start (assets/maps/<name>.json)");
+    cvars().add("sf_start_level", "riverlands", "the level Squadfare opens at start (assets/maps/<name>.SFlevel)");
+    // Squadfare's own level format: <name>.SFlevel (JSON inside, for now), and only tile levels load.
+    dangine::setLevelFiles({.extension = ".SFlevel", .onlyRegisteredKinds = true});
     GameRun run;
     run.app.title = studio ? "Squadfare Editor" : "Squadfare";
     run.app.imguiLayoutFile = studio ? "editor_layout.ini" : "game_layout.ini"; // docked panels, their sizes

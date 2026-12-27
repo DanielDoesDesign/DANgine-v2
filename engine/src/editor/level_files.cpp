@@ -1,4 +1,5 @@
 #include <dangine/editor/level_files.h>
+#include <dangine/levels.h>
 
 #include <algorithm>
 #include <cctype>
@@ -38,7 +39,7 @@ bool validLevelName(const std::string& name) {
 
 bool levelExists(const std::string& name) {
     std::error_code ec;
-    return validLevelName(name) && fs::is_regular_file(levelsDir() / (name + ".json"), ec);
+    return validLevelName(name) && fs::is_regular_file(levelsDir() / levelFileName(name), ec);
 }
 
 namespace {
@@ -107,7 +108,7 @@ std::vector<LevelInfo> listLevels() {
     const fs::path dir = levelsDir();
     const fs::path source = sourceAssets() / "maps";
     for (const fs::directory_entry& e : fs::directory_iterator(dir, ec)) {
-        if (!e.is_regular_file(ec) || e.path().extension() != ".json") continue;
+        if (!e.is_regular_file(ec) || e.path().extension() != levelFiles().extension) continue;
         LevelInfo info;
         info.name = e.path().stem().string();
         info.bytes = e.file_size(ec);
@@ -327,10 +328,10 @@ bool newLevelDialog(bool& open, NewLevelOptions& opts, std::string& name) {
     if (!valid) {
         ImGui::TextDisabled(file.empty() ? "Name the file: a-z, 0-9 and _" : "Use a-z, 0-9 and _ only");
     } else if (exists) {
-        ImGui::TextColored(ImVec4(1.0f, 0.7f, 0.3f, 1.0f), "assets/maps/%s.json exists", file.c_str());
+        ImGui::TextColored(ImVec4(1.0f, 0.7f, 0.3f, 1.0f), "assets/maps/%s exists", levelFileName(file).c_str());
         ImGui::Checkbox("Overwrite it", &overwrite);
     } else {
-        ImGui::TextDisabled("assets/maps/%s.json", file.c_str());
+        ImGui::TextDisabled("assets/maps/%s", levelFileName(file).c_str());
     }
     ImGui::Separator();
     ImGui::BeginDisabled(!valid || (exists && !overwrite));

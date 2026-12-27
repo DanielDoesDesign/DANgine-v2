@@ -155,7 +155,7 @@ The level JSON is the document. Each edit calls `Editor::edit()`, which records 
 (Ctrl+Z / Ctrl+Y, 200 steps; a drag is one step) and marks the level for rebuild. Moved entities
 follow on screen at once, and the full rebuild runs when edits pause. Block edits rebuild only the
 blocks, and terrain sculpting only the terrain (`sculptTerrain`). Ctrl+S writes
-`assets/maps/<name>.json`, to the copy next to the game and, in development, to the source tree.
+`assets/maps/<name>` plus the game's level extension (`levelFileName`: Squadfare `.SFlevel`, the sandbox `.json`), to the copy next to the game and, in development, to the source tree.
 
 ## Tools
 

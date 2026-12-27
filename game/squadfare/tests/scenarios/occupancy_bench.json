@@ -1,9 +1,9 @@
 {
-  "name": "many movers: 200, then 500 wandering probed mobs on the 40 x 40 m field, each holding its own 0.5 m cell; tick times recorded (debug numbers, asserted loosely)",
+  "name": "many movers: 200, then 500 wandering probed mobs on flatland, each holding its own 0.5 m cell; tick times recorded (debug numbers, asserted loosely)",
   "steps": [
     {"exec": "dbg_parents 0; dbg_origins 0; dbg_bounds 0; dbg_names 0; dbg_cameras 0", "note": "the screen helpers off: this counts its own lines"},
     {"step": 3},
-    {"exec": "level occupancy_field"},
+    {"exec": "level flatland"},
     {"exec": "sf_wake_radius 60; occ_draw 0"},
     {"step": 2},
     {"expect": "occ_cells", "eq": 6400, "note": "40 x 40 m in 0.5 m cells"},

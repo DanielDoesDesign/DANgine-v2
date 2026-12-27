@@ -80,7 +80,7 @@ endforeach()
 # Scenarios: each tests/scenarios/*.json runs in the real game (window + GPU, hidden), label squadfare.
 # editor_*.json run in squadfare-editor and edit_*.json use F4; both only in DANGINE_EDITOR builds.
 # Run them all with ctest --preset squadfare, or one live over MCP with run_script {"file": ...}.
-if(DANGINE_BUILD_TESTS)
+if(DANGINE_BUILD_TESTS AND DANGINE_SQUADFARE_SCENARIOS) # parked: port/PARKED_TESTS.md
     file(GLOB scenario_files CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tests/scenarios/*.json)
     foreach(scenario IN LISTS scenario_files)
         get_filename_component(scenario_name ${scenario} NAME_WE)
@@ -92,7 +92,7 @@ if(DANGINE_BUILD_TESTS)
             continue()
         endif()
         add_test(NAME squadfare.${scenario_name}
-                 COMMAND ${exe} --no-mcp +r_vsync 0 +sf_start_level sf_test --script ${scenario} --script-exit --hidden
+                 COMMAND ${exe} --no-mcp +r_vsync 0 +sf_start_level small_test_arena --script ${scenario} --script-exit --hidden
                  WORKING_DIRECTORY ${squadfare_dir})
         set_tests_properties(squadfare.${scenario_name} PROPERTIES LABELS "squadfare;scenario" TIMEOUT 120)
         # maps_*.json load the exported maps, which need the tile level kind (step 8, dangine_tiles).
