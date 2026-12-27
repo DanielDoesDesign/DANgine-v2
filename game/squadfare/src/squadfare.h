@@ -10,6 +10,7 @@
 #include "match/match.h"
 #include "agents/movement/move_rules.h"
 #include "navigation/tile_navigation.h"
+#include "ui/screens/screen_router.h"
 
 #include <dangine/area_cull.h>
 #include <dangine/cvar.h>
@@ -33,6 +34,7 @@ public:
     std::string helpHeader() const override { return "# Squadfare\n"; }
     bool wantsMouseCapture() const override { return false; } // aimed with the free cursor
     bool freeCursor() const override { return true; }
+    bool onEscape() override { return screens_.escape(); } // the level select goes back to the title
 
 private:
     void drawHud(dangine::Renderer& r); // the screen layer: title, zoom, jetpack fuel
@@ -48,6 +50,7 @@ private:
     std::optional<glm::vec3> cursorPoint_;  // where the free cursor points in the world (this tick)
     Combat combat_; // step 14: weapons, loot, particles
     Match match_;         // TowerD: pre-game, countdown, running, won / lost (match/match.h)
+    ScreenRouter screens_; // the title screen and the level select (ui/screens/)
     Placement placement_; // B: build turrets with the team's gold (buildings/placement.h)
     double time_ = 0.0;
     bool levelOk_ = false;

@@ -38,6 +38,11 @@ add_library(squadfare_game STATIC
     src/navigation/tile_navigation.cpp
     src/match/match.cpp
     src/ui/overlays/player_tracker.cpp
+    src/ui/screens/level_catalog.cpp
+    src/ui/screens/level_select.cpp
+    src/ui/screens/main_menu.cpp
+    src/ui/screens/screen_router.cpp
+    src/ui/screens/widgets.cpp
     src/agents/agent_factory.cpp
     src/agents/archetypes.cpp
     src/agents/brain/melee_enemy_brain.cpp
@@ -119,7 +124,7 @@ if(DANGINE_BUILD_TESTS AND DANGINE_SQUADFARE_SCENARIOS) # parked: port/PARKED_TE
             continue()
         endif()
         add_test(NAME squadfare.${scenario_name}
-                 COMMAND ${exe} --no-mcp +r_vsync 0 +sf_start_level small_test_arena --script ${scenario} --script-exit --hidden
+                 COMMAND ${exe} --no-mcp +r_vsync 0 +sf_menu 0 +sf_start_level small_test_arena --script ${scenario} --script-exit --hidden
                  WORKING_DIRECTORY ${squadfare_dir})
         set_tests_properties(squadfare.${scenario_name} PROPERTIES LABELS "squadfare;scenario" TIMEOUT 120)
         # maps_*.json load the exported maps, which need the tile level kind (step 8, dangine_tiles).

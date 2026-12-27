@@ -151,7 +151,8 @@ bool Squadfare::init(GameContext& ctx) {
     combat_.init(scene); // guns, projectiles, explosions, loot, particles (combat/combat.h)
     defineJetPlume(combat_.particles());
     const CVar* start = cvars().find("sf_start_level");
-    levelOk_ = loadLevel(scene, start ? start->value : "riverlands");
+    levelOk_ = loadLevel(scene, start ? start->value : "riverlands"); // behind the title screen too
+    screens_.init(); // sf_menu: the title screen first
     return true;
 }
 
@@ -178,7 +179,8 @@ glm::vec3 Squadfare::playerFeet() const {
 }
 
 void Squadfare::update(float dt) {
-    if (!levelOk_) return;
+    screens_.tick(ctx_->scene, levelOk_); // PLAY on the level select: its map loads
+    if (!levelOk_ || screens_.open()) return; // a screen is up: the game holds still behind it
     const auto t0 = std::chrono::steady_clock::now();
     if (match_.update(dt)) return; // R after a match: the level loaded again
     time_ += dt;
@@ -269,6 +271,10 @@ void Squadfare::render(FrameContext& frame, const Camera& camera, GameView mode)
 void Squadfare::drawHud(Renderer& r) {
     pixelCamera_.beginScreenUI();
     const glm::vec2 canvas = pixelCamera_.screenCanvas();
+    if (screens_.open()) { // the title screen or the level select, no HUD
+        screens_.draw(r, canvas);
+        return pixelCamera_.endScreenUI();
+    }
     pixelcam::drawScreenSprites(ctx_->scene, pixelCamera_, r); // world-anchored, under the HUD
     const glm::vec4 white(1.0f), grey(0.75f, 0.75f, 0.8f, 1.0f), fuel(1.0f, 0.6f, 0.15f, 1.0f), dark(0.1f, 0.1f, 0.12f, 1.0f);
     r.drawText(6.0f, 6.0f, "SQUADFARE", white);
@@ -292,6 +298,7 @@ GameRun gameRun(bool studio) {
     // Registered here, before the engine reads the command line, so "+sf_start_level <name>" applies
     // before init loads it (the scenarios start in small_test_arena).
     cvars().add("sf_visual", "", "the player's look: empty for its own three-piece look (torso and legs), or a one-piece id from assets/data/characters.json to compare (Male, Female, MaleNoGun, ... or random)");
+    cvars().add("sf_menu", studio ? "0" : "1", "open the title screen at start (ui/screens/); the studio starts without it, scenarios pass +sf_menu 0");
     cvars().add("sf_start_level", "riverlands", "the level Squadfare opens at start (assets/maps/<name>.SFlevel)");
     // Squadfare's own level format: <name>.SFlevel (JSON inside, for now), and only tile levels load.
     dangine::setLevelFiles({.extension = ".SFlevel", .onlyRegisteredKinds = true});

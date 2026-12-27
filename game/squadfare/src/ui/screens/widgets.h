@@ -1,0 +1,34 @@
+#pragma once
+// The screens' widgets on the pixel camera's screen layer (draw.h's screen shapes): a button and a
+// "< value >" selector, hit by the free cursor. The source builds its screens from Godot Buttons and
+// OptionButtons with the VT323 theme (Screens/); these are their stand-ins until the engine has
+// layout widgets (port/PARKED_QUESTIONS.md).
+#include <dangine/renderer.h>
+
+#include <glm/vec2.hpp>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace squadfare {
+
+// The free cursor on the screen canvas this frame, and its click.
+struct ScreenPointer {
+    glm::vec2 pos{-1.0f};
+    bool clicked = false;
+};
+// input().pointer() is in the renderer's UI canvas (uiSize); the screen layer is `canvas` pixels.
+ScreenPointer screenPointer(dangine::Renderer& r, glm::vec2 canvas);
+
+// A framed button; `focused` (the keyboard's pick) draws it lit, as hovering does. True when clicked.
+bool screenButton(dangine::Renderer& r, const ScreenPointer& p, float x, float y, float w, float h,
+                  std::string_view label, bool focused = false);
+// "<  value  >" in a frame of w x h: -1 or +1 when an arrow was clicked, else 0.
+int screenSelector(dangine::Renderer& r, const ScreenPointer& p, float x, float y, float w, float h,
+                   std::string_view value, bool focused = false);
+// `text` broken into lines of at most `maxChars` at spaces (a longer word gets its own line).
+std::vector<std::string> wrapText(std::string_view text, int maxChars);
+// Text centred on x.
+void screenTextCentred(dangine::Renderer& r, float cx, float y, std::string_view text, const glm::vec4& colour);
+
+} // namespace squadfare

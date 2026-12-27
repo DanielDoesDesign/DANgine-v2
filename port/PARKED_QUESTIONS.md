@@ -16,3 +16,12 @@ done and what to confirm.
    wired yet: the brain has no neighbour query.
 3. **Knockback halved** in projectiles.csv, explosions.csv and guns.csv (source values x 0.5).
    Tune further with `sf_reload_data`.
+5. **Screens' widgets are game side for now** (`game/squadfare/src/ui/screens/widgets.*`: button,
+   "< value >" selector, text wrap, the pointer on the pixel camera's screen canvas). The plan puts
+   "engine UI layout widgets" in the engine (step 16). Move them into the engine (a module, or
+   `draw.h`) now, or keep them in the game until the screens settle?
+6. **Team pick on the level select.** The source picks only game type and map; you said the game is
+   team based, so the level select also picks BLUE / RED. It is stored (`sf_team`) but the player
+   stays on team 1: which team you play changes Commands, spawners and gold, so it waits for you.
+7. **Main menu backdrop.** The source shows `Assets/images/bg3.jpg`; ours dims the loaded level
+   behind (`sf_start_level`). Copy bg3.jpg across instead? OPTIONS does nothing, as in the source.
