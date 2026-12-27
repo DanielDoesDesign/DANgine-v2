@@ -26,11 +26,13 @@ dangine::EditorLayer editorLayer() {
                                        "The mobs' flow field: arrows (green near the target, red far), closed tiles, targets."});
     };
     addTileView(layer); // View > Tile mesh, Chunk outlines; the hovered tile (editor/tile_view.h)
-    // Quick Edit (F4): the game camera on the editor's rig and the cursor's tools; its view controls
-    // (above, editor/tile_view.h) in the Squadfare menu, which hold in play.
+    // Quick Edit (F4): the game camera on the editor's rig and the cursor's tools, and two panels of
+    // its own: View (the view controls above and editor/tile_view.h's, which hold in play) and Tile
+    // (the tile under the cursor).
     layer.quickEdit.camera = true;
     layer.quickEdit.picking = true;
-    layer.quickEdit.gameMenu = "Squadfare";
+    layer.quickEdit.panels = {{"game_view", "View", [](dangine::Editor& ed) { ed.viewControls(); }},
+                              {"game_tile", "Tile", [](dangine::Editor& ed) { ed.gameToolControls(); }}};
     return layer;
 }
 

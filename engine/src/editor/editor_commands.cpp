@@ -57,12 +57,12 @@ void registerEditorCommands(Editor& editor) {
         double n = 0;
         for (const std::string& id : ed->quickItems()) n += ed->quickShown(id) ? 1.0 : 0.0;
         return n;
-    }, "editor: Quick Edit's components shown (Customise; ed_quick)");
-    console().addCommand("ed_quick", "ed_quick [<id> 0|1]: Quick Edit's components (Customise), * shown; or show / hide one",
+    }, "editor: Quick Edit's panels shown (Panels; ed_quick)");
+    console().addCommand("ed_quick", "ed_quick [<id> 0|1]: Quick Edit's panels (the bar's Panels), * shown; or show / hide one",
                          [ed](const Console::Args& a, std::string& out) {
                              const std::vector<std::string> ids = ed->quickItems();
                              if (a.size() >= 3) {
-                                 if (std::find(ids.begin(), ids.end(), a[1]) == ids.end()) return void(out += "no component " + a[1] + "\n");
+                                 if (std::find(ids.begin(), ids.end(), a[1]) == ids.end()) return void(out += "no panel " + a[1] + "\n");
                                  ed->setQuickShown(a[1], a[2] != "0");
                              }
                              for (const std::string& id : ids) out += (ed->quickShown(id) ? "* " : "  ") + id + "\n";

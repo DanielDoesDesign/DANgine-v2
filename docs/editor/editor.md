@@ -7,7 +7,7 @@ It edits **levels** (@ref levels) in place, and it comes in two faces.
 | | Quick Edit (in game) | Studio (`dangine-editor.exe`) |
 |---|---|---|
 | Open | F4, or F12 > Edit > Level editor; the game pauses | the whole program (`<game>-editor.exe`); `+ed_level name` |
-| UI | a customisable space: the whole window stays the scene; a menu bar and the components Customise ticks, in floating windows (dockable to each other) | a set workspace, saved: dockable ImGui windows (tools, outliner, properties, 3D view, Top / Front / Side ortho views) |
+| UI | a customisable space: the whole window stays the scene; a menu bar and the panels its Panels popup ticks, floating (dockable to each other) | a set workspace, saved: dockable ImGui windows (tools, outliner, properties, 3D view, Top / Front / Side ortho views) |
 | Flag | `Editor::studio_` false | `setStudio(true)`; `App::showsFrame()` true, so the frame is an ImGui texture |
 | Play | F4 again (or Quick Edit > Exit): the game carries on where you left it | F4 / Play starts the game at the player start; F4 or Esc goes back |
 
@@ -20,24 +20,22 @@ unless F10 opens the studio. The studio is the in-depth editor for building leve
 keeps the same core / game split, but its workspace is set and saved.
 
 The core pauses the game, frees the cursor and draws a bar over the scene, which keeps the whole
-window (watch `ed_scene_full`). The bar: **Quick Edit** (Save, Settings, **Customise**, Data tables,
-Controls, Exit), **View** (Free rotation, over an iso camera), then the game's menu in the game colour.
+window (watch `ed_scene_full`). The bar: **Quick Edit** (Save, Settings, Data tables, Controls, Exit)
+and **Panels**, a popup of tick boxes for which floating panels show (the console: `ed_quick [<id> 0|1]`,
+watch `ed_quick_shown`). A panel's close button unticks it. A game's panels are drawn in the game
+colour; the colour, not a name, says a panel is the game's.
 
-**Components** (`quick_edit.cpp`): Customise ticks which show (the console: `ed_quick [<id> 0|1]`,
-watch `ed_quick_shown`). A window's close button unticks it.
-
-| Id | Side | What it is |
+| Id | Side | Panel |
 |---|---|---|
-| `tools` | editor | Tools window: the tools, the current one's options, the mouse hint |
-| `selection` | editor | Selection window: what the cursor is on, the selection and its actions, undo / redo |
-| `free_rotation` | editor | View > Free rotation |
-| `game_tools` | game | the game's tool controls (`addEditorToolControl`, `EditorHooks::tools`), in a window named after its menu |
-| each view control's cvar | game | the game's view controls (`addEditorViewControl`) in its menu |
+| `tools` | editor | Tools: the tools, the current one's options, the mouse hint |
+| `selection` | editor | Selection: what the cursor is on, the selection and its actions, undo / redo |
+| `camera` | editor | Camera: free rotation (over an iso camera) |
+| `game_<id>` | game | the game's own (`QuickEdit::panels`); `Editor::viewControls` (its `addEditorViewControl`s) and `gameToolControls` (its `addEditorToolControl`s and `EditorHooks::tools`) fill them |
 
 The ticks and the view controls' values are kept in `editor_settings.json` (`quick_edit`; not in
 scripted runs) and loaded after `Game::init`. The values hold in play: a game draws such views from
 `EditorHooks::overlay`, which runs while editing and, through `GameTool::renderInPlay`, in play.
-Windows float where they first open and may be docked to each other; ImGui keeps where they are
+Panels float where they first open and may be docked to each other; ImGui keeps where they are
 (`game_layout.ini`).
 
 The game sets `EditorLayer::quickEdit` (`QuickEdit`, `editor.h`):
@@ -46,12 +44,12 @@ The game sets `EditorLayer::quickEdit` (`QuickEdit`, `editor.h`):
 |---|---|
 | `camera` | the editor's camera drives the view: the game camera on the editor's rig (pan, free rotation), F5 flies |
 | `picking` | the cursor picks in the 3D view; the gizmo, the tools and their keys (1-9, Ctrl+Z, ...) act there |
-| `gameMenu` | the name of its menu and its tools window |
+| `panels` | its floating panels: id, title, contents |
 | `menus` | menus of its own on the Quick Edit bar |
 
-Squadfare turns on `camera` and `picking`; its menu, **Squadfare**, holds zoom, pixel density, the flow
-field, Tile mesh and Chunk outlines (the last two draw in play too), and its tools window the hovered
-tile. A game that sets nothing gets the pause, the bar and the editor's components.
+Squadfare turns on `camera` and `picking`, and adds two panels: View (zoom, pixel density, the flow
+field, Tile mesh and Chunk outlines; the last two draw in play too) and Tile (the hovered tile). A
+game that sets nothing gets the pause, the bar and the editor's panels.
 
 Both faces use the same game, systems and renderer.
 
@@ -78,8 +76,8 @@ the loop, the `Scene` and the `Player`. The editor attaches to that host as its 
   studio resumes it), or with `ed_studio_return` 1 (Settings) the game stopped (the first time as if
   launched, the level from its file; after that, the studio's document and camera). A small square
   shows the game's simulation in the studio's menu bar and Quick Edit's bar: green running,
-  yellow paused, red stopped (watch `ed_sim`: 2, 1, 0). Quick Edit's View menu holds free rotation
-  (over an iso view); the game's menu its live controls (`addEditorViewControl`; Squadfare: the
+  yellow paused, red stopped (watch `ed_sim`: 2, 1, 0). Quick Edit's Camera panel holds free rotation
+  (over an iso view); a game's panel its live controls (`addEditorViewControl`; Squadfare: the
   pixel camera's zoom and density).
 - **Pixel view:** a game whose `EditorLayer::pixelView` is true (Squadfare) draws the studio's ortho
   iso viewport through its pixel camera too (`GameView::PixelTool`; docs/engine/pixelcam.md). The

@@ -1,7 +1,7 @@
-// Quick Edit (F4 in the game, editor.h QuickEdit): the bar over the scene and the components
-// Customise ticks. The editor's: the Tools and Selection windows, View > Free rotation. The game's:
-// its view controls in its own menu, its tool controls in a window, both in the game colour.
-// The ticks and the view controls' values are kept in editor_settings.json ("quick_edit").
+// Quick Edit (F4 in the game, editor.h QuickEdit): floating panels over the scene and the bar. The
+// bar's Panels popup ticks which panels show: the editor's (Tools, Selection, Camera) and the game's
+// (QuickEdit::panels, in the game colour). The ticks and the game's view controls' values are kept
+// in editor_settings.json ("quick_edit").
 #include <dangine/editor/editor.h>
 #include <dangine/editor/data_tables_window.h>
 
@@ -17,19 +17,18 @@ namespace dangine {
 namespace {
 using json = nlohmann::json;
 
-// The editor's own components: id and label (the game's follow: its tool window, its view controls).
-struct CoreItem {
+// The editor's own panels: id and title.
+struct CorePanel {
     const char* id;
-    const char* label;
+    const char* title;
 };
-constexpr CoreItem kCoreItems[] = {{"tools", "Tools window"}, {"selection", "Selection window"}, {"free_rotation", "View > Free rotation"}};
+constexpr CorePanel kCorePanels[] = {{"tools", "Tools"}, {"selection", "Selection"}, {"camera", "Camera"}};
 } // namespace
 
 std::vector<std::string> Editor::quickItems() const {
     std::vector<std::string> ids;
-    for (const CoreItem& c : kCoreItems) ids.emplace_back(c.id);
-    if (!editorToolControls().empty() || hooks_.tools) ids.emplace_back("game_tools");
-    for (const EditorSetting& o : editorViewControls()) ids.emplace_back(o.cvar);
+    for (const CorePanel& c : kCorePanels) ids.emplace_back(c.id);
+    for (const QuickEditPanel& p : quick_.panels) ids.push_back(p.id);
     return ids;
 }
 
@@ -63,27 +62,42 @@ void Editor::saveQuickEdit() const {
     setEditorSettingsEntry("quick_edit", {{"shown", shown}, {"values", values}});
 }
 
+void Editor::viewControls() {
+    bool changed = false;
+    for (const EditorSetting& o : editorViewControls()) changed |= editorSettingWidget(o);
+    if (changed) saveQuickEdit();
+}
+
+void Editor::gameToolControls() {
+    for (const EditorSetting& o : editorToolControls()) editorSettingWidget(o);
+    if (hooks_.tools) hooks_.tools(scene_);
+}
+
 void Editor::quickEditUi() {
     quickEditBar();
     const ImGuiIO& io = ImGui::GetIO();
     const float em = ImGui::GetFontSize(), top = ImGui::GetFrameHeight() * 2.5f; // under the menu bars
-    quickWindow("tools", "Tools", {em, top}, {em * 18.0f, io.DisplaySize.y * 0.45f}, false, &Editor::quickTools);
-    quickWindow("game_tools", (quick_.gameMenu + " tools").c_str(), {em, top + io.DisplaySize.y * 0.45f + em}, {em * 18.0f, em * 8.0f}, true,
-                &Editor::quickGameTools);
-    quickWindow("selection", "Selection", {io.DisplaySize.x - em * 21.0f, top}, {em * 20.0f, io.DisplaySize.y * 0.5f}, false, &Editor::quickSelection);
+    const float left = em, right = io.DisplaySize.x - em * 21.0f;
+    quickWindow("tools", "Tools", {left, top}, {em * 18.0f, io.DisplaySize.y * 0.4f}, false, [this] { quickTools(); });
+    quickWindow("camera", "Camera", {left, top + io.DisplaySize.y * 0.4f + em}, {em * 18.0f, em * 4.0f}, false, [this] { quickCamera(); });
+    quickWindow("selection", "Selection", {right, top}, {em * 20.0f, io.DisplaySize.y * 0.4f}, false, [this] { quickSelection(); });
+    float y = top + io.DisplaySize.y * 0.4f + em; // the game's down the right
+    for (const QuickEditPanel& p : quick_.panels) {
+        quickWindow(p.id, p.title, {right, y}, {em * 20.0f, em * 9.0f}, true, [this, &p] { p.draw(*this); });
+        y += em * 10.0f;
+    }
 }
 
-// A component's window: floating where it first opens, dockable to the others; its close button unticks it.
-void Editor::quickWindow(const char* id, const char* title, ImVec2 at, ImVec2 size, bool game, void (Editor::*body)()) {
-    const std::vector<std::string> items = quickItems();
-    if (std::find(items.begin(), items.end(), id) == items.end() || !quickShown(id)) return;
+// A panel's window: floating where it first opens, dockable to the others; its close button unticks it.
+void Editor::quickWindow(const std::string& id, const std::string& title, ImVec2 at, ImVec2 size, bool game, const std::function<void()>& body) {
+    if (!quickShown(id)) return;
     ImGui::SetNextWindowPos(at, ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(size, ImGuiCond_FirstUseEver);
     if (game) ImGui::PushStyleColor(ImGuiCol_Text, editorGameColour());
     bool open = true;
     const bool shown = ImGui::Begin(std::format("{}###quick_{}", title, id).c_str(), &open);
     if (game) ImGui::PopStyleColor();
-    if (shown) (this->*body)();
+    if (shown) body();
     ImGui::End();
     if (!open) setQuickShown(id, false);
 }
@@ -106,9 +120,28 @@ void Editor::quickSelection() {
     if (ImGui::Button("Redo")) redo();
 }
 
-void Editor::quickGameTools() {
-    for (const EditorSetting& o : editorToolControls()) editorSettingWidget(o);
-    if (hooks_.tools) hooks_.tools(scene_);
+void Editor::quickCamera() {
+    if (!view_.isoView(scene_)) return ImGui::TextDisabled("Nothing to set for this camera.");
+    bool rotate = view_.freeRotation(); // the game camera's own (the source's)
+    if (ImGui::Checkbox("Free rotation", &rotate)) view_.setFreeRotation(rotate);
+    ImGui::SetItemTooltip("Middle drag turns the camera round its point; right drag pans.");
+}
+
+// Panels: which panels show, a tick box each (the game's in its colour); the popup stays open while ticking.
+void Editor::quickPanelsPopup() {
+    if (!ImGui::BeginPopup("##quick_panels")) return;
+    for (const CorePanel& c : kCorePanels) {
+        bool on = quickShown(c.id);
+        if (ImGui::Checkbox(c.title, &on)) setQuickShown(c.id, on);
+    }
+    if (!quick_.panels.empty()) ImGui::Separator();
+    ImGui::PushStyleColor(ImGuiCol_Text, editorGameColour());
+    for (const QuickEditPanel& p : quick_.panels) {
+        bool on = quickShown(p.id);
+        if (ImGui::Checkbox(std::format("{}##{}", p.title, p.id).c_str(), &on)) setQuickShown(p.id, on);
+    }
+    ImGui::PopStyleColor();
+    ImGui::EndPopup();
 }
 
 // Quick Edit's bar, over the scene (the engine menu's, F12, stays above it).
@@ -131,51 +164,16 @@ void Editor::quickEditBar() {
             if (changed) applyEditCheats(false), applyEditCheats(true), saveEditorSettings(fromStudio_ ? false : true);
             ImGui::EndMenu();
         }
-        if (ImGui::BeginMenu("Customise")) { // which components Quick Edit shows
-            ImGui::TextDisabled("Shown in Quick Edit");
-            for (const CoreItem& c : kCoreItems) {
-                bool on = quickShown(c.id);
-                if (ImGui::MenuItem(c.label, nullptr, &on)) setQuickShown(c.id, on);
-            }
-            ImGui::PushStyleColor(ImGuiCol_Text, editorGameColour());
-            ImGui::SeparatorText(quick_.gameMenu.c_str());
-            if (!editorToolControls().empty() || hooks_.tools) {
-                bool on = quickShown("game_tools");
-                if (ImGui::MenuItem((quick_.gameMenu + " tools window").c_str(), nullptr, &on)) setQuickShown("game_tools", on);
-            }
-            for (const EditorSetting& o : editorViewControls()) {
-                bool on = quickShown(o.cvar);
-                if (ImGui::MenuItem(std::format("{} > {}", quick_.gameMenu, o.label).c_str(), nullptr, &on)) setQuickShown(o.cvar, on);
-            }
-            ImGui::PopStyleColor();
-            ImGui::EndMenu();
-        }
         if (has(edmod::DataTables)) dataTablesMenuItem();
         if (ImGui::MenuItem("Controls...")) showControls_ = true;
         ImGui::Separator();
         if (ImGui::MenuItem("Exit", "F4")) playRequested_ = true; // the host ends it, as F4
         ImGui::EndMenu();
     }
-    if (quickShown("free_rotation") && view_.isoView(scene_) && ImGui::BeginMenu("View")) { // the game camera's own (the source's)
-        bool rotate = view_.freeRotation();
-        if (ImGui::MenuItem("Free rotation", nullptr, &rotate)) view_.setFreeRotation(rotate);
-        ImGui::SetItemTooltip("Middle drag turns the camera round its point; right drag pans.");
-        ImGui::EndMenu();
-    }
-    bool anyGame = false;
-    for (const EditorSetting& o : editorViewControls()) anyGame |= quickShown(o.cvar);
-    if (anyGame) { // the game's views, in its colour; they hold in play
-        ImGui::PushStyleColor(ImGuiCol_Text, editorGameColour());
-        const bool open = ImGui::BeginMenu(quick_.gameMenu.c_str());
-        ImGui::PopStyleColor();
-        if (open) {
-            bool changed = false;
-            for (const EditorSetting& o : editorViewControls())
-                if (quickShown(o.cvar)) changed |= editorSettingWidget(o);
-            if (changed) saveQuickEdit();
-            ImGui::EndMenu();
-        }
-    }
+    if (ImGui::Selectable("Panels", false, 0, ImVec2(ImGui::CalcTextSize("Panels").x, 0.0f)))
+        ImGui::OpenPopup("##quick_panels");
+    ImGui::SetItemTooltip("Which panels Quick Edit shows");
+    quickPanelsPopup();
     if (quick_.menus) quick_.menus(*this);
     simBadge();
     if (!status_.empty()) ImGui::TextDisabled("%s", status_.c_str());
