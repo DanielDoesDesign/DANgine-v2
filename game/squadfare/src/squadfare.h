@@ -8,6 +8,7 @@
 #include "combat/combat.h"
 #include "buildings/placement.h"
 #include "interaction/interaction.h"
+#include "ui/screens/station_screen.h"
 #include "match/match.h"
 #include "game_types/team_game.h"
 #include "agents/movement/move_rules.h"
@@ -40,7 +41,7 @@ public:
     std::string helpHeader() const override { return "# Squadfare\n"; }
     bool wantsMouseCapture() const override { return false; } // aimed with the free cursor
     bool freeCursor() const override { return true; }
-    bool onEscape() override { return screens_.escape(levelOk_); } // the level select goes back to the title; pause
+    bool onEscape() override { return station_.escape() || screens_.escape(levelOk_); } // the station; the level select back to the title; pause
 
 private:
     void drawHud(dangine::Renderer& r); // the screen layer: title, zoom, jetpack fuel
@@ -64,6 +65,7 @@ private:
     TeamGame teamGame_;   // War: both teams through the agent factory (game_types/)
     Match match_;         // TowerD: pre-game, countdown, running, won / lost (match/match.h)
     ScreenRouter screens_; // the title screen and the level select (ui/screens/)
+    StationScreen station_; // the inventory station's loadout screen
     Interaction interaction_; // E: the interactables (interaction/interaction.h)
     Placement placement_; // B: build turrets with the team's gold (buildings/placement.h)
     double time_ = 0.0;

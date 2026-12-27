@@ -24,6 +24,7 @@ struct AmmoType {
     std::string id, name; // "bullets", "Bullets"
     int maxStack = 10;
     int pickupAmount = 30;
+    int unitAmount = 0, unitCost = 0; // gun_catalog.tres's ammo_prices: the station's quick buy (0: none)
 };
 const std::vector<AmmoType>& ammoTypes();
 const AmmoType* findAmmoType(std::string_view id);

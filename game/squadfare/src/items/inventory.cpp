@@ -41,6 +41,8 @@ std::vector<AmmoType> load(const std::string& path) {
         a.name = t.getString(row, "name", a.id);
         a.maxStack = t.getInt(row, "max_stack", a.maxStack);
         a.pickupAmount = t.getInt(row, "pickup_amount", a.pickupAmount);
+        a.unitAmount = t.getInt(row, "unit_amount", 0);
+        a.unitCost = t.getInt(row, "unit_cost", 0);
         out.push_back(std::move(a));
     }
     return out;

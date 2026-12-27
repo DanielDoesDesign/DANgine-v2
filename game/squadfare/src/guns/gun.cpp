@@ -46,6 +46,14 @@ std::vector<GunSpec> loadGuns(const std::string& path) {
         g.latch = t.getFloat(row, "latch", g.latch);
         g.model = t.getString(row, "model");
         g.ammo = t.getString(row, "ammo");
+        g.cost = t.getInt(row, "cost", 0);
+        g.baseAmmo = t.getInt(row, "base_ammo", 0);
+        const std::string classes = t.getString(row, "classes", "Light|Medium|Heavy");
+        for (std::size_t at = 0; at <= classes.size();) {
+            const std::size_t bar = std::min(classes.find('|', at), classes.size());
+            if (bar > at) g.classes.push_back(classes.substr(at, bar - at));
+            at = bar + 1;
+        }
         guns.push_back(g);
     }
     std::sort(guns.begin(), guns.end(), [](const GunSpec& a, const GunSpec& b) { return a.slot < b.slot; });

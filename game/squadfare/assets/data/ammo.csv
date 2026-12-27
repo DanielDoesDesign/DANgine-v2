@@ -1,4 +1,4 @@
-id,name,max_stack,pickup_amount
-bullets,Bullets,999,30
-grenades,Grenades,30,5
-discs,Discs,30,5
+id,name,max_stack,pickup_amount,unit_amount,unit_cost
+bullets,Bullets,999,30,30,5
+grenades,Grenades,30,5,5,10
+discs,Discs,30,5,5,10

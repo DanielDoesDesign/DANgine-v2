@@ -1,0 +1,4 @@
+id,slots,mass,jetpack_burn_rate,suit_cost
+Light,Primary|Secondary,0.6,1.0,0
+Medium,Primary|Secondary|Extra 1,1.0,1.4,50
+Heavy,Primary|Secondary|Extra 1|Extra 2,1.8,2.0,100

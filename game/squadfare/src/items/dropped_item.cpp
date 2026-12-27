@@ -1,6 +1,7 @@
 #include "items/dropped_item.h"
 
 #include "common/dot_sprite.h"
+#include "items/inventory.h"
 
 #include <dangine/components.h>
 #include <dangine/devtools.h>
@@ -24,6 +25,7 @@ void DroppedItems::init(particles::ParticleSystem& particles) {
     lt::onCollected([this, &particles](Scene& s, EntityId collector, const std::string& item, int count) {
         if (collector != s.playerEntity) return;
         items_[item] += count;
+        if (Inventory* inv = s.registry.get<Inventory>(collector)) inv->add(item, count); // the agent's inventory: coins, ammo
         if (const Transform* t = s.registry.get<Transform>(collector)) particles.burst("pickup", t->position + glm::vec3(0.0f, 0.3f, 0.0f));
     });
     watch("sf_coins", [this] { return static_cast<double>(collected("coin")); }, "coins the player has picked up");

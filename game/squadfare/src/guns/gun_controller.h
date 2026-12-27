@@ -49,9 +49,14 @@ public:
     dangine::EntityId fireFromPlayer(dangine::Scene& scene, const std::string& projectile, const glm::vec3* target);
 
     bool select(int slot); // false: no gun in that slot
+    // The player's guns by slot after the inventory station's purchase (Station_UI: the old ones
+    // removed, the bought ones in slots 1..n, the first equipped). Empty ids are empty slots. Until
+    // then the player holds all eight in their own slots, as the source's PlayerAgent.
+    void setLoadout(const std::vector<std::string>& gunIds);
     const std::vector<GunSpec>& guns() const { return guns_; }
     const GunSpec* active() const;
-    const GunSpec* inSlot(int slot) const; // null: none there
+    const GunSpec* inSlot(int slot) const; // the player's: null when none there
+    const GunSpec* bySlot(int slot) const; // guns.csv's own slot (an AI agent's eight)
     int activeSlot() const { return slot_; }
     float cooldown() const { return cooldown_; }  // seconds until the gun in hand can fire again
     int pitch() const { return pitch_; }          // 0..6, 3 flat, 6 the highest (the source's pitch_index)
@@ -63,6 +68,7 @@ private:
 
     dangine::particles::ParticleSystem* particles_ = nullptr;
     std::vector<GunSpec> guns_;
+    std::vector<std::string> loadout_; // setLoadout's; empty: every gun in its own slot
     int slot_ = 3;
     float cooldown_ = 0.0f;
     int pitch_ = kGunPitchFlat;

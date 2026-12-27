@@ -24,6 +24,7 @@
 #include "agents/weapon/melee_attack.h"
 #include "game_types/spawn_points.h"
 #include "agents/respawn/respawn.h"
+#include "items/inventory.h"
 #include "ui/overlays/health_bars.h"
 #include "ui/overlays/player_tracker.h"
 
@@ -156,9 +157,16 @@ bool Squadfare::init(GameContext& ctx) {
     registerTurrets(scene);         // buildings/turret.h
     registerEconomy(scene);         // team gold (buildings/economy.h)
     interaction_.init(scene);
-    interaction_.onAction = [](Scene&, EntityId, const std::string& action) {
-        if (action == "station") log::warn("Inventory Station: the loadout screen (Screens/InventoryStation) is not ported yet");
+    interaction_.onAction = [this](Scene&, EntityId, const std::string& action) {
+        if (action == "station") station_.open(); // interactable_UI: the Station_UI screen
     };
+    watch("sf_station_open", [this] { return station_.isOpen() ? 1.0 : 0.0; }, "Squadfare: the inventory station's loadout screen is open");
+    console().addCommand("sf_give", "sf_give <item> <n>: add to the player's inventory (coin, bullets, grenades, discs)", [s = &scene](const Console::Args& a, std::string& out) {
+        Inventory* inv = s->playerEntity != kNoEntity ? s->registry.get<Inventory>(s->playerEntity) : nullptr;
+        if (a.size() < 3 || !inv) return void(out += "usage: sf_give <item> <n> (the player needs an inventory)\n");
+        inv->add(a[1], std::atoi(a[2].c_str()));
+        out += std::format("{} now {}\n", a[1], inv->get(a[1]));
+    });
     placement_.init(scene, occ_);   // B: the turret ghost (buildings/placement.h)
     match_.init(scene);             // the match states (match/match.h)
     registerRespawn(scene);         // the player and AI agents die and come back
@@ -221,7 +229,7 @@ void Squadfare::update(float dt) {
     timed("respawn", [&] { respawnSystem(scene, dt); });
     const bool playerDown = isDead(scene, scene.playerEntity);
     timed("interaction", [&] { interaction_.update(scene, !playerDown); });
-    timed("combat", [&] { combat_.update(scene, dt, cursor, !placement_.active() && !playerDown && !hud_.pointerOver() && !preGame_.pointerOver()); }); // projectiles, explosions, loot, particles
+    timed("combat", [&] { combat_.update(scene, dt, cursor, !placement_.active() && !playerDown && !hud_.pointerOver() && !preGame_.pointerOver() && !station_.pointerOver()); }); // projectiles, explosions, loot, particles
     timed("melee", [&] { meleeAttackSystem(scene, dt); });
     if (match_.spawnersOn()) timed("spawners", [&] { spawnerSystem(scene, occ_, dt); }); // the waves wait for the match
     timed("turrets", [&] { turretSystem(scene, dt); });
@@ -315,6 +323,7 @@ void Squadfare::drawHud(Renderer& r) {
     if (preGame_.draw(r, canvas, match_, ctx_->scene.world.title)) pendingReady_ = true;
     if (const auto c = postGame_.draw(r, canvas, match_); c != PostGameScreen::Choice::None) pendingPost_ = c;
     combat_.drawNumbers(pixelCamera_, r);
+    station_.draw(r, canvas, ctx_->scene, combat_.guns()); // over the HUD
     pixelCamera_.endScreenUI();
 }
 

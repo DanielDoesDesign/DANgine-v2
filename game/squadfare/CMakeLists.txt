@@ -42,6 +42,7 @@ add_library(squadfare_game STATIC
     src/ui/overlays/player_tracker.cpp
     src/ui/hud/hud.cpp
     src/interaction/interaction.cpp
+    src/items/armor.cpp
     src/items/inventory.cpp
     src/ui/screens/level_catalog.cpp
     src/ui/screens/level_select.cpp
@@ -51,6 +52,7 @@ add_library(squadfare_game STATIC
     src/ui/screens/pre_game_screen.cpp
     src/ui/screens/screen_router.cpp
     src/ui/screens/settings_menu.cpp
+    src/ui/screens/station_screen.cpp
     src/ui/screens/widgets.cpp
     src/agents/agent_factory.cpp
     src/agents/respawn/respawn.cpp

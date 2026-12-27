@@ -98,20 +98,34 @@ void GunController::init(Scene& scene, particles::ParticleSystem& particles) {
 
 const GunSpec* GunController::active() const { return inSlot(slot_); }
 
-const GunSpec* GunController::inSlot(int slot) const {
+const GunSpec* GunController::bySlot(int slot) const {
     for (const GunSpec& g : guns_)
         if (g.slot == slot) return &g;
     return nullptr;
 }
 
+const GunSpec* GunController::inSlot(int slot) const {
+    if (loadout_.empty()) return bySlot(slot);
+    if (slot < 1 || slot > static_cast<int>(loadout_.size())) return nullptr;
+    const std::string& id = loadout_[static_cast<std::size_t>(slot - 1)];
+    for (const GunSpec& g : guns_)
+        if (!id.empty() && g.id == id) return &g;
+    return nullptr;
+}
+
 bool GunController::select(int slot) {
-    for (const GunSpec& g : guns_) {
-        if (g.slot != slot) continue;
-        if (slot_ != slot) cooldown_ = 0.0f; // a fresh gun is ready
-        slot_ = slot;
-        return true;
-    }
-    return false;
+    if (!inSlot(slot)) return false;
+    if (slot_ != slot) cooldown_ = 0.0f; // a fresh gun is ready
+    slot_ = slot;
+    return true;
+}
+
+void GunController::setLoadout(const std::vector<std::string>& gunIds) {
+    loadout_ = gunIds;
+    if (loadout_.empty()) loadout_.push_back(""); // nothing bought: no guns, not all eight
+    for (int s = 1; s <= static_cast<int>(loadout_.size()); ++s)
+        if (select(s)) return; // equip the first occupied slot
+    slot_ = 1;
 }
 
 float GunController::pitchDegrees() const { return kPitchDegrees[static_cast<std::size_t>(std::clamp(pitch_, 0, kGunPitchLevels - 1))]; }
@@ -121,11 +135,14 @@ void GunController::update(Scene& scene, float dt, const glm::vec3* aim, bool ca
     // The source's keys (project.godot): slot_1..3 on 1..3 (4..8 unbound), next/prev_weapon on = and -.
     for (int i = 0; i < 3; ++i)
         if (in.pressed(static_cast<Key>(static_cast<int>(Key::Num1) + i))) select(i + 1);
-    if (!guns_.empty()) {
-        const auto at = std::find_if(guns_.begin(), guns_.end(), [this](const GunSpec& g) { return g.slot == slot_; });
-        const int index = at == guns_.end() ? 0 : static_cast<int>(at - guns_.begin()), n = static_cast<int>(guns_.size());
-        if (const auto k = nextKey.get(); k && in.pressed(*k)) select(guns_[static_cast<std::size_t>((index + 1) % n)].slot);
-        if (const auto k = prevKey.get(); k && in.pressed(*k)) select(guns_[static_cast<std::size_t>((index + n - 1) % n)].slot);
+    std::vector<int> held; // the occupied slots, in order
+    for (int s = 1; s <= std::max(8, static_cast<int>(loadout_.size())); ++s)
+        if (inSlot(s)) held.push_back(s);
+    if (!held.empty()) {
+        const auto at = std::find(held.begin(), held.end(), slot_);
+        const int index = at == held.end() ? 0 : static_cast<int>(at - held.begin()), n = static_cast<int>(held.size());
+        if (const auto k = nextKey.get(); k && in.pressed(*k)) select(held[static_cast<std::size_t>((index + 1) % n)]);
+        if (const auto k = prevKey.get(); k && in.pressed(*k)) select(held[static_cast<std::size_t>((index + n - 1) % n)]);
     }
     // pitch_up / pitch_down: the wheel (away: up). The zoom is on T and G (camera/zoom_keys.h).
     if (const float wheel = in.mouseWheel(); wheel != 0.0f)
@@ -143,7 +160,7 @@ void GunController::updateAgents(Scene& scene, float dt) {
     Registry& reg = scene.registry;
     const PlayerAction shoot = moveActions().shoot;
     reg.each<GunHand, Intent>([&](EntityId e, GunHand& h, Intent& in) {
-        const GunSpec* gun = inSlot(h.slot);
+        const GunSpec* gun = bySlot(h.slot);
         const float pitch = kPitchDegrees[static_cast<std::size_t>(std::clamp(h.pitch, 0, kGunPitchLevels - 1))];
         poseHeldGun(scene, e, h.held, gun, pitch);
         if (Torso* torso = reg.get<Torso>(e)) torso->pitch = (kGunPitchLevels - 1) - h.pitch;

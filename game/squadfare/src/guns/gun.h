@@ -43,6 +43,10 @@ struct GunSpec {
     float latch = 2.0f;     //   from the aim, metres
     std::string ammo;       // an ammo.csv id the gun uses up (the scene's ammo_type); empty: free
     std::string model;      // the gun in hand (gun_visual.h): an OBJ, from the source's gun scene
+    // The inventory station's catalog (items/resources/gun_catalog.tres, GunEntry):
+    int cost = 0;                     // coins
+    int baseAmmo = 0;                 // base_ammo_count: ammo granted per stack bought
+    std::vector<std::string> classes; // allowed_classes: Light, Medium, Heavy
 };
 
 // The guns.csv rows, by slot order. Logs and returns what loaded.
