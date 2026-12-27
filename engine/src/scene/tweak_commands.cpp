@@ -85,6 +85,19 @@ void tweakCommands(const SceneSource& src) {
                      const int n = src() ? applyTweaks(*src()) : 0;
                      out += std::format("{} tweak(s), {} field(s) set\n", tweaks().size(), n);
                  });
+    c.addCommand("tweaks_bake_list", "tweaks_bake_list: the kind tweaks, C++ defaults the editor cannot bake: each with where its default lives, for the LLM",
+                 [](const Console::Args&, std::string& out) {
+                     int n = 0;
+                     for (const Tweak& t : tweaks()) {
+                         if (t.scope != Tweak::Scope::Kind) continue;
+                         ++n;
+                         out += std::format("{} = {}{}\n  default: where the game builds a '{}' (its prefab or factory sets {}), else struct {}'s "
+                                            "initialiser for {} (field {})\n",
+                                            t.key(), t.value.dump(), t.was.is_null() ? "" : " (was " + t.was.dump() + ")", t.kind, t.component,
+                                            t.component, t.field, t.field);
+                     }
+                     out += n ? std::format("{} kind tweak(s): change those defaults, then tweak_revert each\n", n) : "no kind tweaks\n";
+                 });
     watch("tweak_count", [] { return static_cast<double>(tweaks().size()); }, "tweaks not baked yet (tweaks.h)");
 }
 

@@ -47,6 +47,9 @@ void dataTablesQuickPanel();
 void dataTablesMenuItem();
 // Draws the window while it is open (every frame, inside the ImGui pass).
 void dataTablesWindow();
+// Save (bakes the table's cell tweaks into its CSV) and Revert (drops them), as the window's buttons.
+bool dataTablesSave(std::string_view table, std::string& message);
+bool dataTablesRevert(std::string_view table, std::string& message);
 bool dataTablesOpen();
 void setDataTablesOpen(bool open);
 

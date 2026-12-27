@@ -323,6 +323,12 @@ bool revertTweak(Scene& scene, const std::string& key) {
     return true;
 }
 
+bool dropTweak(const std::string& key) {
+    const auto n = std::erase_if(list(), [&](const Tweak& t) { return t.key() == key; });
+    if (n) save();
+    return n > 0;
+}
+
 void clearTweaks(Scene& scene) {
     while (!list().empty()) revertTweak(scene, list().back().key());
     save();

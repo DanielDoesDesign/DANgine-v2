@@ -908,6 +908,22 @@ void registerDataTablesCommands(DataTableSource tables) {
     }, "data tables with unsaved edits");
 }
 
+bool dataTablesSave(std::string_view table, std::string& message) {
+    Sheet* s = findSheet(table);
+    if (!s) return message = std::format("no table {}", table), false;
+    const bool ok = save(*s);
+    message = s->status;
+    return ok;
+}
+
+bool dataTablesRevert(std::string_view table, std::string& message) {
+    Sheet* s = findSheet(table);
+    if (!s) return message = std::format("no table {}", table), false;
+    const bool ok = revert(*s);
+    message = s->status;
+    return ok;
+}
+
 bool dataTablesOpen() { return state().open; }
 void setDataTablesOpen(bool open) { state().open = open; }
 

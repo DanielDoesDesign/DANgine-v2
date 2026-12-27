@@ -30,7 +30,7 @@
 
 #include <dangine/dangine.h>
 
-namespace dangine { class Thumbnails; struct TypeInfo; struct FieldInfo; }
+namespace dangine { class Thumbnails; struct TypeInfo; struct FieldInfo; struct Tweak; }
 #include <imgui.h>
 #include <nlohmann/json.hpp>
 
@@ -300,6 +300,10 @@ public:
     bool helpOpen() const { return helpOpen_; } // F1 help window
     int entityCount() const;
     void flush(); // rebuild now if an edit is waiting
+    // The tweaks (tweaks.h): baking each into its home (editor_tweaks.cpp), console tweaks_bake.
+    bool bakeTweak(const Tweak& t, std::string& message);
+    int bakeAllTweaks(std::string& message);
+    void registerTweakBakeCommands();
 
     // What the view ray hits: a floor or terrain point, or a grid wall (its tile).
     using Hit = EditorHit;
@@ -417,6 +421,8 @@ private:
     void spawnedUi();   // Properties for a spawned entity picked in the tree
     void layerUi();     // Properties for a layer picked in the tree
     void componentsUi(EntityId e); // the components an entity carries (Properties): a section per reflected one
+    void tweaksPanel(); // the Tables tab's Tweaks panel
+    bool bakeEntityTweak(const Tweak& t, std::string& message);
     void componentFieldsUi(EntityId e, const TypeInfo& type);
     void fieldScopeMenu(EntityId e, const TypeInfo& type, const FieldInfo& field); // right click: keep for / revert
     void commitTweak(); // an inspector edit, once its control is let go, becomes a tweak (tweaks.h)
@@ -495,6 +501,7 @@ private:
     };
     std::optional<PendingTweak> tweakPending_; // an inspector edit not let go yet
     bool tweakForKind_ = false; // new inspector tweaks: the whole kind, else this entity
+    std::string tweakStatus_;   // the Tweaks panel's last message
     std::string treeLayer_;           // a layer picked in the scene tree ("" none)
     void pickInTree(EntityId e, const std::string& layer); // a spawned entity or a layer (the other cleared)
     bool openSaveAs_ = false;

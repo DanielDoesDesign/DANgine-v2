@@ -184,6 +184,10 @@ A table whose rows read into a reflected struct (`reflectTable`, done by `tableR
 by the struct's fields (a bool is a checkbox, a float a drag with decimals) instead of guessing from
 the cells. `ed_tables <table>` brings a table's tab forward.
 
+**The Tweaks panel** (studio only, Tables tab, a tab beside Row in a layout saved before it): every
+tweak with Revert and Bake, and Bake all / Clear all (`docs/engine/tweaks.md`). Quick Edit has no
+Tweaks panel, by decision (`docs/design/STUDIO.md`).
+
 Saved custom layouts come later (`docs/design/STUDIO.md`). The code that saves and switches them is
 kept (`workspaces.h`, console `ed_workspace [<name>|save <name>|delete <name>]`); the bar's
 Workspace menu is gone. Quick Edit has no tabs: it is one layout that keeps itself per game

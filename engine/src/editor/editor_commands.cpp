@@ -13,6 +13,7 @@ namespace dangine {
 
 void registerEditorCommands(Editor& editor) {
     Editor* ed = &editor;
+    editor.registerTweakBakeCommands();
     // The editor is blocked where no level runs (a menu, a loading screen): its watches read 0 there.
     const auto watch = [ed](std::string_view name, std::function<double()> get, std::string_view description) {
         dangine::watch(name, [ed, get = std::move(get)] { return ed->hasScene() ? get() : 0.0; }, description);

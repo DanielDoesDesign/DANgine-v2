@@ -56,6 +56,17 @@ read on first use and written on every change:
 `was` is the value before the first tweak; reverting puts it back (or the kind's tweak, where an
 entity's own one goes). **Release builds ignore the file** (`kTweaksEnabled`): bake before a release.
 
+## Baking
+
+The studio's **Tweaks panel** (Tables tab, beside Row) lists every tweak: where it applies, the field
+or column, the value (its tooltip: the value before). Each row has **Revert** and **Bake**; the panel
+has **Bake all** and **Clear all** (with a confirmation). Bake sends a tweak to its real home:
+- **a cell:** its table's Save writes the CSV (every tweaked cell of that table);
+- **an entity:** the level file's entry gets `"components": {"Component": {"field": value}}` (the
+  layer under the tweaks), written as the editor saves levels;
+- **a kind:** a C++ default the editor cannot write: `tweaks_bake_list` gives each with where its
+  default lives, for the LLM to change; then `tweak_revert` it.
+
 ## API
 
 - `setTweak(scene, tweak)`: add or replace (same key), apply live, save. `tweakFor(scene, e, scope,
@@ -73,4 +84,6 @@ entity's own one goes). **Release builds ignore the file** (`kTweaksEnabled`): b
 - `table_set <table> <id> <column> <value>`: a cell tweak, as the tables window makes.
 - `tweaks`: the list, numbered, with the file.
 - `tweak_revert <index>`, `tweaks_clear`, `tweaks_reload`.
+- `tweaks_bake <index|all>` (the editor): as the panel's Bake / Bake all. `tweaks_bake_list`: the
+  kind tweaks for the C++.
 - Watch `tweak_count`.

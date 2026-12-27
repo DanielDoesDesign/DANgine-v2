@@ -1,6 +1,6 @@
 # The studio's tabs, reflection and tweaks
 
-Status (2026-12-28): approved; steps 1 to 9 done. It takes over `SCENE_TREE.md` step 6
+Status (2026-12-28): approved; steps 1 to 10 done. It takes over `SCENE_TREE.md` step 6
 (the UI viewer workspace); that plan's step 7 (the game's screens as panel folders) stays there.
 
 ## Decisions (the user, 2026-12-28)
@@ -140,6 +140,11 @@ Status (2026-12-28): approved; steps 1 to 9 done. It takes over `SCENE_TREE.md` 
     - The list, with revert, clear, bake.
     - Bake writes table tweaks to the CSVs and entity tweaks to the level file, and lists the C++
       ones for the LLM: console `tweaks_bake_list` gives each one with where its default lives.
+    *Done:* `editor_tweaks.cpp`: the panel (beside Row), `tweaks_bake <index|all>`,
+    `tweaks_bake_list`. Proven over MCP in the studio: three tweaks (a mobs cell, an entity, a kind)
+    listed with Revert and Bake; Bake on the entity wrote `"components"` into its riverlands entry;
+    Bake all saved mobs.csv and left the kind tweak; Clear all (confirmed) put it back; after a
+    restart the baked entry's value holds with no tweaks left. (Files restored after.)
 
 ## Open
 

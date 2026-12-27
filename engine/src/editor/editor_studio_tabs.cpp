@@ -81,12 +81,18 @@ void Editor::tablesWorkspace(ImGuiViewport* vp) {
     static bool checked = false;
     tabDock(vp, "studio_tables", checked, [](ImGuiID dock) {
         ImGuiID centre = dock;
-        const ImGuiID right = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Right, 0.28f, nullptr, &centre);
+        ImGuiID right = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Right, 0.28f, nullptr, &centre);
+        const ImGuiID below = ImGui::DockBuilderSplitNode(right, ImGuiDir_Down, 0.4f, nullptr, &right);
         ImGui::DockBuilderDockWindow("Tables###tables_sheet", centre);
         ImGui::DockBuilderDockWindow("Row###tables_row", right);
+        ImGui::DockBuilderDockWindow("Tweaks###tables_tweaks", below);
     });
     dockedPanel("Tables###tables_sheet", [] { dataTablesContents(); });
     dockedPanel("Row###tables_row", [] { dataTablesRowPanel(); });
+    // A layout saved before the Tweaks panel existed: it goes in with Row, as a tab.
+    if (const ImGuiWindow* row = ImGui::FindWindowByName("Row###tables_row"); row && row->DockId)
+        ImGui::SetNextWindowDockID(row->DockId, ImGuiCond_FirstUseEver);
+    dockedPanel("Tweaks###tables_tweaks", [this] { tweaksPanel(); });
 }
 
 // The UI tab: the game's panels at the left, the one picked drawn as the game would (ui_preview.h:

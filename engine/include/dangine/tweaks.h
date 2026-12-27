@@ -74,6 +74,8 @@ bool tweakFor(const Scene& scene, EntityId e, Tweak::Scope scope, std::string_vi
 bool setTweak(Scene& scene, Tweak tweak, std::string* why = nullptr);
 // Forgets a tweak and puts its old value back where it applied; false when unknown.
 bool revertTweak(Scene& scene, const std::string& key);
+// Forgets a tweak, leaving every value as it is: it was baked into its real home. False when unknown.
+bool dropTweak(const std::string& key);
 // Forgets every tweak (reverting the live values), and saves.
 void clearTweaks(Scene& scene);
 

@@ -112,6 +112,8 @@ Every key is a `bind_*` setting, rebindable in Settings > Controls.
 | `tweak` | tweak kind\|entity <entity> <Component.field> <value>: a tweak of that field for the entity's whole kind, or for this placed entity only (value as JSON: 2.5, true, [1,0.5,0], "text"); applied live and kept |
 | `tweak_revert` | tweak_revert <index>: forget one tweak (see tweaks); its old value goes back on the entities |
 | `tweaks` | tweaks: the tweaks not baked yet (index, where, Component.field = value, was) and their file |
+| `tweaks_bake` | tweaks_bake <index\|all>: bake a tweak (see tweaks) into its home: a table cell's table into its CSV, an entity's into its level file (kind tweaks: tweaks_bake_list) |
+| `tweaks_bake_list` | tweaks_bake_list: the kind tweaks, C++ defaults the editor cannot bake: each with where its default lives, for the LLM |
 | `tweaks_clear` | tweaks_clear: forget every tweak (their old values go back on the entities) |
 | `tweaks_reload` | tweaks_reload: read the tweaks file again and apply it to the live entities |
 | `ui_panels` | ui_panels: each open UI panel, its focused element and its elements with an id (text, box in canvas pixels) |
