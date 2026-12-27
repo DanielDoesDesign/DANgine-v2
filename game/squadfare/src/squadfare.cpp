@@ -72,7 +72,8 @@ bool Squadfare::init(GameContext& ctx) {
     Scene& scene = ctx.scene;
     registerAreaStream([] { return true; }); // small levels: every area at once
     sprites8::registerSprites8(scene);
-    registerTorso(scene); // sf_pitch, sf_torso_* (the two-layer player)
+    registerTorso(scene);
+    aim_.init(); // sf_aim_tilt, sf_aim_radius, sf_aim_debug // sf_pitch, sf_torso_* (the two-layer player)
     tiles::registerTileLevels(scene);        // tile maps (dangine_tiles): levels with "tiles": "maps/<name>.tiles"
 
     // The view (ThirdPersonCamera.gd): an ortho rig over the player, 30 degrees down, facing north-west.
@@ -157,9 +158,9 @@ void Squadfare::updateView(float dt) {
     cursorPoint_.reset();
     // The ray goes through the camera the picture was drawn with: the pixel camera's last view before
     // snapping (its zoom sets the size), or the rig's own before the first frame.
-    if (const auto ray = cursorRay(viewDrawn_ ? pixelCamera_.windowCamera() : activeCamera(ctx_->scene), ctx_->renderer)) {
-        cursorPoint_ = groundPoint(*ray, playerFeet().y); // the floor the player stands on
-    }
+    // The aim: that ray through the corrected plane at the body (AimController.gd), not the floor.
+    const Camera drawn = viewDrawn_ ? pixelCamera_.windowCamera() : activeCamera(ctx_->scene);
+    cursorPoint_ = aim_.update(cursorRay(drawn, ctx_->renderer), playerFeet(), drawn);
     // The agents (agent.h): the player is an agent the local player possesses. Its controller turns the
     // keys and the cursor into its intent, Squadfare's movement rules shape it, its body moves by it.
     Scene& scene = ctx_->scene;
@@ -249,6 +250,7 @@ void Squadfare::render(FrameContext& frame, const Camera& camera, GameView mode)
         drawOccupancy(occ_); // occ_draw 1
         if (editing) nav_.ensureField(ctx_->scene);
         flow_.drawDebug(focus);
+        if (!editing) aim_.drawDebug(); // sf_aim_debug
     }
     {
         DANGINE_ZONE("combat draw");

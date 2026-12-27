@@ -43,6 +43,7 @@ add_library(squadfare_game STATIC
     src/agents/stats/stamina.cpp
     src/agents/visual/agent_visual.cpp
     src/agents/visual/torso.cpp
+    src/agents/weapon/aim_controller.cpp
     src/agents/visual/characters.cpp
     src/agents/weapon/melee_attack.cpp
 )

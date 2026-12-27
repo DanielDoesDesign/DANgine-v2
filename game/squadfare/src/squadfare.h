@@ -4,6 +4,7 @@
 // The player is an agent (agents/agent_factory.h) moving by Squadfare's rules (agents/movement/) under
 // the camera rig (Q/E turn, Up/Down pitch, the mouse a free cursor), seen through the pixel camera
 // (dangine_pixelcam); combat (combat/combat.h); the match loop arrives in later steps.
+#include "agents/weapon/aim_controller.h"
 #include "combat/combat.h"
 #include "buildings/placement.h"
 #include "match/match.h"
@@ -53,6 +54,7 @@ private:
     std::string startVisual_; // the level's player_start "visual" (empty: sf_visual)
     bool viewDrawn_ = false; // the pixel camera has drawn a frame (its unsnapped camera aims the cursor)
     dangine::Occupancy occ_; // many movers (dangine_occupancy): the grid and the probed bodies' ground
+    AimController aim_;      // the cursor through the corrected plane: the aim target (agents/weapon/aim_controller.h)
     TileNavigation nav_;     // tile levels feed occ_ and flow_; the mobs' flow field towards the player
     double tickMs_ = 0.0;    // update's time last tick (watch sf_tick_ms)
     dangine::CVar* wakeRadius_ = nullptr; // sf_wake_radius
