@@ -20,6 +20,9 @@ namespace squadfare {
 inline constexpr const char* kPlayerField = "player";       // the flow field mobs follow
 inline constexpr const char* kBuildingsField = "buildings"; // a blocking modifier field: the buildings' tiles
 
+// The flow fields the level has now (the spawner panel's field picker); empty before attach.
+std::vector<std::string> flowFieldNames();
+
 class TileNavigation {
 public:
     void attach(dangine::Scene& scene, dangine::flowfield::FlowFields& flow, dangine::Occupancy& occ);

@@ -17,6 +17,12 @@
 
 namespace squadfare {
 
+namespace {
+dangine::flowfield::FlowFields* g_flow = nullptr; // the attached navigation's fields
+} // namespace
+
+std::vector<std::string> flowFieldNames() { return g_flow ? g_flow->names() : std::vector<std::string>{}; }
+
 using namespace dangine;
 namespace ff = dangine::flowfield;
 namespace tl = dangine::tiles;
@@ -48,6 +54,7 @@ float tileHeight(float x, float z) {
 
 void TileNavigation::attach(Scene& scene, ff::FlowFields& flow, Occupancy& occ) {
     flow_ = &flow;
+    g_flow = &flow;
     // The occupancy grid over the tile map: its bounds, its height, a step too high is a wall.
     occ.boundsHook = [](glm::vec2& min, glm::vec2& max) {
         if (const tl::TileMap* map = tl::currentTileMap()) {

@@ -1,4 +1,5 @@
 #include "editor/squadfare_editor.h"
+#include "editor/spawner_panel.h"
 #include "editor/tile_view.h"
 
 #include <dangine/editor/editor.h>
@@ -33,6 +34,7 @@ dangine::EditorLayer editorLayer() {
     layer.quickEdit.picking = true;
     layer.quickEdit.panels = {{"game_view", "View", [](dangine::Editor& ed) { ed.viewControls(); }},
                               {"game_tile", "Tile", [](dangine::Editor& ed) { ed.gameToolControls(); }}};
+    addSpawnerPanel(layer); // a spawner's settings under its params; Quick Edit's Spawner panel beside it
     return layer;
 }
 
