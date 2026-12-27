@@ -21,7 +21,7 @@ using namespace dangine;
 namespace cb = dangine::combat;
 
 namespace {
-constexpr float kSourceHeight = 648.0f; // the source's window (1152 x 648)
+constexpr float kSourceHeight = 576.0f; // the source's HUD viewport (1024 x 576, svc_scaler: scaled by the window height / 576)
 constexpr float kCharW = 6.0f, kLineH = 12.0f;
 const glm::vec4 kPanel(0.1f, 0.1f, 0.1f, 0.6f), kText(0.95f, 0.95f, 0.95f, 1.0f), kBarBack(0.1f, 0.1f, 0.1f, 0.8f);
 // hudUI.gd's slot styles.

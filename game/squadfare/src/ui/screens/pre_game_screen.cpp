@@ -12,7 +12,7 @@ namespace squadfare {
 using namespace dangine;
 
 namespace {
-constexpr float kSourceHeight = 648.0f, kLineH = 12.0f;
+constexpr float kSourceHeight = 576.0f, /* the menu viewport, svc_scaler */ kLineH = 12.0f;
 constexpr const char* kWelcome =
     "Welcome to WAR mode, this game mode means you build your base up and develop defences. You gather resources, and "
     "upgrade as you go. You eventually will have enough momentum to overpower the enemy. KEEP IT UP!";

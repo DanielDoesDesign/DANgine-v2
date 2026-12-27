@@ -37,3 +37,6 @@ done and what to confirm.
 11. **Engine: `r_window_size <w> <h>`.** The settings menu's RESOLUTION sizes the window
    (DisplayServer.window_set_size), so the engine gained a console command for it (engine.cpp, next to
    `pause`). Engine side, as made; or should the game call SDL itself?
+12. **Overlay manager: game side for now.** Health bars live in `ui/overlays/health_bars` (game), using
+   the engine's anchor. DECISIONS left "a per-thing overlay manager (health bars, agent overlays,
+   visibility rules)" open between engine and game; move it into `dangine_pixelcam` if other games want it?

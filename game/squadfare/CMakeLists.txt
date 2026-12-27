@@ -38,6 +38,7 @@ add_library(squadfare_game STATIC
     src/camera/zoom_keys.cpp
     src/navigation/tile_navigation.cpp
     src/match/match.cpp
+    src/ui/overlays/health_bars.cpp
     src/ui/overlays/player_tracker.cpp
     src/ui/hud/hud.cpp
     src/items/inventory.cpp

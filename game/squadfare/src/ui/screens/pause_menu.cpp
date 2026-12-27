@@ -13,7 +13,7 @@ namespace squadfare {
 using namespace dangine;
 
 namespace {
-constexpr float kSourceHeight = 648.0f, kCharW = 6.0f, kLineH = 12.0f;
+constexpr float kSourceHeight = 576.0f, /* the menu viewport, svc_scaler */ kCharW = 6.0f, kLineH = 12.0f;
 const glm::vec2 kRootOffset(-49.0f, 13.0f); // MenuRoot's offsets move the whole menu layer
 // The backdrop is Assets/images/bg1.jpg modulated to 0.137: nearly black (the picture is not ported).
 const glm::vec4 kBackdrop(0.05f, 0.05f, 0.06f, 0.97f);

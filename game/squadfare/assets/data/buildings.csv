@@ -1,5 +1,5 @@
-id,size_x,size_y,size_z,health,cost,model,model_half_damaged,model_quarter_damaged,model_destroyed,model_scale,model_lift
-command,3.4,3.5,3.4,2000,0,assets/models/buildings/command/command.obj,assets/models/buildings/command/command_damaged.obj,assets/models/buildings/command/command_destroyed.obj,assets/models/buildings/command/command_destroyed.obj,0.390625,0
-spawner,2.7,1.5,2.7,500,0,,,,,,
-turret,1,1.2,1,250,5,,,,,,
-generator,0.8,1,0.8,500,0,,,,,,
+id,size_x,size_y,size_z,health,cost,model,model_half_damaged,model_quarter_damaged,model_destroyed,model_scale,model_lift,health_bar,health_bar_lift
+command,3.4,3.5,3.4,2000,0,assets/models/buildings/command/command.obj,assets/models/buildings/command/command_damaged.obj,assets/models/buildings/command/command_destroyed.obj,assets/models/buildings/command/command_destroyed.obj,0.390625,0,building,3.9018922
+spawner,2.7,1.5,2.7,500,0,,,,,,,,
+turret,1,1.2,1,250,5,,,,,,,health,-1.0585363
+generator,0.8,1,0.8,500,0,,,,,,,building,2.2248034

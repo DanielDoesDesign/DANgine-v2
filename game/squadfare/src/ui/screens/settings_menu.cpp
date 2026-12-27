@@ -12,7 +12,7 @@ namespace squadfare {
 using namespace dangine;
 
 namespace {
-constexpr float kSourceHeight = 648.0f, kLineH = 12.0f;
+constexpr float kSourceHeight = 576.0f, /* the menu viewport, svc_scaler */ kLineH = 12.0f;
 const glm::vec2 kRootOffset(-49.0f, 13.0f); // MenuRoot's offsets move the whole menu layer
 const glm::vec4 kPanel(0.12f, 0.13f, 0.16f, 0.97f), kTab(0.08f, 0.09f, 0.12f, 0.95f), kText(0.95f, 0.95f, 0.95f, 1.0f);
 const glm::vec4 kEdge(0.55f, 0.6f, 0.7f, 1.0f), kTitle(1.0f, 0.86f, 0.35f, 1.0f);

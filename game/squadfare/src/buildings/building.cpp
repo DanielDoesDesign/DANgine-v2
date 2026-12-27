@@ -2,6 +2,7 @@
 #include "buildings/spawner/spawner.h"
 #include "buildings/building_visual.h"
 #include "buildings/turret.h"
+#include "ui/overlays/health_bars.h"
 
 #include <dangine/console.h>
 #include <dangine/combat/damage.h>
@@ -37,6 +38,8 @@ struct Kind {
     int cost = 0;         // gold to build one (0: not built by players)
     std::array<std::string, 4> models; // by BuildingState (building_visual.h); none: the blockout box
     float modelScale = 1.0f, modelLift = 0.0f;
+    std::string healthBar; // the HealthBarBroadcaster's overlay (health_bars.h): health, building, or none
+    float healthBarLift = 0.0f; // its HealthOverlayPosition (the generator's PromptOverlayPosition), metres
 };
 
 const std::vector<Kind>& kinds() {
@@ -58,6 +61,8 @@ const std::vector<Kind>& kinds() {
                         t.getString(row, "model_destroyed")};
             k.modelScale = t.getFloat(row, "model_scale", k.modelScale);
             k.modelLift = t.getFloat(row, "model_lift", k.modelLift);
+            k.healthBar = t.getString(row, "health_bar");
+            k.healthBarLift = t.getFloat(row, "health_bar_lift", 0.0f);
             out.push_back(std::move(k));
         }
         return out;
@@ -118,6 +123,7 @@ EntityId spawnBuilding(Scene& scene, const Kind& k, const glm::vec3& at, float y
     const glm::vec3 half(k.size.x * 0.5f, 0.0f, k.size.z * 0.5f);
     scene.world.collision.addBox({at - half, at + half + glm::vec3(0.0f, k.size.y, 0.0f)}, tag);
     reg.add<Building>(e, {.kind = k.name, .size = k.size, .colliderTag = tag});
+    if (const auto style = healthBarStyle(k.healthBar)) reg.add<HealthBar>(e, {*style, k.healthBarLift});
     if (k.name == "spawner") reg.add<Spawner>(e); // its props from the level entry (spawner.h)
     if (k.name == "turret") reg.add<TurretGun>(e); // turret.h
     return e;

@@ -23,6 +23,7 @@
 #include "agents/weapon/melee_attack.h"
 #include "game_types/spawn_points.h"
 #include "agents/respawn/respawn.h"
+#include "ui/overlays/health_bars.h"
 #include "ui/overlays/player_tracker.h"
 
 #include <dangine/agent.h>
@@ -70,6 +71,7 @@ glm::vec3 groundLookPoint(const Camera& camera, float height) {
 bool Squadfare::init(GameContext& ctx) {
     ctx_ = &ctx;
     pixelCamera_.attach(ctx.renderer);
+    registerHealthBars();
     registerPlayerTracker(ctx.scene, pixelCamera_); // the screen-layer test sprite over the player (H)
     // Sprites and blob shadows drawn on the pixel camera's texel grid: they step a texel at a time, with the ground.
     ctx.scene.drawSnap = [this](const glm::vec3& p) { return pixelCamera_.snapPoint(p); };
@@ -294,6 +296,7 @@ void Squadfare::drawHud(Renderer& r) {
         screens_.draw(r, canvas);
         return pixelCamera_.endScreenUI();
     }
+    drawHealthBars(r, ctx_->scene, pixelCamera_); // the overlays (OverlayManager), under the HUD
     pixelcam::drawScreenSprites(ctx_->scene, pixelCamera_, r); // world-anchored, under the HUD
     const glm::vec4 grey(0.75f, 0.75f, 0.8f, 1.0f);
     hud_.draw(r, canvas, ctx_->scene, combat_.guns(), match_); // hudUI.gd: currency, status, weapons, timer

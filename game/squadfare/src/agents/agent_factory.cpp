@@ -1,4 +1,5 @@
 #include "agents/agent_factory.h"
+#include "ui/overlays/health_bars.h"
 
 #include "agents/visual/torso.h"
 
@@ -146,6 +147,7 @@ EntityId spawnMob(Scene& scene, Occupancy& occ, const MobArchetype& m, glm::vec2
     reg.add<MeleeAttack>(e, {.damage = m.damage, .cooldown = m.attackCooldownOverride >= 0.0f ? m.attackCooldownOverride : m.attackCooldown, .reach = m.attackRange,
                              .knockback = m.knockback, .knockbackUp = m.knockbackUp});
     reg.add<cb::Health>(e, {.value = m.health, .max = m.health});
+    reg.add<HealthBar>(e, {HealthBarStyle::Wave, 0.5645193f}); // mob_visual_system.tscn: WaveHealthOverlay at HealthOverlayPosition
     reg.add<cb::Hurtbox>(e, {}); // the source's agents: radius 0.1, height 0.4
     reg.add<cb::Team>(e, {.id = kEnemyTeam});
     if (!m.loot.empty() && m.loot != "-") reg.add<LootDrop>(e, {m.loot});

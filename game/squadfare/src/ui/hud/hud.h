@@ -1,6 +1,6 @@
 #pragma once
-// The game HUD (Game/hudUI.gd on Game/UI/Layers/hud_layer.tscn, at the source's 1152 x 648 layout
-// scaled to the screen layer):
+// The game HUD (Game/hudUI.gd on Game/UI/Layers/hud_layer.tscn, in the source's 1024 x 576 HUD
+// viewport, which svc_scaler scales by the window height / 576; scaled the same to the screen layer):
 //   MetaResources (top left)        "CURRENCY: n" (our coins become the team's gold)
 //   PlayerStatusPanel (top centre)  HP, SP and JET bars with their values (player_status_panel.gd)
 //   WeaponHUD (right, centred)      slots 1..3: the gun's name and "ammo / max" (or "∞" without an ammo
