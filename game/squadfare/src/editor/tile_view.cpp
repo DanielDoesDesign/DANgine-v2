@@ -97,7 +97,7 @@ void drawHovered(const tl::TileMap& map, glm::ivec2 t) {
 } // namespace
 
 void addTileView(EditorLayer& layer) {
-    gMesh = cvars().add("sf_ed_tile_mesh", "0", "editor (Squadfare): the tiles' crease lines over the level");
+    gMesh = cvars().add("sf_ed_tile_mesh", "0", "editor (Squadfare): the tile grid and its crease lines over the level");
     gChunks = cvars().add("sf_ed_chunks", "0", "editor (Squadfare): the 16 x 16 chunk borders on the ground, each chunk's index");
     console().addCommand("sf_ed_pick", "sf_ed_pick <ox> <oy> <oz> <dx> <dy> <dz>: the tile a ray meets, as the editor's mouse picks it (sf_ed_tile_x / _z)",
                          [](const Console::Args& a, std::string& out) {
@@ -114,7 +114,7 @@ void addTileView(EditorLayer& layer) {
         if (prev) prev();
         using K = EditorSetting::Kind;
         addEditorViewControl({"sf_ed_tile_mesh", "Tile mesh", K::Toggle, 0.0f, 1.0f, "%.0f",
-                              "The tiles' creases as lines (a tile's rim, slopes meeting; none across flat ground). With it (or Chunk outlines) on, the mouse highlights a tile."});
+                              "The tile grid, and brighter where the ground creases (a tile's rim, slopes meeting); no diagonals inside a tile. With it (or Chunk outlines) on, the mouse highlights a tile."});
         addEditorViewControl({"sf_ed_chunks", "Chunk outlines", K::Toggle, 0.0f, 1.0f, "%.0f",
                               "The 16 x 16 tile chunks' borders on the ground, and each chunk's index (x, z)."});
     };
@@ -131,9 +131,10 @@ void addTileView(EditorLayer& layer) {
         if (prev) prev(s, r);
         const tl::TileMap* map = tl::currentTileMap();
         if (!map) return;
-        if (gMesh->asBool()) { // the creases only: a tile's rim, slopes meeting; no lines across flat ground
+        if (gMesh->asBool()) { // the tile grid as long lines, the creases over it; no diagonals inside a tile
             for (const LevelView::Static& st : s.world.view.statics) r.drawOverlayWire(st.mesh, glm::mat4(1.0f), glm::vec4(0.0f)); // hides lines behind hills
-            if (const MeshHandle edges = tl::tileEdges(r)) r.drawOverlayWire(edges, glm::mat4(1.0f), {0.4f, 0.9f, 1.0f, 0.6f}, edges);
+            if (const MeshHandle grid = tl::tileGrid(r)) r.drawOverlayWire(grid, glm::mat4(1.0f), {0.4f, 0.9f, 1.0f, 0.3f}, grid);
+            if (const MeshHandle edges = tl::tileEdges(r)) r.drawOverlayWire(edges, glm::mat4(1.0f), {0.4f, 0.9f, 1.0f, 0.7f}, edges);
         }
         if (gChunks->asBool()) drawChunks(*map);
         if (viewOn())

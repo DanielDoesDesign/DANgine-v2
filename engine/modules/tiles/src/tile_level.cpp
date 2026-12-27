@@ -38,6 +38,13 @@ using nlohmann::json;
 namespace {
 
 // The loaded tile level (one scene at a time, like the engine's other loaders).
+// A line mesh of the loaded level (tileEdges, tileGrid) and the level it was made for.
+struct CachedLines {
+    MeshHandle mesh = 0;
+    Renderer* renderer = nullptr;
+    int generation = -1;
+};
+
 struct TileLevelState {
     TileLevelSettings settings;
     std::shared_ptr<const TileMap> map; // null: not a tile level
@@ -50,9 +57,7 @@ struct TileLevelState {
     TextureHandle white = 0;      // the coloured statics' texture
     std::shared_ptr<const TileMaterials> materials; // the level's, for meshing again (tileEdges)
     std::shared_ptr<const TileLook> look;
-    MeshHandle edges = 0;         // tileEdges: the level's crease lines, made on first ask
-    Renderer* edgesFor = nullptr;
-    int edgesGeneration = -1;
+    CachedLines edgeLines, gridLines; // tileEdges, tileGrid: made on first ask
 };
 
 // A chunk as a job's prepare leaves it: its meshes and its collision shape.
@@ -142,8 +147,10 @@ void clearTiles(Scene&) {
     for (const Job& j : s.jobs) j.cancel();
     s.jobs.clear();
     s.map.reset();
-    if (s.edges && s.edgesFor) s.edgesFor->destroyMesh(s.edges);
-    s.edges = 0;
+    for (CachedLines* c : {&s.edgeLines, &s.gridLines}) {
+        if (c->mesh && c->renderer) c->renderer->destroyMesh(c->mesh);
+        *c = {};
+    }
     ++s.generation;
 }
 
@@ -297,29 +304,108 @@ bool loadTiles(Scene& scene, const json& level) {
 
 const TileMap* currentTileMap() { return state().map.get(); }
 
-MeshHandle tileEdges(Renderer& r) {
+namespace {
+
+// A line mesh made from the loaded level on first ask and kept until it changes.
+template <class Build>
+MeshHandle cachedLines(CachedLines& c, Renderer& r, const char* what, Build build) {
     TileLevelState& s = state();
     if (!s.map || !s.materials || !s.look) return 0;
-    if (s.edges && s.edgesFor == &r && s.edgesGeneration == s.generation) return s.edges;
-    if (s.edges && s.edgesFor == &r) r.destroyMesh(s.edges);
-    // The whole map as one surface (chunks welded), so flat ground across a chunk border shows no line.
+    if (c.mesh && c.renderer == &r && c.generation == s.generation) return c.mesh;
+    if (c.mesh && c.renderer == &r) r.destroyMesh(c.mesh);
     const auto t0 = std::chrono::steady_clock::now();
-    MeshData all;
-    for (int cz = 0; cz < s.map->chunksZ(); ++cz)
-        for (int cx = 0; cx < s.map->chunksX(); ++cx)
-            for (const glm::vec3& p : buildTileChunk(*s.map, *s.materials, *s.look, cx, cz).collision) {
-                Vertex v{};
-                v.position = p;
-                all.indices.push_back(static_cast<std::uint32_t>(all.vertices.size()));
-                all.vertices.push_back(v);
-            }
-    const MeshData lines = featureEdges(all);
-    s.edges = lines.indices.empty() ? 0 : r.createMesh(lines);
-    s.edgesFor = &r;
-    s.edgesGeneration = s.generation;
-    log::info("tiles: crease lines {} ({:.0f} ms)", lines.indices.size() / 2,
+    const MeshData lines = build(s);
+    c = {lines.indices.empty() ? 0 : r.createMesh(lines), &r, s.generation};
+    log::info("tiles: {} {} ({:.0f} ms)", what, lines.indices.size() / 2,
               std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
-    return s.edges;
+    return c.mesh;
+}
+
+void addLine(MeshData& m, const glm::vec3& a, const glm::vec3& b) {
+    const auto first = static_cast<std::uint32_t>(m.vertices.size());
+    Vertex v{};
+    v.position = a;
+    m.vertices.push_back(v);
+    v.position = b;
+    m.vertices.push_back(v);
+    m.indices.push_back(first);
+    m.indices.push_back(first + 1);
+}
+
+// One grid line, a tile edge at a time, joined into long lines: a piece that carries straight on from
+// the last (same point, same direction) lengthens it, so flat or evenly sloped ground is one line.
+struct LongLine {
+    MeshData& out;
+    bool open = false;
+    glm::vec3 a{}, b{};
+    void add(const glm::vec3& p, const glm::vec3& q) {
+        if (open && glm::length(p - b) < 1e-4f && glm::length(glm::cross(glm::normalize(b - a), glm::normalize(q - p))) < 1e-4f) {
+            b = q;
+            return;
+        }
+        end();
+        a = p, b = q, open = true;
+    }
+    void end() {
+        if (open) addLine(out, a, b);
+        open = false;
+    }
+};
+
+// The tile edge (x, z) -> along +x (alongX) or +z, on the higher of the two tiles it parts.
+std::pair<glm::vec3, glm::vec3> tileEdge(const TileMap& map, int x, int z, bool alongX) {
+    // Corners are TL (x, z), TR (x+1, z), BR (x+1, z+1), BL (x, z+1).
+    float h0 = -std::numeric_limits<float>::infinity(), h1 = h0;
+    const auto take = [&](int tx, int tz, int c0, int c1) {
+        if (!map.contains(tx, tz)) return;
+        const auto c = tileTopCorners(map, tx, tz);
+        h0 = std::max(h0, c[static_cast<std::size_t>(c0)].y), h1 = std::max(h1, c[static_cast<std::size_t>(c1)].y);
+    };
+    if (alongX) take(x, z - 1, 3, 2), take(x, z, 0, 1); // the tile above's bottom edge, the one below's top
+    else take(x - 1, z, 1, 2), take(x, z, 0, 3);        // the tile left's right edge, the one right's left
+    // A little over the surface: lying on it, the surface that hides what is behind hills hides it too.
+    constexpr float kLift = 0.02f;
+    h0 += kLift, h1 += kLift;
+    const glm::vec3 p(static_cast<float>(x), h0, static_cast<float>(z));
+    return {p, alongX ? glm::vec3(x + 1.0f, h1, static_cast<float>(z)) : glm::vec3(static_cast<float>(x), h1, z + 1.0f)};
+}
+
+} // namespace
+
+MeshHandle tileEdges(Renderer& r) {
+    return cachedLines(state().edgeLines, r, "crease lines", [](const TileLevelState& s) {
+        // The whole map as one surface (chunks welded), so flat ground across a chunk border shows no line.
+        MeshData all;
+        for (int cz = 0; cz < s.map->chunksZ(); ++cz)
+            for (int cx = 0; cx < s.map->chunksX(); ++cx)
+                for (const glm::vec3& p : buildTileChunk(*s.map, *s.materials, *s.look, cx, cz).collision) {
+                    Vertex v{};
+                    v.position = p;
+                    all.indices.push_back(static_cast<std::uint32_t>(all.vertices.size()));
+                    all.vertices.push_back(v);
+                }
+        return featureEdges(all);
+    });
+}
+
+MeshHandle tileGrid(Renderer& r) {
+    return cachedLines(state().gridLines, r, "grid lines", [](const TileLevelState& s) {
+        const TileMap& map = *s.map;
+        MeshData out;
+        out.lines = true;
+        LongLine line{out};
+        for (int z = 0; z <= map.height; ++z, line.end())
+            for (int x = 0; x < map.width; ++x) {
+                const auto [p, q] = tileEdge(map, x, z, true);
+                line.add(p, q);
+            }
+        for (int x = 0; x <= map.width; ++x, line.end())
+            for (int z = 0; z < map.height; ++z) {
+                const auto [p, q] = tileEdge(map, x, z, false);
+                line.add(p, q);
+            }
+        return out;
+    });
 }
 
 void registerTileLevels(Scene& scene, TileLevelSettings settings) {

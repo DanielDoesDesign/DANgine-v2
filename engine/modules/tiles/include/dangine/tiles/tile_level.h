@@ -48,5 +48,9 @@ const TileMap* currentTileMap();
 // border; flat and evenly sloped ground shows no lines inside it. Made on first ask (meshes the
 // level again, on this thread) and kept until the level changes; 0 when not a tile level.
 MeshHandle tileEdges(Renderer& r);
+// The tile grid on the loaded level's surface (a line mesh, kept like tileEdges): every tile edge,
+// joined into long lines that break only where the ground bends, so a flat or evenly sloped stretch
+// is one line however many tiles it crosses. On a wall between two heights it follows the top.
+MeshHandle tileGrid(Renderer& r);
 
 } // namespace dangine::tiles
