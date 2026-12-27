@@ -317,7 +317,7 @@ void Editor::placeUi() {
 // mode bar); then the actions for the selection.
 void Editor::toolsUi() {
     toolListUi();
-    gameToolsUi();
+    if (quick_.panels.empty()) gameToolsUi(); // else in the game's panels, docked under Tools
     selectionActionsUi();
 }
 

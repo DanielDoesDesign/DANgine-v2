@@ -11,9 +11,10 @@ the game needs something another game could use, it moves into the engine (see
 
 The sandbox is parked (off by default, `DANGINE_BUILD_SANDBOX`). Things to do when it comes back:
 
-- **The editor's View > Areas toggle** (the user, 2026-12-27): it now shows only where the open level
-  has dungeon areas (`levelAreas`), so Squadfare does not get it. Check it is back for the sandbox's
-  dungeons; if not, add it back for the sandbox.
+- **The editor's Areas toggle** (the user, 2026-12-27): it was a View menu item shown only where the
+  open level has dungeon areas; since 2026-12-28 it is Editor settings > Display > Areas (always
+  listed, the studio's View menu holds only the camera and layout). Check it still works on the
+  sandbox's dungeons.
 - **The scene state machine** (`docs/engine/scenes.md`): the sandbox runs on its own `App`, not
   `runGame`, so it still owns one scene. Move it onto scene states like Squadfare.
 

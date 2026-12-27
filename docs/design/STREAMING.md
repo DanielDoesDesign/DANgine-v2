@@ -50,7 +50,7 @@ gallery gate scenario still teleports.
 ## Stage 5: authoring
 
 - **Editor:** edit near-camera chunks and areas and save per chunk or area; place linked portals;
-  show chunk borders, areas and portals (areas and portals are already shown: View > Areas).
+  show chunk borders, areas and portals (areas and portals are already shown: the editor settings, Display > Areas).
 - Keep `docs/engine/streaming.md` current: chunk format, area and portal rules, budgets, linked
   portals.
 

@@ -1259,6 +1259,103 @@ void Editor::setMaximized(const std::string& view) {
     maximized_ = view;
 }
 
+// The studio's bar, as Quick Edit's: the document's menus, then Settings as one click (its window's
+// View page ticks the panels; Display, Look, Style, Colours and the game's pages follow).
+void Editor::studioMenuBar() {
+    const ImGuiIO& io = ImGui::GetIO();
+    if (ImGui::BeginMenu("File")) {
+        if (ImGui::MenuItem("Save", "Ctrl+S")) {
+            if (savedAs_.empty()) openSaveAs_ = true;
+            else save("", status_);
+        }
+        if (ImGui::MenuItem("Save as...")) openSaveAs_ = true;
+        ImGui::Separator();
+        if (ImGui::MenuItem("New level...")) newDialog_ = true;
+        if (ImGui::MenuItem("Open level...", "Ctrl+O")) openDialog_ = true;
+        if (ImGui::BeginMenu("Recent", !recent_.names().empty())) {
+            for (const std::string& level : recent_.names()) {
+                if (ImGui::MenuItem(level.c_str(), nullptr, level == scene_->world.name)) openLevel_ = level;
+            }
+            ImGui::EndMenu();
+        }
+        if (has(edmod::DataTables)) {
+            ImGui::Separator();
+            dataTablesMenuItem();
+        }
+        ImGui::Separator();
+        if (ImGui::MenuItem("Quit")) console().exec("quit");
+        ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu("Edit")) {
+        if (ImGui::MenuItem("Undo", "Ctrl+Z", false, !undo_.empty())) undo();
+        if (ImGui::MenuItem("Redo", "Ctrl+Y", false, !redo_.empty())) redo();
+        ImGui::Separator();
+        if (ImGui::MenuItem("Duplicate", "Ctrl+D", false, item() != nullptr)) duplicate();
+        if (ImGui::MenuItem("Delete", "Del", false, item() != nullptr)) remove();
+        ImGui::Separator();
+        if (ImGui::MenuItem("Set player start at the camera")) {
+            const Camera& cam = viewCamera();
+            const std::optional<Hit> down = castRay(cam.position, {0.0f, -1.0f, 0.0f}, 200.0f); // the ground below
+            setPlayerStart(down ? down->point : cam.position, glm::degrees(cam.yaw));
+        }
+        ImGui::Separator();
+        if (ImGui::MenuItem("Controls...")) showControls_ = true;
+        ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu("View")) { // the viewport: its camera and the views' layout (the panels: Settings > View)
+        const std::string flyKey = keyName(boundKey(Act::Fly));
+        if (view_.home() != EditorViewMode::Fly) {
+            const char* home = view_.home() == EditorViewMode::Iso ? "Camera: iso (pan, zoom)" : "Camera: the game's";
+            if (ImGui::MenuItem(home, nullptr, view_.mode() == view_.home())) view_.setMode(*scene_, view_.home());
+            if (ImGui::MenuItem("Camera: fly", flyKey.c_str(), flying())) view_.setMode(*scene_, EditorViewMode::Fly);
+            if (view_.isoView(*scene_) && ImGui::MenuItem("Free rotation", nullptr, view_.freeRotation())) // middle drag turns the iso view
+                view_.setFreeRotation(!view_.freeRotation());
+            ImGui::Separator();
+        }
+        if (has(edmod::Ortho) && ImGui::MenuItem("Four views", nullptr, maximized_.empty())) showOrtho_ = true, setMaximized("");
+        if (ImGui::MenuItem("3D only", nullptr, maximized_ == "3D")) setMaximized("3D"); // (each view: Maximise / Restore)
+        if (has(edmod::Ortho) && ImGui::MenuItem("Frame selection", "F")) frameViews_ = true;
+        ImGui::Separator();
+        if (ImGui::MenuItem("Reset layout")) layoutBuilt_ = false, maximized_.clear(), splitSizes_.clear(), restoreSplits_ = false;
+        ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu("Play")) {
+        if (ImGui::MenuItem("Play from the player start", "F4")) playRequested_ = true;
+        if (ImGui::MenuItem("Edit in the full window, on foot", "Enter")) fullWindowRequested_ = true;
+        ImGui::EndMenu();
+    }
+    if (ImGui::MenuItem("Settings")) showSettings_ = true; // a click: the settings window, as Quick Edit's
+    const std::string title = scene_->world.name + (dirty_ ? "  (unsaved)" : "");
+    ImGui::SameLine(io.DisplaySize.x - ImGui::CalcTextSize(title.c_str()).x - ImGui::GetFontSize() * 2.7f);
+    simBadge();
+    ImGui::SameLine();
+    ImGui::TextDisabled("%s", title.c_str());
+}
+
+// The status bar: the tool, what the cursor is on, the last message; the keys hint at the right when
+// there is room for it (a long message wins), the frame rate.
+void Editor::studioStatusBar() {
+    const ImGuiIO& io = ImGui::GetIO();
+    const float em = ImGui::GetFontSize(); // columns in font units, so a bigger font still fits
+    ImGui::Text("%s", currentTool().label);
+    ImGui::SameLine(em * 7.0f);
+    ImGui::TextDisabled("%s", hoverShown_.empty() ? hoverText().c_str() : hoverShown_.c_str());
+    ImGui::SameLine(std::max(em * 20.0f, ImGui::GetItemRectMax().x - ImGui::GetWindowPos().x + em)); // after a long hover (the area)
+    ImGui::TextUnformatted(status_.c_str());
+    const float used = ImGui::GetItemRectMax().x - ImGui::GetWindowPos().x;
+    const char* hint = looking_ ? "3D: mouse looks, WASD fly; let go for the cursor"
+                                : "3D: click selects, hold right click to fly; Enter: full window, F4: play";
+    const std::string fps = std::format("{:.0f} fps", io.Framerate);
+    const float fpsW = ImGui::CalcTextSize("0000 fps").x;
+    const float hintX = io.DisplaySize.x - fpsW - ImGui::CalcTextSize(hint).x - em * 2.0f;
+    if (hintX > used + em * 2.0f) {
+        ImGui::SameLine(hintX);
+        ImGui::TextDisabled("%s", hint);
+    }
+    ImGui::SameLine(io.DisplaySize.x - fpsW - em * 0.5f);
+    ImGui::TextUnformatted(fps.c_str());
+}
+
 void Editor::studioUi() {
     const ImGuiIO& io = ImGui::GetIO();
     // The bars are side bars of the height measured inside one (barHeight_): ImGui's own
@@ -1269,122 +1366,13 @@ void Editor::studioUi() {
     constexpr ImGuiWindowFlags kBar = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_MenuBar;
     if (ImGui::BeginViewportSideBar("##MainMenuBar", vp, ImGuiDir_Up, bar, kBar) && ImGui::BeginMenuBar()) {
         barHeight_ = ImGui::GetCurrentWindow()->MenuBarHeight;
-        if (ImGui::BeginMenu("File")) {
-            if (ImGui::MenuItem("Save", "Ctrl+S")) {
-                if (savedAs_.empty()) openSaveAs_ = true;
-                else save("", status_);
-            }
-            if (ImGui::MenuItem("Save as...")) openSaveAs_ = true;
-            ImGui::Separator();
-            if (ImGui::MenuItem("New level...")) newDialog_ = true;
-            if (ImGui::MenuItem("Open level...", "Ctrl+O")) openDialog_ = true;
-            if (ImGui::BeginMenu("Recent", !recent_.names().empty())) {
-                for (const std::string& level : recent_.names()) {
-                    if (ImGui::MenuItem(level.c_str(), nullptr, level == scene_->world.name)) openLevel_ = level;
-                }
-                ImGui::EndMenu();
-            }
-            ImGui::Separator();
-            if (ImGui::MenuItem("Quit")) console().exec("quit");
-            ImGui::EndMenu();
-        }
-        if (ImGui::BeginMenu("Edit")) {
-            if (ImGui::MenuItem("Undo", "Ctrl+Z", false, !undo_.empty())) undo();
-            if (ImGui::MenuItem("Redo", "Ctrl+Y", false, !redo_.empty())) redo();
-            ImGui::Separator();
-            if (ImGui::MenuItem("Duplicate", "Ctrl+D", false, item() != nullptr)) duplicate();
-            if (ImGui::MenuItem("Delete", "Del", false, item() != nullptr)) remove();
-            ImGui::EndMenu();
-        }
-        if (ImGui::BeginMenu("View")) {
-            // The 3D viewport's camera modes: its home mode and flying.
-            const std::string flyKey = keyName(boundKey(Act::Fly));
-            if (view_.home() != EditorViewMode::Fly) {
-                const char* home = view_.home() == EditorViewMode::Iso ? "Camera: iso (pan, zoom)" : "Camera: the game's";
-                if (ImGui::MenuItem(home, nullptr, view_.mode() == view_.home())) view_.setMode(*scene_, view_.home());
-                if (ImGui::MenuItem("Camera: fly", flyKey.c_str(), flying())) view_.setMode(*scene_, EditorViewMode::Fly);
-                ImGui::Separator();
-            }
-            if (has(edmod::Ortho) && ImGui::MenuItem("Four views", nullptr, maximized_.empty())) showOrtho_ = true, setMaximized("");
-            if (ImGui::MenuItem("3D only", nullptr, maximized_ == "3D")) setMaximized("3D"); // (each view: Maximise / Restore)
-            if (has(edmod::Ortho) && ImGui::MenuItem("Frame selection", "F")) frameViews_ = true;
-            if (ImGui::MenuItem("Reset layout")) layoutBuilt_ = false, maximized_.clear(), splitSizes_.clear(), restoreSplits_ = false;
-            if (CVar* prof = cvars().find("prof_window"); prof && ImGui::MenuItem("Profiler", nullptr, prof->asBool())) // its own window, in play too
-                cvars().set("prof_window", prof->asBool() ? "0" : "1");
-            if (has(edmod::DataTables)) dataTablesMenuItem();
-            if (CVar* px = cvars().find("ed_pixel_view"); px && view_.home() == EditorViewMode::Iso &&
-                                                         ImGui::MenuItem("Pixel view", nullptr, px->asBool())) { // the game's pixel way (GameView::PixelTool)
-                cvars().set("ed_pixel_view", px->asBool() ? "0" : "1");
-                saveEditorSettings(false);
-            }
-            if (view_.isoView(*scene_) && ImGui::MenuItem("Free rotation", nullptr, view_.freeRotation())) // middle drag turns the iso view
-                view_.setFreeRotation(!view_.freeRotation());
-            CVar* wire = cvars().find("r_wireframe");
-            if (wire && ImGui::MenuItem("Wireframe 3D", nullptr, wire->asBool())) cvars().set("r_wireframe", wire->asBool() ? "0" : "1");
-            if (CVar* w = cvars().find("ed_wire"); w && ImGui::MenuItem("Wireframe overlay", nullptr, w->asBool()))
-                cvars().set("ed_wire", w->asBool() ? "0" : "1");
-            if (!levelAreas(*scene_).areas.empty() && ImGui::MenuItem("Areas", nullptr, areasShown(true))) { // dungeon areas and portals (area_view.h), only where the level has them; kept in the settings
-                cvars().set("ed_areas", areasShown(true) ? "0" : "1");
-                saveEditorSettings(false);
-            }
-            if (CVar* c = cvars().find("r_show_chunks"); c && ImGui::MenuItem("Chunks", nullptr, c->asBool())) // overworld chunks (chunk_view.h)
-                cvars().set("r_show_chunks", c->asBool() ? "0" : "1");
-            if (!editorViewControls().empty()) ImGui::Separator(); // the game's (as in the Edit mode panel's View)
-            for (const EditorSetting& o : editorViewControls()) {
-                CVar* v = cvars().find(o.cvar);
-                if (!v) continue;
-                if (o.kind == EditorSetting::Kind::Toggle) {
-                    ImGui::PushStyleColor(ImGuiCol_Text, editorGameColour());
-                    const bool clicked = ImGui::MenuItem(o.label, nullptr, v->asBool());
-                    ImGui::PopStyleColor();
-                    if (clicked) cvars().set(o.cvar, v->asBool() ? "0" : "1");
-                    if (*o.help && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", o.help);
-                } else {
-                    editorSettingWidget(o);
-                }
-            }
-            ImGui::EndMenu();
-        }
-        if (ImGui::BeginMenu("Settings")) {
-            if (ImGui::MenuItem("Editor settings...")) showSettings_ = true;
-            if (ImGui::MenuItem("Editor controls...")) showControls_ = true;
-            if (ImGui::MenuItem("Light mode", nullptr, editorLightMode())) setEditorLightMode(!editorLightMode()); // the look's theme
-            ImGui::EndMenu();
-        }
-        if (ImGui::BeginMenu("Play")) {
-            if (ImGui::MenuItem("Play from the player start", "F4")) playRequested_ = true;
-            if (ImGui::MenuItem("Edit in the full window, on foot", "Enter")) fullWindowRequested_ = true;
-            if (ImGui::MenuItem("Set player start at the camera")) {
-                const Camera& cam = viewCamera();
-                const std::optional<Hit> down = castRay(cam.position, {0.0f, -1.0f, 0.0f}, 200.0f); // the ground below
-                setPlayerStart(down ? down->point : cam.position, glm::degrees(cam.yaw));
-            }
-            ImGui::EndMenu();
-        }
-        const std::string title = scene_->world.name + (dirty_ ? "  (unsaved)" : "");
-        ImGui::SameLine(io.DisplaySize.x - ImGui::CalcTextSize(title.c_str()).x - ImGui::GetFontSize() * 2.7f);
-        simBadge();
-        ImGui::SameLine();
-        ImGui::TextDisabled("%s", title.c_str());
+        studioMenuBar();
         ImGui::EndMenuBar();
     }
     ImGui::End();
     if (ImGui::BeginViewportSideBar("##status", vp, ImGuiDir_Down, bar, kBar)) {
         if (ImGui::BeginMenuBar()) {
-            const float em = ImGui::GetFontSize(); // columns in font units, so a bigger font still fits
-            ImGui::Text("%s", currentTool().label);
-            ImGui::SameLine(em * 7.0f);
-            ImGui::TextDisabled("%s", hoverShown_.empty() ? hoverText().c_str() : hoverShown_.c_str());
-            ImGui::SameLine(std::max(em * 20.0f, ImGui::GetItemRectMax().x - ImGui::GetWindowPos().x + em)); // after a long hover (the area)
-            ImGui::TextUnformatted(status_.c_str());
-            const char* hint = looking_ ? "3D: mouse looks, WASD fly; let go for the cursor"
-                                        : "3D: click selects, hold right click to fly; Enter: full window, F4: play";
-            const std::string fps = std::format("{:.0f} fps", io.Framerate);
-            const float fpsW = ImGui::CalcTextSize("0000 fps").x;
-            ImGui::SameLine(io.DisplaySize.x - fpsW - ImGui::CalcTextSize(hint).x - em * 2.0f);
-            ImGui::TextDisabled("%s", hint);
-            ImGui::SameLine(io.DisplaySize.x - fpsW - em * 0.5f);
-            ImGui::TextUnformatted(fps.c_str());
+            studioStatusBar();
             ImGui::EndMenuBar();
         }
     }
@@ -1408,7 +1396,9 @@ void Editor::studioUi() {
         ImGui::DockBuilderAddNode(dock, ImGuiDockNodeFlags_DockSpace);
         ImGui::DockBuilderSetNodeSize(dock, vp->WorkSize);
         ImGuiID centre = dock;
-        const ImGuiID left = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Left, 0.17f, nullptr, &centre);
+        ImGuiID left = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Left, 0.2f, nullptr, &centre);
+        ImGuiID gameNode = 0; // the game's panels, tabbed under Tools
+        if (!quick_.panels.empty()) gameNode = ImGui::DockBuilderSplitNode(left, ImGuiDir_Down, 0.45f, nullptr, &left);
         ImGuiID right = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Right, 0.24f, nullptr, &centre);
         ImGuiID props = 0;
         const ImGuiID outliner = ImGui::DockBuilderSplitNode(right, ImGuiDir_Up, 0.45f, nullptr, &props);
@@ -1418,6 +1408,7 @@ void Editor::studioUi() {
         const ImGuiID topLeft = ImGui::DockBuilderSplitNode(topRow, ImGuiDir_Left, 0.5f, nullptr, &topRight);
         const ImGuiID bottomLeft = ImGui::DockBuilderSplitNode(bottom, ImGuiDir_Left, 0.5f, nullptr, &bottomRight);
         ImGui::DockBuilderDockWindow("Tools", left);
+        for (const QuickEditPanel& p : quick_.panels) ImGui::DockBuilderDockWindow(std::format("{}###studio_{}", p.title, p.id).c_str(), gameNode);
         ImGui::DockBuilderDockWindow("Outliner", outliner);
         ImGui::DockBuilderDockWindow("Properties", props);
         ImGui::DockBuilderDockWindow("Top", topLeft);
@@ -1438,12 +1429,25 @@ void Editor::studioUi() {
         for (const auto& [id, size] : splitSizes_)
             if (ImGuiDockNode* n = ImGui::DockBuilderGetNode(id)) n->SizeRef = size;
     }
-    if (ImGui::Begin("Tools")) toolsUi();
-    ImGui::End();
-    if (ImGui::Begin("Outliner")) outlinerUi();
-    ImGui::End();
-    if (ImGui::Begin("Properties")) selectionUi();
-    ImGui::End();
+    // The panels, each closable (Settings > View ticks them back).
+    const auto panel = [this](const char* id, const std::string& name, bool game, const std::function<void()>& body) {
+        if (!studioShown(id)) return;
+        bool open = true;
+        ImGuiWindowClass cls; // its tab's close button only, not the dock node's too (that closes the whole node)
+        cls.DockNodeFlagsOverrideSet = ImGuiDockNodeFlags_NoCloseButton;
+        ImGui::SetNextWindowClass(&cls);
+        if (game) ImGui::PushStyleColor(ImGuiCol_Text, editorGameColour());
+        const bool drawn = ImGui::Begin(name.c_str(), &open);
+        if (game) ImGui::PopStyleColor();
+        if (drawn) body();
+        ImGui::End();
+        if (!open) setStudioShown(id, false);
+    };
+    panel("tools", "Tools", false, [this] { toolsUi(); });
+    panel("outliner", "Outliner", false, [this] { outlinerUi(); });
+    panel("properties", "Properties", false, [this] { selectionUi(); });
+    for (const QuickEditPanel& p : quick_.panels) // the game's, as in Quick Edit
+        panel(p.id.c_str(), std::format("{}###studio_{}", p.title, p.id), true, [this, &p] { p.draw(*this); });
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
     // A maximised view: only it is submitted, so its docked neighbours give it their room.
     const auto shown = [&](const char* view) { return maximized_.empty() || maximized_ == view; };

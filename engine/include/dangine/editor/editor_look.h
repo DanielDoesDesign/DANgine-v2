@@ -26,9 +26,6 @@ void loadEditorLook();
 void applyPendingEditorLook();
 // The active profile's look, as last applied: the editor draws its windows inside it.
 const ImGuiLook& editorLook();
-// Settings > Light mode: the active profile on the Light preset, or back on Slate.
-bool editorLightMode();
-void setEditorLightMode(bool light);
 
 // The settings pages; each applies and saves on a change.
 void editorLookPage();    // profile, theme preset, font, size, hinting, preview

@@ -133,7 +133,7 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `draw_backend` | `gl` | what draws draw.h's shapes: gl (the renderer's overlay lines and 2D canvas) or blend2d (anti-aliased, on a Blend2D canvas) |
 | `ed_areas` | `0` | editor: outline the dungeon's areas (a colour each) and portals in the 3D and ortho views |
 | `ed_gizmo_size` | `0.14` | editor: gizmo handle length as a part of the view height |
-| `ed_pixel_view` | `0` | editor: the 3D view's iso camera drawn the game's pixel way (View > Pixel view) |
+| `ed_pixel_view` | `0` | editor: the 3D view's iso camera drawn the game's pixel way (Editor settings > Display) |
 | `ed_right_click` | `0` | editor in game: right click 0 toggles the cursor (free / captured), 1 hold to look (the cursor is free otherwise) |
 | `ed_studio_return` | `0` | editor: F10 from the game opens the studio with the game 0 paused (F4 resumes it), 1 stopped |
 | `ed_wire` | `0` | editor: white full-resolution wireframe over the level geometry |

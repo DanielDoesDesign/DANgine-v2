@@ -46,7 +46,7 @@ in the debug overlay show it working.
   `ar_portals_passed`, `ar_statics_hidden`.
 - **Entities** (`area_entities.h`): every entity carries its area (`InArea`). An area's placed
   monsters and pickups spawn and despawn with it, and killed or taken ones stay gone for the visit.
-- **Seeing it:** the editor's View > Areas (`ed_areas`), and in game `r_show_areas 1`, outline each
+- **Seeing it:** the editor settings' Display > Areas (`ed_areas`), and in game `r_show_areas 1`, outline each
   area and frame each portal. The console command `areas [id]` lists them with their state.
 
 ## Sleep (`sleep.h`)

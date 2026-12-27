@@ -58,6 +58,27 @@ game that sets nothing gets the pause, the bar and the editor's panels.
 
 Both faces use the same game, systems and renderer.
 
+## The studio's bar and panels
+
+The studio follows Quick Edit's model: a short bar, and Settings as one click.
+
+| Menu | What |
+|---|---|
+| File | Save, Save as, New level, Open level, Recent, Data tables, Quit |
+| Edit | Undo, Redo, Duplicate, Delete, Set player start at the camera, Controls (the key bindings window) |
+| View | the viewport only: the camera (home mode, fly, free rotation over an iso camera) and the views' layout (Four views, 3D only, Frame selection, Reset layout) |
+| Play | Play from the player start (F4), Edit in the full window on foot (Enter) |
+| Settings | a click: the Editor settings window |
+
+The Editor settings window's pages: **View**, a tick box per panel as Quick Edit's (Tools, Outliner,
+Properties, the Profiler, and the game's `QuickEdit::panels` in the game colour); **Editor**;
+**Look**, **Style**, **Colours** (below); **Display** (the overlays: wireframes, Areas, Pixel view,
+Chunks, vsync); then the game's own pages. Every panel has a close button on its tab that unticks
+it. The game's panels dock as tabs under Tools (Reset layout puts them there); when a game has
+panels, its tool controls live in them rather than in Tools. The ticks are kept with Quick Edit's
+(`quick_edit` > `studio` in `editor_settings.json`). The status bar drops the keys hint when a long
+message needs the room.
+
 ## Look
 
 The editor has its own look, kept apart from the engine's (F12 > Settings > Look, @ref imgui_look):
@@ -73,8 +94,7 @@ settings show the same three pages (`editor_look.h`):
   to the theme.
 - **Colours:** every ImGui colour, with a filter; a changed colour has its own Reset, and Reset all.
 
-Settings > Light mode puts the active profile on the Light preset (or back on Slate); the ortho
-views and the game colour follow whether the look is light (`editorTheme()`). FreeType draws the
+The ortho views and the game colour follow whether the look is light (`editorTheme()`). FreeType draws the
 text (vcpkg `imgui[freetype]`). Inter, DejaVu Sans, Roboto and Noto Sans ship in
 `engine/assets/fonts` with their licences, copied next to each game's executables as `fonts/`;
 installed Windows UI fonts (Segoe UI, Calibri, Arial, Tahoma, Verdana) are listed too. The active
@@ -162,7 +182,7 @@ The editor knows nothing about any game. It gets everything through the Scene an
   
   Squadfare's tile view (`game/squadfare/src/editor/tile_view.cpp`) uses all three.
 - **Settings**: in the `EditorLayer`'s `addSettings`:
-  - `addEditorSetting` adds rows to Settings > Editor settings;
+  - `addEditorSetting` adds rows to the Editor settings window;
   - `addEditorViewControl` adds live controls to the View panel (Quick Edit) and the studio's View menu;
   - `addEditorToolControl` adds them under Game tools;
   - `addEditModeOverride` swaps a game cvar while editing (the sandbox: god mode and frozen AI).
@@ -202,7 +222,7 @@ scale, duplicate, delete...). A new tool or action is one more entry in `Editor:
 - `gizmo3d.h`: move / rotate / scale handles drawn as overlay geometry; Q cycles. In game the
   crosshair aims at a handle and a left drag moves it.
 - `thumbnails.h`: offscreen renders of prefabs for the Place palette.
-- View > Areas shows the dungeon's areas and portals (`area_view.h`), and `chunk_view.h` the
+- Settings > Display > Areas shows the dungeon's areas and portals (`area_view.h`), and `chunk_view.h` the
   overworld's chunks.
 
 ## Where to start reading

@@ -535,6 +535,14 @@ private:
     void quickCamera();    // the Camera panel: free rotation
     QuickEdit quick_;
     std::map<std::string, bool> quickShown_; // Settings > View's ticks (a panel not in it: shown)
+    // The studio's panels (Settings > View): Tools, Outliner, Properties and the game's
+    // (QuickEdit::panels, docked under Tools), each closable; kept in "quick_edit" too ("studio").
+    std::map<std::string, bool> studioShown_;
+    bool studioShown(const std::string& id) const;
+    void setStudioShown(const std::string& id, bool on);
+    void studioViewPage(); // the studio settings' View page: a tick box per panel, the camera's options
+    void studioMenuBar();  // File, Edit, View, Play, Settings (a click), the level's name
+    void studioStatusBar();
     std::vector<std::string> savedOverrides_; // the game's values of the edit-mode overrides, back when editing ends
     void applyEditCheats(bool editing);
     void drawPlayerStart(Renderer& r);

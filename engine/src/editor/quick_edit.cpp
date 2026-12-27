@@ -44,12 +44,25 @@ void Editor::setQuickShown(const std::string& id, bool on) {
     saveQuickEdit();
 }
 
+bool Editor::studioShown(const std::string& id) const {
+    const auto it = studioShown_.find(id);
+    return it == studioShown_.end() || it->second;
+}
+
+void Editor::setStudioShown(const std::string& id, bool on) {
+    studioShown_[id] = on;
+    saveQuickEdit();
+}
+
 void Editor::loadQuickEdit() {
     const json j = editorSettingsEntry("quick_edit");
     if (!j.is_object()) return;
     if (const auto it = j.find("shown"); it != j.end() && it->is_object())
         for (const auto& [id, on] : it->items())
             if (on.is_boolean()) quickShown_[id] = on.get<bool>();
+    if (const auto it = j.find("studio"); it != j.end() && it->is_object())
+        for (const auto& [id, on] : it->items())
+            if (on.is_boolean()) studioShown_[id] = on.get<bool>();
     if (const auto it = j.find("values"); it != j.end() && it->is_object())
         for (const EditorSetting& o : editorViewControls())
             if (const auto v = it->find(o.cvar); v != it->end() && v->is_string()) cvars().set(o.cvar, v->get<std::string>());
@@ -57,11 +70,12 @@ void Editor::loadQuickEdit() {
 
 void Editor::saveQuickEdit() const {
     if (const CVar* s = cvars().find("script_active"); s && s->asBool()) return; // scenarios leave the file alone
-    json shown = json::object(), values = json::object();
+    json shown = json::object(), studio = json::object(), values = json::object();
     for (const auto& [id, on] : quickShown_) shown[id] = on;
+    for (const auto& [id, on] : studioShown_) studio[id] = on;
     for (const EditorSetting& o : editorViewControls())
         if (const CVar* v = cvars().find(o.cvar)) values[o.cvar] = v->value;
-    setEditorSettingsEntry("quick_edit", {{"shown", shown}, {"values", values}});
+    setEditorSettingsEntry("quick_edit", {{"shown", shown}, {"studio", studio}, {"values", values}});
 }
 
 void Editor::viewControls() {

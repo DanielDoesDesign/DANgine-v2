@@ -190,14 +190,6 @@ void applyPendingEditorLook() {
 
 const ImGuiLook& editorLook() { return g_look; }
 
-bool editorLightMode() { return active().theme == "Light"; }
-
-void setEditorLightMode(bool light) {
-    setTheme(active(), light ? "Light" : "Slate");
-    g_pending = true;
-    save();
-}
-
 void editorLookPage() {
     bool dirty = false;
 

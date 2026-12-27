@@ -49,6 +49,7 @@ std::vector<Category>& categories() {
              {"ed_areas", "Areas", K::Toggle, 0, 1, "", "Dungeon areas and portals: each area's floor outlined in its own colour, portals as white frames (3D and ortho views; the status bar names the area under the cursor)."},
              {"r_wireframe", "Pixel wireframe", K::Toggle, 0, 1, "", "Draw the low-res world itself as lines."},
              {"ed_pixel_view", "Pixel view", K::Toggle, 0, 1, "", "The 3D view's iso camera drawn the game's pixel way (its pixel camera), as in play."},
+             {"r_show_chunks", "Chunks", K::Toggle, 0, 1, "", "Overworld chunk outlines (where the level has chunks)."},
              {"r_vsync", "Vsync", K::Toggle, 0, 1, "", "Wait for the display (caps the frame rate)."},
          }},
     };
@@ -67,7 +68,7 @@ void registerEditorSettings() {
     c.add("ed_wire_alpha", "0.2", "editor: wireframe overlay opacity");
     c.add("ed_wire_mode", "0", "editor: wireframe overlay lines: 0 every triangle, 1 edges only");
     c.add("ed_areas", "0", "editor: outline the dungeon's areas (a colour each) and portals in the 3D and ortho views");
-    c.add("ed_pixel_view", "0", "editor: the 3D view's iso camera drawn the game's pixel way (View > Pixel view)");
+    c.add("ed_pixel_view", "0", "editor: the 3D view's iso camera drawn the game's pixel way (Editor settings > Display)");
     c.add("ed_studio_return", "0", "editor: F10 from the game opens the studio with the game 0 paused (F4 resumes it), 1 stopped");
 }
 
@@ -249,6 +250,27 @@ void setEditorSettingsEntry(const char* key, const json& value) {
     std::ofstream(settingsFile()) << j.dump(2) << "\n";
 }
 
+// The studio settings' View page, as Quick Edit's: a tick box per panel (the game's in its colour).
+void Editor::studioViewPage() {
+    for (const auto& [id, title] : {std::pair{"tools", "Tools"}, std::pair{"outliner", "Outliner"}, std::pair{"properties", "Properties"}}) {
+        settingsCell();
+        bool on = studioShown(id);
+        if (ImGui::Checkbox(title, &on)) setStudioShown(id, on);
+    }
+    if (const CVar* prof = cvars().find("prof_window")) { // its own window, in play too
+        settingsCell();
+        bool on = prof->asBool();
+        if (ImGui::Checkbox("Profiler", &on)) cvars().set("prof_window", on ? "1" : "0");
+    }
+    ImGui::PushStyleColor(ImGuiCol_Text, editorGameColour()); // the game's panels, in its colour
+    for (const QuickEditPanel& p : quick_.panels) {
+        settingsCell();
+        bool on = studioShown(p.id);
+        if (ImGui::Checkbox(std::format("{}##{}", p.title, p.id).c_str(), &on)) setStudioShown(p.id, on);
+    }
+    ImGui::PopStyleColor();
+}
+
 void Editor::settingsUi() {
     if (!showSettings_) return;
     bool changed = false;
@@ -268,7 +290,8 @@ void Editor::settingsUi() {
                          },
                          game});
     }
-    pages.insert(pages.begin() + 1, {SettingsPage{"Look", [] { editorLookPage(); }}, SettingsPage{"Style", [] { editorStylePage(); }},
+    pages.insert(pages.begin(), SettingsPage{"View", [this] { studioViewPage(); }}); // the panels, as Quick Edit's View
+    pages.insert(pages.begin() + 2, {SettingsPage{"Look", [] { editorLookPage(); }}, SettingsPage{"Style", [] { editorStylePage(); }},
                                      SettingsPage{"Colours", [] { editorColoursPage(); }}}); // editor_look.h
     settingsDialog("Editor settings", &showSettings_, pages, settingsCategory_);
     if (changed && active_) applyEditCheats(false), applyEditCheats(true); // edit mode's god / frozen monsters, now
