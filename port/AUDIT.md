@@ -1,0 +1,56 @@
+# Port audit: source against port
+
+A living cross-check of the Squadfare port (`game/squadfare/`) against the reference copy
+(`C:\softdev\reference\squadfare`). Per area: what is across, what is not, and what might need
+improving. Decisions behind each line are in `port/DECISIONS.md`; open questions in
+`port/PARKED_QUESTIONS.md`. Started 2026-12-27; kept up to date as the sweep goes on.
+
+## Not ported, by plan
+
+Out of the port, as the plan and the interview decided: multiplayer, the RTS and FPS cameras
+(CameraManager), vehicles (Riverlands' `bike` entry is skipped on load), the overworld hub, its portal
+and PlayerMeta, audio (hit sounds, the music player UI, `Game/Audio/`), height fog, fog of war, the
+terrain generator. The tile editing tools are next (below).
+
+## Not ported, because the source never runs them
+
+- **AgentOverlay** (the debug label over agents): AgentOverlayBroadcaster's `overlay_scene` is unset.
+- **The spawner panel opening by proximity**: UI_Interact has collision mask 0, so only the mouse opens
+  it. The panel itself lives in the editor (Spawner panel).
+- **Resource harvesting**: resourceNode.gd's `harvested` / `depleted` need `bind_health`, which nothing
+  calls; its Health is never initialised. The node is carryable and inert, as in the source.
+- **The carry ghost of a resource node**: `carry_scene` is unset in the source, so its ghost would
+  instantiate null. The port uses the building's own kind (DECISIONS: Carrying).
+- **The brain's task queue**: nothing pushes tasks in the source. Ported, with `sf_task` to push them.
+- **The perception's co-directional dampening**: its intent check is always false. Left out.
+
+## Areas
+
+| Area | Across | Gaps and improvements |
+|---|---|---|
+| Tile world, maps | all nine maps through the exporter; tiles, mesher, collision, heights, materials | Tile editing (paint, raise and lower, stamps: `WorldGen/TileEditor.gd`) is next. The loader puts entities on the ground, so source heights in the entity files (a flag at 2.03 m) are dropped. |
+| Camera, pixel look | the pixel camera, upscale, texel snap, the iso rig with 45° turns, zoom | |
+| Player | movement (run, dodge, lunge, stamina), the jetpack, the two-layer sprites, aim, keys as bindings | The player's legs and torso sheets have no death action, so the player stands while dead (the character sheets have one). |
+| Mobs | archetypes, strategies, the melee brain (flow, aggro, attack), separation and resolve_movement, the death action | The port's melee brain targets the nearest enemy (the player or an enemy building) and leaves aggro beyond 1.5 × the radius; the source aggroes on its flow target. Attack range: the source uses 1.5 m or an adjacent cell for static targets and 0.8 m for agents; the port uses 0.8 m to a building's face. |
+| AI agents | the AI brain (agro, wander, tasks, the obstacle-ray jet), ammo, respawn | The jet ray is Godot's default (1 m down), so they hop (PARKED 13). Move to point goes straight (no navmesh). |
+| Combat | guns, projectiles, explosions, health, teams and friendly fire, knockback (halved), loot, pickups (bubble 3 m), damage labels, hit flash, health bars | |
+| Buildings | Command (model and damage states), spawners and waves, turrets, generator, inventory station, resource node, flags | Only the Command has a model; the rest are blockout boxes. Flags have no CTF rules (none in the source). |
+| Placement, carrying | the ghost (Mouse 4 toggles, a left click builds, gold), carrying (hold E, Mouse 4 places, G stores, Escape drops) | The source's agent placement confirms with place_mode (Mouse 4) and starts at the aim; the port's own build mode confirms with the left click. G stores and also zooms out (both the source's defaults). |
+| Economy, match | gold per team, match states, TowerD, War (teams), FreeRoam | |
+| Screens | title, level select, pre-game, post-game, pause, settings, the station's loadout screen | **Clicks barely register** (input edges are consumed before the render runs: `docs/design/UI.md`); the station's purchase is untested for that reason. The settings menu acts only on RESOLUTION. The main menu has no backdrop picture (PARKED 7). |
+| Interaction | interactables (E, prompts), the inventory station | |
+| Editor | the core, Quick Edit, the studio, the spawner panel, game keys in Quick Edit | The tile editor is next. |
+
+## Engine notes found on the way
+
+- `DataTable::load` reads relative to the working directory, while `readAssetFile` uses the executable's
+  folder. A launch from another folder silently loads no buildings (no kinds), with only a log warning.
+  DataTable should resolve relative paths as readAssetFile does.
+- Killing an instance by a command line that contains `+mcp_port <port>` also matches a shell whose own
+  command line names that text. Kill from a shell whose command line does not contain it (or by PID).
+
+## Tests
+
+Game scenarios are parked until a playable slice (port/PARKED_TESTS.md); the engine suite runs. This
+session's checks were made over MCP by hand: carrying, the flags, the task queue, separation, the
+death action.
