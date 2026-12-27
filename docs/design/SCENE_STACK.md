@@ -67,6 +67,9 @@ v1's StateStack. **The states and their scenes live in the game.**
   owns itself. It runs first, a short splash in its own scene (the DANgine name, fading in and out,
   about 2 s; any key skips it), then hands over to the game's first state. `intro 0` skips it; the
   studio, `--hidden` runs and the scenarios start without it.
+- **`dangine.exe`, no game** (the user, 2026-12-27): it runs the same machine with only the engine's
+  states: the intro, then the engine's "no game" state (today's dark window and its F12 / console
+  hint, as a state). Much later: engine tech demo scenes as more engine states, picked from there.
 - **Layers:** a scene's draw order as named layer roots in its scene graph (v1's Background /
   TileMap / Objects): the menu can have a backdrop, a 3D layer and a UI layer.
 - **Loading:** entering the level from the menu goes through the loading state, which builds the
@@ -79,7 +82,8 @@ v1's StateStack. **The states and their scenes live in the game.**
 1. **The machine (engine):** states, allowed transitions, transitions applied between frames,
    enter / exit, the scene each running state owns, paused beneath. Unit tests. Not yet used.
 2. **The engine's intro:** the machine's first real state, on its own scene, handing over to the
-   game's current single scene as it is today. Proves enter, exit and the hand-over.
+   game's current single scene as it is today. Proves enter, exit and the hand-over. `dangine.exe`
+   runs the intro, then the engine's "no game" state.
 3. **The engine stops assuming one scene:** the host owns the machine; scene commands, watches, MCP
    tools and helpers look up the current scene. The engine suite passes.
 4. **Squadfare split:** game-wide registrations stay in `init`; everything per level moves into the
@@ -90,3 +94,5 @@ v1's StateStack. **The states and their scenes live in the game.**
 8. **The editor:** attaches to the current scene and lets go of it.
 
 Then the UI (`UI.md`): RmlUi behind the Bridge, first in the menu scene.
+
+Much later: engine tech demo scenes in `dangine.exe` (their own plan).
