@@ -155,6 +155,10 @@ bool Squadfare::init(GameContext& ctx) {
     registerSpawners(scene, occ_);  // their waves (buildings/spawner/spawner.h)
     registerTurrets(scene);         // buildings/turret.h
     registerEconomy(scene);         // team gold (buildings/economy.h)
+    interaction_.init(scene);
+    interaction_.onAction = [](Scene&, EntityId, const std::string& action) {
+        if (action == "station") log::warn("Inventory Station: the loadout screen (Screens/InventoryStation) is not ported yet");
+    };
     placement_.init(scene, occ_);   // B: the turret ghost (buildings/placement.h)
     match_.init(scene);             // the match states (match/match.h)
     registerRespawn(scene);         // the player and AI agents die and come back
@@ -216,6 +220,7 @@ void Squadfare::update(float dt) {
     updatePlayerTracker(ctx_->scene);
     timed("respawn", [&] { respawnSystem(scene, dt); });
     const bool playerDown = isDead(scene, scene.playerEntity);
+    timed("interaction", [&] { interaction_.update(scene, !playerDown); });
     timed("combat", [&] { combat_.update(scene, dt, cursor, !placement_.active() && !playerDown && !hud_.pointerOver() && !preGame_.pointerOver()); }); // projectiles, explosions, loot, particles
     timed("melee", [&] { meleeAttackSystem(scene, dt); });
     if (match_.spawnersOn()) timed("spawners", [&] { spawnerSystem(scene, occ_, dt); }); // the waves wait for the match
@@ -298,6 +303,7 @@ void Squadfare::drawHud(Renderer& r) {
         return pixelCamera_.endScreenUI();
     }
     drawHealthBars(r, ctx_->scene, pixelCamera_); // the overlays (OverlayManager), under the HUD
+    interaction_.drawPrompt(r, ctx_->scene, pixelCamera_); // PromptOverlay
     pixelcam::drawScreenSprites(ctx_->scene, pixelCamera_, r); // world-anchored, under the HUD
     const glm::vec4 grey(0.75f, 0.75f, 0.8f, 1.0f);
     hud_.draw(r, canvas, ctx_->scene, combat_.guns(), match_); // hudUI.gd: currency, status, weapons, timer

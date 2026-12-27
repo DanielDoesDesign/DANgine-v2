@@ -2,6 +2,7 @@
 #include "buildings/spawner/spawner.h"
 #include "buildings/building_visual.h"
 #include "buildings/turret.h"
+#include "interaction/interaction.h"
 #include "ui/overlays/health_bars.h"
 
 #include <dangine/console.h>
@@ -126,6 +127,9 @@ EntityId spawnBuilding(Scene& scene, const Kind& k, const glm::vec3& at, float y
     if (const auto style = healthBarStyle(k.healthBar)) reg.add<HealthBar>(e, {*style, k.healthBarLift});
     if (k.name == "spawner") reg.add<Spawner>(e); // its props from the level entry (spawner.h)
     if (k.name == "turret") reg.add<TurretGun>(e); // turret.h
+    if (k.name == "inventory_station") // intStation.tscn's UI_Interact: a cylinder, the prompt at PromptOverlayPosition
+        reg.add<Interactable>(e, {.prompt = "Inventory Station", .radius = 0.2553711f, .height = 1.1224365f,
+                                  .centre = 1.4876626f - 0.92467546f, .promptLift = 1.3026239f, .action = "station"});
     return e;
 }
 

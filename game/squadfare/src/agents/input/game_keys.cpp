@@ -11,6 +11,7 @@ void registerGameKeys() {
         {"sf_key_dodge", "Dodge", "Mouse 5"},
         {"sf_key_melee", "Melee lunge", "F"},
         {"sf_key_place", "Placement mode", "Mouse 4"},
+        {"sf_key_interact", "Interact", "E"},
         {"sf_key_camera_rotate", "Hold to turn the camera (then A / D)", "Q"},
         {"sf_key_next_gun", "Next gun", "="},
         {"sf_key_prev_gun", "Previous gun", "-"},

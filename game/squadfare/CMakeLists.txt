@@ -41,6 +41,7 @@ add_library(squadfare_game STATIC
     src/ui/overlays/health_bars.cpp
     src/ui/overlays/player_tracker.cpp
     src/ui/hud/hud.cpp
+    src/interaction/interaction.cpp
     src/items/inventory.cpp
     src/ui/screens/level_catalog.cpp
     src/ui/screens/level_select.cpp
