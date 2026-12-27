@@ -1,5 +1,5 @@
 #pragma once
-// The match (TowerD): on a level with both Commands, pre-game (Enter starts), a 5 s countdown, then
+// The match (TowerD): on a level with both Commands, pre-game (READY or Enter starts), a 5 s countdown, then
 // running (the spawners let out their waves) until a Command falls: the enemy's wins, the player's
 // loses. After it, R plays the level again. Levels without both Commands are free play (no match,
 // spawners always on).
@@ -24,10 +24,15 @@ public:
     // The state, the time and both Commands' health, on the screen layer (`canvas`: its size).
     void drawHud(dangine::Renderer& r, glm::vec2 canvas) const;
     MatchState state() const { return state_; }
+    float countdown() const { return state_ == MatchState::Countdown ? timer_ : 0.0f; } // seconds left
+    // player_ready (the pre-game screen's READY): pre-game to the countdown.
+    void ready();
+    // SceneRouter.reload_current (PLAY AGAIN): the level again. True when it loaded.
+    bool restart();
+    float time() const { return state_ == MatchState::Running || state_ == MatchState::Won || state_ == MatchState::Lost ? timer_ : 0.0f; } // time_elapsed
 
 private:
     void decide(); // after a load: a match when both Commands stand
-    bool restart();
 
     dangine::Scene* scene_ = nullptr;
     MatchState state_ = MatchState::Free;

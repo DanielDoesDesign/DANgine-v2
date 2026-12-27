@@ -12,6 +12,7 @@
 #include "common/death_drop.h"
 #include "common/team.h"
 #include "guns/gun_controller.h"
+#include "items/inventory.h"
 #include "navigation/tile_navigation.h"
 
 #include <dangine/ai/brain.h>
@@ -113,6 +114,7 @@ EntityId spawnAiAgent(Scene& scene, const MoveRules& rules, const PlayerArchetyp
     reg.add<StayAwake>(e);
     // Weapons: player_weapons.tscn's GunController.
     reg.add<GunHand>(e, {});
+    reg.add<Inventory>(e, {}); // agent.tscn's Inventory: no starting ammo
     // Health, side; the look: concept_player_visual.tscn, the player's three pieces.
     applyPlayerArchetype(scene, e, archetype);
     reg.add<cb::Hurtbox>(e, {});

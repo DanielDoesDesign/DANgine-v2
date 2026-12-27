@@ -50,6 +50,7 @@
 #include <cmath>
 #include <format>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace squadfare {
@@ -191,7 +192,13 @@ void Squadfare::update(float dt) {
     screens_.tick(ctx_->scene, levelOk_); // PLAY on the level select: its map loads
     if (!levelOk_ || screens_.open()) return; // a screen is up: the game holds still behind it
     const auto t0 = std::chrono::steady_clock::now();
+    if (pendingReady_) match_.ready(), pendingReady_ = false; // the pre-game screen's READY
+    if (const auto post = std::exchange(pendingPost_, PostGameScreen::Choice::None); post != PostGameScreen::Choice::None) {
+        if (post == PostGameScreen::Choice::Return) return screens_.goTo(ScreenRouter::Screen::MainMenu); // acknowledge_post_game
+        if (match_.restart()) return; // PLAY AGAIN
+    }
     if (match_.update(dt)) return; // R after a match: the level loaded again
+    if (match_.state() == MatchState::Won || match_.state() == MatchState::Lost) return; // post-game: get_tree().paused
     teamGame_.update(ctx_->scene, match_.state()); // READY spawns both teams, the start frees them
     time_ += dt;
     Scene& scene = ctx_->scene;
@@ -206,7 +213,7 @@ void Squadfare::update(float dt) {
     updatePlayerTracker(ctx_->scene);
     timed("respawn", [&] { respawnSystem(scene, dt); });
     const bool playerDown = isDead(scene, scene.playerEntity);
-    timed("combat", [&] { combat_.update(scene, dt, cursor, !placement_.active() && !playerDown); }); // projectiles, explosions, loot, particles
+    timed("combat", [&] { combat_.update(scene, dt, cursor, !placement_.active() && !playerDown && !hud_.pointerOver() && !preGame_.pointerOver()); }); // projectiles, explosions, loot, particles
     timed("melee", [&] { meleeAttackSystem(scene, dt); });
     if (match_.spawnersOn()) timed("spawners", [&] { spawnerSystem(scene, occ_, dt); }); // the waves wait for the match
     timed("turrets", [&] { turretSystem(scene, dt); });
@@ -288,20 +295,15 @@ void Squadfare::drawHud(Renderer& r) {
         return pixelCamera_.endScreenUI();
     }
     pixelcam::drawScreenSprites(ctx_->scene, pixelCamera_, r); // world-anchored, under the HUD
-    const glm::vec4 white(1.0f), grey(0.75f, 0.75f, 0.8f, 1.0f), fuel(1.0f, 0.6f, 0.15f, 1.0f), dark(0.1f, 0.1f, 0.12f, 1.0f);
-    r.drawText(6.0f, 6.0f, "SQUADFARE", white);
-    const glm::vec4 gold(1.0f, 0.82f, 0.2f, 1.0f);
-    r.drawText(canvas.x - 70.0f, 6.0f, std::format("gold {}", teamGold(kPlayerTeam)), gold);
-    if (placement_.active()) r.drawText(canvas.x - 70.0f, 16.0f, "placing (B)", grey);
+    const glm::vec4 grey(0.75f, 0.75f, 0.8f, 1.0f);
+    hud_.draw(r, canvas, ctx_->scene, combat_.guns(), match_); // hudUI.gd: currency, status, weapons, timer
+    if (placement_.active()) r.drawText(canvas.x - 70.0f, canvas.y - 26.0f, "placing (B)", grey);
     drawPlayerTrackerHud(r, canvas.x - 94.0f, 26.0f);
     const glm::ivec2 size = pixelCamera_.internalSize();
     r.drawText(6.0f, canvas.y - 14.0f, std::format("zoom {:+.2f}  {}x{}", pixelCamera_.zoom(), size.x, size.y), grey);
-    if (const Jetpack* jet = ctx_->scene.registry.get<Jetpack>(ctx_->scene.playerEntity)) { // the fuel bar
-        constexpr float w = 60.0f, h = 4.0f, x = 6.0f, y = 20.0f;
-        r.drawRect(x - 1.0f, y - 1.0f, w + 2.0f, h + 2.0f, dark);
-        r.drawRect(x, y, w * jet->fuel / jet->fuelMax, h, fuel);
-    }
     match_.drawHud(r, canvas);
+    if (preGame_.draw(r, canvas, match_, ctx_->scene.world.title)) pendingReady_ = true;
+    if (const auto c = postGame_.draw(r, canvas, match_); c != PostGameScreen::Choice::None) pendingPost_ = c;
     combat_.drawNumbers(pixelCamera_, r);
     pixelCamera_.endScreenUI();
 }

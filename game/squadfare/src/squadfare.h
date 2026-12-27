@@ -13,6 +13,9 @@
 #include "navigation/tile_navigation.h"
 #include "ui/screens/screen_router.h"
 #include "camera/observer.h"
+#include "ui/hud/hud.h"
+#include "ui/screens/post_game_screen.h"
+#include "ui/screens/pre_game_screen.h"
 
 #include <dangine/area_cull.h>
 #include <dangine/cvar.h>
@@ -51,6 +54,11 @@ private:
     dangine::AreaCull cull_;
     std::optional<glm::vec3> cursorPoint_;  // where the free cursor points in the world (this tick)
     Combat combat_; // step 14: weapons, loot, particles
+    PreGameScreen preGame_;   // READY and the countdown
+    PostGameScreen postGame_; // VICTORY / DEFEAT, return, play again
+    bool pendingReady_ = false;
+    PostGameScreen::Choice pendingPost_ = PostGameScreen::Choice::None;
+    Hud hud_;             // hudUI.gd: currency, status panel, weapon slots, match timer (ui/hud/)
     Observer observer_;   // dead: the camera on an ally, a click respawns (camera/observer.h)
     TeamGame teamGame_;   // War: both teams through the agent factory (game_types/)
     Match match_;         // TowerD: pre-game, countdown, running, won / lost (match/match.h)

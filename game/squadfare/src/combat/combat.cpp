@@ -2,6 +2,7 @@
 
 #include "agents/agent_factory.h"
 #include "agents/respawn/respawn.h"
+#include "items/inventory.h"
 
 #include "agents/archetypes.h"
 #include "buildings/spawner/spawner_difficulty.h"
@@ -65,7 +66,9 @@ void Combat::init(Scene& scene) {
                              guns_.reload(dataTable("guns.csv"));
                              reloadMobArchetypes(dataTable("mobs.csv"));
                              reloadSpawnerDifficulties(dataTable("spawner_difficulty.csv"));
-                             out += "reloaded " + dataTable("") + " projectiles, explosions, guns, mobs, spawner_difficulty\n";
+                             reloadPlayerArchetypes(dataTable("players.csv"));
+                             reloadAmmoTypes(dataTable("ammo.csv"));
+                             out += "reloaded " + dataTable("") + " projectiles, explosions, guns, mobs, spawner_difficulty, players, ammo\n";
                          });
     watch("sf_numbers", [this] { return static_cast<double>(labels_.count()); }, "floating damage numbers showing");
 }
@@ -82,6 +85,7 @@ void Combat::update(Scene& scene, float dt, const glm::vec3* aim, bool canFire) 
         reg.add<cb::Hurtbox>(player, {});
         reg.add<cb::Team>(player, {.id = kPlayerTeam});
         reg.add<cb::SelfHit>(player, {.mode = cb::SelfHitMode::Ignore}); // PlayerAgent.tscn self_hit_mode = IGNORE
+        giveStartingAmmo(reg.add<Inventory>(player, {})); // PlayerAgent.tscn's starting_ammo
         addRespawn(scene, player); // PlayerAgent.tscn's Respawn
         reg.add<lt::Collector>(player, {}); // the source's pickup bubble: 1.2 m
     }

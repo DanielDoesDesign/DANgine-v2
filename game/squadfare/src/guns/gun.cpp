@@ -45,6 +45,7 @@ std::vector<GunSpec> loadGuns(const std::string& path) {
         g.reach = t.getFloat(row, "reach", g.reach);
         g.latch = t.getFloat(row, "latch", g.latch);
         g.model = t.getString(row, "model");
+        g.ammo = t.getString(row, "ammo");
         guns.push_back(g);
     }
     std::sort(guns.begin(), guns.end(), [](const GunSpec& a, const GunSpec& b) { return a.slot < b.slot; });

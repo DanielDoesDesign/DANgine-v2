@@ -4,6 +4,7 @@
 #include "agents/movement/move_actions.h"
 #include "agents/visual/torso.h"
 #include "guns/fire_modes.h"
+#include "items/inventory.h"
 
 #include <dangine/agent.h>
 #include <dangine/combat/projectile.h>
@@ -165,6 +166,8 @@ bool GunController::fire(Scene& scene, EntityId shooter, const GunSpec& gun, con
     const cb::Team* team = scene.registry.get<cb::Team>(shooter);
     Shot shot{scene, gun, shooter, team ? team->id : cb::kNoTeam,
               t->position + glm::vec3(0.0f, kMuzzleHeight, 0.0f) + *flat * 0.3f, dir, aim ? *aim : t->position + *flat, *particles_};
+    // _try_consume_ammo: a gun with an ammo type takes one from the shooter's inventory (none: free).
+    if (Inventory* inv = scene.registry.get<Inventory>(shooter); inv && !gun.ammo.empty() && !inv->consume(gun.ammo, 1)) return false;
     return (*mode)(shot);
 }
 

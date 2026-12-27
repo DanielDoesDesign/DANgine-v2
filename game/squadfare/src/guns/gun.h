@@ -41,6 +41,7 @@ struct GunSpec {
     int heal = 0;           // repair: health a tick
     float reach = 8.0f;     //   from the shooter, metres
     float latch = 2.0f;     //   from the aim, metres
+    std::string ammo;       // an ammo.csv id the gun uses up (the scene's ammo_type); empty: free
     std::string model;      // the gun in hand (gun_visual.h): an OBJ, from the source's gun scene
 };
 

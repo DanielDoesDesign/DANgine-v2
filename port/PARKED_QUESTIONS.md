@@ -27,3 +27,10 @@ done and what to confirm.
    behind (`sf_start_level`). Copy bg3.jpg across instead? OPTIONS does nothing, as in the source.
 8. **`Hidden` went into the engine core** (`components.h`; drawing skips it and its children). The
    source hides a dead agent's body; the engine had no way to hide an entity. Confirm the engine side.
+9. **AI agents have no ammo in the source.** AdvancedAIAgent's Inventory has no starting_ammo and its
+   GunController equips the Disc Launcher (discs), so in the source the AI teammates and enemies never
+   fire. Ported exactly: they hold range but their trigger does nothing. Give them the player's
+   starting ammo (one line in `agent_factory.cpp`)?
+10. **Teams respawn where they fell.** TeamGame has no get_spawn_point override, so in War mode
+   respawning agents stand up in place (BaseGameType warns and returns null). Ported exactly; use
+   `spawn_team1` / `spawn_team2`?

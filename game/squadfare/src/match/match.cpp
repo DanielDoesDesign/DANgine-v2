@@ -72,6 +72,10 @@ bool Match::restart() {
     return enterLevel(*scene_, level);
 }
 
+void Match::ready() {
+    if (state_ == MatchState::PreGame) state_ = MatchState::Countdown, timer_ = kCountdown;
+}
+
 bool Match::update(float dt) {
     decide();
     Input& in = input();
@@ -79,7 +83,7 @@ bool Match::update(float dt) {
     case MatchState::Free:
         break;
     case MatchState::PreGame:
-        if (in.pressed(Key::Return)) state_ = MatchState::Countdown, timer_ = kCountdown;
+        break; // the pre-game screen's READY calls ready()
         break;
     case MatchState::Countdown:
         if ((timer_ -= dt) <= 0.0f) state_ = MatchState::Running, timer_ = 0.0f;
@@ -100,16 +104,8 @@ bool Match::update(float dt) {
 
 void Match::drawHud(Renderer& r, glm::vec2 canvas) const {
     if (state_ == MatchState::Free) return;
-    const glm::vec4 white(1.0f), ally(0.55f, 0.75f, 1.0f, 1.0f), enemy(1.0f, 0.5f, 0.45f, 1.0f), gold(1.0f, 0.82f, 0.2f, 1.0f);
-    const int secs = static_cast<int>(timer_);
-    switch (state_) {
-    case MatchState::PreGame: centred(r, canvas.x, 30.0f, "Press Enter to start", white); break;
-    case MatchState::Countdown: centred(r, canvas.x, 30.0f, std::format("{}", static_cast<int>(std::ceil(timer_))), gold); break;
-    case MatchState::Running: centred(r, canvas.x, 6.0f, std::format("{}:{:02}", secs / 60, secs % 60), white); break;
-    case MatchState::Won: centred(r, canvas.x, 30.0f, "VICTORY  -  R to play again", gold); break;
-    case MatchState::Lost: centred(r, canvas.x, 30.0f, "DEFEAT  -  R to play again", enemy); break;
-    default: break;
-    }
+    // The screens show the states (ui/screens/pre_game_screen.h, post_game_screen.h), the HUD the timer.
+    const glm::vec4 ally(0.55f, 0.75f, 1.0f, 1.0f), enemy(1.0f, 0.5f, 0.45f, 1.0f);
     r.drawText(6.0f, 30.0f, std::format("our command {}", commandHealth(*scene_, kPlayerTeam)), ally);
     r.drawText(6.0f, 40.0f, std::format("their command {}", commandHealth(*scene_, kEnemyTeam)), enemy);
 }

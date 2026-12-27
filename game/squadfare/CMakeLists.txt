@@ -39,9 +39,13 @@ add_library(squadfare_game STATIC
     src/navigation/tile_navigation.cpp
     src/match/match.cpp
     src/ui/overlays/player_tracker.cpp
+    src/ui/hud/hud.cpp
+    src/items/inventory.cpp
     src/ui/screens/level_catalog.cpp
     src/ui/screens/level_select.cpp
     src/ui/screens/main_menu.cpp
+    src/ui/screens/post_game_screen.cpp
+    src/ui/screens/pre_game_screen.cpp
     src/ui/screens/screen_router.cpp
     src/ui/screens/widgets.cpp
     src/agents/agent_factory.cpp

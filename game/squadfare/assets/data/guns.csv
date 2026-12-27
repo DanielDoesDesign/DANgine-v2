@@ -1,9 +1,9 @@
-id,slot,name,fire,interval,projectile,speed,pellets,spread,range,damage,knockback,damp,pierce,heal,reach,latch,model
-machine_gun,1,Machine Gun,projectile,0.12,mg_bullet,40,,,,,,,,,,,assets/models/guns/machine_gun/machine_gun.obj
-grenade_launcher,2,Grenade Launcher,projectile,0.5,grenade,11,,,,,,,,,,,assets/models/guns/grenade_launcher/grenade_launcher.obj
-disc_launcher,3,Disc Launcher,projectile,2.0,disc,10,,,,,,,,,,,assets/models/guns/disc_launcher/disc_launcher.obj
-shotgun,4,Shotgun,shotgun,0.8,,,7,12,20,15,2,20,,,,,assets/models/guns/shotgun/shotgun.obj
-laser_rifle,5,Laser Rifle,laser,1.2,,,,,40,80,7.5,20,3,,,,assets/models/guns/laser_rifle/laser_rifle.obj
-repair_gun,6,Repair Gun,repair,0.25,,,,,,,,,,10,8,2,assets/models/guns/repair_gun/repair_gun.obj
-plasma_launcher,7,Plasma Launcher,projectile,1.5,plasma,6,,,,,,,,,,,assets/models/guns/plasma_launcher/plasma_launcher.obj
-mortar_gun,8,Mortar Gun,projectile,3.5,mortar,14,,,,,,,,,,,assets/models/guns/mortar_gun/mortar_gun.obj
+id,slot,name,fire,interval,projectile,speed,pellets,spread,range,damage,knockback,damp,pierce,heal,reach,latch,model,ammo
+machine_gun,1,Machine Gun,projectile,0.12,mg_bullet,40,,,,,,,,,,,assets/models/guns/machine_gun/machine_gun.obj,bullets
+grenade_launcher,2,Grenade Launcher,projectile,0.5,grenade,11,,,,,,,,,,,assets/models/guns/grenade_launcher/grenade_launcher.obj,grenades
+disc_launcher,3,Disc Launcher,projectile,2.0,disc,10,,,,,,,,,,,assets/models/guns/disc_launcher/disc_launcher.obj,discs
+shotgun,4,Shotgun,shotgun,0.8,,,7,12,20,15,2,20,,,,,assets/models/guns/shotgun/shotgun.obj,bullets
+laser_rifle,5,Laser Rifle,laser,1.2,,,,,40,80,7.5,20,3,,,,assets/models/guns/laser_rifle/laser_rifle.obj,
+repair_gun,6,Repair Gun,repair,0.25,,,,,,,,,,10,8,2,assets/models/guns/repair_gun/repair_gun.obj,
+plasma_launcher,7,Plasma Launcher,projectile,1.5,plasma,6,,,,,,,,,,,assets/models/guns/plasma_launcher/plasma_launcher.obj,
+mortar_gun,8,Mortar Gun,projectile,3.5,mortar,14,,,,,,,,,,,assets/models/guns/mortar_gun/mortar_gun.obj,
