@@ -1,16 +1,12 @@
 {
-  "comment": "Squadfare's characters (the source's AgentVisualDatabase / EnemyVisualDatabase): a visual id names one or more sheets, tried in order (for a two-layer character, its legs; 'torsos' names its torso sheet; Player is the source's own Blender-rendered player) (the Premium sheets are dev only, in assets_dev/; the committed placeholder is the fallback). Types group the ids an agent of that type may pick, 'random' included.",
+  "comment": "Squadfare's characters (the source's AgentVisualDatabase / EnemyVisualDatabase): a visual id names one or more sheets, tried in order (one-piece characters: mobs, and the player when the picker overrides its own three-piece look, src/agents/visual/torso.h) (the Premium sheets are dev only, in assets_dev/; the committed placeholder is the fallback). Types group the ids an agent of that type may pick, 'random' included.",
   "characters": {
-    "Player":      ["assets/sprites/player/legs.json"],
     "Male":        ["assets_dev/sprites/male_gun.json", "assets_dev/sprites/male_adventurer.json"],
     "MaleNoGun":   ["assets_dev/sprites/male.json", "assets_dev/sprites/male_adventurer.json"],
     "MaleSpear":   ["assets_dev/sprites/male_spear.json"],
     "Female":      ["assets_dev/sprites/female_gun.json"],
     "FemaleNoGun": ["assets_dev/sprites/female.json"],
     "FemaleSpear": ["assets_dev/sprites/female_spear.json"]
-  },
-  "torsos": {
-    "Player": "assets/sprites/player/torso.json"
   },
   "fallback": "assets/sprites/test/placeholder.json",
   "types": {

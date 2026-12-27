@@ -102,7 +102,7 @@ bool Squadfare::init(GameContext& ctx) {
     scene.levelHooks.playerArrived = [this](Scene& s) {
         // What it looks like: the level's player_start "visual", else sf_visual.
         const CVar* v = cvars().find("sf_visual");
-        wirePlayer(s, playerRules_, startVisual_.empty() ? (v ? v->value : "Player") : startVisual_);
+        wirePlayer(s, playerRules_, startVisual_.empty() ? (v ? v->value : "") : startVisual_);
         if (s.player) spawnCameraRig(s, s.player->body().position); // the view, made with each level
         spawnPlayerTracker(s, ctx_->renderer);
     };
@@ -121,11 +121,11 @@ bool Squadfare::init(GameContext& ctx) {
         if (Visual* v = s.registry.get<Visual>(s.playerEntity); v && !startVisual_.empty()) v->id = startVisual_; // live from the editor
     };
     // sf_visual: the player's character from the console.
-    console().addCommand("sf_visual_set", "sf_visual_set <id>: the player's character now (characters.json id or random)",
+    console().addCommand("sf_visual_set", "sf_visual_set <id|none>: the player's look now (none: its own three-piece look; else a characters.json id or random)",
                          [this](const Console::Args& a, std::string& out) {
                              Visual* v = ctx_->scene.registry.get<Visual>(ctx_->scene.playerEntity);
                              if (!v || a.size() < 2) return void(out += "usage: sf_visual_set <id>\n");
-                             v->id = a[1];
+                             v->id = a[1] == "none" ? std::string() : a[1];
                              out += "visual " + a[1] + "\n";
                          });
 
@@ -285,7 +285,7 @@ void Squadfare::drawHud(Renderer& r) {
 GameRun gameRun(bool studio) {
     // Registered here, before the engine reads the command line, so "+sf_start_level <name>" applies
     // before init loads it (the scenarios start in small_test_arena).
-    cvars().add("sf_visual", "Player", "the player's character: an id in assets/data/characters.json (Player: the two-layer Blender player; Male, Female, MaleNoGun, ... or random)");
+    cvars().add("sf_visual", "", "the player's look: empty for its own three-piece look (torso and legs), or a one-piece id from assets/data/characters.json to compare (Male, Female, MaleNoGun, ... or random)");
     cvars().add("sf_start_level", "riverlands", "the level Squadfare opens at start (assets/maps/<name>.SFlevel)");
     // Squadfare's own level format: <name>.SFlevel (JSON inside, for now), and only tile levels load.
     dangine::setLevelFiles({.extension = ".SFlevel", .onlyRegisteredKinds = true});

@@ -52,14 +52,15 @@ void agentVisualSystem(Scene& scene, float dt, const Camera& camera) {
     Registry& reg = scene.registry;
     // New or changed visuals first (adding components would move the stores under a loop).
     std::vector<std::pair<EntityId, std::string>> changed;
+    // The player agent type (PartVisual) with no id picked: its own three-piece look ("").
     reg.each<Visual>([&](EntityId e, Visual& v) {
-        const std::string want = v.id.empty() ? "Male" : v.id;
+        const std::string want = !v.id.empty() ? v.id : reg.has<PartVisual>(e) ? "" : "Male";
         const ShownVisual* shown = reg.get<ShownVisual>(e);
         if (!shown || shown->id != want || !reg.has<sprites8::Sprite8>(e)) changed.emplace_back(e, want);
     });
     for (const auto& [e, id] : changed) {
-        if (!dress(scene, e, id)) continue;
-        dressTorso(scene, e, id);
+        if (id.empty() ? !dressParts(scene, e) : !dress(scene, e, id)) continue;
+        if (!id.empty()) undressParts(scene, e);
         if (ShownVisual* s = reg.get<ShownVisual>(e)) s->id = id;
         else reg.add<ShownVisual>(e, {id});
     }

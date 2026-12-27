@@ -1,5 +1,7 @@
 #pragma once
-// The player's two-layer look (concept_player_visual.gd + PartSpriteManager.gd): the legs are the
+// The player agent's own three-piece look (PlayerAgent.tscn's concept_player_visual: head, body,
+// legs; only the player has it, mobs stay one-piece sheets). Drawn in two layers as the source's
+// PartSpriteManager.gd (the head has no sheet yet): the legs are the
 // agent's own Sprite8 (idle or walk by its movement state, from the keys), the torso a second sprite
 // on a child entity, its column the arm pitch. Both show the way the body faces: the aim (the
 // mouse), snapped to eight directions, seen from the camera.
@@ -24,14 +26,22 @@ namespace squadfare {
 inline constexpr int kPitchLevels = 7; // the torso sheet's columns
 inline constexpr int kPitchFlat = 3;
 
+// The agent type's mark: this agent looks like the player (wirePlayer adds it). Its Visual id, when
+// set (the character picker), swaps in a one-piece sheet instead.
+struct PartVisual {};
+
+// The torso layer while the three-piece look is on.
 struct Torso {
     dangine::EntityId sprite = dangine::kNoEntity; // the child drawing it
     const dangine::sprites8::Sheet* sheet = nullptr;
     int pitch = kPitchFlat; // 0..6: the arm's column, 3 flat (sf_pitch)
 };
 
-// Gives `e` the torso its character `id` has (characters.json "torsos"), or takes it away.
-void dressTorso(dangine::Scene& scene, dangine::EntityId e, const std::string& id);
+// Dresses `e` in the three-piece look (the legs' Sheet on its Sprite8, the torso child). False when
+// the sheets do not load.
+bool dressParts(dangine::Scene& scene, dangine::EntityId e);
+// Takes the torso away (a one-piece sheet replaces the look).
+void undressParts(dangine::Scene& scene, dangine::EntityId e);
 
 // The facing of every agent with a Torso: its aim, snapped to eight directions (it keeps the last
 // one when the aim is on it). Before the sprites pick their frames.

@@ -1,7 +1,5 @@
 #include "agents/visual/torso.h"
 
-#include "agents/visual/characters.h"
-
 #include <dangine/agent.h>
 #include <dangine/components.h>
 #include <dangine/console.h>
@@ -21,27 +19,40 @@ namespace squadfare {
 using namespace dangine;
 
 namespace {
+constexpr const char* kLegsSheet = "assets/sprites/player/legs.json";   // tools/sprites/pack_player.py
+constexpr const char* kTorsoSheet = "assets/sprites/player/torso.json";
 constexpr float kTorsoAbove = 0.48409855f - 0.25f; // the source's torso quad over the legs quad, metres (world up)
 constexpr float kAimDeadzone = 0.05f;               // metres: an aim closer than this keeps the facing
 constexpr float kInFront = 0.01f;                   // the torso over the legs on the same point
 constexpr float kSector = glm::quarter_pi<float>();
 
-void dropTorso(Scene& scene, EntityId e) {
+} // namespace
+
+void undressParts(Scene& scene, EntityId e) {
     Registry& reg = scene.registry;
     if (const Torso* t = reg.get<Torso>(e)) {
         if (reg.alive(t->sprite)) reg.destroy(t->sprite);
         reg.remove<Torso>(e);
     }
 }
-} // namespace
 
-void dressTorso(Scene& scene, EntityId e, const std::string& id) {
+bool dressParts(Scene& scene, EntityId e) {
     Registry& reg = scene.registry;
-    const sprites8::Sheet* sheet = scene.renderer ? characterTorso(*scene.renderer, id) : nullptr;
-    if (!sheet) return dropTorso(scene, e);
+    if (!scene.renderer) return false;
+    const sprites8::Sheet* legs = sprites8::loadSheet(*scene.renderer, kLegsSheet);
+    const sprites8::Sheet* sheet = sprites8::loadSheet(*scene.renderer, kTorsoSheet);
+    if (!legs || !sheet) return false;
+    if (sprites8::Sprite8* s = reg.get<sprites8::Sprite8>(e)) {
+        s->sheet = legs;
+        s->playing.clear();
+    } else {
+        reg.add<sprites8::Sprite8>(e, {.sheet = legs, .facingYaw = 3.14159265f}); // facing south, at the camera
+        reg.add<SpriteVisual>(e, {.facing = SpriteFacing::Camera, .depthOffset = 0.3f});
+        reg.add<BlobShadow>(e, {.radius = 0.12f});
+    }
     if (Torso* t = reg.get<Torso>(e); t && reg.alive(t->sprite)) {
         t->sheet = sheet;
-        return;
+        return true;
     }
     const EntityId sprite = reg.create();
     reg.add<Name>(sprite, {"torso"});
@@ -49,6 +60,7 @@ void dressTorso(Scene& scene, EntityId e, const std::string& id) {
     reg.add<SpriteVisual>(sprite, {.texture = sheet->texture, .facing = SpriteFacing::Camera});
     attachChild(scene, e, sprite);
     reg.add<Torso>(e, {sprite, sheet});
+    return true;
 }
 
 void torsoFacingSystem(Scene& scene) {
@@ -102,7 +114,7 @@ void registerTorso(Scene& scene) {
     console().addCommand("sf_pitch", "sf_pitch <0..6>: the player's arm pitch (the torso's column; 3 flat, 0 highest)",
                          [player](const Console::Args& a, std::string& out) {
                              Torso* t = player();
-                             if (!t) return void(out += "the player has no torso (sf_visual Player)\n");
+                             if (!t) return void(out += "the player has no torso (its own look is swapped out: sf_visual_set none)\n");
                              if (a.size() > 1) t->pitch = std::clamp(std::atoi(a[1].c_str()), 0, kPitchLevels - 1);
                              out += std::format("pitch {}\n", t->pitch);
                          });

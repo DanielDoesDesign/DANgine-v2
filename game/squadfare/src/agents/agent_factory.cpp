@@ -1,5 +1,7 @@
 #include "agents/agent_factory.h"
 
+#include "agents/visual/torso.h"
+
 #include "agents/brain/melee_enemy_brain.h"
 #include "agents/movement/jetpack.h"
 #include "agents/movement/mover.h"
@@ -77,6 +79,7 @@ Agent wirePlayer(Scene& scene, const MoveRules& rules, const std::string& visual
     scene.registry.add<Stamina>(scene.playerEntity, staminaFrom(rules));
     scene.registry.add<Jetpack>(scene.playerEntity, jet);
     scene.registry.add<Visual>(scene.playerEntity, {visual});
+    scene.registry.add<PartVisual>(scene.playerEntity); // the player agent type: its own three-piece look
     return player;
 }
 
