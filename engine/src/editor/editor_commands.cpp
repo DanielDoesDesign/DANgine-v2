@@ -74,6 +74,18 @@ void registerEditorCommands(Editor& editor) {
                              }
                              for (const std::string& id : ids) out += (ed->quickShown(id) ? "* " : "  ") + id + "\n";
                          });
+    console().addCommand("ed_workspace", "ed_workspace [<name>|save <name>|delete <name>]: the studio's workspaces (* current); switch to one, save the layout as one, or delete one",
+                         [ed](const Console::Args& a, std::string& out) {
+                             const auto rest = [&](std::size_t from) {
+                                 std::string s;
+                                 for (std::size_t i = from; i < a.size(); ++i) s += (s.empty() ? "" : " ") + a[i];
+                                 return s;
+                             };
+                             if (a.size() >= 3 && a[1] == "save") out += ed->saveWorkspace(rest(2)) ? "saved\n" : "could not save " + rest(2) + "\n";
+                             else if (a.size() >= 3 && a[1] == "delete") out += ed->removeWorkspace(rest(2)) ? "deleted\n" : "no workspace " + rest(2) + "\n";
+                             else if (a.size() >= 2) out += ed->switchWorkspace(rest(1)) ? "switching to " + rest(1) + "\n" : "no workspace " + rest(1) + "\n";
+                             for (const std::string& w : ed->workspaces()) out += (w == ed->workspace() ? "* " : "  ") + w + "\n";
+                         });
     console().addCommand("edit",
                  "edit [on|off|tool <name>|select <i>|nudge <dx> <dz>|parent [<i>]|rotate <deg>|delete|dup|place <prefab> <x> <z> [yaw]|"
                  "paint wall|floor <col> <row>|sculpt <x> <z> <h>|block <x> <y> <z> [yaw]|selblock <i>|raise <dy>|grow <n> [n|s|e|w]|storey [n|add [height]]|bounds|undo|redo|save [name]|aim]: "

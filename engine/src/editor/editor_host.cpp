@@ -119,6 +119,7 @@ public:
 
     void update(Input& in, float dt) override {
         applyPendingEditorLook(); // before this frame's ImGui
+        if (editor_->studio()) editor_->applyPendingWorkspace(); // a workspace switch, between frames
         const bool keys = editor_->cameraKeys() && !held(in, Act::Nudge); // nudging moves the selection, not the camera
         if (!editor_->ownsCamera()) {
             // Quick Edit without the editor's camera: the view is the game's, nothing moves it here

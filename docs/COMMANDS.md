@@ -48,6 +48,7 @@ Every key is a `bind_*` setting, rebindable in Settings > Controls.
 | `echo` | print the arguments |
 | `ed_quick` | ed_quick [<id> 0\|1]: Quick Edit's panels (the bar's Panels), * shown; or show / hide one |
 | `ed_tools` | the editor's tools for this level (keys, * current) and the selection's actions |
+| `ed_workspace` | ed_workspace [<name>\|save <name>\|delete <name>]: the studio's workspaces (* current); switch to one, save the layout as one, or delete one |
 | `edit` | edit [on\|off\|tool <name>\|select <i>\|nudge <dx> <dz>\|parent [<i>]\|rotate <deg>\|delete\|dup\|place <prefab> <x> <z> [yaw]\|paint wall\|floor <col> <row>\|sculpt <x> <z> <h>\|block <x> <y> <z> [yaw]\|selblock <i>\|raise <dy>\|grow <n> [n\|s\|e\|w]\|storey [n\|add [height]]\|bounds\|undo\|redo\|save [name]\|aim]: the level editor |
 | `engine_menu` | engine_menu [open\|close\|toggle\|settings]: the engine menu (F12; debug builds), or its settings window; lists its menus |
 | `errand` | errand <kind> <what> \| stop: let the bot do it (built in: visit <npc>, enter <level>; the game adds its own) |

@@ -72,6 +72,7 @@ how it appears there is the user's call (asked each time; `CLAUDE.md`).
 | Play | Play from the player start (F4), Edit in the full window on foot (Enter) |
 | Settings | a click: the Editor settings window |
 | Light mode / Dark mode | a click: the light / dark switch (below); in Quick Edit's bar too |
+| Workspace: <name> | the layouts: switch workspace, Save, Save as, Delete (below); the studio only |
 
 The Editor settings window's pages: **View**, a tick box per panel as Quick Edit's (Tools, Outliner,
 Properties, the Profiler, and the game's `QuickEdit::panels` in the game colour); **Editor**;
@@ -106,6 +107,21 @@ installed Windows UI fonts (Segoe UI, Calibri, Arial, Tahoma, Verdana) are liste
 font has a bold copy (FreeType's emboldening) for rich text's `{b}` (`rich_text.h`). Kept under
 `look` in `editor_settings.json` (sizes all, colours only where they differ from the preset);
 without the font files ImGui's own font is used.
+
+## Workspaces (the studio only)
+
+A workspace is a saved layout of the studio's ImGui windows: where each window is, the docking tree
+and its sizes, which panels show, the maximised view and the ortho views. The bar's **Workspace**
+menu switches between the built-in **Initial view** (the default layout, built again, every panel
+shown) and the ones saved with **Save as**; **Save** keeps the current layout in the current custom
+workspace, **Delete** removes it. A switch is applied between frames (ImGui's settings loaded from
+memory). The last workspace's name is kept (`workspace` in `editor_settings.json`); the live layout
+itself stays in `editor_layout.ini`. Console: `ed_workspace [<name>|save <name>|delete <name>]`.
+
+Files (`workspaces.h`): one JSON each, `<executable>/editor/workspaces/<name>.json` and the same in
+the source tree beside the game's assets (`game/<game>/editor/workspaces/`), so a saved layout
+survives the next build. The UI viewer workspace comes with the UI viewer (`docs/design/SCENE_TREE.md`
+step 6). Quick Edit has no workspaces: it is one layout that keeps itself per game (`game_layout.ini`).
 
 ## The editor host: how a game gets the editor
 

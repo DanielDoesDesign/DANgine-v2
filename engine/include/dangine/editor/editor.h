@@ -542,6 +542,22 @@ private:
     void setStudioShown(const std::string& id, bool on);
     void studioViewPage(); // the studio settings' View page: a tick box per panel, the camera's options
     void studioMenuBar();  // File, Edit, View, Play, Settings (a click), the level's name
+    // Studio workspaces (workspaces.h): the bar's Workspace menu, and a switch applied between frames.
+public:
+    static constexpr const char* kInitialView = "Initial view"; // the built-in default layout
+    const std::string& workspace() const { return workspace_; }
+    std::vector<std::string> workspaces() const; // the built-in ones, then the saved ones
+    bool switchWorkspace(const std::string& name); // false: no such workspace (applied before the next frame)
+    bool saveWorkspace(const std::string& name);   // the layout as it is now, under `name` (now current)
+    bool removeWorkspace(const std::string& name);
+    void applyPendingWorkspace(); // the host's update, before ImGui's frame
+private:
+    void workspaceMenu();
+    nlohmann::json captureWorkspace() const;
+    std::string workspace_ = kInitialView;
+    std::string pendingWorkspace_;
+    bool saveWorkspacePopup_ = false;
+    char workspaceNameBuf_[64] = {};
     void studioStatusBar();
     std::vector<std::string> savedOverrides_; // the game's values of the edit-mode overrides, back when editing ends
     void applyEditCheats(bool editing);

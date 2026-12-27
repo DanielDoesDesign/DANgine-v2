@@ -55,6 +55,7 @@ void Editor::setStudioShown(const std::string& id, bool on) {
 }
 
 void Editor::loadQuickEdit() {
+    if (const json w = editorSettingsEntry("workspace"); w.is_string()) workspace_ = w.get<std::string>(); // the studio's last workspace (its layout: editor_layout.ini)
     const json j = editorSettingsEntry("quick_edit");
     if (!j.is_object()) return;
     if (const auto it = j.find("shown"); it != j.end() && it->is_object())

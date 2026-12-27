@@ -1,6 +1,6 @@
 # Scene tree, studio workspaces, and RmlUi as the game UI standard
 
-Status (2026-12-28): step 1 done; step 2 next. Builds on `UI.md` (how the panel library began) and
+Status (2026-12-28): steps 1 and 2 done; step 3 next. Builds on `UI.md` (how the panel library began) and
 `SCENE_GRAPH.md` (parented entities).
 
 ## Decisions (the user, 2026-12-28)
@@ -63,9 +63,10 @@ Scene: riverlands
    from `assets/ui/panels/<name>.rml`, themes `assets/ui/themes/*.rcss`, fonts from `assets/ui/fonts`;
    console `ui_panels` (elements with their boxes, for MCP clicks), `ui_reload`, `ui_themes`. The
    title screen moved to `title.rml` with its mediator in `ui/panels/title/`.
-2. **Studio workspaces:** the layout save / load core (ImGui's ini per workspace, plus the panels'
-   shown state), files in the game's editor folder; the top bar's workspace dropdown with the
-   initial view and saved layouts; Save layout as.
+2. **Studio workspaces.** *Done:* `workspaces.h` (files: `<exe>/editor/workspaces/` and
+   `game/<game>/editor/workspaces/`), the bar's Workspace menu (Initial view, the saved ones, Save,
+   Save as, Delete), switched between frames; console `ed_workspace`. Proven over MCP: a saved
+   workspace brings back its panels and its dock sizes (`ui_items`), Initial view the default.
 3. **Engine:** per-layer visibility in the renderer, the `Hidden` component, the panel-reference
    component, and a scene tree model the editor reads (layers, groups, entities with parents);
    console `scene_tree` and watches.

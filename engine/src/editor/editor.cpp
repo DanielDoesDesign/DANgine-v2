@@ -1327,6 +1327,7 @@ void Editor::studioMenuBar() {
     if (ImGui::MenuItem("Settings")) showSettings_ = true; // a click: the settings window, as Quick Edit's
     if (ImGui::MenuItem(editorLookLight() ? "Dark mode" : "Light mode")) toggleEditorLightDark(); // a quick switch over the theme (editor_look.h)
     ImGui::SetItemTooltip("Switch the editor between light and dark. Your theme stays as it is (Settings > Look).");
+    workspaceMenu(); // the layouts: the initial view and the saved ones (editor_workspaces.cpp)
     const std::string title = scene_->world.name + (dirty_ ? "  (unsaved)" : "");
     ImGui::SameLine(io.DisplaySize.x - ImGui::CalcTextSize(title.c_str()).x - ImGui::GetFontSize() * 2.7f);
     simBadge();

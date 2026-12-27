@@ -167,6 +167,8 @@ add_library(dangine_editor STATIC
     src/editor/quick_edit.cpp
     src/editor/profiler_window.cpp
     src/editor/editor_look.cpp
+    src/editor/workspaces.cpp
+    src/editor/editor_workspaces.cpp
     src/editor/editor_view.cpp
     src/editor/editor.cpp
     src/editor/editor_host.cpp
