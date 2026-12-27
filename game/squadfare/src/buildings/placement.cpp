@@ -9,6 +9,7 @@
 #include <dangine/components.h>
 #include <dangine/devtools.h>
 #include <dangine/input.h>
+#include <dangine/log.h>
 
 #include <glm/gtc/matrix_transform.hpp>
 
@@ -72,7 +73,7 @@ std::string Placement::whyNot(const glm::vec3& at, const glm::vec3& feet) const 
         }
     });
     if (!why.empty()) return why;
-    if (teamGold(kPlayerTeam) < buildingCost(kind_)) return "not enough gold";
+    if (!carrying_ && teamGold(kPlayerTeam) < buildingCost(kind_)) return "not enough gold"; // carried: already paid for
     return "";
 }
 
@@ -84,10 +85,39 @@ std::string Placement::placeAt(float x, float z, const glm::vec3& feet) {
     return "";
 }
 
+void Placement::carry(const std::string& kind) {
+    kind_ = kind;
+    on_ = carrying_ = true;
+}
+
+void Placement::stopCarry() {
+    if (!carrying_) return;
+    carrying_ = on_ = shown_ = false;
+    kind_ = "turret"; // the player's carried_building (PlayerAgent.tscn: small_turret)
+}
+
 void Placement::update(const glm::vec3* cursor, const glm::vec3& feet) {
     feet_ = feet;
     Input& in = input();
-    if (const auto k = placeKey.get(); k && in.pressed(*k)) on_ = !on_;
+    const auto k = placeKey.get();
+    if (carrying_) { // carry_state_machine.gd _tick_ghost_placing: place_mode confirms (Escape drops: carry.h)
+        shown_ = cursor != nullptr;
+        if (shown_) {
+            at_ = snap(cursor->x, cursor->z);
+            ok_ = whyNot(at_, feet).empty();
+        }
+        if (k && in.pressed(*k)) {
+            if (shown_ && ok_) {
+                placeBuilding(*scene_, kind_, at_, kPlayerTeam);
+                placed_ = true;
+                stopCarry();
+            } else {
+                log::info("squadfare: can't place the carried {} there", kind_); // report_placement_failure
+            }
+        }
+        return;
+    }
+    if (k && in.pressed(*k)) on_ = !on_;
     if (in.pressed(Key::Escape)) on_ = false;
     shown_ = on_ && cursor;
     if (!shown_) return;

@@ -168,6 +168,7 @@ bool Squadfare::init(GameContext& ctx) {
         out += std::format("{} now {}\n", a[1], inv->get(a[1]));
     });
     placement_.init(scene, occ_);   // B: the turret ghost (buildings/placement.h)
+    carry_.init(scene, placement_); // hold E: carry a resource node (interaction/carry.h)
     match_.init(scene);             // the match states (match/match.h)
     registerRespawn(scene);         // the player and AI agents die and come back
     registerSpawnPoints(scene);     // after the buildings' prefabs: spawn_point, the maps' spawn groups
@@ -228,7 +229,10 @@ void Squadfare::update(float dt) {
     updatePlayerTracker(ctx_->scene);
     timed("respawn", [&] { respawnSystem(scene, dt); });
     const bool playerDown = isDead(scene, scene.playerEntity);
-    timed("interaction", [&] { interaction_.update(scene, !playerDown); });
+    timed("interaction", [&] {
+        interaction_.update(scene, !playerDown);
+        carry_.update(scene, cursor, dt, !playerDown);
+    });
     timed("combat", [&] { combat_.update(scene, dt, cursor, !placement_.active() && !playerDown && !hud_.pointerOver() && !preGame_.pointerOver() && !station_.pointerOver()); }); // projectiles, explosions, loot, particles
     timed("melee", [&] { meleeAttackSystem(scene, dt); });
     if (match_.spawnersOn()) timed("spawners", [&] { spawnerSystem(scene, occ_, dt); }); // the waves wait for the match

@@ -3,6 +3,7 @@
 // stats/stamina.gd exports): a row of assets/data/movement.csv, columns in snake_case.
 #include <dangine/player_controller.h>
 
+#include <algorithm>
 #include <string>
 #include <string_view>
 
@@ -29,7 +30,9 @@ struct MoveRules {
     float staminaRunDrain = 10.0f;      // per second while running
     float staminaDodgeCost = 25.0f, staminaMeleeCost = 20.0f;
 
-    float walkSpeed() const { return baseSpeed * speedFactor; }
+    float speedBonus = 0.0f;            // MoveSpeed's modifiers, summed (m/s; carrying: -1)
+
+    float walkSpeed() const { return std::max(baseSpeed * speedFactor + speedBonus, 0.0f); } // MoveSpeed.get_speed
 };
 
 inline constexpr const char* kMoveTable = "assets/data/movement.csv";

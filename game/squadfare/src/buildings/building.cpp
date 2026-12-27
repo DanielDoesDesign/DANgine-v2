@@ -1,4 +1,5 @@
 #include "buildings/building.h"
+#include "interaction/carry.h"
 #include "buildings/spawner/spawner.h"
 #include "buildings/building_visual.h"
 #include "buildings/turret.h"
@@ -118,7 +119,7 @@ EntityId spawnBuilding(Scene& scene, const Kind& k, const glm::vec3& at, float y
         reg.add<Tint>(e, {teamTint(0)});
     }
     reg.add<cb::Team>(e, {.id = 0});
-    reg.add<cb::Health>(e, {.value = k.health, .max = k.health});
+    if (k.health > 0) reg.add<cb::Health>(e, {.value = k.health, .max = k.health}); // 0: never initialised, so it takes no damage (resource_node.tscn)
     reg.add<cb::Hurtbox>(e, {.radius = std::max(k.size.x, k.size.z) * 0.5f, .height = k.size.y});
     const int tag = kTagBase + static_cast<int>(e);
     const glm::vec3 half(k.size.x * 0.5f, 0.0f, k.size.z * 0.5f);
@@ -130,14 +131,16 @@ EntityId spawnBuilding(Scene& scene, const Kind& k, const glm::vec3& at, float y
     if (k.name == "inventory_station") // intStation.tscn's UI_Interact: a cylinder, the prompt at PromptOverlayPosition
         reg.add<Interactable>(e, {.prompt = "Inventory Station", .radius = 0.2553711f, .height = 1.1224365f,
                                   .centre = 1.4876626f - 0.92467546f, .promptLift = 1.3026239f, .action = "station"});
+    if (k.name == "resource_node") reg.add<Carryable>(e, {.canReposition = true}); // resource_node.tscn's Carryable
     return e;
 }
 
 // Inside a living building's box on the ground (a small margin: a mob's body is 0.1 m round).
 bool insideBuilding(Scene& scene, const glm::vec3& p) {
     bool inside = false;
-    scene.registry.each<Building, cb::Health>([&](EntityId e, Building&, cb::Health& h) {
-        if (!inside && !h.dead && buildingDistance(scene, e, p) < 0.1f) inside = true;
+    scene.registry.each<Building>([&](EntityId e, Building&) { // one without Health (a resource node) stands for good
+        const cb::Health* h = scene.registry.get<cb::Health>(e);
+        if (!inside && !(h && h->dead) && buildingDistance(scene, e, p) < 0.1f) inside = true;
     });
     return inside;
 }
@@ -182,7 +185,7 @@ void registerBuildings(Scene& scene, Occupancy& occ) {
                              const float x = std::stof(a[2]), z = std::stof(a[3]);
                              const int team = a.size() > 4 ? std::stoi(a[4]) : 0;
                              const EntityId e = placeBuilding(*s, k->name, {x, occ.ground.heightAt(x, z), z}, team);
-                             if (a.size() > 5) s->registry.get<cb::Health>(e)->value = std::stoi(a[5]);
+                             if (a.size() > 5 && s->registry.has<cb::Health>(e)) s->registry.get<cb::Health>(e)->value = std::stoi(a[5]);
                              out +=std::format("{} {} (team {})\n", k->name, e, team);
                          });
     const auto count = [s] {

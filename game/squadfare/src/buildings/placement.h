@@ -9,6 +9,7 @@
 
 #include <glm/vec3.hpp>
 #include <string>
+#include <utility>
 
 namespace squadfare {
 
@@ -25,14 +26,23 @@ public:
     // Builds at the tile holding (x, z) when it may; "" on success, else why not.
     std::string placeAt(float x, float z, const glm::vec3& feet);
 
+    // Carrying (G_GhostPlacer.start_agent_placement): the ghost of a carried `kind`; sf_key_place
+    // confirms it (confirm_agent_place) for free, for the player's team. stopCarry: the ghost goes.
+    void carry(const std::string& kind);
+    void stopCarry();
+    // True once, the tick a carried building was placed.
+    bool takePlaced() { return std::exchange(placed_, false); }
+    bool carrying() const { return carrying_; }
+    glm::vec3 snap(float x, float z) const; // the tile centre on the ground
+
 private:
-    glm::vec3 snap(float x, float z) const;                       // the tile centre on the ground
     std::string whyNot(const glm::vec3& at, const glm::vec3& feet) const; // "" when it may go there
 
     dangine::Scene* scene_ = nullptr;
     dangine::Occupancy* occ_ = nullptr;
     std::string kind_ = "turret";
     bool on_ = false, shown_ = false, ok_ = false;
+    bool carrying_ = false, placed_ = false;
     glm::vec3 at_{0.0f};
     glm::vec3 feet_{0.0f};
 };

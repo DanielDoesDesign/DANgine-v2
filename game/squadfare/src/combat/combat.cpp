@@ -87,7 +87,7 @@ void Combat::update(Scene& scene, float dt, const glm::vec3* aim, bool canFire) 
         reg.add<cb::SelfHit>(player, {.mode = cb::SelfHitMode::Ignore}); // PlayerAgent.tscn self_hit_mode = IGNORE
         giveStartingAmmo(reg.add<Inventory>(player, {})); // PlayerAgent.tscn's starting_ammo
         addRespawn(scene, player); // PlayerAgent.tscn's Respawn
-        reg.add<lt::Collector>(player, {}); // the source's pickup bubble: 1.2 m
+        reg.add<lt::Collector>(player, {.radius = 3.0f}); // player_interaction_system.tscn: PickupBubble radius 3 (the script default is 1.2)
     }
     guns_.update(scene, dt, aim, canFire);
     gunVisual_.update(scene, guns_.active(), guns_.pitchDegrees());

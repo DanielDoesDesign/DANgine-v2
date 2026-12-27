@@ -4,3 +4,4 @@ spawner,2.7,1.5,2.7,500,0,,,,,,,,
 turret,1,1.2,1,250,5,,,,,,,health,-1.0585363
 generator,0.8,1,0.8,500,0,,,,,,,building,2.2248034
 inventory_station,0.5,1.1,0.5,500,0,,,,,,,building,1.3026239
+resource_node,0.5,0.25,0.5,0,0,,,,,,,,

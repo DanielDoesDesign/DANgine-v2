@@ -9,6 +9,7 @@
 #include "buildings/placement.h"
 #include "interaction/interaction.h"
 #include "ui/screens/station_screen.h"
+#include "interaction/carry.h"
 #include "match/match.h"
 #include "game_types/team_game.h"
 #include "agents/movement/move_rules.h"
@@ -41,7 +42,7 @@ public:
     std::string helpHeader() const override { return "# Squadfare\n"; }
     bool wantsMouseCapture() const override { return false; } // aimed with the free cursor
     bool freeCursor() const override { return true; }
-    bool onEscape() override { return station_.escape() || screens_.escape(levelOk_); } // the station; the level select back to the title; pause
+    bool onEscape() override { return carry_.escape() || station_.escape() || screens_.escape(levelOk_); } // the station; the level select back to the title; pause
 
 private:
     void drawHud(dangine::Renderer& r); // the screen layer: title, zoom, jetpack fuel
@@ -68,6 +69,7 @@ private:
     StationScreen station_; // the inventory station's loadout screen
     Interaction interaction_; // E: the interactables (interaction/interaction.h)
     Placement placement_; // B: build turrets with the team's gold (buildings/placement.h)
+    Carry carry_;         // hold E over a carryable: carry it, place it with the ghost (interaction/carry.h)
     double time_ = 0.0;
     bool levelOk_ = false;
     std::string startVisual_; // the level's player_start "visual" (empty: sf_visual)
