@@ -63,6 +63,10 @@ v1's StateStack. **The states and their scenes live in the game.**
   the scene's context, dying with it. Game-wide things stay in `init`: cvars, console commands, data
   tables, key bindings, the registration of the states. A command such as `sf_spawn` asks for the
   current scene each time, and refuses with none, or the wrong kind.
+- **The engine's intro** (the user, 2026-12-27, a placeholder for flair): the one state the engine
+  owns itself. It runs first, a short splash in its own scene (the DANgine name, fading in and out,
+  about 2 s; any key skips it), then hands over to the game's first state. `intro 0` skips it; the
+  studio, `--hidden` runs and the scenarios start without it.
 - **Layers:** a scene's draw order as named layer roots in its scene graph (v1's Background /
   TileMap / Objects): the menu can have a backdrop, a 3D layer and a UI layer.
 - **Loading:** entering the level from the menu goes through the loading state, which builds the
@@ -70,17 +74,19 @@ v1's StateStack. **The states and their scenes live in the game.**
   thread a slice a frame), shows its progress, then hands it to the level state. The menu's scene is
   freed.
 
-**Steps** (each tested before the next; 2 and 3 back to back, the game broken between them):
+**Steps** (each tested before the next; 3 and 4 back to back, the game broken between them):
 
 1. **The machine (engine):** states, allowed transitions, transitions applied between frames,
    enter / exit, the scene each running state owns, paused beneath. Unit tests. Not yet used.
-2. **The engine stops assuming one scene:** the host owns the machine; scene commands, watches, MCP
+2. **The engine's intro:** the machine's first real state, on its own scene, handing over to the
+   game's current single scene as it is today. Proves enter, exit and the hand-over.
+3. **The engine stops assuming one scene:** the host owns the machine; scene commands, watches, MCP
    tools and helpers look up the current scene. The engine suite passes.
-3. **Squadfare split:** game-wide registrations stay in `init`; everything per level moves into the
+4. **Squadfare split:** game-wide registrations stay in `init`; everything per level moves into the
    level state's setup. The game plays as now, with the level as a state.
-4. **The paused state:** the level frozen and drawn beneath the pause menu.
-5. **The loading state:** the level built in the background with progress, then swapped in.
-6. **The menu state:** its own scene, rebuilt on every entry; exiting a game frees the level.
-7. **The editor:** attaches to the current scene and lets go of it.
+5. **The paused state:** the level frozen and drawn beneath the pause menu.
+6. **The loading state:** the level built in the background with progress, then swapped in.
+7. **The menu state:** its own scene, rebuilt on every entry; exiting a game frees the level.
+8. **The editor:** attaches to the current scene and lets go of it.
 
 Then the UI (`UI.md`): RmlUi behind the Bridge, first in the menu scene.
