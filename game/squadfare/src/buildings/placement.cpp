@@ -60,6 +60,7 @@ std::string Placement::whyNot(const glm::vec3& at, const glm::vec3& feet) const 
     if (g.bounded() && !area.inside({g.min, g.max})) return "outside the level";
     if (math::flatDistance(at, feet) > kReach) return "too far";
     for (const glm::vec2 c : {glm::vec2(-1, -1), glm::vec2(1, -1), glm::vec2(-1, 1), glm::vec2(1, 1)}) {
+        if (!buildingRequiresFlat(kind_)) break; // requires_flat false: any ground (the resource node)
         const glm::vec2 p = area.centre() + c * (half - 0.05f);
         if (std::abs(g.heightAt(p.x, p.y) - at.y) > kFlat) return "not flat";
     }

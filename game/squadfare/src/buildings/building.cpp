@@ -42,6 +42,7 @@ struct Kind {
     float modelScale = 1.0f, modelLift = 0.0f;
     std::string healthBar; // the HealthBarBroadcaster's overlay (health_bars.h): health, building, or none
     float healthBarLift = 0.0f; // its HealthOverlayPosition (the generator's PromptOverlayPosition), metres
+    bool requiresFlat = true;   // PlaceableObject.requires_flat: placement wants level ground under it
 };
 
 const std::vector<Kind>& kinds() {
@@ -65,6 +66,7 @@ const std::vector<Kind>& kinds() {
             k.modelLift = t.getFloat(row, "model_lift", k.modelLift);
             k.healthBar = t.getString(row, "health_bar");
             k.healthBarLift = t.getFloat(row, "health_bar_lift", 0.0f);
+            k.requiresFlat = t.getInt(row, "requires_flat", 1) != 0;
             out.push_back(std::move(k));
         }
         return out;
@@ -226,6 +228,11 @@ glm::vec3 buildingSize(std::string_view kind) {
 int buildingCost(std::string_view kind) {
     const Kind* k = kindOf(kind);
     return k ? k->cost : 0;
+}
+
+bool buildingRequiresFlat(std::string_view kind) {
+    const Kind* k = kindOf(kind);
+    return !k || k->requiresFlat;
 }
 
 glm::vec3 buildingTint(int team) { return teamTint(team); }

@@ -31,6 +31,7 @@ dangine::EntityId placeBuilding(dangine::Scene& scene, std::string_view kind, co
 // A kind's box (0 for an unknown kind), its gold cost (0: players do not build it), a team's colour.
 glm::vec3 buildingSize(std::string_view kind);
 int buildingCost(std::string_view kind);
+bool buildingRequiresFlat(std::string_view kind); // PlaceableObject.requires_flat (buildings.csv requires_flat)
 glm::vec3 buildingTint(int team);
 
 // The ground rectangle a building of that box covers standing at `at`.
