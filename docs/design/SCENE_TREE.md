@@ -67,9 +67,12 @@ Scene: riverlands
    `game/<game>/editor/workspaces/`), the bar's Workspace menu (Initial view, the saved ones, Save,
    Save as, Delete), switched between frames; console `ed_workspace`. Proven over MCP: a saved
    workspace brings back its panels and its dock sizes (`ui_items`), Initial view the default.
-3. **Engine:** per-layer visibility in the renderer, the `Hidden` component, the panel-reference
-   component, and a scene tree model the editor reads (layers, groups, entities with parents);
-   console `scene_tree` and watches.
+3. **Engine.** *Done:* `scene_tree.h` (`docs/engine/scene_tree.md`): the renderer's `RenderLayer`
+   mask (sky, world, sprites, frame2d, screen, overlay) plus `debug` on `r_debug_draw`; `ViewHidden`
+   (the eye, apart from the game's `Hidden`); `UiPanel` (a prefab's or a level entry's `"panel"`);
+   `sceneTreeNodes`; console `scene_tree`, `scene_layer`, `scene_hide`; watches `scene_layers_hidden`,
+   `scene_eye_off`, `scene_panels`. Proven over MCP on Squadfare's first map: World off takes the draw
+   calls from 79 to 10, Sprites off to 71, the generator's eye off to 73.
 4. **Editor:** the Scene tree panel in the studio (eyes, selection, filter, panel highlight),
    replacing the Outliner; the same tree as a toggleable panel in Quick Edit.
 5. **Editor:** the inspector for spawned entities and layers.

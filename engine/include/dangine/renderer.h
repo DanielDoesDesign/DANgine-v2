@@ -137,9 +137,29 @@ struct ResourceStats {
     std::uint64_t meshBytes = 0, textureBytes = 0;
 };
 
+// The passes a frame is drawn in, as the scene tree shows them (docs/engine/scene_tree.md): each can
+// be hidden for the editor's view (the backend skips its draw calls). Debug lines and labels are
+// r_debug_draw's.
+enum class RenderLayer : unsigned {
+    Sky,      // drawSky
+    World,    // drawMesh, drawMeshDithered: level geometry, tiles, models, primitives
+    Sprites,  // drawSprite: billboards
+    Frame2D,  // the 2D calls on UILayer::Frame: the low-res canvas (menus drawn there)
+    Screen2D, // the 2D calls on UILayer::Screen: the HUD over the upscaled picture
+    Overlay,  // drawOverlayMesh / drawOverlayWire: gizmos, wireframes
+    Count
+};
+
 class Renderer {
 public:
     virtual ~Renderer() = default;
+
+    // A pass hidden or shown (all shown at start).
+    void setLayerShown(RenderLayer layer, bool shown) {
+        const unsigned bit = 1u << static_cast<unsigned>(layer);
+        layersHidden_ = shown ? layersHidden_ & ~bit : layersHidden_ | bit;
+    }
+    bool layerShown(RenderLayer layer) const { return (layersHidden_ & (1u << static_cast<unsigned>(layer))) == 0u; }
 
     virtual void clear(const glm::vec4& color) = 0;
     // Animated diagnostic pattern (palette bands, checker, moving disc, 1px border).
@@ -331,6 +351,9 @@ public:
     virtual int targetHeight() const = 0;
     virtual glm::vec2 uiSize() const = 0; // 2D overlay canvas size in UI pixels
     virtual std::string apiInfo() const = 0; // e.g. "OpenGL 4.6 ... / Adreno ..."
+
+private:
+    unsigned layersHidden_ = 0; // setLayerShown
 };
 
 // uvRect of frame `index` in a sheet of `columns` x `rows` equal frames (row-major, top-left first).

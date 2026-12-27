@@ -88,6 +88,9 @@ Every key is a `bind_*` setting, rebindable in Settings > Controls.
 | `say` | say <text>: print a line in the HUD message log |
 | `scene_go` | scene_go <state>: ask the scene state machine for a transition |
 | `scene_graph` | scene_graph: the entities as a tree (children under their parent): id, kind, category, local position |
+| `scene_hide` | scene_hide <entity> 0\|1: the scene tree's eye: hide an entity (and its children) in the view, gameplay unchanged |
+| `scene_layer` | scene_layer <sky\|world\|sprites\|frame2d\|screen\|overlay\|debug> 0\|1: hide or show a layer of the frame (a view setting, not saved) |
+| `scene_tree` | scene_tree: the frame's layers (-name: hidden), then the entities by parent: id, kind, [level n] or [spawned], panel=, hidden, eye-off |
 | `scenes` | scenes: the scene state machine's running states (bottom first) and any request |
 | `set` | set <cvar> <value> |
 | `sp8_action` | sp8_action <name> [entity]: play a sprite action (idle, walk, run, death) on the player or an entity |

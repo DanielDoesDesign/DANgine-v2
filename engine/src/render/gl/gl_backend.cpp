@@ -302,8 +302,12 @@ public:
         glDisable(GL_SCISSOR_TEST);
     }
 
+    // A pass hidden in the editor's view (RenderLayer); offscreen renders (thumbnails) draw everything.
+    bool passHidden(RenderLayer layer) const { return !offscreen_.texture && !layerShown(layer); }
+    bool uiHidden() const { return !layerShown(uiLayer_ == UILayer::Screen ? RenderLayer::Screen2D : RenderLayer::Frame2D); }
+
     void drawSky(const SkySettings& sky) override {
-        if (camera_.ortho) return; // no view rays to shade: every pixel looks the same way
+        if (camera_.ortho || passHidden(RenderLayer::Sky)) return; // no view rays to shade: every pixel looks the same way
         glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
         const glm::mat4 inv = glm::inverse(cameraProjection(camera_, viewAspect()) * camera_.view());
         SkyUniforms u{};
@@ -547,7 +551,7 @@ public:
     void drawWorldMesh(MeshHandle meshHandle, TextureHandle textureHandle, const glm::mat4& model,
                        const glm::vec4& tint, float coverage) {
         GLMesh* mesh = meshes_.get(meshHandle);
-        if (!mesh) return;
+        if (!mesh || passHidden(RenderLayer::World)) return;
         GLuint* tex = textures_.get(textureHandle);
 
         setWorldUniforms(model, tint);
@@ -569,7 +573,7 @@ public:
     glm::mat4 viewProjection() const override { return cameraProjection(camera_, viewAspect()) * camera_.view(); }
 
     void drawOverlayMesh(MeshHandle mesh, const glm::mat4& model, const glm::vec4& color) override {
-        if (offscreen_.texture || !meshes_.get(mesh)) return; // offscreen: ignored (documented)
+        if (offscreen_.texture || !meshes_.get(mesh) || !layerShown(RenderLayer::Overlay)) return; // offscreen: ignored (documented)
         OverlayItem it;
         it.mesh = mesh;
         it.model = model;
@@ -591,24 +595,27 @@ public:
 
     void drawSprite(TextureHandle texture, const glm::vec3& position, glm::vec2 size, const glm::vec4& uvRect,
                     const glm::vec4& tint, const SpriteStyle& style) override {
+        if (passHidden(RenderLayer::Sprites)) return;
         sprites_.push_back({texture, position, size, uvRect, tint, style});
     }
 
-    void drawRect(float x, float y, float w, float h, const glm::vec4& color) override { ui().rect(x, y, w, h, color); }
+    void drawRect(float x, float y, float w, float h, const glm::vec4& color) override {
+        if (!uiHidden()) ui().rect(x, y, w, h, color);
+    }
     void drawText(float x, float y, std::string_view text, const glm::vec4& color) override {
-        ui().text(x, y, text, color);
+        if (!uiHidden()) ui().text(x, y, text, color);
     }
     void drawImage(TextureHandle texture, float x, float y, float w, float h, const glm::vec4& uvRect,
                    const glm::vec4& tint) override {
-        if (texture) ui().image(texture, x, y, w, h, uvRect, tint);
+        if (texture && !uiHidden()) ui().image(texture, x, y, w, h, uvRect, tint);
     }
     void drawImageBlended(TextureHandle texture, float x, float y, float w, float h, const glm::vec4& uvRect,
                           const glm::vec4& tint) override {
-        if (texture) ui().image(texture, x, y, w, h, uvRect, tint, true);
+        if (texture && !uiHidden()) ui().image(texture, x, y, w, h, uvRect, tint, true);
     }
     void setUILayer(UILayer layer) override { uiLayer_ = layer; }
     void drawTriangles(TextureHandle texture, std::span<const Vertex2D> vertices, std::span<const int> indices, glm::vec2 offset) override {
-        ui().triangles(texture, vertices, indices, offset);
+        if (!uiHidden()) ui().triangles(texture, vertices, indices, offset);
     }
     void setUIClip(const glm::vec4& rect) override { ui().setClip(rect); }
     void setScreenCanvas(glm::vec2 size) override { screenCanvas_ = glm::max(size, glm::vec2(0.0f)); }

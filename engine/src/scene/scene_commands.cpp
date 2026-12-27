@@ -17,6 +17,7 @@
 #include <dangine/rigs.h>
 #include <dangine/scene.h>
 #include <dangine/scene_node.h>
+#include <dangine/scene_tree.h>
 #include <dangine/heightfield.h>
 
 #include <glm/geometric.hpp>
@@ -78,6 +79,36 @@ void levelCommands(const SceneSource& src) {
                  });
     c.addCommand("scene_graph", "scene_graph: the entities as a tree (children under their parent): id, kind, category, local position",
                  [src](const Console::Args&, std::string& out) { Scene* s = src(); if (!s) return void(out += "no scene is running\n"); out += printSceneGraph(*s); });
+    c.addCommand("scene_tree", "scene_tree: the frame's layers (-name: hidden), then the entities by parent: id, kind, [level n] or [spawned], panel=, hidden, eye-off",
+                 [src](const Console::Args&, std::string& out) { Scene* s = src(); if (!s) return void(out += "no scene is running\n"); out += printSceneTree(*s); });
+    c.addCommand("scene_layer", "scene_layer <sky|world|sprites|frame2d|screen|overlay|debug> 0|1: hide or show a layer of the frame (a view setting, not saved)",
+                 [src](const Console::Args& a, std::string& out) { Scene* s = src(); if (!s) return void(out += "no scene is running\n");
+                     if (a.size() < 3) return void(out += "usage: scene_layer <layer> 0|1\n");
+                     out += setSceneLayerShown(*s, a[1], a[2] != "0") ? "ok\n" : std::format("no layer {}\n", a[1]);
+                 });
+    c.addCommand("scene_hide", "scene_hide <entity> 0|1: the scene tree's eye: hide an entity (and its children) in the view, gameplay unchanged",
+                 [src](const Console::Args& a, std::string& out) { Scene* s = src(); if (!s) return void(out += "no scene is running\n");
+                     if (a.size() < 3) return void(out += "usage: scene_hide <entity> 0|1\n");
+                     const EntityId e = static_cast<EntityId>(std::stoul(a[1]));
+                     if (!s->registry.alive(e)) return void(out += std::format("no entity {}\n", a[1]));
+                     setViewHidden(*s, e, a[2] != "0");
+                     out += "ok\n";
+                 });
+    watch("scene_layers_hidden", [src]() -> double { Scene* s = src(); if (!s) return 0.0;
+        double n = 0;
+        for (const SceneTreeLayer& l : sceneLayers(*s)) n += !l.shown;
+        return n;
+    }, "layers of the frame hidden by the scene tree (scene_layer)");
+    watch("scene_eye_off", [src]() -> double { Scene* s = src(); if (!s) return 0.0;
+        double n = 0;
+        s->registry.each<ViewHidden>([&](EntityId, ViewHidden&) { ++n; });
+        return n;
+    }, "entities hidden by the scene tree's eye (scene_hide)");
+    watch("scene_panels", [src]() -> double { Scene* s = src(); if (!s) return 0.0;
+        double n = 0;
+        s->registry.each<UiPanel>([&](EntityId, UiPanel&) { ++n; });
+        return n;
+    }, "entities that own a game UI panel (UiPanel)");
     const auto firstChild = [src] {
         EntityId found = kNoEntity;
         Scene* s = src();

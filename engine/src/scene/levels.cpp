@@ -517,6 +517,11 @@ const LevelLoader* findLevelLoader(const json& level) {
     return nullptr;
 }
 
+// An entry's "panel": the UI panel it opens (UiPanel), over its prefab's.
+static void applyPanelParam(Scene& scene, EntityId e, const json& entry) {
+    if (const auto p = entry.find("panel"); p != entry.end() && p->is_string()) scene.registry.add<UiPanel>(e, {p->get<std::string>()});
+}
+
 EntityId spawnOutdoorEntity(Scene& scene, const json& e, int index) {
     const glm::vec2 p(e["pos"][0].get<float>(), e["pos"][1].get<float>());
     const float ground = scene.world.terrain ? scene.world.terrain->heightAt(p.x, p.y) : 0.0f;
@@ -527,6 +532,7 @@ EntityId spawnOutdoorEntity(Scene& scene, const json& e, int index) {
     }
     applyPose(scene, spawned, e), scaleEntity(scene, spawned, e.value("scale", 1.0f)), scene.registry.add<LevelRef>(spawned, {index});
     applyRigParams(scene, spawned, e);
+    applyPanelParam(scene, spawned, e);
     if (scene.levelHooks.entityParams) scene.levelHooks.entityParams(scene, spawned, e, index);
     return spawned;
 }
@@ -544,6 +550,7 @@ EntityId spawnMapEntity(Scene& scene, std::size_t i, const json& entries) {
     scaleEntity(scene, e, me.scale), scene.registry.add<LevelRef>(e, {static_cast<int>(i)});
     if (i < entries.size()) {
         applyRigParams(scene, e, entries[i]);
+        applyPanelParam(scene, e, entries[i]);
         if (scene.levelHooks.entityParams) scene.levelHooks.entityParams(scene, e, entries[i], static_cast<int>(i));
         applyPose(scene, e, entries[i]);
     }

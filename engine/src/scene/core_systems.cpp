@@ -225,9 +225,9 @@ void renderSystem(Scene& scene, Renderer& r, double time, const AreaCull* cull) 
         return (scene.flashRed && scene.flashRed(reg, e)) ? glm::vec3(1.6f, 0.4f, 0.4f) : c;
     };
     const auto mark = [&](EntityId e, glm::vec3 c) { return markTint(c, e == scene.selectedEntity, e == scene.highlight, time); };
-    const auto culled = [&](EntityId e) { // in an area the camera cannot see (area_cull.h), or Hidden
+    const auto culled = [&](EntityId e) { // in an area the camera cannot see (area_cull.h), or Hidden (the game's or the view's)
         for (EntityId up = e; up != kNoEntity;) {
-            if (reg.has<Hidden>(up)) return true;
+            if (reg.has<Hidden>(up) || reg.has<ViewHidden>(up)) return true;
             const SceneNode* n = reg.get<SceneNode>(up);
             up = n ? n->parent : kNoEntity;
         }

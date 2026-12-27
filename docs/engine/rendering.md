@@ -25,6 +25,10 @@ Frame order inside the engine: `beginFrame` -> game draws -> `endFrame`. Camera 
 (`setCamera`, `setFog`); `Camera` (`camera.h`) is position, yaw, pitch, fov. Light is mostly baked
 into vertex colours (`GridLighting` in `grid_map.h`); `setLightLevels` quantises it.
 
+Each layer can be hidden in the view with `Renderer::setLayerShown(RenderLayer, bool)` (sky, world,
+sprites, frame 2D, screen, overlay). The scene tree's eyes use it ([scene_tree.md](scene_tree.md));
+offscreen renders ignore it.
+
 ## The full-resolution layer
 
 The game's picture is low-res, but tools and debugging need to be crisp. Everything drawn through

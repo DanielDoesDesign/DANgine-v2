@@ -44,6 +44,16 @@ struct ToolOnly {};
 // dead (Squadfare's agent.gd body.visible = false). It still collides and updates.
 struct Hidden {};
 
+// Hidden in the editor's view (the scene tree's eye, docs/engine/scene_tree.md): drawn as Hidden is
+// (not, with its children), but kept apart from the game's Hidden, never saved, gameplay unchanged.
+struct ViewHidden {};
+
+// The game UI panel this entity opens (dangine_ui: assets/ui/panels/<name>.rml), so tools can show
+// it (the scene tree highlights it). Set by a prefab, or by a level entry's "panel".
+struct UiPanel {
+    std::string name;
+};
+
 // Where a moving entity stood at the previous tick. The game runs in fixed ticks and frames fall
 // between them (frameAlpha, app.h): drawing blends this with the Transform. poseSnapshotSystem
 // keeps it for everything with a Body; a teleport that should not glide sets it to the Transform.
