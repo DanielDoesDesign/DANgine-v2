@@ -38,6 +38,7 @@ add_library(dangine STATIC
     src/render/sprite_batch.cpp
     src/assets/obj_model.cpp
     src/assets/gltf_model.cpp
+    src/assets/vox_model.cpp
     src/anim/anim.cpp
     src/anim/sequence.cpp
     src/anim/bbmodel.cpp

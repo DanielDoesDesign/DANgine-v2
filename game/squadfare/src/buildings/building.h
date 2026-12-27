@@ -2,7 +2,8 @@
 // Squadfare's buildings (common/Building.gd and gameplay/buildings/): the Command, spawners, turrets
 // and generators placed in a level ({"type": "command", "team": 1, "props": {...}}). Each is a
 // prefab with a team, Health and a hurtbox (dangine_combat), a collision box the player walks into,
-// and a footprint the mobs walk round. Placeholders for now: a blockout box tinted by team.
+// and a footprint the mobs walk round. The kinds are assets/data/buildings.csv: a kind with a model
+// shows it by damage (building_visual.h); one without is a blockout box tinted by team.
 // When one dies its box and cells go with it.
 #include <dangine/math.h>
 #include <dangine/occupancy/occupancy.h>

@@ -1,0 +1,32 @@
+# Squadfare tools
+
+The game's own asset pipelines, kept with the game (the engine's generic tools are in the root
+`tools/`). Nothing here is built or shipped; their outputs go into `game/squadfare/assets/`.
+
+## player_sprites/: the two-layer player from Blender
+
+From the source's `Assets/PlayerRig/`.
+
+- `Player_v5_Animated_Posed.blend`: the rigged, animated player, and the texture it uses
+  (`textures/`).
+- `export_sprites.py`: run inside Blender. It renders every action from 8 directions around the
+  `ExportPivot` object, one PNG per frame. `rotation_render.py` is the turntable variant.
+- `add_outline.lua`, `build_aseprite.lua`: Aseprite scripts for outlining and assembling sheets.
+- `pack_player.py`: packs the sheets into `assets/sprites/player/legs.png` / `torso.png` and their
+  JSON (it uses the engine's stdlib PNG reader in `tools/sprites/`).
+  `python game/squadfare/tools/player_sprites/pack_player.py --source <sheets folder>`.
+
+## building_generator/: voxel buildings
+
+The source's `.vox` generator (`Assets/building_generator/`, Python 3.11+, stdlib only). A style
+(`styles/*.toml`: palette, roof, trim) plus a building spec (`specs/*.toml`) gives a MagicaVoxel
+file. See its README.
+
+    cd game/squadfare/tools/building_generator
+    py gen.py specs/example_tower.toml -o ../../assets/models/buildings/example_tower.vox
+
+The engine loads `.vox` directly (`model.h` `parseVoxModel`: greedy faces, palette colours, 0.1 m
+a voxel, the same as MagicaVoxel's OBJ export). So a building's model in
+`assets/data/buildings.csv` can be either a generated or hand-edited `.vox`, or an OBJ exported from
+MagicaVoxel, as the Command's is. `model_scale` sizes it in game (the Command: 0.390625, the
+source's 0.625 x 0.625), and there is a column for each damage state.

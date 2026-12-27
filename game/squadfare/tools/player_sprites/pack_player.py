@@ -15,10 +15,10 @@ import json
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", ".."))
+sys.path.insert(0, os.path.join(REPO, "tools", "sprites"))  # the engine's stdlib PNG reader
 from png import Image, read_png, write_png  # noqa: E402
 
-REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 REFERENCE = r"C:\softdev\reference\squadfare\Assets\sprites\player"
 DIRS = ["left", "up_left", "up", "up_right", "right", "down_right", "down", "down_left"]
 CELL = 32

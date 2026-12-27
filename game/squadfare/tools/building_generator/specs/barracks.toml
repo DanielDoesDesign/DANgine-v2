@@ -1,0 +1,20 @@
+# barracks.toml
+# L-shaped barracks building with a flat parapet roof.
+# Demonstrates multi-wing footprint and battlement crenellations.
+
+style = "colonial"
+
+[footprint]
+type        = "L"
+main        = [80, 40, 30]   # [width, depth, wall_height]
+wing        = [30, 60, 20]
+wing_attach = "south-east"
+
+[roof]
+type       = "dome"
+battlement = true
+
+[features]
+battlement     = false   # flat_parapet handles its own battlement
+windows        = false
+corner_turrets = true

@@ -1,0 +1,35 @@
+# colonial.toml — Colonial/East-Asian command tower style
+# Matches the Project Squadfare command tower palette.
+
+[palette_indices]
+wall       = 1   # stone base      (mid grey)
+dressed    = 2   # dressed stone   (light grey, wall faces)
+accent     = 3   # dark accent     (deep charcoal, recessed detail)
+roof       = 4   # roof tile       (warm terracotta)
+eave_under = 5   # eave underside  (ochre/shadow)
+spire      = 6   # spire metal     (steel blue)
+trim       = 7   # trim/gold       (pale gold)
+window     = 8   # window glow     (amber)
+
+default_roof   = "pagoda"
+eave_overhang  = 8
+sweep_up       = 4
+parapet_height = 3
+battlement_gap = 4
+
+# Palette: 256 RGBA entries as [[r,g,b,a], ...]
+# Index 0 = transparent (empty voxel), indices 1-8 defined here.
+# Remaining indices default to (0,0,0,0).
+#
+# If this section is omitted the library uses the built-in defaults below.
+#
+# [[palette]]  # <- uncomment and extend to override individual colours
+# [0,0,0,0],          # 0: transparent
+# [110,108,105,255],  # 1: stone base
+# [165,162,156,255],  # 2: dressed stone
+# [55,52,50,255],     # 3: dark accent
+# [178,82,52,255],    # 4: roof tile
+# [140,90,42,255],    # 5: eave underside
+# [100,120,148,255],  # 6: spire metal
+# [210,188,90,255],   # 7: gold trim
+# [240,180,60,255],   # 8: window glow

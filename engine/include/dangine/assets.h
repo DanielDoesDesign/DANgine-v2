@@ -29,7 +29,7 @@ struct RigAsset {
     std::vector<TextureHandle> textures; // per rig.textures (0 if it failed)
 };
 
-// Loads an OBJ model and uploads its parts (face-shaded vertex colours for moving instances).
+// Loads an OBJ model (or a MagicaVoxel .vox, by its extension) and uploads its parts (face-shaded vertex colours for moving instances).
 // False (logged) if it fails.
 bool loadModelAsset(Renderer& r, const std::string& path, ModelAsset& out);
 

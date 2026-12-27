@@ -2,6 +2,11 @@
 
 #include <doctest/doctest.h>
 
+#include <array>
+#include <cstdint>
+#include <cstring>
+#include <vector>
+
 using namespace dangine;
 
 TEST_CASE("obj: Blockbench-style quads, materials, flipped UVs, negative indices") {
@@ -62,4 +67,62 @@ TEST_CASE("obj: per-object bounds (one per Blockbench cube)") {
     CHECK(m.objects[1].name == "right");
     CHECK(m.objects[1].boundsMin == glm::vec3(5, 0, 0));
     CHECK(m.objects[1].boundsMax == glm::vec3(6, 3, 1));
+}
+
+namespace {
+// A .vox as the source's vox_builder writes it: SIZE, XYZI, RGBA under MAIN.
+std::string voxFile(int sx, int sy, int sz, const std::vector<std::array<std::uint8_t, 4>>& voxels, bool palette = true) {
+    const auto u32 = [](std::string& s, std::uint32_t v) { char b[4]; std::memcpy(b, &v, 4); s.append(b, 4); };
+    const auto chunk = [&](const char* tag, const std::string& content) {
+        std::string c(tag, 4);
+        u32(c, static_cast<std::uint32_t>(content.size()));
+        u32(c, 0);
+        return c + content;
+    };
+    std::string size, xyzi, rgba;
+    u32(size, sx), u32(size, sy), u32(size, sz);
+    u32(xyzi, static_cast<std::uint32_t>(voxels.size()));
+    for (const auto& v : voxels) xyzi.append(reinterpret_cast<const char*>(v.data()), 4);
+    for (int i = 0; i < 256; ++i) u32(rgba, i == 0 ? 0xFF0000FFu : i == 1 ? 0xFF00FF00u : 0xFFFFFFFFu); // index 1 red, 2 green
+    std::string children = chunk("SIZE", size) + chunk("XYZI", xyzi) + (palette ? chunk("RGBA", rgba) : std::string());
+    std::string out = "VOX ";
+    u32(out, 200);
+    out += "MAIN";
+    u32(out, 0);
+    u32(out, static_cast<std::uint32_t>(children.size()));
+    return out + children;
+}
+} // namespace
+
+TEST_CASE("vox: greedy faces, palette colours, Y up on the ground, centred") {
+    ObjModel m;
+    std::string error;
+    // Two red voxels side by side along x: one box of 6 merged faces (not 10 single ones).
+    REQUIRE(parseVoxModel(voxFile(2, 1, 1, {{0, 0, 0, 1}, {1, 0, 0, 1}}), m, error, 1.0f));
+    REQUIRE(m.parts.size() == 1);
+    CHECK(m.parts[0].mesh.vertices.size() == 24);
+    CHECK(m.parts[0].mesh.indices.size() == 36);
+    CHECK(m.parts[0].texture.empty());
+    CHECK(m.parts[0].mesh.vertices[0].color == glm::vec4(1.0f, 0.0f, 0.0f, 1.0f));
+    CHECK(m.boundsMin == glm::vec3(-1.0f, 0.0f, -0.5f));
+    CHECK(m.boundsMax == glm::vec3(1.0f, 1.0f, 0.5f));
+    // A stack along vox z is along y here (z up becomes y up), at the default 0.1 m a voxel.
+    REQUIRE(parseVoxModel(voxFile(1, 1, 3, {{0, 0, 0, 1}, {0, 0, 1, 2}, {0, 0, 2, 1}}), m, error));
+    CHECK(m.boundsMax.y == doctest::Approx(0.3f));
+    CHECK(m.parts[0].mesh.vertices.size() == 4 * (2 + 3 * 4)); // top, bottom, and 3 colour runs on each of 4 sides
+    // Outward winding: each triangle's normal agrees with its vertices' normal.
+    const MeshData& mesh = m.parts[0].mesh;
+    for (std::size_t t = 0; t < mesh.indices.size(); t += 3) {
+        const Vertex &a = mesh.vertices[mesh.indices[t]], &b = mesh.vertices[mesh.indices[t + 1]], &c = mesh.vertices[mesh.indices[t + 2]];
+        CHECK(glm::dot(glm::cross(b.position - a.position, c.position - a.position), a.normal) > 0.0f);
+    }
+}
+
+TEST_CASE("vox: errors and no palette") {
+    ObjModel m;
+    std::string error;
+    CHECK_FALSE(parseVoxModel("not a vox", m, error));
+    CHECK_FALSE(parseVoxModel(voxFile(1, 1, 1, {}), m, error));
+    REQUIRE(parseVoxModel(voxFile(1, 1, 1, {{0, 0, 0, 1}}, false), m, error));
+    CHECK(m.parts[0].mesh.vertices[0].color.r == doctest::Approx(0.7f)); // grey without an RGBA chunk
 }

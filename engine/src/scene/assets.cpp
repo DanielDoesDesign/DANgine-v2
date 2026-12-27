@@ -9,7 +9,8 @@ namespace dangine {
 
 bool loadModelAsset(Renderer& r, const std::string& path, ModelAsset& out) {
     std::string error;
-    if (!loadObjModel(path, out.obj, error)) {
+    const bool vox = path.size() > 4 && path.compare(path.size() - 4, 4, ".vox") == 0;
+    if (!(vox ? loadVoxModel(path, out.obj, error) : loadObjModel(path, out.obj, error))) {
         log::error("model {}: {}", path, error);
         return false;
     }
@@ -18,7 +19,7 @@ bool loadModelAsset(Renderer& r, const std::string& path, ModelAsset& out) {
         MeshData mesh = part.mesh;
         for (Vertex& v : mesh.vertices) {
             const float s = v.normal.y > 0.5f ? 1.0f : v.normal.y < -0.5f ? 0.5f : std::abs(v.normal.x) > 0.5f ? 0.85f : 0.72f;
-            v.color = glm::vec4(s, s, s, 1.0f);
+            v.color *= glm::vec4(s, s, s, 1.0f); // on the vertex colour (a .vox's palette; white from an OBJ)
         }
         out.meshes.push_back(r.createMesh(mesh));
         out.textures.push_back(part.texture.empty() ? 0 : loadTexture(r, part.texture));

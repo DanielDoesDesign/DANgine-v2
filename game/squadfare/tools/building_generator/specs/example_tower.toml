@@ -1,0 +1,23 @@
+# example_tower.toml
+# Port of the original gen_building.py command tower.
+# Produces a large pagoda-roof command tower with lantern and spire.
+# Should visually match squadfare_building.vox closely.
+
+style = "colonial"
+
+[footprint]
+type = "rect"
+size = [88, 88, 34]   # width, depth, wall_height (excluding roof)
+
+[roof]
+type        = "pagoda"
+tiers       = 3
+eave_overhang = 10
+sweep_up    = 4
+add_lantern = true
+add_spire   = true
+
+[features]
+battlement     = false   # pagoda roof handles parapet internally
+windows        = true
+corner_turrets = false

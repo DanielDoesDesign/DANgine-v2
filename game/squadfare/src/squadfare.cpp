@@ -1,5 +1,6 @@
 #include "squadfare.h"
 #include "buildings/building.h"
+#include "buildings/building_visual.h"
 #include "buildings/economy.h"
 #include "buildings/spawner/spawner.h"
 #include "buildings/turret.h"
@@ -195,6 +196,7 @@ void Squadfare::update(float dt) {
     timed("melee", [&] { meleeAttackSystem(scene, dt); });
     if (match_.spawnersOn()) timed("spawners", [&] { spawnerSystem(scene, occ_, dt); }); // the waves wait for the match
     timed("turrets", [&] { turretSystem(scene, dt); });
+    buildingVisualSystem(scene); // a model per damage state
     timed("agent visuals", [&] { agentVisualSystem(scene, dt, activeCamera(scene)); });
     timed("sleep", [&] { sleepSystem(scene, wakeRadius_->asFloat()); });
     timed("probed bodies", [&] { probedBodySystem(scene, occ_, dt); }); // the mobs' bodies, by their intents (agentSystem ran in updateView)

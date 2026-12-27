@@ -19,7 +19,7 @@ namespace squadfare {
 using namespace dangine;
 
 namespace {
-constexpr const char* kLegsSheet = "assets/sprites/player/legs.json";   // tools/sprites/pack_player.py
+constexpr const char* kLegsSheet = "assets/sprites/player/legs.json";   // game/squadfare/tools/player_sprites/pack_player.py
 constexpr const char* kTorsoSheet = "assets/sprites/player/torso.json";
 constexpr float kTorsoAbove = 0.48409855f - 0.25f; // the source's torso quad over the legs quad, metres (world up)
 constexpr float kAimDeadzone = 0.05f;               // metres: an aim closer than this keeps the facing

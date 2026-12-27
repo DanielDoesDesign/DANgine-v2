@@ -1,11 +1,13 @@
 #include "buildings/building.h"
 #include "buildings/spawner/spawner.h"
+#include "buildings/building_visual.h"
 #include "buildings/turret.h"
 
 #include <dangine/console.h>
 #include <dangine/combat/damage.h>
 #include <dangine/combat/team.h>
 #include <dangine/components.h>
+#include <dangine/data_table.h>
 #include <dangine/devtools.h>
 #include <dangine/log.h>
 #include <dangine/prefabs.h>
@@ -26,26 +28,50 @@ namespace cb = dangine::combat;
 namespace {
 constexpr int kTagBase = 0x5F000000; // collider tags: one per building (base + entity id)
 
+// A building kind: assets/data/buildings.csv (the source's BuildingData and its scene's shapes:
+// commandBuilding.tscn, spawner.tscn, turret.tscn, generator.tscn).
 struct Kind {
-    const char* name;
-    glm::vec3 size; // metres (the source's collision boxes)
-    int health;     // the source's Health
-    int cost;       // gold to build one (0: not built by players)
+    std::string name;
+    glm::vec3 size{1.0f}; // metres (the source's collision boxes)
+    int health = 100;     // the source's Health
+    int cost = 0;         // gold to build one (0: not built by players)
+    std::array<std::string, 4> models; // by BuildingState (building_visual.h); none: the blockout box
+    float modelScale = 1.0f, modelLift = 0.0f;
 };
-// commandBuilding.tscn (a stepped 3.4 m block), spawner.tscn (radius 1.37, 1.5 high), turret.tscn,
-// generator.tscn.
-constexpr std::array<Kind, 4> kKinds{{
-    {"command", {3.4f, 3.5f, 3.4f}, 2000, 0},
-    {"spawner", {2.7f, 1.5f, 2.7f}, 500, 0},
-    {"turret", {1.0f, 1.2f, 1.0f}, 250, 5},
-    {"generator", {0.8f, 1.0f, 0.8f}, 500, 0},
-}};
+
+const std::vector<Kind>& kinds() {
+    static const std::vector<Kind> all = [] {
+        std::vector<Kind> out;
+        DataTable t;
+        std::string error;
+        if (!t.load("assets/data/buildings.csv", error)) {
+            log::warn("squadfare: {}", error);
+            return out;
+        }
+        for (int row = 0; row < t.rowCount(); ++row) {
+            Kind k;
+            k.name = t.id(row);
+            k.size = {t.getFloat(row, "size_x", 1.0f), t.getFloat(row, "size_y", 1.0f), t.getFloat(row, "size_z", 1.0f)};
+            k.health = t.getInt(row, "health", k.health);
+            k.cost = t.getInt(row, "cost", k.cost);
+            k.models = {t.getString(row, "model"), t.getString(row, "model_half_damaged"), t.getString(row, "model_quarter_damaged"),
+                        t.getString(row, "model_destroyed")};
+            k.modelScale = t.getFloat(row, "model_scale", k.modelScale);
+            k.modelLift = t.getFloat(row, "model_lift", k.modelLift);
+            out.push_back(std::move(k));
+        }
+        return out;
+    }();
+    return all;
+}
 
 const Kind* kindOf(std::string_view name) {
-    for (const Kind& k : kKinds)
+    for (const Kind& k : kinds())
         if (name == k.name) return &k;
     return nullptr;
 }
+
+bool modelled(const Kind& k) { return !k.models[0].empty(); }
 
 glm::vec3 teamTint(int team) {
     return team == 1 ? glm::vec3(0.55f, 0.75f, 1.2f) : team == 2 ? glm::vec3(1.25f, 0.5f, 0.45f) : glm::vec3(0.8f);
@@ -61,7 +87,7 @@ int teamOf(const nlohmann::json& entry) {
 const std::vector<std::string_view>& kindNames() {
     static const std::vector<std::string_view> names = [] {
         std::vector<std::string_view> n;
-        for (const Kind& k : kKinds) n.emplace_back(k.name);
+        for (const Kind& k : kinds()) n.emplace_back(k.name);
         return n;
     }();
     return names;
@@ -75,9 +101,16 @@ EntityId spawnBuilding(Scene& scene, const Kind& k, const glm::vec3& at, float y
     Registry& reg = scene.registry;
     const EntityId e = reg.create();
     reg.add<Name>(e, {k.name});
-    reg.add<Transform>(e, {.position = at, .yawDeg = yawDeg, .scale = k.size});
-    if (const ModelAsset* model = scene.assets.model(*scene.renderer, "assets/models/box.obj")) reg.add<ModelVisual>(e, {.model = model});
-    reg.add<Tint>(e, {teamTint(0)});
+    if (modelled(k)) { // its model (building_visual.h swaps it by damage), untinted
+        reg.add<Transform>(e, {.position = at, .yawDeg = yawDeg, .scale = glm::vec3(k.modelScale)});
+        reg.add<ModelVisual>(e, {.model = scene.assets.model(*scene.renderer, k.models[0]), .lift = k.modelLift});
+        reg.add<BuildingVisual>(e, {.models = k.models, .shown = 0});
+        reg.add<Tint>(e, {glm::vec3(1.0f)});
+    } else { // the blockout box, scaled to the building and tinted by team
+        reg.add<Transform>(e, {.position = at, .yawDeg = yawDeg, .scale = k.size});
+        if (const ModelAsset* model = scene.assets.model(*scene.renderer, "assets/models/box.obj")) reg.add<ModelVisual>(e, {.model = model});
+        reg.add<Tint>(e, {teamTint(0)});
+    }
     reg.add<cb::Team>(e, {.id = 0});
     reg.add<cb::Health>(e, {.value = k.health, .max = k.health});
     reg.add<cb::Hurtbox>(e, {.radius = std::max(k.size.x, k.size.z) * 0.5f, .height = k.size.y});
@@ -85,8 +118,8 @@ EntityId spawnBuilding(Scene& scene, const Kind& k, const glm::vec3& at, float y
     const glm::vec3 half(k.size.x * 0.5f, 0.0f, k.size.z * 0.5f);
     scene.world.collision.addBox({at - half, at + half + glm::vec3(0.0f, k.size.y, 0.0f)}, tag);
     reg.add<Building>(e, {.kind = k.name, .size = k.size, .colliderTag = tag});
-    if (std::string_view(k.name) == "spawner") reg.add<Spawner>(e); // its props from the level entry (spawner.h)
-    if (std::string_view(k.name) == "turret") reg.add<TurretGun>(e); // turret.h
+    if (k.name == "spawner") reg.add<Spawner>(e); // its props from the level entry (spawner.h)
+    if (k.name == "turret") reg.add<TurretGun>(e); // turret.h
     return e;
 }
 
@@ -118,7 +151,7 @@ void registerBuildings(Scene& scene, Occupancy& occ) {
         if (!sc.registry.has<Building>(e)) return;
         const int team = teamOf(entry);
         sc.registry.get<cb::Team>(e)->id = team;
-        sc.registry.get<Tint>(e)->color = teamTint(team);
+        if (!sc.registry.has<BuildingVisual>(e)) sc.registry.get<Tint>(e)->color = teamTint(team);
     };
     // A building's death: its box goes (the combat module destroys the entity after).
     cb::onDeath([](Scene& sc, const cb::Hit& h) {
@@ -168,7 +201,7 @@ EntityId placeBuilding(Scene& scene, std::string_view kind, const glm::vec3& at,
     if (!k) return kNoEntity;
     const EntityId e = spawnBuilding(scene, *k, at, 0.0f);
     scene.registry.get<cb::Team>(e)->id = team;
-    scene.registry.get<Tint>(e)->color = teamTint(team);
+    if (!scene.registry.has<BuildingVisual>(e)) scene.registry.get<Tint>(e)->color = teamTint(team);
     return e;
 }
 
