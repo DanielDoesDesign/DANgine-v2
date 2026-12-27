@@ -1,5 +1,7 @@
 #include "combat/combat.h"
 
+#include "agents/archetypes.h"
+#include "buildings/spawner/spawner_difficulty.h"
 #include "common/death.h"
 #include "common/death_drop.h"
 #include "common/hit_flash.h"
@@ -53,12 +55,14 @@ void Combat::init(Scene& scene) {
     watch("sf_player_hp", [sc] { const cb::Health* h = sc->registry.get<cb::Health>(sc->playerEntity); return h ? h->value : -1.0; },
           "the player's health (-1: none yet)");
     // Tuning while playing: edit the tables, then reload them. Shots in flight keep their old spec.
-    console().addCommand("sf_reload_data", "sf_reload_data: reads projectiles.csv, explosions.csv and guns.csv again",
+    console().addCommand("sf_reload_data", "sf_reload_data: reads projectiles.csv, explosions.csv, guns.csv, mobs.csv and spawner_difficulty.csv again",
                          [this](const Console::Args&, std::string& out) {
                              loadProjectiles(dataTable("projectiles.csv"));
                              loadExplosions(dataTable("explosions.csv"));
                              guns_.reload(dataTable("guns.csv"));
-                             out += "reloaded " + dataTable("") + " projectiles.csv, explosions.csv, guns.csv\n";
+                             reloadMobArchetypes(dataTable("mobs.csv"));
+                             reloadSpawnerDifficulties(dataTable("spawner_difficulty.csv"));
+                             out += "reloaded " + dataTable("") + " projectiles, explosions, guns, mobs, spawner_difficulty\n";
                          });
     watch("sf_numbers", [this] { return static_cast<double>(labels_.count()); }, "floating damage numbers showing");
 }

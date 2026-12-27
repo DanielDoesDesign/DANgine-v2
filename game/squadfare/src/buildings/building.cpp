@@ -1,5 +1,5 @@
 #include "buildings/building.h"
-#include "buildings/spawner.h"
+#include "buildings/spawner/spawner.h"
 #include "buildings/turret.h"
 
 #include <dangine/console.h>

@@ -6,6 +6,22 @@
 
 namespace dangine {
 
+void applyKnockback(ProbedBody& body, const glm::vec3& force, float damp) {
+    const float k = body.mass > 0.0f ? 1.0f / body.mass : 1.0f;
+    body.velocity.y += force.y * k;
+    if (force.y > 0.0f) body.grounded = false; // a launch leaves the ground
+    body.knockback += glm::vec3(force.x, 0.0f, force.z) * k;
+    body.knockbackDamp = damp;
+}
+
+void knockbackStep(ProbedBody& body, float dt) {
+    if (!body.knockedBack()) return;
+    body.knockback *= std::max(0.0f, 1.0f - body.knockbackDamp * dt); // the source's lerp toward 0
+    if (std::hypot(body.knockback.x, body.knockback.z) < 0.5f) body.knockback = glm::vec3(0.0f); // over: it stands
+    body.velocity.x = body.knockback.x;
+    body.velocity.z = body.knockback.z;
+}
+
 glm::vec3 probedMove(ProbedBody& body, glm::vec3 p, const ProbedGround& ground, float dt) {
     glm::vec3& v = body.velocity;
     if (!body.grounded && body.gravity > 0.0f) v.y -= body.gravity * dt;

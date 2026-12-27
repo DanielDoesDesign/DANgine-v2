@@ -19,6 +19,7 @@ struct MeleeEnemyTuning {
     float forwardWeight = 0.8f, strafeWeight = 0.3f;
     float preferredRange = 1.5f;
     float strafeFlipInterval = 2.5f;
+    bool rushTarget = false; // straight at the target: no strafe (the scout)
     bool strafeRight = true;
     float strafeTimer = 0.0f;
 };

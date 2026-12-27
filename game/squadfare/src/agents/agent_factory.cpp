@@ -89,6 +89,7 @@ EntityId spawnMob(Scene& scene, Occupancy& occ, const MobArchetype& m, glm::vec2
     const EntityId e = spawnBrainAgent(scene, occ, at, m.id.c_str(), "squadfare_mob");
     MoveRules rules = baseRules();
     rules.speedFactor = m.speedFactor;
+    rules.mass = m.mass;
     ProbedBody body;
     applyMoveRules(rules, body);
     reg.add<ProbedBody>(e, body);
@@ -97,11 +98,11 @@ EntityId spawnMob(Scene& scene, Occupancy& occ, const MobArchetype& m, glm::vec2
     reg.add<Brain>(e, {.type = m.brain, .rng = nextSeed()});
     reg.add<MeleeEnemyTuning>(e, {.aggroRadius = m.aggroRadius, .attackRange = m.attackRange, .forwardWeight = m.forwardWeight,
                                   .strafeWeight = m.strafeWeight, .preferredRange = m.preferredRange,
-                                  .strafeFlipInterval = m.strafeFlipInterval});
+                                  .strafeFlipInterval = m.strafeFlipInterval, .rushTarget = m.rushTarget});
     reg.add<Navigation>(e, {how.field});
     if (how.stayAwake) reg.add<StayAwake>(e);
     // Its weapon, health and side.
-    reg.add<MeleeAttack>(e, {.damage = m.damage, .cooldown = m.attackCooldown, .reach = m.attackRange,
+    reg.add<MeleeAttack>(e, {.damage = m.damage, .cooldown = m.attackCooldownOverride >= 0.0f ? m.attackCooldownOverride : m.attackCooldown, .reach = m.attackRange,
                              .knockback = m.knockback, .knockbackUp = m.knockbackUp});
     reg.add<cb::Health>(e, {.value = m.health, .max = m.health});
     reg.add<cb::Hurtbox>(e, {}); // the source's agents: radius 0.1, height 0.4

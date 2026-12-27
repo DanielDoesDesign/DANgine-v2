@@ -29,7 +29,8 @@ add_library(squadfare_game STATIC
     src/buildings/building.cpp
     src/buildings/economy.cpp
     src/buildings/placement.cpp
-    src/buildings/spawner.cpp
+    src/buildings/spawner/spawner.cpp
+    src/buildings/spawner/spawner_difficulty.cpp
     src/buildings/turret.cpp
     src/camera/camera_rig.cpp
     src/camera/zoom_keys.cpp

@@ -1,8 +1,9 @@
-#include "buildings/spawner.h"
+#include "buildings/spawner/spawner.h"
 
 #include "agents/agent_factory.h"
 #include "agents/archetypes.h"
 #include "buildings/building.h"
+#include "buildings/spawner/spawner_difficulty.h"
 
 #include <dangine/combat/damage.h>
 #include <dangine/components.h>
@@ -25,56 +26,12 @@ namespace cb = dangine::combat;
 
 namespace {
 constexpr int kMaxQueue = 200; // spawner.gd's MAX_SPAWN_QUEUE
-constexpr const char* kArchetypes[] = {"zombie_grunt", "zombie_scout", "zombie_brute"};
-
-struct Wave {
-    int quantity = 1;
-    float ratio[3] = {1.0f, 0.0f, 0.0f};
-};
-
-const std::vector<Wave>& waves() { // by difficulty, 1 first
-    static const std::vector<Wave> all = [] {
-        std::vector<Wave> out;
-        DataTable t;
-        std::string error;
-        if (!t.load("assets/data/spawner_difficulty.csv", error)) {
-            log::warn("squadfare: {}", error);
-            return out;
-        }
-        for (int row = 0; row < t.rowCount(); ++row) {
-            Wave w;
-            w.quantity = t.getInt(row, "quantity", 1);
-            for (int i = 0; i < 3; ++i) w.ratio[i] = t.getFloat(row, kArchetypes[i], 0.0f);
-            out.push_back(w);
-        }
-        return out;
-    }();
-    return all;
-}
 
 float unit(std::uint32_t& s) { // [0, 1), xorshift32
     s ^= s << 13;
     s ^= s >> 17;
     s ^= s << 5;
     return static_cast<float>(s >> 8) / static_cast<float>(1u << 24);
-}
-
-// A wave of the spawner's difficulty into its queue, shuffled (spawner.gd _on_timer_timeout).
-void queueWave(Spawner& sp) {
-    if (waves().empty()) return;
-    const Wave& w = waves()[static_cast<std::size_t>(std::clamp(sp.difficulty, 1, static_cast<int>(waves().size())) - 1)];
-    const float total = w.ratio[0] + w.ratio[1] + w.ratio[2];
-    for (int n = 0; n < w.quantity && static_cast<int>(sp.queue.size()) < kMaxQueue; ++n) {
-        const float roll = unit(sp.rng) * total;
-        int pick = 2;
-        for (float acc = 0.0f; const int i : {0, 1, 2})
-            if (roll <= (acc += w.ratio[i])) {
-                pick = i;
-                break;
-            }
-        sp.queue.emplace_back(kArchetypes[pick]);
-    }
-    for (std::size_t i = sp.queue.size(); i > 1; --i) std::swap(sp.queue[i - 1], sp.queue[static_cast<std::size_t>(unit(sp.rng) * static_cast<float>(i))]);
 }
 
 // Where a spawner lets its mobs out: just past its box, in front (+z turned by its yaw).
@@ -85,6 +42,22 @@ glm::vec2 doorOf(const Transform& t, const Building& b) {
 
 int gSpawned = 0;
 } // namespace
+
+void queueWave(Spawner& sp) {
+    const SpawnerDifficulty* d = sp.mode == SpawnMode::Difficulty ? spawnerDifficulty(sp.difficulty) : nullptr;
+    if (!d) { // Simple (or no table): one mob
+        if (static_cast<int>(sp.queue.size()) < kMaxQueue) sp.queue.push_back(sp.archetype);
+        return;
+    }
+    for (int n = 0; n < d->quantity && static_cast<int>(sp.queue.size()) < kMaxQueue; ++n)
+        sp.queue.push_back(pickArchetype(*d, unit(sp.rng), sp.archetype));
+    for (std::size_t i = sp.queue.size(); i > 1; --i) std::swap(sp.queue[i - 1], sp.queue[static_cast<std::size_t>(unit(sp.rng) * static_cast<float>(i))]);
+}
+
+void spawnNow(Spawner& sp) {
+    queueWave(sp);
+    sp.timer = 0.0f;
+}
 
 void registerSpawners(Scene& scene, Occupancy& occ) {
     Scene* s = &scene;
@@ -98,6 +71,9 @@ void registerSpawners(Scene& scene, Occupancy& occ) {
         sp->difficulty = props.value("difficulty_level", 5);
         sp->interval = props.value("spawn_interval", 0.1f);
         sp->onStart = props.value("spawn_on_start", false);
+        sp->mode = props.value("spawn_mode", 1) == 0 ? SpawnMode::Simple : SpawnMode::Difficulty;
+        if (const std::string id = props.value("archetype_id", std::string()); !id.empty()) sp->archetype = id;
+        if (const std::string f = props.value("selected_field", std::string()); !f.empty()) sp->field = f;
         sp->enabled = props.value("process_mode", 0) != 4; // Godot's PROCESS_MODE_DISABLED
         sp->rng ^= static_cast<std::uint32_t>(index + 1) * 2654435761u;
     };
@@ -129,7 +105,8 @@ void registerSpawners(Scene& scene, Occupancy& occ) {
 }
 
 void spawnerSystem(Scene& scene, Occupancy& occ, float dt) {
-    std::vector<std::pair<std::string, glm::vec2>> out; // spawned after the loop
+    struct Out { std::string id, field; glm::vec2 at; };
+    std::vector<Out> out; // spawned after the loop
     scene.registry.each<Spawner, Building, Transform, cb::Health>([&](EntityId, Spawner& sp, Building& b, Transform& t, cb::Health& h) {
         if (!sp.enabled || h.dead) return;
         if (!sp.started) {
@@ -139,12 +116,12 @@ void spawnerSystem(Scene& scene, Occupancy& occ, float dt) {
         if ((sp.timer += dt) >= sp.period) sp.timer = 0.0f, queueWave(sp);
         if (sp.queue.empty() || (sp.drain -= dt) > 0.0f) return;
         sp.drain = sp.interval;
-        out.emplace_back(sp.queue.front(), doorOf(t, b));
+        out.push_back({sp.queue.front(), sp.field, doorOf(t, b)});
         sp.queue.erase(sp.queue.begin());
     });
-    for (const auto& [id, at] : out)
-        if (const MobArchetype* m = findMobArchetype(id))
-            gSpawned += spawnMob(scene, occ, *m, at, {.field = kCommandField, .stayAwake = true}) != kNoEntity;
+    for (const Out& o : out)
+        if (const MobArchetype* m = findMobArchetype(o.id))
+            gSpawned += spawnMob(scene, occ, *m, o.at, {.field = o.field, .stayAwake = true}) != kNoEntity;
 }
 
 } // namespace squadfare

@@ -21,6 +21,12 @@ MobArchetype fromRow(const DataTable& t, int row) {
     a.strafeWeight = t.getFloat(row, "strafe_weight", a.strafeWeight);
     a.preferredRange = t.getFloat(row, "preferred_range", a.preferredRange);
     a.strafeFlipInterval = t.getFloat(row, "strafe_flip_interval", a.strafeFlipInterval);
+    a.mass = t.getFloat(row, "mass", a.mass);
+    a.separationStrength = t.getFloat(row, "separation_strength", a.separationStrength);
+    a.separationRadius = t.getFloat(row, "separation_radius", a.separationRadius);
+    a.aggression = t.getFloat(row, "aggression", a.aggression);
+    a.rushTarget = t.getInt(row, "rush_target", 0) != 0;
+    a.attackCooldownOverride = t.getFloat(row, "attack_cooldown_override", a.attackCooldownOverride);
     a.damage = t.getFloat(row, "damage", a.damage);
     a.attackCooldown = t.getFloat(row, "attack_cooldown", a.attackCooldown);
     a.knockback = t.getFloat(row, "knockback", a.knockback);
@@ -28,22 +34,28 @@ MobArchetype fromRow(const DataTable& t, int row) {
     a.loot = t.getString(row, "loot", a.loot);
     return a;
 }
-} // namespace
 
-const std::vector<MobArchetype>& mobArchetypes() {
-    static const std::vector<MobArchetype> all = [] {
-        std::vector<MobArchetype> out;
-        DataTable t;
-        std::string error;
-        if (!t.load(kMobTable, error)) {
-            log::warn("squadfare: {}", error);
-            return out;
-        }
-        for (int row = 0; row < t.rowCount(); ++row) out.push_back(fromRow(t, row));
+std::vector<MobArchetype> load(const std::string& path) {
+    std::vector<MobArchetype> out;
+    DataTable t;
+    std::string error;
+    if (!t.load(path, error)) {
+        log::warn("squadfare: {}", error);
         return out;
-    }();
+    }
+    for (int row = 0; row < t.rowCount(); ++row) out.push_back(fromRow(t, row));
+    return out;
+}
+
+std::vector<MobArchetype>& table() {
+    static std::vector<MobArchetype> all = load(kMobTable);
     return all;
 }
+} // namespace
+
+const std::vector<MobArchetype>& mobArchetypes() { return table(); }
+
+void reloadMobArchetypes(const std::string& path) { table() = load(path); }
 
 const MobArchetype* findMobArchetype(std::string_view id) {
     for (const MobArchetype& a : mobArchetypes())

@@ -158,6 +158,24 @@ struct Mobs {
 };
 } // namespace
 
+TEST_CASE("probed body: knockback divided by mass, launches, then eases out") {
+    ProbedBody light, heavy;
+    heavy.mass = 3.0f;
+    light.grounded = heavy.grounded = true;
+    applyKnockback(light, {6.0f, 3.0f, 0.0f}, 5.0f);
+    applyKnockback(heavy, {6.0f, 3.0f, 0.0f}, 5.0f);
+    CHECK(light.knockback.x == doctest::Approx(6.0f));
+    CHECK(heavy.knockback.x == doctest::Approx(2.0f)); // mass 3
+    CHECK(light.velocity.y == doctest::Approx(3.0f));  // the launch at once
+    CHECK_FALSE(light.grounded);
+    knockbackStep(light, 1.0f / 60.0f);
+    CHECK(light.velocity.x == doctest::Approx(6.0f * (1.0f - 5.0f / 60.0f)));
+    int ticks = 0;
+    while (light.knockedBack() && ticks < 600) knockbackStep(light, 1.0f / 60.0f), ++ticks;
+    CHECK(ticks < 60);                 // damp 5: over in well under a second
+    CHECK(light.velocity.x == 0.0f);   // and it stands
+}
+
 TEST_CASE("occupancy system: two entities never share a cell") {
     Mobs m;
     // Two spawned on the same spot: the second takes the nearest free cell.

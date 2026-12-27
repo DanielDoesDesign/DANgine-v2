@@ -197,7 +197,9 @@ void probedBodySystem(Scene& scene, Occupancy& occ, float dt) {
                 }
             }
         }
-        if (const Intent* in = reg.get<Intent>(e)) { // an agent's body: the intent sets the velocity
+        const bool knocked = body.knockedBack();
+        if (knocked) knockbackStep(body, dt); // knockback owns the velocity while it lasts
+        else if (const Intent* in = reg.get<Intent>(e)) { // an agent's body: the intent sets the velocity
             const glm::vec3 v = intentVelocity(*in, body);
             body.velocity.x = v.x;
             body.velocity.z = v.z;
@@ -211,7 +213,7 @@ void probedBodySystem(Scene& scene, Occupancy& occ, float dt) {
         const glm::vec3 before = t.position;
         t.position = probedMove(body, t.position, occ.ground, dt);
         moving += body.velocity.x != 0.0f || body.velocity.z != 0.0f;
-        if (BodyState* st = reg.get<BodyState>(e)) *st = {body.velocity, body.grounded, false};
+        if (BodyState* st = reg.get<BodyState>(e)) *st = {body.velocity, body.grounded, knocked};
         if (!holding) return;
         const glm::ivec2 c = occ.grid.clampCell(occ.grid.cellAt(t.position));
         if (c == o->cell) return;

@@ -1,7 +1,7 @@
 #include "navigation/tile_navigation.h"
 
 #include "buildings/building.h"
-#include "buildings/spawner.h"
+#include "buildings/spawner/spawner.h"
 #include "common/team.h"
 
 #include <dangine/ai/navigation.h>

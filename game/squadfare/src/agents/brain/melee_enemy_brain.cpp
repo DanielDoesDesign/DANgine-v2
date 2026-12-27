@@ -58,6 +58,7 @@ void tickAggro(Agent& a, Brain& b, MeleeEnemyTuning& t, glm::vec2 toTarget, floa
         const glm::vec3 nav = dist > 2.0f ? navigate(a) : glm::vec3(0.0f);
         return steer(a.intent(), nav != glm::vec3(0.0f) ? glm::vec2(nav.x, nav.z) : dir);
     }
+    if (t.rushTarget) return steer(a.intent(), dir); // mob_strategy.rush_target
     t.strafeTimer += dt;
     if (t.strafeTimer >= t.strafeFlipInterval) {
         t.strafeTimer = 0.0f;

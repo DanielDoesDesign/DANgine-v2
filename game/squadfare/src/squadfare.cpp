@@ -1,7 +1,7 @@
 #include "squadfare.h"
 #include "buildings/building.h"
 #include "buildings/economy.h"
-#include "buildings/spawner.h"
+#include "buildings/spawner/spawner.h"
 #include "buildings/turret.h"
 #include "agents/visual/torso.h"
 #include "camera/camera_rig.h"
@@ -142,7 +142,7 @@ bool Squadfare::init(GameContext& ctx) {
     wakeRadius_ = cvars().add("sf_wake_radius", "60", "metres from the player beyond which mobs sleep (sleep.h)");
     watch("sf_tick_ms", [this] { return tickMs_; }, "Squadfare's update time last tick (ms)");
     registerBuildings(scene, occ_); // the level's buildings (buildings/building.h), before combat's death clean-up
-    registerSpawners(scene, occ_);  // their waves (buildings/spawner.h)
+    registerSpawners(scene, occ_);  // their waves (buildings/spawner/spawner.h)
     registerTurrets(scene);         // buildings/turret.h
     registerEconomy(scene);         // team gold (buildings/economy.h)
     placement_.init(scene, occ_);   // B: the turret ghost (buildings/placement.h)

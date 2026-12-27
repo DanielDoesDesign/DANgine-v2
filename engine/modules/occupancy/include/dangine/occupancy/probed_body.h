@@ -24,7 +24,20 @@ struct ProbedBody {
     // Driven by an agent's intent (probed_agent.h): m/s at a full push, and while running.
     float walkSpeed = 1.5f;
     float runMultiplier = 2.0f;
+    // Knockback (base_movement.gd apply_knockback): while it lasts its horizontal part is the
+    // velocity, whatever drives the body; each tick it eases toward 0 by `knockbackDamp` per second
+    // and ends below 0.5 m/s. Mass divides it (1 normal).
+    glm::vec3 knockback{0.0f};
+    float knockbackDamp = 5.0f;
+    float mass = 1.0f;
+    bool knockedBack() const { return knockback.x != 0.0f || knockback.z != 0.0f; }
 };
+
+// A shove of `force` (m/s at mass 1), divided by the mass: the vertical part goes into the velocity
+// at once (a launch), the horizontal part adds to the knockback, which decays at `damp` per second.
+void applyKnockback(ProbedBody& body, const glm::vec3& force, float damp);
+// The knockback's part of one tick: the horizontal velocity while it lasts, then its decay.
+void knockbackStep(ProbedBody& body, float dt);
 
 // Where probed bodies move: the level's part.
 struct ProbedGround {
