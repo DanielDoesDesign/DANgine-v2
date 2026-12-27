@@ -32,6 +32,9 @@ dangine::EntityId placeBuilding(dangine::Scene& scene, std::string_view kind, co
 glm::vec3 buildingSize(std::string_view kind);
 int buildingCost(std::string_view kind);
 bool buildingRequiresFlat(std::string_view kind); // PlaceableObject.requires_flat (buildings.csv requires_flat)
+// PlaceableObject.footprint_size: the occupancy cells (0.5 m) across its square footprint, centred on
+// its cell (buildings.csv footprint; 0: the kind is not placeable in the source, its box is used).
+int buildingFootprint(std::string_view kind);
 glm::vec3 buildingTint(int team);
 
 // The ground rectangle a building of that box covers standing at `at`.

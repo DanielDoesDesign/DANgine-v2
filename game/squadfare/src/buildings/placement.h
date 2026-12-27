@@ -33,10 +33,12 @@ public:
     // True once, the tick a carried building was placed.
     bool takePlaced() { return std::exchange(placed_, false); }
     bool carrying() const { return carrying_; }
-    glm::vec3 snap(float x, float z) const; // the tile centre on the ground
+    glm::vec3 snap(float x, float z) const; // the occupancy cell's centre, at its tile centre's height
 
 private:
     std::string whyNot(const glm::vec3& at, const glm::vec3& feet) const; // "" when it may go there
+    bool cellFree(const glm::vec2& centre) const; // no building's footprint, no occupant in that occupancy cell
+    void drawPreview() const;                     // the footprint cells and their padding rings
 
     dangine::Scene* scene_ = nullptr;
     dangine::Occupancy* occ_ = nullptr;

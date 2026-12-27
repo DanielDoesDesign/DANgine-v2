@@ -8,6 +8,7 @@
 #include <dangine/console.h>
 #include <dangine/components.h>
 #include <dangine/devtools.h>
+#include <dangine/draw.h>
 #include <dangine/input.h>
 #include <dangine/log.h>
 
@@ -26,6 +27,16 @@ KeyCvar placeKey{"sf_key_place"}; // place_mode: Mouse 4 (game_keys.h)
 constexpr float kReach = 6.0f;    // metres from the player's feet to the tile centre
 constexpr float kFlat = 0.05f;    // the footprint's corners within this of its centre's height
 constexpr float kCoverage = 0.5f; // the ghost's share of pixels drawn
+constexpr float kOcc = 0.5f;      // WorldData.OCC_SCALE 2: the occupancy cells the ghost snaps to
+constexpr int kPaddingRings = 3;  // grid.gd PADDING_RINGS
+constexpr float kRingAlpha[kPaddingRings] = {0.15f, 0.10f, 0.05f};
+constexpr float kPreviewLift = 0.03f;
+
+// The footprint's half size on the ground: its occupancy cells, else its box.
+glm::vec2 footprintHalf(const std::string& kind) {
+    const int cells = buildingFootprint(kind);
+    return cells > 0 ? glm::vec2(cells * kOcc * 0.5f) : math::flat(buildingSize(kind)) * 0.5f;
+}
 } // namespace
 
 void Placement::init(Scene& scene, Occupancy& occ) {
@@ -49,12 +60,24 @@ void Placement::init(Scene& scene, Occupancy& occ) {
 }
 
 glm::vec3 Placement::snap(float x, float z) const {
-    const glm::vec2 p = math::snapToCell({x, z}, 1.0f, occ_->ground.min); // tiles are 1 m from the level's corner
-    return math::unflat(p, occ_->ground.heightAt(p.x, p.y));
+    // G_GhostPlacer: the occupancy cell's centre, at the height of the tile's centre (get_center_height).
+    const glm::vec2 p = math::snapToCell({x, z}, kOcc, occ_->ground.min);
+    const glm::vec2 tile = math::snapToCell(p, 1.0f, occ_->ground.min); // tiles are 1 m from the level's corner
+    return math::unflat(p, occ_->ground.heightAt(tile.x, tile.y));
+}
+
+bool Placement::cellFree(const glm::vec2& centre) const {
+    const math::Rect2 cell = math::Rect2::centred(centre, glm::vec2(kOcc * 0.5f - 0.01f));
+    if (occ_->grid.occupant(occ_->grid.cellAt(math::unflat(centre, 0.0f))) != kNoEntity) return false;
+    bool free = true;
+    scene_->registry.each<Building, Transform>([&](EntityId, Building& b, Transform& t) {
+        if (free && footprintOf(b, t.position).overlaps(cell)) free = false;
+    });
+    return free;
 }
 
 std::string Placement::whyNot(const glm::vec3& at, const glm::vec3& feet) const {
-    const glm::vec2 half = math::flat(buildingSize(kind_)) * 0.5f;
+    const glm::vec2 half = footprintHalf(kind_);
     const math::Rect2 area = math::Rect2::centred(math::flat(at), half);
     const ProbedGround& g = occ_->ground;
     if (g.bounded() && !area.inside({g.min, g.max})) return "outside the level";
@@ -137,6 +160,29 @@ void Placement::draw(Renderer& r) const {
     const glm::mat4 m = glm::scale(glm::translate(glm::mat4(1.0f), at_), buildingSize(kind_));
     const glm::vec4 tint = ok_ ? glm::vec4(0.35f, 1.4f, 0.45f, 1.0f) : glm::vec4(1.5f, 0.3f, 0.25f, 1.0f);
     for (std::size_t i = 0; i < model->meshes.size(); ++i) r.drawMeshDithered(model->meshes[i], model->textures[i], m, tint, kCoverage);
+    drawPreview();
+}
+
+void Placement::drawPreview() const {
+    // grid.gd update_placement_preview: the footprint's cells green when free, red when not; then three
+    // rings of outlines round it, white (red when taken), dimmer outwards.
+    const int cells = std::max(1, static_cast<int>(std::lround(footprintHalf(kind_).x * 2.0f / kOcc)));
+    const glm::vec2 half(kOcc * 0.5f);
+    const float y = at_.y + kPreviewLift;
+    for (int ring = -1; ring < kPaddingRings; ++ring) { // -1: the footprint itself
+        // The cells' offsets from the pivot, as get_occupied_grid_positions (x - size / 2), grown by the ring.
+        const int lo = -(cells / 2) - (ring + 1), hi = (cells - 1) / 2 + (ring + 1);
+        for (int dz = lo; dz <= hi; ++dz)
+            for (int dx = lo; dx <= hi; ++dx) {
+                if (ring >= 0 && dx != lo && dx != hi && dz != lo && dz != hi) continue; // a ring: its edge only
+                const glm::vec2 c = math::flat(at_) + glm::vec2(dx, dz) * kOcc;
+                const bool free = cellFree(c);
+                glm::vec4 colour;
+                if (ring < 0) colour = free ? glm::vec4(0.0f, 1.0f, 0.2f, 0.25f) : glm::vec4(1.0f, 0.1f, 0.1f, 0.25f);
+                else colour = free ? glm::vec4(1.0f, 1.0f, 1.0f, kRingAlpha[ring]) : glm::vec4(1.0f, 0.1f, 0.1f, kRingAlpha[ring]);
+                draw::rect(math::unflat(c, y), half * (ring < 0 ? 0.9f : 1.0f), {.colour = colour});
+            }
+    }
 }
 
 } // namespace squadfare
