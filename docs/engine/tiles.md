@@ -104,6 +104,23 @@ and `test` (TestDatabase: Gym, Overworld, ProtoWorld, Riverlands).
 Known limit: the atlas has mipmaps (the renderer's default), so far-away textured tops may bleed a
 little of the neighbouring cells.
 
+## Editing
+
+A game's tile tools change the loaded map and have the module mesh the touched chunks again:
+
+```cpp
+tiles::TileMap* map = tiles::editableTileMap();        // null: not a tile level
+map->at(x, z).level += 1;
+tiles::rebuildTileChunks(scene, {{x / tiles::kChunkTiles, z / tiles::kChunkTiles}});
+```
+
+`rebuildTileChunks` runs on the main thread: it builds each chunk's meshes and collision again, swaps its
+statics and its collision (each chunk's collision carries its own tag), and drops the cached grid and crease
+lines. Pass the neighbouring chunks too when a changed tile sits on a chunk edge: the walls between heights
+belong to both sides. `tileHeightAt` reads the map, so probes see an edit at once. Saving is the caller's:
+`encodeTileSidecar` written to `currentTileSidecar()` (relative to `assets/`; empty for a level with no sidecar).
+Squadfare's tile editor is the user (`game/squadfare/src/editor/tile_editor.h`).
+
 ## Watches and commands
 
 | Watch | |
