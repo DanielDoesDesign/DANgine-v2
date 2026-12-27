@@ -34,8 +34,8 @@ float textHeight(std::string_view text) {
 }
 
 void UIBatch::push(TextureHandle texture, std::initializer_list<UIVertex> verts, bool blended) {
-    if (ranges_.empty() || ranges_.back().texture != texture || ranges_.back().blended != blended) {
-        ranges_.push_back({texture, static_cast<int>(vertices_.size()), 0, blended});
+    if (ranges_.empty() || ranges_.back().texture != texture || ranges_.back().blended != blended || ranges_.back().clip != clip_) {
+        ranges_.push_back({texture, static_cast<int>(vertices_.size()), 0, blended, clip_});
     }
     vertices_.insert(vertices_.end(), verts);
     ranges_.back().count += static_cast<int>(verts.size());
@@ -70,7 +70,21 @@ void UIBatch::text(float x, float y, std::string_view text, const glm::vec4& col
     }
 }
 
+void UIBatch::triangles(TextureHandle texture, std::span<const Vertex2D> verts, std::span<const int> indices, glm::vec2 offset) {
+    const bool blended = texture != 0;
+    if (ranges_.empty() || ranges_.back().texture != texture || ranges_.back().blended != blended || ranges_.back().clip != clip_) {
+        ranges_.push_back({texture, static_cast<int>(vertices_.size()), 0, blended, clip_});
+    }
+    for (const int i : indices) {
+        if (i < 0 || static_cast<std::size_t>(i) >= verts.size()) continue;
+        const Vertex2D& v = verts[static_cast<std::size_t>(i)];
+        vertices_.push_back({v.pos.x + offset.x, v.pos.y + offset.y, v.colour.r, v.colour.g, v.colour.b, v.colour.a, v.uv.x, v.uv.y});
+        ++ranges_.back().count;
+    }
+}
+
 void UIBatch::clear() {
+    clip_ = glm::vec4(0.0f);
     vertices_.clear();
     ranges_.clear();
     texts_.clear();

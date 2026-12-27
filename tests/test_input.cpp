@@ -28,6 +28,10 @@ TEST_CASE("input: injected pointer clicks, holds, drags and expires") {
     CHECK(in.pointer() == glm::vec2(30.0f, 20.0f));
     in.afterUpdate();
     in.afterUpdate();
+    // The buttons are let go, the pointer stays one update more: the release happens where they were held.
+    CHECK_FALSE(in.pointerDown(0));
+    CHECK(in.pointer() == glm::vec2(30.0f, 20.0f));
+    in.afterUpdate();
 
     // Expired: the real cursor is back and nothing is held by injection.
     CHECK(in.pointer() == glm::vec2(7.0f, 7.0f));

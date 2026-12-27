@@ -13,6 +13,7 @@
     "doctest",
     "blend2d",
     "joltphysics",
-    "cgltf"
+    "cgltf",
+    "rmlui"
   ]
 }

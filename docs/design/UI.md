@@ -1,7 +1,8 @@
 # UI: the game's panels on swappable libraries
 
-Status: plan, nothing built (2026-12-27); waiting on the user's go. The advice it grew from follows
-the plan. It builds on `SCENE_STACK.md` (the menu is a scene): the scene stack comes first.
+Status (2026-12-28): steps 2 and 5 built, 3 in part, the title screen of step 7 on it. Squadfare's
+menu shows its title on RmlUi and swaps backend (`ui_backend`) and theme (`ui_theme`) live. The guide:
+`docs/engine/ui.md`. The advice it grew from follows the plan. It builds on `SCENE_STACK.md` (the menu is a scene): the scene stack comes first.
 
 ## The plan
 
@@ -50,11 +51,16 @@ for menus and HUDs.
 1. ~~The click fix~~: dropped (the user, 2026-12-27). The library goes in behind the Bridge
    instead, and it reads the window's input events itself, so the edge problem below goes away.
 2. **`dangine_ui` core:** the panel model, mediator base, panel manager, theme and `UiBackend`, with
-   unit tests on the model and the manager (no drawing).
+   unit tests on the model and the manager (no drawing). *Done:* `engine/modules/ui/`,
+   `tests/test_ui_panels.cpp`.
 3. **The draw.h backend:** today's widgets (`ui/screens/widgets`) move behind the interface.
-4. **The pause menu on it**, with its mediator: the first panel through the new path.
+   *In part:* the built-in "draw" backend lays out and drives panels; the game's old screens
+   (level select, pause, settings) still draw themselves.
+4. **The pause menu on it**, with its mediator: the first panel through the new path. *Next.*
 5. **RmlUi backend** (new library: vcpkg `rmlui`, asked first): its render interface on our renderer,
-   SDL3 input. The pause menu runs on either backend, picked by the scene.
+   SDL3 input. The pause menu runs on either backend, picked by the scene. *Done* (the user said start
+   with RmlUi, so it came before 4): `engine/modules/ui_rmlui/`; the title screen is the first panel
+   (`game/squadfare/src/ui/panels/title_panel`), on RmlUi by default.
 6. **The theme picker** and a backend picker in the settings, so the user can compare.
 7. **The other screens** (title, level select, settings, pre-game, post-game, station) once the user
    has picked.

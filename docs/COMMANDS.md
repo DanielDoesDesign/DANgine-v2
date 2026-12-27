@@ -94,6 +94,8 @@ Every key is a `bind_*` setting, rebindable in Settings > Controls.
 | `spawn` | spawn <prefab> [distance=2]: create a prefab in front of the player |
 | `step` | advance N game frames while paused |
 | `tile_at` | tile_at <x> <z>: the tile there (level, preset, rotation, material) and its surface height |
+| `ui_backends` | ui_backends: the UI libraries offered (ui_backend picks one) |
+| `ui_themes` | ui_themes: the UI themes offered (ui_theme picks one) |
 | `wireframe` | toggle drawing the world as lines (F12 > View > Wireframe) |
 
 ## Settings (cvars)
@@ -180,7 +182,9 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `r_vsync` | `1` | wait for vertical sync |
 | `r_width` | `320` | internal (low-res) render width (ignored while r_fit is 1) |
 | `r_wireframe` | `0` | draw the world as lines (debug) |
+| `ui_backend` | `` | the game's UI library for every scene (draw, rmlui, ...: ui_backends); empty: each scene's own pick |
 | `ui_scale` | `0` | 2D overlay pixel size (0 = auto: about 400 UI lines, never below 1 pixel) |
+| `ui_theme` | `` | the game's UI theme by name (ui_themes); empty: the first |
 
 # Squadfare
 
@@ -209,7 +213,7 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `sf_place` | sf_place: toggle building placement (the B key) |
 | `sf_place_at` | sf_place_at <x> <z>: build a turret at that tile for the player's team, as a click would |
 | `sf_reload_data` | sf_reload_data: reads projectiles.csv, explosions.csv, guns.csv, mobs.csv and spawner_difficulty.csv again |
-| `sf_screen` | sf_screen <menu\|levels\|pause\|none>: open the title screen, the level select, the pause menu, or close the screens |
+| `sf_screen` | sf_screen <menu\|levels\|pause\|none>: the menu state's title screen or level select, the paused state, or the level (from the menu: sf_start_level) |
 | `sf_spawn` | sf_spawn <archetype> x z [n]: n mobs of an archetype (assets/data/mobs.csv) around (x, z) |
 | `sf_stamina` | sf_stamina [value]: show or set the player's stamina |
 | `sf_target` | sf_target <x> <z> [health=100] [team=2] [loot=basic_enemy]: a training target on the floor (loot '-' for none) |
@@ -249,9 +253,9 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `sf_key_zoom_out` | `G` | key: Zoom out (held) |
 | `sf_loading` | `auto` | the loading screen: auto (both; hidden runs real only), both (fake task, then the real load), real (the level load's own progress), fake (a thread that stalls sf_loading_fake_s), off (no loading state: the level loads at once) |
 | `sf_loading_fake_s` | `2` | seconds the loading screen's fake task stalls (sf_loading fake / both) |
-| `sf_menu` | `1` | open the title screen at start (ui/screens/); the studio starts without it, scenarios pass +sf_menu 0 |
+| `sf_menu` | `1` | start in the menu state (the title screen); 0 starts straight in the level (sf_start_level): the studio, the scenarios |
 | `sf_start_gold` | `10` | Squadfare: gold each team starts a level with |
-| `sf_start_level` | `riverlands` | the level Squadfare opens at start (assets/maps/<name>.SFlevel) |
+| `sf_start_level` | `riverlands` | the level Squadfare opens at start, and the one the level select picked last (assets/maps/<name>.SFlevel) |
 | `sf_team` | `1` | the team the level select picked last (1 blue, 2 red); the player stays on team 1 for now |
 | `sf_tracker` | `1` | Squadfare: the test picture over the player's head on the screen layer (H is the source's t_down: no key) |
 | `sf_visual` | `` | the player's look: empty for its own three-piece look (torso and legs), or a one-piece id from assets/data/characters.json to compare (Male, Female, MaleNoGun, ... or random) |

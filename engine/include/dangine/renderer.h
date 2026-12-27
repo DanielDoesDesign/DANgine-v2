@@ -7,6 +7,7 @@
 #include <glm/glm.hpp>
 #include <cstdint>
 #include <string>
+#include <span>
 #include <string_view>
 #include <vector>
 
@@ -65,6 +66,13 @@ enum class BlitFilter {
 };
 
 // How endFrame shows the low-res frame (setBlit). The default shows the whole frame, nearest.
+// A vertex of Renderer::drawTriangles: UI pixels, straight colour, texture coordinates.
+struct Vertex2D {
+    glm::vec2 pos{0.0f};
+    glm::vec4 colour{1.0f};
+    glm::vec2 uv{0.0f};
+};
+
 struct BlitSettings {
     // The part of the frame shown: x, y (from the top, like the UI), w, h in frame pixels. Fractions
     // shift the picture by part of a pixel. w or h <= 0: the whole frame.
@@ -307,6 +315,15 @@ public:
                                   const glm::vec4& uvRect = {0.0f, 0.0f, 1.0f, 1.0f}, const glm::vec4& tint = glm::vec4(1.0f)) {
         drawImage(texture, x, y, w, h, uvRect, tint);
     }
+
+    // Free-form 2D triangles on the current UI layer, in its pixels (a UI library's geometry): three
+    // `indices` into `vertices` per triangle, moved by `offset`. Textured when `texture` is set, its
+    // alpha blended; colours straight (not premultiplied). Layered in call order with the rest.
+    virtual void drawTriangles(TextureHandle /*texture*/, std::span<const Vertex2D> /*vertices*/, std::span<const int> /*indices*/,
+                               glm::vec2 /*offset*/ = {}) {}
+    // Clips the 2D draws that follow on the current UI layer to a rectangle in its pixels (x, y, w, h;
+    // w or h <= 0: no clip). Each layer starts a frame unclipped.
+    virtual void setUIClip(const glm::vec4& /*rect*/) {}
 
     virtual RenderStats lastFrameStats() const = 0;
     virtual ResourceStats resourceStats() const = 0;

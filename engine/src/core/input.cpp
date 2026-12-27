@@ -188,7 +188,9 @@ void InputImpl::injectPointer(std::optional<glm::vec2> pointer, std::optional<un
                               int frames) {
     if (pointer) {
         injectedPointer_ = *pointer;
-        pointerFrames_ = frames;
+        // Held buttons: the pointer stays one update longer, so their release happens where they were
+        // pressed (UIs that click on release, RmlUi, see a whole click).
+        pointerFrames_ = buttons && *buttons != 0u ? frames + 1 : frames;
     }
     if (buttons) {
         if ((*buttons & 1u) && buttonFrames_[0] == 0) injectedClick_ = true; // a fresh left press

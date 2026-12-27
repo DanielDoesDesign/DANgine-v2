@@ -607,6 +607,10 @@ public:
         if (texture) ui().image(texture, x, y, w, h, uvRect, tint, true);
     }
     void setUILayer(UILayer layer) override { uiLayer_ = layer; }
+    void drawTriangles(TextureHandle texture, std::span<const Vertex2D> vertices, std::span<const int> indices, glm::vec2 offset) override {
+        ui().triangles(texture, vertices, indices, offset);
+    }
+    void setUIClip(const glm::vec4& rect) override { ui().setClip(rect); }
     void setScreenCanvas(glm::vec2 size) override { screenCanvas_ = glm::max(size, glm::vec2(0.0f)); }
     glm::vec2 screenCanvas() const override { return screenCanvas_; }
     void setBlit(const BlitSettings& settings) override { blit_ = settings; }
@@ -1019,7 +1023,17 @@ private:
             const float target[4] = {canvas.x, canvas.y, tex ? 1.0f : 0.0f, range.blended ? 1.0f : 0.0f};
             glNamedBufferSubData(uiUbo_, 0, sizeof(target), target);
             glBindTextureUnit(0, tex ? *tex : 0);
+            if (range.clip.z > 0.0f && range.clip.w > 0.0f) { // canvas pixels (top-left origin) -> the viewport's
+                GLint vp[4];
+                glGetIntegerv(GL_VIEWPORT, vp);
+                const float sx = static_cast<float>(vp[2]) / canvas.x, sy = static_cast<float>(vp[3]) / canvas.y;
+                glEnable(GL_SCISSOR_TEST);
+                glScissor(vp[0] + static_cast<GLint>(std::floor(range.clip.x * sx)),
+                          vp[1] + vp[3] - static_cast<GLint>(std::ceil((range.clip.y + range.clip.w) * sy)),
+                          static_cast<GLsizei>(std::ceil(range.clip.z * sx)), static_cast<GLsizei>(std::ceil(range.clip.w * sy)));
+            }
             glDrawArrays(GL_TRIANGLES, range.first, range.count);
+            glDisable(GL_SCISSOR_TEST);
             ++stats_.drawCalls;
         }
         glDisable(GL_BLEND);

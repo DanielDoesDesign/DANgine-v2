@@ -1,8 +1,11 @@
 #include "scenes/menu_state.h"
 
-#include <dangine/console.h>
+#include "ui/panels/title_panel.h"
+
 #include <dangine/cvar.h>
+#include <dangine/devtools.h>
 #include <dangine/image.h>
+#include <dangine/log.h>
 #include <dangine/scene.h>
 
 #include <algorithm>
@@ -20,17 +23,35 @@ void MenuState::enter(Scene& scene) {
         backdrop_ = uploadImage(*renderer_, image, "menu backdrop");
         backdropSize_ = {static_cast<float>(image.width), static_cast<float>(image.height)};
     }
+    panels_.define("title", [this] { return titlePanel([this] { pendingLevels_ = true; }); });
+    followSettings();
     goTo(page_);
+    watch("ui_menu_panels", [this] { return panels_.empty() ? 0.0 : 1.0; }, "1 while the menu shows a dangine_ui panel (the title)");
+    watch("ui_menu_rmlui", [this] { return panels_.backend() && panels_.backend()->name() == "rmlui" ? 1.0 : 0.0; },
+          "1 when the menu's panels are on RmlUi (0: another backend, ui_backend)");
 }
 
 void MenuState::exit(Scene&) {
+    panels_.closeAll();
+    panels_.setBackend(nullptr);
     if (renderer_ && backdrop_) renderer_->destroyTexture(backdrop_);
     backdrop_ = 0;
 }
 
+void MenuState::followSettings() {
+    const std::string backend = ui::backendFor(kBackend);
+    if (!panels_.backend() || panels_.backend()->name() != backend) {
+        log::info("menu: UI on '{}'", backend);
+        panels_.setBackend(ui::makeBackend(backend));
+    }
+    const ui::Theme* theme = ui::currentTheme();
+    if (theme && theme->name != themeName_) themeName_ = theme->name, panels_.setTheme(*theme);
+}
+
 void MenuState::goTo(Page page) {
     page_ = page;
-    if (page == Page::Title) menu_.reset();
+    panels_.closeAll();
+    if (page == Page::Title) panels_.open("title");
     else levels_.open(); // scans the maps again
 }
 
@@ -46,17 +67,13 @@ void MenuState::render(Scene&, SceneFrame& f) {
         const glm::vec2 at = glm::floor((canvas - size) * 0.5f);
         r.drawImage(backdrop_, at.x, at.y, size.x, size.y, {0.0f, 0.0f, 1.0f, 1.0f}, {0.173f, 0.173f, 0.173f, 1.0f});
     }
-    const ScreenPointer p = screenPointer(r, canvas);
     if (page_ == Page::Title) {
-        switch (menu_.draw(r, canvas, p)) {
-        case MainMenu::Choice::Start: goTo(Page::Levels); break; // SceneRouter.go_to_game
-        case MainMenu::Choice::Options: break;                    // main_menu.gd: pass
-        case MainMenu::Choice::Quit: console().exec("quit"); break;
-        case MainMenu::Choice::None: break;
-        }
+        followSettings();
+        panels_.frame(r, canvas);
+        if (pendingLevels_) pendingLevels_ = false, goTo(Page::Levels);
         return;
     }
-    switch (levels_.draw(r, canvas, p)) {
+    switch (levels_.draw(r, canvas, screenPointer(r, canvas))) {
     case LevelSelect::Choice::Back: goTo(Page::Title); break;
     case LevelSelect::Choice::Play: // SceneRouter.go_to_gameplay(meta, mode)
         if (const LevelEntry* level = levels_.level()) {
@@ -71,7 +88,7 @@ void MenuState::render(Scene&, SceneFrame& f) {
 }
 
 bool MenuState::onEscape(Scene&) {
-    if (page_ != Page::Levels) return false; // the title: the engine's own Escape
+    if (page_ == Page::Title) return panels_.back(); // the title's mediator does not take it: the engine's Escape
     goTo(Page::Title);
     return true;
 }
