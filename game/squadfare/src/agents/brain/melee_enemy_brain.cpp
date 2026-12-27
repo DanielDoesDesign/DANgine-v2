@@ -1,6 +1,7 @@
 #include "agents/brain/melee_enemy_brain.h"
 
 #include "agents/movement/move_actions.h"
+#include "agents/perception/perception.h"
 #include "buildings/building.h"
 
 #include <dangine/ai/brain.h>
@@ -17,6 +18,17 @@ namespace cb = dangine::combat;
 
 namespace {
 constexpr float kLeaveAggro = 1.5f; // times the aggro radius: beyond it, back to following the field
+const Occupancy* g_occ = nullptr;
+
+// The move with the perception's say: separation added (a rush mob's at 30%), then round a held cell.
+glm::vec2 perceive(Agent& a, MeleeEnemyTuning& t, glm::vec2 dir) {
+    if (!g_occ) return dir;
+    const glm::vec3 at = a.transform().position;
+    const float strength = t.separationStrength * (t.rushTarget ? 0.3f : 1.0f);
+    const glm::vec2 combined = dir + separation(*g_occ, a.scene(), a.id(), at, t.separationRadius, strength);
+    const glm::vec2 move = glm::dot(combined, combined) > 0.0001f ? glm::normalize(combined) : dir;
+    return resolveMovement(*g_occ, a.id(), at, move, t.rng);
+}
 
 // Moves towards a world direction (x, z), the intent's yaw 0.
 void steer(Intent& in, glm::vec2 dir) {
@@ -58,7 +70,7 @@ void tickAggro(Agent& a, Brain& b, MeleeEnemyTuning& t, glm::vec2 toTarget, floa
         const glm::vec3 nav = dist > 2.0f ? navigate(a) : glm::vec3(0.0f);
         return steer(a.intent(), nav != glm::vec3(0.0f) ? glm::vec2(nav.x, nav.z) : dir);
     }
-    if (t.rushTarget) return steer(a.intent(), dir); // mob_strategy.rush_target
+    if (t.rushTarget) return steer(a.intent(), perceive(a, t, dir)); // mob_strategy.rush_target
     t.strafeTimer += dt;
     if (t.strafeTimer >= t.strafeFlipInterval) {
         t.strafeTimer = 0.0f;
@@ -70,7 +82,8 @@ void tickAggro(Agent& a, Brain& b, MeleeEnemyTuning& t, glm::vec2 toTarget, floa
         fwd *= 0.5f;
         side *= 1.5f;
     }
-    steer(a.intent(), dir * fwd + strafe * side * (t.strafeRight ? 1.0f : -1.0f));
+    const glm::vec2 move = dir * fwd + strafe * side * (t.strafeRight ? 1.0f : -1.0f);
+    steer(a.intent(), perceive(a, t, glm::length(move) > 1e-5f ? glm::normalize(move) : move));
 }
 
 void tickAttack(Agent& a, Brain& b, const MeleeEnemyTuning& t, float dist) {
@@ -80,7 +93,8 @@ void tickAttack(Agent& a, Brain& b, const MeleeEnemyTuning& t, float dist) {
 }
 } // namespace
 
-void registerMeleeEnemyBrain() {
+void registerMeleeEnemyBrain(Occupancy& occ) {
+    g_occ = &occ;
     registerBrain("melee_enemy", [](Agent& a, Brain& b, float dt) {
         MeleeEnemyTuning* t = a.get<MeleeEnemyTuning>();
         Intent& in = a.intent();
@@ -96,7 +110,8 @@ void registerMeleeEnemyBrain() {
             setBrainState(b, "flow");
             b.board.hasGoal = false;
             const glm::vec3 nav = navigate(a);
-            steer(in, glm::vec2(nav.x, nav.z));
+            const glm::vec2 dir(nav.x, nav.z);
+            steer(in, glm::dot(dir, dir) > 1e-8f ? perceive(a, *t, glm::normalize(dir)) : dir);
             return;
         }
         if (b.state.empty() || b.state == "flow") setBrainState(b, "aggro");

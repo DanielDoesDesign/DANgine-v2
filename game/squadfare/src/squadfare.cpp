@@ -147,7 +147,7 @@ bool Squadfare::init(GameContext& ctx) {
     registerOccupancy(scene, occ_); // before the first load: it resets the grid on every load
     nav_.attach(scene, flow_, occ_); // tile levels feed the occupancy grid and the flow fields
     // Mobs (agents/): their brains (the AI foundation, ai/brain.h), the factory's console commands.
-    registerMeleeEnemyBrain();
+    registerMeleeEnemyBrain(occ_);
     registerAiBrain(); // the AdvancedAIAgent's (allies and the enemy team)
     registerTaskCommands(scene); // sf_task: push a brain task
     registerWanderBrain();

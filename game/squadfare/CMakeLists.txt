@@ -72,6 +72,7 @@ add_library(squadfare_game STATIC
     src/agents/input/game_keys.cpp
     src/agents/input/player_intent.cpp
     src/agents/movement/jetpack.cpp
+    src/agents/perception/perception.cpp
     src/agents/movement/move_actions.cpp
     src/agents/movement/move_rules.cpp
     src/agents/movement/mover.cpp

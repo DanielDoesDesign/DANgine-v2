@@ -20,7 +20,7 @@ struct MobArchetype {
     float forwardWeight = 0.8f, strafeWeight = 0.3f;
     float preferredRange = 1.5f;
     float strafeFlipInterval = 2.5f;
-    float separationStrength = 0.5f, separationRadius = 1.2f; // the push from nearby mobs (not yet used)
+    float separationStrength = 0.5f, separationRadius = 1.2f; // the push from nearby mobs (perception.h)
     float aggression = 1.0f;           // mob_strategy.gd (unused there too)
     bool rushTarget = false;           // straight at the target, no strafe
     float attackCooldownOverride = -1.0f; // >= 0: replaces the weapon's cooldown

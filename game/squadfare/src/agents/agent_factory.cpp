@@ -140,7 +140,9 @@ EntityId spawnMob(Scene& scene, Occupancy& occ, const MobArchetype& m, glm::vec2
     reg.add<Brain>(e, {.type = m.brain, .rng = nextSeed()});
     reg.add<MeleeEnemyTuning>(e, {.aggroRadius = m.aggroRadius, .attackRange = m.attackRange, .forwardWeight = m.forwardWeight,
                                   .strafeWeight = m.strafeWeight, .preferredRange = m.preferredRange,
-                                  .strafeFlipInterval = m.strafeFlipInterval, .rushTarget = m.rushTarget});
+                                  .strafeFlipInterval = m.strafeFlipInterval, .rushTarget = m.rushTarget,
+                                  .separationStrength = m.separationStrength, .separationRadius = m.separationRadius,
+                                  .rng = nextSeed()});
     reg.add<Navigation>(e, {how.field});
     if (how.stayAwake) reg.add<StayAwake>(e);
     // Its weapon, health and side.
