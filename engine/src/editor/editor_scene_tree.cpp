@@ -9,6 +9,7 @@
 #include <dangine/scene.h>
 #include <dangine/scene_node.h>
 #include <dangine/scene_tree.h>
+#include <dangine/editor/reflect_widgets.h>
 
 #include <imgui.h>
 
@@ -195,12 +196,41 @@ void Editor::spawnedUi() {
     if (ImGui::CollapsingHeader("Components", ImGuiTreeNodeFlags_DefaultOpen)) componentsUi(e);
 }
 
+// The entity's components, Unity style: a folding section per reflected component (the engine's and
+// the game's, reflect.h) with a control per field, edited live; the others named below them.
 void Editor::componentsUi(EntityId e) {
+    Registry& reg = scene_->registry;
+    std::vector<std::string> shown;
+    for (const TypeInfo* t : reflectedComponents()) {
+        if (!t->has(reg, e)) continue;
+        shown.push_back(t->name);
+        ImGui::PushID(t->name.c_str());
+        if (ImGui::TreeNodeEx(t->name.c_str(), ImGuiTreeNodeFlags_SpanAvailWidth | ImGuiTreeNodeFlags_FramePadding)) {
+            componentFieldsUi(e, *t);
+            ImGui::TreePop();
+        }
+        ImGui::PopID();
+    }
     std::string line;
-    for (const std::string& c : componentsOf(*scene_, e)) line += (line.empty() ? "" : ", ") + c;
-    ImGui::PushTextWrapPos(0.0f);
-    ImGui::TextUnformatted(line.empty() ? "none of the engine's" : line.c_str());
-    ImGui::PopTextWrapPos();
+    for (const std::string& c : componentsOf(*scene_, e))
+        if (std::ranges::find(shown, c) == shown.end()) line += (line.empty() ? "" : ", ") + c;
+    if (shown.empty() && line.empty()) return ImGui::TextDisabled("None of the engine's (the game's own are not reflected yet)");
+    if (!line.empty()) {
+        ImGui::PushTextWrapPos(0.0f);
+        ImGui::TextDisabled("Also: %s", line.c_str());
+        ImGui::PopTextWrapPos();
+    }
+}
+
+// One component's fields, live (the game may set them again).
+void Editor::componentFieldsUi(EntityId e, const TypeInfo& type) {
+    void* obj = type.get(scene_->registry, e);
+    if (!obj) return;
+    for (const FieldInfo& f : type.fields) {
+        ImGui::PushID(f.name.c_str());
+        fieldWidget(f, obj);
+        ImGui::PopID();
+    }
 }
 
 void Editor::pickInTree(EntityId e, const std::string& layer) {

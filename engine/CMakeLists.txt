@@ -168,6 +168,7 @@ add_library(dangine_editor STATIC
     src/editor/editor_settings.cpp
     src/editor/editor_scene_tree.cpp
     src/editor/editor_studio_tabs.cpp
+    src/editor/reflect_widgets.cpp
     src/editor/editor_gizmo.cpp
     src/editor/editor_parents.cpp
     src/editor/editor_tools.cpp

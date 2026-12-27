@@ -88,6 +88,8 @@ Status (2026-12-28): approved; steps 1 to 4 done. It takes over `SCENE_TREE.md` 
      per field.
    - Edits apply live.
    - The scene tree's spawned entities use it too.
+   *Done:* `editor/reflect_widgets.h` (`fieldWidget`, `typeWidgets`: checkbox, drags, colour pickers,
+   text); `Editor::componentsUi` draws a folded section per reflected component, then names the others.
 6. **Engine: tweaks.**
    - `tweaks.json` per game, the scopes (kind, or one placed entity by level and index) and the
      layers.

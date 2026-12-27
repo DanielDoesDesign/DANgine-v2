@@ -129,7 +129,9 @@ layer's Settings) starts open. The studio's Properties and Quick Edit's Selectio
 code.
 
 - **A placed entity or a block** is selected as the views select it. Its properties are as before,
-  plus a Components header listing the engine components it carries.
+  plus a Components header: a folding section per reflected component it carries (`docs/engine/reflect.md`),
+  with a control per field (checkbox, drag, colour picker, text), then the names of the components that
+  are not reflected. Edits apply live to the entity and are not saved (tweaks come later, STUDIO.md).
 - **A spawned entity:** what it is, its world position, its parent (with Select parent), its children,
   its panel, its eye, its components. Its transform (position local to its parent, yaw, scale) can be
   dragged live; that is never saved, and the game may set it again.

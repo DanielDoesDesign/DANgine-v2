@@ -30,7 +30,7 @@
 
 #include <dangine/dangine.h>
 
-namespace dangine { class Thumbnails; }
+namespace dangine { class Thumbnails; struct TypeInfo; }
 #include <imgui.h>
 #include <nlohmann/json.hpp>
 
@@ -416,7 +416,8 @@ private:
     void sceneTreeUi(); // the Scene tree panel (editor_scene_tree.cpp)
     void spawnedUi();   // Properties for a spawned entity picked in the tree
     void layerUi();     // Properties for a layer picked in the tree
-    void componentsUi(EntityId e); // the components an entity carries (Properties)
+    void componentsUi(EntityId e); // the components an entity carries (Properties): a section per reflected one
+    void componentFieldsUi(EntityId e, const TypeInfo& type);
     void saveAsPopup();
     static bool writeLevel(const std::string& name, const nlohmann::ordered_json& doc); // both asset trees
     std::string hoverText() const;
