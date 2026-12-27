@@ -55,7 +55,7 @@ TEST_CASE("pixelcam: at every zoom the texels are exactly 1/64 m and square, and
 TEST_CASE("pixelcam: the capacity holds every zoom level's frame") {
     const float aspect = 1.6f;
     const glm::ivec2 cap = zoomCapacity(aspect);
-    CHECK(cap == glm::ivec2(1730, 1082));
+    CHECK(cap == glm::ivec2(866, 542)); // 540 lines at 16:10, plus the margin
     for (float z = -2.0f; z <= 2.0f; z += 0.125f) {
         const ZoomSize s = zoomSize(z, aspect);
         CHECK(s.internal.x <= cap.x);
