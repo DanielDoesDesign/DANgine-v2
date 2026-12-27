@@ -19,7 +19,8 @@ simple graphics, but craftly made. Old school vibes.
   - `BLENDER.md`: M15, the Blender cave-level pipeline.
   - `STREAMING.md`: linked portals between worlds, and authoring.
   - `AI.md`: backlog: GOAP decision making for allies, NPCs and enemies; recruiting companions.
-  - `UI.md`: advice on a UI library for the game's screens (why the current buttons miss clicks), waiting on the user's research.
+  - `SCENE_STACK.md`: the menu as its own scene (like DANgine v1's state stack), levels behind a loading screen; before the UI plan.
+  - `UI.md`: the game's panels on swappable UI libraries (a mediator per open panel, backends picked per scene, themes); why the current buttons miss clicks.
   - `AUDIO.md`: audio library options for Squadfare (miniaudio recommended), waiting on the user's pick.
 
 ## The engine / game line

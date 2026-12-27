@@ -1,6 +1,70 @@
-# UI: advice before choosing a library
+# UI: the game's panels on swappable libraries
 
-Status: advice only, nothing built. Written 2026-12-27 while porting Squadfare's screens.
+Status: plan, nothing built (2026-12-27); waiting on the user's go. The advice it grew from follows
+the plan. It builds on `SCENE_STACK.md` (the menu is a scene): the scene stack comes first.
+
+## The plan
+
+The editor and debug panels stay on Dear ImGui. This is the **game's** UI: Squadfare's menus,
+HUD and screens. The user wants to try several UI libraries side by side before settling on one,
+and to switch themes.
+
+**The shape (Mediator plus Bridge):**
+
+```
+game logic ←→ mediator (one per open panel) ←→ panel model (ours) ←→ UiBackend (interface)
+                    ↑                                                  ├ draw.h backend
+               panel manager (the stack of open panels)                ├ RmlUi backend
+                                                                       └ ... (Clay, ImGui skinned)
+```
+
+- **Panel model:** a panel is plain data that names no library: containers (column, row, centre,
+  anchored), labels, buttons, toggles, sliders, selectors, tabs and lists, each with an id. The
+  widget set stays as small as Squadfare's screens need.
+- **Mediator: one per open panel.** Opening a panel creates its mediator; closing it destroys it.
+  Its widgets talk only to it ("resume" clicked; "fullscreen" ticked, so it greys out the resolution
+  list), never to each other or to game code. The same panel open twice has two mediators.
+- **Panel manager:** the stack of open panels, and the mediator between panels. The pause menu's
+  OPTIONS asks it to open "settings"; panels never reach each other directly.
+- **Theme (ours):** colours, font, sizes, spacing, borders. Each backend maps it onto its own
+  styling, so one theme picker works with every backend.
+- **UiBackend (the Bridge):** builds a panel model, draws it, takes the frame's input events and
+  reports changes back by widget id. **Each scene picks its backend** (the menu scene on RmlUi, a
+  level's HUD on draw.h, say) from what the engine offers, so libraries can be compared in the
+  running game without a rebuild.
+
+**Where things live:**
+- Engine (`dangine_ui` module): the panel model, the mediator base, the panel manager, the theme,
+  the `UiBackend` interface.
+- Engine: each library's backend as its own opt-in module (`dangine_ui_rmlui`, ...): the libraries
+  are the engine's, and a game links the ones it wants to try.
+- Game: Squadfare's panels, their mediators and themes, and each scene's choice of backend.
+
+**What the swap costs:** only what every backend can do goes in the shared model. A library's own
+extras (RmlUi's CSS animations, `.rml` files) stay out, or become optional ones the others skip.
+Retained libraries (RmlUi) and immediate ones (Clay, ImGui) differ, and the backend hides that; fine
+for menus and HUDs.
+
+**Steps** (each tested before the next):
+
+1. **The click fix (engine):** keep each frame's click and key edges until the frame has drawn
+   (`input().uiClicked()` and the like), so today's buttons work. The cause is below.
+2. **`dangine_ui` core:** the panel model, mediator base, panel manager, theme and `UiBackend`, with
+   unit tests on the model and the manager (no drawing).
+3. **The draw.h backend:** today's widgets (`ui/screens/widgets`) move behind the interface.
+4. **The pause menu on it**, with its mediator: the first panel through the new path.
+5. **RmlUi backend** (new library: vcpkg `rmlui`, asked first): its render interface on our renderer,
+   SDL3 input. The pause menu runs on either backend, picked by the scene.
+6. **The theme picker** and a backend picker in the settings, so the user can compare.
+7. **The other screens** (title, level select, settings, pre-game, post-game, station) once the user
+   has picked.
+
+**Open, for the user:** the module names; whether a scene's backend choice is a cvar or part of the
+scene's definition; which library besides RmlUi to try second.
+
+## The advice (before the plan)
+
+Status: advice only. Written 2026-12-27 while porting Squadfare's screens.
 
 ## Why the current buttons barely register
 
