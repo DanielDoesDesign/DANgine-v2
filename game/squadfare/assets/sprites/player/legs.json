@@ -1,0 +1,90 @@
+{
+ "image": "legs.png",
+ "cell": [
+  32,
+  32
+ ],
+ "pivot": [
+  16,
+  24
+ ],
+ "pixelsPerMetre": 64,
+ "actions": {
+  "idle": {
+   "fps": 10.0,
+   "loop": true,
+   "clips": {
+    "left": {
+     "row": 0,
+     "frames": 8
+    },
+    "up_left": {
+     "row": 1,
+     "frames": 8
+    },
+    "up": {
+     "row": 2,
+     "frames": 8
+    },
+    "up_right": {
+     "row": 3,
+     "frames": 8
+    },
+    "right": {
+     "row": 4,
+     "frames": 8
+    },
+    "down_right": {
+     "row": 5,
+     "frames": 8
+    },
+    "down": {
+     "row": 6,
+     "frames": 8
+    },
+    "down_left": {
+     "row": 7,
+     "frames": 8
+    }
+   }
+  },
+  "walk": {
+   "fps": 10.0,
+   "loop": true,
+   "clips": {
+    "left": {
+     "row": 8,
+     "frames": 8
+    },
+    "up_left": {
+     "row": 9,
+     "frames": 8
+    },
+    "up": {
+     "row": 10,
+     "frames": 8
+    },
+    "up_right": {
+     "row": 11,
+     "frames": 8
+    },
+    "right": {
+     "row": 12,
+     "frames": 8
+    },
+    "down_right": {
+     "row": 13,
+     "frames": 8
+    },
+    "down": {
+     "row": 14,
+     "frames": 8
+    },
+    "down_left": {
+     "row": 15,
+     "frames": 8
+    }
+   }
+  }
+ }
+}

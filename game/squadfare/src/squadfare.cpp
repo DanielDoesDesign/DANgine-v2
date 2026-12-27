@@ -3,6 +3,7 @@
 #include "buildings/economy.h"
 #include "buildings/spawner.h"
 #include "buildings/turret.h"
+#include "agents/visual/torso.h"
 #include "camera/camera_rig.h"
 #include "agents/agent_factory.h"
 #include "agents/brain/melee_enemy_brain.h"
@@ -70,6 +71,7 @@ bool Squadfare::init(GameContext& ctx) {
     Scene& scene = ctx.scene;
     registerAreaStream([] { return true; }); // small levels: every area at once
     sprites8::registerSprites8(scene);
+    registerTorso(scene); // sf_pitch, sf_torso_* (the two-layer player)
     tiles::registerTileLevels(scene);        // tile maps (dangine_tiles): levels with "tiles": "maps/<name>.tiles"
 
     // The view (ThirdPersonCamera.gd): an ortho rig over the player, 30 degrees down, facing north-west.
@@ -100,7 +102,7 @@ bool Squadfare::init(GameContext& ctx) {
     scene.levelHooks.playerArrived = [this](Scene& s) {
         // What it looks like: the level's player_start "visual", else sf_visual.
         const CVar* v = cvars().find("sf_visual");
-        wirePlayer(s, playerRules_, startVisual_.empty() ? (v ? v->value : "Male") : startVisual_);
+        wirePlayer(s, playerRules_, startVisual_.empty() ? (v ? v->value : "Player") : startVisual_);
         if (s.player) spawnCameraRig(s, s.player->body().position); // the view, made with each level
         spawnPlayerTracker(s, ctx_->renderer);
     };
@@ -189,7 +191,7 @@ void Squadfare::update(float dt) {
     timed("melee", [&] { meleeAttackSystem(scene, dt); });
     if (match_.spawnersOn()) timed("spawners", [&] { spawnerSystem(scene, occ_, dt); }); // the waves wait for the match
     timed("turrets", [&] { turretSystem(scene, dt); });
-    timed("agent visuals", [&] { agentVisualSystem(scene, dt, activeCamera(scene).yaw); });
+    timed("agent visuals", [&] { agentVisualSystem(scene, dt, activeCamera(scene)); });
     timed("sleep", [&] { sleepSystem(scene, wakeRadius_->asFloat()); });
     timed("probed bodies", [&] { probedBodySystem(scene, occ_, dt); }); // the mobs' bodies, by their intents (agentSystem ran in updateView)
     timed("navigation", [&] { nav_.tick(scene, dt); });
@@ -283,7 +285,7 @@ void Squadfare::drawHud(Renderer& r) {
 GameRun gameRun(bool studio) {
     // Registered here, before the engine reads the command line, so "+sf_start_level <name>" applies
     // before init loads it (the scenarios start in small_test_arena).
-    cvars().add("sf_visual", "Male", "the player's character: an id in assets/data/characters.json (Male, Female, MaleNoGun, ... or random)");
+    cvars().add("sf_visual", "Player", "the player's character: an id in assets/data/characters.json (Player: the two-layer Blender player; Male, Female, MaleNoGun, ... or random)");
     cvars().add("sf_start_level", "riverlands", "the level Squadfare opens at start (assets/maps/<name>.SFlevel)");
     // Squadfare's own level format: <name>.SFlevel (JSON inside, for now), and only tile levels load.
     dangine::setLevelFiles({.extension = ".SFlevel", .onlyRegisteredKinds = true});

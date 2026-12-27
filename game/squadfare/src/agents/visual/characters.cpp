@@ -55,4 +55,10 @@ const sprites8::Sheet* characterSheet(Renderer& r, const std::string& id) {
     return sprites8::loadFirstSheet(r, paths);
 }
 
+const sprites8::Sheet* characterTorso(Renderer& r, const std::string& id) {
+    const nlohmann::json& db = characterDb();
+    if (!db.is_object() || !db.contains("torsos") || !db["torsos"].contains(id)) return nullptr;
+    return sprites8::loadSheet(r, db["torsos"][id].get<std::string>());
+}
+
 } // namespace squadfare

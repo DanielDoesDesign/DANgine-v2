@@ -1,0 +1,52 @@
+{
+ "image": "torso.png",
+ "cell": [
+  32,
+  32
+ ],
+ "pivot": [
+  16,
+  24
+ ],
+ "pixelsPerMetre": 64,
+ "actions": {
+  "aim": {
+   "fps": 0,
+   "loop": true,
+   "clips": {
+    "left": {
+     "row": 0,
+     "frames": 7
+    },
+    "up_left": {
+     "row": 1,
+     "frames": 7
+    },
+    "up": {
+     "row": 2,
+     "frames": 7
+    },
+    "up_right": {
+     "row": 3,
+     "frames": 7
+    },
+    "right": {
+     "row": 4,
+     "frames": 7
+    },
+    "down_right": {
+     "row": 5,
+     "frames": 7
+    },
+    "down": {
+     "row": 6,
+     "frames": 7
+    },
+    "down_left": {
+     "row": 7,
+     "frames": 7
+    }
+   }
+  }
+ }
+}

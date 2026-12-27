@@ -1,0 +1,46 @@
+#pragma once
+// The player's two-layer look (concept_player_visual.gd + PartSpriteManager.gd): the legs are the
+// agent's own Sprite8 (idle or walk by its movement state, from the keys), the torso a second sprite
+// on a child entity, its column the arm pitch. Both show the way the body faces: the aim (the
+// mouse), snapped to eight directions, seen from the camera.
+//
+// The torso stands on the same point as the legs (the child sits at the parent's origin), so both
+// snap to the same texel; it is lifted along the camera's up by whole texels (the source's 0.234 m
+// between the two quads, as it shows at the camera's pitch), so the layers never round apart.
+#include <dangine/camera.h>
+#include <dangine/registry.h>
+
+#include <string>
+
+namespace dangine {
+struct Scene;
+}
+namespace dangine::sprites8 {
+struct Sheet;
+}
+
+namespace squadfare {
+
+inline constexpr int kPitchLevels = 7; // the torso sheet's columns
+inline constexpr int kPitchFlat = 3;
+
+struct Torso {
+    dangine::EntityId sprite = dangine::kNoEntity; // the child drawing it
+    const dangine::sprites8::Sheet* sheet = nullptr;
+    int pitch = kPitchFlat; // 0..6: the arm's column, 3 flat (sf_pitch)
+};
+
+// Gives `e` the torso its character `id` has (characters.json "torsos"), or takes it away.
+void dressTorso(dangine::Scene& scene, dangine::EntityId e, const std::string& id);
+
+// The facing of every agent with a Torso: its aim, snapped to eight directions (it keeps the last
+// one when the aim is on it). Before the sprites pick their frames.
+void torsoFacingSystem(dangine::Scene& scene);
+
+// Each torso's cell, size and lift from its agent's legs, after the sprites picked their frames.
+void torsoDrawSystem(dangine::Scene& scene, const dangine::Camera& camera);
+
+// The sf_pitch command and the sf_torso_* watches.
+void registerTorso(dangine::Scene& scene);
+
+} // namespace squadfare

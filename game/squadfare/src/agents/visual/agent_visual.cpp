@@ -1,6 +1,7 @@
 #include "agents/visual/agent_visual.h"
 
 #include "agents/visual/characters.h"
+#include "agents/visual/torso.h"
 
 #include <dangine/agent.h>
 #include <dangine/core_systems.h>
@@ -46,7 +47,7 @@ const char* actionFor(MoveState state, bool onGround) {
     }
 }
 
-void agentVisualSystem(Scene& scene, float dt, float cameraYaw) {
+void agentVisualSystem(Scene& scene, float dt, const Camera& camera) {
     if (!scene.renderer) return;
     Registry& reg = scene.registry;
     // New or changed visuals first (adding components would move the stores under a loop).
@@ -58,6 +59,7 @@ void agentVisualSystem(Scene& scene, float dt, float cameraYaw) {
     });
     for (const auto& [e, id] : changed) {
         if (!dress(scene, e, id)) continue;
+        dressTorso(scene, e, id);
         if (ShownVisual* s = reg.get<ShownVisual>(e)) s->id = id;
         else reg.add<ShownVisual>(e, {id});
     }
@@ -65,12 +67,19 @@ void agentVisualSystem(Scene& scene, float dt, float cameraYaw) {
         const BodyState* body = reg.get<BodyState>(e);
         if (!body) return;
         const glm::vec3& v = body->velocity;
-        if (math::flatLength(v) > kFacingSpeed) s.facingYaw = math::viewYaw(v);
         const Mover* m = reg.get<Mover>(e);
-        s.action = actionFor(m ? m->state : MoveState::Idle, body->onGround);
+        const MoveState state = m ? m->state : MoveState::Idle;
+        if (reg.has<Torso>(e)) { // the legs: idle or walk by the movement state (the sheets the rig renders)
+            s.action = state == MoveState::Idle ? "idle" : "walk";
+            return;
+        }
+        if (math::flatLength(v) > kFacingSpeed) s.facingYaw = math::viewYaw(v);
+        s.action = actionFor(state, body->onGround);
     });
+    torsoFacingSystem(scene); // the mouse turns a two-layer body
     flashSystem(scene, dt);
-    sprites8::sprites8System(scene, dt, cameraYaw);
+    sprites8::sprites8System(scene, dt, camera.yaw);
+    torsoDrawSystem(scene, camera);
 }
 
 } // namespace squadfare

@@ -5,6 +5,7 @@
 // body's motion; the action follows the movement state (jump in the air, dash, attack, walk, run).
 #include "agents/movement/mover.h"
 
+#include <dangine/camera.h>
 #include <dangine/scene.h>
 
 #include <string>
@@ -20,6 +21,7 @@ struct ShownVisual {
 };
 
 // Sheets, facing and actions for every agent with a Visual, then the sprite animation and hit flash.
-void agentVisualSystem(dangine::Scene& scene, float dt, float cameraYaw);
+// A two-layer character (torso.h) faces its aim and walks its legs by its movement state.
+void agentVisualSystem(dangine::Scene& scene, float dt, const dangine::Camera& camera);
 
 } // namespace squadfare
