@@ -40,3 +40,18 @@ done and what to confirm.
 12. **Overlay manager: game side for now.** Health bars live in `ui/overlays/health_bars` (game), using
    the engine's anchor. DECISIONS left "a per-thing overlay manager (health bars, agent overlays,
    visibility rules)" open between engine and game; move it into `dangine_pixelcam` if other games want it?
+
+## Answers (2026-12-27)
+
+- 1: yes, Mouse 4 / 5 in the engine; also bindable keys, in the Quick Edit menu for now (not in game).
+- 2: keep in the engine. 3: keep (physics and impulses are engine driven, other games may use them).
+- 4 (old 5, widgets): leave the UI as it is; proper UI libraries to be researched later. Advice in
+  `docs/design/UI.md`. The current buttons barely register.
+- 5 (old 8, Hidden): "the time till it gets cleaned up has to do with the agent/dead body in its dead
+  state: game, unless you are talking about entity removal." The timing already is game side
+  (respawn.cpp hides after 2 s); the engine part is only "do not draw" (the draw loop must skip it),
+  nothing is removed. Left as it is until confirmed; the alternative is the game stripping and
+  restoring the body's visual components.
+- 6 (old 11, r_window_size): keep. 7 (old 12, overlays): game.
+- Still open: 9, 10 (AI ammo, respawn place), knockback halved, 6 (team pick), 7 (menu pictures),
+  and the side of the interaction system and of items / pickups.

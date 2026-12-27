@@ -4,6 +4,7 @@
 #include "buildings/economy.h"
 #include "buildings/spawner/spawner.h"
 #include "buildings/turret.h"
+#include "agents/input/game_keys.h"
 #include "agents/visual/torso.h"
 #include "camera/camera_rig.h"
 #include "camera/zoom_keys.h"
@@ -81,7 +82,8 @@ bool Squadfare::init(GameContext& ctx) {
     registerAreaStream([] { return true; }); // small levels: every area at once
     sprites8::registerSprites8(scene);
     registerTorso(scene);
-    registerZoomKeys(); // sf_key_zoom_in/out, sf_key_res_up/down (T G Y H)
+    registerGameKeys(); // the sf_key_* bindings, the source's input map (agents/input/game_keys.h)
+    registerZoomKeys();
     aim_.init(); // sf_aim_tilt, sf_aim_radius, sf_aim_debug // sf_pitch, sf_torso_* (the two-layer player)
     tiles::registerTileLevels(scene);        // tile maps (dangine_tiles): levels with "tiles": "maps/<name>.tiles"
 
@@ -97,7 +99,6 @@ bool Squadfare::init(GameContext& ctx) {
     // stamina) on the engine Player's body.
     std::string error;
     if (!loadMoveRules("player", playerRules_, error)) log::warn("{}", error);
-    registerPlayerKeys();
     registerMovementDebug(scene);
     registerMoverRules(); // "squadfare" (the player's), "squadfare_mob"
     // The player is an agent (agent.h): Squadfare's controller and movement rules, possessed.
@@ -300,7 +301,7 @@ void Squadfare::drawHud(Renderer& r) {
     pixelcam::drawScreenSprites(ctx_->scene, pixelCamera_, r); // world-anchored, under the HUD
     const glm::vec4 grey(0.75f, 0.75f, 0.8f, 1.0f);
     hud_.draw(r, canvas, ctx_->scene, combat_.guns(), match_); // hudUI.gd: currency, status, weapons, timer
-    if (placement_.active()) r.drawText(canvas.x - 70.0f, canvas.y - 26.0f, "placing (B)", grey);
+    if (placement_.active()) r.drawText(canvas.x - 106.0f, canvas.y - 26.0f, "placing (Mouse 4)", grey);
     drawPlayerTrackerHud(r, canvas.x - 94.0f, 26.0f);
     const glm::ivec2 size = pixelCamera_.internalSize();
     r.drawText(6.0f, canvas.y - 14.0f, std::format("zoom {:+.2f}  {}x{}", pixelCamera_.zoom(), size.x, size.y), grey);

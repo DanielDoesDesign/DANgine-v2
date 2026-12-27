@@ -115,7 +115,7 @@ EntityId spawnAiAgent(Scene& scene, const MoveRules& rules, const PlayerArchetyp
     reg.add<StayAwake>(e);
     // Weapons: player_weapons.tscn's GunController.
     reg.add<GunHand>(e, {});
-    reg.add<Inventory>(e, {}); // agent.tscn's Inventory: no starting ammo
+    giveStartingAmmo(reg.add<Inventory>(e, {})); // the player's starting ammo (agent.tscn has none, so the source's AI never fires: changed, by request)
     // Health, side; the look: concept_player_visual.tscn, the player's three pieces.
     applyPlayerArchetype(scene, e, archetype);
     reg.add<cb::Hurtbox>(e, {});

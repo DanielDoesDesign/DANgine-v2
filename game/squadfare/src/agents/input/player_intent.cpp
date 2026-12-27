@@ -20,13 +20,6 @@ KeyCvar meleeKey{"sf_key_melee"};
 KeyCvar jetKey{"sf_key_jet"};
 } // namespace
 
-void registerPlayerKeys() {
-    CVarRegistry& cv = cvars();
-    cv.add("sf_key_dodge", "Space", "Squadfare's dodge key (a key name, as the bind_ cvars)");
-    cv.add("sf_key_melee", "F", "Squadfare's melee key: the lunge (a key name, as the bind_ cvars)");
-    cv.add("sf_key_jet", "Mouse 2", "Squadfare's jetpack key, held (a key name, as the bind_ cvars)");
-}
-
 PlayerInput playerIntent(const Input& in, float yaw) {
     PlayerInput pin; // fresh each tick: what the keys say now
     const auto key = [&](Act a) { return held(in, a) ? 1.0f : 0.0f; };

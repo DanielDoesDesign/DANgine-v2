@@ -30,6 +30,9 @@ const std::vector<BindingDef>& bindingDefs();
 // engine's other keys (noclip, the editor's). Returns the game's Actions, in the order given.
 std::vector<Action> registerBindings(const std::vector<BindingDef>& game = {});
 Action action(Act act);
+// A saved key for a binding's cvar: set now if it is registered, else kept and applied when
+// registerBindings registers it (a game's bindings come after the saved settings load).
+void restoreBinding(const std::string& cvar, const std::string& key);
 // The key an action is bound to now (parsed from its cvar).
 Key boundKey(Action action);
 inline Key boundKey(Act act) { return boundKey(action(act)); }

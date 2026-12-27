@@ -32,6 +32,7 @@ constexpr float kMuzzleHeight = 0.2f; // shots leave at the agents' middle (hurt
 constexpr std::array<float, kGunPitchLevels> kPitchDegrees{-30.0f, -20.0f, -10.0f, 0.0f, 10.0f, 20.0f, 30.0f}; // GunController.PITCH_LEVELS
 KeyCvar nextKey{"sf_key_next_gun"};
 KeyCvar prevKey{"sf_key_prev_gun"};
+KeyCvar fireKey{"sf_key_fire"};
 
 bool number(const std::string& text, float& out) {
     try {
@@ -60,9 +61,6 @@ void GunController::init(Scene& scene, particles::ParticleSystem& particles) {
     registerShotgun();
     registerLaserRifle();
     registerRepairGun();
-    CVarRegistry& cv = cvars();
-    cv.add("sf_key_next_gun", "=", "Squadfare: the next gun (a key name, as the bind_ cvars)");
-    cv.add("sf_key_prev_gun", "-", "Squadfare: the previous gun (a key name, as the bind_ cvars)");
     watch("sf_gun_slot", [this] { return slot_; }, "Squadfare: the gun in hand, its slot 1..8");
     watch("sf_gun_cooldown", [this] { return cooldown_; }, "Squadfare: seconds until the gun in hand fires again");
     watch("sf_gun_shots", [this] { return shots_; }, "Squadfare: shots the player has fired");
@@ -136,7 +134,8 @@ void GunController::update(Scene& scene, float dt, const glm::vec3* aim, bool ca
 
     cooldown_ = std::max(0.0f, cooldown_ - dt);
     const GunSpec* gun = active();
-    if (!gun || !canFire || !in.down(Key::MouseLeft) || cooldown_ > 0.0f) return;
+    const auto trigger = fireKey.get();
+    if (!gun || !canFire || !trigger || !in.down(*trigger) || cooldown_ > 0.0f) return;
     if (fire(scene, scene.playerEntity, *gun, aim, pitchDegrees())) cooldown_ = gun->interval, ++shots_;
 }
 

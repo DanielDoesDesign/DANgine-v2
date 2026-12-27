@@ -28,11 +28,7 @@ bool held(KeyCvar& k) {
 } // namespace
 
 void registerZoomKeys() {
-    CVarRegistry& cv = cvars();
-    cv.add("sf_key_zoom_in", "T", "Squadfare: held, zooms in (the source's zoom_in)");
-    cv.add("sf_key_zoom_out", "G", "Squadfare: held, zooms out (the source's zoom_out)");
-    cv.add("sf_key_res_up", "Y", "Squadfare: held, one internal line fewer a frame: chunkier texels (the source's t_up)");
-    cv.add("sf_key_res_down", "H", "Squadfare: held, one internal line more a frame: finer texels (the source's t_down)");
+    // The keys are bindings (agents/input/game_keys.h).
 }
 
 void zoomKeys(pixelcam::PixelCamera& camera, float dt) {

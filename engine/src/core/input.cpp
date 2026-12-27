@@ -58,6 +58,8 @@ void InputImpl::endEvents(bool keyboardBlocked) {
     real_[static_cast<std::size_t>(Key::MouseLeft)] = (buttons & SDL_BUTTON_LMASK) != 0;
     real_[static_cast<std::size_t>(Key::MouseRight)] = (buttons & SDL_BUTTON_RMASK) != 0;
     real_[static_cast<std::size_t>(Key::MouseMiddle)] = (buttons & SDL_BUTTON_MMASK) != 0;
+    real_[static_cast<std::size_t>(Key::MouseX1)] = (buttons & SDL_BUTTON_X1MASK) != 0;
+    real_[static_cast<std::size_t>(Key::MouseX2)] = (buttons & SDL_BUTTON_X2MASK) != 0;
     refresh();
 }
 
@@ -95,6 +97,8 @@ std::string keyName(Key key) {
     case Key::MouseLeft: return "Mouse 1";
     case Key::MouseRight: return "Mouse 2";
     case Key::MouseMiddle: return "Mouse 3";
+    case Key::MouseX1: return "Mouse 4";
+    case Key::MouseX2: return "Mouse 5";
     default: break;
     }
     const char* n = SDL_GetScancodeName(static_cast<SDL_Scancode>(key));
@@ -105,6 +109,8 @@ std::optional<Key> keyFromName(const std::string& name) {
     if (name == "Mouse 1") return Key::MouseLeft;
     if (name == "Mouse 2") return Key::MouseRight;
     if (name == "Mouse 3") return Key::MouseMiddle;
+    if (name == "Mouse 4") return Key::MouseX1;
+    if (name == "Mouse 5") return Key::MouseX2;
     const SDL_Scancode code = SDL_GetScancodeFromName(name.c_str());
     if (code == SDL_SCANCODE_UNKNOWN) return std::nullopt;
     return static_cast<Key>(code);
@@ -129,9 +135,10 @@ void InputImpl::setMouseCaptured(bool captured) {
             SDL_WarpMouseInWindow(window_, captureArea_.x + captureArea_.w * 0.5f, captureArea_.y + captureArea_.h * 0.5f);
         held_ = 0;
         if (captured) { // a button held as capture starts (hold right click to look) is held, but not a fresh press
-            held_ = SDL_GetMouseState(nullptr, nullptr) & (SDL_BUTTON_LMASK | SDL_BUTTON_RMASK | SDL_BUTTON_MMASK);
+            held_ = SDL_GetMouseState(nullptr, nullptr) & (SDL_BUTTON_LMASK | SDL_BUTTON_RMASK | SDL_BUTTON_MMASK | SDL_BUTTON_X1MASK | SDL_BUTTON_X2MASK);
             for (const auto& [k, mask] : {std::pair{Key::MouseLeft, SDL_BUTTON_LMASK}, std::pair{Key::MouseRight, SDL_BUTTON_RMASK},
-                                          std::pair{Key::MouseMiddle, SDL_BUTTON_MMASK}}) {
+                                          std::pair{Key::MouseMiddle, SDL_BUTTON_MMASK}, std::pair{Key::MouseX1, SDL_BUTTON_X1MASK},
+                                          std::pair{Key::MouseX2, SDL_BUTTON_X2MASK}}) {
                 const auto i = static_cast<std::size_t>(k);
                 current_[i] = previous_[i] = (held_ & mask) != 0 || injected_[i] > 0; // no pressed() edge: the capturing click is not an attack
             }

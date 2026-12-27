@@ -1,5 +1,5 @@
 #pragma once
-// Building placement (G_PlacementService.gd): B toggles it, a ghost of a turret follows the cursor,
+// Building placement (G_PlacementService.gd): sf_key_place (Mouse 4, place_mode) toggles it, a ghost of a turret follows the cursor,
 // snapped to the tile under it, green where it may go and red where not; a left click there spends the
 // gold and builds it for the player's team. It may go on a tile inside the level, on flat ground, clear
 // of buildings and bodies, within reach of the player, when the team has the gold.

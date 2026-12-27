@@ -3,6 +3,7 @@
 #include <dangine/cvar.h>
 
 #include <array>
+#include <map>
 
 namespace dangine {
 
@@ -35,6 +36,11 @@ const BindingDef kEngine[] = {
 constexpr int kMovement = static_cast<int>(Act::Noclip); // Forward .. Run
 int gameCount = 0;
 
+std::map<std::string, std::string>& saved() { // restoreBinding's keys for cvars not registered yet
+    static std::map<std::string, std::string> m;
+    return m;
+}
+
 } // namespace
 
 const std::vector<BindingDef>& bindingDefs() { return defs(); }
@@ -46,11 +52,19 @@ std::vector<Action> registerBindings(const std::vector<BindingDef>& game) {
     l.insert(l.end(), game.begin(), game.end());
     l.insert(l.end(), std::begin(kEngine) + kMovement, std::end(kEngine));
     gameCount = static_cast<int>(game.size());
-    for (const BindingDef& d : l) cvars().add(d.cvar, d.key, std::string(d.editor ? "key (editor): " : "key: ") + d.label);
+    for (const BindingDef& d : l) {
+        cvars().add(d.cvar, d.key, std::string(d.editor ? "key (editor): " : "key: ") + d.label);
+        if (auto it = saved().find(d.cvar); it != saved().end()) cvars().set(d.cvar, it->second);
+    }
     for (const BindingDef& d : game) cvars().find(d.cvar)->engine = false; // the game's own keys, in its half of the command doc
     std::vector<Action> out;
     for (int i = 0; i < gameCount; ++i) out.push_back(kMovement + i);
     return out;
+}
+
+void restoreBinding(const std::string& cvar, const std::string& key) {
+    saved()[cvar] = key;
+    if (cvars().find(cvar)) cvars().set(cvar, key);
 }
 
 Action action(Act act) {

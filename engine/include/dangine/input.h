@@ -20,6 +20,7 @@ enum class Key : std::uint16_t {
     LCtrl = 224, LShift = 225, LAlt = 226, RCtrl = 228, RShift = 229, RAlt = 230,
     // Mouse buttons share the key state (while the mouse is captured by the game, or in free-cursor play).
     MouseLeft = 500, MouseRight = 501, MouseMiddle = 502,
+    MouseX1 = 503, MouseX2 = 504, // the side buttons: back (X1, "Mouse 4") and forward (X2, "Mouse 5")
 };
 
 // Per-frame input state. Read it in onUpdate; get the instance with input().
@@ -54,7 +55,7 @@ public:
 };
 
 // Names for key bindings: SDL's key names ("W", "Space", "Left Shift", "F4") and
-// "Mouse 1/2/3". keyFromName returns nullopt for an unknown name.
+// "Mouse 1/2/3/4/5". keyFromName returns nullopt for an unknown name.
 std::string keyName(Key key);
 std::optional<Key> keyFromName(const std::string& name);
 

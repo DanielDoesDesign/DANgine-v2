@@ -2,6 +2,7 @@
 #include "buildings/building.h"
 #include "buildings/economy.h"
 #include "common/team.h"
+#include "agents/input/key_cvar.h"
 
 #include <dangine/combat/damage.h>
 #include <dangine/console.h>
@@ -20,6 +21,7 @@ using namespace dangine;
 namespace cb = dangine::combat;
 
 namespace {
+KeyCvar placeKey{"sf_key_place"}; // place_mode: Mouse 4 (game_keys.h)
 constexpr float kReach = 6.0f;    // metres from the player's feet to the tile centre
 constexpr float kFlat = 0.05f;    // the footprint's corners within this of its centre's height
 constexpr float kCoverage = 0.5f; // the ghost's share of pixels drawn
@@ -39,7 +41,7 @@ void Placement::init(Scene& scene, Occupancy& occ) {
                              const std::string why = placeAt(std::stof(a[1]), std::stof(a[2]), feet_);
                              out += why.empty() ? "built\n" : why + "\n";
                          });
-    watch("sf_placing", [this] { return on_ ? 1.0 : 0.0; }, "Squadfare: 1 while placing a building (B)");
+    watch("sf_placing", [this] { return on_ ? 1.0 : 0.0; }, "Squadfare: 1 while placing a building (sf_key_place: Mouse 4)");
     watch("sf_ghost_ok", [this] { return shown_ && ok_ ? 1.0 : 0.0; }, "Squadfare: 1 when the placement ghost may build where it is");
     watch("sf_ghost_x", [this] { return at_.x; }, "Squadfare: the placement ghost's tile centre, x");
     watch("sf_ghost_z", [this] { return at_.z; }, "Squadfare: the placement ghost's tile centre, z");
@@ -85,7 +87,7 @@ std::string Placement::placeAt(float x, float z, const glm::vec3& feet) {
 void Placement::update(const glm::vec3* cursor, const glm::vec3& feet) {
     feet_ = feet;
     Input& in = input();
-    if (in.pressed(Key::B)) on_ = !on_;
+    if (const auto k = placeKey.get(); k && in.pressed(*k)) on_ = !on_;
     if (in.pressed(Key::Escape)) on_ = false;
     shown_ = on_ && cursor;
     if (!shown_) return;

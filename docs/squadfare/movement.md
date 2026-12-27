@@ -25,7 +25,7 @@ All of it runs in the fixed 60 Hz tick (`Squadfare::update`), in this order:
 
 1. `playerIntent`: the keys as a `PlayerInput`. Move (the movement binds, W A S D), relative to the
    camera rig's heading, so W is up the screen; run (`bind_run`, Left Shift); the named actions `dodge`
-   (`sf_key_dodge`, Space) and `melee` (`sf_key_melee`, F); the free cursor's ground point as `aim`.
+   (`sf_key_dodge`, Mouse 5) and `melee` (`sf_key_melee`, F); the free cursor's ground point as `aim`.
    The engine's jump key does nothing here: the rules own the whole input.
 2. `playerMoveTick`: the rules turn the input into what the controller does (below), then
    `Player::updateBody` moves the body and `playerSyncSystem` copies it to the entity.
@@ -63,7 +63,7 @@ and applies the `player` row to the player.
 
 | | |
 |---|---|
-| cvars | `sf_key_dodge` (Space), `sf_key_melee` (F), `sf_key_jet` (Mouse 2, held): key names, as the `bind_` cvars |
+| bindings | `sf_key_dodge` (Mouse 5), `sf_key_melee` (F), `sf_key_jet` (Mouse 2, held): engine bindings (`agents/input/game_keys.h`), rebindable in Quick Edit > Controls |
 | commands | `sf_knockback fx fy fz [damp=5]`, `sf_mass [m]`, `sf_stamina [value]`, `sf_move_reload` |
 | watches | `sf_x`, `sf_y`, `sf_z`, `sf_speed` (horizontal), `sf_vy`, `sf_ground`, `sf_state`, `sf_stamina`, `sf_dodge_cd`, `sf_knockback`, `sf_mass`, `sf_facing` (degrees, 0 = +z, 90 = +x), `sf_fuel`, `sf_jetting` |
 

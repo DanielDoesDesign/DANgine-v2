@@ -184,7 +184,8 @@ namespace {
 bool editorOnly(const char* cvar) { return std::string_view(cvar).starts_with("ed_"); }
 
 // Saved with the editor's settings besides the window's options: the Editor controls window's
-// (the right click mode and the editor's own key bindings). The game loads these too.
+// (the right click mode and the editor's own key bindings). The game loads these too. The game's
+// bindings are saved under "game_keys" (restored as the game registers them: restoreBinding).
 std::vector<const char*> controlKeys() {
     std::vector<const char*> keys = {"ed_right_click"}; // not dev_overlay: on for one run only
     for (const BindingDef& d : bindingDefs())
@@ -207,6 +208,9 @@ void loadEditorSettings(bool editorKeysOnly) {
     for (const char* key : controlKeys()) {
         if (j.contains(key) && j[key].is_string()) cvars().set(key, j[key].get<std::string>());
     }
+    if (j.contains("game_keys") && j["game_keys"].is_object())
+        for (const auto& [name, v] : j["game_keys"].items())
+            if (v.is_string()) restoreBinding(name, v.get<std::string>());
     log::info("editor: settings loaded from {}", settingsFile().string());
 }
 
@@ -225,6 +229,11 @@ void saveEditorSettings(bool editorKeysOnly) {
     for (const char* key : controlKeys()) {
         if (const CVar* v = cvars().find(key)) j[key] = v->value;
     }
+    json& game = j["game_keys"];
+    if (!game.is_object()) game = json::object();
+    for (const BindingDef& d : bindingDefs())
+        if (!d.editor)
+            if (const CVar* v = cvars().find(d.cvar)) game[d.cvar] = v->value;
     std::ofstream(settingsFile()) << j.dump(2) << "\n";
 }
 
@@ -275,7 +284,7 @@ void Editor::settingsUi() {
 }
 
 // Editor controls (Controls... in the edit mode window, Settings > Editor controls... in the studio):
-// how right click works in the in-game edit mode, and the editor's own key bindings.
+// how right click works in the in-game edit mode, the game's key bindings and the editor's own.
 void Editor::controlsUi() {
     if (!showControls_) {
         bindCapture_ = -1;
@@ -300,15 +309,17 @@ void Editor::controlsUi() {
         if (ImGui::RadioButton("Hold right click to capture", &mode, 1)) cvars().set("ed_right_click", "1"), changed = true;
         help("The cursor is free; hold right click to look around and fly, let go for the cursor. A quick click opens the menu.");
     }
-    ImGui::SeparatorText("Keys");
-    if (ImGui::BeginTable("##keys", 3, ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_RowBg)) {
+    // A table of bindings: the game's (and the movement keys) or the editor's own.
+    static int captureStarted = -1; // the frame a binding began waiting (its own click is not the key)
+    const auto keyTable = [&](const char* id, bool editorKeys) {
+        if (!ImGui::BeginTable(id, 3, ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_RowBg)) return;
         ImGui::TableSetupColumn("action", ImGuiTableColumnFlags_WidthStretch, 4.0f);
         ImGui::TableSetupColumn("key", ImGuiTableColumnFlags_WidthStretch, 1.2f);
         ImGui::TableSetupColumn("reset", ImGuiTableColumnFlags_WidthFixed);
         const std::vector<BindingDef>& defs = bindingDefs();
         for (int i = 0; i < static_cast<int>(defs.size()); ++i) {
             const BindingDef& d = defs[static_cast<std::size_t>(i)];
-            if (!d.editor) continue;
+            if (d.editor != editorKeys) continue;
             CVar* v = cvars().find(d.cvar);
             if (!v) continue;
             ImGui::PushID(i);
@@ -318,7 +329,10 @@ void Editor::controlsUi() {
             ImGui::TextUnformatted(d.label);
             ImGui::TableNextColumn();
             const bool waiting = bindCapture_ == i;
-            if (ImGui::Button(waiting ? "press a key (Esc: cancel)" : v->value.c_str(), ImVec2(-FLT_MIN, 0.0f))) bindCapture_ = waiting ? -1 : i;
+            if (ImGui::Button(waiting ? "press a key (Esc: cancel)" : v->value.c_str(), ImVec2(-FLT_MIN, 0.0f))) {
+                bindCapture_ = waiting ? -1 : i;
+                captureStarted = ImGui::GetFrameCount();
+            }
             ImGui::TableNextColumn();
             ImGui::BeginDisabled(v->value == d.key);
             if (ImGui::SmallButton("reset")) cvars().set(d.cvar, d.key), changed = true;
@@ -326,9 +340,20 @@ void Editor::controlsUi() {
             ImGui::PopID();
         }
         ImGui::EndTable();
-    }
-    if (bindCapture_ >= 0) { // the next key becomes the binding (Esc: main.cpp cancels)
-        if (const std::optional<Key> k = input().anyPressed(); k && *k != Key::Escape) {
+    };
+    ImGui::SeparatorText("Game keys");
+    help("Click a key, then press the new key or mouse button (the side buttons are Mouse 4 and 5).");
+    keyTable("##gamekeys", false);
+    ImGui::SeparatorText("Editor keys");
+    keyTable("##keys", true);
+    if (bindCapture_ >= 0) { // the next key or mouse button becomes the binding (Esc: main.cpp cancels)
+        std::optional<Key> k = input().anyPressed();
+        // Over this window the mouse buttons are not keys: ImGui sees them.
+        constexpr Key kButtons[] = {Key::MouseLeft, Key::MouseRight, Key::MouseMiddle, Key::MouseX1, Key::MouseX2};
+        if (!k && ImGui::GetFrameCount() > captureStarted)
+            for (int b = 0; b < 5; ++b)
+                if (ImGui::IsMouseClicked(b)) k = kButtons[b];
+        if (k && *k != Key::Escape) {
             cvars().set(bindingDefs()[static_cast<std::size_t>(bindCapture_)].cvar, keyName(*k));
             bindCapture_ = -1;
             changed = true;
