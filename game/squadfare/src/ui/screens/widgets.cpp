@@ -4,6 +4,7 @@
 #include <dangine/input.h>
 
 #include <algorithm>
+#include <cmath>
 
 namespace squadfare {
 
@@ -68,6 +69,28 @@ int screenSelector(Renderer& r, const ScreenPointer& p, float x, float y, float 
     if (screenButton(r, p, x + w - arrow, y, arrow, h, ">")) step = +1;
     screenTextCentred(r, x + w * 0.5f, y + (h - kLineH) * 0.5f + 2.0f, value, kText);
     return step;
+}
+
+bool screenCheckbox(Renderer& r, const ScreenPointer& p, float x, float y, bool& on) {
+    draw::screenFrame(r, x, y, 9.0f, 9.0f, kText);
+    if (on) draw::screenRect(r, x + 2.0f, y + 2.0f, 5.0f, 5.0f, kText);
+    if (!p.clicked || !inside(p.pos, x - 2.0f, y - 2.0f, 13.0f, 13.0f)) return false;
+    on = !on;
+    return true;
+}
+
+bool screenSlider(Renderer& r, const ScreenPointer& p, float x, float y, float w, float h, float& value, float min, float max, float step) {
+    const float cy = y + h * 0.5f;
+    draw::screenRect(r, x, cy - 1.0f, w, 2.0f, kEdge);
+    const float t = max > min ? std::clamp((value - min) / (max - min), 0.0f, 1.0f) : 0.0f;
+    const bool hover = inside(p.pos, x - 3.0f, y, w + 6.0f, h);
+    draw::screenRect(r, x + t * w - 3.0f, y, 6.0f, h, hover ? kEdgeLit : kText);
+    if (!hover || !(p.clicked || input().pointerDown(0))) return false;
+    float v = min + std::clamp((p.pos.x - x) / w, 0.0f, 1.0f) * (max - min);
+    if (step > 0.0f) v = min + std::round((v - min) / step) * step;
+    if (v == value) return false;
+    value = v;
+    return true;
 }
 
 } // namespace squadfare

@@ -20,6 +20,7 @@ std::span<const GameType> gameTypes();
 struct LevelEntry {
     std::string name; // the file name without .SFlevel: loadLevel's name
     dangine::LevelMeta meta;
+    int launchCount = 0; // LevelMeta.launch_count: the level's "launch_count" (only Riverlands has one, 4)
     bool supports(const char* mode) const;
 };
 std::vector<LevelEntry> scanLevels();

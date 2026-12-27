@@ -60,6 +60,7 @@ Every key is a `bind_*` setting, rebindable in Settings > Controls.
 | `pause` | toggle pause (or 'pause 0\|1') |
 | `quests` | show the quest journal |
 | `quit` | exit the engine |
+| `r_window_size` | r_window_size <w> <h>: size the window in pixels (leaves fullscreen) |
 | `release` | take control back from Claude (same as F2) |
 | `respawn` | restart the current level: player to its start, items and monsters back |
 | `rig_play` | rig_play <clip> [once\|loop\|hold] [speed]: play a clip on the nearest rig ('stop' stops it) |

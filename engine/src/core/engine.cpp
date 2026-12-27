@@ -119,6 +119,15 @@ void registerEngineCommands(EngineState& e) {
         e.stepFrames = 0;
         out += e.paused ? "paused\n" : "running\n";
     });
+    c.addCommand("r_window_size", "r_window_size <w> <h>: size the window in pixels (leaves fullscreen)",
+                 [&e](const Console::Args& a, std::string& out) {
+                     const int w = a.size() > 2 ? std::atoi(a[1].c_str()) : 0, h = a.size() > 2 ? std::atoi(a[2].c_str()) : 0;
+                     if (w <= 0 || h <= 0) return void(out += "usage: r_window_size <w> <h>\n");
+                     if (!e.window) return void(out += "no window yet\n");
+                     if (cvars().find("r_fullscreen")->asBool()) cvars().set("r_fullscreen", "0");
+                     SDL_SetWindowSize(e.window, w, h);
+                     out += std::format("window {} x {}\n", w, h);
+                 });
     c.addCommand("step", "advance N game frames while paused", [&e](const Console::Args& a, std::string& out) {
         int n = a.size() > 1 ? std::max(1, std::atoi(a[1].c_str())) : 1;
         e.paused = true;

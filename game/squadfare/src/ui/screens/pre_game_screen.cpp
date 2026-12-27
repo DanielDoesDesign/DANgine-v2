@@ -55,10 +55,7 @@ bool PreGameScreen::draw(Renderer& r, glm::vec2 canvas, const Match& match, cons
     for (std::size_t i = 0; i < kSettings.size(); ++i) {
         const float sx = x + 12.0f + static_cast<float>(i % 2) * colW, sy = y + static_cast<float>(i / 2) * (kLineH + 4.0f);
         draw::screenText(r, sx, sy, kSettings[i], kText);
-        const float bx = sx + colW - 20.0f;
-        draw::screenFrame(r, bx, sy, 9.0f, 9.0f, kText);
-        if (settings_[i]) draw::screenRect(r, bx + 2.0f, sy + 2.0f, 5.0f, 5.0f, kText);
-        if (p.clicked && inside(p.pos, bx - 2.0f, sy - 2.0f, 13.0f, 13.0f)) settings_[i] = !settings_[i];
+        screenCheckbox(r, p, sx + colW - 20.0f, sy, settings_[i]);
     }
     y += 3.0f * (kLineH + 4.0f) + 4.0f;
 

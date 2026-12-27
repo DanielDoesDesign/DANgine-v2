@@ -43,7 +43,7 @@ std::vector<LevelEntry> scanLevels() {
             dangine::log::warn("level select: {} does not parse", name);
             continue;
         }
-        out.push_back({name, dangine::readLevelMeta(j, name)});
+        out.push_back({name, dangine::readLevelMeta(j, name), j.value("launch_count", 0)});
     }
     std::sort(out.begin(), out.end(), [](const LevelEntry& a, const LevelEntry& b) { return a.name < b.name; });
     return out;

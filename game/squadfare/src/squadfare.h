@@ -39,7 +39,7 @@ public:
     std::string helpHeader() const override { return "# Squadfare\n"; }
     bool wantsMouseCapture() const override { return false; } // aimed with the free cursor
     bool freeCursor() const override { return true; }
-    bool onEscape() override { return screens_.escape(); } // the level select goes back to the title
+    bool onEscape() override { return screens_.escape(levelOk_); } // the level select goes back to the title; pause
 
 private:
     void drawHud(dangine::Renderer& r); // the screen layer: title, zoom, jetpack fuel

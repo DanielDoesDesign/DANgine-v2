@@ -1,7 +1,7 @@
 {
   "name": "riverlands",
   "title": "Riverlands",
-  "description": "A river seperates the war factions. Who will survive?",
+  "description": "A river seperates the war factions. Who will survive?", "launch_count": 4,
   "modes": ["free", "war"],
   "tiles": "maps/riverlands.tiles",
   "materials": "test",

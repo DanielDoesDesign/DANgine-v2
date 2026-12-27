@@ -26,6 +26,12 @@ bool screenButton(dangine::Renderer& r, const ScreenPointer& p, float x, float y
 // "<  value  >" in a frame of w x h: -1 or +1 when an arrow was clicked, else 0.
 int screenSelector(dangine::Renderer& r, const ScreenPointer& p, float x, float y, float w, float h,
                    std::string_view value, bool focused = false);
+// A Godot CheckBox / CheckButton: a 9 x 9 box at (x, y), filled when on; a click flips `on`. True when flipped.
+bool screenCheckbox(dangine::Renderer& r, const ScreenPointer& p, float x, float y, bool& on);
+// A Godot HSlider: a track of w x h with a knob; a click or drag on it sets `value` in [min, max],
+// rounded to `step` (0: free). True when it changed.
+bool screenSlider(dangine::Renderer& r, const ScreenPointer& p, float x, float y, float w, float h, float& value,
+                  float min, float max, float step);
 // `text` broken into lines of at most `maxChars` at spaces (a longer word gets its own line).
 std::vector<std::string> wrapText(std::string_view text, int maxChars);
 // Text centred on x.

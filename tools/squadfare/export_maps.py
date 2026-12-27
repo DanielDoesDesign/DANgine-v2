@@ -225,6 +225,8 @@ def export_map(source, name):
     level = {"name": name, "title": meta.get("display_name", name),
              "description": meta.get("description", ""),
              "modes": [MODES[m] for m in meta.get("supported_modes", []) if 0 <= m < len(MODES)]}
+    if meta.get("launch_count", 0):  # LevelMeta.launch_count: the pause menu's level select sorts by it
+        level["launch_count"] = meta["launch_count"]
     if out.grid is not None:
         level["tiles"] = f"maps/{name}.tiles"
         # The material table the scene's Terrain uses (dangine_tiles: "all" is the default).

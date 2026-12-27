@@ -34,3 +34,6 @@ done and what to confirm.
 10. **Teams respawn where they fell.** TeamGame has no get_spawn_point override, so in War mode
    respawning agents stand up in place (BaseGameType warns and returns null). Ported exactly; use
    `spawn_team1` / `spawn_team2`?
+11. **Engine: `r_window_size <w> <h>`.** The settings menu's RESOLUTION sizes the window
+   (DisplayServer.window_set_size), so the engine gained a console command for it (engine.cpp, next to
+   `pause`). Engine side, as made; or should the game call SDL itself?
