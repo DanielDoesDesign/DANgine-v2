@@ -16,8 +16,9 @@ room's player start (3, 3), its walls (the east wall, a building blocking the pl
 counts that the start level changes (a second flow field, 40 000 occupancy cells for 6 400). Four
 scenarios that only checked the deleted maps were removed.
 
-A crash also turned up: in `camrig_cursor`, the cursor pointing off the edge of a tile map (north of the
-map, z < 0) hits a vector subscript out of range. Not fixed yet.
+A crash also turned up in `camrig_cursor`: its last step, the `probe` tool, indexed empty texture lists
+on a tile level. Fixed on 2026-12-27 (`29a609a`): probe asks the level's collision when there is no
+dungeon grid.
 
 ## Failed (files kept in game/squadfare/tests/scenarios/)
 
