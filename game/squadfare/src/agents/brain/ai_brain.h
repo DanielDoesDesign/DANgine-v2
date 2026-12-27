@@ -6,14 +6,42 @@
 //     It lets go when the target leaves the sphere or dies (clear_agro).
 //   - WANDER, the fallback of an empty task queue: every roam_interval (1 s) a random one of the nine
 //     WANDER_DIRS (standing still among them), aimed a random way 0.1..3 m out.
-// The task queue (move to point, attack, retreat; pushed by GOAP or a team coordinator) is not
-// ported yet: nothing in the source pushes tasks so far. Nor the obstacle ray's jet.
+//   - The task queue (brain/tasks/): when not in agro, the highest-priority task runs and is popped
+//     once complete. Wander (for `duration` s, 0 for ever), move to a point (straight at it, done
+//     within 1 m: the source asks its navmesh agent), attack a target (as agro, until it dies),
+//     retreat from one (until `safeDistance` away). The repair, upgrade and gather tasks are the
+//     source's stubs: popped at once. Nothing in the source pushes tasks (GOAP will); the console's
+//     sf_task does.
+//   - The jet: every state holds it while the obstacle ray hits. The ray is a bare RayCast3D, 1 m straight
+//     down by Godot's default, so the agents hop on their jetpacks near the ground (port/PARKED_QUESTIONS.md).
 // A Frozen agent (the countdown, team_game.gd set_frozen) wants nothing.
+#include <dangine/scene.h>
+
+#include <glm/vec3.hpp>
+
 namespace squadfare {
+
+enum class TaskType { Wander, MoveToPoint, AttackTarget, Retreat, RepairBase, UpgradeSelf, UpgradeBuilding, GatherResources };
+
+// One BrainTask (brain_task.gd and its subclasses' fields).
+struct BrainTask {
+    TaskType type = TaskType::Wander;
+    int priority = 0;
+    glm::vec3 point{0.0f};                     // MoveToPoint's target_position, GatherResources' point
+    dangine::EntityId target = dangine::kNoEntity; // AttackTarget's target, Retreat's retreat_from
+    float safeDistance = 15.0f;                // Retreat
+    float duration = 0.0f;                     // Wander (0: for ever)
+    float elapsed = 0.0f;
+};
+
+// brain.push_task: into the agent's queue by priority (the AI brain's agents).
+void pushTask(dangine::Scene& scene, dangine::EntityId agent, const BrainTask& task);
 
 // An agent held still (TeamGame: from READY until the match starts).
 struct Frozen {};
 
 void registerAiBrain();
+// The console's sf_task.
+void registerTaskCommands(dangine::Scene& scene);
 
 } // namespace squadfare

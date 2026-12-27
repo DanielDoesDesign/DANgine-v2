@@ -149,6 +149,7 @@ bool Squadfare::init(GameContext& ctx) {
     // Mobs (agents/): their brains (the AI foundation, ai/brain.h), the factory's console commands.
     registerMeleeEnemyBrain();
     registerAiBrain(); // the AdvancedAIAgent's (allies and the enemy team)
+    registerTaskCommands(scene); // sf_task: push a brain task
     registerWanderBrain();
     registerMobCommands(scene, occ_);
     wakeRadius_ = cvars().add("sf_wake_radius", "60", "metres from the player beyond which mobs sleep (sleep.h)");

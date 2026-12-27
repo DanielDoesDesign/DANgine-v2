@@ -40,6 +40,13 @@ done and what to confirm.
 12. **Overlay manager: game side for now.** Health bars live in `ui/overlays/health_bars` (game), using
    the engine's anchor. DECISIONS left "a per-thing overlay manager (health bars, agent overlays,
    visibility rules)" open between engine and game; move it into `dangine_pixelcam` if other games want it?
+13. **The AI agents hop on their jetpacks.** ai_brain.gd jets whenever its ForwardRay collides, and the
+   ray is a bare RayCast3D: Godot's default points 1 m straight down, so it hits the ground almost
+   always. Ported as written (the allies and enemies bob up and down on their jets). Was the ray meant to
+   point forward (an obstacle ahead, as its name says)? If so, how far?
+14. **Brain tasks: game side.** The task queue (brain/tasks/) went into `agents/brain/ai_brain` with a
+   console command (`sf_task`), as nothing in the source pushes tasks. The engine has `dangine/ai/brain.h`
+   (registerBrain, Blackboard); should a priority task queue live there for other games (and GOAP)?
 
 ## Answers (2026-12-27)
 
