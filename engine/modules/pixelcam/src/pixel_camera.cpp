@@ -49,7 +49,7 @@ void PixelCamera::attach(Renderer& renderer, const ZoomConfig& config) {
     config_ = config;
     g_attached = this;
     CVarRegistry& r = cvars();
-    zoomTarget_ = r.add("pc_zoom", "0", "pixel camera zoom level, -2..2: the internal height is 270 x 2^zoom lines (more lines show more world)");
+    zoomTarget_ = r.add("pc_zoom", "0", "pixel camera zoom level, -2..1: the internal height is 270 x 2^zoom lines (more lines show more world)");
     zoomSpeed_ = r.add("pc_zoom_speed", "18", "pixel camera zoom: how fast it closes on pc_zoom (1/s; 18: most of the way in 0.1 s; 0: at once)");
     zoomStep_ = r.add("pc_zoom_step", "0.1", "pixel camera zoom: levels per wheel notch (0.1: ten notches to double the view)");
     resScale_ = r.add("pc_res_scale", "1", "pixel camera pixel density: the internal resolution x this, the view the same (0.25..2; below 1 chunkier texels)");
@@ -132,8 +132,8 @@ void PixelCamera::attach(Renderer& renderer, const ZoomConfig& config) {
         if (allocBase_ < 0) allocBase_ = static_cast<long long>(renderer_->targetAllocations());
         renderer_->reserveTarget(cap.x, cap.y); // allocated once, at the largest zoom-out
         hookInternal_ = glm::ivec2(-1);
-        if (sizedBy_ > 0.0f) { // a viewport's own camera: its ortho height in texels
-            const float lines = std::clamp(sizedBy_ * config_.texelsPerMetre * std::max(resScale_->asFloat(), 0.01f), config_.minHeight, config_.maxHeight);
+        if (sizedBy_ > 0.0f) { // a viewport's own camera: the game's zoom-0 lines over its ortho height, low-res at any size
+            const float lines = std::clamp(config_.baseHeight * std::max(resScale_->asFloat(), 0.01f), config_.minHeight, config_.maxHeight);
             return glm::ivec2(std::max(1, static_cast<int>(lines * aspect)), static_cast<int>(lines));
         }
         const ZoomSize zs = zoomSize(zoom_, aspect, config_, resScale_->asFloat());

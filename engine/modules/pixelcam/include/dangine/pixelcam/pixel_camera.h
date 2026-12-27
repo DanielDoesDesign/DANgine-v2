@@ -15,7 +15,7 @@
 //   render: const Camera cam = pixelCamera_.view(target, yaw, pitch); // in play; draw the world with cam
 //           pixelCamera_.beginScreenUI(); ... drawText(...) ...; pixelCamera_.endScreenUI();
 // An editor viewport drawn the pixel way calls viewFrom(its camera) instead: the same snap and blit,
-// sized by that camera's own ortho height (its zoom), not pc_zoom.
+// framed by that camera's own ortho height (its zoom), not pc_zoom, at the game's zoom-0 lines.
 // A frame without view() or viewFrom() is drawn as the engine sizes it, nearest, unshifted.
 #include <dangine/camera.h>
 #include <dangine/pixelcam/pixel_math.h>
@@ -59,8 +59,9 @@ public:
     // to draw the world with, and sets the blit (source shifted by the texel error, pc_upscale's
     // filter) and the screen canvas. Call once per frame, before drawing the world.
     Camera view(const glm::vec3& target, float yaw, float pitch, float distance = 40.0f);
-    // The same for any orthographic camera (an editor viewport's): the frame's lines are its ortho
-    // height x texelsPerMetre x pc_res_scale (from the next frame on, as the frame is sized first).
+    // The same for any orthographic camera (an editor viewport's): the frame's lines are the game's
+    // zoom-0 lines, baseHeight x pc_res_scale, over its ortho height (from the next frame on, as the
+    // frame is sized first): as chunky as the game whatever the viewport's zoom.
     Camera viewFrom(const Camera& camera);
 
     // Between these, drawRect / drawText / drawImage go to the screen layer (screenCanvas() pixels).

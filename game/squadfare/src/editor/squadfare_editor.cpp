@@ -19,7 +19,7 @@ dangine::EditorLayer editorLayer() {
         // The quick edit window's View: the pixel camera's zoom (the wheel's) and its pixel density
         // (the source's t_up / t_down: the same picture in chunkier or finer texels).
         using K = dangine::EditorSetting::Kind;
-        dangine::addEditorViewControl({"pc_zoom", "Zoom", K::Float, -2.0f, 2.0f, "%.2f",
+        dangine::addEditorViewControl({"pc_zoom", "Zoom", K::Float, -2.0f, 1.0f, "%.2f",
                                        "The pixel camera's zoom level (the wheel): more lines show more world."});
         dangine::addEditorViewControl({"pc_res_scale", "Pixel density", K::Float, 0.25f, 2.0f, "%.2f",
                                        "The internal resolution over the same view: below 1 chunkier texels, above 1 finer."});

@@ -18,18 +18,18 @@ TEST_CASE("pixelcam: zoom 0 shows 270 lines at 64 texels a metre, width from the
     CHECK(z.orthoHeight == doctest::Approx(272.0f / 64.0f)); // the frame's, exact texels
 }
 
-TEST_CASE("pixelcam: each zoom level doubles the lines shown; clamped to the range and to 1080") {
+TEST_CASE("pixelcam: each zoom level doubles the lines shown; clamped to the range and to 540") {
     CHECK(zoomSize(1.0f, 1.0f).shown.y == doctest::Approx(540.0f));
-    CHECK(zoomSize(2.0f, 1.0f).shown.y == doctest::Approx(1080.0f));
+    CHECK(zoomSize(0.5f, 1.0f).shown.y == doctest::Approx(270.0f * std::exp2(0.5f)));
     CHECK(zoomSize(-1.0f, 1.0f).shown.y == doctest::Approx(135.0f));
     CHECK(zoomSize(-2.0f, 1.0f).shown.y == doctest::Approx(67.5f)); // fractional: the blit shows part of a texel
     CHECK(zoomSize(-2.0f, 1.0f).internal.y == 70);                  // 68 (even) + the margin
-    CHECK(zoomSize(5.0f, 1.0f).shown.y == doctest::Approx(1080.0f)); // the zoom range ends at 2
+    CHECK(zoomSize(5.0f, 1.0f).shown.y == doctest::Approx(540.0f)); // the zoom range ends at 1
     CHECK(zoomSize(-5.0f, 1.0f).shown.y == doctest::Approx(67.5f));
     ZoomConfig wide;
     wide.zoomMax = 3.0f;
     wide.zoomMin = -5.0f;
-    CHECK(zoomSize(3.0f, 1.0f, wide).shown.y == doctest::Approx(1080.0f));  // maxHeight
+    CHECK(zoomSize(3.0f, 1.0f, wide).shown.y == doctest::Approx(540.0f));   // maxHeight
     CHECK(zoomSize(-5.0f, 1.0f, wide).shown.y == doctest::Approx(20.0f));   // minHeight
 }
 

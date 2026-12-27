@@ -13,7 +13,7 @@ look exactly as before: the engine's defaults (whole frame, nearest, no screen l
 
 ## How it works
 
-**Zoom by texels shown.** The window shows `270 x 2^zoom` lines (zoom −2…2, clamped to 20…1080),
+**Zoom by texels shown.** The window shows `270 x 2^zoom` lines (zoom −2…1, clamped to 20…540: low-res even at the furthest zoom-out),
 as wide as the window's aspect, and that number is fractional: the zoom is smooth. The frame drawn
 is a whole, **even** number of texels a little bigger (`frameTexels`: rounded up to even, plus a
 1-texel margin each side), and the orthographic camera frames exactly `frame lines / 64` metres: a
@@ -113,8 +113,8 @@ The module sizes the frame through `setFrameSizeHook` (`app.h`), but only after 
 no shift, inside the same reserved storage.
 
 `viewFrom(camera)` draws through an ortho camera the caller already has (the studio's iso viewport):
-the same snap, blit shift and screen canvas, its lines sized from the camera's ortho height
-(`orthoHeight × 64 × pc_res_scale`, clamped) instead of the zoom. Squadfare uses it for
+the same snap, blit shift and screen canvas, framing the camera's ortho height at the game's zoom-0
+lines (`270 × pc_res_scale`, clamped), so the view is as chunky as the game whatever its zoom. Squadfare uses it for
 `GameView::PixelTool`, the studio's pixel view (docs/editor/editor.md).
 
 ## Settings and watches

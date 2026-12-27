@@ -18,11 +18,12 @@ namespace dangine::pixelcam {
 // The sizes the zoom works with (Squadfare's values by default).
 struct ZoomConfig {
     float baseHeight = 270.0f;    // internal height at zoom 0 (1080 / 4)
-    float maxHeight = 1080.0f;    // internal height never goes above this (and the target is allocated at it)
+    float maxHeight = 540.0f;     // internal height never goes above this (and the target is allocated at it):
+                                  // half of 1080, so the frame stays low-res at the furthest zoom-out
     float minHeight = 20.0f;      // ... nor below this
     float texelsPerMetre = 64.0f; // world scale: the ortho height is the internal height / this
     float zoomMin = -2.0f;        // zoom levels: each one doubles or halves the internal height
-    float zoomMax = 2.0f;
+    float zoomMax = 1.0f;         // 270 x 2 = 540 lines: the cap
 };
 
 // Texels kept round the shown part on each side, at least: the snap's sub-texel shift never shows an edge.
