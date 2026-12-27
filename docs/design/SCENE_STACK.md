@@ -44,45 +44,43 @@ next one's enter. An illegal transition is refused and logged.
 - **No separate click fix:** the UI library goes in behind a Bridge instead (it takes the window's
   input events itself), `UI.md`.
 
-**The idea:** the engine owns a stack of scenes instead of one scene. Each entry is a complete
-`Scene` (its registry and scene graph, world, hooks, assets) plus what the game wants alongside it.
-The top scene is the one played and edited; ones beneath can still be drawn.
+**Plan B, every state owns its scene** (the user, 2026-12-27: avoid refactors later). The game
+never assumes a scene exists: a scene exists only while a state runs it. The level is one kind of
+scene, built when its state is entered and freed when it is left (unless paused).
 
-- **A scene kind**, registered by the game: what to build, its layers, its context objects, and
-  which UI backend its panels use (`UI.md`). Squadfare registers "menu", "loading" and "level".
-- **Visibility as v1:** Active, Paused (drawn, frozen), Hidden: the paused state keeps the level
-  scene, frozen and drawn, under the pause menu.
+**Engine or game** (the user, 2026-12-27): **the state machine lives in the engine**, like DANgine
+v1's StateStack. **The states and their scenes live in the game.**
+
+- **Engine:** the machine. The host owns it instead of a scene. It holds the states the game
+  registers and the transitions the game allows, applies transitions between frames (exit, then
+  enter), owns each running state's `Scene` (made on enter, freed on exit; a paused state's scene
+  kept beneath and drawn frozen), and answers "the current scene" (none is a valid answer).
+  `GameContext` hands the game the machine. The engine's scene commands, watches, MCP tools and
+  helpers look up the current scene each time and say so when there is none. The editor attaches to
+  the current scene and lets go when it is freed.
+- **Game:** each state (Squadfare: menu, loading, level, paused) and what it builds into its scene:
+  prefabs, level hooks, systems and their data (occupancy grid, flow fields, buildings, economy) as
+  the scene's context, dying with it. Game-wide things stay in `init`: cvars, console commands, data
+  tables, key bindings, the registration of the states. A command such as `sf_spawn` asks for the
+  current scene each time, and refuses with none, or the wrong kind.
 - **Layers:** a scene's draw order as named layer roots in its scene graph (v1's Background /
-  TileMap / Objects), so the menu can have a backdrop layer, a 3D layer and a UI layer.
-- **Contexts:** the engine's context (renderer, input, jobs, audio later) is shared by all scenes;
-  each scene carries its own (the game's per-scene objects: a level's match state, the menu's
-  selection). They are made with the scene and destroyed with it.
-- **Requests between frames:** push, pop, replace and clear are queued and applied before the next
-  tick, as v1 did.
-- **Loading:** "load level X" pushes the loading scene, builds the level scene in the background
-  (file reading, tiles, the flow fields on jobs; uploads on the main thread a slice a frame), shows
-  its progress, then replaces both with the level. The menu scene is freed, not kept behind the level.
+  TileMap / Objects): the menu can have a backdrop, a 3D layer and a UI layer.
+- **Loading:** entering the level from the menu goes through the loading state, which builds the
+  level's scene in the background (file reading, tiles, the flow fields on jobs; uploads on the main
+  thread a slice a frame), shows its progress, then hands it to the level state. The menu's scene is
+  freed.
 
-**Engine or game:** the stack, scene kinds, visibility, layers, contexts and the loading mechanism
-are engine (every game needs them); the editor follows the top scene. Squadfare's menu, loading
-screen look and level scene are the game's. Confirmed by the user (2026-12-27): the state machine is the engine's.
+**Steps** (each tested before the next; 2 and 3 back to back, the game broken between them):
 
-**Steps** (each tested before the next):
+1. **The machine (engine):** states, allowed transitions, transitions applied between frames,
+   enter / exit, the scene each running state owns, paused beneath. Unit tests. Not yet used.
+2. **The engine stops assuming one scene:** the host owns the machine; scene commands, watches, MCP
+   tools and helpers look up the current scene. The engine suite passes.
+3. **Squadfare split:** game-wide registrations stay in `init`; everything per level moves into the
+   level state's setup. The game plays as now, with the level as a state.
+4. **The paused state:** the level frozen and drawn beneath the pause menu.
+5. **The loading state:** the level built in the background with progress, then swapped in.
+6. **The menu state:** its own scene, rebuilt on every entry; exiting a game frees the level.
+7. **The editor:** attaches to the current scene and lets go of it.
 
-1. **The stack with one scene:** the host's single `Scene` becomes the bottom of a stack; everything
-   that took `ctx.scene` takes the active scene. Nothing changes on screen; the engine suite, the
-   editor and Squadfare still run.
-2. **Push, pop, replace, visibility:** two scenes at once (a test scene over another), the queued
-   requests, Paused drawing beneath. Engine tests and an MCP watch for the stack.
-3. **Layers and per-scene contexts:** named layer roots in the scene graph, a context the game
-   attaches to a scene kind.
-4. **The loading scene:** a background level build with progress (steps done / steps total) and the
-   swap. Squadfare's levels load behind it; a watch for the progress.
-5. **Squadfare's menu scene:** the title and level select move out of the level into their own
-   scene (its backdrop, its panels); PLAY goes menu → loading → level; the pause menu stays over the
-   paused level.
-6. **The editor:** the studio and F4 work on the top scene; F10 from the menu.
-
-**Open, for the user:** engine vs game for each part above; whether the pause menu is a panel in the
-level or its own scene (v1: its own state); whether returning to the menu reloads it or keeps it
-under the level.
+Then the UI (`UI.md`): RmlUi behind the Bridge, first in the menu scene.
