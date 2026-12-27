@@ -26,8 +26,12 @@ struct SettingsPage;
 // Adds a page to the engine's settings window (after Display, Rendering, Debug).
 void addEngineSettingsPage(SettingsPage page);
 // A cvar the engine's settings keep between runs (engine_settings.json next to the executable): saved
-// when changed in the window, loaded at start (a "+cvar" on the command line wins; scripted runs skip it).
+// whenever it changes (the window, the console, a key such as F11, the editor's settings), loaded at
+// start (a "+cvar" on the command line wins; scripted runs skip it). Hidden runs (tests) never save.
 void persistEngineSetting(const char* cvar);
+// For this run only, the cvar's value is the app's own and is not saved: the file keeps the value it
+// had (the studio forces a window and no overlay, which must not change the game's settings).
+void holdEngineSetting(const char* cvar);
 // Whether this build has the menu (a debug build).
 bool engineMenuAvailable();
 bool engineMenuOpen();

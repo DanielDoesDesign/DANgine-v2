@@ -124,7 +124,10 @@ panel where the Outliner was; in Quick Edit, a panel ticked on Settings > View. 
 - **Panel owners:** an entity that opens a game UI panel (`UiPanel`) is drawn in the highlight colour,
   with `[ui: name]` after it.
 
-A click selects a row, and Properties inspects it:
+A click selects a row, and Properties inspects it. Properties is in sections that fold: Transform,
+Parent and Components start folded, and the main section (a prefab's Parameters, a block's Shape, a
+layer's Settings) starts open. The studio's Properties and Quick Edit's Selection panel are the same
+code.
 
 - **A placed entity or a block** is selected as the views select it. Its properties are as before,
   plus a Components header listing the engine components it carries.

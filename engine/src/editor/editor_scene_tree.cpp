@@ -186,8 +186,8 @@ void Editor::spawnedUi() {
     if (!n->panel.empty()) ImGui::TextColored(panelColour(), "UI panel  %s", n->panel.c_str());
     bool shown = !n->viewHidden;
     if (ImGui::Checkbox("Shown in the view", &shown)) setViewHidden(*scene_, e, !shown);
-    if (Transform* t = reg.get<Transform>(e)) { // live: the game may set it again, and it is never saved
-        ImGui::SeparatorText("Transform (live, not saved)");
+    Transform* t = reg.get<Transform>(e);
+    if (t && ImGui::CollapsingHeader("Transform (live, not saved)")) { // the game may set it again
         ImGui::DragFloat3(parentOf(*scene_, e) != kNoEntity ? "Position (local)" : "Position", &t->position.x, 0.02f, 0.0f, 0.0f, "%.2f");
         ImGui::DragFloat("Yaw", &t->yawDeg, 1.0f, -360.0f, 360.0f, "%.0f");
         ImGui::DragFloat3("Scale", &t->scale.x, 0.01f, 0.01f, 100.0f, "%.2f");
@@ -240,7 +240,7 @@ void Editor::layerUi() {
     bool any = false;
     for (const auto& [layer, setting] : kSettings) {
         if (layer != it->id || !cvars().find(setting.cvar)) continue;
-        if (!any) ImGui::SeparatorText("Settings");
+        if (!any && !ImGui::CollapsingHeader("Settings", ImGuiTreeNodeFlags_DefaultOpen)) break;
         any = true;
         editorSettingWidget(setting);
         if (setting.help[0]) ImGui::SetItemTooltip("%s", setting.help);

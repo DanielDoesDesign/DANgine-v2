@@ -75,11 +75,17 @@ editor too.
   FPS counter, Vsync), Rendering (Draw backend, Wireframe), Debug (Debug overlay, Collision), Helpers
   (the screen helpers: parent lines, entity crosses, bounding boxes, names, cameras); a module or app
   adds one with `addEngineSettingsPage`.
-- **Kept between runs:** the cvars given to `persistEngineSetting` (the helpers, FPS counter, draw
-  backend, wireframe, collision) are saved to `engine_settings.json` next to the executable when changed
-  in the window, and loaded after `App::onInit`. A `+cvar` on the command line wins; scripted runs
-  (`--script`) neither load nor save it. Fullscreen and vsync are left to a game's own settings, the
-  debug overlay (F1) to each run.
+- **Kept between runs:** the cvars given to `persistEngineSetting` (fullscreen, vsync, the helpers,
+  FPS counter, draw backend, wireframe, collision, the Look) are saved to `engine_settings.json` next
+  to the executable whenever they change: in the window, from the console, by a key (F11), or from
+  the editor's settings. They are loaded after `App::onInit`. Rules:
+  - a `+cvar` on the command line wins;
+  - scripted runs (`--script`) neither load nor save;
+  - hidden runs (`--hidden`, tests) never save, and never go fullscreen;
+  - `holdEngineSetting(cvar)` makes this run's value the app's own: neither loaded nor saved. The
+    studio holds fullscreen (it is a maximised window), so the game's saved fullscreen stays as it was.
+  - The debug overlay (F1) is left to each run, never saved; the studio and the game share the file.
+  - The menu and its saving exist only in debug builds.
 - An app adds its items with `addEngineMenuItem({menu, label, run, checked, shortcut})`
   (`engine_menu.h`). The sandbox adds Edit > Level editor and Edit > Data tables.
 - Opening it frees a captured mouse. Console: `engine_menu [open|close|toggle|settings]`. Watches:

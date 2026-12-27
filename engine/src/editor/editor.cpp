@@ -1545,13 +1545,16 @@ void Editor::selectionUi() {
             for (int i = 0; i < 3; ++i) (*b)[key][static_cast<std::size_t>(i)] = std::round(std::max(v[i], key[0] == 's' ? 0.05f : -1e6f) * 100.0f) / 100.0f;
             changed();
         };
-        field("Position", "pos");
-        field("Size##block", "size");
-        float yaw = b->value("yaw", 0.0f);
-        const bool turned = ImGui::DragFloat("Yaw", &yaw, 1.0f, -360.0f, 360.0f, "%.0f");
-        if (ImGui::IsItemActivated()) edit(false);
-        if (turned) (*b)["yaw"] = yaw, changed();
-        tiltFields(*b);
+        if (ImGui::CollapsingHeader("Transform")) { // folded by default, as every section but the main one
+            field("Position", "pos");
+            field("Size##block", "size");
+            float yaw = b->value("yaw", 0.0f);
+            const bool turned = ImGui::DragFloat("Yaw", &yaw, 1.0f, -360.0f, 360.0f, "%.0f");
+            if (ImGui::IsItemActivated()) edit(false);
+            if (turned) (*b)["yaw"] = yaw, changed();
+            tiltFields(*b);
+        }
+        if (!ImGui::CollapsingHeader("Shape", ImGuiTreeNodeFlags_DefaultOpen)) goto actions;
         int ramp = b->value("shape", std::string("box")) == "ramp" ? 1 : 0;
         if (ImGui::Combo("Shape##block", &ramp, "Box\0Ramp\0")) edit(false), (*b)["shape"] = ramp ? "ramp" : "box", changed();
         static const char* kTex[] = {"blockout", "wall", "floor", "ceiling"};
@@ -1569,29 +1572,32 @@ void Editor::selectionUi() {
         }
     } else if (json* e = entry(selected_)) {
         ImGui::Text("#%d  %s", selected_, e->value("type", "?").c_str());
-        glm::vec2 p = entryPos(*e);
-        const glm::vec2 before = p;
-        if (ImGui::DragFloat2("Position", &p.x, 0.05f, 0.0f, 0.0f, "%.2f")) nudge(p - before);
-        float yaw = e->value("yaw", 0.0f);
-        const float yawBefore = yaw;
-        if (ImGui::DragFloat("Yaw", &yaw, 1.0f, -360.0f, 360.0f, "%.0f")) rotate(yaw - yawBefore);
-        float lift = e->value("lift", 0.0f);
-        const bool lifted = ImGui::DragFloat("Height", &lift, 0.02f, -50.0f, 200.0f, "%.2f m");
-        if (ImGui::IsItemActivated()) dragRecorded_ = false; // one undo step per drag
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Above the ground (the full gizmo's up / down arrow: hold %s)", keyName(boundKey(Act::GizmoFull)).c_str());
-        if (lifted) setLift(lift);
-        tiltFields(*e);
-        parentField();
-        e = entry(selected_); // a reparent rewrote it
-        if (!e) return;
-        float scale = e->value("scale", 1.0f);
-        const bool scaled = ImGui::DragFloat("Scale", &scale, 0.01f, 0.1f, 20.0f, "%.2f");
-        if (ImGui::IsItemActivated()) dragRecorded_ = false; // one undo step per drag
-        if (scaled) {
-            scaleStart_ = e->value("scale", 1.0f);
-            scaleEntityBy(std::max(scale, 0.1f) / scaleStart_ - 1.0f, true);
+        if (ImGui::CollapsingHeader("Transform")) { // folded by default
+            glm::vec2 p = entryPos(*e);
+            const glm::vec2 before = p;
+            if (ImGui::DragFloat2("Position", &p.x, 0.05f, 0.0f, 0.0f, "%.2f")) nudge(p - before);
+            float yaw = e->value("yaw", 0.0f);
+            const float yawBefore = yaw;
+            if (ImGui::DragFloat("Yaw", &yaw, 1.0f, -360.0f, 360.0f, "%.0f")) rotate(yaw - yawBefore);
+            float lift = e->value("lift", 0.0f);
+            const bool lifted = ImGui::DragFloat("Height", &lift, 0.02f, -50.0f, 200.0f, "%.2f m");
+            if (ImGui::IsItemActivated()) dragRecorded_ = false; // one undo step per drag
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Above the ground (the full gizmo's up / down arrow: hold %s)", keyName(boundKey(Act::GizmoFull)).c_str());
+            if (lifted) setLift(lift);
+            tiltFields(*e);
+            float scale = e->value("scale", 1.0f);
+            const bool scaled = ImGui::DragFloat("Scale", &scale, 0.01f, 0.1f, 20.0f, "%.2f");
+            if (ImGui::IsItemActivated()) dragRecorded_ = false; // one undo step per drag
+            if (scaled) {
+                scaleStart_ = e->value("scale", 1.0f);
+                scaleEntityBy(std::max(scale, 0.1f) / scaleStart_ - 1.0f, true);
+            }
         }
-        ImGui::Separator();
+        if (ImGui::CollapsingHeader("Parent")) {
+            parentField();
+            e = entry(selected_); // a reparent rewrote it
+            if (!e) return;
+        }
         if (props_.levels.empty()) { // suggestions for the parameter widgets, read once
             props_.mapsDir = levelsDir();
             props_.levels = levelNames(props_.mapsDir);
@@ -1600,8 +1606,10 @@ void Editor::selectionUi() {
             props_.specs = [this](std::string_view type) { return scene_->prefabs.paramsOf(type); };
             props_.ownKeys = hooks_.propertyKeys; // the game's own panel, below
         }
-        if (editEntityProperties(*e, props_)) changed();
-        if (hooks_.properties && hooks_.properties(*e, props_)) changed(); // the game's panel (the sandbox: a chest's loot)
+        if (ImGui::CollapsingHeader("Parameters", ImGuiTreeNodeFlags_DefaultOpen)) { // the prefab's own: open by default
+            if (editEntityProperties(*e, props_)) changed();
+            if (hooks_.properties && hooks_.properties(*e, props_)) changed(); // the game's panel (the sandbox: a chest's loot)
+        }
         if (const EntityId live = entityFor(selected_); live != kNoEntity && ImGui::CollapsingHeader("Components")) componentsUi(live);
     } else {
         if (!treeLayer_.empty()) layerUi();
@@ -1609,6 +1617,8 @@ void Editor::selectionUi() {
         else ImGui::TextDisabled("Nothing selected");
         return;
     }
+actions:
+    ImGui::Separator();
     if (ImGui::Button("Duplicate")) duplicate();
     ImGui::SameLine();
     if (ImGui::Button("Delete")) remove();

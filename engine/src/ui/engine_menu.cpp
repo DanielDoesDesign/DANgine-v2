@@ -1,5 +1,7 @@
 #include <dangine/engine_menu.h>
 
+#include <dangine/app.h>
+
 #include "core/engine_state.h"
 #include "ui/console_view.h"
 #include "ui/engine_menu_view.h"
@@ -45,6 +47,7 @@ struct MenuState {
     std::vector<SettingsPage> pages;
     std::vector<std::string> persisted;            // kept in engine_settings.json
     std::map<std::string, std::string> savedValues; // as last loaded or saved
+    std::vector<std::string> held;                  // holdEngineSetting: this run's value is not saved
 };
 
 MenuState& state() {
@@ -71,22 +74,29 @@ void addCorePages() {
              settingsToggle("r_show_collision", "Collision", "The collision shapes over the world.");
          }},
     });
-    for (const char* cvar : {"r_fps", "draw_backend", "r_wireframe", "r_show_collision"}) persistEngineSetting(cvar);
+    for (const char* cvar : {"r_fullscreen", "r_vsync", "r_fps", "draw_backend", "r_wireframe", "r_show_collision"}) persistEngineSetting(cvar);
 }
 
 std::filesystem::path engineSettingsFile() { return std::filesystem::path(executableDir()) / "engine_settings.json"; }
 
-// Writes the kept settings when one changed (checked each frame the window is open; a slider once let go).
+bool held(const std::string& name) { return std::ranges::find(state().held, name) != state().held.end(); }
+
+// Writes the kept settings when one changed (checked every frame; a slider once let go).
 void saveIfChanged() {
     MenuState& s = state();
     bool changed = false;
     for (const std::string& name : s.persisted)
-        if (const CVar* v = cvars().find(name); v && s.savedValues[name] != v->value) changed = true;
-    if (!changed || ImGui::IsAnyItemActive()) return;
+        if (const CVar* v = cvars().find(name); v && !held(name) && s.savedValues[name] != v->value) changed = true;
+    if (!changed || ImGui::IsAnyItemActive() || hiddenRun()) return;
     if (const CVar* script = cvars().find("script_active"); script && script->asBool()) return;
     nlohmann::json j = nlohmann::json::object();
-    for (const std::string& name : s.persisted)
+    for (const std::string& name : s.persisted) {
+        if (held(name)) { // the file's value stays
+            if (const auto it = s.savedValues.find(name); it != s.savedValues.end()) j[name] = it->second;
+            continue;
+        }
         if (const CVar* v = cvars().find(name)) j[name] = s.savedValues[name] = v->value;
+    }
     std::ofstream(engineSettingsFile()) << j.dump(2) << "\n";
 }
 
@@ -132,6 +142,10 @@ void persistEngineSetting(const char* cvar) {
     if (const CVar* v = cvars().find(cvar)) state().savedValues[cvar] = v->value;
 }
 
+void holdEngineSetting(const char* cvar) {
+    if (kAvailable && !held(cvar)) state().held.emplace_back(cvar);
+}
+
 void loadEngineSettings(const std::vector<std::string>& skip) {
     if (!kAvailable) return;
     MenuState& s = state();
@@ -143,6 +157,10 @@ void loadEngineSettings(const std::vector<std::string>& skip) {
     if (!j.is_object()) return;
     for (const std::string& name : s.persisted) {
         if (std::find(skip.begin(), skip.end(), name) != skip.end() || !j.contains(name) || !j[name].is_string()) continue;
+        if (held(name) || (name == "r_fullscreen" && hiddenRun())) { // the app's own value (set in onInit, before this) or a hidden test window: the saved value is kept
+            s.savedValues[name] = j[name].get<std::string>();
+            continue;
+        }
         cvars().set(name, j[name].get<std::string>());
         s.savedValues[name] = j[name].get<std::string>();
     }
@@ -210,7 +228,7 @@ void drawEngineMenu(EngineState& engine) {
         ImGui::PopStyleColor();
     }
     settingsDialog("Engine settings", &s.settings, s.pages, s.settingsPage);
-    if (s.settings) saveIfChanged();
+    saveIfChanged(); // every frame: a change from anywhere is kept
     aboutWindow(engine);
 }
 

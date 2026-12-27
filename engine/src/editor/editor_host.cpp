@@ -6,6 +6,7 @@
 #include <dangine/camera/camera_lens.h>
 #include <dangine/scene_node.h>
 #include <dangine/cvar.h>
+#include <dangine/engine_menu.h>
 #include <dangine/editor/editor_commands.h>
 #include <dangine/editor/editor_tools.h>
 #include <dangine/editor/thumbnails.h>
@@ -51,6 +52,7 @@ public:
         if (!scripted_) loadEditorSettings(!studio_); // the studio: all its settings; in game: the ed_* keys
         if (studio_) {
             cvars().set("r_fullscreen", "0"); // a maximized window, not the game's fullscreen
+            holdEngineSetting("r_fullscreen"); // and the game's saved fullscreen stays as it was
         }
         loadEditorLook(); // the UI text profile (Settings > Look), the studio and Quick Edit alike
     }
