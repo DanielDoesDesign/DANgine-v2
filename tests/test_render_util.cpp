@@ -116,3 +116,16 @@ TEST_CASE("blit placement: a cropped, shifted source fills the area; the whole f
     // GL rows: the source's bottom edge is 272 - 1.5 - 270 = 0.5 texels above the frame's.
     CHECK(p.frame.y == doctest::Approx(-0.5f * s));
 }
+
+TEST_CASE("blit placement: a fractional source at the area's aspect fills the area at every size") {
+    // The pixel camera zoomed in: 67.5 texels shown of a 70-texel frame (1920 x 1200 window, 16:10).
+    for (float h = 60.0f; h < 80.0f; h += 0.37f) {
+        const float w = h * 1.6f;
+        const dangine::BlitPlacement p = dangine::placeBlit(124, 82, {(124.0f - w) * 0.5f, (82.0f - h) * 0.5f, w, h}, 1920, 1200, false);
+        CHECK(p.picture.x == 0);
+        CHECK(p.picture.y == 0);
+        CHECK(p.picture.width == 1920);
+        CHECK(p.picture.height == 1200);
+        CHECK(p.frame.z / 124.0f == doctest::Approx(1200.0f / h)); // window pixels per texel, exact
+    }
+}

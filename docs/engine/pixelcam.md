@@ -37,21 +37,31 @@ the margin round the shown part hiding the edge. The picture moves smoothly, by 
 texel, though everything in it was drawn on whole texels. It snaps while zooming too (the texels
 keep their size); `pc_snap 0` turns it off.
 
+**The picture fills the area.** The blit fits the shown part by its exact fractional shape
+(`placeBlit`), so at the window's aspect it fills the area at every zoom: no edge creeps in or out
+as the shown size changes. The full-resolution overlay (debug lines, gizmos) is drawn at the
+picture's own size, each item's projection mapped from its place in the frame to the picture
+exactly, sub-pixel offsets included, so it stays on the world underneath as the view zooms and shifts.
+
 **Smooth-pixel upscale.** `pc_upscale 1` (the module's default) scales the frame up with
 `BlitFilter::SmoothPixel`, after t3ssel8r: texels stay hard, but each texel edge is blended over one
 screen pixel. At fractional scales no texel comes out a pixel wider than its neighbour, and the
 sub-pixel shift above is visible as smooth motion instead of a jump. `pc_upscale 0` is nearest.
 
 **The screen layer (Q10).** Between `beginScreenUI` and `endScreenUI`, `drawRect` / `drawText` /
-`drawImage` go to `UILayer::Screen`: drawn after the upscale over the picture, on a canvas
-`pc_ui_height` lines tall (360) at the picture's aspect (`screenCanvas()`). A HUD there keeps its
-size and place at every zoom level and does not slide with the snap. The low-res UI canvas still
+`drawImage` go to `UILayer::Screen`: drawn after the upscale over the whole scene area (not the
+picture: it never depends on the blit), on a canvas `pc_ui_height` lines tall (360) at the area's
+aspect (`screenCanvas()`). A HUD there keeps its size and place at every zoom level and does not
+slide with the snap. The low-res UI canvas still
 works as before (it zooms and shifts with the picture).
 
 **World-anchored overlays (Q43).** `toScreen(world, out)` projects a world point onto the screen
 canvas through the **unsnapped** camera, so a health bar or damage number over a moving thing glides
-with it rather than stepping a texel at a time. It lines up with the picture because the blit's shift
-puts the snapped picture where the unsnapped camera would have drawn it. The cursor ray and the
+with it rather than stepping a texel at a time (as the source's `unproject_unsnapped_position`, but
+through the shown part rather than the whole frame, so nothing drifts toward the edges). It lines up
+with the picture because the blit's shift puts the snapped picture where the unsnapped camera would
+have drawn it; a moving sprite still lands on whole texels, so a marker over it glides within half a
+texel of it. The cursor ray and the
 editor's picking use `windowCamera()`: the unsnapped camera framing only the shown part, so window
 pixels map to the world exactly at every zoom.
 

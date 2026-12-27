@@ -649,10 +649,11 @@ public:
         const bool shown = !blit && area.width > 0 && area.height > 0;
         if (shown) ensureShownTarget(area.width, area.height);
         const int ox = shown ? 0 : area.x, oy = shown ? 0 : area.y;
-        // Overlay meshes: over the picture, at the whole frame's size.
+        // Overlay meshes: over the picture, drawn at its own size, where the whole frame lies (exactly,
+        // sub-pixel offsets included: they track the picture as it zooms and shifts).
         const bool overlay = !overlay_.empty() && (blit || shown) && frameW > 0 && frameH > 0;
         if (overlay) {
-            renderOverlay(frameW, frameH);
+            renderOverlay(vp, place.frame);
             glDisable(GL_DEPTH_TEST);
             glDisable(GL_CULL_FACE);
         }
@@ -676,20 +677,18 @@ public:
             glBindVertexArray(emptyVao_);
             glDrawArrays(GL_TRIANGLES, 0, 3);
             glBindSampler(0, 0);
-            if (!screenUi_.vertices().empty()) { // the screen layer, over the picture at its own canvas
-                const glm::vec2 canvas = screenCanvas_.x > 0.0f && screenCanvas_.y > 0.0f
-                                             ? screenCanvas_ : glm::vec2(static_cast<float>(vp.width), static_cast<float>(vp.height));
-                drawUI(screenUi_, canvas);
-            }
-            if (overlay) {
-                glEnable(GL_SCISSOR_TEST); // the frame's border beyond the shown part stays outside
-                glScissor(ox + vp.x, oy + vp.y, vp.width, vp.height);
-                glViewport(ox + static_cast<int>(std::lround(place.frame.x)), oy + static_cast<int>(std::lround(place.frame.y)), ovW_, ovH_);
+            if (overlay) { // the overlay target is the picture's size and place
+                glViewport(ox + vp.x, oy + vp.y, vp.width, vp.height);
                 glEnable(GL_BLEND);
                 glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA); // premultiplied
                 compositeOverlay(false);
                 glDisable(GL_BLEND);
-                glDisable(GL_SCISSOR_TEST);
+            }
+            if (!screenUi_.vertices().empty()) { // the screen layer: the whole area at its own canvas, whatever the picture does
+                glViewport(ox, oy, shown ? shownW_ : area.width, shown ? shownH_ : area.height);
+                const glm::vec2 canvas = screenCanvas_.x > 0.0f && screenCanvas_.y > 0.0f
+                                             ? screenCanvas_ : glm::vec2(static_cast<float>(area.width), static_cast<float>(area.height));
+                drawUI(screenUi_, canvas);
             }
         }
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -854,7 +853,11 @@ private:
 
     // Overlay meshes into ovResolveTex_ (premultiplied alpha, w x h), through a multisampled
     // colour + depth target of their own.
-    void renderOverlay(int w, int h) {
+    // The overlay at the picture's size (`picture`, area pixels, GL rows); `frame` is where the whole
+    // frame lies in the same pixels (fractional). Each item's projection is mapped from its place in
+    // the frame to the picture, so no rounding moves it off the picture underneath.
+    void renderOverlay(const Viewport& picture, const glm::vec4& frame) {
+        const int w = picture.width, h = picture.height;
         ensureOverlayTarget(w, h);
         glBindFramebuffer(GL_FRAMEBUFFER, ovFbo_);
         glDisable(GL_SCISSOR_TEST);
@@ -870,18 +873,24 @@ private:
             if (ta != tb) return tb;
             return ta && a.depth > b.depth;
         });
-        glm::vec4 lastRect(-1.0f);
-        const auto place = [&](const OverlayItem& it) {
-            if (it.rect == lastRect) return;
-            lastRect = it.rect;
-            const int x0 = static_cast<int>(std::lround(it.rect.x * w)), y0 = static_cast<int>(std::lround(it.rect.y * h));
-            const int x1 = static_cast<int>(std::lround((it.rect.x + it.rect.z) * w));
-            const int y1 = static_cast<int>(std::lround((it.rect.y + it.rect.w) * h));
-            glViewport(x0, y0, std::max(x1 - x0, 1), std::max(y1 - y0, 1));
+        glViewport(0, 0, w, h);
+        const auto place = [](const OverlayItem&) {}; // every item: the whole target, its place in its projection
+        // Clip space of an item's viewport (its rect of the frame) to clip space of the picture.
+        const auto toPicture = [&](const glm::vec4& rect) {
+            const float sx = rect.z * frame.z, sy = rect.w * frame.w;                      // its size, pixels
+            const float x0 = frame.x + rect.x * frame.z - static_cast<float>(picture.x); // its corner from the picture's
+            const float y0 = frame.y + rect.y * frame.w - static_cast<float>(picture.y);
+            glm::mat4 m(1.0f);
+            m[0][0] = sx / static_cast<float>(w);
+            m[1][1] = sy / static_cast<float>(h);
+            m[3][0] = (2.0f * x0 + sx) / static_cast<float>(w) - 1.0f;
+            m[3][1] = (2.0f * y0 + sy) / static_cast<float>(h) - 1.0f;
+            return m;
         };
         const auto draw = [&](const OverlayItem& it, const GLMesh& mesh) {
+            const glm::mat4 viewProj = toPicture(it.rect) * it.viewProj;
             glProgramUniformMatrix4fv(overlayProgram_, 0, 1, GL_FALSE, &it.model[0][0]);
-            glProgramUniformMatrix4fv(overlayProgram_, 1, 1, GL_FALSE, &it.viewProj[0][0]);
+            glProgramUniformMatrix4fv(overlayProgram_, 1, 1, GL_FALSE, &viewProj[0][0]);
             glProgramUniform4f(overlayProgram_, 2, it.color.r, it.color.g, it.color.b, it.color.a);
             glProgramUniform3f(overlayProgram_, 3, it.light.x, it.light.y, it.light.z);
             glBindVertexArray(mesh.vao);

@@ -26,9 +26,18 @@ Viewport computeLetterbox(int targetW, int targetH, int windowW, int windowH, bo
 
 BlitPlacement placeBlit(int frameW, int frameH, glm::vec4 source, int areaW, int areaH, bool integerScale) {
     if (source.z <= 0.0f || source.w <= 0.0f) source = {0.0f, 0.0f, static_cast<float>(frameW), static_cast<float>(frameH)};
-    const int sw = std::max(1, static_cast<int>(std::lround(source.z))), sh = std::max(1, static_cast<int>(std::lround(source.w)));
     BlitPlacement out;
-    out.picture = computeLetterbox(sw, sh, areaW, areaH, integerScale);
+    if (integerScale) { // whole multiples of whole texels
+        const int sw = std::max(1, static_cast<int>(std::lround(source.z))), sh = std::max(1, static_cast<int>(std::lround(source.w)));
+        out.picture = computeLetterbox(sw, sh, areaW, areaH, true);
+    } else { // by the source's exact (fractional) shape: a source at the area's aspect fills it, whatever its size
+        const double scale = std::min(static_cast<double>(areaW) / source.z, static_cast<double>(areaH) / source.w);
+        int w = std::clamp(static_cast<int>(std::lround(source.z * scale)), 1, std::max(areaW, 1));
+        int h = std::clamp(static_cast<int>(std::lround(source.w * scale)), 1, std::max(areaH, 1));
+        if (areaW - w <= 1) w = areaW; // rounding slop: no one-pixel bar flickering at an edge
+        if (areaH - h <= 1) h = areaH;
+        out.picture = {(areaW - w) / 2, (areaH - h) / 2, w, h};
+    }
     const float sx = static_cast<float>(out.picture.width) / source.z, sy = static_cast<float>(out.picture.height) / source.w;
     const float bottom = static_cast<float>(frameH) - source.y - source.w; // source's bottom edge, GL rows
     out.frame = {static_cast<float>(out.picture.x) - source.x * sx, static_cast<float>(out.picture.y) - bottom * sy,
