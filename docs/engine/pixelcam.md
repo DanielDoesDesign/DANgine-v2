@@ -37,15 +37,26 @@ the margin round the shown part hiding the edge. The picture moves smoothly, by 
 texel, though everything in it was drawn on whole texels. It snaps while zooming too (the texels
 keep their size); `pc_snap 0` turns it off.
 
+**Moving sprites on the grid.** The snap keeps the background still in the frame, but a sprite at
+an arbitrary world point would fall between texels and be re-cut every frame. So the game sets the
+scene's `drawSnap` hook to `PixelCamera::snapPoint`: every sprite and blob shadow `renderSystem`
+draws is moved onto the camera's texel grid (along its right and up, never along the view, so depth
+and walking behind walls are unchanged). Everything stays in one frame and one depth buffer; a
+moving sprite steps exactly one texel of the low-res picture at a time, in line with the
+background, and the blit's sub-texel shift moves both together. (`snapPointToTexels` in
+`pixel_math.h`; unchanged with `pc_snap 0`.)
+
 **Screen sprites: world-anchored, not in the world.** A bar over a head, a speech bubble, a marker
-with graphics: drawn on the screen layer (never snapped, upscaled or in the low-res frame), placed
-from the world through the camera, and grown or shrunk with the zoom like the world's pixel art at
+with graphics: drawn on the screen layer (never upscaled or in the low-res frame), placed
+from the world through the camera on its texel grid, and grown or shrunk with the zoom like the world's pixel art at
 their own resolution. Game code does no conversion: an entity with a `ScreenSprite` and a
 `Transform` (`dangine/pixelcam/screen_sprite.h`), parented to what it follows (its Transform the
 offset, scene_node.h), is drawn by `drawScreenSprites(scene, camera, renderer)` inside
 `beginScreenUI` / `endScreenUI`, at its shown (blended) pose. `density` is its pixels per world
 texel (2: twice the world's resolution); `scaleWithZoom` off keeps its zoom-0 size; `pivot` is the
-point of it on the anchor; `visible` hides it. Drawing by hand: `PixelCamera::anchor(world,
+point of it on the anchor; `visible` hides it. With `snap` (on by default) its point is its
+parent's snapped point plus the offset rounded to whole texels (`screenSpriteAnchor`), so it steps
+a texel at a time with its parent's sprite and never a texel off it. Drawing by hand: `PixelCamera::anchor(world,
 density, scaleWithZoom)` gives the canvas point and the canvas units per local pixel (`map`).
 Squadfare's test: a bubble over the player's head (`ui/overlays/player_tracker`, H, `sf_tracker`).
 This is the source's OverlayManager problem (overlays converting from the zooming SubViewport by

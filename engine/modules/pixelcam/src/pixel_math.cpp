@@ -46,6 +46,14 @@ Snap snapToTexels(SnapSpace& space, const Camera& camera, float texelSize) {
     return out;
 }
 
+glm::vec3 snapPointToTexels(const SnapSpace& space, const glm::vec3& point, float texelSize) {
+    if (!space.valid || !(texelSize > 0.0f)) return point;
+    const glm::vec3 d = point - space.origin;
+    const glm::vec2 p(glm::dot(d, space.right), glm::dot(d, space.up));
+    const glm::vec2 move = glm::round(p / texelSize) * texelSize - p;
+    return point + space.right * move.x + space.up * move.y;
+}
+
 glm::vec4 blitSource(glm::ivec2 internal, glm::vec2 shown, glm::vec2 texelError) {
     const glm::vec2 frame(internal);
     const glm::vec2 margin = (frame - shown) * 0.5f;

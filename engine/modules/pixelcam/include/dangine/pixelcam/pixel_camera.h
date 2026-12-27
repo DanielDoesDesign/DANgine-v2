@@ -75,6 +75,10 @@ public:
     // in pixels of `density` per world texel (2: twice the world's resolution). With scaleWithZoom it
     // grows and shrinks with the zoom like the world; without, it keeps its zoom-0 size. After view().
     ScreenAnchor anchor(const glm::vec3& world, float density = 1.0f, bool scaleWithZoom = true) const;
+    // A world point moved onto the texel grid the last view() snapped to (along the camera's right and
+    // up, not the view): a sprite drawn there moves one texel of the low-res picture at a time, in
+    // line with the background. Unchanged when the camera did not snap (pc_snap 0).
+    glm::vec3 snapPoint(const glm::vec3& world) const;
 
     // Adds `levels` to pc_zoom (clamped to the zoom range): what a zoom key calls.
     void zoomBy(float levels);
@@ -118,6 +122,7 @@ private:
     SnapSpace space_;
     Snap snap_;
     bool snapping_ = false;
+    float texel_ = 0.0f;   // a texel in metres at the last view()
     float errPeak_ = 0.0f; // the largest |texel error| since pc_peak_reset
     Camera unsnapped_;
     glm::vec2 canvas_{0.0f};

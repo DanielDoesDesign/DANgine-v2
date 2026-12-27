@@ -4,16 +4,31 @@
 #include <dangine/core_systems.h>
 #include <dangine/pixelcam/pixel_camera.h>
 #include <dangine/scene.h>
+#include <dangine/scene_node.h>
 
 namespace dangine::pixelcam {
+
+glm::vec3 screenSpriteAnchor(const Scene& scene, const PixelCamera& camera, EntityId e, bool snap) {
+    const Registry& reg = scene.registry;
+    const Transform* t = reg.get<Transform>(e);
+    if (!t) return glm::vec3(0.0f);
+    const glm::vec3 world = shownTransform(reg, e, *t).position; // where it is drawn this frame
+    if (!snap) return world;
+    const EntityId parent = parentOf(scene, e);
+    const Transform* pt = parent != kNoEntity ? reg.get<Transform>(parent) : nullptr;
+    if (!pt) return camera.snapPoint(world);
+    const glm::vec3 base = shownTransform(reg, parent, *pt).position;
+    // The parent's snapped point is on the grid, so snapping again only rounds the offset, the same
+    // way every frame.
+    return camera.snapPoint(camera.snapPoint(base) + (world - base));
+}
 
 int drawScreenSprites(Scene& scene, const PixelCamera& camera, Renderer& renderer) {
     int drawn = 0;
     Registry& reg = scene.registry;
-    reg.each<ScreenSprite, Transform>([&](EntityId e, ScreenSprite& s, Transform& t) {
+    reg.each<ScreenSprite, Transform>([&](EntityId e, ScreenSprite& s, Transform&) {
         if (!s.visible) return;
-        const glm::vec3 world = shownTransform(reg, e, t).position; // where it is drawn this frame
-        const ScreenAnchor a = camera.anchor(world, s.density, s.scaleWithZoom);
+        const ScreenAnchor a = camera.anchor(screenSpriteAnchor(scene, camera, e, s.snap), s.density, s.scaleWithZoom);
         if (!a.inFront) return;
         const glm::vec2 size = s.size * a.scale;
         const glm::vec2 at = a.at - s.pivot * size;

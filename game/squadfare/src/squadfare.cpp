@@ -63,6 +63,8 @@ bool Squadfare::init(GameContext& ctx) {
     ctx_ = &ctx;
     pixelCamera_.attach(ctx.renderer);
     registerPlayerTracker(ctx.scene, pixelCamera_); // the screen-layer test sprite over the player (H)
+    // Sprites and blob shadows drawn on the pixel camera's texel grid: they step a texel at a time, with the ground.
+    ctx.scene.drawSnap = [this](const glm::vec3& p) { return pixelCamera_.snapPoint(p); };
     flow_.attach();
     flowDemo_.attach(ctx.scene.registry);
     Scene& scene = ctx.scene;

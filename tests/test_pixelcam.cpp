@@ -133,6 +133,28 @@ TEST_CASE("pixelcam: the snap space restarts when the camera turns, not when it 
     CHECK(snapToTexels(space, c, 0.1f).reset);
 }
 
+TEST_CASE("pixelcam: a point snaps to the camera's texel grid along right and up, not along the view") {
+    const float texel = 1.0f / 64.0f;
+    Camera c = isoCamera({10.0f, 8.0f, 10.0f});
+    SnapSpace space;
+    snapToTexels(space, c, texel); // starts the space
+    for (float x = 0.0f; x < 1.0f; x += 0.0137f) {
+        const glm::vec3 p(3.0f + x, 0.2f, -2.0f + 0.5f * x);
+        const glm::vec3 s = snapPointToTexels(space, p, texel);
+        const glm::vec3 d = s - space.origin;
+        const float r = glm::dot(d, space.right) / texel, u = glm::dot(d, space.up) / texel;
+        CHECK(r == doctest::Approx(std::round(r)).epsilon(1e-4));
+        CHECK(u == doctest::Approx(std::round(u)).epsilon(1e-4));
+        CHECK(glm::dot(s - p, c.forward()) == doctest::Approx(0.0f).epsilon(1e-5)); // not along the view
+        CHECK(glm::length(s - p) <= texel * 0.75f);                                // at most half a texel each way
+    }
+    // The snapped camera lies on the same grid: a snapped point keeps a whole number of texels from it.
+    c.position += c.right() * 0.3f;
+    const Snap cam = snapToTexels(space, c, texel);
+    const glm::vec3 s = snapPointToTexels(space, {1.234f, 0.0f, 5.678f}, texel);
+    CHECK(glm::dot(s - cam.position, space.right) / texel == doctest::Approx(std::round(glm::dot(s - cam.position, space.right) / texel)).epsilon(1e-3));
+}
+
 TEST_CASE("pixelcam: the blit shows the zoom's texels, centred, moved against the texel error") {
     const glm::vec4 none = blitSource({482, 272}, {480.0f, 270.0f}, {0.0f, 0.0f});
     CHECK(none == glm::vec4(1.0f, 1.0f, 480.0f, 270.0f));

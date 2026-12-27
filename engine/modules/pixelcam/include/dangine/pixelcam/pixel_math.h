@@ -71,6 +71,11 @@ struct Snap {
 // the space first when the camera's yaw or pitch differs from it. Along the view axis it is not moved.
 Snap snapToTexels(SnapSpace& space, const Camera& camera, float texelSize);
 
+// A world point moved onto the same texel grid as the snapped camera (`space`'s plane, texels of
+// `texelSize` metres): along the camera's right and up to the nearest texel corner, not along the
+// view. A moving sprite drawn there steps a whole texel at a time, in line with the background.
+glm::vec3 snapPointToTexels(const SnapSpace& space, const glm::vec3& point, float texelSize);
+
 // The part of an `internal`-sized frame the blit shows: `shown` texels, centred (the rest is the
 // margin), moved by `texelError` (Snap::texelError) so that a picture drawn from the snapped camera
 // appears where the unsnapped camera would have drawn it. BlitSettings::source.

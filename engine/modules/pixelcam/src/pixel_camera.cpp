@@ -190,7 +190,8 @@ Camera PixelCamera::finish(const Camera& cam, const glm::vec3& target) {
 
     // Snap in the camera's plane (the space restarts when it turns). Zooming too: the texels keep
     // their size and the frame's centre stays on a texel edge, so the grid holds while the view grows.
-    snap_ = snapToTexels(space_, cam, cam.orthoHeight / static_cast<float>(std::max(internal_.y, 1)));
+    texel_ = cam.orthoHeight / static_cast<float>(std::max(internal_.y, 1));
+    snap_ = snapToTexels(space_, cam, texel_);
     snapping_ = snapOn_->asBool();
     if (!snapping_) snap_.position = cam.position, snap_.error = {}, snap_.texelError = {};
     errPeak_ = std::max({errPeak_, std::abs(snap_.texelError.x), std::abs(snap_.texelError.y)});
@@ -251,6 +252,10 @@ ScreenAnchor PixelCamera::anchor(const glm::vec3& world, float density, bool sca
     const float texels = scaleWithZoom ? std::max(shown_.y, 1.0f) : config_.baseHeight * res;
     a.scale = canvas_.y / texels / std::max(density, 0.01f);
     return a;
+}
+
+glm::vec3 PixelCamera::snapPoint(const glm::vec3& world) const {
+    return snapping_ ? snapPointToTexels(space_, world, texel_) : world;
 }
 
 Camera PixelCamera::windowCamera() const {

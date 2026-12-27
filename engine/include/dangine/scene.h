@@ -230,6 +230,9 @@ struct Scene {
     Camera drawnCamera;
     std::function<void(const std::string&)> say;                  // a line for the player (the game's HUD)
     std::function<bool(const Registry&, EntityId)> flashRed;        // drawn red this frame (the sandbox: just hurt)
+    // Where a sprite or blob shadow at a world point is drawn (renderSystem): a pixel-art game moves it
+    // onto its camera's texel grid, so moving sprites step a whole texel in line with the background.
+    std::function<glm::vec3(const glm::vec3&)> drawSnap;
     std::function<void()> takeControl;            // a command drives the game now (level, cutscene): close the game's menu
     std::function<std::string(Scene&)> lookText;  // what the crosshair is on (the `look` command); empty: nothing
     const QuestBook* quests = nullptr;               // quests.h, loaded once by the game

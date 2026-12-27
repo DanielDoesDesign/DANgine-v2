@@ -191,7 +191,7 @@ static void drawBlobShadowsImpl(Scene& scene, Renderer& r, const Culled& culled)
         if (!scene.world.collision.raycast(from, {0.0f, -1.0f, 0.0f}, b.drop + 0.25f, hit)) return;
         if (!texture) texture = blobShadowTexture(r);
         SpriteStyle style{SpriteFacing::Ground, 0.03f, 0.0f, 0.0f, hit.normal};
-        r.drawSprite(texture, hit.point, glm::vec2(b.radius * 2.0f), {0.0f, 0.0f, 1.0f, 1.0f},
+        r.drawSprite(texture, scene.drawSnap ? scene.drawSnap(hit.point) : hit.point, glm::vec2(b.radius * 2.0f), {0.0f, 0.0f, 1.0f, 1.0f},
                      glm::vec4(0.0f, 0.0f, 0.0f, 1.0f), style);
     });
 }
@@ -240,7 +240,8 @@ void renderSystem(Scene& scene, Renderer& r, double time, const AreaCull* cull) 
         const float bob = s.bob * static_cast<float>(std::sin(at * 3.0));
         const Flash* fl = reg.get<Flash>(e);
         SpriteStyle style{s.facing, s.depthOffset, s.lift, (fl && fl->time > 0.0f) ? 1.0f : 0.0f};
-        const glm::vec3 at3 = t.position + glm::vec3(0, bob, 0);
+        glm::vec3 at3 = t.position + glm::vec3(0, bob, 0);
+        if (scene.drawSnap) at3 = scene.drawSnap(at3);
         const glm::vec4 tint(mark(e, hurt(e, light)), 1.0f);
         r.drawSprite(s.texture, at3, s.size, s.uvRect.z > s.uvRect.x ? s.uvRect : spriteFrame(frame, s.frames), tint, style);
         if (s.overlay) { // the second layer, a hair nearer the camera so it wins on the same quad

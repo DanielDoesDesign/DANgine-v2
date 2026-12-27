@@ -61,7 +61,7 @@ ScreenSprite* sprite() { return g_scene && g_entity != kNoEntity ? g_scene->regi
 pixelcam::ScreenAnchor anchorNow() {
     const Transform* t = g_scene && g_entity != kNoEntity ? g_scene->registry.get<Transform>(g_entity) : nullptr;
     if (!t || !g_camera) return {};
-    return g_camera->anchor(worldPosition(*g_scene, g_entity), kDensity, true);
+    return g_camera->anchor(pixelcam::screenSpriteAnchor(*g_scene, *g_camera, g_entity), kDensity, true);
 }
 
 } // namespace
