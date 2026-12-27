@@ -58,3 +58,8 @@ terrain generator.
 Game scenarios are parked until a playable slice (port/PARKED_TESTS.md); the engine suite runs. This
 session's checks were made over MCP by hand: carrying, the flags, the task queue, separation, the
 death action.
+
+## Next (parked 2026-12-27)
+
+- The terrain generator (WorldGen/TerrainGen + Features: Perlin via glm::simplex, smoothing, TileResolver, CliffBrush reusing the tile editor's patterns) as a tile-editor tool. Not started.
+- The slash VFX (slash.res and its shader).
