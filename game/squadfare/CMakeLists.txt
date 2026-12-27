@@ -14,6 +14,7 @@ add_library(squadfare_game STATIC
     src/common/ground.cpp
     src/common/hit_flash.cpp
     src/common/hurtbox.cpp
+    src/gameplay_elements/flag.cpp
     src/gameplay_elements/training_target.cpp
     src/guns/explosions/explosions.cpp
     src/guns/gun.cpp

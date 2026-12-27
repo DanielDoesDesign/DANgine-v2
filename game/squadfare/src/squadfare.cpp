@@ -23,6 +23,7 @@
 #include "agents/visual/characters.h"
 #include "agents/weapon/melee_attack.h"
 #include "game_types/spawn_points.h"
+#include "gameplay_elements/flag.h"
 #include "agents/respawn/respawn.h"
 #include "items/inventory.h"
 #include "ui/overlays/health_bars.h"
@@ -153,6 +154,7 @@ bool Squadfare::init(GameContext& ctx) {
     wakeRadius_ = cvars().add("sf_wake_radius", "60", "metres from the player beyond which mobs sleep (sleep.h)");
     watch("sf_tick_ms", [this] { return tickMs_; }, "Squadfare's update time last tick (ms)");
     registerBuildings(scene, occ_); // the level's buildings (buildings/building.h), before combat's death clean-up
+    registerFlags(scene);           // the flags and flag stands (gameplay_elements/flag.h), chained after the buildings
     registerSpawners(scene, occ_);  // their waves (buildings/spawner/spawner.h)
     registerTurrets(scene);         // buildings/turret.h
     registerEconomy(scene);         // team gold (buildings/economy.h)
