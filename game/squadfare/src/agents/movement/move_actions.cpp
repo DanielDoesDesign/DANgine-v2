@@ -12,7 +12,7 @@ constexpr float kEps = 1e-5f;
 }
 
 const MoveActions& moveActions() {
-    static const MoveActions a{playerAction("dodge"), playerAction("melee"), playerAction("jet")};
+    static const MoveActions a{playerAction("dodge"), playerAction("melee"), playerAction("jet"), playerAction("shoot")};
     return a;
 }
 

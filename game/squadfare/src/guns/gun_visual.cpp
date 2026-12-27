@@ -18,29 +18,24 @@ namespace {
 constexpr glm::vec3 kHand(0.12707755f, 0.50614583f, -0.15277693f);
 } // namespace
 
-void GunVisual::update(Scene& scene, const GunSpec* active, float pitchDeg) {
+void poseHeldGun(Scene& scene, EntityId owner, HeldGun& held, const GunSpec* active, float pitchDeg) {
     Registry& reg = scene.registry;
-    const EntityId owner = scene.playerEntity;
-    if (owner_ != owner || (hand_ != kNoEntity && !reg.alive(hand_))) { // a new level: a new player
-        hand_ = kNoEntity;
-        owner_ = owner;
-        shown_.clear();
-    }
+    if (held.hand != kNoEntity && !reg.alive(held.hand)) held = {}; // gone with a level
     if (owner == kNoEntity || !reg.alive(owner)) return;
 
     const std::string model = active ? active->model : std::string();
-    if (model != shown_) { // _disable_weapon the old, _enable_weapon the new
-        if (hand_ != kNoEntity) reg.destroy(hand_), hand_ = kNoEntity;
-        shown_ = model;
+    if (model != held.shown) { // _disable_weapon the old, _enable_weapon the new
+        if (held.hand != kNoEntity) reg.destroy(held.hand), held.hand = kNoEntity;
+        held.shown = model;
         const ModelAsset* asset = model.empty() || !scene.renderer ? nullptr : scene.assets.model(*scene.renderer, model);
         if (asset) {
-            hand_ = reg.create();
-            reg.add<Transform>(hand_, {});
-            reg.add<ModelVisual>(hand_, {.model = asset});
-            attachChild(scene, owner, hand_);
+            held.hand = reg.create();
+            reg.add<Transform>(held.hand, {});
+            reg.add<ModelVisual>(held.hand, {.model = asset});
+            attachChild(scene, owner, held.hand);
         }
     }
-    if (hand_ == kNoEntity) return;
+    if (held.hand == kNoEntity) return;
 
     // The rig turns with the body's facing (visual_system.gd: agent.rotation.y, eight ways).
     const Transform* body = reg.get<Transform>(owner);
@@ -56,9 +51,14 @@ void GunVisual::update(Scene& scene, const GunSpec* active, float pitchDeg) {
     world.position = handAt;
     world.yawDeg = heading;
     world.pitchDeg = -pitchDeg; // _update_pitch: hand.rotation.x = -pitch
-    // As a child of the player: local = inverse(the player's world) x the hand's world.
-    Transform& local = *reg.get<Transform>(hand_);
+    // As a child of the agent: local = inverse(the agent's world) x the hand's world.
+    Transform& local = *reg.get<Transform>(held.hand);
     local = poseFromMatrix(glm::inverse(worldTransform(scene, owner)) * modelMatrix(world));
+}
+
+void GunVisual::update(Scene& scene, const GunSpec* active, float pitchDeg) {
+    if (owner_ != scene.playerEntity) owner_ = scene.playerEntity, held_ = {}; // a new level: a new player
+    poseHeldGun(scene, owner_, held_, active, pitchDeg);
 }
 
 } // namespace squadfare

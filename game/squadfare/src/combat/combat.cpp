@@ -1,5 +1,7 @@
 #include "combat/combat.h"
 
+#include "agents/agent_factory.h"
+
 #include "agents/archetypes.h"
 #include "buildings/spawner/spawner_difficulty.h"
 #include "common/death.h"
@@ -74,7 +76,8 @@ void Combat::update(Scene& scene, float dt, const glm::vec3* aim, bool canFire) 
         targets_.clear(); // they went with the old level
         labels_.clear();
         particles_.clear();
-        reg.add<cb::Health>(player, {});
+        if (const PlayerArchetype* arch = findPlayerArchetype("")) applyPlayerArchetype(scene, player, *arch); // create_player: entries[0]
+        else reg.add<cb::Health>(player, {});
         reg.add<cb::Hurtbox>(player, {});
         reg.add<cb::Team>(player, {.id = kPlayerTeam});
         reg.add<cb::SelfHit>(player, {.mode = cb::SelfHitMode::Ignore}); // PlayerAgent.tscn self_hit_mode = IGNORE
@@ -82,6 +85,7 @@ void Combat::update(Scene& scene, float dt, const glm::vec3* aim, bool canFire) 
     }
     guns_.update(scene, dt, aim, canFire);
     gunVisual_.update(scene, guns_.active(), guns_.pitchDegrees());
+    guns_.updateAgents(scene, dt); // the AI agents' guns
     cb::combatSystem(scene, dt);
     lt::lootSystem(scene, dt);
     particles_.update(dt);

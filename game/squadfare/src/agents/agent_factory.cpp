@@ -2,6 +2,7 @@
 
 #include "agents/visual/torso.h"
 
+#include "agents/brain/ai_brain.h"
 #include "agents/brain/melee_enemy_brain.h"
 #include "agents/movement/jetpack.h"
 #include "agents/movement/mover.h"
@@ -9,6 +10,7 @@
 #include "agents/weapon/melee_attack.h"
 #include "common/death_drop.h"
 #include "common/team.h"
+#include "guns/gun_controller.h"
 #include "navigation/tile_navigation.h"
 
 #include <dangine/ai/brain.h>
@@ -82,6 +84,41 @@ Agent wirePlayer(Scene& scene, const MoveRules& rules, const std::string& visual
     scene.registry.add<Visual>(scene.playerEntity, {visual});
     scene.registry.add<PartVisual>(scene.playerEntity); // the player agent type: its own three-piece look
     return player;
+}
+
+void applyPlayerArchetype(Scene& scene, EntityId e, const PlayerArchetype& archetype) {
+    Registry& reg = scene.registry;
+    const cb::Health h{.value = archetype.maxHealth, .max = archetype.maxHealth};
+    if (cb::Health* have = reg.get<cb::Health>(e)) *have = h;
+    else reg.add<cb::Health>(e, h);
+}
+
+EntityId spawnAiAgent(Scene& scene, const MoveRules& rules, const PlayerArchetype& archetype, int team, const std::string& name,
+                      const glm::vec3& feet) {
+    Registry& reg = scene.registry;
+    const EntityId e = reg.create();
+    reg.add<Name>(e, {name});
+    reg.add<Transform>(e, {.position = feet});
+    reg.add<PrevPose>(e, {.position = feet});
+    PlayerMoveSettings settings;
+    applyMoveRules(rules, settings);
+    makeAgent(scene, e, {.controller = "brain", .movement = "squadfare", .settings = settings});
+    // Movement: player_movement.tscn, as the player's.
+    reg.add<Mover>(e, {rules});
+    reg.add<Stamina>(e, staminaFrom(rules));
+    reg.add<Jetpack>(e, Jetpack{});
+    // Brain: brain_system.tscn (ai_brain.gd).
+    reg.add<Brain>(e, {.type = "ai", .rng = nextSeed()});
+    reg.add<StayAwake>(e);
+    // Weapons: player_weapons.tscn's GunController.
+    reg.add<GunHand>(e, {});
+    // Health, side; the look: concept_player_visual.tscn, the player's three pieces.
+    applyPlayerArchetype(scene, e, archetype);
+    reg.add<cb::Hurtbox>(e, {});
+    reg.add<cb::Team>(e, {.id = team});
+    reg.add<Visual>(e, {""});
+    reg.add<PartVisual>(e);
+    return e;
 }
 
 EntityId spawnMob(Scene& scene, Occupancy& occ, const MobArchetype& m, glm::vec2 at, const MobSpawn& how) {

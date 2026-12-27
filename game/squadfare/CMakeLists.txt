@@ -45,6 +45,11 @@ add_library(squadfare_game STATIC
     src/ui/screens/screen_router.cpp
     src/ui/screens/widgets.cpp
     src/agents/agent_factory.cpp
+    src/agents/player_archetypes.cpp
+    src/agents/brain/ai_brain.cpp
+    src/game_types/game_type.cpp
+    src/game_types/spawn_points.cpp
+    src/game_types/team_game.cpp
     src/agents/archetypes.cpp
     src/agents/brain/melee_enemy_brain.cpp
     src/agents/brain/wander_brain.cpp

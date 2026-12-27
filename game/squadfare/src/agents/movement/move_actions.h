@@ -9,6 +9,7 @@ namespace squadfare {
 
 struct MoveActions {
     dangine::PlayerAction dodge, melee, jet;
+    dangine::PlayerAction shoot; // AgentIntent.shoot_pressed: the gun in hand fires (AI agents; the player's is the mouse)
 };
 const MoveActions& moveActions();
 

@@ -1,4 +1,6 @@
 #include "match/match.h"
+
+#include "game_types/game_type.h"
 #include "buildings/building.h"
 #include "common/team.h"
 
@@ -59,7 +61,8 @@ void Match::decide() {
     if (decided_) return;
     decided_ = true;
     const bool both = findBuilding(*scene_, "command", kPlayerTeam) && findBuilding(*scene_, "command", kEnemyTeam);
-    state_ = both ? MatchState::PreGame : MatchState::Free;
+    // War is TowerD (a match between the Commands); FreeRoam has none (game_types/game_type.h).
+    state_ = currentGameType() == GameTypeId::War && both ? MatchState::PreGame : MatchState::Free;
     timer_ = 0.0f;
 }
 

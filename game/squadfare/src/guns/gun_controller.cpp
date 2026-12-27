@@ -1,9 +1,11 @@
 #include "guns/gun_controller.h"
 
 #include "agents/input/key_cvar.h"
+#include "agents/movement/move_actions.h"
 #include "agents/visual/torso.h"
 #include "guns/fire_modes.h"
 
+#include <dangine/agent.h>
 #include <dangine/combat/projectile.h>
 #include <dangine/combat/team.h>
 #include <dangine/components.h>
@@ -95,9 +97,11 @@ void GunController::init(Scene& scene, particles::ParticleSystem& particles) {
     });
 }
 
-const GunSpec* GunController::active() const {
+const GunSpec* GunController::active() const { return inSlot(slot_); }
+
+const GunSpec* GunController::inSlot(int slot) const {
     for (const GunSpec& g : guns_)
-        if (g.slot == slot_) return &g;
+        if (g.slot == slot) return &g;
     return nullptr;
 }
 
@@ -132,19 +136,34 @@ void GunController::update(Scene& scene, float dt, const glm::vec3* aim, bool ca
     cooldown_ = std::max(0.0f, cooldown_ - dt);
     const GunSpec* gun = active();
     if (!gun || !canFire || !in.down(Key::MouseLeft) || cooldown_ > 0.0f) return;
-    if (fire(scene, *gun, aim)) cooldown_ = gun->interval, ++shots_;
+    if (fire(scene, scene.playerEntity, *gun, aim, pitchDegrees())) cooldown_ = gun->interval, ++shots_;
 }
 
-bool GunController::fire(Scene& scene, const GunSpec& gun, const glm::vec3* aim) {
-    const Transform* t = scene.registry.get<Transform>(scene.playerEntity);
+void GunController::updateAgents(Scene& scene, float dt) {
+    Registry& reg = scene.registry;
+    const PlayerAction shoot = moveActions().shoot;
+    reg.each<GunHand, Intent>([&](EntityId e, GunHand& h, Intent& in) {
+        const GunSpec* gun = inSlot(h.slot);
+        const float pitch = kPitchDegrees[static_cast<std::size_t>(std::clamp(h.pitch, 0, kGunPitchLevels - 1))];
+        poseHeldGun(scene, e, h.held, gun, pitch);
+        if (Torso* torso = reg.get<Torso>(e)) torso->pitch = (kGunPitchLevels - 1) - h.pitch;
+        h.cooldown = std::max(0.0f, h.cooldown - dt);
+        if (!gun || !in.holding(shoot) || h.cooldown > 0.0f) return;
+        const glm::vec3 aim = in.aim;
+        if (fire(scene, e, *gun, in.hasAim ? &aim : nullptr, pitch)) h.cooldown = gun->interval;
+    });
+}
+
+bool GunController::fire(Scene& scene, EntityId shooter, const GunSpec& gun, const glm::vec3* aim, float pitchDeg) {
+    const Transform* t = scene.registry.get<Transform>(shooter);
     const FireMode* mode = findFireMode(gun.fire);
     if (!t || !mode || !particles_) return false;
     const auto flat = flatAim(scene, *t, aim);
     if (!flat) return false;
-    const float up = glm::radians(pitchDegrees());
+    const float up = glm::radians(pitchDeg);
     const glm::vec3 dir = glm::normalize(*flat * std::cos(up) + glm::vec3(0.0f, std::sin(up), 0.0f));
-    const cb::Team* team = scene.registry.get<cb::Team>(scene.playerEntity);
-    Shot shot{scene, gun, scene.playerEntity, team ? team->id : cb::kNoTeam,
+    const cb::Team* team = scene.registry.get<cb::Team>(shooter);
+    Shot shot{scene, gun, shooter, team ? team->id : cb::kNoTeam,
               t->position + glm::vec3(0.0f, kMuzzleHeight, 0.0f) + *flat * 0.3f, dir, aim ? *aim : t->position + *flat, *particles_};
     return (*mode)(shot);
 }

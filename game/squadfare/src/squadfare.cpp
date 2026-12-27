@@ -9,6 +9,7 @@
 #include "camera/zoom_keys.h"
 #include "common/team.h"
 #include "agents/agent_factory.h"
+#include "agents/brain/ai_brain.h"
 #include "agents/brain/melee_enemy_brain.h"
 #include "agents/brain/wander_brain.h"
 #include "agents/debug/mob_commands.h"
@@ -20,6 +21,7 @@
 #include "agents/visual/agent_visual.h"
 #include "agents/visual/characters.h"
 #include "agents/weapon/melee_attack.h"
+#include "game_types/spawn_points.h"
 #include "ui/overlays/player_tracker.h"
 
 #include <dangine/agent.h>
@@ -97,6 +99,7 @@ bool Squadfare::init(GameContext& ctx) {
     // The player is an agent (agent.h): Squadfare's controller and movement rules, possessed.
     registerController("squadfare_player", [this](Agent& a, float) {
         Intent i;
+        if (a.has<Frozen>()) return void(a.intent() = i); // the countdown holds the team still
         static_cast<PlayerInput&>(i) = playerIntent(input(), rigHeadingYaw(ctx_->scene)) /* the keys follow a turn at once */;
         if (cursorPoint_) {
             i.aim = *cursorPoint_; // the lunge and the weapons aim at the cursor's ground point
@@ -138,6 +141,7 @@ bool Squadfare::init(GameContext& ctx) {
     nav_.attach(scene, flow_, occ_); // tile levels feed the occupancy grid and the flow fields
     // Mobs (agents/): their brains (the AI foundation, ai/brain.h), the factory's console commands.
     registerMeleeEnemyBrain();
+    registerAiBrain(); // the AdvancedAIAgent's (allies and the enemy team)
     registerWanderBrain();
     registerMobCommands(scene, occ_);
     wakeRadius_ = cvars().add("sf_wake_radius", "60", "metres from the player beyond which mobs sleep (sleep.h)");
@@ -148,6 +152,8 @@ bool Squadfare::init(GameContext& ctx) {
     registerEconomy(scene);         // team gold (buildings/economy.h)
     placement_.init(scene, occ_);   // B: the turret ghost (buildings/placement.h)
     match_.init(scene);             // the match states (match/match.h)
+    registerSpawnPoints(scene);     // after the buildings' prefabs: spawn_point, the maps' spawn groups
+    teamGame_.init(scene, playerRules_); // War: the teams (game_types/team_game.h)
     combat_.init(scene); // guns, projectiles, explosions, loot, particles (combat/combat.h)
     defineJetPlume(combat_.particles());
     const CVar* start = cvars().find("sf_start_level");
@@ -183,6 +189,7 @@ void Squadfare::update(float dt) {
     if (!levelOk_ || screens_.open()) return; // a screen is up: the game holds still behind it
     const auto t0 = std::chrono::steady_clock::now();
     if (match_.update(dt)) return; // R after a match: the level loaded again
+    teamGame_.update(ctx_->scene, match_.state()); // READY spawns both teams, the start frees them
     time_ += dt;
     Scene& scene = ctx_->scene;
     const auto timed = [](const char* zone, auto&& run) { // a profiler zone (prof_on) round one system

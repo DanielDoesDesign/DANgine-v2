@@ -5,7 +5,8 @@
 // hand's yaw follows the aim and its pitch is the arm's (apply_aim_intent, _update_pitch). Switching
 // guns shows the new one only (_enable_weapon / _disable_weapon).
 //
-// Here: the model from guns.csv's `model` column on a child entity of the player, posed each tick.
+// Here: the model from guns.csv's `model` column on a child entity of the agent, posed each tick.
+// The player's is GunVisual; an AI agent's lives in its GunHand (gun_controller.h).
 #include "guns/gun.h"
 
 #include <dangine/registry.h>
@@ -18,15 +19,23 @@ struct Scene;
 
 namespace squadfare {
 
+// The child entity drawing an agent's gun, and the model on it.
+struct HeldGun {
+    dangine::EntityId hand = dangine::kNoEntity;
+    std::string shown;
+};
+
+// Shows `active` (null: none) in `owner`'s hand, the arm raised `pitchDeg` (+ up).
+void poseHeldGun(dangine::Scene& scene, dangine::EntityId owner, HeldGun& held, const GunSpec* active, float pitchDeg);
+
+// The player's held gun, made again for each level's player entity.
 class GunVisual {
 public:
-    // After the gun controller: the gun in hand (null: none), the arm's pitch in degrees (+ up).
     void update(dangine::Scene& scene, const GunSpec* active, float pitchDeg);
 
 private:
-    dangine::EntityId hand_ = dangine::kNoEntity; // the child entity drawing the gun
     dangine::EntityId owner_ = dangine::kNoEntity;
-    std::string shown_; // the model path on it
+    HeldGun held_;
 };
 
 } // namespace squadfare
