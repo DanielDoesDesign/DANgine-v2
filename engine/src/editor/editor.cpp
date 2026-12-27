@@ -1323,7 +1323,7 @@ void Editor::studioUi() {
             if (wire && ImGui::MenuItem("Wireframe 3D", nullptr, wire->asBool())) cvars().set("r_wireframe", wire->asBool() ? "0" : "1");
             if (CVar* w = cvars().find("ed_wire"); w && ImGui::MenuItem("Wireframe overlay", nullptr, w->asBool()))
                 cvars().set("ed_wire", w->asBool() ? "0" : "1");
-            if (ImGui::MenuItem("Areas", nullptr, areasShown(true))) { // dungeon areas and portals (area_view.h); kept in the settings
+            if (!levelAreas(*scene_).areas.empty() && ImGui::MenuItem("Areas", nullptr, areasShown(true))) { // dungeon areas and portals (area_view.h), only where the level has them; kept in the settings
                 cvars().set("ed_areas", areasShown(true) ? "0" : "1");
                 saveEditorSettings(false);
             }

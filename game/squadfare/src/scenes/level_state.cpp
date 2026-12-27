@@ -33,7 +33,6 @@
 #include "ui/overlays/player_tracker.h"
 
 #include <dangine/agent.h>
-#include <dangine/area_stream.h>
 #include <dangine/camera/active_camera.h>
 #include <dangine/camera/iso_camera.h>
 #include <dangine/camera/view_ray.h>
@@ -84,7 +83,6 @@ void LevelState::enter(Scene& scene) {
     scene.drawSnap = [this](const glm::vec3& p) { return pixelCamera_.snapPoint(p); };
     flow_.attach();
     flowDemo_.attach(scene.registry);
-    registerAreaStream([] { return true; }); // small levels: every area at once
     sprites8::registerSprites8(scene);
     registerTorso(scene);
     registerGameKeys(); // the sf_key_* bindings, the source's input map (agents/input/game_keys.h)
