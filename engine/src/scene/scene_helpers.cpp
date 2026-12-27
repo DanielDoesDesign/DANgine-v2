@@ -9,6 +9,7 @@
 #include <dangine/devtools.h>
 #include <dangine/draw.h>
 #include <dangine/engine_menu.h>
+#include <dangine/settings_dialog.h>
 #include <dangine/math.h>
 #include <dangine/player.h>
 #include <dangine/scene.h>
@@ -72,12 +73,11 @@ void drawBounds(const Registry& reg, EntityId e, const Transform& shown) {
 void registerSceneHelpers() {
     for (const Helper& h : kHelpers) {
         cvars().add(h.cvar, "1", h.help);
-        const char* cvar = h.cvar;
-        addEngineMenuItem({.menu = "Helpers",
-                           .label = h.label,
-                           .run = [cvar] { cvars().set(cvar, on(cvar) ? "0" : "1"); },
-                           .checked = [cvar] { return on(cvar); }});
+        persistEngineSetting(h.cvar); // kept between runs
     }
+    addEngineSettingsPage({"Helpers", [] { // F12 > Settings > Helpers
+        for (const Helper& h : kHelpers) settingsToggle(h.cvar, h.label, h.help);
+    }});
     watch("dbg_helpers", [] { return g_drawn; }, "screen helpers: entities drawn last frame (dbg_parents, dbg_origins, ...)");
     watch("dbg_hook_bounds", [] { return g_hookBoxes; }, "dbg_bounds: boxes modules gave (addBoundsHook) last frame");
 }

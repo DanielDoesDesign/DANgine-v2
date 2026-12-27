@@ -18,7 +18,7 @@ the abstract `Renderer` (`renderer.h`); the only implementation is the OpenGL 4.
 | overlay | `drawOverlayMesh`, `drawOverlayWire` | full-resolution, not low-res: editor gizmos and wireframes |
 | drawing with code | `draw::line`, `box`, `arrow`, `cross`, `circle`, `rect`, `capsule`, `screenRect`, `screenText` (`draw.h`, [draw.md](draw.md)) | immediate mode, any time in a frame; world lines drawn after `onRender` by the `draw_backend` (gl: the full-res overlay; blend2d: an anti-aliased canvas on the screen layer); the same in every game |
 | debug overlay | `debug::text` (`debug_draw.h`) | floating labels as crisp text, markers (`dbg_mark`), `r_debug_draw` hides it and the frame's lines |
-| screen helpers | `scene_helpers.h`: parent lines, entity crosses, bounding boxes, names, cameras | drawn on the debug layer every frame, in play and editing; cvars `dbg_parents`, `dbg_origins`, `dbg_bounds`, `dbg_names`, `dbg_cameras` (all on while the port is young), the engine menu's Helpers (F12); watch `dbg_helpers` |
+| screen helpers | `scene_helpers.h`: parent lines, entity crosses, bounding boxes, names, cameras | drawn on the debug layer every frame, in play and editing; cvars `dbg_parents`, `dbg_origins`, `dbg_bounds`, `dbg_names`, `dbg_cameras` (all on while the port is young), F12 > Settings > Helpers (kept between runs); watch `dbg_helpers` |
 | ImGui | `App::onImGui` | drawn at window resolution after the upscale |
 
 Frame order inside the engine: `beginFrame` -> game draws -> `endFrame`. Camera and fog are state

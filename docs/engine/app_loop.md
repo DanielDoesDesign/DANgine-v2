@@ -72,8 +72,14 @@ editor too.
 - Built-in items: File > Quit; View > Console; About > About DANgine.
 - **Settings** is a click, not a drop-down: it opens the engine's settings window (`settings_dialog.h`,
   the settings blueprint: pages on the left, each page in two columns). Pages: Display (Fullscreen,
-  FPS counter, Vsync), Rendering (Draw backend, Wireframe), Debug (Debug overlay, Collision); a module
-  or app adds one with `addEngineSettingsPage`.
+  FPS counter, Vsync), Rendering (Draw backend, Wireframe), Debug (Debug overlay, Collision), Helpers
+  (the screen helpers: parent lines, entity crosses, bounding boxes, names, cameras); a module or app
+  adds one with `addEngineSettingsPage`.
+- **Kept between runs:** the cvars given to `persistEngineSetting` (the helpers, FPS counter, draw
+  backend, wireframe, collision) are saved to `engine_settings.json` next to the executable when changed
+  in the window, and loaded after `App::onInit`. A `+cvar` on the command line wins; scripted runs
+  (`--script`) neither load nor save it. Fullscreen and vsync are left to a game's own settings, the
+  debug overlay (F1) to each run.
 - An app adds its items with `addEngineMenuItem({menu, label, run, checked, shortcut})`
   (`engine_menu.h`). The sandbox adds Edit > Level editor and Edit > Data tables.
 - Opening it frees a captured mouse. Console: `engine_menu [open|close|toggle|settings]`. Watches:

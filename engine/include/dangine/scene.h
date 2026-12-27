@@ -114,9 +114,14 @@ struct SurfaceTextures {
         const long long n = q.x + 2LL * q.y;
         return static_cast<std::size_t>(((n % 1000003) + 1000003) % 1000003);
     }
-    const std::string& floor(glm::ivec2 tile) const { return floors[square(tile) % floors.size()]; }
-    const std::string& wall(glm::ivec2 openTile) const { return walls[(square(openTile) + 1) % walls.size()]; }
-    const std::string& ceiling(glm::ivec2 tile) const { return ceilings[square(tile) % ceilings.size()]; }
+    // "" when the level has none (not a grid level).
+    const std::string& floor(glm::ivec2 tile) const { return pick(floors, square(tile)); }
+    const std::string& wall(glm::ivec2 openTile) const { return pick(walls, square(openTile) + 1); }
+    const std::string& ceiling(glm::ivec2 tile) const { return pick(ceilings, square(tile)); }
+    static const std::string& pick(const std::vector<std::string>& list, std::size_t i) {
+        static const std::string none;
+        return list.empty() ? none : list[i % list.size()];
+    }
 };
 
 // Outdoors: what colours the terrain mesh (built on load and again after sculpting).

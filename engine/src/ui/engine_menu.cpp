@@ -7,12 +7,18 @@
 #include <dangine/console.h>
 #include <dangine/cvar.h>
 #include <dangine/devtools.h>
+#include <dangine/files.h>
+#include <dangine/log.h>
 #include <dangine/settings_dialog.h>
 
 #include <imgui.h>
 #include <imgui_internal.h> // BeginViewportSideBar
 
 #include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <nlohmann/json.hpp>
 #include <format>
 #include <vector>
 
@@ -37,6 +43,8 @@ struct MenuState {
     int settingsPage = 0;
     std::vector<EngineMenuItem> items;
     std::vector<SettingsPage> pages;
+    std::vector<std::string> persisted;            // kept in engine_settings.json
+    std::map<std::string, std::string> savedValues; // as last loaded or saved
 };
 
 MenuState& state() {
@@ -63,6 +71,23 @@ void addCorePages() {
              settingsToggle("r_show_collision", "Collision", "The collision shapes over the world.");
          }},
     });
+    for (const char* cvar : {"r_fps", "draw_backend", "r_wireframe", "r_show_collision"}) persistEngineSetting(cvar);
+}
+
+std::filesystem::path engineSettingsFile() { return std::filesystem::path(executableDir()) / "engine_settings.json"; }
+
+// Writes the kept settings when one changed (checked each frame the window is open; a slider once let go).
+void saveIfChanged() {
+    MenuState& s = state();
+    bool changed = false;
+    for (const std::string& name : s.persisted)
+        if (const CVar* v = cvars().find(name); v && s.savedValues[name] != v->value) changed = true;
+    if (!changed || ImGui::IsAnyItemActive()) return;
+    if (const CVar* script = cvars().find("script_active"); script && script->asBool()) return;
+    nlohmann::json j = nlohmann::json::object();
+    for (const std::string& name : s.persisted)
+        if (const CVar* v = cvars().find(name)) j[name] = s.savedValues[name] = v->value;
+    std::ofstream(engineSettingsFile()) << j.dump(2) << "\n";
 }
 
 // The menus in bar order: File, Edit, View, the app's own (first use), About.
@@ -99,6 +124,29 @@ void addEngineMenuItem(EngineMenuItem item) {
 
 void addEngineSettingsPage(SettingsPage page) {
     if (kAvailable) state().pages.push_back(std::move(page));
+}
+
+void persistEngineSetting(const char* cvar) {
+    if (!kAvailable) return;
+    state().persisted.emplace_back(cvar);
+    if (const CVar* v = cvars().find(cvar)) state().savedValues[cvar] = v->value;
+}
+
+void loadEngineSettings(const std::vector<std::string>& skip) {
+    if (!kAvailable) return;
+    MenuState& s = state();
+    for (const std::string& name : s.persisted)
+        if (const CVar* v = cvars().find(name)) s.savedValues[name] = v->value;
+    std::ifstream f(engineSettingsFile());
+    if (!f) return;
+    const nlohmann::json j = nlohmann::json::parse(f, nullptr, false);
+    if (!j.is_object()) return;
+    for (const std::string& name : s.persisted) {
+        if (std::find(skip.begin(), skip.end(), name) != skip.end() || !j.contains(name) || !j[name].is_string()) continue;
+        cvars().set(name, j[name].get<std::string>());
+        s.savedValues[name] = j[name].get<std::string>();
+    }
+    log::info("engine: settings loaded from {}", engineSettingsFile().string());
 }
 
 bool engineMenuAvailable() { return kAvailable; }
@@ -162,6 +210,7 @@ void drawEngineMenu(EngineState& engine) {
         ImGui::PopStyleColor();
     }
     settingsDialog("Engine settings", &s.settings, s.pages, s.settingsPage);
+    if (s.settings) saveIfChanged();
     aboutWindow(engine);
 }
 

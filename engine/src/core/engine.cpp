@@ -130,6 +130,7 @@ struct CommandLine {
     std::string scriptPath;                                          // --script <file>
     bool scriptExit = false;                                         // --script-exit
     bool hidden = false;                                             // --hidden (tests: no window on screen)
+    std::vector<std::string> named;                                  // every "+cvar" given (the saved engine settings leave them)
 };
 
 // --no-mcp, --script <file>, --script-exit, --hidden, +cvar value.
@@ -151,6 +152,7 @@ CommandLine parseCommandLine(int argc, char** argv) {
         } else if (arg.size() > 1 && arg[0] == '+' && i + 1 < argc) {
             std::string name = arg.substr(1);
             std::string value = argv[++i];
+            cl.named.push_back(name);
             if (cvars().set(name, value) == CVarRegistry::SetResult::Unknown) {
                 deferred.emplace_back(std::move(name), std::move(value));
             }
@@ -282,6 +284,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         log::error("App::onInit failed");
         e.quit = true;
     }
+    if (cmdLine.scriptPath.empty()) loadEngineSettings(cmdLine.named); // the saved engine settings; scripted runs start clean
     for (const auto& [name, value] : cmdLine.deferredCvars) { // game cvars now exist
         if (cvars().set(name, value) == CVarRegistry::SetResult::Unknown) {
             log::warn("unknown cvar on command line: +{}", name);

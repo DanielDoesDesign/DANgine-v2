@@ -81,8 +81,13 @@ json probeRay(Scene& scene, const glm::vec3& origin, const glm::vec3& dir, float
         if (t >= 0.0f && t < bestT) bestT = t, best = e, bestBox = box;
     });
 
-    // World geometry: march in small steps (walls, floor, ceiling, terrain) up to the entity hit.
     const GridMap& map = scene.world.map;
+    if (!scene.world.terrain && map.width() == 0) { // no grid (a tile or scene level): its collision says what the ray meets
+        RayHit level;
+        if (scene.world.collision.raycast(origin, dir, bestT, level))
+            return {{"hit", "level"}, {"distance", std::round(level.distance * 100.0f) / 100.0f}, {"point", vec(level.point)}};
+    } else {
+    // World geometry: march in small steps (walls, floor, ceiling, terrain) up to the entity hit.
     const float step = 0.02f;
     glm::ivec2 prevTile = gridTileAt(map, origin);
     for (float t = 0.0f; t < bestT; t += step) {
@@ -111,6 +116,7 @@ json probeRay(Scene& scene, const glm::vec3& origin, const glm::vec3& dir, float
             hit["point"] = vec(p);
             return hit;
         }
+    }
     }
     if (!best) return {{"hit", "nothing"}};
     const Name* n = scene.registry.get<Name>(best);

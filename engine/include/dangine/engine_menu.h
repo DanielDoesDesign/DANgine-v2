@@ -25,6 +25,9 @@ void addEngineMenuItem(EngineMenuItem item);
 struct SettingsPage;
 // Adds a page to the engine's settings window (after Display, Rendering, Debug).
 void addEngineSettingsPage(SettingsPage page);
+// A cvar the engine's settings keep between runs (engine_settings.json next to the executable): saved
+// when changed in the window, loaded at start (a "+cvar" on the command line wins; scripted runs skip it).
+void persistEngineSetting(const char* cvar);
 // Whether this build has the menu (a debug build).
 bool engineMenuAvailable();
 bool engineMenuOpen();
