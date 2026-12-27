@@ -54,6 +54,10 @@ Hit applyHit(Scene& scene, const HitRequest& request) {
     if (!hp || hp->dead) return h;
     const Team* team = reg.get<Team>(request.target);
     h.result = resolveHit(team ? team->id : kNoTeam, request.sourceTeam, friendlyFire());
+    if (const SelfHit* self = reg.get<SelfHit>(request.target); self && request.source == request.target) {
+        if (self->mode == SelfHitMode::Ignore) h.result = HitResult::Ignore;
+        else if (self->mode == SelfHitMode::KnockbackOnly) h.result = HitResult::KnockbackOnly;
+    }
     if (h.result == HitResult::Ignore) return h;
     h.dealt = h.result == HitResult::Full ? std::max(0, static_cast<int>(request.damage)) : 0;
     hp->value = std::max(0, hp->value - h.dealt);

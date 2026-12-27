@@ -28,6 +28,10 @@ sourceTeam, mode)`: no Team on either side (`kNoTeam`) is always a full hit; ene
 teams, neither 0) always are; otherwise the hit is between allies and cvar `cb_friendly_fire`
 decides: 0 ignored, 1 knockback only, 2 full (the default, as the source).
 
+**Self-hits** (`damage.h`, the source's agent.gd `SelfHitMode`). `SelfHit { mode }` on an entity
+decides what its own hits (`source == target`: its own explosion catching it) do: `Full` (the teams
+decide, as without the component), `KnockbackOnly` or `Ignore`.
+
 **Damage events** (`damage.h`). Every dealer sends a `HitRequest` (target, source, source team,
 damage, knockback impulse, its damping, where from, a damage type such as `disc_direct`) through
 `applyHit`. It resolves the teams, takes the damage from `Health`, counts it, and calls the
@@ -42,7 +46,10 @@ for whoever moves the target; the character controller takes it once step 11 is 
 (a grenade's fuse), radius, gravity, bounce, a direct hit's damage, knockback, damping and type,
 an explosion by name, and what it does on a hit, on a wall and when its time runs out
 (`OnContact`: `Explode`, `Stop`, `Pass` (each target once: a grenade's direct hit) or `Bounce`
-(walls and floors; too slow on standable ground, it comes to rest)). `fire(scene, name, origin,
+(walls and floors; too slow on standable ground, it comes to rest)). A bouncing projectile may
+have `health` (the source's grenade): each bounce costs it the change in its speed x
+`impactDamage`, and at 0 it ends as on expiry, so a hard throw goes off on its first bounce or two
+and the lifetime is only the longest fuse. `fire(scene, name, origin,
 dir, owner, team)` launches one: an entity with a Transform and a `Projectile`. Each tick it moves,
 meets the level along its path (`CollisionWorld::raycast`) and the hurtboxes on the way (grown by
 its radius, nearest first); its owner is never hit. `onImpact(fn)` hears it meet the level.
@@ -108,7 +115,7 @@ by the game) only owns the parts and runs them in order:
 |---|---|---|
 | `guns/projectiles/projectiles.*` | `gameplay/guns/Projectiles/` | `assets/data/projectiles.csv` (a projectile per row; `explosion` names one), their sprites, impact dust |
 | `guns/explosions/explosions.*` | `common/explosion.gd`, `guns/Explosions/` | `assets/data/explosions.csv`, the explosion burst |
-| `guns/gun_controller.*` | `gameplay/guns/GunController.gd` | firing (`sf_fire`, `sf_weapon`) |
+| `guns/gun_controller.*`, `guns/gun.*`, the fire modes | `gameplay/guns/` | `assets/data/guns.csv`; slots, pitch, firing |
 | `common/hit_flash.*`, `common/hurtbox.*` | `common/hit_flash.gd`, `hurtbox.gd` | a hit's flash and sparks; its knockback to the body |
 | `common/death_drop.*`, `common/death.*` | `common/death_drop.gd`, `death.gd` | the `LootDrop` table drops, then the body goes |
 | `common/damage_labels.*` | `common/damage_labels.gd`, `floating_numbers.gd` | floating damage numbers |
@@ -126,22 +133,32 @@ The events' meaning:
 - a blast: an explosion burst; a projectile meeting a wall: a little dust; a pickup: a sparkle and
   the player's tally (`sf_coins`).
 
-| Weapon | Speed | Life | Direct | Knockback (damp) | On hit / wall / expiry | Explosion |
-|---|---|---|---|---|---|---|
-| disc | 10 | 2 s | 8 | 10 (2.5) | explode / explode / vanish | 2 m, 10 dmg, 25 kb, powers 0.5 |
-| grenade | 11 | 10 s fuse | 5 | 8 (1) | pass / bounce (0.5) / explode | 3 m in 0.2 s, 125 dmg, 20 kb, powers 0.1 / 0.5 |
-| bullet | 10 | 2 s | 10 | 20 (20) | stop / stop / vanish | none |
+The tables are the tuning: `assets/data/projectiles.csv` (speed, lifetime, radius, gravity,
+bounce, direct damage, knockback, damp, hit type, on hit / wall / expiry, explosion, and a
+grenade's `health` and `impact_damage`), `assets/data/explosions.csv` (radius, expand time,
+damage, knockback, falloff powers, horizontal / vertical / upward, damp) and
+`assets/data/guns.csv` (slot, name, fire mode, interval, projectile and speed, the hitscan guns'
+pellets, spread, range, damage, knockback, damp, pierce, the repair gun's heal, reach, latch).
+Edit them in the source tree and run `sf_reload_data`: the next shot uses them. Knockback is half
+the source's values (the user found the source's too strong). The player has
+`SelfHit Ignore` (PlayerAgent.tscn), so its own blasts never touch it.
 
-The left mouse button fires the current weapon (`sf_weapon`) level along the player's view; aiming
-with the cursor ray comes with the camera rig. Projectiles and pickups are drawn as small round
-sprites with blob shadows; targets use the character sheet with a red tint.
+**Guns** (`guns/`, the source's `gameplay/guns/`): `gun.*` (`GunSpec`, the fire-mode registry),
+`projectile_launcher.cpp` (machine gun, grenade, disc, plasma, mortar), `shotgun/`,
+`laser_rifle/`, `repair_gun/`, `tracer.*`. The source's keys: 1..3 pick slots 1..3, `=` / `-`
+cycle all eight, the wheel moves the arm's pitch (seven levels, -30..30 degrees), the left button
+held fires every `interval` toward the aim target (`agents/weapon/aim_controller.*`).
+
+Projectiles and pickups are drawn as small round sprites with blob shadows; targets use the
+character sheet with a red tint.
 
 Commands: `sf_target <x> <z> [health] [team] [loot]` (a training dummy, enemy team 2 by default;
-loot `-` for none), `sf_fire [weapon] [x z]`, `sf_weapon [name]`. Watches: `sf_player_hp`,
-`sf_targets`, `sf_target_hp` (the last spawned; 0 once killed), `sf_target_hp_1..4` (by spawn
-order since the level loaded), `sf_coins`, `sf_numbers`.
+loot `-` for none), `sf_fire [projectile] [x z]`, `sf_weapon [slot|id]`, `sf_pitch [0..6]`,
+`sf_reload_data`. Watches: `sf_player_hp`, `sf_targets`, `sf_target_hp` (the last spawned; 0 once
+killed), `sf_target_hp_1..4` (by spawn order since the level loaded), `sf_coins`, `sf_numbers`,
+`sf_gun_slot`, `sf_gun_cooldown`, `sf_gun_shots`, `sf_gun_pitch`, `sf_gun_pitch_deg`.
 
-Scenarios: `combat_disc` (8 direct damage, the target flashes, the splash a tick later),
+Scenarios (parked, port/PARKED_TESTS.md): `combat_disc` (8 direct damage, the target flashes, the splash a tick later),
 `combat_grenade` (the fuse runs out at 600 ticks; 1 m away takes 119, 2 m 111, 3.5 m nothing),
 `combat_loot` (a kill drops a coin; walking over it picks it up), `combat_particles` (a burst of 40
 rises from 0 and falls back to 0).

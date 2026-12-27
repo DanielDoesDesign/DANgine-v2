@@ -38,7 +38,7 @@ EntityId fire(Scene& scene, const ProjectileSpec& spec, const glm::vec3& origin,
     Registry& reg = scene.registry;
     const EntityId e = reg.create();
     reg.add<Transform>(e, {.position = origin, .yawDeg = yawOf(velocity)});
-    reg.add<Projectile>(e, {.spec = spec, .velocity = velocity, .owner = owner, .team = team});
+    reg.add<Projectile>(e, {.spec = spec, .velocity = velocity, .owner = owner, .team = team, .health = spec.health});
     ++detail::state().stats.fired;
     return e;
 }
@@ -128,10 +128,15 @@ void projectileSystem(Scene& scene, float dt) {
                 const float speed = glm::length(p.velocity);
                 if (speed > 1.0f || spec.onWorld != OnContact::Bounce) impacts.push_back({spec, wh.point, wh.normal});
                 if (spec.onWorld == OnContact::Bounce) {
+                    const glm::vec3 before = p.velocity;
                     p.velocity = glm::reflect(p.velocity, wh.normal) * spec.bounce;
                     t.position = wh.point + wh.normal * 0.01f;
                     // Too slow to bounce again on ground it can stand on: it lies there.
                     if (glm::length(p.velocity) < 0.5f && wh.normal.y > 0.7f) p.velocity = glm::vec3(0.0f), p.resting = true;
+                    if (spec.health > 0.0f) {
+                        p.health -= glm::length(p.velocity - before) * spec.impactDamage;
+                        if (p.health <= 0.0f) finish(spec.onExpire == OnContact::Explode ? OnContact::Explode : OnContact::Stop, t.position);
+                    }
                 } else {
                     finish(spec.onWorld, wh.point - dir * 0.01f);
                 }

@@ -27,6 +27,8 @@ class GunController {
 public:
     // Loads guns.csv, registers the fire modes; commands (sf_fire, sf_weapon, sf_pitch) and watches.
     void init(dangine::Scene& scene, dangine::particles::ParticleSystem& particles);
+    // guns.csv again (sf_reload_data); the slot in hand stays.
+    void reload(const std::string& path) { guns_ = loadGuns(path); }
     // The fixed tick: slot keys, pitch, the trigger. canFire false: the click is someone else's
     // (placing a building, the weapon HUD).
     void update(dangine::Scene& scene, float dt, const glm::vec3* aim, bool canFire);

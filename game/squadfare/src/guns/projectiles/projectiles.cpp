@@ -17,8 +17,7 @@ namespace squadfare {
 using namespace dangine;
 namespace cb = dangine::combat;
 
-namespace {
-void loadTable(const std::string& path) {
+void loadProjectiles(const std::string& path) {
     DataTable t;
     std::string error;
     if (!t.load(path, error)) return void(log::warn("squadfare: {}", error));
@@ -30,6 +29,8 @@ void loadTable(const std::string& path) {
         p.radius = t.getFloat(row, "radius", p.radius);
         p.gravity = t.getFloat(row, "gravity", p.gravity);
         p.bounce = t.getFloat(row, "bounce", p.bounce);
+        p.health = t.getFloat(row, "health", p.health);               // grenade.gd grenade_health
+        p.impactDamage = t.getFloat(row, "impact_damage", p.impactDamage); // grenade.gd impact_damage_factor
         p.damage = t.getInt(row, "damage", p.damage);
         p.knockback = t.getFloat(row, "knockback", p.knockback);
         p.damp = t.getFloat(row, "damp", p.damp);
@@ -41,10 +42,9 @@ void loadTable(const std::string& path) {
         cb::defineProjectile(p);
     }
 }
-} // namespace
 
 void Projectiles::init(particles::ParticleSystem& particles, const std::string& path) {
-    loadTable(path);
+    loadProjectiles(path);
     colours_ = {{"disc", {0.55f, 0.75f, 1.0f}}, {"grenade", {0.35f, 0.55f, 0.25f}}, {"bullet", {1.0f, 0.9f, 0.4f}}};
     particles.define({.name = "impact", .count = 6, .speedMin = 0.5f, .speedMax = 1.5f, .lifeMin = 0.15f, .lifeMax = 0.3f,
                       .sizeStart = 0.05f, .sizeEnd = 0.02f, .colorStart = {0.8f, 0.8f, 0.75f, 1.0f}, .colorEnd = {0.5f, 0.5f, 0.5f, 1.0f},

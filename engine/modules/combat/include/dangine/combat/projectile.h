@@ -34,6 +34,10 @@ struct ProjectileSpec {
     float radius = 0.1f;           // its size against hurtboxes
     float gravity = 0.0f;          // m/s^2 downwards (0: flies straight)
     float bounce = 0.5f;           // speed kept by a bounce (0..1)
+    // A bouncing projectile's own health (Squadfare's grenade): each bounce costs it the change in
+    // its speed x impactDamage, and at 0 it ends as on expiry (its fuse in practice). 0: no health.
+    float health = 0.0f;
+    float impactDamage = 0.0f;
     int damage = 0;                // a direct hit's
     float knockback = 0.0f;        // a direct hit's impulse, away from the projectile
     float damp = 5.0f;             // that knockback's damping, carried in the hit
@@ -53,6 +57,7 @@ struct Projectile {
     int team = kNoTeam;         // the hits' source team
     std::vector<EntityId> passed; // hit already (OnContact::Pass)
     bool resting = false;       // came to rest after bouncing (gravity no longer pulls it)
+    float health = 0.0f;        // left of spec.health (set at launch; unused when spec.health is 0)
 };
 
 // The game's named projectiles (defining one again replaces it).

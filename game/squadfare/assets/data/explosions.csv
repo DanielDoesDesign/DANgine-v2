@@ -1,4 +1,4 @@
 id,radius,expand,damage,knockback,damage_power,knockback_power,horizontal,vertical,upward,damp
-disc_explosion,2,0.3,10,25,0.5,0.5,1,1,3,1
-grenade_explosion,3,0.2,125,20,0.1,0.5,1,2,3,1
-bfg_explosion,7.5,0.35,300,50,1,1,1,2.5,1,1
+disc_explosion,2,0.3,10,12.5,0.5,0.5,1,1,3,1
+grenade_explosion,3,0.2,125,10,0.1,0.5,1,2,3,1
+bfg_explosion,7.5,0.35,300,25,1,1,1,2.5,1,1

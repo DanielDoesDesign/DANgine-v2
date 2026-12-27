@@ -33,6 +33,13 @@ struct Hurtbox {
     float height = 0.4f;
 };
 
+// What an entity's own hits do to it (Squadfare's agent.gd SelfHitMode): its own explosion
+// catching it, say. Without this component a self-hit lands as any other (the teams decide).
+enum class SelfHitMode : std::uint8_t { Full, KnockbackOnly, Ignore };
+struct SelfHit {
+    SelfHitMode mode = SelfHitMode::Full;
+};
+
 // The middle of the hurtbox (explosions measure their falloff to it).
 glm::vec3 hurtboxCentre(const Transform& t, const Hurtbox& h);
 // Distance from `p` to the hurtbox's surface (negative inside).

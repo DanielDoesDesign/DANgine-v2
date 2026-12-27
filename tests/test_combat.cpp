@@ -195,6 +195,39 @@ TEST_CASE("projectile: a grenade bounces, comes to rest, and explodes when its f
     resetCombat();
 }
 
+TEST_CASE("projectile: a grenade with health explodes on a hard bounce, long before its fuse") {
+    resetCombat();
+    Scene scene;
+    floor(scene);
+    registerCombat(scene);
+    defineExplosion({.name = "grenade_explosion", .radius = 3.0f, .expandTime = 0.2f, .maxDamage = 125.0f});
+    defineProjectile({.name = "grenade", .lifetime = 10.0f, .radius = 0.08f, .gravity = 3.92f, .bounce = 0.5f, .health = 20.0f,
+                      .impactDamage = 3.0f, .explosion = "grenade_explosion", .onHit = OnContact::Pass, .onWorld = OnContact::Bounce,
+                      .onExpire = OnContact::Explode});
+    const EntityId g = fire(scene, *findProjectile("grenade"), {0, 0.5f, 0}, glm::vec3(0.0f, -8.0f, 0.0f)); // into the floor
+    step(scene, 10);
+    CHECK_FALSE(scene.registry.has<Projectile>(g)); // |dv| ~ 12 m/s x 3 > 20: gone on the first bounce
+    CHECK(stats().explosions == 1);
+    resetCombat();
+}
+
+TEST_CASE("self-hit: an entity's own hit lands by its SelfHit mode") {
+    resetCombat();
+    Scene scene;
+    registerCombat(scene);
+    const EntityId e = dummy(scene, {0, 0, 0}, 100, 1);
+    applyHit(scene, {.target = e, .source = e, .sourceTeam = 1, .damage = 10});
+    CHECK(scene.registry.get<Health>(e)->value == 90); // no SelfHit: as any hit (friendly fire Full)
+    scene.registry.add<SelfHit>(e, {.mode = SelfHitMode::KnockbackOnly});
+    CHECK(applyHit(scene, {.target = e, .source = e, .sourceTeam = 1, .damage = 10}).result == HitResult::KnockbackOnly);
+    CHECK(scene.registry.get<Health>(e)->value == 90);
+    scene.registry.get<SelfHit>(e)->mode = SelfHitMode::Ignore;
+    CHECK(applyHit(scene, {.target = e, .source = e, .sourceTeam = 1, .damage = 10}).result == HitResult::Ignore);
+    CHECK(applyHit(scene, {.target = e, .source = kNoEntity, .sourceTeam = 2, .damage = 10}).result == HitResult::Full); // others still hurt it
+    CHECK(scene.registry.get<Health>(e)->value == 80);
+    resetCombat();
+}
+
 TEST_CASE("hitscan: the nearest hurtbox, unless a wall comes first; the ignored one is skipped") {
     resetCombat();
     Scene scene;

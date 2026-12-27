@@ -17,6 +17,9 @@ class ParticleSystem;
 
 namespace squadfare {
 
+// Defines (again) every projectile in the table: what sf_reload_data calls.
+void loadProjectiles(const std::string& path = "assets/data/projectiles.csv");
+
 class Projectiles {
 public:
     // Loads the table, defines the "impact" burst, subscribes to impacts.
