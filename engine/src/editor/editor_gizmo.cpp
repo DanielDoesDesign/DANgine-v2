@@ -103,6 +103,7 @@ float Editor::gizmoLength(const Camera& cam) {
     if (gizmoDrag_ >= 0) return gizmoLen_;
     static const CVar* size = cvars().find("ed_gizmo_size"); // a part of the view's height
     const float fraction = std::clamp(size ? size->asFloat() : 0.14f, 0.03f, 0.5f);
+    if (cam.ortho) return std::max(0.1f, cam.orthoHeight * fraction); // the same share of an ortho view's height
     return std::max(0.1f, gizmo3d::screenConstantLength(cam.position, gizmoAnchor(), cam.fovY, fraction));
 }
 

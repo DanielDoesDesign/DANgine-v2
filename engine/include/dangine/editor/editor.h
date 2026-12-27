@@ -91,6 +91,10 @@ std::vector<EditorSetting> editModeSettings(); // the Edit mode category's optio
 
 // The game's part in the editor.
 struct EditorHooks {
+    // A tile game's grid (cell size in metres, 0: none): entities snap to its cells' centres when
+    // placed or moved, and a nudge moves them one cell, whatever their size.
+    float entityGrid = 0.0f;
+    glm::vec2 entityGridOrigin{0.0f}; // a corner of a cell (the map's corner)
     // How the ortho views mark an entity (lights the editor tells apart itself).
     enum class Mark { Plain, Monster, Pickup };
     std::function<Mark(const Registry&, EntityId)> mark;
@@ -447,6 +451,7 @@ private:
     int selected_ = -1;
     int prefab_ = 0;           // index into scene_.prefabs.list()
     float snap_ = 0.25f;       // metres, for nudges and placement
+    glm::vec2 entityOnGrid(glm::vec2 xz) const; // the game's entity grid (EditorHooks::entityGrid), else as is
     float brush_ = 4.0f;       // terrain brush radius
     float strength_ = 1.0f;    // terrain: metres raised or lowered per stroke
     glm::vec3 cursorO_{0.0f}, cursorD_{0.0f}; // the ray under the cursor in the 3D view (cursorRay_: valid)

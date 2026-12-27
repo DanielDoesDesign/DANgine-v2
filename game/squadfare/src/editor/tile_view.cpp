@@ -101,6 +101,7 @@ void addTileView(EditorLayer& layer) {
                               "The 16 x 16 tile chunks' borders as straight grid lines at world y 0, end to end, and each chunk's index (x, z)."});
     };
     EditorHooks& h = layer.hooks;
+    h.entityGrid = 1.0f; // placement is per tile: entities sit on tile centres and move a tile at a time (tiles start at 0, 0)
     h.pointer = [prev = std::move(h.pointer)](Scene& s, const EditorHooks::Ray* ray) {
         if (prev) prev(s, ray);
         const tl::TileMap* map = tl::currentTileMap();

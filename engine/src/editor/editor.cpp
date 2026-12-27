@@ -403,7 +403,8 @@ bool Editor::place(const std::string& prefab, glm::vec2 xz, float yawDeg) {
     }
     edit();
     if (!doc_.contains("entities")) doc_["entities"] = json::array();
-    doc_["entities"].push_back({{"type", prefab}, {"pos", {snapTo(xz.x, snap_), snapTo(xz.y, snap_)}}, {"yaw", yawDeg}});
+    const glm::vec2 at = hooks_.entityGrid > 0.0f ? entityOnGrid(xz) : glm::vec2(snapTo(xz.x, snap_), snapTo(xz.y, snap_));
+    doc_["entities"].push_back({{"type", prefab}, {"pos", {at.x, at.y}}, {"yaw", yawDeg}});
     selected_ = entityCount() - 1;
     rebuildIn_ = 0.0f;
     status_ = std::format("Placed {} at {:.2f}, {:.2f}", prefab, xz.x, xz.y);
@@ -638,6 +639,7 @@ void Editor::setPos(glm::vec2 p) {
         changed();
         return;
     }
+    if (parentIndex(selected_) < 0) p = entityOnGrid(p); // a tile game's cell centre
     if (const int parent = parentIndex(selected_); parent >= 0) { // a child: the place local to its parent
         const DocPose up = docPose(parent);
         const float c = std::cos(glm::radians(up.yawDeg)), s = std::sin(glm::radians(up.yawDeg));
@@ -652,6 +654,13 @@ void Editor::setPos(glm::vec2 p) {
         t->position.z = p.y;
         if (scene_.world.terrain) t->position.y = scene_.world.terrain->heightAt(p.x, p.y) + e->value("lift", 0.0f);
     }
+}
+
+glm::vec2 Editor::entityOnGrid(glm::vec2 xz) const {
+    const float g = hooks_.entityGrid;
+    if (g <= 0.0f) return xz;
+    const glm::vec2 o = hooks_.entityGridOrigin;
+    return o + (glm::floor((xz - o) / g) + 0.5f) * g; // the centre of the cell it is in
 }
 
 void Editor::moveTo(glm::vec2 xz) {
@@ -717,7 +726,7 @@ void Editor::update(const Input& in, float dt) {
     const glm::vec2 f(-std::sin(cam.yaw), -std::cos(cam.yaw));
     const glm::vec2 fwd = std::abs(f.x) > std::abs(f.y) ? glm::vec2(f.x > 0 ? 1 : -1, 0) : glm::vec2(0, f.y > 0 ? 1 : -1);
     const glm::vec2 right(-fwd.y, fwd.x);
-    const float step = snap_ * (shift ? 4.0f : 1.0f);
+    const float step = (!blockSel_ && hooks_.entityGrid > 0.0f ? hooks_.entityGrid : snap_) * (shift ? 4.0f : 1.0f);
     // Hold the nudge key (Left Alt): WASD push the selection along the compass direction the
     // camera faces (N / E / S / W), Space / C lift and lower blocks; held keys repeat. One undo
     // step per hold. The camera keeps still meanwhile (main.cpp: nudging()).
