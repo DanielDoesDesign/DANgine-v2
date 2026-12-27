@@ -3,6 +3,7 @@
 #include "agents/visual/torso.h"
 
 #include "agents/brain/ai_brain.h"
+#include "agents/respawn/respawn.h"
 #include "agents/brain/melee_enemy_brain.h"
 #include "agents/movement/jetpack.h"
 #include "agents/movement/mover.h"
@@ -118,6 +119,7 @@ EntityId spawnAiAgent(Scene& scene, const MoveRules& rules, const PlayerArchetyp
     reg.add<cb::Team>(e, {.id = team});
     reg.add<Visual>(e, {""});
     reg.add<PartVisual>(e);
+    addRespawn(scene, e); // AdvancedAIAgent.tscn's Respawn
     return e;
 }
 

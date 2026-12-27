@@ -22,6 +22,7 @@
 #include "agents/visual/characters.h"
 #include "agents/weapon/melee_attack.h"
 #include "game_types/spawn_points.h"
+#include "agents/respawn/respawn.h"
 #include "ui/overlays/player_tracker.h"
 
 #include <dangine/agent.h>
@@ -152,6 +153,7 @@ bool Squadfare::init(GameContext& ctx) {
     registerEconomy(scene);         // team gold (buildings/economy.h)
     placement_.init(scene, occ_);   // B: the turret ghost (buildings/placement.h)
     match_.init(scene);             // the match states (match/match.h)
+    registerRespawn(scene);         // the player and AI agents die and come back
     registerSpawnPoints(scene);     // after the buildings' prefabs: spawn_point, the maps' spawn groups
     teamGame_.init(scene, playerRules_); // War: the teams (game_types/team_game.h)
     combat_.init(scene); // guns, projectiles, explosions, loot, particles (combat/combat.h)
@@ -177,7 +179,8 @@ void Squadfare::updateView(float dt) {
     agentSystem(scene, dt);
     staminaSystem(scene, dt);
     bodySystem(scene, dt);
-    cameraRigFollow(scene, in, playerFeet(), dt);
+    const std::optional<glm::vec3> observed = observer_.update(scene, in); // dead: an ally
+    cameraRigFollow(scene, in, observed ? *observed : playerFeet(), dt);
 }
 
 glm::vec3 Squadfare::playerFeet() const {
@@ -201,7 +204,9 @@ void Squadfare::update(float dt) {
     timed("jet plume", [&] { jetPlumeSystem(scene, combat_.particles()); });
     timed("placement", [&] { placement_.update(cursor, playerFeet()); }); // before combat: a click builds instead of firing
     updatePlayerTracker(ctx_->scene);
-    timed("combat", [&] { combat_.update(scene, dt, cursor, !placement_.active()); }); // projectiles, explosions, loot, particles
+    timed("respawn", [&] { respawnSystem(scene, dt); });
+    const bool playerDown = isDead(scene, scene.playerEntity);
+    timed("combat", [&] { combat_.update(scene, dt, cursor, !placement_.active() && !playerDown); }); // projectiles, explosions, loot, particles
     timed("melee", [&] { meleeAttackSystem(scene, dt); });
     if (match_.spawnersOn()) timed("spawners", [&] { spawnerSystem(scene, occ_, dt); }); // the waves wait for the match
     timed("turrets", [&] { turretSystem(scene, dt); });

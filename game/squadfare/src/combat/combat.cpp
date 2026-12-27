@@ -1,6 +1,7 @@
 #include "combat/combat.h"
 
 #include "agents/agent_factory.h"
+#include "agents/respawn/respawn.h"
 
 #include "agents/archetypes.h"
 #include "buildings/spawner/spawner_difficulty.h"
@@ -81,6 +82,7 @@ void Combat::update(Scene& scene, float dt, const glm::vec3* aim, bool canFire) 
         reg.add<cb::Hurtbox>(player, {});
         reg.add<cb::Team>(player, {.id = kPlayerTeam});
         reg.add<cb::SelfHit>(player, {.mode = cb::SelfHitMode::Ignore}); // PlayerAgent.tscn self_hit_mode = IGNORE
+        addRespawn(scene, player); // PlayerAgent.tscn's Respawn
         reg.add<lt::Collector>(player, {}); // the source's pickup bubble: 1.2 m
     }
     guns_.update(scene, dt, aim, canFire);

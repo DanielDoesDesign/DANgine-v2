@@ -40,6 +40,10 @@ struct Transform {
 // A tool's own entity (the editor's cameras): not part of the level, left out of entity lists.
 struct ToolOnly {};
 
+// Not drawn (sprites, models, rigs, blob shadows), with every child below it: a body hidden while
+// dead (Squadfare's agent.gd body.visible = false). It still collides and updates.
+struct Hidden {};
+
 // Where a moving entity stood at the previous tick. The game runs in fixed ticks and frames fall
 // between them (frameAlpha, app.h): drawing blends this with the Transform. poseSnapshotSystem
 // keeps it for everything with a Body; a teleport that should not glide sets it to the Transform.

@@ -45,6 +45,8 @@ add_library(squadfare_game STATIC
     src/ui/screens/screen_router.cpp
     src/ui/screens/widgets.cpp
     src/agents/agent_factory.cpp
+    src/agents/respawn/respawn.cpp
+    src/camera/observer.cpp
     src/agents/player_archetypes.cpp
     src/agents/brain/ai_brain.cpp
     src/game_types/game_type.cpp

@@ -25,3 +25,5 @@ done and what to confirm.
    stays on team 1: which team you play changes Commands, spawners and gold, so it waits for you.
 7. **Main menu backdrop.** The source shows `Assets/images/bg3.jpg`; ours dims the loaded level
    behind (`sf_start_level`). Copy bg3.jpg across instead? OPTIONS does nothing, as in the source.
+8. **`Hidden` went into the engine core** (`components.h`; drawing skips it and its children). The
+   source hides a dead agent's body; the engine had no way to hide an entity. Confirm the engine side.

@@ -12,6 +12,7 @@
 #include "agents/movement/move_rules.h"
 #include "navigation/tile_navigation.h"
 #include "ui/screens/screen_router.h"
+#include "camera/observer.h"
 
 #include <dangine/area_cull.h>
 #include <dangine/cvar.h>
@@ -50,6 +51,7 @@ private:
     dangine::AreaCull cull_;
     std::optional<glm::vec3> cursorPoint_;  // where the free cursor points in the world (this tick)
     Combat combat_; // step 14: weapons, loot, particles
+    Observer observer_;   // dead: the camera on an ally, a click respawns (camera/observer.h)
     TeamGame teamGame_;   // War: both teams through the agent factory (game_types/)
     Match match_;         // TowerD: pre-game, countdown, running, won / lost (match/match.h)
     ScreenRouter screens_; // the title screen and the level select (ui/screens/)
