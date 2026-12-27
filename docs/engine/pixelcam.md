@@ -46,12 +46,6 @@ moving sprite steps exactly one texel of the low-res picture at a time, in line 
 background, and the blit's sub-texel shift moves both together. (`snapPointToTexels` in
 `pixel_math.h`; unchanged with `pc_snap 0`.)
 
-**Whole texels or a glide (`pc_subtexel`).** With the sub-texel shift (1), the background glides
-while grid-snapped sprites step, so a player the camera follows rocks up to half a texel round the
-centre. At 0, the default, the blit shows the snapped picture unshifted and the screen layer and
-cursor ray go through the snapped camera: the picture steps whole texels like a 2D game, and a
-followed player stands still.
-
 **Screen sprites: world-anchored, not in the world.** A bar over a head, a speech bubble, a marker
 with graphics: drawn on the screen layer (never upscaled or in the low-res frame), placed
 from the world through the camera on its texel grid, and grown or shrunk with the zoom like the world's pixel art at
@@ -132,7 +126,6 @@ the same snap, blit shift and screen canvas, its lines sized from the camera's o
 | `pc_zoom_step` | 0.1 | zoom levels per wheel notch |
 | `pc_res_scale` | 1 | pixel density: the lines x this, the view the same (0.25…2) |
 | `pc_snap` | 1 | snap to texels and shift the blit |
-| `pc_subtexel` | 0 | 1: the picture glides by parts of a texel; 0: it steps whole texels (2D look) |
 | `pc_upscale` | 1 | 0 nearest, 1 smooth pixel |
 | `pc_ui_height` | 360 | the screen layer's canvas height |
 
