@@ -52,6 +52,10 @@ public:
     virtual bool pointerDown(int button) const = 0;
     // A key (or mouse button) that went down this frame, for "press a key" prompts.
     virtual std::optional<Key> anyPressed() const = 0;
+    // Muted: keys, clicks, the wheel and mouse movement read as nothing (the pointer keeps its
+    // place). The scene machine mutes it for a state a state above filters input from.
+    virtual void setMuted(bool muted) = 0;
+    virtual bool muted() const = 0;
 };
 
 // Names for key bindings: SDL's key names ("W", "Space", "Left Shift", "F4") and

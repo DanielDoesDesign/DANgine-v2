@@ -1,6 +1,7 @@
 #include <dangine/scene_machine.h>
 
 #include <dangine/console.h>
+#include <dangine/input.h>
 #include <dangine/log.h>
 #include <dangine/scene.h>
 
@@ -95,8 +96,10 @@ bool SceneMachine::apply() {
 }
 
 void SceneMachine::update(float dt) {
-    if (running_.empty()) return;
-    if (Scene* s = currentScene()) running_.back().state->update(*s, dt);
+    for (size_t i = running_.size(); i-- > 0;) {
+        if (Scene* s = sceneAt(i)) running_[i].state->update(*s, dt);
+        if (!running_[i].state->updatesBelow()) break;
+    }
 }
 
 void SceneMachine::imgui() {
@@ -109,8 +112,20 @@ bool SceneMachine::onEscape() {
 }
 
 void SceneMachine::render(SceneFrame& frame) {
-    for (size_t i = 0; i < running_.size(); ++i)
+    if (running_.empty()) return;
+    size_t first = running_.size() - 1; // the lowest state drawn
+    while (first > 0 && running_[first].state->drawsBelow()) --first;
+    size_t heard = running_.size() - 1; // the lowest state that reads input
+    while (heard > 0 && running_[heard].state->inputBelow()) --heard;
+    Input& in = input();
+    const bool wasMuted = in.muted();
+    for (size_t i = first; i < running_.size(); ++i) {
+        frame.input = i >= heard;
+        in.setMuted(wasMuted || !frame.input);
         if (Scene* s = sceneAt(i)) running_[i].state->render(*s, frame);
+    }
+    in.setMuted(wasMuted);
+    frame.input = true;
 }
 
 const std::string& SceneMachine::current() const {

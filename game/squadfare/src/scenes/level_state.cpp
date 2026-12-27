@@ -313,7 +313,7 @@ void LevelState::render(Scene&, SceneFrame& f) {
         DANGINE_ZONE("combat draw");
         combat_.draw(r, frame.alpha);
     }
-    if (!editing) {
+    if (!editing) { // under the pause menu the machine mutes input: the HUD shows, its buttons hear nothing
         DANGINE_ZONE("hud");
         placement_.draw(r);
         drawHud(r);

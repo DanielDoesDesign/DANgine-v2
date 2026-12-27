@@ -79,6 +79,7 @@ void InputImpl::afterUpdate() {
 }
 
 bool InputImpl::pointerDown(int button) const {
+    if (muted_) return false;
     static constexpr std::uint32_t kMasks[] = {SDL_BUTTON_LMASK, SDL_BUTTON_RMASK, SDL_BUTTON_MMASK};
     if (captured_ || button < 0 || button > 2) return false;
     if (buttonFrames_[static_cast<std::size_t>(button)] > 0) return true;
@@ -86,6 +87,7 @@ bool InputImpl::pointerDown(int button) const {
 }
 
 std::optional<Key> InputImpl::anyPressed() const {
+    if (muted_) return std::nullopt;
     for (std::size_t i = 0; i < kKeys; ++i) {
         if (current_[i] && !previous_[i]) return static_cast<Key>(i);
     }
@@ -117,11 +119,13 @@ std::optional<Key> keyFromName(const std::string& name) {
 }
 
 bool InputImpl::down(Key key) const {
+    if (muted_) return false;
     const auto i = static_cast<std::size_t>(key);
     return i < kKeys && current_[i];
 }
 
 bool InputImpl::pressed(Key key) const {
+    if (muted_) return false;
     const auto i = static_cast<std::size_t>(key);
     return i < kKeys && current_[i] && !previous_[i];
 }

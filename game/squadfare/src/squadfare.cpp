@@ -1,6 +1,7 @@
 #include "squadfare.h"
 
 #include "scenes/level_state.h"
+#include "scenes/paused_state.h"
 
 #include <dangine/cvar.h>
 #include <dangine/levels.h>
@@ -14,7 +15,11 @@ using namespace dangine;
 
 bool Squadfare::init(GameContext& ctx) {
     GameContext* c = &ctx;
+    SceneMachine* m = &ctx.scenes;
     ctx.scenes.add({.name = "level", .make = [c] { return std::make_unique<LevelState>(*c); }});
+    ctx.scenes.add({.name = "paused", .over = true, .ownsScene = false, .make = [m] { return std::make_unique<PausedState>(*m); }});
+    ctx.scenes.allow("level", {"paused", "level"});
+    ctx.scenes.allow("paused", {"level"});
     return true;
 }
 

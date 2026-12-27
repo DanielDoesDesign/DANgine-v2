@@ -24,7 +24,14 @@ game's**, except the engine's own intro and "no game" state.
 - **Over-states:** a kind marked `over` (paused) is entered on top of the current state, which stays
   in memory, not updated but still drawn beneath. Going back to the state beneath resumes the same
   object; going anywhere else leaves both. With `ownsScene` false it works on the scene beneath.
-- `update(dt)` ticks the top state only; `render(frame)` draws every running state, bottom first.
+- **v1's filters**, read from the top state down: each state says what it lets through to the ones
+  beneath. `updatesBelow` (default false: the state beneath is frozen), `inputBelow` (default false:
+  it reads no input) and `drawsBelow` (default true: it is still drawn). `update(dt)` ticks the top
+  state and goes down while each lets it through; `render(frame)` draws from the lowest state shown,
+  bottom first. A state a state above filters input from draws with `Input` muted
+  (`Input::setMuted`: keys, clicks, the wheel and mouse movement read as nothing) and
+  `SceneFrame::input` false, so its HUD shows but its buttons hear nothing. This replaces v1's bool
+  returns from update, draw and handleEvent: input here is polled, not handed out as events.
 
 ## The intro
 

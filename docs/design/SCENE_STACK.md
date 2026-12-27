@@ -1,6 +1,6 @@
 # Scene state machine: the menu is a scene, levels load behind a loading screen
 
-Status: steps 1–4 done (2026-12-27); step 5 (paused) next. Guide: `docs/engine/scenes.md`. The UI plan (`UI.md`) builds on it.
+Status: steps 1–5 done (2026-12-27); step 6 (loading) next. Guide: `docs/engine/scenes.md`. The UI plan (`UI.md`) builds on it.
 
 ## What the user asked
 
@@ -88,7 +88,7 @@ v1's StateStack. **The states and their scenes live in the game.**
    tools and helpers look up the current scene. The engine suite passes.
 4. **Done** (first cut). **Squadfare split:** game-wide registrations stay in `init`; everything per level moves into the
    level state's setup. The game plays as now, with the level as a state.
-5. **The paused state:** the level frozen and drawn beneath the pause menu.
+5. **Done.** **The paused state:** the level frozen and drawn beneath the pause menu.
 6. **The loading state:** the level built in the background with progress, then swapped in.
 7. **The menu state:** its own scene, rebuilt on every entry; exiting a game frees the level.
 8. **The editor:** attaches to the current scene and lets go of it.
@@ -100,6 +100,10 @@ v1's StateStack. **The states and their scenes live in the game.**
   enter, so its commands and watches are registered on each entry (a name registered again replaces
   the old one). Before the menu state (step 7), the ones that reach the level state's members must
   find it through the machine, or they point at a freed state from the menu.
+- Step 5: the pause menu is Squadfare's `paused` state (over the level, no scene of its own). The
+  user pointed at v1's filtering: states let update, input and drawing through to the ones beneath
+  (`updatesBelow`, `inputBelow`, `drawsBelow`), and the machine mutes `Input` for a state cut off from
+  it, so the level's HUD under the pause menu shows but cannot be clicked.
 - `scene_go level` from a level rebuilds it from scratch (the old scene freed): checked, the game and
   Quick Edit run on the new one.
 

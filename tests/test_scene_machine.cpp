@@ -139,3 +139,24 @@ TEST_CASE("scene machine: prepare runs on each new scene before enter; the machi
     }
     CHECK(g_log == std::vector<std::string>{"prepare", "enter intro", "exit intro", "destroy intro"});
 }
+
+namespace {
+// An overlay that lets play go on beneath it (v1's filter: update returns true).
+class PassingOverlay final : public LoggedState {
+public:
+    PassingOverlay() : LoggedState("overlay") {}
+    bool updatesBelow() const override { return true; }
+};
+} // namespace
+
+TEST_CASE("scene machine: updates go down from the top while each state lets them through (v1's filter)") {
+    Fixture f;
+    f.m.add({.name = "overlay", .over = true, .ownsScene = false, .make = [] { return std::make_unique<PassingOverlay>(); }});
+    f.m.allow("level", {"paused", "menu", "overlay"});
+    f.to("menu");
+    f.to("level");
+    f.to("overlay");
+    g_log.clear();
+    f.m.update(1.0f / 60.0f);
+    CHECK(g_log == std::vector<std::string>{"update overlay", "update level"}); // top first, then through
+}

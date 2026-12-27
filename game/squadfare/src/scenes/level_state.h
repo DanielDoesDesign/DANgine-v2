@@ -46,7 +46,11 @@ public:
     void render(dangine::Scene& scene, dangine::SceneFrame& f) override;
     bool wantsMouseCapture() const override { return false; } // aimed with the free cursor
     bool freeCursor() const override { return true; }
-    bool onEscape(dangine::Scene&) override { return carry_.escape() || station_.escape() || screens_.escape(levelOk_); } // the station; the level select back to the title; pause
+    // The carry, the station, the level select back to the title; else in a level: the paused state.
+    bool onEscape(dangine::Scene&) override {
+        if (carry_.escape() || station_.escape() || screens_.escape(levelOk_)) return true;
+        return levelOk_ && !screens_.open() && ctx_->scenes.go("paused");
+    }
 
 private:
     void drawHud(dangine::Renderer& r); // the screen layer: title, zoom, jetpack fuel

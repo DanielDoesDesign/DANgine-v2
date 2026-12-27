@@ -32,6 +32,8 @@ struct NoInput final : Input {
     bool pointerClicked() const override { return false; }
     bool pointerDown(int) const override { return false; }
     std::optional<Key> anyPressed() const override { return std::nullopt; }
+    void setMuted(bool) override {}
+    bool muted() const override { return false; }
 };
 
 bool sameYaw(float a, float b) { return std::abs(std::remainder(a - b, glm::two_pi<float>())) < 1.0f * kDeg; }

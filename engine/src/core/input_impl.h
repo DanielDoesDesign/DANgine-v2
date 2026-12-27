@@ -26,9 +26,11 @@ public:
 
     bool down(Key key) const override;
     bool pressed(Key key) const override;
-    glm::vec2 mouseDelta() const override { return mouseDelta_ + injectedMouse_; }
-    float mouseWheel() const override { return wheel_ + injectedWheel_; }
-    float frameWheel() const override { return frameWheel_; }
+    glm::vec2 mouseDelta() const override { return muted_ ? glm::vec2(0.0f) : mouseDelta_ + injectedMouse_; }
+    float mouseWheel() const override { return muted_ ? 0.0f : wheel_ + injectedWheel_; }
+    float frameWheel() const override { return muted_ ? 0.0f : frameWheel_; }
+    void setMuted(bool muted) override { muted_ = muted; }
+    bool muted() const override { return muted_; }
     bool mouseCaptured() const override { return captured_; }
     void setMouseCaptured(bool captured) override;
     bool freeCursor() const override { return freeCursor_; }
@@ -36,7 +38,7 @@ public:
     glm::vec2 pointer() const override {
         return captured_ ? glm::vec2(-1.0f) : pointerFrames_ > 0 ? injectedPointer_ : pointer_;
     }
-    bool pointerClicked() const override { return (clicked_ || injectedClick_) && !captured_; }
+    bool pointerClicked() const override { return (clicked_ || injectedClick_) && !captured_ && !muted_; }
     bool pointerDown(int button) const override;
     std::optional<Key> anyPressed() const override;
     void setPointer(glm::vec2 ui) { pointer_ = ui; } // engine: real cursor in UI pixels (an injected one wins)
@@ -71,6 +73,7 @@ public:
 
 private:
     static constexpr std::size_t kKeys = 512;
+    bool muted_ = false; // setMuted
     SDL_Window* window_ = nullptr;
     std::array<bool, kKeys> current_{};
     std::array<bool, kKeys> previous_{}; // as the last update saw them: pressed = down now, up then

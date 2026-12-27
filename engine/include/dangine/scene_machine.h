@@ -53,6 +53,7 @@ struct SceneFrame {
     FrameContext& frame;
     Camera camera;
     GameView view = GameView::Play;
+    bool input = true; // the states above let input through to this one (else Input is muted while it draws)
 };
 
 // One entry of a state: made when it is entered, destroyed when it is left. Each hook gets its scene
@@ -69,6 +70,13 @@ public:
     virtual bool onEscape(Scene&) { return false; }      // true if taken
     virtual bool wantsMouseCapture() const { return false; } // as App::wantsMouseCapture
     virtual bool freeCursor() const { return false; }    // Input::setFreeCursor (aimed with the mouse)
+
+    // DANgine v1's filters, read from the top state down: what this state lets through to the states
+    // beneath it. The defaults suit a state over another (paused): the one beneath is drawn, frozen
+    // and deaf. A transparent overlay that lets play go on returns true from the first two.
+    virtual bool updatesBelow() const { return false; } // the states beneath tick too
+    virtual bool inputBelow() const { return false; }   // the states beneath read input (else muted for them)
+    virtual bool drawsBelow() const { return true; }    // the states beneath are drawn (false: this covers the screen)
 };
 
 // A state as registered: its name, how it sits, and its factory.
@@ -105,9 +113,10 @@ public:
     // Applies the request, if any; between frames. True when a transition happened.
     bool apply();
 
-    // The top state's update, on its scene.
+    // The top state's update, and down the stack while each lets updates through (updatesBelow).
     void update(float dt);
-    // Every running state's render, bottom first.
+    // The running states drawn (down from the top while each drawsBelow), bottom first; Input muted
+    // for those a state above filters input from (inputBelow).
     void render(SceneFrame& frame);
     // The top state's imgui and escape (false with none running).
     void imgui();

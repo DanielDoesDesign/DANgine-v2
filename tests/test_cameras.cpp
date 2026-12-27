@@ -31,6 +31,8 @@ struct TestInput final : Input {
     bool pointerClicked() const override { return false; }
     bool pointerDown(int) const override { return false; }
     std::optional<Key> anyPressed() const override { return std::nullopt; }
+    void setMuted(bool) override {}
+    bool muted() const override { return false; }
 };
 bool near(glm::vec3 a, glm::vec3 b, float eps = 1e-3f) { return glm::length(a - b) < eps; }
 } // namespace
