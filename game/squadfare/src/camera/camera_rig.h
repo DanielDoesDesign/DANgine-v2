@@ -29,7 +29,7 @@ struct CameraRig {
     int targetDir = 7;        // unwrapped: the turn's end, the short way
     float turnSeconds = 0.3f; // a 45-degree turn's ease
     float pitchSpeed = 1.0f;  // rad/s on Up/Down (keyboard_rotation_speed)
-    float followRate = 2.0f;  // 1/s toward the player
+    float followRate = 2.0f;  // 1/s toward the player (sf_cam_follow; 0: locked on the player)
     dangine::EntityId camera = dangine::kNoEntity;
     // The eased turn (degrees).
     float fromYaw = 0.0f, toYaw = 0.0f, turnT = 0.0f;

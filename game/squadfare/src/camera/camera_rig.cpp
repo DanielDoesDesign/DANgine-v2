@@ -2,6 +2,7 @@
 
 #include <dangine/camera/iso_camera.h>
 #include <dangine/components.h>
+#include <dangine/cvar.h>
 #include <dangine/devtools.h>
 #include <dangine/input.h>
 #include <dangine/math.h>
@@ -24,6 +25,8 @@ constexpr float kOrthoHeight = 10.129f; // in play the pixel camera's zoom sizes
 constexpr float kDistance = 50.0f;
 constexpr float kPitch = -30.0f;
 constexpr int kStartDirection = 7; // north-west
+
+CVar* g_follow = nullptr; // sf_cam_follow
 
 using math::wrapAngle;
 float wrapDeg(float d) { return math::wrapAngleDeg(d); } // (-180, 180]
@@ -142,8 +145,11 @@ void cameraRigFollow(Scene& scene, Input& in, const glm::vec3& target, float dt)
         g->t.yawDeg = wrapDeg(g->r.fromYaw + (g->r.toYaw - g->r.fromYaw) * k);
         if (g->r.turnT >= g->r.turnSeconds) g->r.turning = false;
     }
+    if (g_follow) g->r.followRate = g_follow->asFloat();
     const glm::vec3 d = target - g->t.position;
-    if (glm::length(d) > 4.0f) { // a teleport: there at once
+    if (g->r.followRate <= 0.0f) { // locked: the player is the dead centre, blended with it
+        g->t.position = target;
+    } else if (glm::length(d) > 4.0f) { // a teleport: there at once
         g->t.position = target;
         snapPose(scene, g->e);
     } else {
@@ -155,6 +161,7 @@ void cameraRigFollow(Scene& scene, Input& in, const glm::vec3& target, float dt)
 
 void registerCameraRig(Scene& scene) {
     Scene* s = &scene;
+    g_follow = cvars().add("sf_cam_follow", "0", "Squadfare: the camera's follow rate toward the player, 1/s (0: locked on the player, no easing; the source eased at 2)");
     const auto pose = [s]() -> const Transform* { return s->registry.get<Transform>(cameraRig(*s)); };
     watch("rig_dir", [s] { return rigDirection(*s); },
           "camera rig: the direction it faces, 0 north (-Z) .. 7, clockwise in 45-degree steps");
