@@ -19,6 +19,7 @@ simple graphics, but craftly made. Old school vibes.
   - `BLENDER.md`: M15, the Blender cave-level pipeline.
   - `STREAMING.md`: linked portals between worlds, and authoring.
   - `AI.md`: backlog: GOAP decision making for allies, NPCs and enemies; recruiting companions.
+  - `AUDIO.md`: audio library options for Squadfare (miniaudio recommended), waiting on the user's pick.
 
 ## The engine / game line
 
