@@ -18,8 +18,8 @@ using dangine::pixelcam::ScreenSprite;
 namespace {
 
 constexpr int kW = 24, kH = 16;     // the picture, in its own pixels
-constexpr float kDensity = 2.0f;    // two of its pixels a world texel: 12 x 8 texels in the world
-constexpr float kAboveHead = 0.85f; // metres over the feet: just over the head (48 px cells at 64 px a metre)
+constexpr float kDensity = 1.0f;    // one of its pixels a world texel, as the world's pixel art
+constexpr float kAboveHead = 0.5f;  // metres over the feet: close over the head
 
 CVar* g_on = nullptr;
 TextureHandle g_texture = 0;
