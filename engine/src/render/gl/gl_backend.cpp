@@ -564,6 +564,7 @@ public:
     }
     void setLightLevels(int levels) override { lightLevels_ = levels; }
     void setBrightness(float gamma) override { brightness_ = std::clamp(gamma, 0.2f, 4.0f); }
+    void setContrast(float factor) override { contrast_ = std::clamp(factor, 0.0f, 16.0f); }
     void setEffectsTime(float seconds) override {
         if (seconds != effectsTime_) effectsTime_ = seconds, volumeDirty_ = true;
     }
@@ -717,6 +718,7 @@ public:
             glProgramUniform4f(blitProgram_, 0, src.x, static_cast<float>(height_) - src.y - src.w, src.z, src.w); // GL rows
             glProgramUniform2f(blitProgram_, 1, static_cast<float>(width_), static_cast<float>(height_));
             glProgramUniform1i(blitProgram_, 2, smooth ? 1 : 0);
+            glProgramUniform1f(blitProgram_, 3, contrast_);
             glUseProgram(blitProgram_);
             glBindTextureUnit(0, colorTex_);
             glBindSampler(0, smooth ? linearSampler_ : 0);
@@ -731,7 +733,7 @@ public:
                 glDisable(GL_CULL_FACE);
                 glEnable(GL_BLEND);
                 glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA); // premultiplied (cut-out: alpha 0 or 1)
-                composite(actorTex_);
+                composite(actorTex_, false, contrast_);
                 glDisable(GL_BLEND);
             }
             if (overlay) { // the overlay target is the picture's size and place
@@ -1020,9 +1022,10 @@ private:
     void compositeOverlay(bool straight) { composite(ovResolveTex_, straight); }
 
     // Draws a picture-sized texture over the bound framebuffer's viewport (premultiplied, or straight).
-    void composite(GLuint texture, bool straight = false) {
+    void composite(GLuint texture, bool straight = false, float contrast = 1.0f) {
         glUseProgram(compositeProgram_);
         glProgramUniform1i(compositeProgram_, 0, straight ? 1 : 0);
+        glProgramUniform1f(compositeProgram_, 1, contrast);
         glBindTextureUnit(0, texture);
         glBindVertexArray(emptyVao_);
         glDrawArrays(GL_TRIANGLES, 0, 3);
@@ -1346,6 +1349,7 @@ private:
     WorldLight light_;
     int lightLevels_ = 8;
     float brightness_ = 1.0f; // setBrightness
+    float contrast_ = 1.0f;   // setContrast: the blit and the actor layer's composite
     RenderStats stats_, lastStats_;
     int width_ = 0, height_ = 0;      // the frame
     int texW_ = 0, texH_ = 0;          // its storage (bigger while reserved; the frame is its bottom-left)

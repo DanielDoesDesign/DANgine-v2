@@ -243,6 +243,9 @@ public:
     // Brightness of the 3D scene (world, sprites, sky; not the UI): a gamma curve, 1 = as authored,
     // above 1 lifts the shadows.
     virtual void setBrightness(float /*gamma*/) {}
+    // Contrast of the shown picture (the world frame as it is upscaled, and the actor layer; not the UI
+    // or the debug overlay): colours pushed away from mid-grey by this factor, 1 = as made.
+    virtual void setContrast(float /*factor*/) {}
     // The clock of the renderer's own effects (the haze lights' flame flicker), in seconds. Until
     // it is set they run on the wall clock; a game that passes its own clock stops them when it pauses.
     virtual void setEffectsTime(float /*seconds*/) {}

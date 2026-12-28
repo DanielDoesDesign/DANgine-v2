@@ -52,6 +52,10 @@ cursor follow the blit's source, so they stay lined up with the world. The pixel
 `shownTexture()` is the finished picture: the blit, the screen layer and the overlay, composed at
 the window's size, so a viewport shows what the game window would.
 
+`setContrast` (cvar `r_contrast`, 1 = as made) pushes the shown picture's colours away from mid-grey:
+applied in the blit and in the actor layer's composite, never to the UI or the debug overlay, so it
+only acts on an upscaled frame. Squadfare's experimental low-health effect drives it.
+
 ## Offscreen targets
 
 `createRenderTexture` + `beginOffscreen` / `endOffscreen` draw into a texture, `readTexture` reads it
