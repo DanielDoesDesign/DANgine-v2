@@ -37,6 +37,7 @@ public:
         editor_ = std::make_unique<Editor>(ctx.scene(), layer_.hooks); // rebound by setScene
         editor_->setModules(layer_.modules);
         editor_->setQuickEdit(layer_.quickEdit);
+        editor_->setStudioPanels(layer_.studioPanels);
         editor_->setViewHomes(EditorViewMode::Game, layer_.studioView);
         if (layer_.modules & edmod::Thumbnails) { // the Place palette's pictures
             thumbs_ = std::make_unique<Thumbnails>();

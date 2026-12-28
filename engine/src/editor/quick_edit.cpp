@@ -52,6 +52,11 @@ bool Editor::studioShown(const std::string& id) const {
     return it == studioShown_.end() || it->second;
 }
 
+bool Editor::floatingShown(const std::string& id) const {
+    const auto it = studioShown_.find(id);
+    return it != studioShown_.end() && it->second;
+}
+
 void Editor::setStudioShown(const std::string& id, bool on) {
     studioShown_[id] = on;
     saveQuickEdit();

@@ -81,6 +81,10 @@ public:
     // line with the background. Unchanged when the camera did not snap (pc_snap 0).
     glm::vec3 snapPoint(const glm::vec3& world) const;
 
+    // The range pc_zoom is held in, inside the config's [zoomMin, zoomMax] (the frame is allocated for
+    // that): a game narrows it for its play camera and widens it back for a tool's. Clamps pc_zoom.
+    void setZoomRange(float min, float max);
+    glm::vec2 zoomRange() const { return range_; } // x min, y max
     // Adds `levels` to pc_zoom (clamped to the zoom range): what a zoom key calls.
     void zoomBy(float levels);
     // The wheel: pc_zoom_step levels a notch; away from you zooms in.
@@ -104,6 +108,7 @@ public:
 private:
     Renderer* renderer_ = nullptr;
     ZoomConfig config_;
+    glm::vec2 range_{-2.0f, 1.0f}; // setZoomRange; the config's at attach
     CVar* zoomTarget_ = nullptr;
     CVar* zoomSpeed_ = nullptr;
     CVar* zoomStep_ = nullptr;

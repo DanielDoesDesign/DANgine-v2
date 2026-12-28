@@ -33,6 +33,8 @@ struct EditorLayer {
     EditorHooks hooks;
     // F4's Quick Edit: what it does beyond pausing under its menu bar (editor.h). Empty: only that.
     QuickEdit quickEdit;
+    // The studio's floating panels of the game (its View menu ticks them): studio only.
+    std::vector<StudioPanel> studioPanels;
     // addEditorSetting / addEditModeOverride calls: run before the editor settings load.
     std::function<void()> addSettings;
 };

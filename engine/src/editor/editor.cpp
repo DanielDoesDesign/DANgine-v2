@@ -1315,6 +1315,11 @@ void Editor::studioMenuBar() {
         if (has(edmod::Ortho) && ImGui::MenuItem("Four views", nullptr, maximized_.empty())) showOrtho_ = true, setMaximized("");
         if (ImGui::MenuItem("3D only", nullptr, maximized_ == "3D")) setMaximized("3D"); // (each view: Maximise / Restore)
         if (has(edmod::Ortho) && ImGui::MenuItem("Frame selection", "F")) frameViews_ = true;
+        if (!studioPanels_.empty()) { // the floating panels: ticked here (the docked ones: Settings > View)
+            ImGui::Separator();
+            for (const StudioPanel& p : studioPanels_)
+                if (ImGui::MenuItem(p.title.c_str(), nullptr, floatingShown(p.id))) setStudioShown(p.id, !floatingShown(p.id));
+        }
         ImGui::Separator();
         if (ImGui::MenuItem("Reset layout")) layoutBuilt_ = false, maximized_.clear(), splitSizes_.clear(), restoreSplits_ = false;
         ImGui::EndMenu();
@@ -1485,6 +1490,15 @@ void Editor::levelWorkspace(ImGuiViewport* vp) {
     panel("properties", "Properties", false, [this] { selectionUi(); });
     for (const QuickEditPanel& p : quick_.panels) // the game's, as in Quick Edit
         panel(p.id.c_str(), std::format("{}###studio_{}", p.title, p.id), true, [this, &p] { p.draw(*this); });
+    for (const StudioPanel& p : studioPanels_) { // floating, once ticked in the View menu
+        if (!floatingShown(p.id)) continue;
+        bool open = true;
+        ImGui::SetNextWindowSize(ImVec2(320.0f, 0.0f), ImGuiCond_FirstUseEver);
+        ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_FirstUseEver, ImVec2(0.5f, 0.5f));
+        if (ImGui::Begin(std::format("{}###floating_{}", p.title, p.id).c_str(), &open)) p.draw(*this);
+        ImGui::End();
+        if (!open) setStudioShown(p.id, false);
+    }
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
     // A maximised view: only it is submitted, so its docked neighbours give it their room.
     const auto shown = [&](const char* view) { return maximized_.empty() || maximized_ == view; };

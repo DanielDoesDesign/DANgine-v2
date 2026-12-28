@@ -12,7 +12,23 @@ world. The plan and its status are in `docs/design/SQUADFARE.md`; the decisions 
   8-direction sprite and blob shadow (@ref sprites). `level <name>` loads one of the nine maps
   (@ref squadfare_maps). In debug builds F4 edits the live level and F4 again plays on.
 - `build/debug/squadfare/squadfare-editor.exe` (debug only): the same game opened in the studio.
-- Tests: parked until there is a playable slice (`DANGINE_SQUADFARE_SCENARIOS`, off; port/PARKED_TESTS.md). Levels are `assets/maps/<name>.SFlevel` (JSON inside for now; tile levels only: `setLevelFiles` in `gameRun`).
+- Tests: parked until there is a playable slice (`DANGINE_SQUADFARE_SCENARIOS`, off; port/PARKED_TESTS.md). Levels are `assets/maps/<name>.SFlevel` (JSON inside for now; tile levels only: `src/levels/level_format.cpp`).
+
+## Game settings
+
+Game-wide values the studio sets for every build (not a player's options): cvars kept in
+`assets/data/game_settings.json` (`src/settings/game_settings.h`), edited in the studio's floating
+**Squadfare** panel (View > Squadfare, `src/editor/game_settings_panel.cpp`), saved to the build and
+the source tree as each edit is let go.
+
+| Cvar | Default | What |
+|---|---|---|
+| `sf_zoom_min` | -2 | the play camera's closest zoom (pixel camera levels) |
+| `sf_zoom_max` | 1 | its farthest |
+| `sf_zoom_default` | 0 | the zoom each level starts at |
+
+The range holds while the camera follows the player (`PixelCamera::setZoomRange`); the editor's
+camera (F4, the studio) has the pixel camera's whole range, -2 to 1, the frame being allocated for it.
 
 ## Code
 

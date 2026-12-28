@@ -211,7 +211,10 @@ glm::vec3 LevelState::playerFeet() const {
 }
 
 void LevelState::update(Scene&, float dt) {
-    if (load_->finished) levelOk_ = load_->ok, load_->finished = false; // back from the loading state
+    if (load_->finished) { // back from the loading state: the level starts at the game's zoom
+        levelOk_ = load_->ok, load_->finished = false;
+        if (const CVar* z = cvars().find("sf_zoom_default")) cvars().set("pc_zoom", z->value);
+    }
     if (load_->restart) { // the pause menu's LOAD: a new level state, built behind the loading screen
         load_->restart = false;
         ctx_->scenes.go("level");
@@ -299,7 +302,16 @@ void LevelState::render(Scene&, SceneFrame& f) {
     }
     // In play the source's keys zoom (T / G) and set the resolution (Y / H); the wheel is the arm's
     // pitch (guns/gun_controller.h). In F4 the editor zooms the camera, above.
-    if (mode == GameView::Play) zoomKeys(pixelCamera_, frame.dt);
+    // Following the player the zoom keeps to the game's range (sf_zoom_min / max: game settings); the
+    // editor's camera (F4) has the pixel camera's whole range.
+    if (mode == GameView::Play) {
+        const CVar* lo = cvars().find("sf_zoom_min");
+        const CVar* hi = cvars().find("sf_zoom_max");
+        pixelCamera_.setZoomRange(lo ? lo->asFloat() : -2.0f, hi ? hi->asFloat() : 1.0f);
+        zoomKeys(pixelCamera_, frame.dt);
+    } else {
+        pixelCamera_.setZoomRange(pixelCamera_.config().zoomMin, pixelCamera_.config().zoomMax);
+    }
     pixelCamera_.update(frame.dt); // the zoom eases (also in F4, the game stopped)
     const Camera shown = iso->shownView();
     const glm::vec3 focus = shown.position + shown.forward() * iso->distance();

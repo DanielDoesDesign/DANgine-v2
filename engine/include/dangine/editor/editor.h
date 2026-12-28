@@ -131,6 +131,14 @@ struct QuickEditPanel {
     std::string title; // its window's title
     std::function<void(Editor&)> draw; // its contents (Editor::viewControls, gameToolControls, the game's own)
 };
+// A floating panel of the studio only (not Quick Edit): ticked in its View menu, hidden at first,
+// whether it is shown saved with the other panels' ticks. The editor's own (World lighting) and the
+// game's (EditorLayer::studioPanels).
+struct StudioPanel {
+    std::string id;    // saved with the ticks
+    std::string title; // its window's title and its View menu item
+    std::function<void(Editor&)> draw;
+};
 struct QuickEdit {
     bool camera = false;  // the editor's camera drives the view (the game camera's free turn and pan; the fly key)
     bool picking = false; // the cursor picks in the 3D view; the gizmo, the tools and their keys act there
@@ -169,6 +177,9 @@ public:
     // the views. Off: Quick Edit (the game's QuickEdit says what it shows).
     void setStudio(bool on) { studio_ = on; }
     void setQuickEdit(QuickEdit quick) { quick_ = std::move(quick); }
+    void setStudioPanels(std::vector<StudioPanel> panels) { studioPanels_ = std::move(panels); }
+    // A floating studio panel shown (StudioPanel: hidden until ticked).
+    bool floatingShown(const std::string& id) const;
     bool ownsCamera() const { return studio_ || quick_.camera; } // the editor's camera drives the view
     bool picks() const { return studio_ || quick_.picking; }     // the cursor, gizmo and tools act in the 3D view
     // Quick Edit's panels (quick_edit.cpp): their ids, and whether one is shown (Settings > View; the
@@ -565,6 +576,7 @@ private:
     void quickSelection(); // the Selection panel: what the cursor is on, the selection and its actions, undo / redo
     void quickCamera();    // the Camera panel: free rotation
     QuickEdit quick_;
+    std::vector<StudioPanel> studioPanels_; // the game's floating studio panels
     std::map<std::string, bool> quickShown_; // Settings > View's ticks (a panel not in it: shown)
     // The studio's panels (Settings > View): Tools, Scene tree, Properties and the game's
     // (QuickEdit::panels, docked under Tools), each closable; kept in "quick_edit" too ("studio").

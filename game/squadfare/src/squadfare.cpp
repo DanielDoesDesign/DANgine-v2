@@ -2,6 +2,7 @@
 
 #include "data/reflection.h"
 #include "levels/level_format.h"
+#include "settings/game_settings.h"
 
 #include "scenes/level_state.h"
 #include "scenes/loading_state.h"
@@ -86,6 +87,7 @@ GameRun gameRun(bool studio) {
     cvars().add("sf_menu", studio ? "0" : "1", "start in the menu state (the title screen); 0 starts straight in the level (sf_start_level): the studio, the scenarios");
     cvars().add("sf_start_level", "riverlands", "the level Squadfare opens at start, and the one the level select picked last (assets/maps/<name>.SFlevel)");
     registerLevelFormat(); // Squadfare's own level format (src/levels/level_format.h)
+    registerGameSettings(); // sf_zoom_*: assets/data/game_settings.json (src/settings/game_settings.h)
     GameRun run;
     run.app.title = studio ? "Squadfare Editor" : "Squadfare";
     run.app.imguiLayoutFile = studio ? "editor_layout.ini" : "game_layout.ini"; // docked panels, their sizes

@@ -56,6 +56,7 @@ void PixelCamera::attach(Renderer& renderer, const ZoomConfig& config) {
     snapOn_ = r.add("pc_snap", "1", "pixel camera: snap to whole texels and hide the snap with a sub-pixel blit shift");
     upscale_ = r.add("pc_upscale", "1", "pixel camera upscale: 0 nearest, 1 smooth pixel (hard texels, antialiased edges)");
     uiHeight_ = r.add("pc_ui_height", "360", "pixel camera screen layer (HUD after the upscale): canvas height in UI pixels");
+    range_ = {config_.zoomMin, config_.zoomMax};
     zoom_ = std::clamp(zoomTarget_->asFloat(), config_.zoomMin, config_.zoomMax);
 
     const auto pc = [](auto get) {
@@ -155,7 +156,7 @@ void PixelCamera::detach() {
 
 void PixelCamera::update(float dt) {
     if (!zoomTarget_) return;
-    const float target = std::clamp(zoomTarget_->asFloat(), config_.zoomMin, config_.zoomMax);
+    const float target = std::clamp(zoomTarget_->asFloat(), range_.x, range_.y);
     const float rate = std::max(zoomSpeed_->asFloat(), 0.0f);
     zooming_ = zoom_ != target;
     // Closes on the target fast (a wheel notch lands in a few frames), then lands on it exactly.
@@ -276,9 +277,20 @@ Camera PixelCamera::windowCamera() const {
 
 void PixelCamera::zoomWheel(float notches) { zoomBy(-(zoomStep_ ? zoomStep_->asFloat() : 0.1f) * notches); }
 
+void PixelCamera::setZoomRange(float min, float max) {
+    min = std::clamp(min, config_.zoomMin, config_.zoomMax);
+    max = std::clamp(max, min, config_.zoomMax);
+    if (range_ == glm::vec2(min, max)) return;
+    range_ = {min, max};
+    if (zoomTarget_) {
+        const float z = zoomTarget_->asFloat();
+        if (z < min || z > max) cvars().set("pc_zoom", std::format("{}", std::clamp(z, min, max)));
+    }
+}
+
 void PixelCamera::zoomBy(float levels) {
     if (!zoomTarget_) return;
-    const float z = std::clamp(zoomTarget_->asFloat() + levels, config_.zoomMin, config_.zoomMax);
+    const float z = std::clamp(zoomTarget_->asFloat() + levels, range_.x, range_.y);
     cvars().set("pc_zoom", std::format("{}", z));
 }
 
