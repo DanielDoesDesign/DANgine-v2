@@ -1,8 +1,44 @@
-# Audio: library options (for the user to pick)
+# Audio: a service with swappable backends, and the studio's player
 
-Status: **options only, nothing built.** The interview parked audio (port/DECISIONS.md, Q45). The
-port needs it eventually, and it touches the engine (a mixer is generic), so this lists the options
-and leaves the choice to you.
+Status: **the API and the tools under way** (branch `effects`, 2026-12-28). No sound library yet:
+the backends are `null` and `simulated` (silent; voices and music on a clock), so the API, the tools
+and the tests work before a real one is chosen (the options are below).
+
+## Decisions (the user, 2026-12-28)
+
+- **A service locator at the engine's start** (`dangine/services.h`): services are reached through
+  it and swapped behind it. Audio is its first service. `console()`, `cvars()`, `input()` and `jobs()`
+  stay as they are for now, and can move in later one at a time.
+- **Audio is engine core:** the `AudioService` API plus the `null` and `simulated` backends, so every
+  game has a working audio API. Real backends (miniaudio and the others below) come later as opt-in
+  modules that register a backend by name.
+- **The studio gets an Audio tab** (a workspace like Tables and Effects): the library of sounds and
+  music, a player, the bus mixer, the live voices.
+- **Quick Edit gets a compact player panel:** pick a track or a sound, play / pause / stop, the bus
+  volumes. The browser and the mixer stay in the studio.
+
+## Steps
+
+1. **The service locator (engine core).** `services()`: provide a service by its interface, get it
+   (never null: a null backend stands in), backends registered by name and swapped at runtime (the
+   new one takes over the old one's state), updated each frame, stopped in reverse order at exit.
+   Command `services`. Engine tests. Status: done (`docs/engine/services.md`).
+2. **The audio service (engine core).** `dangine/audio.h`: sounds (play with a bus, volume, pitch,
+   loop, an optional position; voices stopped, paused, changed), music (play with a fade, pause,
+   seek, its position and length), the listener, buses Master / Music / SFX / UI (volume, mute; kept
+   across a swap). The library: every file under `assets/sounds` and `assets/music` (WAV, MP3, OGG,
+   FLAC), WAV lengths read from the header. Backends `null` and `simulated`; cvars `snd_backend`,
+   `snd_master`, `snd_music`, `snd_sfx`, `snd_ui`; commands `snd_backends`, `snd_list`, `snd_play`,
+   `snd_stop`, `snd_music`, `snd_voices`; watches `snd_voices`, `snd_music_pos`. Engine tests.
+   Status: done (`docs/engine/audio.md`).
+3. **The studio's Audio tab (editor).** Library (filter, sounds / music), Player (transport, seek,
+   loop, volume, pitch, bus), Mixer (bus volumes and mutes, the backend), Voices (live, stop).
+   Checked over MCP. Status: to do.
+4. **Quick Edit's player panel (editor).** The same player, compact, with the bus volumes. Status:
+   to do.
+
+Later: a real backend (the options below), the listener from the active camera, Squadfare's sound
+bank (what each event sounds like, as it registers particles).
 
 ## What the source does (what audio has to cover)
 
@@ -13,7 +49,7 @@ and leaves the choice to you.
 - A music player (the `ui_music_player` key, M), and a sound picker for dev (N).
 - Files: 15 `.wav` (sound effects) and 42 `.mp3` (music: the NylonBomb tracks, dev only).
 
-## The options
+## The options (for the real backend, later)
 
 | Library | Licence | What it gives | Fit | Against |
 |---|---|---|---|---|

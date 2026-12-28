@@ -1,0 +1,62 @@
+# Audio (`dangine/audio.h`)
+
+Audio is a service (`services.md`) with swappable backends. The API is the engine's; a backend makes
+the sound. The plan and the library options are in `docs/design/AUDIO.md`.
+
+There are two backends in the core:
+
+- **`null`:** plays nothing.
+- **`simulated`** (the default): silent, but voices and music run on a clock as a real backend's
+  would. Lengths come from the file (WAV headers; 1 s when unknown), so the tools and tests see
+  sounds play, loop, fade and end.
+
+Real backends (a sound library) will be opt-in modules that `registerBackend<AudioService>` under a
+name. The cvar `snd_backend` picks one at runtime.
+
+## The API
+
+```cpp
+AudioService& a = audio();
+VoiceId v = a.play("disc_shoot", {.bus = Bus::Sfx, .volume = 0.8f, .pitch = 1.05f, .position = muzzle});
+a.setPitch(v, 0.9f);   // also stop, setPaused, setVolume, setPosition; voices() lists them
+a.playMusic("music/Misc/theme.mp3", 1.0f, true); // a 1 s fade in, looping; one track at a time
+a.pauseMusic(true);    // also seekMusic(s), stopMusic(fadeOut); music() gives track, position, length, fade
+a.setBusVolume(Bus::Music, 0.5f);
+a.setBusMuted(Bus::Sfx, true);
+a.setListener(cameraPos, forward, up);
+```
+
+- **Names.** A sound or track is named by its path under `assets/` (`sounds/disc_shoot.wav`), or by
+  its stem alone when that is unique (`disc_shoot`).
+- **Buses.** Master, Music, SFX and UI, each with a volume and a mute. `heardVolume(bus)` is the
+  bus's volume times the master's. The service keeps the buses itself, so a backend swap keeps them;
+  the music carries on where it was, and the sounds end.
+- **The library.** `audioAssets()` lists every WAV, MP3, OGG and FLAC under `assets/sounds` and
+  `assets/music`, from the source tree when the game set one (as the data tables). Each entry has its
+  name, path, format, size, and, for WAV, its length, channels and rate. `refreshAudioAssets()` reads
+  the folders again; `findAudioAsset(name)` finds one.
+
+## Cvars, commands, watches
+
+- **Cvars:**
+  - `snd_backend`: the backend in use (default `simulated`);
+  - `snd_master`, `snd_music`, `snd_sfx`, `snd_ui`: the bus volumes, 0..1. They are saved with the
+    settings and applied when they change.
+- **Commands:**
+  - `snd_backends`: the backends there are;
+  - `snd_list [filter]`: the library;
+  - `snd_play <sound> [bus] [volume] [pitch] [loop]`: play a sound;
+  - `snd_stop [voice|all]`: stop one sound, or all of them;
+  - `snd_music <track> [fade] | stop [fade] | pause | resume | seek <s>`: the music;
+  - `snd_voices`: buses, music and voices.
+- **Watches:**
+  - `snd_voices`: voices playing;
+  - `snd_music_pos`: the music's position;
+  - `snd_music_playing`: 1 while music plays.
+
+## The tools
+
+- **The studio's Audio tab:** the library, a player, the bus mixer and the live voices.
+- **Quick Edit:** a compact player panel.
+
+See `docs/editor/editor.md`.

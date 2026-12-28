@@ -18,6 +18,10 @@ add_library(dangine STATIC
     src/core/engine.cpp
     src/core/debug_reports.cpp
     src/core/input.cpp
+    src/core/services.cpp
+    src/audio/audio.cpp
+    src/audio/null_audio.cpp
+    src/audio/simulated_audio.cpp
     src/core/jobs.cpp
     src/core/parallel_task.cpp
     src/core/profiler.cpp

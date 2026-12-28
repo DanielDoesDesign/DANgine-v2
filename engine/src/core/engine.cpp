@@ -1,5 +1,7 @@
 // Engine entry point and main loop.
 #include "core/engine_state.h"
+#include "audio/audio_backends.h"
+#include <dangine/services.h>
 #include "core/frame_timing.h"
 #include "core/input_impl.h"
 #include "core/jobs_internal.h"
@@ -214,6 +216,8 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
     e.app = &app;
     e.baseTitle = config.title;
     EngineCVars cv = registerEngineCVars();
+    registerServiceCommands(); // the service locator (services.h), first: everything after may use it
+    registerAudio();           // the audio service's backends, cvars and commands (audio.h)
     registerEngineCommands(e);
     registerHitchWatches(e);
     draw::registerDraw();
@@ -628,6 +632,8 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         e.ticksLastFrame = ticks;
         g_alpha = e.alpha;
         const float dt = ticks * kTickSeconds;
+        syncAudioSettings();                            // snd_backend, the bus volumes
+        services().update(static_cast<float>(realDt)); // every service, in real time
 
         const glm::ivec2 targetSize = drawFrame(dt, realDt);
         const int targetW = targetSize.x, targetH = targetSize.y;
@@ -667,6 +673,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
     mcpServer.stop();
     stopEngineJobs(); // pending jobs may reference game state: drop them before the game shuts down
     app.onShutdown();
+    services().stopAll(); // after the game: it may still have used them
     g_frameSizeHook = {}; // it may hold what the app just freed
     log::debug("shutdown: imgui");
     e.renderer->imguiShutdown();
