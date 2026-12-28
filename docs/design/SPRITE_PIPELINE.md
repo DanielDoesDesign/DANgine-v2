@@ -1,6 +1,6 @@
 # Sprite pipeline: rigged 3D models rendered to lit, team-coloured sprite sheets
 
-Status: direction set by the user (2026-12-28); step 1 under way, nothing else built.
+Status: direction set by the user (2026-12-28). Steps 1 and 2 built for the legs, waiting on the user's check of the line-up; then the import chain is written up here.
 
 ## Direction
 
@@ -56,6 +56,19 @@ Status: direction set by the user (2026-12-28); step 1 under way, nothing else b
   directions, with its column set by the arm pitch. The legs are the agent's own Sprite8, idle or
   walk by movement state, facing the aim too.
 - `agents/visual/agent_visual`: every other agent uses a one-piece sheet that faces its motion.
+
+## The legs chain as built (to be written up once the user confirms the line-up)
+
+- The shipped sheets came from the split rig files in the user's art folder, copied untouched to
+  `reference/split/` (working copies in `AI version/split/`): legs `Player_v5_Legs_DANEDIT.blend`
+  (32x32, ortho 2.8, the user's Idle), torso `Player_v5_Torso.blend`. The chain reproduces the
+  shipped Idle and Walk_Forward sheets pixel for pixel.
+- `AI version/`: `render_all.py` (a Blender session per action, restarted on the OpenGLOn12 crash)
+  → `render_actions.py` (frames + render.json, the world origin's pixel; bad EEVEE frames re-rendered)
+  → `check_frames.py` (report + preview.png) → `trim_sequences.py` → `pack_sheet.py --reverse
+  walk_strafe,walk_diag_forward,walk_diag_backward` → `assets/sprites/player/legs.png/.json`.
+- The game: `legsAction` (agents/visual/torso) picks the walk from the move against the aim; watch
+  `sf_legs_sector`.
 
 ## Steps
 

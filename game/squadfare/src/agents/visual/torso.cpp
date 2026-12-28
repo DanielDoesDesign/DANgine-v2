@@ -19,14 +19,38 @@ namespace squadfare {
 using namespace dangine;
 
 namespace {
-constexpr const char* kLegsSheet = "assets/sprites/player/legs.json";   // game/squadfare/tools/player_sprites/pack_player.py
+constexpr const char* kLegsSheet = "assets/sprites/player/legs.json";   // tools/player_sprites/AI version/pack_sheet.py
 constexpr const char* kTorsoSheet = "assets/sprites/player/torso.json";
 constexpr float kTorsoAbove = 0.48409855f - 0.25f; // the source's torso quad over the legs quad, metres (world up)
 constexpr float kAimDeadzone = 0.05f;               // metres: an aim closer than this keeps the facing
 constexpr float kInFront = 0.01f;                   // the torso over the legs on the same point
 constexpr float kSector = glm::quarter_pi<float>();
 
+// The walks by sector, to the left from forward. The rig has one side of each (Walk_Strafe,
+// Walk_Diagonal_Forward, Walk_Diagonal_Back_Left); the other side is one of them played backwards
+// (pack_sheet.py --reverse): back-left run backwards walks forward-right, and so on.
+constexpr const char* kWalkBySector[8] = {
+    "walk_forward",               // 0 forward
+    "walk_diag_forward",          // 1 forward-left
+    "walk_strafe",                // 2 left
+    "walk_diag_backward",         // 3 back-left
+    "walk_backward",              // 4 back
+    "walk_diag_forward_reverse",  // 5 back-right
+    "walk_strafe_reverse",        // 6 right
+    "walk_diag_backward_reverse", // 7 forward-right
+};
+
 } // namespace
+
+const char* legsAction(float moveYaw, float facingYaw, bool moving, bool jetting, int* sector) {
+    if (sector) *sector = -1;
+    if (!moving) return jetting ? "fly_forward" : "idle";
+    const float rel = math::angleDelta(facingYaw, moveYaw); // + to the left
+    const int s = (static_cast<int>(std::lround(rel / kSector)) % 8 + 8) % 8;
+    if (sector) *sector = s;
+    if (jetting) return (s <= 1 || s == 7) ? "fly_forward" : "fly_backward";
+    return kWalkBySector[s];
+}
 
 void undressParts(Scene& scene, EntityId e) {
     Registry& reg = scene.registry;
@@ -106,6 +130,8 @@ void registerTorso(Scene& scene) {
     const auto player = [sc]() -> Torso* { return sc->registry.get<Torso>(sc->playerEntity); };
     watch("sf_torso_pitch", [player] { const Torso* t = player(); return t ? t->pitch : -1; },
           "Squadfare: the player's torso column, arm pitch 0..6 (3 flat; -1 no torso)");
+    watch("sf_legs_sector", [player] { const Torso* t = player(); return t ? t->legsSector : -1; },
+          "Squadfare: the player's move against the aim, 0..7 to the left from forward (-1 standing; legsAction)");
     watch("sf_torso_lift", [sc, player] {
         const Torso* t = player();
         const SpriteVisual* v = t ? sc->registry.get<SpriteVisual>(t->sprite) : nullptr;

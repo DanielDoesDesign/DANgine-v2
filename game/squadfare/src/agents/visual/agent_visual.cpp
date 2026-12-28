@@ -2,6 +2,7 @@
 
 #include "agents/visual/characters.h"
 #include "agents/visual/torso.h"
+#include "agents/movement/jetpack.h"
 #include "agents/respawn/respawn.h"
 
 #include <dangine/agent.h>
@@ -72,8 +73,11 @@ void agentVisualSystem(Scene& scene, float dt, const Camera& camera) {
         const glm::vec3& v = body->velocity;
         const Mover* m = reg.get<Mover>(e);
         const MoveState state = m ? m->state : MoveState::Idle;
-        if (reg.has<Torso>(e)) { // the legs: idle or walk by the movement state (the sheets the rig renders)
-            s.action = state == MoveState::Idle ? "idle" : "walk";
+        if (Torso* torso = reg.get<Torso>(e)) { // the legs: their walk by the move against the aim (legsAction)
+            const Jetpack* jet = reg.get<Jetpack>(e);
+            const bool moving = state != MoveState::Idle && math::flatLength(v) > kFacingSpeed;
+            s.action = legsAction(moving ? math::viewYaw(v) : 0.0f, s.facingYaw, moving, jet && jet->jetting,
+                                  &torso->legsSector);
             return;
         }
         const combat::Health* h = reg.get<combat::Health>(e);

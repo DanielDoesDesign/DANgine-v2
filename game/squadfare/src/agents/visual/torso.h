@@ -35,7 +35,15 @@ struct Torso {
     dangine::EntityId sprite = dangine::kNoEntity; // the child drawing it
     const dangine::sprites8::Sheet* sheet = nullptr;
     int pitch = kPitchFlat; // 0..6: the arm's column, 3 flat, 0 highest (the gun controller sets it)
+    int legsSector = -1;    // the move direction against the facing (legsAction), -1 standing still
 };
+
+// The legs' action for a three-piece body (the rig's sheet, tools/player_sprites/AI version). Standing:
+// idle. Moving: the walk for the move direction against the way the body faces, in eight sectors
+// counted to the left from forward (concept_player_visual.gd's leg states): forward, forward-left,
+// strafe-left, back-left, back, then the right-hand side as the left-hand walks played backwards
+// (the user: flip/reverse). Jetting: fly forward or backward. `sector` gets 0..7, or -1 standing.
+const char* legsAction(float moveYaw, float facingYaw, bool moving, bool jetting, int* sector);
 
 // Dresses `e` in the three-piece look (the legs' Sheet on its Sprite8, the torso child). False when
 // the sheets do not load.

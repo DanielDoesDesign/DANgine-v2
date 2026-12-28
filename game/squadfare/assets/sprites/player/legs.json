@@ -8,80 +8,422 @@
   16,
   24
  ],
- "pixelsPerMetre": 64,
+ "pixelsPerMetre": 64.0,
  "actions": {
-  "idle": {
+  "fly_backward": {
    "fps": 10.0,
    "loop": true,
    "clips": {
     "left": {
      "row": 0,
-     "frames": 8
+     "frames": 9
     },
     "up_left": {
      "row": 1,
-     "frames": 8
+     "frames": 9
     },
     "up": {
      "row": 2,
-     "frames": 8
+     "frames": 9
     },
     "up_right": {
      "row": 3,
-     "frames": 8
+     "frames": 9
     },
     "right": {
      "row": 4,
-     "frames": 8
+     "frames": 9
     },
     "down_right": {
      "row": 5,
-     "frames": 8
+     "frames": 9
     },
     "down": {
      "row": 6,
-     "frames": 8
+     "frames": 9
     },
     "down_left": {
      "row": 7,
-     "frames": 8
+     "frames": 9
     }
    }
   },
-  "walk": {
+  "fly_forward": {
    "fps": 10.0,
    "loop": true,
    "clips": {
     "left": {
      "row": 8,
-     "frames": 8
+     "frames": 9
     },
     "up_left": {
      "row": 9,
-     "frames": 8
+     "frames": 9
     },
     "up": {
      "row": 10,
-     "frames": 8
+     "frames": 9
     },
     "up_right": {
      "row": 11,
-     "frames": 8
+     "frames": 9
     },
     "right": {
      "row": 12,
-     "frames": 8
+     "frames": 9
     },
     "down_right": {
      "row": 13,
-     "frames": 8
+     "frames": 9
     },
     "down": {
      "row": 14,
-     "frames": 8
+     "frames": 9
     },
     "down_left": {
      "row": 15,
+     "frames": 9
+    }
+   }
+  },
+  "idle": {
+   "fps": 10.0,
+   "loop": true,
+   "clips": {
+    "left": {
+     "row": 16,
+     "frames": 8
+    },
+    "up_left": {
+     "row": 17,
+     "frames": 8
+    },
+    "up": {
+     "row": 18,
+     "frames": 8
+    },
+    "up_right": {
+     "row": 19,
+     "frames": 8
+    },
+    "right": {
+     "row": 20,
+     "frames": 8
+    },
+    "down_right": {
+     "row": 21,
+     "frames": 8
+    },
+    "down": {
+     "row": 22,
+     "frames": 8
+    },
+    "down_left": {
+     "row": 23,
+     "frames": 8
+    }
+   }
+  },
+  "walk_backward": {
+   "fps": 10.0,
+   "loop": true,
+   "clips": {
+    "left": {
+     "row": 24,
+     "frames": 8
+    },
+    "up_left": {
+     "row": 25,
+     "frames": 8
+    },
+    "up": {
+     "row": 26,
+     "frames": 8
+    },
+    "up_right": {
+     "row": 27,
+     "frames": 8
+    },
+    "right": {
+     "row": 28,
+     "frames": 8
+    },
+    "down_right": {
+     "row": 29,
+     "frames": 8
+    },
+    "down": {
+     "row": 30,
+     "frames": 8
+    },
+    "down_left": {
+     "row": 31,
+     "frames": 8
+    }
+   }
+  },
+  "walk_diag_backward": {
+   "fps": 10.0,
+   "loop": true,
+   "clips": {
+    "left": {
+     "row": 32,
+     "frames": 8
+    },
+    "up_left": {
+     "row": 33,
+     "frames": 8
+    },
+    "up": {
+     "row": 34,
+     "frames": 8
+    },
+    "up_right": {
+     "row": 35,
+     "frames": 8
+    },
+    "right": {
+     "row": 36,
+     "frames": 8
+    },
+    "down_right": {
+     "row": 37,
+     "frames": 8
+    },
+    "down": {
+     "row": 38,
+     "frames": 8
+    },
+    "down_left": {
+     "row": 39,
+     "frames": 8
+    }
+   }
+  },
+  "walk_diag_forward": {
+   "fps": 10.0,
+   "loop": true,
+   "clips": {
+    "left": {
+     "row": 40,
+     "frames": 8
+    },
+    "up_left": {
+     "row": 41,
+     "frames": 8
+    },
+    "up": {
+     "row": 42,
+     "frames": 8
+    },
+    "up_right": {
+     "row": 43,
+     "frames": 8
+    },
+    "right": {
+     "row": 44,
+     "frames": 8
+    },
+    "down_right": {
+     "row": 45,
+     "frames": 8
+    },
+    "down": {
+     "row": 46,
+     "frames": 8
+    },
+    "down_left": {
+     "row": 47,
+     "frames": 8
+    }
+   }
+  },
+  "walk_forward": {
+   "fps": 10.0,
+   "loop": true,
+   "clips": {
+    "left": {
+     "row": 48,
+     "frames": 8
+    },
+    "up_left": {
+     "row": 49,
+     "frames": 8
+    },
+    "up": {
+     "row": 50,
+     "frames": 8
+    },
+    "up_right": {
+     "row": 51,
+     "frames": 8
+    },
+    "right": {
+     "row": 52,
+     "frames": 8
+    },
+    "down_right": {
+     "row": 53,
+     "frames": 8
+    },
+    "down": {
+     "row": 54,
+     "frames": 8
+    },
+    "down_left": {
+     "row": 55,
+     "frames": 8
+    }
+   }
+  },
+  "walk_strafe": {
+   "fps": 10.0,
+   "loop": true,
+   "clips": {
+    "left": {
+     "row": 56,
+     "frames": 8
+    },
+    "up_left": {
+     "row": 57,
+     "frames": 8
+    },
+    "up": {
+     "row": 58,
+     "frames": 8
+    },
+    "up_right": {
+     "row": 59,
+     "frames": 8
+    },
+    "right": {
+     "row": 60,
+     "frames": 8
+    },
+    "down_right": {
+     "row": 61,
+     "frames": 8
+    },
+    "down": {
+     "row": 62,
+     "frames": 8
+    },
+    "down_left": {
+     "row": 63,
+     "frames": 8
+    }
+   }
+  },
+  "walk_strafe_reverse": {
+   "fps": 10.0,
+   "loop": true,
+   "clips": {
+    "left": {
+     "row": 64,
+     "frames": 8
+    },
+    "up_left": {
+     "row": 65,
+     "frames": 8
+    },
+    "up": {
+     "row": 66,
+     "frames": 8
+    },
+    "up_right": {
+     "row": 67,
+     "frames": 8
+    },
+    "right": {
+     "row": 68,
+     "frames": 8
+    },
+    "down_right": {
+     "row": 69,
+     "frames": 8
+    },
+    "down": {
+     "row": 70,
+     "frames": 8
+    },
+    "down_left": {
+     "row": 71,
+     "frames": 8
+    }
+   }
+  },
+  "walk_diag_forward_reverse": {
+   "fps": 10.0,
+   "loop": true,
+   "clips": {
+    "left": {
+     "row": 72,
+     "frames": 8
+    },
+    "up_left": {
+     "row": 73,
+     "frames": 8
+    },
+    "up": {
+     "row": 74,
+     "frames": 8
+    },
+    "up_right": {
+     "row": 75,
+     "frames": 8
+    },
+    "right": {
+     "row": 76,
+     "frames": 8
+    },
+    "down_right": {
+     "row": 77,
+     "frames": 8
+    },
+    "down": {
+     "row": 78,
+     "frames": 8
+    },
+    "down_left": {
+     "row": 79,
+     "frames": 8
+    }
+   }
+  },
+  "walk_diag_backward_reverse": {
+   "fps": 10.0,
+   "loop": true,
+   "clips": {
+    "left": {
+     "row": 80,
+     "frames": 8
+    },
+    "up_left": {
+     "row": 81,
+     "frames": 8
+    },
+    "up": {
+     "row": 82,
+     "frames": 8
+    },
+    "up_right": {
+     "row": 83,
+     "frames": 8
+    },
+    "right": {
+     "row": 84,
+     "frames": 8
+    },
+    "down_right": {
+     "row": 85,
+     "frames": 8
+    },
+    "down": {
+     "row": 86,
+     "frames": 8
+    },
+    "down_left": {
+     "row": 87,
      "frames": 8
     }
    }
