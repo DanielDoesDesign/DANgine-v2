@@ -351,7 +351,7 @@ void LevelState::render(Scene&, SceneFrame& f) {
     if (mode == GameView::Play) {
         pixelCamera_.setZoomRange(playMin, playMax);
         zoomKeys(pixelCamera_, frame.dt);
-        lowHealthTexels(*scene_); // experimental: below 50% health the world's texels grow
+        lowHealthTexels(*scene_, pixelCamera_); // experimental: below 50% health the world's texels grow
     } else {
         pixelCamera_.setZoomRange(std::min(playMin, pixelCamera_.config().zoomMin), std::max(playMax, pixelCamera_.config().zoomMax));
     }
