@@ -54,6 +54,7 @@ void PixelCamera::attach(Renderer& renderer, const ZoomConfig& config) {
     zoomStep_ = r.add("pc_zoom_step", "0.1", "pixel camera zoom: levels per wheel notch (0.1: ten notches to double the view)");
     resScale_ = r.add("pc_res_scale", "1", "pixel camera pixel density: the internal resolution x this, the view the same (0.25..2; below 1 chunkier texels)");
     snapOn_ = r.add("pc_snap", "1", "pixel camera: snap to whole texels and hide the snap with a sub-pixel blit shift");
+    shiftOn_ = r.add("pc_shift", "1", "pixel camera: with pc_snap, shift the blit by the snap's remainder (1: the world glides; 0: it steps a texel at a time and what the camera follows stands still)");
     upscale_ = r.add("pc_upscale", "1", "pixel camera upscale: 0 nearest, 1 smooth pixel (hard texels, antialiased edges)");
     uiHeight_ = r.add("pc_ui_height", "360", "pixel camera screen layer (HUD after the upscale): canvas height in UI pixels");
     range_ = {config_.zoomMin, config_.zoomMax};
@@ -73,6 +74,7 @@ void PixelCamera::attach(Renderer& renderer, const ZoomConfig& config) {
     watch("pc_texel_err_y", pc([](PixelCamera& c) { return c.snap_.texelError.y; }), "pixel camera snap error, screen texels down (-0.5..0.5)");
     watch("pc_texel_err_peak", pc([](PixelCamera& c) { return c.errPeak_; }), "largest |texel error| since pc_peak_reset");
     watch("pc_snap", pc([](PixelCamera& c) { return c.snapping_ ? 1 : 0; }), "the pixel camera snapped this frame (zooming too; off with pc_snap 0)");
+    watch("pc_shift", pc([](PixelCamera& c) { return c.shifting_ ? 1 : 0; }), "the blit was shifted by the snap's remainder this frame (pc_shift)");
     watch("pc_upscale", pc([](PixelCamera& c) { return c.renderer_->blit().filter == BlitFilter::SmoothPixel ? 1 : 0; }),
           "the filter the frame on screen was upscaled with: 0 nearest, 1 smooth pixel (pc_upscale, in play)");
     watch("pc_capacity_w", pc([](PixelCamera& c) { return c.renderer_->targetCapacity().x; }), "low-res target storage width");
@@ -211,7 +213,8 @@ Camera PixelCamera::finish(const Camera& cam, const glm::vec3& target) {
     takeProbe();
 
     BlitSettings blit;
-    blit.source = source_ = blitSource(internal_, shown_, snap_.texelError);
+    shifting_ = snapping_ && shiftOn_->asBool();
+    blit.source = source_ = blitSource(internal_, shown_, shifting_ ? snap_.texelError : glm::vec2(0.0f));
     blit.filter = upscale_->asInt() == 1 ? BlitFilter::SmoothPixel : BlitFilter::Nearest;
     renderer_->setBlit(blit);
     canvas_ = screenCanvasFor(shown_, std::max(uiHeight_->asFloat(), 1.0f));

@@ -116,6 +116,7 @@ private:
     CVar* zoomStep_ = nullptr;
     CVar* resScale_ = nullptr;
     CVar* snapOn_ = nullptr;
+    CVar* shiftOn_ = nullptr;
     CVar* upscale_ = nullptr;
     CVar* uiHeight_ = nullptr;
     float zoom_ = 0.0f;
@@ -131,6 +132,7 @@ private:
     SnapSpace space_;
     Snap snap_;
     bool snapping_ = false;
+    bool shifting_ = false; // the blit shifted by the snap's remainder this frame (pc_shift)
     float texel_ = 0.0f;   // a texel in metres at the last view()
     float errPeak_ = 0.0f; // the largest |texel error| since pc_peak_reset
     Camera unsnapped_;

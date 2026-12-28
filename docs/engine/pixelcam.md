@@ -130,6 +130,7 @@ lines (`270 × pc_res_scale`, clamped), so the view is as chunky as the game wha
 | `pc_zoom_step` | 0.1 | zoom levels per wheel notch |
 | `pc_res_scale` | 1 | pixel density: the lines x this, the view the same (0.25…2) |
 | `pc_snap` | 1 | snap to texels and shift the blit |
+| `pc_shift` | 1 | with `pc_snap`, shift the blit by the snap's remainder; 0: the world steps a texel at a time and what the camera is locked on stands still (the player-jitter test, `tools/squadfare/jitter_demo.py`) |
 | `pc_upscale` | 1 | 0 nearest, 1 smooth pixel |
 | `pc_ui_height` | 360 | the screen layer's canvas height |
 
@@ -147,6 +148,7 @@ middle of the picture: numbers from pixels, no image).
 | `pc_src_x`, `pc_src_y`, `pc_src_w`, `pc_src_h` | the blit's source: the sub-rectangle of the frame shown |
 | `pc_texel_err_x`, `pc_texel_err_y`, `pc_texel_err_peak` | the snap's texel error (screen texels), its peak since `pc_peak_reset` |
 | `pc_snap` | snapped this frame |
+| `pc_shift` | the blit was shifted this frame |
 | `pc_upscale` | the filter the frame on screen used (0 nearest, 1 smooth pixel) |
 | `pc_capacity_w`, `pc_capacity_h` | the target's storage |
 | `pc_target_allocs` | target allocations since the module reserved it: 1, whatever the zoom |
