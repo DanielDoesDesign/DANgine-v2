@@ -25,7 +25,10 @@
 #include <dangine/components.h>
 #include <dangine/log.h>
 #include <dangine/player.h>
+#include <dangine/scene_node.h>
 #include <dangine/sleep.h>
+
+#include <algorithm>
 
 namespace squadfare {
 
@@ -34,6 +37,7 @@ namespace cb = dangine::combat;
 
 namespace {
 constexpr glm::vec3 kEnemyTint{1.0f, 0.55f, 0.55f}; // an enemy's red cast
+constexpr float kEarHeight = 1.5f; // the audio listener over the player's feet: its head
 
 std::uint32_t gSeed = 12345; // every spawn draws a brain seed from it, so a scenario's mobs repeat
 std::uint32_t nextSeed() {
@@ -95,6 +99,16 @@ Agent wirePlayer(Scene& scene, const MoveRules& rules, const std::string& visual
     scene.registry.add<Visual>(scene.playerEntity, {visual});
     scene.registry.add<PartVisual>(scene.playerEntity); // the player agent type: its own three-piece look
     scene.registry.add<MeleeAttack>(scene.playerEntity, playerMelee()); // player_weapons.tscn
+    // The ears: a child at head height, so sounds are heard from the player, turned as the camera (the
+    // source heard from its camera, Godot's default with no AudioListener3D).
+    const std::vector<EntityId>& kids = childrenOf(scene, scene.playerEntity);
+    if (std::none_of(kids.begin(), kids.end(), [&](EntityId c) { return scene.registry.has<AudioListener>(c); })) {
+        const EntityId ear = scene.registry.create();
+        scene.registry.add<Name>(ear, {"audio_listener"});
+        scene.registry.add<Transform>(ear, {.position = {0.0f, kEarHeight, 0.0f}});
+        scene.registry.add<AudioListener>(ear, {});
+        attachChild(scene, scene.playerEntity, ear);
+    }
     return player;
 }
 

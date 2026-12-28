@@ -34,6 +34,10 @@ void playerSyncSystem(Scene& scene);
 // space by hand. A Squash stretches one by its vertical speed. Asleep ones hold still.
 void bodySystem(Scene& scene, float dt);
 
+// Puts the audio listener (audio().setListener) at the first AudioListener entity, else at the drawn
+// camera. The game host calls it each frame after the scene is drawn (scene.drawnCamera is this frame's).
+void audioListenerSystem(Scene& scene);
+
 // Walking into a Portal requests travel (scene.travel; the game applies it between updates). A
 // Sealed portal refuses until its flag is in scene.flags, and says why (scene.say).
 void portalSystem(Scene& scene, float dt);

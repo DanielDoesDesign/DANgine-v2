@@ -90,8 +90,13 @@ public:
     virtual void seekMusic(float seconds) = 0;
     virtual MusicState music() const = 0;
 
-    // Where the sound is heard from (the camera, usually).
-    virtual void setListener(const glm::vec3& position, const glm::vec3& forward, const glm::vec3& up) {}
+    // Where the sound is heard from: audioListenerSystem sets it each frame (an AudioListener entity,
+    // else the drawn camera). Kept by the service, so a swap keeps it.
+    struct Listener {
+        glm::vec3 position{0.0f}, forward{0.0f, 0.0f, -1.0f}, up{0.0f, 1.0f, 0.0f};
+    };
+    void setListener(const glm::vec3& position, const glm::vec3& forward, const glm::vec3& up);
+    const Listener& listener() const { return listener_; }
 
     // Buses: kept by the service itself, so a swap keeps them (takeOver).
     void setBusVolume(Bus bus, float volume);
@@ -105,6 +110,7 @@ public:
 
 protected:
     virtual void busChanged(Bus bus) {} // a backend applies the new volume
+    virtual void listenerChanged() {}   // a backend applies listener()
 
 private:
     struct BusState {
@@ -112,6 +118,7 @@ private:
         bool muted = false;
     };
     std::array<BusState, kBusCount> buses_{};
+    Listener listener_;
 };
 
 // The audio service (services().get<AudioService>()).

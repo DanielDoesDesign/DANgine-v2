@@ -156,6 +156,14 @@ struct Interactable {
     float aim = 0.0f;
 };
 
+// Where the scene's sound is heard from (audio.h's listener), each frame at this entity's world
+// position: on a child of the player, at the player. Only the first entity carrying one counts;
+// with none, the drawn camera hears (Godot's way: its camera is the listener). `cameraFacing`: turned
+// as the drawn camera, so left and right on screen are left and right in the ears; else as the entity.
+struct AudioListener {
+    bool cameraFacing = true;
+};
+
 // Moves with the engine's character physics (gravity, collide-and-slide), driven by
 // a PlayerInput that an AI, a script or anything else fills in.
 struct Body {

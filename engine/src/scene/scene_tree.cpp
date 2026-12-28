@@ -40,6 +40,7 @@ std::string unnamedKind(const Registry& reg, EntityId e) {
     if (reg.has<LightSource>(e)) return "(light)";
     if (reg.has<BlobShadow>(e)) return "(shadow)";
     if (reg.has<Solid>(e)) return "(solid)";
+    if (reg.has<AudioListener>(e)) return "(listener)";
     return "(entity)";
 }
 
@@ -116,6 +117,7 @@ std::vector<std::string> componentsOf(const Scene& scene, EntityId e) {
     has.operator()<Solid>("Solid");
     has.operator()<Body>("Body");
     has.operator()<Interactable>("Interactable");
+    has.operator()<AudioListener>("AudioListener");
     has.operator()<Portal>("Portal");
     has.operator()<Sealed>("Sealed");
     has.operator()<Squash>("Squash");

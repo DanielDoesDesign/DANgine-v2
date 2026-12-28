@@ -35,7 +35,7 @@ domain / MIT-0). A game links `DANgine::miniaudio` and calls `registerMiniaudio(
   - spatialised from the listener (`setListener`);
   - full volume within 4 m, fading linearly to silence at 50 m.
 
-  2D sounds skip spatialisation. Nothing sets the listener each frame yet (it stays at the origin).
+  2D sounds skip spatialisation.
 - **Music.**
   - One streamed sound.
   - Fades are a volume ramp each frame, as the simulated backend's are, so the tools read the same state.
@@ -61,6 +61,15 @@ a.setListener(cameraPos, forward, up);
 - **Buses.** Master, Music, SFX and UI, each with a volume and a mute. `heardVolume(bus)` is the
   bus's volume times the master's. The service keeps the buses itself, so a backend swap keeps them;
   the music carries on where it was, and the sounds end.
+- **The listener** (where sound is heard from). The game host runs `audioListenerSystem` each frame,
+  after the scene is drawn:
+  - it is placed at the first entity carrying the `AudioListener` component, else at the drawn camera
+    (Godot's way, and the Squadfare source's: it had no `AudioListener3D`);
+  - with `cameraFacing` (the default) it is turned as the camera, so left and right on screen are left
+    and right in the ears.
+
+  Squadfare puts one on a child of the player, `audio_listener`, 1.5 m up. The service keeps the
+  listener (`listener()`), so a backend swap keeps it. Watches: `snd_listener_x/y/z`.
 - **The library.** `audioAssets()` lists every WAV, MP3, OGG and FLAC under `assets/sounds` and
   `assets/music`, from the source tree when the game set one (as the data tables). Each entry has its
   name, path, format, size, and, for WAV, its length, channels and rate. `refreshAudioAssets()` reads
@@ -82,7 +91,8 @@ a.setListener(cameraPos, forward, up);
 - **Watches:**
   - `snd_voices`: voices playing;
   - `snd_music_pos`: the music's position;
-  - `snd_music_playing`: 1 while music plays.
+  - `snd_music_playing`: 1 while music plays;
+  - `snd_listener_x`, `snd_listener_y`, `snd_listener_z`: where sound is heard from.
 
 ## The tools
 

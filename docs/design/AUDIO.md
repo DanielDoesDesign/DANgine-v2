@@ -47,7 +47,12 @@ Status: **steps 1 to 5 done** (branch `effects`). The API, the tools and the rea
 
    Status: done (`docs/engine/audio.md`).
 
-Later: the listener from the active camera, the settings screen's volume slider on `snd_master`,
+6. **The listener (engine core; the game places it).** The `AudioListener` component and
+   `audioListenerSystem`, as described in `docs/engine/audio.md`. Squadfare's player carries one on a
+   child. The source heard from its camera. Checked over MCP: the listener stays 1.5 m over the player
+   as they walk. Status: done.
+
+Later: the settings screen's volume slider on `snd_master`,
 Squadfare's sound bank (what each event sounds like, as it registers particles; the source's 11 SFX
 ids, its UI sounds and its menu and pause music: `port/AUDIT.md`, Globals).
 

@@ -44,6 +44,11 @@ void AudioService::setBusMuted(Bus bus, bool muted) {
     busChanged(bus);
 }
 
+void AudioService::setListener(const glm::vec3& position, const glm::vec3& forward, const glm::vec3& up) {
+    listener_ = {position, forward, up};
+    listenerChanged();
+}
+
 float AudioService::heardVolume(Bus bus) const {
     const BusState& m = buses_[0];
     const BusState& b = buses_[static_cast<int>(bus)];
@@ -56,6 +61,8 @@ void AudioService::takeOver(Service& previous) {
     if (!old) return;
     buses_ = old->buses_;
     for (int i = 0; i < kBusCount; ++i) busChanged(static_cast<Bus>(i));
+    listener_ = old->listener_;
+    listenerChanged();
     const MusicState m = old->music();
     if (!m.track.empty() && m.playing) { // the music carries on where it was (the sounds end with the old backend)
         playMusic(m.track, 0.0f, m.loop);
@@ -254,6 +261,9 @@ void registerAudio() {
 
     watch("snd_voices", [] { return static_cast<double>(audio().voices().size()); }, "audio: sounds playing now");
     watch("snd_music_pos", [] { return static_cast<double>(audio().music().position); }, "audio: the music's position, seconds");
+    watch("snd_listener_x", [] { return static_cast<double>(audio().listener().position.x); }, "audio: where the sound is heard from, x");
+    watch("snd_listener_y", [] { return static_cast<double>(audio().listener().position.y); }, "audio: where the sound is heard from, y");
+    watch("snd_listener_z", [] { return static_cast<double>(audio().listener().position.z); }, "audio: where the sound is heard from, z");
     watch("snd_music_playing", [] { return audio().music().playing && !audio().music().paused ? 1.0 : 0.0; }, "audio: 1 while music plays");
 
     Console& con = console();

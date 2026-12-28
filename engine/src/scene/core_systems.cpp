@@ -4,6 +4,7 @@
 #include <dangine/camera/active_camera.h>
 #include <dangine/camera/view_ray.h>
 #include <dangine/app.h>
+#include <dangine/audio.h>
 #include <dangine/components.h>
 #include <dangine/cvar.h>
 #include <dangine/area_cull.h>
@@ -126,6 +127,24 @@ void bodySystem(Scene& scene, float dt) {
             t.scale = {1.0f / std::sqrt(stretch), stretch, 1.0f / std::sqrt(stretch)};
         }
     });
+}
+
+void audioListenerSystem(Scene& scene) {
+    const Camera& camera = scene.drawnCamera;
+    glm::vec3 at = camera.position, forward = camera.forward(), up = camera.up();
+    EntityId ear = kNoEntity;
+    scene.registry.each<AudioListener>([&](EntityId e, AudioListener&) {
+        if (ear == kNoEntity) ear = e;
+    });
+    if (ear != kNoEntity) {
+        const glm::mat4 world = worldTransform(scene, ear);
+        at = glm::vec3(world[3]);
+        if (!scene.registry.get<AudioListener>(ear)->cameraFacing) { // the entity's own turn: its -Z ahead, +Y up
+            forward = glm::normalize(-glm::vec3(world[2]));
+            up = glm::normalize(glm::vec3(world[1]));
+        }
+    }
+    audio().setListener(at, forward, up);
 }
 
 void portalSystem(Scene& scene, float dt) {

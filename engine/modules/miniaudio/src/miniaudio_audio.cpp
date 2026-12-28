@@ -41,6 +41,7 @@ public:
             if (ma_sound_group_init(engine_.get(), 0, nullptr, groups_[i].get()) != MA_SUCCESS) groups_[i].reset();
         }
         for (int i = 0; i < kBusCount; ++i) busChanged(static_cast<Bus>(i));
+        listenerChanged();
         log::info("audio: miniaudio on {} Hz", ma_engine_get_sample_rate(engine_.get()));
         return true;
     }
@@ -162,12 +163,16 @@ public:
     }
     MusicState music() const override { return musicState_; }
 
-    void setListener(const glm::vec3& position, const glm::vec3& forward, const glm::vec3& up) override {
+protected:
+    void listenerChanged() override {
         if (!engine_) return;
-        ma_engine_listener_set_position(engine_.get(), 0, position.x, position.y, position.z);
-        ma_engine_listener_set_direction(engine_.get(), 0, forward.x, forward.y, forward.z);
-        ma_engine_listener_set_world_up(engine_.get(), 0, up.x, up.y, up.z);
+        const Listener& l = listener();
+        ma_engine_listener_set_position(engine_.get(), 0, l.position.x, l.position.y, l.position.z);
+        ma_engine_listener_set_direction(engine_.get(), 0, l.forward.x, l.forward.y, l.forward.z);
+        ma_engine_listener_set_world_up(engine_.get(), 0, l.up.x, l.up.y, l.up.z);
     }
+
+public:
 
     // Each frame: the voices' times, the finished ones gone, the music's place and fade.
     void update(float dt) override {

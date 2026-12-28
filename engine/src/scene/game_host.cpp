@@ -116,6 +116,7 @@ public:
             DANGINE_ZONE("game render");
             scenes_.render(f);
         }
+        if (scene) audioListenerSystem(*scene); // after the state set this frame's drawn camera
         if (!scene || !ctx_->scene() || !tool_ || !toolStarted_) return; // the editor draws on levels only
         DANGINE_ZONE("editor render");
         if (editing) tool_->render(frame.renderer);
