@@ -112,9 +112,9 @@ from start to end, gravity, drag, when it starts to fade, its bounce off a floor
 `burst(name, at, floor)` throws one; `update(dt)` in the fixed tick; `draw(renderer, alpha)` after
 the level, with its camera, queues each as a camera-facing sprite at its position blended between
 the last two ticks. The sprite batch has no blending, so particles fade in an ordered 4 x 4 dither
-(all pixels, then 3/4, 1/2, 1/4) as they shrink, like the blob shadows. Not entities: one pool,
-capped (`cap`, 4096). Watches `pt_count`, `pt_spawned`, `pt_drawn`; commands `pt_burst <name> x y z
-[floor]`, `pt_clear`, `pt_list`.
+(all pixels, then 3/4, 1/2, 1/4) as they shrink, like the blob shadows. Effects (emitters as data,
+played at a point or on an entity, with trails), the watches and the commands:
+[particles.md](particles.md).
 
 ## In Squadfare
 
@@ -123,7 +123,7 @@ by the game) only owns the parts and runs them in order:
 
 | Part | Source | What |
 |---|---|---|
-| `guns/projectiles/projectiles.*` | `gameplay/guns/Projectiles/` | `assets/data/projectiles.csv` (a projectile per row; `explosion` names one), their sprites, impact dust |
+| `guns/projectiles/projectiles.*` | `gameplay/guns/Projectiles/` | `assets/data/projectiles.csv` (a projectile per row; `explosion` names one); `projectile_visuals.csv` (mesh: a cylinder, a sphere or a dot; size, colour, blob shadow, the effect it streams); impact dust |
 | `guns/explosions/explosions.*` | `common/explosion.gd`, `guns/Explosions/` | `assets/data/explosions.csv`, the explosion burst |
 | `guns/gun_controller.*`, `guns/gun.*`, the fire modes | `gameplay/guns/` | `assets/data/guns.csv`; slots, pitch, firing |
 | `common/hit_flash.*`, `common/hurtbox.*` | `common/hit_flash.gd`, `hurtbox.gd` | a hit's flash and sparks; its knockback to the body |

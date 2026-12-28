@@ -9,6 +9,7 @@
 #include <dangine/data_tables.h>
 #include <dangine/log.h>
 #include <dangine/particles/particles.h>
+#include <dangine/primitives.h>
 #include <dangine/scene.h>
 
 #include <utility>
@@ -37,7 +38,20 @@ void trackProjectiles() {
 
 void Projectiles::init(particles::ParticleSystem& particles) {
     trackProjectiles();
-    colours_ = {{"disc", {0.55f, 0.75f, 1.0f}}, {"grenade", {0.35f, 0.55f, 0.25f}}, {"bullet", {1.0f, 0.9f, 0.4f}}};
+    particles_ = &particles;
+    onDataTableChanged("projectile_visuals", [this](const DataTable& t) {
+        looks_.clear();
+        meshes_.clear(); // made again with the new sizes and colours
+        for (int row = 0; row < t.rowCount(); ++row) {
+            Look l;
+            l.mesh = t.getString(row, "mesh", "dot");
+            l.radius = t.getFloat(row, "radius", 0.07f), l.height = t.getFloat(row, "height", 0.0f);
+            l.colour = {t.getFloat(row, "r", 1.0f), t.getFloat(row, "g", 1.0f), t.getFloat(row, "b", 1.0f)};
+            l.shadow = t.getFloat(row, "shadow", 0.05f);
+            l.effect = t.getString(row, "effect");
+            looks_[t.getString(row, "id")] = l;
+        }
+    });
     particles.define({.name = "impact", .count = 6, .speedMin = 0.5f, .speedMax = 1.5f, .lifeMin = 0.15f, .lifeMax = 0.3f,
                       .sizeStart = 0.05f, .sizeEnd = 0.02f, .colorStart = {0.8f, 0.8f, 0.75f, 1.0f}, .colorEnd = {0.5f, 0.5f, 0.5f, 1.0f},
                       .gravity = 4.0f, .drag = 3.0f, .spread = 70.0f});
@@ -51,16 +65,32 @@ void Projectiles::init(particles::ParticleSystem& particles) {
 void Projectiles::dress(Scene& scene) {
     if (!scene.renderer) return;
     Registry& reg = scene.registry;
-    std::vector<std::pair<EntityId, glm::vec3>> fresh; // added after the loop (a new store would move under it)
+    std::vector<std::pair<EntityId, std::string>> fresh; // added after the loop (a new store would move under it)
     reg.each<cb::Projectile>([&](EntityId e, cb::Projectile& p) {
-        if (reg.has<SpriteVisual>(e)) return;
-        const auto it = colours_.find(p.spec.name);
-        fresh.emplace_back(e, it == colours_.end() ? glm::vec3(1.0f) : it->second);
+        if (!reg.has<PrevPose>(e)) fresh.emplace_back(e, p.spec.name);
     });
-    for (const auto& [e, rgb] : fresh) {
-        reg.add<SpriteVisual>(e, {.texture = dotSprite(*scene.renderer, rgb), .size = glm::vec2(0.14f), .lift = -0.07f, .minLight = 0.6f,
-                                  .facing = SpriteFacing::Camera, .depthOffset = 0.1f});
-        reg.add<BlobShadow>(e, {.radius = 0.05f});
+    static const Look kDot;
+    for (const auto& [e, name] : fresh) {
+        const auto it = looks_.find(name);
+        const Look& look = it == looks_.end() ? kDot : it->second;
+        const Transform& t = *reg.get<Transform>(e);
+        reg.add<PrevPose>(e, {t.position, t.yawDeg}); // drawn blended between ticks, as the camera
+        if (look.mesh == "cylinder" || look.mesh == "sphere") {
+            auto mesh = meshes_.find(name);
+            if (mesh == meshes_.end()) {
+                const MeshData data = look.mesh == "cylinder" ? prim::cylinder(look.radius, look.radius, look.height, 16)
+                                                                    : prim::sphere(look.radius, look.radius * 2.0f, 10, 6);
+                mesh = meshes_.emplace(name, prim::draw3D(*scene.renderer, data, look.colour)).first;
+            }
+            reg.add<Draw3D>(e, mesh->second);
+        } else {
+            reg.add<SpriteVisual>(e, {.texture = dotSprite(*scene.renderer, look.colour), .size = glm::vec2(look.radius * 2.0f), .lift = -look.radius,
+                                      .minLight = 0.6f, .facing = SpriteFacing::Camera, .depthOffset = 0.1f});
+        }
+        if (look.shadow > 0.0f) reg.add<BlobShadow>(e, {.radius = look.shadow});
+        if (!look.effect.empty()) {
+            if (const particles::EffectPtr fx = particles::effect(look.effect)) particles_->attach(e, fx); // stops when it is gone
+        }
     }
 }
 

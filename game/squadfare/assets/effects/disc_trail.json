@@ -1,0 +1,29 @@
+{
+  "name": "disc_trail",
+  "duration": 0.0,
+  "emitters": [
+    {
+      "name": "trails",
+      "rate": 111.4,
+      "burst": 0,
+      "shape": "disc",
+      "radius": 0.2,
+      "surface": false,
+      "direction": [0.0, 0.0, 1.0],
+      "spread": 51.62,
+      "speed": [0.0, 5.0],
+      "inherit": 0.0,
+      "orbit": [0.0, 0.0],
+      "life": [0.1716, 0.44],
+      "gravity": 0.0,
+      "drag": 0.0,
+      "size": 0.1,
+      "size_curve": [],
+      "colour": [{"t": 0.0, "colour": [0.255, 1.0, 1.0, 1.0]}],
+      "fade_from": 1.0,
+      "trail_time": 0.79,
+      "trail_size": 0.1,
+      "trail_colour": [0.255, 1.0, 1.0, 1.0]
+    }
+  ]
+}

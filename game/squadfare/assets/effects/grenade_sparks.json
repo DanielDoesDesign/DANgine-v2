@@ -1,0 +1,29 @@
+{
+  "name": "grenade_sparks",
+  "duration": 0.0,
+  "emitters": [
+    {
+      "name": "sparks",
+      "rate": 65.0,
+      "burst": 0,
+      "shape": "point",
+      "radius": 0.0,
+      "surface": false,
+      "direction": [0.0, 1.0, 0.0],
+      "spread": 16.172,
+      "speed": [2.0, 9.58],
+      "inherit": 0.855,
+      "orbit": [0.773, 2.0],
+      "life": [0.2, 0.2],
+      "gravity": 9.8,
+      "drag": 0.0,
+      "size": 0.01,
+      "size_curve": [],
+      "colour": [{"t": 0.0, "colour": [1.0, 0.8, 0.0, 1.0]}],
+      "fade_from": 1.0,
+      "trail_time": 0.0,
+      "trail_size": 0.05,
+      "trail_colour": [1.0, 1.0, 1.0, 1.0]
+    }
+  ]
+}

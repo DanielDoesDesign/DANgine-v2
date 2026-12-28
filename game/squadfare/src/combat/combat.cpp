@@ -85,6 +85,7 @@ void Combat::update(Scene& scene, float dt, const glm::vec3* aim, bool canFire) 
     guns_.updateAgents(scene, dt); // the AI agents' guns
     cb::combatSystem(scene, dt);
     lt::lootSystem(scene, dt);
+    particles_.follow(scene.registry, dt); // effects on projectiles and the like
     particles_.update(dt);
     labels_.update(dt);
     projectiles_.dress(scene);

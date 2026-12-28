@@ -2,5 +2,6 @@
 # dithered fade), simulated in the fixed tick and drawn as camera-facing sprites
 # (docs/engine/combat.md, "Particles").
 dangine_module(particles
+    src/effect.cpp
     src/particles.cpp
 )
