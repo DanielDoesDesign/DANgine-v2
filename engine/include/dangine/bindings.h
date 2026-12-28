@@ -6,12 +6,13 @@
 #include <dangine/input.h>
 
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace dangine {
 
 // The engine's rebindable actions.
-enum class Act { Forward, Back, Left, Right, Jump, Down, Run, Noclip, Edit, Nudge, GizmoMove, GizmoRotate, GizmoScale, GizmoFull, Fly, Studio };
+enum class Act { Forward, Back, Left, Right, Jump, Down, Run, Noclip, Edit, Nudge, GizmoMove, GizmoRotate, GizmoScale, GizmoFull, Fly, Studio, Overlay, EngineMenu };
 
 // An action: its index in bindingDefs().
 using Action = int;
@@ -22,6 +23,7 @@ struct BindingDef {
     const char* label;
     const char* key;     // default
     bool editor = false; // the editor's own: in its Editor controls window, not the game's Settings > Controls
+    bool engine = false; // the engine's own (F1, F4, F10, F12): F12 > Settings > Bindings, kept in engine_settings.json
 };
 // All bindings, in Settings > Controls order (filled by registerBindings).
 const std::vector<BindingDef>& bindingDefs();
@@ -33,13 +35,27 @@ Action action(Act act);
 // A saved key for a binding's cvar: set now if it is registered, else kept and applied when
 // registerBindings registers it (a game's bindings come after the saved settings load).
 void restoreBinding(const std::string& cvar, const std::string& key);
+// The engine's bindings (BindingDef::engine), registered before the saved engine settings load
+// (the engine menu does it); in Act order.
+std::vector<BindingDef> engineBindings();
+void registerEngineBindings();
+bool isEngineBinding(std::string_view cvar);
+
 // The key an action is bound to now (parsed from its cvar).
 Key boundKey(Action action);
-inline Key boundKey(Act act) { return boundKey(action(act)); }
+// An engine action's key, by its cvar: it works before (or without) registerBindings. The engine
+// menu's key falls back to F12 when its binding is empty or unknown, so the menu stays reachable.
+Key boundKey(Act act);
 // True while the action's key is down.
 bool held(const Input& in, Action action);
 bool hit(const Input& in, Action action); // went down this frame
-inline bool held(const Input& in, Act act) { return held(in, action(act)); }
-inline bool hit(const Input& in, Act act) { return hit(in, action(act)); }
+inline bool held(const Input& in, Act act) {
+    const Key k = boundKey(act);
+    return static_cast<int>(k) != 0 && in.down(k);
+}
+inline bool hit(const Input& in, Act act) {
+    const Key k = boundKey(act);
+    return static_cast<int>(k) != 0 && in.pressed(k);
+}
 
 } // namespace dangine

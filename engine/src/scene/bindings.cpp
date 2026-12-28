@@ -24,14 +24,16 @@ const BindingDef kEngine[] = {
     {"bind_down", "Fly down (noclip)", "C"},
     {"bind_run", "Run", "Left Shift"},
     {"bind_noclip", "Noclip", "N"},
-    {"bind_edit", "Quick Edit", "F4"},
+    {"bind_edit", "Quick Edit", "F4", false, true},
     {"bind_nudge", "Hold to nudge the selection (WASD, Space / C)", "Left Alt", true},
     {"bind_gizmo_move", "Gizmo: move", "T", true},
     {"bind_gizmo_rotate", "Gizmo: rotate", "Y", true},
     {"bind_gizmo_scale", "Gizmo: scale", "U", true},
     {"bind_gizmo_full", "Hold for the full gizmo (up / down, pitch and roll rings)", "Left Ctrl", true},
     {"bind_fly", "Editor 3D view: fly, and back to its home camera (the game's view or iso)", "F5", true},
-    {"bind_studio", "Open the studio: the game stops, the level opens as from its file", "F10"},
+    {"bind_studio", "Open the studio: the game stops, the level opens as from its file", "F10", false, true},
+    {"bind_overlay", "Debug overlay", "F1", false, true},
+    {"bind_engine_menu", "Engine menu", "F12", false, true},
 };
 constexpr int kMovement = static_cast<int>(Act::Noclip); // Forward .. Run
 int gameCount = 0;
@@ -54,7 +56,7 @@ std::vector<Action> registerBindings(const std::vector<BindingDef>& game) {
     gameCount = static_cast<int>(game.size());
     for (const BindingDef& d : l) {
         cvars().add(d.cvar, d.key, std::string(d.editor ? "key (editor): " : "key: ") + d.label);
-        if (auto it = saved().find(d.cvar); it != saved().end()) cvars().set(d.cvar, it->second);
+        if (auto it = saved().find(d.cvar); it != saved().end() && !d.engine) cvars().set(d.cvar, it->second); // the engine's: engine_settings.json
     }
     for (const BindingDef& d : game) cvars().find(d.cvar)->engine = false; // the game's own keys, in its half of the command doc
     std::vector<Action> out;
@@ -65,6 +67,47 @@ std::vector<Action> registerBindings(const std::vector<BindingDef>& game) {
 void restoreBinding(const std::string& cvar, const std::string& key) {
     saved()[cvar] = key;
     if (cvars().find(cvar)) cvars().set(cvar, key);
+}
+
+std::vector<BindingDef> engineBindings() {
+    std::vector<BindingDef> out;
+    for (const BindingDef& d : kEngine)
+        if (d.engine) out.push_back(d);
+    return out;
+}
+
+void registerEngineBindings() {
+    for (const BindingDef& d : kEngine)
+        if (d.engine) cvars().add(d.cvar, d.key, std::string("key (engine): ") + d.label);
+}
+
+bool isEngineBinding(std::string_view cvar) {
+    for (const BindingDef& d : kEngine)
+        if (d.engine && cvar == d.cvar) return true;
+    return false;
+}
+
+Key boundKey(Act act) {
+    struct Cached {
+        const CVar* var = nullptr;
+        std::uint64_t mod = ~0ull;
+        Key key{};
+    };
+    static std::array<Cached, std::size(kEngine)> cache;
+    const auto i = static_cast<std::size_t>(act);
+    if (i >= cache.size()) return Key{};
+    if (!kEngine[i].engine) return boundKey(action(act));
+    Cached& c = cache[i];
+    if (!c.var) c.var = cvars().find(kEngine[i].cvar);
+    if (!c.var) {
+        registerEngineBindings();
+        c.var = cvars().find(kEngine[i].cvar);
+    }
+    if (c.var->modificationCount != c.mod) {
+        c.mod = c.var->modificationCount;
+        c.key = keyFromName(c.var->value).value_or(act == Act::EngineMenu ? Key::F12 : static_cast<Key>(0));
+    }
+    return c.key;
 }
 
 Action action(Act act) {

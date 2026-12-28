@@ -34,6 +34,8 @@ void persistEngineSetting(const char* cvar);
 void holdEngineSetting(const char* cvar);
 // Whether this build has the menu (a debug build).
 bool engineMenuAvailable();
+// True while F12 > Settings > Bindings waits for a key: the engine's keys do nothing then.
+bool engineBindingCapture();
 bool engineMenuOpen();
 void setEngineMenuOpen(bool open); // does nothing without the menu
 

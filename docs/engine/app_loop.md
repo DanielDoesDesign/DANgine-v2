@@ -8,7 +8,7 @@ and the loop calls the App's hooks at fixed points. The loop is one function in
 
 | Step | What happens | Who |
 |---|---|---|
-| 1. events | SDL events feed ImGui and `Input`; the engine's own keys: Esc, F1 overlay, `` ` `` console, F11 fullscreen, F12 engine menu | engine |
+| 1. events | SDL events feed ImGui and `Input`; the engine's own keys: Esc, F1 overlay, `` ` `` console, F11 fullscreen, F12 engine menu (F1, F4, F10 and F12 are bindings: F12 > Settings > Bindings, `bindings.h`) | engine |
 | 2. cursor | the free cursor is mapped into UI pixels through the letterboxed picture | engine |
 | 3. devtools | MCP tool calls run (`McpServer::pump`), scenarios advance | engine |
 | 4. cvars | changed cvars (`r_vsync`, `r_mipmaps`...) are applied | engine |

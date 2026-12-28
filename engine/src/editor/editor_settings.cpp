@@ -206,7 +206,7 @@ void loadEditorSettings(bool editorKeysOnly) {
     }
     if (j.contains("game_keys") && j["game_keys"].is_object())
         for (const auto& [name, v] : j["game_keys"].items())
-            if (v.is_string()) restoreBinding(name, v.get<std::string>());
+            if (v.is_string() && !isEngineBinding(name)) restoreBinding(name, v.get<std::string>()); // F4, F10: engine_settings.json now
     log::info("editor: settings loaded from {}", settingsFile().string());
 }
 
@@ -228,8 +228,9 @@ void saveEditorSettings(bool editorKeysOnly) {
     json& game = j["game_keys"];
     if (!game.is_object()) game = json::object();
     for (const BindingDef& d : bindingDefs())
-        if (!d.editor)
+        if (!d.editor && !d.engine)
             if (const CVar* v = cvars().find(d.cvar)) game[d.cvar] = v->value;
+    for (const BindingDef& d : engineBindings()) game.erase(d.cvar); // kept by the engine now
     std::ofstream(settingsFile()) << j.dump(2) << "\n";
 }
 
@@ -338,7 +339,7 @@ void Editor::controlsUi() {
         const std::vector<BindingDef>& defs = bindingDefs();
         for (int i = 0; i < static_cast<int>(defs.size()); ++i) {
             const BindingDef& d = defs[static_cast<std::size_t>(i)];
-            if (d.editor != editorKeys) continue;
+            if (d.editor != editorKeys || d.engine) continue; // the engine's: F12 > Settings > Bindings
             CVar* v = cvars().find(d.cvar);
             if (!v) continue;
             ImGui::PushID(i);

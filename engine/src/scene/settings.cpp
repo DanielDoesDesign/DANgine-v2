@@ -104,7 +104,7 @@ void registerSettings(const std::vector<Setting>& game) {
             {.group = "Controls", .label = "Invert mouse", .kind = K::Toggle, .cvar = "in_invert_y"},
     });
     for (const BindingDef& d : bindingDefs()) { // the editor's own are in its Editor controls window (editor_settings.cpp)
-        if (!d.editor) l.push_back({.group = "Controls", .label = d.label, .kind = K::Key, .cvar = d.cvar});
+        if (!d.editor && !d.engine) l.push_back({.group = "Controls", .label = d.label, .kind = K::Key, .cvar = d.cvar});
     }
     groups().clear();
     for (const Setting& s : l) {

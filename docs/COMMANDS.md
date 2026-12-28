@@ -128,7 +128,8 @@ Change with `set <name> <value>`, read with `get <name>`.
 |---|---|---|
 | `bind_back` | `S` | key: Move back |
 | `bind_down` | `C` | key: Fly down (noclip) |
-| `bind_edit` | `F4` | key: Quick Edit |
+| `bind_edit` | `F4` | key (engine): Quick Edit |
+| `bind_engine_menu` | `F12` | key (engine): Engine menu |
 | `bind_fly` | `F5` | key (editor): Editor 3D view: fly, and back to its home camera (the game's view or iso) |
 | `bind_forward` | `W` | key: Move forward |
 | `bind_gizmo_full` | `Left Ctrl` | key (editor): Hold for the full gizmo (up / down, pitch and roll rings) |
@@ -139,9 +140,10 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `bind_left` | `A` | key: Strafe left |
 | `bind_noclip` | `N` | key: Noclip |
 | `bind_nudge` | `Left Alt` | key (editor): Hold to nudge the selection (WASD, Space / C) |
+| `bind_overlay` | `F1` | key (engine): Debug overlay |
 | `bind_right` | `D` | key: Strafe right |
 | `bind_run` | `Left Shift` | key: Run |
-| `bind_studio` | `F10` | key: Open the studio: the game stops, the level opens as from its file |
+| `bind_studio` | `F10` | key (engine): Open the studio: the game stops, the level opens as from its file |
 | `cb_friendly_fire` | `2` | combat: hits between allies (same team, or team 0): 0 none, 1 knockback only, 2 full damage |
 | `con_font_size` | `20` | console text size in pixels |
 | `dbg_bounds` | `1` | screen helper: boxes round solids, character bodies and sprite quads |

@@ -4,6 +4,7 @@
 #include <dangine/scene_helpers.h>
 #include <dangine/profiler.h>
 #include <dangine/bindings.h>
+#include <dangine/engine_menu.h>
 #include <dangine/camera/active_camera.h>
 #include <dangine/camera/view_ray.h>
 #include <dangine/core_systems.h>
@@ -73,7 +74,7 @@ public:
             tool_->start();
             if (!editing_()) in.setMouseCaptured(stateWantsMouse());
         }
-        if (tool_ && toolStarted_ && editable) {
+        if (tool_ && toolStarted_ && editable && !engineBindingCapture()) { // not while F12 > Settings > Bindings takes a key
             if (hit(in, Act::Studio)) tool_->openStudio();
             if (hit(in, Act::Edit)) tool_->toggle();
         }

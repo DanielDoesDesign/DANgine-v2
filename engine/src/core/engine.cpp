@@ -27,6 +27,7 @@
 #include <dangine/cvar.h>
 #include <dangine/data_tables.h>
 #include <dangine/tweaks.h>
+#include <dangine/bindings.h>
 #include <dangine/reflect.h>
 #include <dangine/files.h>
 #include <dangine/imgui_look.h>
@@ -504,16 +505,18 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
                        !ImGui::GetIO().WantCaptureMouse && app.wantsMouseCapture() && !consoleView().open()) {
                 in.setMouseCaptured(true); // click into the game to look around
             } else if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
-                if (event.key.key == SDLK_GRAVE) {
+                if (engineBindingCapture()) {
+                    // the key is becoming a binding (F12 > Settings > Bindings; Esc cancels it there)
+                } else if (event.key.key == SDLK_GRAVE) {
                     consoleView().toggle();
                     if (consoleView().open()) in.setMouseCaptured(false);
                 } else if (event.key.key == SDLK_ESCAPE) {
                     escapeEvent = true;
                     escape();
-                } else if (event.key.key == SDLK_F12) {
+                } else if (static_cast<Key>(event.key.scancode) == boundKey(Act::EngineMenu)) { // F12 (bindings.h)
                     engineMenuKey = true;
                     toggleEngineMenu();
-                } else if (event.key.key == SDLK_F1 && app.devOverlayKey()) {
+                } else if (static_cast<Key>(event.key.scancode) == boundKey(Act::Overlay) && app.devOverlayKey()) { // F1
                     cvars().set("dev_overlay", cv.overlay->asBool() ? "0" : "1");
                 } else if (event.key.key == SDLK_F11 ||
                            (event.key.key == SDLK_RETURN && (event.key.mod & SDL_KMOD_ALT))) {
@@ -604,8 +607,8 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         for (int i = 0; i < ticks; ++i) {
             DANGINE_ZONE("tick");
             e.gameTime += kTickSeconds;
-            if (!escapeEvent && in.pressed(Key::Escape)) escape(); // injected (MCP / scripts): same as the key
-            if (!engineMenuKey && in.pressed(Key::F12)) toggleEngineMenu(); // likewise
+            if (!escapeEvent && !engineBindingCapture() && in.pressed(Key::Escape)) escape(); // injected (MCP / scripts): same as the key
+            if (!engineMenuKey && !engineBindingCapture() && in.pressed(boundKey(Act::EngineMenu))) toggleEngineMenu(); // likewise
             escapeEvent = engineMenuKey = true; // once per frame
             g_inUpdate = true;
             app.onUpdate(kTickSeconds);

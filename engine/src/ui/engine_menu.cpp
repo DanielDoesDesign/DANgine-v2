@@ -1,6 +1,8 @@
 #include <dangine/engine_menu.h>
 
 #include <dangine/app.h>
+#include <dangine/bindings.h>
+#include <dangine/input.h>
 
 #include "core/engine_state.h"
 #include "ui/console_view.h"
@@ -49,6 +51,8 @@ struct MenuState {
     std::vector<std::string> persisted;            // kept in engine_settings.json
     std::map<std::string, std::string> savedValues; // as last loaded or saved
     std::vector<std::string> held;                  // holdEngineSetting: this run's value is not saved
+    int capture = -1;      // the Bindings page: the engine binding waiting for a key
+    int captureFrame = -1; // the frame it began (its own click is not the key)
 };
 
 MenuState& state() {
@@ -57,6 +61,41 @@ MenuState& state() {
 }
 
 // The engine's settings pages (the window's left column), then the ones added.
+// The Bindings page: the engine's own keys (bindings.h, BindingDef::engine), keyboard only. A game's
+// and the editor's keys are the studio's (its Settings).
+void bindingsPage() {
+    MenuState& s = state();
+    const std::vector<BindingDef> defs = engineBindings();
+    for (int i = 0; i < static_cast<int>(defs.size()); ++i) { // a cell each, as the other pages' options
+        const BindingDef& d = defs[static_cast<std::size_t>(i)];
+        CVar* v = cvars().find(d.cvar);
+        if (!v) continue;
+        ImGui::PushID(i);
+        settingsCell();
+        ImGui::TextUnformatted(d.label);
+        const bool waiting = s.capture == i;
+        const float reset = ImGui::CalcTextSize("reset").x + ImGui::GetStyle().FramePadding.x * 2.0f + ImGui::GetStyle().ItemSpacing.x;
+        if (ImGui::Button(waiting ? "press a key (Esc: cancel)" : v->value.c_str(), ImVec2(ImGui::GetContentRegionAvail().x - reset, 0.0f))) {
+            s.capture = waiting ? -1 : i;
+            s.captureFrame = ImGui::GetFrameCount();
+        }
+        ImGui::SetItemTooltip("%s: click, then press the new key", d.cvar);
+        ImGui::SameLine();
+        ImGui::BeginDisabled(v->value == d.key);
+        if (ImGui::Button("reset")) cvars().set(d.cvar, d.key);
+        ImGui::EndDisabled();
+        settingsHelp(d.key == v->value ? "" : (std::string("default ") + d.key).c_str());
+        ImGui::PopID();
+    }
+    if (s.capture >= static_cast<int>(defs.size())) s.capture = -1;
+    if (s.capture >= 0 && ImGui::GetFrameCount() > s.captureFrame) {
+        if (const std::optional<Key> k = input().anyPressed()) {
+            if (*k != Key::Escape) cvars().set(defs[static_cast<std::size_t>(s.capture)].cvar, keyName(*k));
+            s.capture = -1;
+        }
+    }
+}
+
 void addCorePages() {
     std::vector<SettingsPage>& pages = state().pages;
     pages.insert(pages.begin(), {
@@ -76,13 +115,16 @@ void addCorePages() {
                             "What draws the debug shapes (lines, boxes, arrows): the GL overlay, or Blend2D on the screen layer.");
              settingsToggle("r_wireframe", "Wireframe", "The low-res world drawn as lines.");
          }},
+        {"Bindings", [] { bindingsPage(); }},
         {"Debug", [] {
              settingsToggle("dev_overlay", "Debug overlay", "Frame time, the level, watches (F1).");
              settingsToggle("r_show_collision", "Collision", "The collision shapes over the world.");
          }},
     });
     registerIntroCvar(); // before the saved settings load
+    registerEngineBindings();
     for (const char* cvar : {"r_fullscreen", "r_vsync", "r_fps", "draw_backend", "r_wireframe", "r_show_collision", "intro"}) persistEngineSetting(cvar);
+    for (const BindingDef& d : engineBindings()) persistEngineSetting(d.cvar);
 }
 
 std::filesystem::path engineSettingsFile() { return std::filesystem::path(executableDir()) / "engine_settings.json"; }
@@ -176,6 +218,7 @@ void loadEngineSettings(const std::vector<std::string>& skip) {
 }
 
 bool engineMenuAvailable() { return kAvailable; }
+bool engineBindingCapture() { return kAvailable && state().capture >= 0; }
 bool engineMenuOpen() { return kAvailable && state().open; }
 void setEngineMenuOpen(bool open) {
     if (kAvailable) state().open = open;
