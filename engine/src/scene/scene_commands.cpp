@@ -280,6 +280,16 @@ void viewCommands(const SceneSource& src) {
     }, "seconds the player's hit flash has left (0: not flashing)");
     watch("r_flashed_sprites", [src]() -> double { Scene* s = src(); if (!s) return 0.0; return s->renderer ? static_cast<double>(s->renderer->lastFrameStats().flashedSprites) : 0.0; },
           "sprites drawn white (a hit flash) last frame");
+    const auto stat = [src](auto pick) {
+        return [src, pick]() -> double { Scene* s = src(); return s && s->renderer ? static_cast<double>(pick(s->renderer->lastFrameStats())) : 0.0; };
+    };
+    watch("r_player_layer", stat([](const RenderStats& r) { return r.playerLayerSprites; }), "sprites drawn on the player layer last frame");
+    watch("r_player_x", stat([](const RenderStats& r) { return r.playerLayerAt.x; }), "the player layer's first sprite on the picture, pixels from the left (fractional: not snapped)");
+    watch("r_player_y", stat([](const RenderStats& r) { return r.playerLayerAt.y; }), "the player layer's first sprite on the picture, pixels from the bottom");
+    watch("r_player_layer_w", stat([](const RenderStats& r) { return r.playerLayerSize.x; }), "the player layer's target width, window pixels");
+    watch("r_player_layer_h", stat([](const RenderStats& r) { return r.playerLayerSize.y; }), "the player layer's target height, window pixels");
+    watch("r_world_x", stat([](const RenderStats& r) { return r.worldOriginAt.x; }), "the world's origin on the picture with the player layer's mapping, pixels from the left");
+    watch("r_world_y", stat([](const RenderStats& r) { return r.worldOriginAt.y; }), "the world's origin on the picture, pixels from the bottom");
     c.addCommand("wireframe", "toggle drawing the world as lines (F12 > View > Wireframe)", [](const Console::Args&, std::string& out) {
         CVar* v = cvars().find("r_wireframe");
         if (!v) return;

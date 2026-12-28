@@ -117,11 +117,17 @@ void Editor::sceneTreeUi() {
         const bool open = ImGui::TreeNodeEx(std::format("{}###node", label).c_str(),
                                             kRow | (isSel ? ImGuiTreeNodeFlags_Selected : 0) | (leaf ? ImGuiTreeNodeFlags_Leaf : 0));
         ImGui::PopStyleColor(colours);
-        if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen()) {
+        const bool rowClicked = ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen();
+        const bool rowHovered = ImGui::IsItemHovered();
+        if (n.playerLayer) { // on the player layer: its own pass at window resolution, not in the frame
+            ImGui::SameLine();
+            ImGui::TextColored(ImVec4(0.45f, 0.75f, 1.0f, 1.0f), "[player layer]");
+        }
+        if (rowClicked) {
             if (n.levelIndex >= 0) select(n.levelIndex);
             else pickInTree(n.id, "");
         }
-        if (ImGui::IsItemHovered() && (!n.panel.empty() || n.hidden))
+        if (rowHovered && (!n.panel.empty() || n.hidden))
             ImGui::SetTooltip("%s%s", n.panel.empty() ? "" : std::format("Opens the game panel {} (assets/ui/panels/{}.rml)\n", n.panel, n.panel).c_str(),
                               n.hidden ? "Hidden by the game" : "");
         if (isSel && selectionMoved) ImGui::SetScrollHereY();

@@ -55,6 +55,7 @@ void addNode(const Scene& scene, EntityId e, int depth, std::vector<SceneTreeNod
     if (const UiPanel* p = reg.get<UiPanel>(e)) n.panel = p->name;
     n.hidden = reg.has<Hidden>(e);
     n.viewHidden = reg.has<ViewHidden>(e);
+    if (const SpriteVisual* s = reg.get<SpriteVisual>(e)) n.playerLayer = s->playerLayer;
     const std::vector<EntityId>& kids = childrenOf(scene, e);
     n.children = static_cast<int>(kids.size());
     out.push_back(std::move(n));
@@ -147,6 +148,7 @@ std::string printSceneTree(const Scene& scene) {
         if (!n.panel.empty()) out += std::format(" panel={}", n.panel);
         if (n.hidden) out += " hidden";
         if (n.viewHidden) out += " eye-off";
+        if (n.playerLayer) out += " layer=player";
         out += "\n";
     }
     return out;

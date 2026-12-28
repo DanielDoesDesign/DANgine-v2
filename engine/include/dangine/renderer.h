@@ -135,6 +135,11 @@ struct RenderStats {
     std::uint32_t drawCalls = 0;
     std::uint32_t triangles = 0;
     std::uint32_t flashedSprites = 0; // sprites drawn with SpriteStyle::flash > 0
+    // The player layer (SpriteStyle::playerLayer): sprites drawn on it, and where its first sprite's
+    // point and the world's origin landed, picture pixels from its bottom-left (fractional).
+    std::uint32_t playerLayerSprites = 0;
+    glm::vec2 playerLayerAt{0.0f}, worldOriginAt{0.0f};
+    glm::ivec2 playerLayerSize{0}; // its target, window pixels
 };
 
 // How a sprite's quad turns (drawSprite).

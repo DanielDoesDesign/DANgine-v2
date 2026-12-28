@@ -85,6 +85,10 @@ Agent wirePlayer(Scene& scene, const MoveRules& rules, const std::string& visual
         applyMoveRules(rules, s);
         s.terminalUp = jet.terminalUp;
     }
+    // Moved in game ticks, drawn blended between them (as the mobs and the camera rig): without it the
+    // sprite stood at the last tick while the camera was blended, a part of a tick's step apart (jitter).
+    if (const Transform* t = scene.registry.get<Transform>(scene.playerEntity); t && !scene.registry.has<PrevPose>(scene.playerEntity))
+        scene.registry.add<PrevPose>(scene.playerEntity, {t->position, t->yawDeg});
     scene.registry.add<Mover>(scene.playerEntity, {rules});
     scene.registry.add<Stamina>(scene.playerEntity, staminaFrom(rules));
     scene.registry.add<Jetpack>(scene.playerEntity, jet);

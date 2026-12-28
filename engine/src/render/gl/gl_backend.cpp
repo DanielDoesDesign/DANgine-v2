@@ -1050,6 +1050,8 @@ private:
         std::stable_sort(playerSprites_.begin(), playerSprites_.end(), [&](const SpriteItem& a, const SpriteItem& b) {
             return glm::dot(a.position, fwd) - a.style.depthOffset > glm::dot(b.position, fwd) - b.style.depthOffset;
         });
+        const glm::vec3 firstAt = playerSprites_.front().position;
+        const std::uint32_t count = static_cast<std::uint32_t>(playerSprites_.size());
         std::vector<SpriteRange> ranges;
         buildSpriteVertices(std::move(playerSprites_), camera, spriteVerts_, ranges);
         playerSprites_.clear();
@@ -1064,6 +1066,14 @@ private:
         const WorldVertexUniforms vs{m * cameraProjection(camera, viewAspect()) * camera.view()};
         lastVs_ = vs;
         glNamedBufferSubData(worldVsUbo_, 0, sizeof(vs), &vs);
+        const auto toPicture = [&](const glm::vec3& p) { // picture pixels, bottom-left
+            const glm::vec4 c = vs.viewProj * glm::vec4(p, 1.0f);
+            return glm::vec2((c.x / c.w * 0.5f + 0.5f) * static_cast<float>(w), (c.y / c.w * 0.5f + 0.5f) * static_cast<float>(h));
+        };
+        lastStats_.playerLayerSprites = count;
+        lastStats_.playerLayerSize = {w, h};
+        lastStats_.playerLayerAt = toPicture(firstAt);
+        lastStats_.worldOriginAt = toPicture(glm::vec3(0.0f));
         glProgramUniform1i(worldProgram_, 5, 1);
         glProgramUniform4f(worldProgram_, 6, frame.x - static_cast<float>(picture.x), frame.y - static_cast<float>(picture.y), frame.z, frame.w);
         glProgramUniform2f(worldProgram_, 7, static_cast<float>(width_), static_cast<float>(height_));
