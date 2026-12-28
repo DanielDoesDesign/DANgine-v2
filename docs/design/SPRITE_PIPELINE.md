@@ -33,10 +33,12 @@ Status: direction set by the user (2026-12-28); step 1 under way, nothing else b
 
 - **Originals are never edited in place.** `tools/player_sprites/reference/` holds untouched copies of
   the `.blend`, its textures and the original scripts (`rotation_render.py`, `export_sprites.py`,
-  `pack_player.py`, `add_outline.lua`, `build_aseprite.lua`). Work on copies; refresh `reference/` only
-  when the user says a new version is the good one.
-- `tools/player_sprites/render_headless.py` is the background (no GUI) version of
-  `rotation_render.py`:
+  `pack_player.py`, `add_outline.lua`, `build_aseprite.lua`). Refresh it only when the user says a new
+  version is the good one.
+- **`tools/player_sprites/AI version/` is the only copy the agent touches.** It is a copy of
+  `reference/` plus `render_headless.py`. Every agent edit, render and rig change happens there,
+  never in `reference/` or in the files at the top of `tools/player_sprites/`.
+- `AI version/render_headless.py` is the background (no GUI) version of `rotation_render.py`:
 
   ```
   blender --background <file.blend> --python render_headless.py -- <out dir> [LEGS|TORSO|BOTH] [first|all] [action filter] [dir count]
