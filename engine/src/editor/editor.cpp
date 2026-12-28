@@ -704,7 +704,7 @@ void Editor::update(const Input& in, float dt) {
             rightTaken_ = true; // view3D must not take the same click to capture it again
         }
     }
-    if (bindCapture_ >= 0) return; // Editor controls wants the next key: it is not an editor key
+    if (bindCapture_ >= 0) return; // Settings > controls wants the next key: it is not an editor key
     if (in.pressed(Key::F1)) helpOpen_ = !helpOpen_;
     const bool ctrl = in.down(Key::LCtrl) || in.down(Key::RCtrl);
     const bool shift = in.down(Key::LShift) || in.down(Key::RShift);
@@ -1213,7 +1213,6 @@ void Editor::imgui() {
                    !ImGui::IsWindowHovered(ImGuiHoveredFlags_AnyWindow | ImGuiHoveredFlags_AllowWhenBlockedByActiveItem), ImGui::GetBackgroundDrawList());
         }
         quickEditUi();
-        controlsUi();
         saveAsPopup();
         return;
     }
@@ -1300,8 +1299,6 @@ void Editor::studioMenuBar() {
             const std::optional<Hit> down = castRay(cam.position, {0.0f, -1.0f, 0.0f}, 200.0f); // the ground below
             setPlayerStart(down ? down->point : cam.position, glm::degrees(cam.yaw));
         }
-        ImGui::Separator();
-        if (ImGui::MenuItem("Controls...")) showControls_ = true;
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("View")) { // the viewport: its camera and the views' layout (the panels: Settings > View)
@@ -1403,7 +1400,6 @@ void Editor::studioUi() {
     else levelWorkspace(vp);
     saveAsPopup();
     settingsUi();
-    controlsUi();
     helpUi();
     contextMenuUi();
     std::string name;

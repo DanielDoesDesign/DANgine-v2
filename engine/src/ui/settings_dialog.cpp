@@ -31,7 +31,8 @@ void settingsDialog(const char* title, bool* open, const std::vector<SettingsPag
     if (ImGui::BeginChild("##options", ImVec2(0.0f, 0.0f))) {
         const SettingsPage& p = pages[static_cast<std::size_t>(page)];
         ImGui::SeparatorText(p.name.c_str());
-        if (p.draw && ImGui::BeginTable("##columns", 2, ImGuiTableFlags_SizingStretchSame | ImGuiTableFlags_PadOuterX)) {
+        if (p.draw && p.wide) p.draw();
+        else if (p.draw && ImGui::BeginTable("##columns", 2, ImGuiTableFlags_SizingStretchSame | ImGuiTableFlags_PadOuterX)) {
             p.draw();
             ImGui::EndTable();
         }

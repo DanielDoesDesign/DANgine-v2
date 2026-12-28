@@ -56,12 +56,12 @@ it; `in` narrows to a window, `index` picks among several, `click_button` right 
 ```json
 {"tool": "ui_items", "args": {"window": "Tools", "windows_only": false}}
 {"tool": "input_inject", "args": {"click": "Undo", "in": "Properties"}}
-{"tool": "watch_get", "args": {"names": ["ed_controls", "ed_looking", "ed_focus3d", "ed_full_window"]}}
+{"tool": "watch_get", "args": {"names": ["ed_key_capture", "ed_looking", "ed_focus3d", "ed_full_window"]}}
 ```
 Editor state watches: `ed_looking` (right click held), `ed_focus3d` (studio 3D view has the keys),
 `ed_studio`, `ed_scene_full` (the scene has the whole window: Quick Edit always), `ed_quick_shown` (Quick Edit's panels shown; `ed_quick` lists and ticks them),
 `ed_full_window` (Enter's full-window edit mode), `ed_playing` (the game itself, editor
-exe), `ed_controls` / `ed_key_capture` (Editor controls window, binding waiting for a key),
+exe), `ed_key_capture` (the studio's Settings > Editor / Game controls: a binding waiting for a key, -1 none),
 `ed_right_hold` (right click mode).
 
 Games add their own tools with `dangine::addTool` (see `engine/include/dangine/devtools.h`).

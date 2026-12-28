@@ -20,7 +20,7 @@ unless F10 opens the studio. The studio is the in-depth editor for building leve
 keeps the same core / game split, but its workspace is set and saved.
 
 The core pauses the game, frees the cursor and draws a bar over the scene, which keeps the whole
-window (watch `ed_scene_full`). The bar: **Quick Edit** (Save, Settings, Controls, Exit)
+window (watch `ed_scene_full`). The bar: **Quick Edit** (Save, Settings, Exit)
 and **Settings**, a click that opens Quick Edit's settings window (`settings_dialog.h`, the settings
 blueprint: pages on the left, each page in two columns). Its pages: **View**, a tick box for each
 floating panel (the console: `ed_quick [<id> 0|1]`,
@@ -67,10 +67,10 @@ how it appears there is the user's call (asked each time; `CLAUDE.md`).
 | Menu | What |
 |---|---|
 | File | Save, Save as, New level, Open level, Recent, Data tables, Quit |
-| Edit | Undo, Redo, Duplicate, Delete, Set player start at the camera, Controls (the key bindings window) |
+| Edit | Undo, Redo, Duplicate, Delete, Set player start at the camera |
 | View | the viewport only: the camera (home mode, fly, free rotation over an iso camera) and the views' layout (Four views, 3D only, Frame selection, Reset layout) |
 | Play | Play from the player start (F4), Edit in the full window on foot (Enter) |
-| Settings | a click: the Editor settings window |
+| Settings | a click: the Editor settings window. Its **Editor controls** page rebinds the editor's own keys; **Game controls** the game's actions (Keyboard and Controller columns). The engine's keys (F1, F4, F10, F12) are in F12 > Settings > Bindings. Key bindings are the studio's only: Quick Edit stays light |
 | Light mode / Dark mode | a click: the light / dark switch (below); in Quick Edit's bar too |
 
 The Editor settings window's pages: **View**, a tick box per panel as Quick Edit's (Tools, Scene tree,

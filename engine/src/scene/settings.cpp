@@ -103,7 +103,7 @@ void registerSettings(const std::vector<Setting>& game) {
              .min = 0.0005f, .max = 0.008f, .step = 0.0005f, .decimals = 1, .displayScale = 1000.0f},
             {.group = "Controls", .label = "Invert mouse", .kind = K::Toggle, .cvar = "in_invert_y"},
     });
-    for (const BindingDef& d : bindingDefs()) { // the editor's own are in its Editor controls window (editor_settings.cpp)
+    for (const BindingDef& d : bindingDefs()) { // the editor's own are in the studio's Settings > Editor controls (editor_settings.cpp)
         if (!d.editor && !d.engine) l.push_back({.group = "Controls", .label = d.label, .kind = K::Key, .cvar = d.cvar});
     }
     groups().clear();

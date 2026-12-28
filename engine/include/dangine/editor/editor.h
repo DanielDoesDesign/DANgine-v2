@@ -217,7 +217,6 @@ public:
     bool aiming3D() const { return aim3D_; }
     bool looking() const { return looking_; }     // right click held: the mouse looks, WASD fly
     bool studio() const { return studio_; }
-    bool controlsOpen() const { return showControls_; }
     int keyCapture() const { return bindCapture_; }
     bool viewFocused() const { return focus3D_; } // the studio's 3D view was clicked: its keys (Enter: full window)
     // Editor controls: waiting for a key to bind (Esc cancels it, not the game's menu).
@@ -343,7 +342,10 @@ private:
     enum class Gizmo { Move, Rotate, Scale };
     void blockoutUi();
     void settingsUi();
-    void controlsUi(); // the Editor controls window (editor_settings.cpp)
+    // The studio's Settings > Editor controls and Game controls (editor_settings.cpp).
+    void bindingsTable(bool editorKeys);
+    void editorControlsPage();
+    void gameControlsPage();
     glm::vec3 gizmoAnchor();
     glm::vec3 gizmoAxis(int axis);
     bool gizmoShown();
@@ -543,8 +545,7 @@ private:
     bool wheelTool() const { return tool_ == Tool::Raise || tool_ == Tool::Lower || chipDrag_; } // the wheel is the tool's
     bool showSettings_ = false, settingsDirty_ = false; // Settings > Editor settings
     int settingsCategory_ = 0;
-    bool showControls_ = false; // Editor controls window
-    int bindCapture_ = -1;      // Editor controls: the binding (bindingDefs index) waiting for a key
+    int bindCapture_ = -1;      // Settings > Editor / Game controls: the binding (bindingDefs index) waiting for a key
     bool rightTaken_ = false;   // in-game edit mode: this frame's right click already freed the cursor
     int rightMode_ = -1;        // in-game edit mode: the ed_right_click last applied (-1: since begin())
     bool fromStudio_ = false;

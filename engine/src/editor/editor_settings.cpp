@@ -39,6 +39,7 @@ std::vector<Category>& categories() {
              {"ed_gizmo_size", "Gizmo size", K::Float, 0.06f, 0.3f, "%.2f", "Gizmo handle length, as a part of the view's height."},
              {"in_mouse_sens", "Look speed", K::Float, 0.001f, 0.012f, "%.4f", "Mouse look in the 3D view (the editor's own; the game keeps its)."},
              {"ed_studio_return", "F10 from the game", K::Choice, 0, 1, "", "What the game does when F10 opens the studio: paused (F4 in the studio resumes it where it was), or stopped (the studio's level from its document; F4 launches it from the player start).", "Pause the game\0Stop the game\0\0"},
+             {"ed_right_click", "Right click (Quick Edit)", K::Choice, 0, 1, "", "Toggle: right click frees the cursor for the edit window, right click in the view captures it again. Hold: the cursor is free; hold right click to look around and fly, a quick click opens the menu.", "Toggle\0Hold to capture\0\0"},
          }},
         {"Display",
          {
@@ -179,11 +180,11 @@ int editorTheme() { return isLightStyle(editorLook().style) ? 1 : 0; } // the lo
 namespace {
 bool editorOnly(const char* cvar) { return std::string_view(cvar).starts_with("ed_"); }
 
-// Saved with the editor's settings besides the window's options: the Editor controls window's
-// (the right click mode and the editor's own key bindings). The game loads these too. The game's
+// Saved with the editor's settings besides the window's options: the editor's own key bindings
+// (Settings > Editor controls). The game loads these too. The game's
 // bindings are saved under "game_keys" (restored as the game registers them: restoreBinding).
 std::vector<const char*> controlKeys() {
-    std::vector<const char*> keys = {"ed_right_click"}; // not dev_overlay: on for one run only
+    std::vector<const char*> keys; // ed_right_click is an option (Editor page); not dev_overlay: on for one run only
     for (const BindingDef& d : bindingDefs())
         if (d.editor) keys.push_back(d.cvar);
     return keys;
@@ -273,7 +274,7 @@ void Editor::studioViewPage() {
 }
 
 void Editor::settingsUi() {
-    if (!showSettings_) return;
+    if (!showSettings_) return void(bindCapture_ = -1);
     bool changed = false;
     std::vector<SettingsPage> pages;
     for (const Category& cat : categories()) {
@@ -292,6 +293,8 @@ void Editor::settingsUi() {
                          game});
     }
     pages.insert(pages.begin(), SettingsPage{"View", [this] { studioViewPage(); }}); // the panels, as Quick Edit's View
+    pages.push_back({"Editor controls", [this] { editorControlsPage(); }, false, true});
+    pages.push_back({"Game controls", [this] { gameControlsPage(); }, true, true});
     pages.insert(pages.begin() + 2, {SettingsPage{"Look", [] { editorLookPage(); }}, SettingsPage{"Style", [] { editorStylePage(); }},
                                      SettingsPage{"Colours", [] { editorColoursPage(); }}}); // editor_look.h
     settingsDialog("Editor settings", &showSettings_, pages, settingsCategory_);
@@ -303,39 +306,18 @@ void Editor::settingsUi() {
     }
 }
 
-// Editor controls (Controls... in the edit mode window, Settings > Editor controls... in the studio):
-// how right click works in the in-game edit mode, the game's key bindings and the editor's own.
-void Editor::controlsUi() {
-    if (!showControls_) {
-        bindCapture_ = -1;
-        return;
-    }
-    ImGui::SetNextWindowSize(ImVec2(ImGui::GetFontSize() * 40.0f, 0.0f), ImGuiCond_FirstUseEver);
-    if (!ImGui::Begin("Editor controls", &showControls_, ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoCollapse)) {
-        ImGui::End();
-        return;
-    }
-    bool changed = false;
-    const auto help = [](const char* text) {
-        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-        ImGui::TextWrapped("%s", text);
-        ImGui::PopStyleColor();
-    };
-    ImGui::SeparatorText("Right click (Quick Edit in game)");
-    if (CVar* v = cvars().find("ed_right_click")) {
-        int mode = v->asInt();
-        if (ImGui::RadioButton("Toggle", &mode, 0)) cvars().set("ed_right_click", "0"), changed = true;
-        help("Right click frees the cursor for the edit window; right click in the view captures it again (the crosshair).");
-        if (ImGui::RadioButton("Hold right click to capture", &mode, 1)) cvars().set("ed_right_click", "1"), changed = true;
-        help("The cursor is free; hold right click to look around and fly, let go for the cursor. A quick click opens the menu.");
-    }
-    // A table of bindings: the game's (and the movement keys) or the editor's own.
+// The studio's Settings > Editor controls and Game controls: a table of bindings each. The game's
+// have a Keyboard and a Controller column; the editor's are keyboard only. A click on a key waits for
+// the next key or mouse button (Esc cancels: the host).
+void Editor::bindingsTable(bool editorKeys) {
     static int captureStarted = -1; // the frame a binding began waiting (its own click is not the key)
-    const auto keyTable = [&](const char* id, bool editorKeys) {
-        if (!ImGui::BeginTable(id, 3, ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_RowBg)) return;
-        ImGui::TableSetupColumn("action", ImGuiTableColumnFlags_WidthStretch, 4.0f);
-        ImGui::TableSetupColumn("key", ImGuiTableColumnFlags_WidthStretch, 1.2f);
-        ImGui::TableSetupColumn("reset", ImGuiTableColumnFlags_WidthFixed);
+    const int columns = editorKeys ? 3 : 4;
+    if (ImGui::BeginTable(editorKeys ? "##editor_keys" : "##game_keys", columns, ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_RowBg)) {
+        ImGui::TableSetupColumn("Action", ImGuiTableColumnFlags_WidthStretch, 4.0f);
+        ImGui::TableSetupColumn("Keyboard", ImGuiTableColumnFlags_WidthStretch, 1.4f);
+        if (!editorKeys) ImGui::TableSetupColumn("Controller", ImGuiTableColumnFlags_WidthStretch, 1.4f);
+        ImGui::TableSetupColumn("##reset", ImGuiTableColumnFlags_WidthFixed);
+        ImGui::TableHeadersRow();
         const std::vector<BindingDef>& defs = bindingDefs();
         for (int i = 0; i < static_cast<int>(defs.size()); ++i) {
             const BindingDef& d = defs[static_cast<std::size_t>(i)];
@@ -353,42 +335,48 @@ void Editor::controlsUi() {
                 bindCapture_ = waiting ? -1 : i;
                 captureStarted = ImGui::GetFrameCount();
             }
+            ImGui::SetItemTooltip("%s", d.cvar);
+            if (!editorKeys) {
+                ImGui::TableNextColumn();
+                ImGui::BeginDisabled();
+                ImGui::Button("-", ImVec2(-FLT_MIN, 0.0f));
+                ImGui::EndDisabled();
+                ImGui::SetItemTooltip("Controller buttons come with the input actions (docs/design/INPUT.md, step 3)");
+            }
             ImGui::TableNextColumn();
             ImGui::BeginDisabled(v->value == d.key);
-            if (ImGui::SmallButton("reset")) cvars().set(d.cvar, d.key), changed = true;
+            if (ImGui::SmallButton("reset")) cvars().set(d.cvar, d.key), settingsDirty_ = true;
             ImGui::EndDisabled();
             ImGui::PopID();
         }
         ImGui::EndTable();
-    };
-    ImGui::SeparatorText("Game keys");
-    help("Click a key, then press the new key or mouse button (the side buttons are Mouse 4 and 5).");
-    keyTable("##gamekeys", false);
-    ImGui::SeparatorText("Editor keys");
-    keyTable("##keys", true);
-    if (bindCapture_ >= 0) { // the next key or mouse button becomes the binding (Esc: main.cpp cancels)
+    }
+    if (bindCapture_ >= 0) { // the next key or mouse button becomes the binding (Esc: the host cancels)
         std::optional<Key> k = input().anyPressed();
         // Over this window the mouse buttons are not keys: ImGui sees them.
         constexpr Key kButtons[] = {Key::MouseLeft, Key::MouseRight, Key::MouseMiddle, Key::MouseX1, Key::MouseX2};
         if (!k && ImGui::GetFrameCount() > captureStarted)
             for (int b = 0; b < 5; ++b)
                 if (ImGui::IsMouseClicked(b)) k = kButtons[b];
-        if (k && *k != Key::Escape) {
+        if (k && *k != Key::Escape && bindCapture_ < static_cast<int>(bindingDefs().size())) {
             cvars().set(bindingDefs()[static_cast<std::size_t>(bindCapture_)].cvar, keyName(*k));
             bindCapture_ = -1;
-            changed = true;
+            settingsDirty_ = true;
         }
     }
-    ImGui::SeparatorText("Debug");
-    if (CVar* v = cvars().find("dev_overlay")) {
-        bool on = v->asBool();
-        if (ImGui::Checkbox("Developer overlay", &on)) cvars().set("dev_overlay", on ? "1" : "0"), changed = true;
-        help("Renderer, frame time graph, draws, MCP address (F1). For this run only: every launch starts with it off. The plain frame rate at the bottom right is r_fps.");
-    }
-    help("Fixed: 1-9 tools, Ctrl+Z / Ctrl+Y undo / redo, Ctrl+D duplicate, Ctrl+S save, arrows and Page Up / Down nudge, "
-         "R rotate, Del delete, F frame, F1 help. The game's own keys (and F4, Quick Edit) are in Settings > Controls.");
-    ImGui::End();
-    if (changed) saveEditorSettings(!studio_ && !fromStudio_); // the game: only the editor's keys, not its look speed...
+}
+
+void Editor::editorControlsPage() {
+    settingsHelp("The editor's own keys. Click a key, then press the new key or mouse button. "
+                 "Fixed: 1-9 tools, Ctrl+Z / Ctrl+Y undo / redo, Ctrl+D duplicate, Ctrl+S save, arrows and Page Up / Down nudge, "
+                 "R rotate, Del delete, F frame, F1 help. The engine's keys (F1, F4, F10, F12) are in F12 > Settings > Bindings.");
+    bindingsTable(true);
+}
+
+void Editor::gameControlsPage() {
+    settingsHelp("The game's actions (and the movement keys). Click a key, then press the new key or mouse button "
+                 "(the side buttons are Mouse 4 and 5).");
+    bindingsTable(false);
 }
 
 } // namespace dangine

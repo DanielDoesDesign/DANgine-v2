@@ -1,6 +1,6 @@
 # Input: bindings, controllers and commands
 
-Status: **step 1 done; step 2 next.** Agreed with the user on 2026-12-28.
+Status: **steps 1 and 2 done; step 3 next.** Agreed with the user on 2026-12-28.
 
 ## Where it starts
 
@@ -23,7 +23,9 @@ Status: **step 1 done; step 2 next.** Agreed with the user on 2026-12-28.
 2. **Studio settings (editor).** The studio's Settings window gets two pages: **Editor controls**
    (the editor's own keys, keyboard only) and **Game controls** (the game's input actions, two
    columns: Keyboard and Controller). The right-click mode moves to the **Editor** page. The
-   "Editor controls" window and both Controls... items go: Quick Edit stays light.
+   "Editor controls" window and both Controls... items go: Quick Edit stays light. **Done:**
+   `SettingsPage::wide` (a page drawn as one table), `Editor::bindingsTable`; the Controller column
+   waits for step 3.
 3. **Input actions and commands (engine core; the game registers meaning).**
    - Each game registers its input actions: name, button or axis, default key, default controller
      button. Squadfare's `game_keys.cpp` becomes that list (no more `sf_key_*` cvars); the Game

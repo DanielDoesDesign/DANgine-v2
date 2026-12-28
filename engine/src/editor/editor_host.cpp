@@ -187,7 +187,7 @@ public:
     }
 
     bool onEscape() override {
-        if (editor_->capturingKey()) { // Editor controls: Esc cancels binding a key
+        if (editor_->capturingKey()) { // Settings > controls: Esc cancels binding a key
             editor_->cancelKeyCapture();
             return true;
         }

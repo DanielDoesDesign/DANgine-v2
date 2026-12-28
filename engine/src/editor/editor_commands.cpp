@@ -58,8 +58,7 @@ void registerEditorCommands(Editor& editor) {
     watch("ed_looking", [ed] { return ed->looking() ? 1.0 : 0.0; }, "editor: right click held, the mouse looks and WASD fly");
     watch("ed_focus3d", [ed] { return ed->viewFocused() ? 1.0 : 0.0; }, "editor studio: the 3D view has the keys (clicked; Enter: full window)");
     watch("ed_studio", [ed] { return ed->active() && ed->studio() ? 1.0 : 0.0; }, "editor: the studio (menu bar, four views) is up");
-    watch("ed_controls", [ed] { return ed->controlsOpen() ? 1.0 : 0.0; }, "editor: the Editor controls window is open");
-    watch("ed_key_capture", [ed] { return static_cast<double>(ed->keyCapture()); }, "editor controls: binding waiting for a key (-1 none)");
+    watch("ed_key_capture", [ed] { return static_cast<double>(ed->keyCapture()); }, "editor: the binding waiting for a key in Settings > Editor / Game controls (-1 none)");
     watch("ed_right_hold", [] { return Editor::rightClickHolds() ? 1.0 : 0.0; }, "editor in game: right click is held to look (else it toggles the cursor)");
     watch("ed_flying", [ed] { return ed->flying() ? 1.0 : 0.0; }, "editor: the 3D view's camera flies (the fly key)");
     watch("ed_sim", [ed] { return static_cast<double>(ed->simState()); }, "editor: the game's simulation: 0 stopped, 1 paused, 2 running");

@@ -14,6 +14,7 @@ struct SettingsPage {
     std::string name;
     std::function<void()> draw; // the page's options (ImGui): settingsToggle / settingsChoice, or settingsCell then any widget
     bool game = false;          // a game's page: its name in the game colour
+    bool wide = false;          // drawn across the whole page (a table of its own), not in the two columns
 };
 
 // The window, while *open (its close button clears it); `page` keeps the chosen page between frames.

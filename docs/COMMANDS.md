@@ -27,7 +27,8 @@ Commands also run over MCP (`console_exec`) and in test scripts (`{"exec": "..."
 | F12 | engine menu (debug builds) |
 | F2 | take control back from an MCP client |
 
-Every key is a `bind_*` setting, rebindable in Settings > Controls.
+The engine's own keys (F1, F4, F10, F12: `bind_overlay`, `bind_edit`, `bind_studio`, `bind_engine_menu`) are
+rebindable in F12 > Settings > Bindings (kept in engine_settings.json); the others are `bind_*` settings too.
 
 ## Commands
 | Command | What it does |

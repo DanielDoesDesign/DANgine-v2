@@ -22,7 +22,7 @@ struct BindingDef {
     const char* cvar;
     const char* label;
     const char* key;     // default
-    bool editor = false; // the editor's own: in its Editor controls window, not the game's Settings > Controls
+    bool editor = false; // the editor's own: the studio's Settings > Editor controls (the game's: Game controls)
     bool engine = false; // the engine's own (F1, F4, F10, F12): F12 > Settings > Bindings, kept in engine_settings.json
 };
 // All bindings, in Settings > Controls order (filled by registerBindings).
