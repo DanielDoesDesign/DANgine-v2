@@ -3,15 +3,16 @@
 Audio is a service (`services.md`) with swappable backends. The API is the engine's; a backend makes
 the sound. The plan and the library options are in `docs/design/AUDIO.md`.
 
-There are two backends in the core:
+There are three backends in the core:
 
+- **`miniaudio`** (the default): the real sound (below).
 - **`null`:** plays nothing.
-- **`simulated`** (the default): silent, but voices and music run on a clock as a real backend's
+- **`simulated`** (hidden and scripted runs, the tests): silent, but voices and music run on a clock as a real backend's
   would. Lengths come from the file (WAV headers; 1 s when unknown), so the tools and tests see
   sounds play, loop, fade and end.
 
-Real backends (a sound library) are opt-in modules that `registerBackend<AudioService>` under a
-name. The cvar `snd_backend` picks one at runtime: the service locator swaps it live (the old
+Another library could come as an engine module (opt-in, for any game) that
+`registerBackend<AudioService>` under a name. The cvar `snd_backend` picks one at runtime: the service locator swaps it live (the old
 backend hands over its settings and what plays), so no restart is needed.
 
 **Engine settings (F12 > Settings > Audio).** The backend (the ones registered), what is running
@@ -19,16 +20,22 @@ backend hands over its settings and what plays), so no restart is needed.
 `snd_backend` and the volumes are kept in `engine_settings.json` between runs. Hidden runs (tests)
 ignore the saved backend and stay silent.
 
-## miniaudio (`dangine_miniaudio`)
+**Every game's settings (its pause or title menu > Settings > Audio).** Master volume, Music, Effects
+and Interface: the same `snd_*` cvars, from `registerSettings` (`scene/settings.h`), kept in the game's
+`settings.json`. A game gets them without adding a line.
+
+## miniaudio
 
 The real backend, on [miniaudio](https://miniaud.io) (vcpkg `miniaudio`, header-only, public
-domain / MIT-0). A game links `DANgine::miniaudio` and calls `registerMiniaudio()`
-(`dangine/miniaudio/miniaudio_audio.h`) in its init. Squadfare does.
+domain / MIT-0), in the engine core (`audio/miniaudio_audio.cpp`). Every game has it; none opts in.
 
-- **Which backend runs.** Registering makes `miniaudio` the backend in use. It doesn't when the run is
-  hidden (`--hidden`, the test windows): those stay silent on `simulated`, unless `+snd_backend miniaudio`
-  is given. It also doesn't when `snd_backend` was already set to another. With no audio device,
-  miniaudio does not start and the service keeps the backend it had.
+- **Which backend runs.** `snd_backend` defaults to `miniaudio`. Hidden runs (`--hidden`, the test
+  windows) and scripted runs (`--script`) use `simulated` instead and stay silent, unless
+  `+snd_backend miniaudio` is given. With no audio device, miniaudio does not start and the service
+  falls back (the Audio page shows it in amber).
+- **The fallback.** Other audio libraries come as engine modules, opt-in for any game. When a module's
+  backend is chosen but will not start, the service falls back to miniaudio; with miniaudio down too,
+  to the silent `simulated`.
 - **Off the game's frame.**
   - Mixing runs on miniaudio's own audio thread.
   - Files load on its resource manager's thread. A sound effect is decoded once and kept for the next

@@ -1,8 +1,8 @@
 #pragma once
 // Audio (docs/engine/audio.md): a service (services.h) with swappable backends. The API is the
-// engine's; a backend makes the sound. The core has two: `null` (does nothing) and `simulated`
-// (silent: voices and music run on a clock, so tools and tests see them play and end). Real backends
-// (a sound library) are opt-in modules that register one by name; the cvar snd_backend picks it.
+// engine's; a backend makes the sound. The core has three: `miniaudio` (the real sound, the default),
+// `null` (does nothing) and `simulated` (silent: voices and music run on a clock, so tools and tests see
+// them play and end; hidden and scripted runs use it). The cvar snd_backend picks one by name.
 //
 //   AudioService& a = audio();
 //   const VoiceId v = a.play("disc_shoot", {.bus = Bus::Sfx, .pitch = 0.95f, .position = muzzle});

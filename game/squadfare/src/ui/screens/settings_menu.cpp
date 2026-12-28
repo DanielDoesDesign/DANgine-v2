@@ -1,6 +1,8 @@
 #include "ui/screens/settings_menu.h"
 
 #include <dangine/console.h>
+#include <dangine/cvar.h>
+#include <dangine/settings.h>
 #include <dangine/draw.h>
 
 #include <algorithm>
@@ -25,6 +27,16 @@ constexpr std::array<const char*, 2> kMusic{"300x400", "BLAH"};
 
 bool inside(glm::vec2 p, float x, float y, float w, float h) { return p.x >= x && p.y >= y && p.x < x + w && p.y < y + h; }
 int wrapIndex(int i, int n) { return (i % n + n) % n; }
+// A bus volume cvar (snd_*, 0..1) shown 0..100; a change is saved at once to the settings file.
+void volumeRow(Renderer& r, const ScreenPointer& p, float x, float y, float w, float h, const char* cvar) {
+    const CVar* v = cvars().find(cvar);
+    if (!v) return;
+    float percent = v->asFloat() * 100.0f;
+    if (screenSlider(r, p, x, y, w, h, percent, 0.0f, 100.0f, 1.0f)) {
+        cvars().set(cvar, std::format("{:.2f}", percent / 100.0f));
+        saveSettings(kSettingsFile);
+    }
+}
 } // namespace
 
 bool SettingsMenu::draw(Renderer& r, glm::vec2 canvas, const ScreenPointer& p) {
@@ -96,8 +108,17 @@ bool SettingsMenu::draw(Renderer& r, glm::vec2 canvas, const ScreenPointer& p) {
         break;
     }
     case 2: { // Audio
-        label("VOLUME");
-        screenSlider(r, p, field, y, fieldW, rowH, volume_, 0.0f, 100.0f, 1.0f);
+        label("VOLUME"); // the source's, unwired there: here the engine's master volume
+        volumeRow(r, p, field, y, fieldW, rowH, "snd_master");
+        next();
+        label("MUSIC VOLUME"); // the port's: the engine's buses (every game's audio settings)
+        volumeRow(r, p, field, y, fieldW, rowH, "snd_music");
+        next();
+        label("EFFECTS VOLUME");
+        volumeRow(r, p, field, y, fieldW, rowH, "snd_sfx");
+        next();
+        label("UI VOLUME");
+        volumeRow(r, p, field, y, fieldW, rowH, "snd_ui");
         next();
         label("MUSIC SELECTION");
         if (const int step = screenSelector(r, p, field, y, fieldW, rowH, kMusic[music_])) music_ = wrapIndex(music_ + step, static_cast<int>(kMusic.size()));

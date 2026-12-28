@@ -1,5 +1,6 @@
 #include <dangine/settings.h>
 
+#include <dangine/app.h>
 #include <dangine/bindings.h>
 
 #include <dangine/cvar.h>
@@ -46,7 +47,7 @@ int currentChoice(const Setting& s) {
 
 // Every cvar a setting can touch (what settings.json stores).
 std::set<std::string> settingCvars() {
-    std::set<std::string> names;
+    std::set<std::string> names{"snd_master", "snd_music", "snd_sfx", "snd_ui"}; // every game's audio volumes (audio.md)
     for (const Setting& s : settingsList()) {
         if (s.kind == Setting::Kind::Choice) {
             for (const auto& c : s.choices) for (const auto& [name, v] : assignments(c.second)) names.insert(name);
@@ -99,6 +100,11 @@ void registerSettings(const std::vector<Setting>& game) {
             {.group = "Graphics", .label = "VSync", .kind = K::Toggle, .cvar = "r_vsync"},
             {.group = "Graphics", .label = "Whole-pixel scaling", .kind = K::Toggle, .cvar = "r_integer_scale"},
 
+            {.group = "Audio", .label = "Master volume", .kind = K::Range, .cvar = "snd_master", .min = 0.0f, .max = 1.0f, .step = 0.05f, .decimals = 0, .displayScale = 100.0f},
+            {.group = "Audio", .label = "Music", .kind = K::Range, .cvar = "snd_music", .min = 0.0f, .max = 1.0f, .step = 0.05f, .decimals = 0, .displayScale = 100.0f},
+            {.group = "Audio", .label = "Effects", .kind = K::Range, .cvar = "snd_sfx", .min = 0.0f, .max = 1.0f, .step = 0.05f, .decimals = 0, .displayScale = 100.0f},
+            {.group = "Audio", .label = "Interface", .kind = K::Range, .cvar = "snd_ui", .min = 0.0f, .max = 1.0f, .step = 0.05f, .decimals = 0, .displayScale = 100.0f},
+
             {.group = "Controls", .label = "Mouse sensitivity", .kind = K::Range, .cvar = "in_mouse_sens",
              .min = 0.0005f, .max = 0.008f, .step = 0.0005f, .decimals = 1, .displayScale = 1000.0f},
             {.group = "Controls", .label = "Invert mouse", .kind = K::Toggle, .cvar = "in_invert_y"},
@@ -150,7 +156,15 @@ void stepSetting(const Setting& s, int direction) {
     }
 }
 
+namespace {
+bool testRun() {
+    const CVar* scripted = cvars().find("script_active");
+    return hiddenRun() || (scripted && scripted->asBool());
+}
+} // namespace
+
 void loadSettings(const std::string& path) {
+    if (testRun()) return;
     std::ifstream f(path);
     if (!f) return;
     const json j = json::parse(f, nullptr, false);
@@ -166,6 +180,7 @@ void loadSettings(const std::string& path) {
 }
 
 void saveSettings(const std::string& path) {
+    if (testRun()) return;
     json j = json::object();
     for (const std::string& name : settingCvars()) j[name] = value(name);
     std::ofstream(path) << j.dump(2) << "\n";

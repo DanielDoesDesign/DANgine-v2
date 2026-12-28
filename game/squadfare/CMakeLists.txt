@@ -102,7 +102,7 @@ add_library(squadfare_game STATIC
 )
 target_include_directories(squadfare_game PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(squadfare_game PUBLIC DANgine::engine DANgine::pixelcam DANgine::ui DANgine::sprites8 DANgine::tiles DANgine::occupancy DANgine::flowfield DANgine::vehicles
-    DANgine::combat DANgine::loot DANgine::particles DANgine::miniaudio)
+    DANgine::combat DANgine::loot DANgine::particles)
 
 # The game layer includes no editor header (checked on every build).
 add_custom_target(squadfare_layer_check ALL

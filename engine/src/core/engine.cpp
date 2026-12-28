@@ -40,6 +40,7 @@
 #include <dangine/log.h>
 
 #include <SDL3/SDL.h>
+#include <algorithm>
 #include <cmath>
 #define SDL_MAIN_HANDLED // the game owns main(); we only need SDL_SetMainReady
 #include <SDL3/SDL_main.h>
@@ -306,6 +307,10 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
     watch("eng_alpha", [&e] { return static_cast<double>(e.alpha); }, "how far the last frame was between ticks (0..1; 1 paused)");
     const CommandLine cmdLine = parseCommandLine(argc, argv);
     g_hiddenRun = cmdLine.hidden;
+    // Tests make no sound: hidden and scripted runs play on the simulated backend unless told otherwise.
+    if ((cmdLine.hidden || !cmdLine.scriptPath.empty()) && std::ranges::find(cmdLine.named, "snd_backend") == cmdLine.named.end()) {
+        cvars().set("snd_backend", AudioService::kDefaultBackend);
+    }
     cvars().add("r_wireframe", "0", "draw the world as lines (debug)");
     cvars().add("r_actor_probe", "0", "debug: the actor layer counts the player's pixels and reads the world's depth under it (r_player_pixels, r_probe_*); costs a GPU stall per frame");
     cvars().add("r_show_collision", "0", "debug: draw the collision shapes near the camera as lines (orange solids, green terrain)");

@@ -9,13 +9,14 @@
 #include "scenes/loading_state.h"
 #include "scenes/menu_state.h"
 #include "scenes/paused_state.h"
+#include "ui/screens/settings_menu.h" // kSettingsFile
 
-#include <dangine/miniaudio/miniaudio_audio.h>
 #include <dangine/console.h>
 #include <dangine/cvar.h>
 #include <dangine/devtools.h>
 #include <dangine/levels.h>
 #include <dangine/scene_machine.h>
+#include <dangine/settings.h>
 #include <dangine/ui/ui.h>
 
 #include <memory>
@@ -30,6 +31,7 @@ std::string Squadfare::firstState() const {
 }
 
 bool Squadfare::init(GameContext& ctx) {
+    loadSettings(kSettingsFile); // the player's settings: the audio volumes (not in tests)
     registerSquadfareReflection(); // its table structs and tuned components (reflect.h): the inspector, tweaks, readRows
     GameContext* c = &ctx;
     SceneMachine* m = &ctx.scenes;
@@ -91,7 +93,6 @@ GameRun gameRun(bool studio) {
     registerSquadfareLogging(); // G_Logger's categories and HUD log (src/common/logging.h)
     registerLevelFormat(); // Squadfare's own level format (src/levels/level_format.h)
     registerSquadfareReflection(); // the tables' types now: the studio's Tables tab types its cells by them from its first frame
-    registerMiniaudio(); // real sound (snd_backend miniaudio; hidden test windows stay silent)
     registerGameSettings(); // sf_zoom_*: assets/data/game_settings.json (src/settings/game_settings.h)
     GameRun run;
     run.app.title = studio ? "Squadfare Editor" : "Squadfare";

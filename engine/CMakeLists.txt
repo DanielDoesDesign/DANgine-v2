@@ -11,6 +11,7 @@ find_package(Jolt CONFIG REQUIRED) # collision (CollisionWorld, physics.md)
 find_package(spdlog CONFIG REQUIRED) # the log's stdout and file outputs (log.h, docs/engine/log.md)
 find_package(blend2d CONFIG REQUIRED) # vector drawing: draw.h's Blend2D backend, the editor's ortho views (vector_canvas.h)
 find_path(CGLTF_INCLUDE_DIR cgltf.h REQUIRED) # header-only: Blender .glb levels (gltf_model.h)
+find_path(MINIAUDIO_INCLUDE_DIR miniaudio.h REQUIRED) # header-only: the audio service's default backend (audio.md)
 
 add_library(dangine STATIC
     src/core/log.cpp
@@ -26,6 +27,8 @@ add_library(dangine STATIC
     src/audio/sound_events.cpp
     src/audio/sound_emitter.cpp
     src/audio/music_player.cpp
+    src/audio/miniaudio_audio.cpp
+    src/audio/miniaudio_impl.c
     src/core/jobs.cpp
     src/core/parallel_task.cpp
     src/core/profiler.cpp
@@ -137,8 +140,11 @@ add_library(DANgine::engine ALIAS dangine)
 
 target_include_directories(dangine
     PUBLIC  ${CMAKE_CURRENT_SOURCE_DIR}/include
-    PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${Stb_INCLUDE_DIR} ${CGLTF_INCLUDE_DIR}
+    PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${Stb_INCLUDE_DIR} ${CGLTF_INCLUDE_DIR} ${MINIAUDIO_INCLUDE_DIR}
 )
+target_compile_definitions(dangine PRIVATE MA_NO_ENCODING MA_NO_GENERATION) # miniaudio: playback only
+# miniaudio's own code: its warnings are not ours.
+set_source_files_properties(src/audio/miniaudio_impl.c PROPERTIES COMPILE_OPTIONS "-w")
 target_compile_features(dangine PUBLIC cxx_std_20)
 # The engine menu (F12) is in debug builds only; release builds have none (engine_menu.h).
 target_compile_definitions(dangine PRIVATE DANGINE_VERSION="${PROJECT_VERSION}" $<$<CONFIG:Debug>:DANGINE_ENGINE_MENU>)

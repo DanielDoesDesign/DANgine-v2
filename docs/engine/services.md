@@ -36,7 +36,7 @@ public:
 ## Using it
 
 ```cpp
-registerBackend<AudioService>("miniaudio", [] { return std::make_unique<MiniaudioAudio>(); }); // a module, at start
+registerBackend<AudioService>("miniaudio", [] { return makeMiniaudioAudio(); }); // at start (registerAudio)
 services().use<AudioService>("miniaudio");       // swap: start the new one, hand over, stop the old
 services().get<AudioService>().play("disc_shoot"); // or the shorthand audio()
 ```

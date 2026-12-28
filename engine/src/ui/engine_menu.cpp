@@ -120,7 +120,7 @@ void addCorePages() {
         {"Audio", [] {
              // The audio service's backend (services.h): swapped live, the old one handing over what plays.
              settingsChoice("snd_backend", "Backend", services().backends<AudioService>(),
-                            "What makes the sound: miniaudio (real sound, when the game links dangine_miniaudio), simulated (silent, "
+                            "What makes the sound: miniaudio (real sound, the default and the fallback), simulated (silent, "
                             "counted for tests) or null. Swapped at once, and kept for the next start.");
              settingsCell();
              const std::string running = audio().backend();
@@ -128,7 +128,7 @@ void addCorePages() {
              if (chosen && running != chosen->value) ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.35f, 1.0f), "Running: %s", running.c_str());
              else ImGui::Text("Running: %s", running.c_str());
              settingsHelp(chosen && running != chosen->value ? "The chosen backend did not start here: the service fell back to this one." : "The backend in use now.");
-             static const char* kBuses[][3] = {{"snd_master", "Master volume", "Everything."},
+             static const char* kBuses[][3] = {{"snd_master", "Master volume", "Everything. A live tweak: the game's own settings keep the volumes."},
                                                {"snd_music", "Music volume", "The music bus."},
                                                {"snd_sfx", "Effects volume", "The sound effects bus."},
                                                {"snd_ui", "UI volume", "The interface's sounds."}};
@@ -151,7 +151,7 @@ void addCorePages() {
     registerIntroCvar(); // before the saved settings load
     registerEngineBindings();
     for (const char* cvar : {"r_fullscreen", "r_vsync", "r_fps", "draw_backend", "r_wireframe", "r_show_collision", "intro",
-                             "snd_backend", "snd_master", "snd_music", "snd_sfx", "snd_ui"}) persistEngineSetting(cvar);
+                             "snd_backend"}) persistEngineSetting(cvar); // the volumes are the game's (its settings.json)
     for (const BindingDef& d : engineBindings()) persistEngineSetting(d.cvar);
 }
 

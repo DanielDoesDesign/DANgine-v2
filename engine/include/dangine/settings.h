@@ -29,7 +29,9 @@ const std::vector<Setting>& settingsList();
 const std::vector<std::string>& settingGroups();
 std::string settingText(const Setting& s); // current value as shown, e.g. "ON", "90", "640 x 400"
 void stepSetting(const Setting& s, int direction); // -1 / +1 (wraps for toggles and choices)
-// Reads the settings file and applies it to the cvars (missing file: defaults).
+// Reads the settings file and applies it to the cvars (missing file: defaults). It holds every cvar a
+// registered setting touches, plus the audio volumes (snd_master, snd_music, snd_sfx, snd_ui) for every
+// game, whether or not it uses this list. Hidden and scripted runs (tests) neither read nor write it.
 void loadSettings(const std::string& path);
 // Writes the current values.
 void saveSettings(const std::string& path);

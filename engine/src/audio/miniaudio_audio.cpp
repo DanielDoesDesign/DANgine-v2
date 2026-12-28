@@ -1,8 +1,8 @@
-// The miniaudio backend (miniaudio_audio.h): an ma_engine (device, mixer, spatialisation), a sound
+// The miniaudio backend, the engine's default (audio_backends.h): an ma_engine (device, mixer, spatialisation), a sound
 // group per bus (Music, SFX, UI; the master is the engine's own volume), a sound per voice, and one
 // streamed sound for the music. Fades are this file's, a volume ramp each frame, as the simulated
 // backend's are, so the tools read the same state from both.
-#include <dangine/miniaudio/miniaudio_audio.h>
+#include "audio/audio_backends.h"
 
 #include <dangine/app.h>
 #include <dangine/audio.h>
@@ -251,11 +251,6 @@ private:
 
 } // namespace
 
-void registerMiniaudio() {
-    registerBackend<AudioService>("miniaudio", [] { return std::make_unique<MiniaudioAudio>(); });
-    // The one in use from now on, unless this is a hidden test window (silent) or another was chosen.
-    CVar* backend = cvars().find("snd_backend");
-    if (backend && !hiddenRun() && backend->value == AudioService::kDefaultBackend) cvars().set("snd_backend", "miniaudio");
-}
+std::unique_ptr<AudioService> makeMiniaudioAudio() { return std::make_unique<MiniaudioAudio>(); }
 
 } // namespace dangine

@@ -6,10 +6,13 @@ From the interview on 2026-12-26 (questions in `port/QUESTIONS.md`; the plan is 
 ## Direction
 
 - **The port is a major task, not a milestone:** branch `port`. M15 steps 19–21 are abandoned for now.
-- **Engine modules (from now on):** new specialised systems are opt-in CMake libraries
-  (`dangine_<name>`) that a game links and registers. The core stays one library. Unused modules are not
-  compiled into a game, so engine growth does not bloat it. Existing systems move into modules only when a
-  game wants to leave one out.
+- **Engine modules (from now on):** the engine holds its modules: new specialised systems are opt-in CMake
+  libraries (`dangine_<name>`, in `engine/modules/`) that any game, Squadfare or a new one, links and
+  registers. The core stays one library. Unused modules are not compiled into a game, so engine growth
+  does not bloat it. Existing systems move into modules only when a game wants to leave one out. What every
+  game needs stays in the core: audio's real backend (miniaudio) moved from a module into the core on
+  2026-12-29 and is the default and the fallback, with master/music/effects/UI volumes in every game's
+  settings. Further audio libraries come as opt-in engine modules.
 - **Levels are per game.** One level format is not enough. The engine offers mechanisms and generic level
   kinds (a generic tile kind among them), and each game adds its own level extensions.
 - **The editor:**

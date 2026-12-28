@@ -1,7 +1,8 @@
 # Audio: a service with swappable backends, and the studio's player
 
 Status: **steps 1 to 5 done** (branch `effects`). The API, the tools and the real backend are in:
-**miniaudio** (step 5), with the silent `null` and `simulated` backends beside it for the tests.
+**miniaudio** (step 5), engine core and the default, with the silent `null` and `simulated` backends
+beside it for the tests.
 
 ## Decisions (the user, 2026-12-28)
 
@@ -9,8 +10,9 @@ Status: **steps 1 to 5 done** (branch `effects`). The API, the tools and the rea
   it and swapped behind it. Audio is its first service. `console()`, `cvars()`, `input()` and `jobs()`
   stay as they are for now, and can move in later one at a time.
 - **Audio is engine core:** the `AudioService` API plus the `null` and `simulated` backends, so every
-  game has a working audio API. Real backends (miniaudio and the others below) come later as opt-in
-  modules that register a backend by name.
+  game has a working audio API. miniaudio joined the core too (2026-12-29): every game gets real sound
+  by default, and its own Audio volumes in its settings menu. Other libraries could still come as engine
+  modules (opt-in, for any game) that register a backend by name.
 - **The studio gets an Audio tab** (a workspace like Tables and Effects): the library of sounds and
   music, a player, the bus mixer, the live voices.
 - **Quick Edit gets a compact player panel:** pick a track or a sound, play / pause / stop, the bus
@@ -37,9 +39,11 @@ Status: **steps 1 to 5 done** (branch `effects`). The API, the tools and the rea
 4. **Quick Edit's player panel (editor).** The same player, compact, with the bus volumes. Status:
    done (`ed_quick audio 1`; played a track from it over MCP).
 
-5. **The real backend: miniaudio (engine module).** The user asked for an audio library on 2026-12-29.
-   miniaudio was the recommendation below. It is `dangine_miniaudio` (opt-in), registered by Squadfare.
-   It is in use unless the run is hidden. Checked over MCP with the master at 0:
+5. **The real backend: miniaudio (engine core).** The user asked for an audio library on 2026-12-29.
+   miniaudio was the recommendation below. It began as the opt-in module `dangine_miniaudio`; the same
+   day it moved into the engine core (`engine/src/audio/miniaudio_audio.cpp`) and became the default
+   `snd_backend`, so no game has to opt in. Hidden and scripted runs stay on `simulated`. Every game's
+   settings menu has an Audio group (master, music, effects, interface). Checked over MCP with the master at 0:
    - a 48 kHz device;
    - voices on miniaudio's cursor, ending on their own;
    - music playing, seeking to 113 s and holding while paused;
@@ -105,7 +109,7 @@ Later:
 
 ## Recommendation
 
-**miniaudio**, behind a small engine module (`dangine_audio`, opt-in like the other modules): a
+**miniaudio**, behind the engine's audio service (it ended up in the core, the default backend): a
 sound bank by name from a CSV (`sounds.csv`: file, bus, volume, pitch jitter, 3D range), buses
 Master / SFX / Music / UI as miniaudio sound groups, `playSound(name, position)` and
 `playMusic(track)`, the listener from the active camera, the bus volumes as cvars on the settings
@@ -115,4 +119,4 @@ the way it already does for particles.
 Second choice: SDL3_mixer, if you would rather add nothing beyond SDL. You would give up real 3D
 and buses.
 
-To decide: the library, and whether audio is an engine module (the recommendation) or game code.
+Decided: miniaudio, in the engine core.

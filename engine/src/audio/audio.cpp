@@ -236,7 +236,12 @@ void syncAudioSettings() {
     if (!s.backend) return;
     if (s.backend->modificationCount != s.backendMod) {
         s.backendMod = s.backend->modificationCount;
-        if (!services().use<AudioService>(s.backend->value)) log::warn("audio: no backend '{}' (snd_backends)", s.backend->value);
+        if (!services().use<AudioService>(s.backend->value)) {
+            log::warn("audio: backend '{}' did not start (snd_backends)", s.backend->value);
+            // A module's backend that will not run falls back to the core's real one, miniaudio; a running
+            // backend stays. With miniaudio down too, audio() starts the silent default (simulated).
+            if (!services().running<AudioService>() && s.backend->value != "miniaudio") services().use<AudioService>("miniaudio");
+        }
     }
     AudioService& a = audio();
     for (int i = 0; i < kBusCount; ++i) {
@@ -249,8 +254,9 @@ void syncAudioSettings() {
 
 void registerAudio() {
     registerBackend<AudioService>("simulated", [] { return makeSimulatedAudio(); });
+    registerBackend<AudioService>("miniaudio", [] { return makeMiniaudioAudio(); });
     Settings& s = g_settings;
-    s.backend = cvars().add("snd_backend", AudioService::kDefaultBackend, "audio: the backend making the sound (snd_backends: null, simulated, and those modules add)");
+    s.backend = cvars().add("snd_backend", "miniaudio", "audio: the backend making the sound (snd_backends: miniaudio, simulated, null); hidden and scripted runs use simulated");
     const char* about[] = {"audio: the master volume (0..1)", "audio: the music bus's volume (0..1)", "audio: the sound effects bus's volume (0..1)",
                            "audio: the UI bus's volume (0..1)"};
     for (int i = 0; i < kBusCount; ++i) {
