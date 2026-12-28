@@ -23,7 +23,8 @@ ViewRay cameraRay(const Camera& camera, glm::vec2 uv, float aspect);
 std::optional<ViewRay> cursorRay(const Camera& camera, const Renderer& renderer);
 // Where the ray meets the level plane y = `height` (in front of its origin); none if it never does.
 std::optional<glm::vec3> groundPoint(const ViewRay& ray, float height);
-// Where it first meets the level's solids (CollisionWorld::raycast), else the plane y = `height`.
+// Where it first meets the level's solids (CollisionWorld::raycast, through its boundary walls), else
+// the plane y = `height`.
 std::optional<glm::vec3> worldPoint(const ViewRay& ray, const CollisionWorld& world, float height, float maxDist = 500.0f);
 
 } // namespace dangine

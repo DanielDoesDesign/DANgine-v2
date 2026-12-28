@@ -403,7 +403,7 @@ bool loadOutdoors(Scene& scene, const json& j) {
     const float w = ground.width(), hi = 200.0f, in = wallInset;
     for (const AABB& b : {AABB{{in - 1, -hi, -1}, {in, hi, w + 1}}, AABB{{w - in, -hi, -1}, {w - in + 1, hi, w + 1}},
                           AABB{{-1, -hi, in - 1}, {w + 1, hi, in}}, AABB{{-1, -hi, w - in}, {w + 1, hi, w - in + 1}}}) {
-        scene.world.collision.addBox(b);
+        scene.world.collision.addBoundary(b);
     }
 
     // Light: ambient + sun (+ any point lights the props brought), baked into terrain, sprites, models.

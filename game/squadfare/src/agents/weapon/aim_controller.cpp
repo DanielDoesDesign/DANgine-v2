@@ -69,7 +69,7 @@ std::optional<glm::vec3> AimController::update(const std::optional<ViewRay>& ray
                                               const CollisionWorld* level) {
     valid_ = false;
     ground_.reset();
-    if (RayHit hit; ray && level && level->raycast(ray->origin, glm::normalize(ray->dir), 5000.0f, hit)) ground_ = hit.point; // what the cursor is over
+    if (RayHit hit; ray && level && level->raycast(ray->origin, glm::normalize(ray->dir), 5000.0f, hit, false)) ground_ = hit.point; // what the cursor is over (through the map's edge walls)
     body_ = body;
     // The corrected plane: up, tilted toward the camera by the tilt's share of the camera's angle
     // from vertical (corrected_plane.gd: rotated about the camera's right).

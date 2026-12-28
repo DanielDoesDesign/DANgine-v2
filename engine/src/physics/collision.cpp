@@ -199,6 +199,7 @@ void CollisionWorld::clear() {
     boxes_.clear();
     brushes_.clear();
     meshes_.clear();
+    boundaries_.clear();
     terrainTiles_.clear();
     jolt_.reset(); // every body goes with it; the next add starts a fresh world
 }
@@ -219,6 +220,12 @@ ColliderId CollisionWorld::addBox(const AABB& box, int tag) {
     const std::uint32_t body = jolt().add(JPH::BoxShapeSettings(toJolt(half), 0.0f), (box.min + box.max) * 0.5f, kSolidLayer, nextId_);
     boxes_.push_back({nextId_, box, tag, body});
     return nextId_++;
+}
+
+ColliderId CollisionWorld::addBoundary(const AABB& box, int tag) {
+    const ColliderId id = addBox(box, tag);
+    boundaries_.push_back(id);
+    return id;
 }
 
 ColliderId CollisionWorld::addBrush(const Brush& brush, int tag) {
@@ -731,14 +738,29 @@ bool CollisionWorld::groundHeight(float x, float z, float& height) const {
     return true;
 }
 
-bool CollisionWorld::raycast(const glm::vec3& origin, const glm::vec3& dir, float maxDist, RayHit& hit) const {
+namespace {
+// Bodies whose collider id (their user data) is in `ids` are passed through.
+class SkipColliders final : public JPH::BodyFilter {
+public:
+    explicit SkipColliders(const std::vector<ColliderId>& ids) : ids_(ids) {}
+    bool ShouldCollideLocked(const JPH::Body& body) const override {
+        return std::find(ids_.begin(), ids_.end(), static_cast<ColliderId>(body.GetUserData())) == ids_.end();
+    }
+
+private:
+    const std::vector<ColliderId>& ids_;
+};
+} // namespace
+
+bool CollisionWorld::raycast(const glm::vec3& origin, const glm::vec3& dir, float maxDist, RayHit& hit, bool boundaries) const {
     if (!jolt_ || maxDist <= 0.0f) return false;
     const JPH::RRayCast ray{JPH::RVec3(origin.x, origin.y, origin.z), toJolt(dir * maxDist)};
     JPH::RayCastSettings settings;
     settings.SetBackFaceMode(JPH::EBackFaceMode::IgnoreBackFaces); // leaving a solid (or the ground from below) is no hit
     settings.mTreatConvexAsSolid = false;                           // so a ray from inside a solid passes out of it
     JPH::ClosestHitCollisionCollector<JPH::CastRayCollector> closest;
-    jolt_->system.GetNarrowPhaseQueryNoLock().CastRay(ray, settings, closest);
+    if (boundaries || boundaries_.empty()) jolt_->system.GetNarrowPhaseQueryNoLock().CastRay(ray, settings, closest);
+    else jolt_->system.GetNarrowPhaseQueryNoLock().CastRay(ray, settings, closest, {}, {}, SkipColliders(boundaries_));
     if (!closest.HadHit()) return false;
     const float t = closest.mHit.mFraction * maxDist;
     const glm::vec3 point = origin + dir * t;

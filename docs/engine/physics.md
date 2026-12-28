@@ -28,7 +28,11 @@ M15 step 14). The movement feel (acceleration, friction, jumps) stays in our cod
   normals (the hit face's) and the ground normal.
 - `overlaps(box)` ignores touching and the millimetre a slope can leave; `raycast(origin, dir,
   maxDist, RayHit&)` covers every solid and terrain, names the collider hit and, on a triangle mesh,
-  its area. They are used for arrows, monster sight, doors and editor picking.
+  its area. They are used for arrows, monster sight, doors and editor picking. **Boundaries**
+  (`addBoundary(box)`) are the invisible walls at a level's edge (tile levels, generated levels). They
+  are boxes like any other for bodies, characters and projectiles. A raycast with `boundaries` false
+  passes through them: the cursor's ray (`worldPoint`, Squadfare's aim), so a camera outside the map
+  still finds the ground under the cursor instead of the wall's outside.
 - **Triangle meshes** (`addTriangleMesh(corners, area, tag)`, M15 step 17): three world-space corners
   per triangle, one Jolt `MeshShape` body on the solid layer. Only front faces collide, so a cave
   modelled as an inward-facing shell holds whoever is inside and lets rays from outside pass. The

@@ -174,6 +174,10 @@ public:
     bool groundHeight(float x, float z, float& height) const;
     // `tag` groups solids that are removed together (e.g. editable level pieces, an entity's); 0 = untagged.
     ColliderId addBox(const AABB& box, int tag = 0);
+    // An invisible wall at the edge of a level: a box like addBox for bodies, characters and
+    // projectiles, which a raycast can pass through (`boundaries` false): the cursor's ray from a camera
+    // outside the level reaches the ground instead of the wall's outside.
+    ColliderId addBoundary(const AABB& box, int tag = 0);
     // A convex solid (see Brush); `tag` as for boxes.
     ColliderId addBrush(const Brush& brush, int tag = 0);
     // A static triangle mesh (a Blender cave's rock): three corners per triangle, world space. Only
@@ -205,8 +209,9 @@ public:
     // sliding down it (a straight-down move stops on it).
     MoveResult move(const AABB& box, const glm::vec3& delta, bool walking = false, const SlopeLimits& slopes = {}) const;
     // First solid (box, brush or terrain) along the ray origin + t * dir, t in [0, maxDist]; `dir`
-    // unit length. Solids the origin is inside are skipped. False when nothing is hit.
-    bool raycast(const glm::vec3& origin, const glm::vec3& dir, float maxDist, RayHit& hit) const;
+    // unit length. Solids the origin is inside are skipped. False when nothing is hit. `boundaries`
+    // false: through addBoundary's walls (a view ray: what the cursor is over).
+    bool raycast(const glm::vec3& origin, const glm::vec3& dir, float maxDist, RayHit& hit, bool boundaries = true) const;
     // Moves a character from `position` (its feet; a move elsewhere since the last call is a
     // teleport) with `velocity` for dt, sliding along what it hits and blocked by other characters.
     // `walking`: on the ground, so stairs are walked up and the floor is followed down. Gravity is the
@@ -243,6 +248,7 @@ private:
     std::vector<BoxSolid> boxes_;
     std::vector<BrushSolid> brushes_;
     std::vector<MeshSolid> meshes_;
+    std::vector<ColliderId> boundaries_; // addBoundary's boxes (ids are never reused)
     ColliderId nextId_ = 1;
     struct TerrainTile {
         int id = 0;

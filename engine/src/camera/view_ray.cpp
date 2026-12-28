@@ -42,7 +42,7 @@ std::optional<glm::vec3> groundPoint(const ViewRay& ray, float height) {
 
 std::optional<glm::vec3> worldPoint(const ViewRay& ray, const CollisionWorld& world, float height, float maxDist) {
     RayHit hit;
-    if (world.raycast(ray.origin, ray.dir, maxDist, hit)) return hit.point;
+    if (world.raycast(ray.origin, ray.dir, maxDist, hit, false)) return hit.point; // through the level's edge walls
     return groundPoint(ray, height);
 }
 

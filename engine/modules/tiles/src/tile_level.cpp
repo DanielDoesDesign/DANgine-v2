@@ -209,7 +209,7 @@ bool loadTiles(Scene& scene, const json& level) {
     const float w = static_cast<float>(map->width), h = static_cast<float>(map->height), lo = -64.0f, hi = 256.0f;
     for (const AABB& b : {AABB{{-1, lo, -1}, {0, hi, h + 1}}, AABB{{w, lo, -1}, {w + 1, hi, h + 1}}, AABB{{-1, lo, -1}, {w + 1, hi, 0}},
                           AABB{{-1, lo, h}, {w + 1, hi, h + 1}}}) {
-        collision.addBox(b);
+        collision.addBoundary(b); // the cursor's ray passes through (a camera outside the map)
     }
 
     // The chunks: meshed on the job workers, uploaded and given collision on the main thread.

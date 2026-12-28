@@ -80,7 +80,7 @@ the magic, the version and the exact size. Squadfare's maps are written by `tool
 Loading submits one job per chunk (`jobs.h`): the worker builds the meshes and the Jolt shape
 (`prepareTriangleMesh`, the slow part); the main thread uploads the meshes and adds the body. The loader
 waits for every chunk before it returns (the main thread commits and waits instead of meshing), so
-entities and the player land on a whole level. The map's edges get invisible walls.
+entities and the player land on a whole level. The map's edges get invisible walls (`addBoundary`: the cursor's ray passes through them, `docs/engine/physics.md`).
 
 `tileHeightAt(map, x, z)` is the **exact** surface height: the fan triangle under the point,
 interpolated, so it agrees with the drawn mesh and the collision (a unit test casts rays at random
