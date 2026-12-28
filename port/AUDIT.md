@@ -26,7 +26,27 @@ terrain generator.
 - **Upgradable** (small turret upgrades): no scene carries it, and task_upgrade_building is a TODO.
 - **SelectionManager / selectable.gd**: the RTS camera's, out by plan.
 - **grid.gd's hovered and selected cells**: nothing ever sets them, so they mark tile (0, 0) only.
-- **input_trace.gd** (F10 input logging): no scene instances it.
+
+## Globals (the source's autoloads, swept 2026-12-29)
+
+| Global | What it does | In the port |
+|---|---|---|
+| PlacementService, GhostPlacer | can_place / attempt_place on occupancy cells; the ghost (valid / invalid material), RTS and agent modes | Across (`buildings/placement`). Gaps: the source's agent ghost sits at the **aim target** (clamped near the player), the port's at the raw cursor, refused past 6 m; the source confirms with place_mode, the port with a left click; the occupancy grid view (debug_occ_grid) is not ported. RTS placement is never called in the source. |
+| PlayerInput and its InputStates | input modes (RTS, placement, player, vehicle, turret, observer); aim held or toggled; mouse and controller aim; HUD focus | Player, placement, observer and aim mode are across. RTS is out by plan; vehicle waits for vehicles; IN_TURRET is never entered. Controller stick aim (radius 3 m, min 1.5 m, 0.15 rad angle deadzone, hold on release) waits for INPUT.md's analogue sticks. The corrected plane's tilt is 0 for the mouse and 0.3 for a controller in the source; the port's `sf_aim_tilt` is 0.3 for both. |
+| GameState | menu, loading, overworld, gameplay, paused, game over | The scene machine (menu, loading, level, paused); overworld out by plan. |
+| GameRefs | global references (camera, player, terrain, game, economy), the 8 camera directions | The Scene and its hooks; the directions in the camera rig. |
+| SignalBus | popup and UI-blocking counts; health, building and agent spawned or removed; player died or respawned; map changed | Direct hooks and calls (combat events, the HUD's death checks). No bus; audio triggers would be its first real user. |
+| SaveDataManager | save_map only (load is commented out) | The tile editor's Save tiles. |
+| Settings | the 320 x 180 base, scale 3, the low-res toggle | The pixel camera. |
+| PlayerMeta | credits, match history, the overworld return point | Out by plan (overworld, meta). |
+| Resources | empty (deprecated) | Nothing to port. |
+| FlowFieldManager | fields per target, batched occupancy during level init | `dangine_flowfield` and the game's fields. |
+| SceneRouter | the game shell, gameplay and overworld swaps, reload | The scene stack and restart; overworld out. |
+| Log (G_Logger) | categories with minimum levels, outputs (console, Godot, file, HUD), a HUD log of combat, interactions, matchstate, gamestate and hud | The engine log (no categories, no on-screen log of chosen categories). |
+| DebugTick | debug prints throttled to one frame every 2 s | Watches cover it. |
+| InputTrace (F10) | logs each click and key with the focused control and the control under the mouse | Not ported (an autoload, so it does run in the source). F10 is the studio key. |
+| Audio (AudioManager) | an SFX database of 11 ids (coin_pickup, disc_explosion, disc_shoot, footstep(_alt), gren_bounce, gren_explosion, gren_launch, lmg_fire, melee_attack, mg_fire: volume, pitch, pitch variation, bus), a music playlist (loop modes, shuffle, menu and pause music), a UI sound theme (hover, down, cancel, error, dropdown, slider) through UISoundRouter | The engine audio service (API, no backend yet). Nothing in the source calls play_sfx by id; the UI sounds and the music do play. |
+| LimboConsole, PhantomCameraManager | addons: console, cameras | The engine console; the port's camera rig. |
 
 ## Areas
 

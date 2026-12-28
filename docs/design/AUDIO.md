@@ -1,8 +1,7 @@
 # Audio: a service with swappable backends, and the studio's player
 
-Status: **the API and the tools under way** (branch `effects`, 2026-12-28). No sound library yet:
-the backends are `null` and `simulated` (silent; voices and music on a clock), so the API, the tools
-and the tests work before a real one is chosen (the options are below).
+Status: **steps 1 to 5 done** (branch `effects`). The API, the tools and the real backend are in:
+**miniaudio** (step 5), with the silent `null` and `simulated` backends beside it for the tests.
 
 ## Decisions (the user, 2026-12-28)
 
@@ -38,8 +37,19 @@ and the tests work before a real one is chosen (the options are below).
 4. **Quick Edit's player panel (editor).** The same player, compact, with the bus volumes. Status:
    done (`ed_quick audio 1`; played a track from it over MCP).
 
-Later: a real backend (the options below), the listener from the active camera, Squadfare's sound
-bank (what each event sounds like, as it registers particles).
+5. **The real backend: miniaudio (engine module).** The user asked for an audio library on 2026-12-29.
+   miniaudio was the recommendation below. It is `dangine_miniaudio` (opt-in), registered by Squadfare.
+   It is in use unless the run is hidden. Checked over MCP with the master at 0:
+   - a 48 kHz device;
+   - voices on miniaudio's cursor, ending on their own;
+   - music playing, seeking to 113 s and holding while paused;
+   - swaps to `simulated` and back.
+
+   Status: done (`docs/engine/audio.md`).
+
+Later: the listener from the active camera, the settings screen's volume slider on `snd_master`,
+Squadfare's sound bank (what each event sounds like, as it registers particles; the source's 11 SFX
+ids, its UI sounds and its menu and pause music: `port/AUDIT.md`, Globals).
 
 ## What the source does (what audio has to cover)
 

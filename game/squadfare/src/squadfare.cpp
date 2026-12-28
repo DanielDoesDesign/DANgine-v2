@@ -9,6 +9,7 @@
 #include "scenes/menu_state.h"
 #include "scenes/paused_state.h"
 
+#include <dangine/miniaudio/miniaudio_audio.h>
 #include <dangine/console.h>
 #include <dangine/cvar.h>
 #include <dangine/devtools.h>
@@ -88,6 +89,7 @@ GameRun gameRun(bool studio) {
     cvars().add("sf_start_level", "riverlands", "the level Squadfare opens at start, and the one the level select picked last (assets/maps/<name>.SFlevel)");
     registerLevelFormat(); // Squadfare's own level format (src/levels/level_format.h)
     registerSquadfareReflection(); // the tables' types now: the studio's Tables tab types its cells by them from its first frame
+    registerMiniaudio(); // real sound (snd_backend miniaudio; hidden test windows stay silent)
     registerGameSettings(); // sf_zoom_*: assets/data/game_settings.json (src/settings/game_settings.h)
     GameRun run;
     run.app.title = studio ? "Squadfare Editor" : "Squadfare";

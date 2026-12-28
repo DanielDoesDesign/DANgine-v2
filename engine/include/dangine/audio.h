@@ -71,6 +71,8 @@ public:
     static constexpr const char* kDefaultBackend = "simulated";
     static std::unique_ptr<AudioService> makeNull();
 
+    using Service::stop; // the service's own stop (at exit), beside stop(voice)
+
     // Sounds.
     virtual VoiceId play(std::string_view sound, const PlayParams& params = {}) = 0;
     virtual void stop(VoiceId voice) = 0;

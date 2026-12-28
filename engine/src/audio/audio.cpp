@@ -277,7 +277,7 @@ void registerAudio() {
             float v = 0.0f;
             if (const auto bus = busFromName(a[i])) p.bus = *bus;
             else if (a[i] == "loop") p.loop = true;
-            else if (number(a[i], v)) (numbers++ == 0 ? p.volume : p.pitch) = v;
+            else if (number(a[i], v) && numbers < 2) (numbers++ == 0 ? p.volume : p.pitch) = v; // more numbers: ignored
         }
         const VoiceId id = audio().play(a[1], p);
         out += id ? std::format("voice {}\n", id) : std::format("not played ('{}': snd_list)\n", a[1]);

@@ -10,8 +10,38 @@ There are two backends in the core:
   would. Lengths come from the file (WAV headers; 1 s when unknown), so the tools and tests see
   sounds play, loop, fade and end.
 
-Real backends (a sound library) will be opt-in modules that `registerBackend<AudioService>` under a
+Real backends (a sound library) are opt-in modules that `registerBackend<AudioService>` under a
 name. The cvar `snd_backend` picks one at runtime.
+
+## miniaudio (`dangine_miniaudio`)
+
+The real backend, on [miniaudio](https://miniaud.io) (vcpkg `miniaudio`, header-only, public
+domain / MIT-0). A game links `DANgine::miniaudio` and calls `registerMiniaudio()`
+(`dangine/miniaudio/miniaudio_audio.h`) in its init. Squadfare does.
+
+- **Which backend runs.** Registering makes `miniaudio` the backend in use. It doesn't when the run is
+  hidden (`--hidden`, the test windows): those stay silent on `simulated`, unless `+snd_backend miniaudio`
+  is given. It also doesn't when `snd_backend` was already set to another. With no audio device,
+  miniaudio does not start and the service keeps the backend it had.
+- **Off the game's frame.**
+  - Mixing runs on miniaudio's own audio thread.
+  - Files load on its resource manager's thread. A sound effect is decoded once and kept for the next
+    play; music is streamed a page at a time.
+  - The frame only sets volumes and reads cursors.
+- **Buses.**
+  - Music, SFX and UI are miniaudio sound groups. The master is the engine's own volume.
+  - A muted bus is volume 0.
+- **3D sounds** (`PlayParams::position`):
+  - spatialised from the listener (`setListener`);
+  - full volume within 4 m, fading linearly to silence at 50 m.
+
+  2D sounds skip spatialisation. Nothing sets the listener each frame yet (it stays at the origin).
+- **Music.**
+  - One streamed sound.
+  - Fades are a volume ramp each frame, as the simulated backend's are, so the tools read the same state.
+  - Seeking goes to the sample.
+  - A track's length is read from its header (the library's); miniaudio is asked only when that is unknown.
+- **Formats.** WAV, MP3 and FLAC. OGG would need stb_vorbis, which is not built in.
 
 ## The API
 
