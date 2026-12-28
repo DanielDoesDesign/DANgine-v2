@@ -53,7 +53,8 @@ add_library(squadfare_game STATIC
     src/interaction/interaction.cpp
     src/items/armor.cpp
     src/items/inventory.cpp
-    src/ui/screens/level_catalog.cpp
+    src/levels/level_catalog.cpp
+    src/levels/level_format.cpp
     src/ui/screens/level_select.cpp
     src/ui/screens/main_menu.cpp
     src/ui/screens/post_game_screen.cpp

@@ -1,6 +1,7 @@
 #include "squadfare.h"
 
 #include "data/reflection.h"
+#include "levels/level_format.h"
 
 #include "scenes/level_state.h"
 #include "scenes/loading_state.h"
@@ -88,8 +89,7 @@ GameRun gameRun(bool studio) {
     cvars().add("sf_loading", studio ? "real" : "auto",
                 "the loading screen: auto (both; hidden runs real only), both (fake task, then the real load), real (the level load's own progress), fake (a thread that stalls sf_loading_fake_s), off (no loading state: the level loads at once)");
     cvars().add("sf_start_level", "riverlands", "the level Squadfare opens at start, and the one the level select picked last (assets/maps/<name>.SFlevel)");
-    // Squadfare's own level format: <name>.SFlevel (JSON inside, for now), and only tile levels load.
-    dangine::setLevelFiles({.extension = ".SFlevel", .onlyRegisteredKinds = true});
+    registerLevelFormat(); // Squadfare's own level format (src/levels/level_format.h)
     GameRun run;
     run.app.title = studio ? "Squadfare Editor" : "Squadfare";
     run.app.imguiLayoutFile = studio ? "editor_layout.ini" : "game_layout.ini"; // docked panels, their sizes

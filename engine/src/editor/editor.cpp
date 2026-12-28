@@ -752,7 +752,7 @@ void Editor::update(const Input& in, float dt) {
         dir(Act::Back, {-fwd.x, 0.0f, -fwd.y});
         dir(Act::Right, {right.x, 0.0f, right.y});
         dir(Act::Left, {-right.x, 0.0f, -right.y});
-        if (blockSel_) dir(Act::Jump, {0.0f, 1.0f, 0.0f}), dir(Act::Down, {0.0f, -1.0f, 0.0f});
+        if (blockSel_) dir(Act::FlyUp, {0.0f, 1.0f, 0.0f}), dir(Act::Down, {0.0f, -1.0f, 0.0f});
         const bool go = d != glm::vec3(0.0f) && (fresh || (nudgeRepeat_ -= dt) <= 0.0f);
         if (go) {
             nudgeRepeat_ = fresh ? 0.35f : 0.07f; // a pause, then a steady run
@@ -1275,6 +1275,7 @@ void Editor::studioMenuBar() {
         ImGui::Separator();
         if (ImGui::MenuItem("New level...")) newDialog_ = true;
         if (ImGui::MenuItem("Open level...", "Ctrl+O")) openDialog_ = true;
+        if (ImGui::MenuItem("Level info...")) infoDialog_ = true; // the open level's metadata (the game's fields)
         if (ImGui::BeginMenu("Recent", !recent_.names().empty())) {
             for (const std::string& level : recent_.names()) {
                 if (ImGui::MenuItem(level.c_str(), nullptr, level == scene_->world.name)) openLevel_ = level;
@@ -1404,10 +1405,14 @@ void Editor::studioUi() {
     contextMenuUi();
     std::string name;
     if (openDialog_ && openLevelDialog(openDialog_, name)) openLevel_ = name;
-    if (newDialog_ && newLevelDialog(newDialog_, newOptions_, name)) {
-        if (writeLevel(name, newLevelTemplate(newOptions_))) openLevel_ = name;
-        else status_ = "Could not write " + levelFileName(name);
-    }
+    if (infoDialog_ && levelInfoDialog(infoDialog_, doc_)) dirty_ = true, status_ = "level info changed: Save writes it";
+    if (newDialog_ && newLevelDialog(newDialog_, name, newMeta_)) newLevel(name, newMeta_);
+}
+
+bool Editor::newLevel(const std::string& name, const nlohmann::ordered_json& meta) {
+    if (!writeLevel(name, newLevelDocument(name, meta))) return status_ = "Could not write " + levelFileName(name), false;
+    openLevel_ = name;
+    return true;
 }
 
 // The Level tab: the level editor (tools, the scene tree, properties, the 3D and ortho views).

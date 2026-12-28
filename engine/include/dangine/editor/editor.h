@@ -247,6 +247,9 @@ public:
     bool showsFrame() const { return active_ && studio_; } // the frame is shown in the 3D window, not blitted
     // Requests from the menus, taken by the game: open a level, play from the camera.
     std::string takeOpenLevel() { return std::exchange(openLevel_, std::string()); }
+    // File > New level: writes a level of the game's format (newLevelDocument, levels.h) with this
+    // metadata, and asks for it to open; false (status set) if the file could not be written.
+    bool newLevel(const std::string& name, const nlohmann::ordered_json& meta);
     bool takePlay() { return std::exchange(playRequested_, false); }
     bool takeFullWindow() { return std::exchange(fullWindowRequested_, false); } // Play > Edit in the full window (as Enter)
 
@@ -507,8 +510,8 @@ private:
     std::string treeLayer_;           // a layer picked in the scene tree ("" none)
     void pickInTree(EntityId e, const std::string& layer); // a spawned entity or a layer (the other cleared)
     bool openSaveAs_ = false;
-    bool openDialog_ = false, newDialog_ = false;
-    NewLevelOptions newOptions_;
+    bool openDialog_ = false, newDialog_ = false, infoDialog_ = false; // File > Open level, New level, Level info
+    nlohmann::ordered_json newMeta_;  // New level: the metadata it was given
     RecentLevels recent_;
     EditContext props_; // the Properties panel's suggestions (filled on first use)
     const Thumbnails* thumbs_ = nullptr;

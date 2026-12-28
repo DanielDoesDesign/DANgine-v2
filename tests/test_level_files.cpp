@@ -71,11 +71,9 @@ TEST_CASE("level files: listLevels finds the shipped test room") {
     const auto room = std::find_if(levels.begin(), levels.end(), [](const dangine::LevelInfo& l) { return l.name == "test_room"; });
     REQUIRE(room != levels.end());
     CHECK(room->title == "Test Room");
-    CHECK(room->kind == dangine::LevelKind::Dungeon);
-    CHECK(room->dims == "16 x 12");
+    CHECK(room->kind == "level"); // no game format registered: the engine's default
+    CHECK(room->dims.empty());
     CHECK(room->inSource);
-    const auto over = std::find_if(levels.begin(), levels.end(), [](const dangine::LevelInfo& l) { return l.name == "overworld"; });
-    if (over != levels.end()) CHECK(over->kind == dangine::LevelKind::Outdoor);
 }
 
 TEST_CASE("level files: recent levels are most recent first, capped, and persist") {

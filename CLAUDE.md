@@ -31,7 +31,7 @@ simple graphics, but craftly made. Old school vibes.
 - Systems go into the engine, not the game. The editor is part of the engine. The game runs on top of the engine.
 - **Always ask me** which side a new feature or technology belongs on (engine, editor or game) before building it, even when it seems obvious. The line got blurred once while features piled up, and that cost a full refactor (M15).
 - The engine provides the mechanism and the game registers the meaning through hooks (`docs/engine/scene.md`). The engine never includes a game header; the build checks this.
-- **Quick Edit and the studio must not drift.** They are different interfaces and concepts, but every editor feature belongs in both. When you add a feature (menu item, panel, setting, toggle) to one, **ask me** how it should be implemented in the other before building that side (`docs/editor/editor.md`).
+- **Quick Edit and the studio must not drift.** They are different interfaces and concepts, but every editor feature belongs in both. When you add a feature (menu item, panel, setting, toggle) to one, **ask me** how it should be implemented in the other before building that side (`docs/editor/editor.md`). Big edits (level files and metadata, bindings, data tables) are the exception: studio-only modals in its existing menus, with no Quick Edit side and no asking.
 
 ## Stack at a glance
 

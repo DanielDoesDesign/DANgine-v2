@@ -12,22 +12,13 @@
 
 #include <dangine/files.h>
 #include <imgui.h>
+#include <imgui_stdlib.h>
 
 namespace dangine {
 
 namespace fs = std::filesystem;
 using json = nlohmann::json;
 using ojson = nlohmann::ordered_json;
-
-const char* levelKindName(LevelKind kind) {
-    switch (kind) {
-    case LevelKind::Dungeon: return "dungeon";
-    case LevelKind::Generated: return "generated";
-    case LevelKind::Outdoor: return "outdoor";
-    case LevelKind::Gallery: return "gallery";
-    default: return "?";
-    }
-}
 
 fs::path levelsDir() { return fs::path(executableDir()) / "assets" / "maps"; }
 
@@ -51,25 +42,11 @@ std::string readFile(const fs::path& path) {
     return s.str();
 }
 
-// Kinds are told apart as loadLevel does: "generate" / "gallery" are built in code, "terrain" is
-// outdoors, anything else is a hand-made grid.
+// The game's words for a level (levels.h LevelFiles): its title, kind and size.
 void describe(const json& j, LevelInfo& info) {
-    info.title = j.value("name", "");
-    if (j.contains("gallery")) {
-        info.kind = LevelKind::Gallery;
-    } else if (j.contains("generate")) {
-        info.kind = LevelKind::Generated;
-    } else if (j.contains("terrain")) {
-        info.kind = LevelKind::Outdoor;
-        const int n = j["terrain"].value("size", 128);
-        info.dims = std::to_string(n) + " x " + std::to_string(n);
-    } else {
-        info.kind = LevelKind::Dungeon;
-        const json& grid = j.value("grid", json::array());
-        std::size_t w = 0;
-        for (const json& row : grid) w = std::max(w, row.is_string() ? row.get<std::string>().size() : 0);
-        info.dims = std::to_string(w) + " x " + std::to_string(grid.size());
-    }
+    info.title = readLevelMeta(j, info.name).title;
+    info.kind = levelKindOf(j);
+    info.dims = levelSizeOf(j);
 }
 
 std::string titleFromName(const std::string& name) {
@@ -117,7 +94,7 @@ std::vector<LevelInfo> listLevels() {
         try {
             describe(json::parse(readFile(e.path())), info);
         } catch (const json::exception&) {
-            info.kind = LevelKind::Unknown;
+            info.kind = "?";
         }
         out.push_back(std::move(info));
     }
@@ -270,7 +247,7 @@ bool openLevelDialog(bool& open, std::string& chosen) {
             ImGui::TableNextColumn();
             ImGui::TextUnformatted(l.title.c_str());
             ImGui::TableNextColumn();
-            ImGui::TextUnformatted(levelKindName(l.kind));
+            ImGui::TextUnformatted(l.kind.c_str());
             ImGui::TableNextColumn();
             ImGui::TextUnformatted(l.dims.c_str());
             ImGui::TableNextColumn();
@@ -292,14 +269,50 @@ bool openLevelDialog(bool& open, std::string& chosen) {
     return result;
 }
 
-bool newLevelDialog(bool& open, NewLevelOptions& opts, std::string& name) {
+namespace {
+// The game's metadata fields (levels.h LevelFiles::meta) over `values`, edited in place.
+void metaFieldsUi(nlohmann::ordered_json& values, const std::string& defaultTitle) {
+    for (const LevelMetaField& f : levelFiles().meta) {
+        ImGui::PushID(f.key.c_str());
+        switch (f.kind) {
+        case LevelMetaField::Kind::Text:
+        case LevelMetaField::Kind::Paragraph: {
+            std::string text = values.contains(f.key) && values[f.key].is_string() ? values[f.key].get<std::string>() : std::string();
+            const bool changed = f.kind == LevelMetaField::Kind::Text
+                                     ? ImGui::InputTextWithHint(f.label.c_str(), f.key == "title" ? defaultTitle.c_str() : "", &text)
+                                     : ImGui::InputTextMultiline(f.label.c_str(), &text, ImVec2(0.0f, ImGui::GetTextLineHeight() * 4.0f));
+            if (changed) values[f.key] = text;
+            break;
+        }
+        case LevelMetaField::Kind::Choices: {
+            ImGui::TextUnformatted(f.label.c_str());
+            const nlohmann::ordered_json list = values.contains(f.key) && values[f.key].is_array() ? values[f.key] : nlohmann::ordered_json::array();
+            for (const auto& [value, label] : f.choices) {
+                bool on = std::find(list.begin(), list.end(), value) != list.end();
+                ImGui::SameLine();
+                if (ImGui::Checkbox(label.c_str(), &on)) { // written only once ticked (an untouched level keeps no empty list)
+                    nlohmann::ordered_json next = nlohmann::ordered_json::array();
+                    for (const auto& [v, l] : f.choices) // in the field's order
+                        if (v == value ? on : std::find(list.begin(), list.end(), v) != list.end()) next.push_back(v);
+                    values[f.key] = next;
+                }
+            }
+            break;
+        }
+        }
+        if (!f.help.empty()) ImGui::SetItemTooltip("%s", f.help.c_str());
+        ImGui::PopID();
+    }
+}
+} // namespace
+
+bool newLevelDialog(bool& open, std::string& name, nlohmann::ordered_json& meta) {
     static char nameBuf[64] = "";
-    static char titleBuf[96] = "";
     static bool overwrite = false;
     constexpr const char* kId = "New level";
-    if (beginModal(kId, open, ImVec2(420, 0))) {
+    if (beginModal(kId, open, ImVec2(460, 0))) {
         std::snprintf(nameBuf, sizeof nameBuf, "%s", name.c_str());
-        std::snprintf(titleBuf, sizeof titleBuf, "%s", opts.title.c_str());
+        meta = nlohmann::ordered_json::object();
         overwrite = false;
     }
     if (!ImGui::BeginPopupModal(kId, &open, ImGuiWindowFlags_AlwaysAutoResize)) return false;
@@ -308,20 +321,7 @@ bool newLevelDialog(bool& open, NewLevelOptions& opts, std::string& name) {
     ImGui::InputText("File name", nameBuf, sizeof nameBuf, ImGuiInputTextFlags_CallbackCharFilter, nameFilter);
     const std::string file = nameBuf;
     const std::string defaultTitle = file.empty() ? "New Level" : titleFromName(file);
-    ImGui::InputTextWithHint("Title", defaultTitle.c_str(), titleBuf, sizeof titleBuf);
-
-    int kind = static_cast<int>(opts.kind);
-    ImGui::RadioButton("Dungeon", &kind, 0);
-    ImGui::SameLine();
-    ImGui::RadioButton("Outdoor", &kind, 1);
-    opts.kind = static_cast<NewLevelOptions::Kind>(kind);
-    if (opts.kind == NewLevelOptions::Kind::Dungeon) {
-        ImGui::SliderInt("Width", &opts.width, 5, 64, "%d tiles");
-        ImGui::SliderInt("Height", &opts.height, 5, 64, "%d tiles");
-    } else {
-        ImGui::SliderInt("Size", &opts.terrainSize, 16, 128, "%d cells");
-        ImGui::TextDisabled("%d m across", opts.terrainSize * 2);
-    }
+    metaFieldsUi(meta, defaultTitle);
 
     const bool valid = validLevelName(file);
     const bool exists = valid && levelExists(file);
@@ -337,11 +337,51 @@ bool newLevelDialog(bool& open, NewLevelOptions& opts, std::string& name) {
     ImGui::BeginDisabled(!valid || (exists && !overwrite));
     if (ImGui::Button("Create", ImVec2(100, 0))) {
         name = file;
-        opts.title = titleBuf[0] ? std::string(titleBuf) : defaultTitle;
+        const bool titled = std::any_of(levelFiles().meta.begin(), levelFiles().meta.end(), [](const LevelMetaField& f) { return f.key == "title"; });
+        if (titled && (!meta.contains("title") || meta["title"].get<std::string>().empty())) meta["title"] = defaultTitle;
         result = true;
         open = false;
     }
     ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel", ImVec2(100, 0)) || ImGui::IsKeyPressed(ImGuiKey_Escape)) open = false;
+    if (!open) ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
+    return result;
+}
+
+bool levelInfoDialog(bool& open, nlohmann::ordered_json& doc) {
+    static nlohmann::ordered_json values;
+    constexpr const char* kId = "Level info";
+    if (beginModal(kId, open, ImVec2(460, 0))) {
+        values = nlohmann::ordered_json::object();
+        for (const LevelMetaField& f : levelFiles().meta)
+            if (doc.contains(f.key)) values[f.key] = doc[f.key];
+    }
+    if (!ImGui::BeginPopupModal(kId, &open, ImGuiWindowFlags_AlwaysAutoResize)) return false;
+    bool result = false;
+    const std::string level = doc.value("_level", doc.value("name", std::string()));
+    ImGui::TextDisabled("%s", levelFileName(level).c_str());
+    metaFieldsUi(values, titleFromName(level));
+    ImGui::Separator();
+    if (ImGui::Button("OK", ImVec2(100, 0))) {
+        for (const auto& [key, value] : values.items()) {
+            if (doc.contains(key) && doc[key] == value) continue;
+            if (!doc.contains(key) && doc.contains("entities")) { // a new field goes with the others, above the entities
+                nlohmann::ordered_json next = nlohmann::ordered_json::object();
+                for (const auto& [k, v] : doc.items()) {
+                    if (k == "entities") next[key] = value;
+                    next[k] = v;
+                }
+                doc = std::move(next);
+            } else {
+                doc[key] = value;
+            }
+            result = true;
+        }
+        open = false;
+    }
+    ImGui::SetItemTooltip("Into the level's document: Save writes it");
     ImGui::SameLine();
     if (ImGui::Button("Cancel", ImVec2(100, 0)) || ImGui::IsKeyPressed(ImGuiKey_Escape)) open = false;
     if (!open) ImGui::CloseCurrentPopup();

@@ -291,7 +291,7 @@ PlayerBody::Drive keyDrive(Input& in, glm::vec2 move, float yaw, float pitch, bo
     d.yaw = yaw;
     d.pitch = pitch;
     d.run = held(in, Act::Run);
-    d.jump = noclip ? moveKeys && held(in, Act::Jump) : held(in, Act::Jump);
+    d.jump = noclip ? moveKeys && held(in, Act::FlyUp) : held(in, Act::Jump);
     d.down = moveKeys && held(in, Act::Down);
     return d;
 }

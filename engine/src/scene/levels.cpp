@@ -512,6 +512,18 @@ void setLevelFiles(LevelFiles files) { levelFilesState() = std::move(files); }
 const LevelFiles& levelFiles() { return levelFilesState(); }
 std::string levelFileName(const std::string& name) { return name + levelFilesState().extension; }
 
+nlohmann::ordered_json newLevelDocument(const std::string& name, const nlohmann::ordered_json& meta) {
+    if (levelFilesState().create) return levelFilesState().create(name, meta);
+    nlohmann::ordered_json doc;
+    doc["name"] = name;
+    for (const auto& [key, value] : meta.items()) doc[key] = value;
+    doc["entities"] = nlohmann::ordered_json::array();
+    return doc;
+}
+
+std::string levelKindOf(const json& level) { return levelFilesState().kind ? levelFilesState().kind(level) : std::string("level"); }
+std::string levelSizeOf(const json& level) { return levelFilesState().size ? levelFilesState().size(level) : std::string(); }
+
 const LevelLoader* findLevelLoader(const json& level) {
     for (const LevelLoader& kind : levelLoaders()) {
         if (kind.matches && kind.load && kind.matches(level)) return &kind;

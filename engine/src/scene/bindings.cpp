@@ -20,10 +20,11 @@ const BindingDef kEngine[] = {
     {.cvar = "bind_back", .label = "Move back", .key = "S", .pad = "Pad LS Down"},
     {.cvar = "bind_left", .label = "Strafe left", .key = "A", .pad = "Pad LS Left"},
     {.cvar = "bind_right", .label = "Strafe right", .key = "D", .pad = "Pad LS Right"},
-    {.cvar = "bind_jump", .label = "Jump / fly up", .key = "Space", .pad = "Pad South"},
-    {"bind_down", "Fly down (noclip)", "C"},
+    {.cvar = "bind_jump", .label = "Jump", .key = "Space", .pad = "Pad South"},
     {.cvar = "bind_run", .label = "Run", .key = "Left Shift", .pad = "Pad L3"},
-    {"bind_noclip", "Noclip", "N"},
+    {"bind_noclip", "Noclip: the player flies through walls", "N", true},
+    {"bind_fly_up", "Fly up (noclip, the fly camera)", "Space", true},
+    {"bind_down", "Fly down (noclip, the fly camera)", "C", true},
     {"bind_edit", "Quick Edit", "F4", false, true},
     {"bind_nudge", "Hold to nudge the selection (WASD, Space / C)", "Left Alt", true},
     {"bind_gizmo_move", "Gizmo: move", "T", true},
@@ -36,6 +37,7 @@ const BindingDef kEngine[] = {
     {"bind_engine_menu", "Engine menu", "F12", false, true},
 };
 constexpr int kMovement = static_cast<int>(Act::Noclip); // Forward .. Run
+static_assert(std::size(kEngine) == static_cast<std::size_t>(Act::EngineMenu) + 1, "kEngine follows Act");
 int gameCount = 0;
 
 std::map<std::string, std::string>& saved() { // restoreBinding's keys for cvars not registered yet

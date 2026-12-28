@@ -14,6 +14,7 @@
 
 #include <cstddef>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace dangine {
@@ -46,17 +47,41 @@ void registerLevelLoader(LevelLoader kind);
 // The registered kind matching `level`, or null (a grid, terrain or scene level).
 const LevelLoader* findLevelLoader(const nlohmann::json& level);
 
-// The game's level files: each game has its own level format, so it names their extension in
-// assets/maps (Squadfare ".SFlevel"; the sandbox keeps ".json", the default) and whether only the kinds
-// it registers load (true: a level no registered kind matches fails, never falling back to the
-// engine's grid, terrain or scene formats). Set once, before the first level loads.
+// One metadata field of a game's levels, as the studio's New level and Level info dialogs edit it:
+// a string ("title"), a longer text ("description"), or a set of choices kept as an array of
+// strings ("modes": "war", "free").
+struct LevelMetaField {
+    enum class Kind { Text, Paragraph, Choices };
+    std::string key, label;
+    Kind kind = Kind::Text;
+    std::vector<std::pair<std::string, std::string>> choices; // Choices: value, label
+    std::string help;
+};
+
+// The game's level format. Each game made with DANgine has its own (its code in game/<name>/src/levels/,
+// docs/GAME_LAYOUT.md): the files' extension in assets/maps (Squadfare ".SFlevel"; ".json" by default),
+// whether only the kinds it registers load (true: a level no registered kind matches fails, never
+// falling back to the engine's grid, terrain or scene formats), its metadata fields, and how the
+// studio's dialogs describe and create its levels. Set once, before the first level loads.
 struct LevelFiles {
     std::string extension = ".json";
     bool onlyRegisteredKinds = false;
+    std::vector<LevelMetaField> meta = {{"title", "Title", LevelMetaField::Kind::Text, {}, "The level's name, as players see it."},
+                                        {"description", "Description", LevelMetaField::Kind::Paragraph, {}, ""}};
+    // The Open level dialog's Kind and Size for a level's JSON. Empty: "level", and no size.
+    std::function<std::string(const nlohmann::json& level)> kind, size;
+    // A new level's document from its file name and its metadata (the fields above). Empty: the name, the
+    // metadata and no entities (newLevelDocument).
+    std::function<nlohmann::ordered_json(const std::string& name, const nlohmann::ordered_json& meta)> create;
 };
 void setLevelFiles(LevelFiles files);
 const LevelFiles& levelFiles();
 std::string levelFileName(const std::string& name); // name + the extension
+// A new level of the game's format (levelFiles().create, else {"name", the metadata, "entities": []}).
+nlohmann::ordered_json newLevelDocument(const std::string& name, const nlohmann::ordered_json& meta);
+// The Open dialog's words for a level: levelFiles().kind / size, else "level" and "".
+std::string levelKindOf(const nlohmann::json& level);
+std::string levelSizeOf(const nlohmann::json& level);
 
 // Loads `name` and places the player (levelHooks.placePlayer) at spawn point `spawn` ("start" if unknown).
 // False (logged) on failure: a missing or unparsable file leaves the old level; one that fails while

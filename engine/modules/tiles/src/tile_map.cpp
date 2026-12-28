@@ -1,10 +1,14 @@
 #include <dangine/tiles/tile_map.h>
 
+#include <dangine/files.h>
+
 #include <glm/geometric.hpp>
 
 #include <cmath>
 #include <cstring>
+#include <filesystem>
 #include <format>
+#include <fstream>
 
 namespace dangine::tiles {
 
@@ -86,6 +90,15 @@ void putU32(std::string& s, std::uint32_t v) {
 }
 
 } // namespace
+
+bool tileSidecarSize(const std::string& relativePath, int& width, int& height) {
+    std::ifstream in(std::filesystem::path(executableDir()) / relativePath, std::ios::binary);
+    char bytes[16] = {};
+    if (!in.read(bytes, sizeof bytes) || std::string_view(bytes, 4) != "DGTL" || readU32(bytes + 4) != kSidecarVersion) return false;
+    width = static_cast<int>(readU32(bytes + 8));
+    height = static_cast<int>(readU32(bytes + 12));
+    return true;
+}
 
 bool decodeTileSidecar(std::string_view bytes, TileMap& out, std::string& error) {
     out = {};

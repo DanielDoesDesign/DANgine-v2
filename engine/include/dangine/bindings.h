@@ -12,7 +12,9 @@
 namespace dangine {
 
 // The engine's rebindable actions.
-enum class Act { Forward, Back, Left, Right, Jump, Down, Run, Noclip, Edit, Nudge, GizmoMove, GizmoRotate, GizmoScale, GizmoFull, Fly, Studio, Overlay, EngineMenu };
+// Forward .. Run are the player's movement (its commands, the studio's Game controls); the rest are the
+// editor's (noclip and the fly camera's up / down too: Editor controls) and the engine's (F1, F4, F10, F12).
+enum class Act { Forward, Back, Left, Right, Jump, Run, Noclip, FlyUp, Down, Edit, Nudge, GizmoMove, GizmoRotate, GizmoScale, GizmoFull, Fly, Studio, Overlay, EngineMenu };
 
 // An action: its index in bindingDefs().
 using Action = int;

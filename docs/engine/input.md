@@ -27,7 +27,7 @@ also a controller cvar `<cvar>_pad`. Three groups:
 | Group | Examples | Rebound in | Kept in |
 |---|---|---|---|
 | the engine's (`engine`) | F1 overlay, F4 Quick Edit, F10 studio, F12 engine menu | F12 > Settings > Bindings (keyboard) | `engine_settings.json` |
-| the editor's (`editor`) | gizmo keys, fly, nudge | the studio's Settings > Editor controls (keyboard) | `editor_settings.json` |
+| the editor's (`editor`) | noclip, fly up and down (the noclip body and the fly camera), gizmo keys, nudge | the studio's Settings > Editor controls (keyboard) | `editor_settings.json` |
 | the game's and movement | WASD, jump, run; Squadfare's fire, dodge... | the studio's Settings > Game controls (Keyboard and Controller columns) | `editor_settings.json` (`game_keys`) |
 
 A game registers its actions once: `registerBindings({{.cvar = "sf_key_fire", .label = "Fire",

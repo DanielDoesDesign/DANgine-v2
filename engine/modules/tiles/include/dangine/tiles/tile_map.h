@@ -80,5 +80,9 @@ float tileHeightAt(const TileMap& map, float x, float z);
 inline constexpr std::uint32_t kSidecarVersion = 1;
 bool decodeTileSidecar(std::string_view bytes, TileMap& out, std::string& error);
 std::string encodeTileSidecar(const TileMap& map);
+// The width and height from a sidecar's header alone (a level list's size column), the file's path
+// relative to the executable ("assets/maps/x.tiles"); false if it is missing or not a sidecar this
+// engine reads.
+bool tileSidecarSize(const std::string& relativePath, int& width, int& height);
 
 } // namespace dangine::tiles

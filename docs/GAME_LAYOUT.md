@@ -11,6 +11,8 @@ game/<name>/
   src/                    the game layer (library <name>_game): what the final game plays
     <name>.h / .cpp       the Game (dangine::Game, game.h): init (game-wide things, its scene states), firstState
     scenes/               the scene states (dangine::SceneState, docs/engine/scenes.md): each builds and runs its own scene
+    levels/               the game's level format (setLevelFiles, docs/engine/levels.md "Level files"): its
+                          extension, metadata fields, how its levels are described and created; the level list
     editor/               the editor layer (library <name>_editor): its EditorLayer (opt-in modules, hooks, settings)
   entry/
     game.cpp              <name>.exe: runGameWithEditor(..., EditorStart::Game) in DANGINE_EDITOR

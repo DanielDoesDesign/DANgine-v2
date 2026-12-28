@@ -79,9 +79,27 @@ flag is set. The game applies travel between updates (the sandbox's `Sandbox::en
 
 ## Level files
 
-`dangine/editor/level_files.h` lists, validates and creates level files (`newLevelTemplate`, the
-New and Open dialogs). Saves keep the file's key order and one-line entity style, so diffs stay
-small. In development, saves also write to the source tree (`setSourceAssets`).
+**Each game owns its level format.** The engine has the mechanism (`LevelFiles`, `levels.h`); the
+game registers what its levels mean with `setLevelFiles`, from its own `src/levels/` folder (@ref
+game_layout). A format says:
+
+| Field | What | Default |
+|---|---|---|
+| `extension` | the files' extension in `assets/maps/` | `.json` (Squadfare: `.SFlevel`) |
+| `onlyRegisteredKinds` | only the game's registered kinds load; nothing falls back to the engine's grid, terrain or scene formats | false |
+| `meta` | the metadata fields (`LevelMetaField`: Text, Paragraph or Choices), edited in File > New level and File > Level info | title and description |
+| `kind`, `size` | the words the Open level dialog (and `ed_levels`) shows for a level | "level", no size |
+| `create` | a new level's document from its file name and metadata | the name, the metadata, no entities |
+
+A new game gets only those defaults: every level is a "level". Squadfare's format
+(`game/squadfare/src/levels/level_format.cpp`) adds a Modes field (its game types), shows the size of
+the level's `.tiles` sidecar ("flat" without one), and creates a flat level with one player start.
+The sandbox's own words (dungeon, outdoor) wait until it is picked up again.
+
+`dangine/editor/level_files.h` lists, validates and creates level files (the New, Open and Level info
+dialogs; `newLevelTemplate` is the parked sandbox's templates). Saves keep the file's key order and
+one-line entity style, so diffs stay small. In development, saves also write to the source tree
+(`setSourceAssets`).
 
 ## Where to start reading
 

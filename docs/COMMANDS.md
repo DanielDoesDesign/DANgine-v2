@@ -47,6 +47,8 @@ rebindable in F12 > Settings > Bindings (kept in engine_settings.json); the othe
 | `dev_sleep` | dev_sleep <ms>: stall this frame (forces a hitch, at most 2000 ms) |
 | `doc_commands` | doc_commands [file]: write every command and setting to a Markdown file |
 | `echo` | print the arguments |
+| `ed_levels` | ed_levels: the level files the studio's Open level dialog lists (name, title, kind, size) |
+| `ed_new_level` | ed_new_level <name> [title]: File > New level: write a level of the game's format and open it (an existing file is kept) |
 | `ed_quick` | ed_quick [<id> 0\|1]: Quick Edit's panels (the bar's Panels), * shown; or show / hide one |
 | `ed_tab` | ed_tab [level\|tables\|ui]: show or switch the studio's tab |
 | `ed_tables` | ed_tables [open\|close\|<table>]: the Data tables window (a table: its tab brought forward); lists the tables (rows, tweaked cells) |
@@ -130,23 +132,22 @@ Change with `set <name> <value>`, read with `get <name>`.
 |---|---|---|
 | `bind_back` | `S` | key: Move back |
 | `bind_back_pad` | `Pad LS Down` | controller button: Move back |
-| `bind_down` | `C` | key: Fly down (noclip) |
-| `bind_down_pad` | `` | controller button: Fly down (noclip) |
+| `bind_down` | `C` | key (editor): Fly down (noclip, the fly camera) |
 | `bind_edit` | `F4` | key (engine): Quick Edit |
 | `bind_engine_menu` | `F12` | key (engine): Engine menu |
 | `bind_fly` | `F5` | key (editor): Editor 3D view: fly, and back to its home camera (the game's view or iso) |
+| `bind_fly_up` | `Space` | key (editor): Fly up (noclip, the fly camera) |
 | `bind_forward` | `W` | key: Move forward |
 | `bind_forward_pad` | `Pad LS Up` | controller button: Move forward |
 | `bind_gizmo_full` | `Left Ctrl` | key (editor): Hold for the full gizmo (up / down, pitch and roll rings) |
 | `bind_gizmo_move` | `T` | key (editor): Gizmo: move |
 | `bind_gizmo_rotate` | `Y` | key (editor): Gizmo: rotate |
 | `bind_gizmo_scale` | `U` | key (editor): Gizmo: scale |
-| `bind_jump` | `Space` | key: Jump / fly up |
-| `bind_jump_pad` | `Pad South` | controller button: Jump / fly up |
+| `bind_jump` | `Space` | key: Jump |
+| `bind_jump_pad` | `Pad South` | controller button: Jump |
 | `bind_left` | `A` | key: Strafe left |
 | `bind_left_pad` | `Pad LS Left` | controller button: Strafe left |
-| `bind_noclip` | `N` | key: Noclip |
-| `bind_noclip_pad` | `` | controller button: Noclip |
+| `bind_noclip` | `N` | key (editor): Noclip: the player flies through walls |
 | `bind_nudge` | `Left Alt` | key (editor): Hold to nudge the selection (WASD, Space / C) |
 | `bind_overlay` | `F1` | key (engine): Debug overlay |
 | `bind_right` | `D` | key: Strafe right |

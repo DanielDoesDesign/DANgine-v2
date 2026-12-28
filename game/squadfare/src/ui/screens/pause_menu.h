@@ -14,7 +14,7 @@
 // the game type among the level's modes, LOAD. The game type starts on the level's default mode
 // if the level has it, else the first: for every map that is the first (FreeRoam), so the default
 // mode is not exported.
-#include "ui/screens/level_catalog.h"
+#include "levels/level_catalog.h"
 #include "ui/screens/settings_menu.h"
 #include "ui/screens/widgets.h"
 

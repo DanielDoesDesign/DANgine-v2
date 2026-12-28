@@ -1,5 +1,7 @@
 #include <dangine/editor/editor_commands.h>
 #include <dangine/editor/editor_look.h>
+#include <dangine/editor/level_files.h>
+#include <dangine/levels.h>
 #include <dangine/ui_preview.h>
 
 #include <glm/trigonometric.hpp>
@@ -32,6 +34,19 @@ void registerEditorCommands(Editor& editor) {
                              }
                              static const char* kNames[] = {"level", "tables", "ui"};
                              out += std::format("tab {}\n", kNames[static_cast<int>(ed->studioTab())]);
+                         });
+    console().addCommand("ed_levels", "ed_levels: the level files the studio's Open level dialog lists (name, title, kind, size)",
+                         [](const Console::Args&, std::string& out) {
+                             for (const LevelInfo& l : listLevels())
+                                 out += std::format("{}  \"{}\"  {}  {}\n", l.name, l.title, l.kind, l.dims.empty() ? "-" : l.dims);
+                         });
+    console().addCommand("ed_new_level", "ed_new_level <name> [title]: File > New level: write a level of the game's format and open it (an existing file is kept)",
+                         [ed](const Console::Args& a, std::string& out) {
+                             if (a.size() < 2 || !validLevelName(a[1])) return void(out += "usage: ed_new_level <name: a-z, 0-9, _> [title]\n");
+                             if (levelExists(a[1])) return void(out += levelFileName(a[1]) + " exists\n");
+                             nlohmann::ordered_json meta = nlohmann::ordered_json::object();
+                             if (a.size() > 2) meta["title"] = a[2];
+                             out += ed->newLevel(a[1], meta) ? "wrote " + levelFileName(a[1]) + ": opening it\n" : "could not write " + levelFileName(a[1]) + "\n";
                          });
     console().addCommand("ed_ui", "ed_ui [panel]: the panel the studio's UI tab shows (lists them)",
                          [ed](const Console::Args& a, std::string& out) {

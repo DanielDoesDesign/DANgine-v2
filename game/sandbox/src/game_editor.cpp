@@ -28,6 +28,9 @@ void registerSandboxEditorSettings() {
     dangine::addEditorSetting("Editor", {"r_fov", "Field of view", K::Float, 60.0f, 110.0f, "%.0f deg", "The 3D view's vertical field of view."});
     dangine::addEditorSetting("Quick Edit", {"ed_freeze_world", "Freeze the world", K::Toggle, 0, 1, "", "While editing nothing moves: monsters, missiles, the clock. Off: the level runs around you."});
     dangine::addEditorSetting("Display", {"ed_animate", "Animations", K::Toggle, 0, 1, "", "Item spin, flames, flicker and the sky move."});
+    // The sandbox's level kinds (dungeons, the overworld): their overlays, drawn by the engine's views.
+    dangine::addEditorSetting("Display", {"ed_areas", "Areas", K::Toggle, 0, 1, "", "Dungeon areas and portals: each area's floor outlined in its own colour, portals as white frames (3D and ortho views; the status bar names the area under the cursor)."});
+    dangine::addEditorSetting("Display", {"r_show_chunks", "Chunks", K::Toggle, 0, 1, "", "Overworld chunk outlines (where the level has chunks)."});
     dangine::addEditorSetting("Display", {"r_height", "Frame height", K::Int, 120, 720, "%d px", "The 3D view's resolution (rows); lower is chunkier."});
     dangine::addEditModeOverride("sb_god", "ed_god", true, "God mode", "Nothing hurts you while editing (the game's own setting comes back on Play).");
     dangine::addEditModeOverride("sb_freeze_ai", "ed_freeze_ai", true, "Freeze monsters",

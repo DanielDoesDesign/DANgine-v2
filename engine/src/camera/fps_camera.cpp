@@ -116,7 +116,7 @@ void FpsCamera::controls(Input& in, float dt) {
     const Camera v = view();
     const auto key = [&](Act a) { return held(in, a) ? 1.0f : 0.0f; };
     const glm::vec3 wish = v.forward() * (key(Act::Forward) - key(Act::Back)) + v.right() * (key(Act::Right) - key(Act::Left)) +
-                           glm::vec3(0.0f, 1.0f, 0.0f) * (key(Act::Jump) - key(Act::Down));
+                           glm::vec3(0.0f, 1.0f, 0.0f) * (key(Act::FlyUp) - key(Act::Down));
     if (glm::dot(wish, wish) > 1e-6f) t.position += glm::normalize(wish) * speed * (held(in, Act::Run) ? fastMultiplier : 1.0f) * dt;
 }
 

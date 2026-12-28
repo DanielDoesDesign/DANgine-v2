@@ -4,7 +4,7 @@
 // (SceneRouter.go_to_gameplay(meta, mode)). The game is team based, so the team is picked here too
 // (not in the source yet: port/PARKED_QUESTIONS.md). Up/Down move between the rows, Left/Right change
 // a selector, Enter plays, Escape goes back.
-#include "ui/screens/level_catalog.h"
+#include "levels/level_catalog.h"
 #include "ui/screens/widgets.h"
 
 #include <string>

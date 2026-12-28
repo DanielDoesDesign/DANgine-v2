@@ -66,17 +66,24 @@ how it appears there is the user's call (asked each time; `CLAUDE.md`).
 
 | Menu | What |
 |---|---|
-| File | Save, Save as, New level, Open level, Recent, Data tables, Quit |
+| File | Save, Save as, New level, Open level, Level info, Recent, Data tables, Quit |
 | Edit | Undo, Redo, Duplicate, Delete, Set player start at the camera |
 | View | the viewport only: the camera (home mode, fly, free rotation over an iso camera) and the views' layout (Four views, 3D only, Frame selection, Reset layout) |
 | Play | Play from the player start (F4), Edit in the full window on foot (Enter) |
 | Settings | a click: the Editor settings window. Its **Editor controls** page rebinds the editor's own keys; **Game controls** the game's actions (Keyboard and Controller columns). The engine's keys (F1, F4, F10, F12) are in F12 > Settings > Bindings. Key bindings are the studio's only: Quick Edit stays light |
 | Light mode / Dark mode | a click: the light / dark switch (below); in Quick Edit's bar too |
 
+**New level** and **Level info** are modals with the game's metadata fields (its level format,
+@ref levels "Level files"): New level takes a file name and the fields and writes a level the game's
+way; Level info edits the open level's fields in its document (Save writes them). Over MCP,
+`ed_levels` lists the level files and `ed_new_level <name> [title]` creates one. Big edits like these
+are studio-only modals in the existing menus; Quick Edit stays light.
+
 The Editor settings window's pages: **View**, a tick box per panel as Quick Edit's (Tools, Scene tree,
 Properties, the Profiler, and the game's `QuickEdit::panels` in the game colour); **Editor**;
-**Look**, **Style**, **Colours** (below); **Display** (the overlays: wireframes, Areas, Pixel view,
-Chunks, vsync); then the game's own pages. Every panel has a close button on its tab that unticks
+**Look**, **Style**, **Colours** (below); **Display** (the wireframes, Pixel view, vsync; a game adds
+its own overlays there with `addEditorSetting("Display", ...)`, as the sandbox's Areas and Chunks);
+then the game's own pages. Every panel has a close button on its tab that unticks
 it. The game's panels dock as tabs under Tools (Reset layout puts them there); when a game has
 panels, its tool controls live in them rather than in Tools. The ticks are kept with Quick Edit's
 (`quick_edit` > `studio` in `editor_settings.json`). The status bar drops the keys hint when a long
@@ -315,7 +322,7 @@ scale, duplicate, delete...). A new tool or action is one more entry in `Editor:
 - `gizmo3d.h`: move / rotate / scale handles drawn as overlay geometry; Q cycles. In game the
   crosshair aims at a handle and a left drag moves it.
 - `thumbnails.h`: offscreen renders of prefabs for the Place palette.
-- Settings > Display > Areas shows the dungeon's areas and portals (`area_view.h`), and `chunk_view.h` the
+- The sandbox's Settings > Display > Areas shows the dungeon's areas and portals (`area_view.h`), and `chunk_view.h` the
   overworld's chunks.
 
 ## Where to start reading
