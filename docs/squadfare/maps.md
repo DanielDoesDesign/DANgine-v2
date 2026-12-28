@@ -71,6 +71,40 @@ check its size (`map_w`, `map_h`), `ld_entities` and where the player starts.
   `enemy_base`, `tower`, `sprite`. Scenes from the source's dead `BlackBox/` folder are left out.
   Types without a prefab yet are kept in the file and ignored by the loader.
 
+## Painting tiles in the editor
+
+The studio's **Tile** panel (in the same dock as View) edits the loaded map. Everything in it is a big button, and rows wrap to two buttons across in a narrow dock.
+
+- **Paint tiles:** the green toggle. While it is on, clicking the level paints and Shift-click goes through to selection.
+- **Modes:**
+  - **Shape:** the 8 presets, drawn as small iso tiles, with the 4 rotations under them, then the level (− / value / +; the wheel over the value changes it too).
+  - **Texture:** the material atlas as thumbnails, plus a fill for the whole level.
+  - **Colour:** swatches and a hue wheel, plus a fill.
+  - **Height:** Raise or Lower, levels per dab (1–3) and radius (1–10).
+- **Brush size:** 1×1 to 7×7, in every mode but Height.
+- **Preview:** a large iso view of what one dab leaves on flat ground.
+- **Ghost under the cursor:** the same result drawn on the level, in the 3D view.
+  - Green: the brush's tiles.
+  - Cyan (or the paint colour): their new tops and creases.
+  - Vertical lines: where a tile's level would change.
+- **Undo, Save tiles, Reset flat:** at the bottom. Save writes the `.tiles` sidecar next to the executable and into the source tree.
+- **Keys** (while painting): W / S change the level, A / D the rotation, Q / E the shape.
+
+Over MCP:
+
+| Command or watch | What it does |
+|---|---|
+| `sf_ed_brush` | sets the brush |
+| `sf_ed_paint x z` | one dab |
+| `sf_ed_tiles_undo` | undoes the last stroke |
+| `sf_ed_tiles_save` | writes the sidecar |
+| `sf_ed_pick` | points at a tile without the mouse |
+| `sf_ed_painting` | 1 while Paint tiles is on |
+| `sf_ed_dabs` | dabs so far |
+| `sf_ed_ghost_tiles` | tiles the ghost drew last frame |
+
+The code is `game/squadfare/src/editor/`: `tile_editor.cpp` holds the brush, its hooks and its commands, and `tile_brush_panel.cpp` holds the panel and the ghost.
+
 ## Code
 
 | File | What |

@@ -325,6 +325,8 @@ bool loadTiles(Scene& scene, const json& level) {
 const TileMap* currentTileMap() { return state().map.get(); }
 TileMap* editableTileMap() { return state().map.get(); }
 const std::string& currentTileSidecar() { return state().sidecar; }
+const TileMaterials* currentTileMaterials() { return state().map ? state().materials.get() : nullptr; }
+TextureHandle currentTileAtlas() { return state().map ? state().atlas : 0; }
 
 void rebuildTileChunks(Scene& scene, const std::vector<glm::ivec2>& chunks) {
     TileLevelState& s = state();

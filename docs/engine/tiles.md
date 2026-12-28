@@ -121,7 +121,8 @@ statics and its collision (each chunk's collision carries its own tag), and drop
 lines. Pass the neighbouring chunks too when a changed tile sits on a chunk edge: the walls between heights
 belong to both sides. `tileHeightAt` reads the map, so probes see an edit at once. Saving is the caller's:
 `encodeTileSidecar` written to `currentTileSidecar()` (relative to `assets/`; empty for a level with no sidecar).
-Squadfare's tile editor is the user (`game/squadfare/src/editor/tile_editor.h`).
+`currentTileMaterials()` and `currentTileAtlas()` give a tool the level's material table and atlas texture,
+for showing materials as atlas cells. Squadfare's tile editor uses all of these (`game/squadfare/src/editor/tile_editor.h`).
 
 ## Watches and commands
 

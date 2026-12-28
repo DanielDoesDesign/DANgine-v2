@@ -116,6 +116,7 @@ if(DANGINE_EDITOR)
     add_library(squadfare_editor STATIC
         src/editor/squadfare_editor.cpp
         src/editor/tile_editor.cpp
+        src/editor/tile_brush_panel.cpp
         src/editor/tile_view.cpp
         src/editor/spawner_panel.cpp
         src/editor/zoom_settings.cpp

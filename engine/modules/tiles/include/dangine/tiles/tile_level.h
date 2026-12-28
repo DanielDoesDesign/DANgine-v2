@@ -57,6 +57,11 @@ const TileMap* currentTileMap();
 TileMap* editableTileMap();
 void rebuildTileChunks(Scene& scene, const std::vector<glm::ivec2>& chunks);
 const std::string& currentTileSidecar();
+// The loaded tile level's material table (id -> atlas layer, the atlas grid) and its atlas texture (0:
+// none, tops in vertex colours): a game's tile tools show the materials as atlas cells.
+struct TileMaterials; // tile_mesh.h
+const TileMaterials* currentTileMaterials();
+TextureHandle currentTileAtlas();
 
 // The loaded tile level's shape as lines (a line mesh for Renderer::drawOverlayWire's `edges`):
 // only where the ground folds (a tile's rim against a wall, a slope meeting flat) and the map's
