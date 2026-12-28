@@ -70,6 +70,10 @@ check its size (`map_w`, `map_h`), `ld_entities` and where the player starts.
   `portal_object` -> `portal`. Others: `flag`, `flag_stand`, `turret`, `generator`, `spawner`,
   `enemy_base`, `tower`, `sprite`. Scenes from the source's dead `BlackBox/` folder are left out.
   Types without a prefab yet are kept in the file and ignored by the loader.
+- **Props** (`gameplay_elements/props.cpp`): scenery types from the `props` table (`props.csv`:
+  `id`, `model`, `scale`) become a model with no collider, group Props. `tower` is the source's
+  `tower.tscn` (CSG walls and its deck), baked by `tools/squadfare/export_proto_meshes.py` into
+  `assets/models/props/tower/`.
 
 ## Painting tiles in the editor
 

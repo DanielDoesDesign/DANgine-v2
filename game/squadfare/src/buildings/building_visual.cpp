@@ -25,8 +25,13 @@ void buildingVisualSystem(Scene& scene) {
         v.shown = state;
         const std::string& path = v.models[static_cast<std::size_t>(state)];
         // A state without its own model keeps the last one, but destroyed without one hides it.
-        if (!path.empty()) mv.model = scene.assets.model(*scene.renderer, path);
+        const ModelAsset* before = mv.model;
+        if (!path.empty()) mv.model = scene.assets.model(*scene.renderer, path); // preloaded by spawnBuilding
         else if (state == static_cast<int>(BuildingState::Destroyed)) mv.model = nullptr;
+        if (mv.model != before) { // a light bake of the old model would still be drawn: drop it
+            for (MeshHandle m : mv.baked) scene.renderer->destroyMesh(m);
+            mv.baked.clear();
+        }
     });
 }
 

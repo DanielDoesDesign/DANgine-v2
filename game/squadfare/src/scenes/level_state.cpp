@@ -29,6 +29,7 @@
 #include "agents/weapon/melee_attack.h"
 #include "game_types/spawn_points.h"
 #include "gameplay_elements/flag.h"
+#include "gameplay_elements/props.h"
 #include "gameplay_elements/foliage.h"
 #include "agents/respawn/respawn.h"
 #include "items/inventory.h"
@@ -168,6 +169,7 @@ void LevelState::enter(Scene& scene) {
     watch("sf_tick_ms", [this] { return tickMs_; }, "Squadfare's update time last tick (ms)");
     registerBuildings(scene, occ_); // the level's buildings (buildings/building.h), before combat's death clean-up
     registerFlags(scene);           // the flags and flag stands (gameplay_elements/flag.h), chained after the buildings
+    registerProps(scene);           // scenery from assets/data/props.csv: the tower (gameplay_elements/props.h)
     registerFoliage(scene);         // the maps' foliage sprites (gameplay_elements/foliage.h)
     registerSpawners(scene, occ_);  // their waves (buildings/spawner/spawner.h)
     registerTurrets(scene);         // buildings/turret.h

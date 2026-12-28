@@ -15,8 +15,11 @@ one `"environment"` object (`dangine/environment.h`, `engine/src/scene/environme
 - **Light.** The renderer lights meshes made `lit` (`MeshData::lit`) in the world shader:
   colour x (ambient + sun colour x max(0, n . to sun)), `Renderer::setWorldLight`. Kinds that bake
   their light into vertex colours (the sandbox's grid, terrain, scene levels) keep it. The tile kind
-  makes its meshes lit and sets `LevelView::environmentLit`, so the entities' light (static sprites'
-  tints, models' lit copies, `lightingSystem`) follows the environment too.
+  makes its meshes lit and sets `LevelView::environmentLit`, so the entities follow the environment
+  too: models draw their plain-colour copies (`ModelAsset::litMeshes`) and `Draw3D` shapes their white
+  copies (`Draw3D::litMesh`) through `Renderer::drawMeshLit` (lit by the sun on their normals, plus
+  the scene's lights), and `lightingSystem` does not bake them. Every such level has a sun, whether
+  or not the day and night cycle runs (it is off unless the level turns it on, as `lights_test` does).
 - **Fog** with `inOrtho` (`FogSettings`): under an orthographic camera it is measured along the view
   axis, so an iso view fogs its far side; the editor's top, front and side views stay clear.
 - **Sky backdrop** (`SkySettings::backdrop`): a banded screen gradient, top through horizon to bottom,

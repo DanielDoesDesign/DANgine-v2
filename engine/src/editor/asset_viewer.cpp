@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -30,8 +31,9 @@ enum class Kind { Image, Sheet, Model };
 const char* kKindNames[] = {"image", "sheet", "model"};
 
 struct Entry {
-    std::string name; // under assets/, '/' separated
+    std::string name; // from the executable's folder (assets/... or assets_dev/...), '/' separated
     Kind kind = Kind::Image;
+    bool animated = false; // a sheet with actions
 };
 
 struct SheetClip {
@@ -45,7 +47,7 @@ struct Action {
     std::vector<SheetClip> clips;
 };
 struct Sheet {
-    std::string image; // under assets/
+    std::string image; // from the executable's folder
     int cellW = 0, cellH = 0, pivotX = 0, pivotY = 0;
     float pixelsPerMetre = 0.0f;
     std::vector<Action> actions;
@@ -55,10 +57,11 @@ struct State {
     std::vector<Entry> entries;
     bool scanned = false;
     std::string filter, picked;
-    int show = 0; // 0 all, 1 2D, 2 3D
+    int show = 0; // 0 all, 1 2D, 2 3D, 3 animated sheets
     // 2D
     float zoom = 0.0f; // texels to pixels (0: fit on the next frame)
-    bool grid = true, cells = true, playing = true;
+    bool grid = true, cells = true, playing = true, loop = true, allClips = false;
+    float speed = 1.0f; // the clip player's rate
     int clipView = 0; // a sheet: 0 the whole image, 1 a clip
     int action = 0, clip = 0, frame = 0;
     float clock = 0.0f;
@@ -81,7 +84,8 @@ State& st() {
     return s;
 }
 
-fs::path assetsDir() { return fs::path(executableDir()) / "assets"; }
+fs::path baseDir() { return fs::path(executableDir()); }
+const char* kRoots[] = {"assets", "assets_dev"}; // assets_dev: dev-only, git-ignored (the agents' sheets)
 
 // A PNG's size from its header (IHDR), without decoding it.
 bool pngSize(const fs::path& path, int& w, int& h) {
@@ -94,7 +98,7 @@ bool pngSize(const fs::path& path, int& w, int& h) {
 }
 
 bool readSheet(const std::string& name, Sheet& out) {
-    std::ifstream in(assetsDir() / name);
+    std::ifstream in(baseDir() / name);
     const nlohmann::json j = nlohmann::json::parse(in, nullptr, false);
     if (!j.is_object() || !j.contains("image") || !j.contains("cell")) return false;
     out = {};
@@ -119,18 +123,20 @@ bool readSheet(const std::string& name, Sheet& out) {
 void scan() {
     State& s = st();
     s.entries.clear();
+    for (const char* root : kRoots) {
     std::error_code ec;
-    for (auto it = fs::recursive_directory_iterator(assetsDir(), ec); !ec && it != fs::recursive_directory_iterator(); it.increment(ec)) {
+    for (auto it = fs::recursive_directory_iterator(baseDir() / root, ec); !ec && it != fs::recursive_directory_iterator(); it.increment(ec)) {
         if (!it->is_regular_file(ec)) continue;
         std::string ext = it->path().extension().string();
         std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-        const std::string name = fs::relative(it->path(), assetsDir(), ec).generic_string();
+        const std::string name = fs::relative(it->path(), baseDir(), ec).generic_string();
         if (ext == ".png") s.entries.push_back({name, Kind::Image});
         else if (ext == ".obj" || ext == ".vox") s.entries.push_back({name, Kind::Model});
         else if (ext == ".json") {
             Sheet sh;
-            if (readSheet(name, sh)) s.entries.push_back({name, Kind::Sheet});
+            if (readSheet(name, sh)) s.entries.push_back({name, Kind::Sheet, !sh.actions.empty()});
         }
+    }
     }
     std::sort(s.entries.begin(), s.entries.end(), [](const Entry& a, const Entry& b) { return a.name < b.name; });
     s.scanned = true;
@@ -147,14 +153,18 @@ void pick(const std::string& name) {
     State& s = st();
     if (!s.scanned) scan();
     s.picked = name;
-    s.zoom = 0.0f, s.distance = 0.0f, s.action = s.clip = s.frame = 0, s.clock = 0.0f, s.clipView = 0;
+    if (!pickedEntry()) s.picked = "assets/" + name; // a name under assets/ may leave the root out
+    s.zoom = 0.0f, s.distance = 0.0f, s.action = s.clip = s.frame = 0, s.clock = 0.0f, s.clipView = 0, s.playing = true;
     s.sheetOf.clear();
     s.imageW = s.imageH = 0;
     const Entry* e = pickedEntry();
     if (!e) return;
-    if (e->kind == Kind::Sheet && readSheet(e->name, s.sheet)) s.sheetOf = e->name, s.clipView = s.sheet.actions.empty() ? 0 : 1;
+    if (e->kind == Kind::Sheet && readSheet(e->name, s.sheet)) {
+        s.sheetOf = e->name, s.clipView = s.sheet.actions.empty() ? 0 : 1;
+        s.loop = s.sheet.actions.empty() || s.sheet.actions.front().loop;
+    }
     const std::string image = e->kind == Kind::Sheet ? s.sheet.image : e->name;
-    if (e->kind != Kind::Model) pngSize(assetsDir() / image, s.imageW, s.imageH);
+    if (e->kind != Kind::Model) pngSize(baseDir() / image, s.imageW, s.imageH);
 }
 
 std::string imageOf(const Entry& e) { return e.kind == Kind::Sheet ? st().sheet.image : e.name; }
@@ -170,7 +180,7 @@ void checkerboard(ImDrawList* dl, ImVec2 a, ImVec2 b, float cell) {
 void view2D(Scene* scene, Renderer* r, const Entry& e) {
     State& s = st();
     const std::string image = imageOf(e);
-    const TextureHandle tex = scene && r ? scene->assets.texture(*r, "assets/" + image) : 0;
+    const TextureHandle tex = scene && r ? scene->assets.texture(*r, image) : 0;
     const ImTextureID id = static_cast<ImTextureID>(r && tex ? r->imguiTexture(tex) : 0);
     if (!id || s.imageW <= 0) return ImGui::TextDisabled("Cannot load %s", image.c_str());
     const bool sheet = e.kind == Kind::Sheet && s.sheetOf == e.name;
@@ -195,14 +205,21 @@ void view2D(Scene* scene, Renderer* r, const Entry& e) {
         ImGui::Checkbox("Cells", &s.cells);
     }
 
-    int u0 = 0, v0 = 0, uw = s.imageW, vh = s.imageH; // the texels shown
+    struct Panel {
+        int u0 = 0, v0 = 0; // the shown texels' corner
+        std::string label;  // a direction's name (All directions)
+    };
+    std::vector<Panel> panels; // side by side
+    const int u0 = 0, v0 = 0;
+    int uw = s.imageW, vh = s.imageH; // each panel's texels
     if (sheet && s.clipView) {
         s.action = std::clamp(s.action, 0, static_cast<int>(s.sheet.actions.size()) - 1);
         const Action& act = s.sheet.actions[static_cast<std::size_t>(s.action)];
         ImGui::SetNextItemWidth(ImGui::GetFontSize() * 9.0f);
         if (ImGui::BeginCombo("Action", act.name.c_str())) {
             for (int i = 0; i < static_cast<int>(s.sheet.actions.size()); ++i)
-                if (ImGui::Selectable(s.sheet.actions[static_cast<std::size_t>(i)].name.c_str(), i == s.action)) s.action = i, s.clip = s.frame = 0;
+                if (ImGui::Selectable(s.sheet.actions[static_cast<std::size_t>(i)].name.c_str(), i == s.action))
+                    s.action = i, s.clip = s.frame = 0, s.loop = s.sheet.actions[static_cast<std::size_t>(i)].loop, s.playing = true;
             ImGui::EndCombo();
         }
         if (act.clips.empty()) return ImGui::TextDisabled("No clips");
@@ -214,55 +231,103 @@ void view2D(Scene* scene, Renderer* r, const Entry& e) {
                 if (ImGui::Selectable(act.clips[static_cast<std::size_t>(i)].name.c_str(), i == s.clip)) s.clip = i, s.frame = 0;
             ImGui::EndCombo();
         }
+        ImGui::SameLine();
+        if (ImGui::Checkbox("All directions", &s.allClips)) s.zoom = 0.0f;
         const SheetClip& c = act.clips[static_cast<std::size_t>(s.clip)];
-        if (ImGui::Button(s.playing ? "Pause" : "Play")) s.playing = !s.playing;
-        ImGui::SameLine();
-        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 10.0f);
-        ImGui::SliderInt("Frame", &s.frame, 0, c.frames - 1);
-        ImGui::SameLine();
-        ImGui::TextDisabled("%.0f fps, row %d", act.fps, c.row);
-        if (s.playing) {
-            s.clock += ImGui::GetIO().DeltaTime;
-            while (s.clock >= 1.0f / act.fps) s.clock -= 1.0f / act.fps, s.frame = (s.frame + 1) % c.frames;
+        // The longest clip sets the frame range when every direction plays together.
+        int frames = c.frames;
+        if (s.allClips)
+            for (const SheetClip& o : act.clips) frames = std::max(frames, o.frames);
+        if (ImGui::Button(s.playing ? "Pause" : "Play")) {
+            s.playing = !s.playing;
+            if (s.playing && !s.loop && s.frame >= frames - 1) s.frame = 0; // replay a finished one-shot
         }
-        s.frame = std::clamp(s.frame, 0, c.frames - 1);
-        u0 = s.frame * s.sheet.cellW, v0 = c.row * s.sheet.cellH, uw = s.sheet.cellW, vh = s.sheet.cellH;
+        ImGui::SameLine();
+        if (ImGui::ArrowButton("##prev", ImGuiDir_Left)) s.playing = false, s.frame = (s.frame + frames - 1) % frames;
+        ImGui::SameLine();
+        if (ImGui::ArrowButton("##next", ImGuiDir_Right)) s.playing = false, s.frame = (s.frame + 1) % frames;
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 8.0f);
+        ImGui::SliderInt("Frame", &s.frame, 0, frames - 1);
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 6.0f);
+        ImGui::SliderFloat("Speed", &s.speed, 0.1f, 4.0f, "%.2gx", ImGuiSliderFlags_Logarithmic);
+        ImGui::SameLine();
+        ImGui::Checkbox("Loop", &s.loop);
+        ImGui::SameLine();
+        ImGui::TextDisabled("%.0f fps%s, row %d", act.fps, act.loop ? "" : " (one-shot)", c.row);
+        if (s.playing) {
+            const float step = 1.0f / (act.fps * std::max(0.01f, s.speed));
+            s.clock += ImGui::GetIO().DeltaTime;
+            while (s.clock >= step) {
+                s.clock -= step;
+                if (s.frame + 1 < frames) ++s.frame;
+                else if (s.loop) s.frame = 0;
+                else s.playing = false, s.clock = 0.0f; // a one-shot holds its last frame
+            }
+        }
+        s.frame = std::clamp(s.frame, 0, frames - 1);
+        uw = s.sheet.cellW, vh = s.sheet.cellH;
+        if (s.allClips)
+            for (const SheetClip& o : act.clips) panels.push_back({std::min(s.frame, o.frames - 1) * uw, o.row * vh, o.name});
+        else panels.push_back({s.frame * uw, c.row * vh, {}});
     }
+    if (panels.empty()) panels.push_back({u0, v0, {}});
 
+    const int n = static_cast<int>(panels.size());
+    const bool labels = !panels.front().label.empty();
+    const float gap = n > 1 ? ImGui::GetFontSize() : 0.0f, labelH = labels ? ImGui::GetFontSize() * 1.4f : 0.0f;
     const ImVec2 avail = ImGui::GetContentRegionAvail();
-    if (s.zoom <= 0.0f) s.zoom = std::max(0.25f, std::floor(std::min(avail.x / uw, avail.y / vh) * 0.9f * 4.0f) / 4.0f);
+    if (s.zoom <= 0.0f)
+        s.zoom = std::max(0.25f, std::floor(std::min((avail.x - gap * (n - 1)) / (uw * n), (avail.y - labelH) / vh) * 0.9f * 4.0f) / 4.0f);
     ImGui::BeginChild("##canvas2d", ImVec2(0, 0), ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar);
     const ImVec2 size(uw * s.zoom, vh * s.zoom);
+    const ImVec2 total(size.x * n + gap * (n - 1), size.y + labelH);
     const ImVec2 room = ImGui::GetContentRegionAvail();
-    const ImVec2 at(ImGui::GetCursorScreenPos().x + std::max(0.0f, (room.x - size.x) * 0.5f), ImGui::GetCursorScreenPos().y + std::max(0.0f, (room.y - size.y) * 0.5f));
+    const ImVec2 origin(ImGui::GetCursorScreenPos().x + std::max(0.0f, (room.x - total.x) * 0.5f),
+                        ImGui::GetCursorScreenPos().y + std::max(0.0f, (room.y - total.y) * 0.5f));
     ImDrawList* dl = ImGui::GetWindowDrawList();
-    checkerboard(dl, at, {at.x + size.x, at.y + size.y}, std::max(8.0f, s.zoom * 4.0f));
-    const ImVec2 uvA(static_cast<float>(u0) / s.imageW, static_cast<float>(v0) / s.imageH);
-    const ImVec2 uvB(static_cast<float>(u0 + uw) / s.imageW, static_cast<float>(v0 + vh) / s.imageH);
-    dl->AddImage(id, at, {at.x + size.x, at.y + size.y}, uvA, uvB);
-    if (s.grid && s.zoom >= 6.0f) { // a line between texels
-        for (int x = 1; x < uw; ++x) dl->AddLine({at.x + x * s.zoom, at.y}, {at.x + x * s.zoom, at.y + size.y}, IM_COL32(0, 0, 0, 50));
-        for (int y = 1; y < vh; ++y) dl->AddLine({at.x, at.y + y * s.zoom}, {at.x + size.x, at.y + y * s.zoom}, IM_COL32(0, 0, 0, 50));
+    for (int i = 0; i < n; ++i) {
+        const Panel& pn = panels[static_cast<std::size_t>(i)];
+        const ImVec2 at(origin.x + i * (size.x + gap), origin.y);
+        checkerboard(dl, at, {at.x + size.x, at.y + size.y}, std::max(8.0f, s.zoom * 4.0f));
+        const ImVec2 uvA(static_cast<float>(pn.u0) / s.imageW, static_cast<float>(pn.v0) / s.imageH);
+        const ImVec2 uvB(static_cast<float>(pn.u0 + uw) / s.imageW, static_cast<float>(pn.v0 + vh) / s.imageH);
+        dl->AddImage(id, at, {at.x + size.x, at.y + size.y}, uvA, uvB);
+        if (s.grid && s.zoom >= 6.0f) { // a line between texels
+            for (int x = 1; x < uw; ++x) dl->AddLine({at.x + x * s.zoom, at.y}, {at.x + x * s.zoom, at.y + size.y}, IM_COL32(0, 0, 0, 50));
+            for (int y = 1; y < vh; ++y) dl->AddLine({at.x, at.y + y * s.zoom}, {at.x + size.x, at.y + y * s.zoom}, IM_COL32(0, 0, 0, 50));
+        }
+        if (sheet && !s.clipView && s.cells) {
+            for (int x = 0; x <= s.imageW; x += s.sheet.cellW) dl->AddLine({at.x + x * s.zoom, at.y}, {at.x + x * s.zoom, at.y + size.y}, IM_COL32(255, 200, 60, 140));
+            for (int y = 0; y <= s.imageH; y += s.sheet.cellH) dl->AddLine({at.x, at.y + y * s.zoom}, {at.x + size.x, at.y + y * s.zoom}, IM_COL32(255, 200, 60, 140));
+        }
+        if (sheet && s.clipView) { // the pivot: where the sprite stands
+            const ImVec2 p(at.x + (s.sheet.pivotX + 0.5f) * s.zoom, at.y + (s.sheet.pivotY + 0.5f) * s.zoom);
+            const float k = std::max(6.0f, s.zoom * 1.5f);
+            dl->AddLine({p.x - k, p.y}, {p.x + k, p.y}, IM_COL32(255, 60, 60, 220), 2.0f);
+            dl->AddLine({p.x, p.y - k}, {p.x, p.y + k}, IM_COL32(255, 60, 60, 220), 2.0f);
+        }
+        dl->AddRect(at, {at.x + size.x, at.y + size.y}, IM_COL32(255, 255, 255, 60));
+        if (labels) {
+            const float w = ImGui::CalcTextSize(pn.label.c_str()).x;
+            dl->AddText({at.x + (size.x - w) * 0.5f, at.y + size.y + labelH * 0.2f}, ImGui::GetColorU32(ImGuiCol_Text), pn.label.c_str());
+        }
     }
-    if (sheet && !s.clipView && s.cells) {
-        for (int x = 0; x <= s.imageW; x += s.sheet.cellW) dl->AddLine({at.x + x * s.zoom, at.y}, {at.x + x * s.zoom, at.y + size.y}, IM_COL32(255, 200, 60, 140));
-        for (int y = 0; y <= s.imageH; y += s.sheet.cellH) dl->AddLine({at.x, at.y + y * s.zoom}, {at.x + size.x, at.y + y * s.zoom}, IM_COL32(255, 200, 60, 140));
-    }
-    if (sheet && s.clipView) { // the pivot: where the sprite stands
-        const ImVec2 p(at.x + (s.sheet.pivotX + 0.5f) * s.zoom, at.y + (s.sheet.pivotY + 0.5f) * s.zoom);
-        const float k = std::max(6.0f, s.zoom * 1.5f);
-        dl->AddLine({p.x - k, p.y}, {p.x + k, p.y}, IM_COL32(255, 60, 60, 220), 2.0f);
-        dl->AddLine({p.x, p.y - k}, {p.x, p.y + k}, IM_COL32(255, 60, 60, 220), 2.0f);
-    }
-    dl->AddRect(at, {at.x + size.x, at.y + size.y}, IM_COL32(255, 255, 255, 60));
-    ImGui::SetCursorScreenPos(at);
-    ImGui::InvisibleButton("##image", ImVec2(std::max(size.x, 1.0f), std::max(size.y, 1.0f)));
+    ImGui::SetCursorScreenPos(origin);
+    ImGui::InvisibleButton("##image", ImVec2(std::max(total.x, 1.0f), std::max(total.y, 1.0f)));
     if (ImGui::IsItemHovered()) {
         const ImVec2 m = ImGui::GetMousePos();
-        const int tx = u0 + static_cast<int>((m.x - at.x) / s.zoom), ty = v0 + static_cast<int>((m.y - at.y) / s.zoom);
-        std::string tip = std::format("texel {}, {}", tx, ty);
-        if (sheet && s.sheet.cellW > 0) tip += std::format("  cell {}, {} (column, row)", tx / s.sheet.cellW, ty / s.sheet.cellH);
-        ImGui::SetTooltip("%s", tip.c_str());
+        const int i = std::clamp(static_cast<int>((m.x - origin.x) / (size.x + gap)), 0, n - 1);
+        const Panel& pn = panels[static_cast<std::size_t>(i)];
+        const float lx = m.x - origin.x - i * (size.x + gap), ly = m.y - origin.y;
+        if (lx < size.x && ly < size.y) {
+            const int tx = pn.u0 + static_cast<int>(lx / s.zoom), ty = pn.v0 + static_cast<int>(ly / s.zoom);
+            std::string tip = std::format("texel {}, {}", tx, ty);
+            if (sheet && s.sheet.cellW > 0) tip += std::format("  cell {}, {} (column, row)", tx / s.sheet.cellW, ty / s.sheet.cellH);
+            if (!pn.label.empty()) tip = pn.label + ": " + tip;
+            ImGui::SetTooltip("%s", tip.c_str());
+        }
         if (ImGui::GetIO().MouseWheel != 0.0f && ImGui::GetIO().KeyCtrl) s.zoom = std::clamp(s.zoom * std::pow(1.25f, ImGui::GetIO().MouseWheel), 0.25f, 48.0f);
     }
     ImGui::EndChild();
@@ -313,8 +378,10 @@ std::string describe() {
         if (s.clipView && !s.sheet.actions.empty()) {
             const Action& a = s.sheet.actions[static_cast<std::size_t>(s.action)];
             if (!a.clips.empty())
-                out += std::format("clip view: {} / {}, frame {} of {}\n", a.name, a.clips[static_cast<std::size_t>(s.clip)].name, s.frame,
-                                   a.clips[static_cast<std::size_t>(s.clip)].frames);
+                out += std::format("clip view: {} / {}, frame {} of {}, {}, speed {:.2f}x, {}{}\n", a.name,
+                                   s.allClips ? std::format("all {} directions", a.clips.size()) : a.clips[static_cast<std::size_t>(s.clip)].name, s.frame,
+                                   a.clips[static_cast<std::size_t>(s.clip)].frames, s.playing ? "playing" : "paused", s.speed, s.loop ? "loops" : "one-shot",
+                                   a.loop ? "" : " (the action is a one-shot)");
         }
     }
     return out;
@@ -334,11 +401,13 @@ void assetBrowserPanel(Scene* scene, Renderer* r) {
     ImGui::RadioButton("2D", &s.show, 1);
     ImGui::SameLine();
     ImGui::RadioButton("3D", &s.show, 2);
+    ImGui::SameLine();
+    ImGui::RadioButton("Anims", &s.show, 3);
     ImGui::Separator();
     ImGui::BeginChild("##assets");
     const float thumb = ImGui::GetFontSize() * 2.2f;
     for (const Entry& e : s.entries) {
-        if ((s.show == 1 && e.kind == Kind::Model) || (s.show == 2 && e.kind != Kind::Model)) continue;
+        if ((s.show == 1 && e.kind == Kind::Model) || (s.show == 2 && e.kind != Kind::Model) || (s.show == 3 && !e.animated)) continue;
         if (!s.filter.empty() && e.name.find(s.filter) == std::string::npos) continue;
         ImGui::PushID(e.name.c_str());
         const ImVec2 at = ImGui::GetCursorScreenPos();
@@ -356,7 +425,7 @@ void assetBrowserPanel(Scene* scene, Renderer* r) {
                 if (e.name == s.sheetOf) image = s.sheet.image;
                 else if (readSheet(e.name, sh)) image = sh.image;
             }
-            if (const TextureHandle tex = scene->assets.texture(*r, "assets/" + image))
+            if (const TextureHandle tex = scene->assets.texture(*r, image))
                 dl->AddImage(static_cast<ImTextureID>(r->imguiTexture(tex)), at, box);
         }
         dl->AddText({box.x + 8, at.y + (thumb - ImGui::GetFontSize()) * 0.5f}, ImGui::GetColorU32(ImGuiCol_Text), e.name.c_str());
@@ -391,8 +460,26 @@ void assetViewerRender(Scene& scene, Renderer& r) {
     State& s = st();
     const Entry* e = pickedEntry();
     if (!e || e->kind != Kind::Model) return;
-    const ModelAsset* model = scene.assets.model(r, "assets/" + e->name);
+    const ModelAsset* model = scene.assets.model(r, e->name);
     if (!model) return void(s.modelInfo = "does not load\n");
+    // No texture on any part (a stray export whose .mtl is gone): the textured model of the same name,
+    // when there is one (a Blockbench model in its own folder: guns/laser_rifle/laser_rifle.obj).
+    std::string shownAs;
+    const auto hasTexture = [](const ModelAsset& m) {
+        for (TextureHandle t : m.textures)
+            if (t) return true;
+        return false;
+    };
+    if (!hasTexture(*model)) {
+        const std::string stem = fs::path(e->name).stem().string();
+        for (const Entry& other : s.entries) {
+            if (other.kind != Kind::Model || other.name == e->name || fs::path(other.name).stem().string() != stem) continue;
+            if (const ModelAsset* m = scene.assets.model(r, other.name); m && hasTexture(*m)) {
+                model = m, shownAs = other.name;
+                break;
+            }
+        }
+    }
     const glm::ivec2 size(static_cast<int>(s.viewSize.x), static_cast<int>(s.viewSize.y));
     if (size != s.targetSize || !s.target) {
         if (s.target) r.destroyTexture(s.target);
@@ -410,6 +497,7 @@ void assetViewerRender(Scene& scene, Renderer& r) {
     for (TextureHandle t : model->textures) textured += t != 0;
     s.modelInfo = std::format("{} parts ({} textured), {} objects, bounds {:.2f} x {:.2f} x {:.2f} m\n", model->meshes.size(), textured,
                               model->obj.objects.size(), hi.x - lo.x, hi.y - lo.y, hi.z - lo.z);
+    if (!shownAs.empty()) s.modelInfo += std::format("untextured: showing the textured {}\n", shownAs);
     if (!s.target || !r.beginOffscreen(s.target, {0.16f, 0.17f, 0.2f, 1.0f})) return;
     r.setCamera(cam);
     r.setFog({});
@@ -432,7 +520,7 @@ void assetViewerRender(Scene& scene, Renderer& r) {
 }
 
 void registerAssetViewerCommands() {
-    console().addCommand("ed_asset", "ed_asset [name] [clip|sheet] [wire|solid] [spin] [probe]: pick an asset in the studio's Assets tab (2D and 3D), and describe the view",
+    console().addCommand("ed_asset", "ed_asset [name] [clip|sheet] [action=<a>] [all|one] [play|pause] [loop|once] [speed=<x>] [wire|solid] [spin] [probe]: pick an asset in the studio's Assets tab (2D, 3D and sheet animations), and describe the view",
                          [](const Console::Args& a, std::string& out) {
                              State& s = st();
                              if (!s.scanned) scan();
@@ -447,6 +535,21 @@ void registerAssetViewerCommands() {
                                  else if (a[i] == "spin") s.spin = true;
                                  else if (a[i] == "solid") s.wire = false;
                                  else if (a[i] == "probe") s.probe = true;
+                                 else if (a[i] == "all") s.clipView = 1, s.allClips = true;
+                                 else if (a[i] == "one") s.allClips = false;
+                                 else if (a[i] == "play") s.playing = true;
+                                 else if (a[i] == "pause") s.playing = false;
+                                 else if (a[i] == "loop") s.loop = true;
+                                 else if (a[i] == "once") s.loop = false;
+                                 else if (a[i].starts_with("speed=")) s.speed = std::clamp(std::strtof(a[i].c_str() + 6, nullptr), 0.1f, 4.0f);
+                                 else if (a[i].starts_with("action=") && s.sheetOf == s.picked) {
+                                     bool found = false;
+                                     for (int k = 0; k < static_cast<int>(s.sheet.actions.size()); ++k)
+                                         if (s.sheet.actions[static_cast<std::size_t>(k)].name == a[i].substr(7))
+                                             found = true, s.clipView = 1, s.action = k, s.clip = s.frame = 0, s.playing = true,
+                                             s.loop = s.sheet.actions[static_cast<std::size_t>(k)].loop;
+                                     if (!found) out += std::format("no action '{}'\n", a[i].substr(7));
+                                 }
                              }
                              out += describe();
                          });

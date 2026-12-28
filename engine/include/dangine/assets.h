@@ -17,7 +17,8 @@ namespace dangine {
 // A loaded model: shared GPU meshes (unlit, for moving instances) plus textures.
 struct ModelAsset {
     ObjModel obj;
-    std::vector<MeshHandle> meshes;
+    std::vector<MeshHandle> meshes;    // per part: a fixed face shading in the vertex colours, lit by a per-draw tint
+    std::vector<MeshHandle> litMeshes; // per part: the plain vertex colours, for Renderer::drawMeshLit
     std::vector<TextureHandle> textures;
 };
 

@@ -48,7 +48,11 @@ func _walk(node: Node, root: Node3D, obj: PackedStringArray, mtl: PackedStringAr
 	if node is CSGShape3D and (node as CSGShape3D).is_root_shape():
 		var csg := node as CSGShape3D
 		_write_mesh(csg.bake_static_mesh(), null, _local(csg, root), obj, mtl, base, state)
-		return # its children are part of the baked mesh
+		# Its CSG children are in the baked mesh; plain meshes under it (the tower's deck) are not.
+		for child in csg.get_children():
+			if not child is CSGShape3D:
+				_walk(child, root, obj, mtl, base, state)
+		return
 	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
 		var mi := node as MeshInstance3D
 		_write_mesh(mi.mesh, mi, _local(mi, root), obj, mtl, base, state)

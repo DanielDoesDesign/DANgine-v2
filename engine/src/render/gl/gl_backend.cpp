@@ -223,6 +223,12 @@ public:
         }
         glCreateFramebuffers(1, &actorFbo_); // the actor layer
         glCreateTextures(GL_TEXTURE_2D, 1, &actorTex_);
+        { // a mesh drawn without a texture (an OBJ's untextured material, a .vox) samples white, not GL's black
+            const std::uint8_t px[4] = {255, 255, 255, 255};
+            glCreateTextures(GL_TEXTURE_2D, 1, &whiteTex_);
+            glTextureStorage2D(whiteTex_, 1, GL_RGBA8, 1, 1);
+            glTextureSubImage2D(whiteTex_, 0, 0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, px);
+        }
         glCreateSamplers(1, &linearSampler_); // the smooth-pixel blit samples the frame bilinearly
         glSamplerParameteri(linearSampler_, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
         glSamplerParameteri(linearSampler_, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
@@ -248,6 +254,7 @@ public:
         for (PixelQueries& q : pixelQueries_) if (q.ids[0]) glDeleteQueries(static_cast<GLsizei>(q.ids.size()), q.ids.data());
         glDeleteTextures(1, &actorTex_);
         glDeleteSamplers(1, &linearSampler_);
+        glDeleteTextures(1, &whiteTex_);
         meshes_.forEach([](GLMesh& m) { deleteMesh(m); });
         meshes_.clear();
         textures_.forEach([](GLuint& t) { glDeleteTextures(1, &t); });
@@ -577,15 +584,19 @@ public:
                           const glm::vec4& tint, float coverage) override {
         drawWorldMesh(meshHandle, textureHandle, model, tint, std::clamp(coverage, 0.0f, 1.0f));
     }
+    void drawMeshLit(MeshHandle meshHandle, TextureHandle textureHandle, const glm::mat4& model, const glm::vec4& tint,
+                     float coverage) override {
+        drawWorldMesh(meshHandle, textureHandle, model, tint, std::clamp(coverage, 0.0f, 1.0f), true);
+    }
     void drawWorldMesh(MeshHandle meshHandle, TextureHandle textureHandle, const glm::mat4& model,
-                       const glm::vec4& tint, float coverage) {
+                       const glm::vec4& tint, float coverage, bool forceLit = false) {
         GLMesh* mesh = meshes_.get(meshHandle);
         if (!mesh || passHidden(RenderLayer::World)) return;
         GLuint* tex = textures_.get(textureHandle);
 
         setWorldUniforms(model, tint);
         glProgramUniform1f(worldProgram_, 3, coverage);
-        glProgramUniform1f(worldProgram_, 4, mesh->lit ? 1.0f : 0.0f);
+        glProgramUniform1f(worldProgram_, 4, mesh->lit || forceLit ? 1.0f : 0.0f);
         glPolygonMode(GL_FRONT_AND_BACK, wireframe_ ? GL_LINE : GL_FILL);
         glEnable(GL_DEPTH_TEST);
         glDepthFunc(GL_LESS);
@@ -593,7 +604,7 @@ public:
         glEnable(GL_CULL_FACE); // counter-clockwise front faces (GL default; grid-map winding is unit tested)
         glCullFace(GL_BACK);
         glUseProgram(worldProgram_);
-        glBindTextureUnit(0, tex ? *tex : 0);
+        glBindTextureUnit(0, tex ? *tex : whiteTex_);
         glBindVertexArray(mesh->vao);
         glDrawElements(GL_TRIANGLES, mesh->indexCount, GL_UNSIGNED_INT, nullptr);
         ++stats_.drawCalls;
@@ -1299,6 +1310,7 @@ private:
     glm::vec2 screenCanvas_{0.0f};        // setScreenCanvas
     BlitSettings blit_;                   // setBlit (reset by beginFrame)
     GLuint linearSampler_ = 0;            // the smooth-pixel blit
+    GLuint whiteTex_ = 0;                 // bound for world meshes drawn without a texture
     int uiScale_ = 1;
     std::vector<UITextItem> lastText_;
     GLuint paramsUbo_ = 0, worldVsUbo_ = 0, worldFsUbo_ = 0, volumeUbo_ = 0, lightsUbo_ = 0;

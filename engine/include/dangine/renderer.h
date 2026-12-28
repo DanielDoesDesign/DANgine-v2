@@ -343,6 +343,12 @@ public:
                                   const glm::vec4& tint, float coverage) {
         if (coverage > 0.0f) drawMesh(mesh, texture, model, tint);
     }
+    // drawMeshDithered lit by the world light and the scene lights whatever the mesh's own `lit`
+    // (moving models on a level lit by its environment: the sun on their faces, as the tiles').
+    virtual void drawMeshLit(MeshHandle mesh, TextureHandle texture, const glm::mat4& model,
+                             const glm::vec4& tint = glm::vec4(1.0f), float coverage = 1.0f) {
+        drawMeshDithered(mesh, texture, model, tint, coverage);
+    }
 
     // Overlay meshes (editor gizmos: arrows, rings, handles, translucent boxes): drawn after the
     // frame at the window's full resolution over the frame's area, so they stay crisp however

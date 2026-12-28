@@ -54,11 +54,14 @@ void lightingSystem(Scene& scene) {
             s.fullbright ? glm::vec3(1.0f) : sampleGridLight(scene.world.map, scene.world.lighting, t.position + glm::vec3(0, 0.5f, 0));
         reg.add<LitTint>(e, {light});
     });
-    // Static models: bake a lit copy per instance.
+    // Static models: bake a lit copy per instance. Not on a child (its Transform is its parent's
+    // space, and it moves with it), nor where the environment lights the level (the renderer does).
     reg.each<ModelVisual, Transform>([&](EntityId e, ModelVisual& m, Transform& t) {
         if (reg.has<Body>(e) || !m.model) return;
         for (MeshHandle h : m.baked) scene.renderer->destroyMesh(h);
         m.baked.clear();
+        const SceneNode* node = reg.get<SceneNode>(e);
+        if (scene.world.view.environmentLit || (node && node->parent != kNoEntity)) return;
         for (const ModelPart& part : m.model->obj.parts) {
             MeshData mesh = part.mesh;
             bakeGridLighting(mesh, scene.world.map, scene.world.lighting, modelMatrix(t));
@@ -244,6 +247,9 @@ glm::vec3 markTint(glm::vec3 c, bool selected, bool hovered, double time) {
 }
 
 void renderSystem(Scene& scene, Renderer& r, double time, const AreaCull* cull) {
+    // The level's light is its environment's (tile levels): models and primitives take the sun on their
+    // faces from the renderer, as the tiles do, not one light sample as a flat tint.
+    const bool envLit = scene.world.view.environmentLit;
     { // The lights the haze glows around: the nearest few to the eye.
         const glm::vec3 eye = activeCamera(scene).position;
         std::vector<std::pair<float, ScatterLight>> near;
@@ -318,6 +324,11 @@ void renderSystem(Scene& scene, Renderer& r, double time, const AreaCull* cull) 
             for (std::size_t i = 0; i < m.baked.size(); ++i) r.drawMesh(m.baked[i], m.model->textures[i], mm, tint);
             return;
         }
+        if (envLit && m.model->litMeshes.size() == m.model->meshes.size()) { // the renderer lights it: sun, ambient, lamps
+            const glm::vec4 tint(mark(e, hurt(e, m.tint)), 1.0f);
+            for (std::size_t i = 0; i < m.model->litMeshes.size(); ++i) r.drawMeshLit(m.model->litMeshes[i], m.model->textures[i], mm, tint);
+            return;
+        }
         // Moving model: light sampled where it stands now.
         const glm::vec3 light =
             sampleGridLight(scene.world.map, scene.world.lighting, t.position + glm::vec3(0, 0.5f, 0));
@@ -337,6 +348,8 @@ void renderSystem(Scene& scene, Renderer& r, double time, const AreaCull* cull) 
     reg.each<Draw3D, Transform>([&](EntityId e, Draw3D& d, Transform& now) {
         if (!d.mesh || culled(e)) return;
         const Transform t = shownTransform(reg, e, now);
+        if (envLit && d.litMesh)
+            return r.drawMeshLit(d.litMesh, white, modelMatrix(t), glm::vec4(mark(e, hurt(e, d.colour)), 1.0f), d.coverage);
         const glm::vec3 light = sampleGridLight(scene.world.map, scene.world.lighting, t.position + glm::vec3(0, 0.5f, 0));
         r.drawMeshDithered(d.mesh, white, modelMatrix(t), glm::vec4(mark(e, hurt(e, light * d.colour)), 1.0f), d.coverage);
     });

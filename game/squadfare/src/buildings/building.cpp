@@ -96,6 +96,9 @@ EntityId spawnBuilding(Scene& scene, const BuildingKind& k, const glm::vec3& at,
         reg.add<Transform>(e, {.position = at, .yawDeg = yawDeg, .scale = glm::vec3(k.modelScale)});
         reg.add<ModelVisual>(e, {.model = scene.assets.model(*scene.renderer, k.models[0]), .lift = k.modelLift});
         reg.add<BuildingVisual>(e, {.models = k.models, .shown = 0});
+        // Its damaged states loaded now, with the level: the swap on a hit is then only a pointer.
+        for (const std::string& path : k.models)
+            if (!path.empty()) scene.assets.model(*scene.renderer, path);
         reg.add<Tint>(e, {glm::vec3(1.0f)});
     } else if (reg.add<Transform>(e, {.position = at, .yawDeg = yawDeg}); addBuildingParts(scene, e, k.name, teamTint(0))) {
         reg.add<Tint>(e, {teamTint(0)}); // its source scene's shapes (building_parts.h)

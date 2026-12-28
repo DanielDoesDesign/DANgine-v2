@@ -22,6 +22,7 @@ bool loadModelAsset(Renderer& r, const std::string& path, ModelAsset& out) {
             v.color *= glm::vec4(s, s, s, 1.0f); // on the vertex colour (a .vox's palette; white from an OBJ)
         }
         out.meshes.push_back(r.createMesh(mesh));
+        out.litMeshes.push_back(r.createMesh(part.mesh)); // lit by the renderer: the sun on its normals
         out.textures.push_back(part.texture.empty() ? 0 : loadTexture(r, part.texture));
     }
     return true;

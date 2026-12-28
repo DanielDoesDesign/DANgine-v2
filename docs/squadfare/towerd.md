@@ -20,7 +20,7 @@ time, gold and both Commands' health.
 
 | File | What it does |
 |---|---|
-| `buildings/building.*` | the kinds (command, spawner, turret, small_turret, generator): box size, health, cost; `placeBuilding` |
+| `buildings/building.*` | the kinds (command, spawner, turret, small_turret, generator): box size, health, cost; `placeBuilding`. A building loads every damage state's model when it spawns (the level load), so a hit swaps the model with no load |
 | `buildings/spawner.*` | waves from `assets/data/spawner_difficulty.csv`; mobs flow to the allied Command |
 | `buildings/turret.*` | the small turret (the player's `carried_building`, `small_turret.tscn`): shoots the nearest enemy agent within 10 m every 0.5 s, its head (a pivot child) turned to the target. The big `turret` of the maps is a plain building, as in the source |
 | `buildings/economy.*` | gold per team; coins a team's member picks up add to it; `sf_start_gold` (10) each level |

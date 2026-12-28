@@ -101,6 +101,7 @@ struct BlobShadow {
 // Its local bounds make it a hitbox for the editor's selection (entityBounds).
 struct Draw3D {
     MeshHandle mesh = 0;
+    MeshHandle litMesh = 0; // white, for Renderer::drawMeshLit (levels lit by their environment); 0: mesh
     glm::vec3 colour{1.0f};
     glm::vec3 boundsMin{0.0f}, boundsMax{0.0f}; // the mesh's, in the entity's own space
     float coverage = 1.0f; // below 1: see-through by dithering (Renderer::drawMeshDithered)

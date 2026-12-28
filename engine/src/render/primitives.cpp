@@ -164,7 +164,9 @@ Draw3D draw3D(Renderer& renderer, const MeshData& mesh, const glm::vec3& colour)
         const float shade = 0.55f + 0.45f * std::max(glm::dot(v.normal, sun), 0.0f);
         v.color = glm::vec4(glm::vec3(shade), 1.0f);
     }
-    Draw3D d{.mesh = renderer.createMesh(lit), .colour = colour};
+    MeshData plain = mesh;
+    for (Vertex& v : plain.vertices) v.color = glm::vec4(1.0f);
+    Draw3D d{.mesh = renderer.createMesh(lit), .litMesh = renderer.createMesh(plain), .colour = colour};
     for (std::size_t i = 0; i < mesh.vertices.size(); ++i) {
         const glm::vec3& p = mesh.vertices[i].position;
         d.boundsMin = i ? glm::min(d.boundsMin, p) : p;

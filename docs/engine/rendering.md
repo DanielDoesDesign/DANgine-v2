@@ -11,6 +11,7 @@ the abstract `Renderer` (`renderer.h`); the only implementation is the OpenGL 4.
 |---|---|---|
 | sky, clear | `Renderer::clear`, `drawSky` (`SkySettings`) | gradient, clouds, sun disc |
 | world meshes | `createMesh(MeshData)`, `drawMesh(mesh, texture, model, ...)` | per-vertex colour is baked light; fog and quantised light bands in the shader |
+| lit meshes | `drawMeshLit(mesh, texture, model, tint, coverage)` | `drawMeshDithered` lit by the world light on its normals, whatever the mesh's `lit` flag (models and shapes on an `environmentLit` level) |
 | see-through meshes | `drawMeshDithered(mesh, texture, model, tint, coverage)` | `drawMesh` with only `coverage` (0..1) of its pixels drawn, in a 4×4 ordered dither on the screen: no blending or sorting (placement ghosts) |
 | sprites | `drawSprite` (billboards, batched in `sprite_batch.cpp`) | torches, items, slimes |
 | 2D UI canvas | `drawRect`, `drawText`, `drawImage` | chunky pixels, `uiSize()` is the canvas, `textWidth` measures |
@@ -23,7 +24,9 @@ the abstract `Renderer` (`renderer.h`); the only implementation is the OpenGL 4.
 
 Frame order inside the engine: `beginFrame` -> game draws -> `endFrame`. Camera and fog are state
 (`setCamera`, `setFog`); `Camera` (`camera.h`) is position, yaw, pitch, fov. Light is mostly baked
-into vertex colours (`GridLighting` in `grid_map.h`); `setLightLevels` quantises it.
+into vertex colours (`GridLighting` in `grid_map.h`); `setLightLevels` quantises it. A world mesh
+drawn without a texture samples a 1×1 white one, so its vertex colours show (untextured OBJ parts,
+`.vox` models).
 
 Each layer can be hidden in the view with `Renderer::setLayerShown(RenderLayer, bool)` (sky, world,
 sprites, frame 2D, screen, overlay). The scene tree's eyes use it ([scene_tree.md](scene_tree.md));
