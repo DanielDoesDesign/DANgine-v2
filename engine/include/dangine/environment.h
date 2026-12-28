@@ -1,7 +1,7 @@
 #pragma once
 // A level's world environment (docs/engine/environment.md): the world light, fog and a sky backdrop,
 // kept in the level's JSON as one "environment" object and applied to the scene when the level
-// loads (and live, as the studio's World lighting panel edits it).
+// loads (and live, as the studio's Lighting panel edits it).
 //
 //   "environment": {
 //     "ambient": [r, g, b],                                       the light everywhere

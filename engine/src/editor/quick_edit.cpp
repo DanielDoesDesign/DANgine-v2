@@ -53,7 +53,7 @@ bool Editor::studioShown(const std::string& id) const {
 }
 
 void Editor::setStudioPanels(std::vector<StudioPanel> panels) {
-    studioPanels_.resize(1); // the editor's own: World lighting
+    studioPanels_.resize(kEditorStudioPanels); // the editor's own: Lighting
     for (StudioPanel& p : panels) studioPanels_.push_back(std::move(p));
 }
 
@@ -170,7 +170,8 @@ void Editor::quickCamera() {
 // (the edit-mode options a game adds: god mode, ...; kept in editor_settings.json).
 void Editor::quickSettingsUi() {
     std::vector<SettingsPage> pages;
-    pages.push_back({"View", [this] { // which panels show
+    pages.push_back({"View", [this] { // which panels show: the engine's, then the game's (as the studio's list)
+        settingsSection("Engine");
         for (const CorePanel& c : kCorePanels) {
             settingsCell();
             bool on = quickShown(c.id);
@@ -181,7 +182,9 @@ void Editor::quickSettingsUi() {
             bool on = prof->asBool();
             if (ImGui::Checkbox("Profiler", &on)) cvars().set("prof_window", on ? "1" : "0");
         }
+        if (quick_.panels.empty()) return;
         ImGui::PushStyleColor(ImGuiCol_Text, editorGameColour()); // the game's panels, in its colour
+        settingsSection("Game");
         for (const QuickEditPanel& p : quick_.panels) {
             settingsCell();
             bool on = quickShown(p.id);

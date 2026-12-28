@@ -305,14 +305,18 @@ void LevelState::render(Scene&, SceneFrame& f) {
     // In play the source's keys zoom (T / G) and set the resolution (Y / H); the wheel is the arm's
     // pitch (guns/gun_controller.h). In F4 the editor zooms the camera, above.
     // Following the player the zoom keeps to the game's range (sf_zoom_min / max: game settings); the
-    // editor's camera (F4) has the pixel camera's whole range.
+    // editor's camera (F4) has the pixel camera's range and the game's both. The resolution cap
+    // (sf_res_cap) holds in both.
+    const CVar* lo = cvars().find("sf_zoom_min");
+    const CVar* hi = cvars().find("sf_zoom_max");
+    const CVar* cap = cvars().find("sf_res_cap");
+    const float playMin = lo ? lo->asFloat() : -2.0f, playMax = hi ? hi->asFloat() : 1.0f;
+    pixelCamera_.setMaxHeight(cap ? cap->asFloat() : 540.0f);
     if (mode == GameView::Play) {
-        const CVar* lo = cvars().find("sf_zoom_min");
-        const CVar* hi = cvars().find("sf_zoom_max");
-        pixelCamera_.setZoomRange(lo ? lo->asFloat() : -2.0f, hi ? hi->asFloat() : 1.0f);
+        pixelCamera_.setZoomRange(playMin, playMax);
         zoomKeys(pixelCamera_, frame.dt);
     } else {
-        pixelCamera_.setZoomRange(pixelCamera_.config().zoomMin, pixelCamera_.config().zoomMax);
+        pixelCamera_.setZoomRange(std::min(playMin, pixelCamera_.config().zoomMin), std::max(playMax, pixelCamera_.config().zoomMax));
     }
     pixelCamera_.update(frame.dt); // the zoom eases (also in F4, the game stopped)
     const Camera shown = iso->shownView();

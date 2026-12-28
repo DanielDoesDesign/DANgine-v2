@@ -18,24 +18,30 @@ TEST_CASE("pixelcam: zoom 0 shows 270 lines at 64 texels a metre, width from the
     CHECK(z.orthoHeight == doctest::Approx(272.0f / 64.0f)); // the frame's, exact texels
 }
 
-TEST_CASE("pixelcam: each zoom level doubles the lines shown; clamped to the range and to 540") {
+TEST_CASE("pixelcam: each zoom level doubles the lines shown, up to the resolution cap; past it the view grows with its texels") {
     CHECK(zoomSize(1.0f, 1.0f).shown.y == doctest::Approx(540.0f));
     CHECK(zoomSize(0.5f, 1.0f).shown.y == doctest::Approx(270.0f * std::exp2(0.5f)));
     CHECK(zoomSize(-1.0f, 1.0f).shown.y == doctest::Approx(135.0f));
     CHECK(zoomSize(-2.0f, 1.0f).shown.y == doctest::Approx(67.5f)); // fractional: the blit shows part of a texel
     CHECK(zoomSize(-2.0f, 1.0f).internal.y == 70);                  // 68 (even) + the margin
-    CHECK(zoomSize(5.0f, 1.0f).shown.y == doctest::Approx(540.0f)); // the zoom range ends at 1
-    CHECK(zoomSize(-5.0f, 1.0f).shown.y == doctest::Approx(67.5f));
-    ZoomConfig wide;
-    wide.zoomMax = 3.0f;
-    wide.zoomMin = -5.0f;
-    CHECK(zoomSize(3.0f, 1.0f, wide).shown.y == doctest::Approx(540.0f));   // maxHeight
-    CHECK(zoomSize(-5.0f, 1.0f, wide).shown.y == doctest::Approx(20.0f));   // minHeight
+    // Past the cap (540 lines): the lines stop, the view keeps the zoom's size, the texels grow.
+    const ZoomSize far = zoomSize(2.0f, 1.0f);
+    CHECK(far.shown.y == doctest::Approx(540.0f));
+    CHECK(far.shownHeight == doctest::Approx(1080.0f / 64.0f)); // as zoom 2's 1080 lines would show
+    CHECK(far.texelsPerMetre == doctest::Approx(32.0f));
+    CHECK(far.orthoHeight / static_cast<float>(far.internal.y) == doctest::Approx(1.0f / 32.0f));
+    ZoomConfig fine; // a raised cap: zoom 2 at full resolution
+    fine.maxHeight = 1080.0f;
+    CHECK(zoomSize(2.0f, 1.0f, fine).shown.y == doctest::Approx(1080.0f));
+    CHECK(zoomSize(2.0f, 1.0f, fine).texelsPerMetre == doctest::Approx(64.0f));
+    const ZoomSize close = zoomSize(-5.0f, 1.0f); // below minHeight: 20 lines, the view still the zoom's
+    CHECK(close.shown.y == doctest::Approx(20.0f));
+    CHECK(close.shownHeight == doctest::Approx(270.0f / 32.0f / 64.0f));
 }
 
-TEST_CASE("pixelcam: at every zoom the texels are exactly 1/64 m and square, and the frame's centre is a texel edge") {
+TEST_CASE("pixelcam: at every zoom under the cap the texels are exactly 1/64 m and square, and the frame's centre is a texel edge") {
     const float aspect = 16.0f / 10.0f;
-    for (float z = -2.0f; z <= 2.0f; z += 0.01f) {
+    for (float z = -2.0f; z <= 1.0f; z += 0.01f) { // up to the cap
         const ZoomSize s = zoomSize(z, aspect);
         CHECK(s.orthoHeight / static_cast<float>(s.internal.y) == doctest::Approx(1.0f / 64.0f));
         CHECK(s.internal.x % 2 == 0);

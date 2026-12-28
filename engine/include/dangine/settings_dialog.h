@@ -26,6 +26,8 @@ void settingsCell();
 bool settingsToggle(const char* cvar, const char* label, const char* help);
 // One option: a choice of values for a cvar, in the next cell; true when it changed.
 bool settingsChoice(const char* cvar, const char* label, const std::vector<std::string>& choices, const char* help);
+// A heading across both columns, from a new row (a page's sections: the engine's, the game's).
+void settingsSection(const char* title);
 // Grey help text under an option.
 void settingsHelp(const char* help);
 

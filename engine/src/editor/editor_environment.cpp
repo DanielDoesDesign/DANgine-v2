@@ -1,4 +1,4 @@
-// The studio's World lighting panel (View > World lighting): the open level's environment
+// The studio's Lighting panel (View > Lighting): the open level's environment
 // (environment.h), edited in its document and shown live; Save writes it.
 #include <dangine/editor/editor.h>
 

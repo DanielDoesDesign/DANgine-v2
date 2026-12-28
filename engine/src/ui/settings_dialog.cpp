@@ -43,6 +43,14 @@ void settingsDialog(const char* title, bool* open, const std::vector<SettingsPag
 
 void settingsCell() { ImGui::TableNextColumn(); }
 
+void settingsSection(const char* title) {
+    ImGui::TableNextRow();
+    ImGui::TableSetColumnIndex(0);
+    ImGui::SeparatorText(title);
+    ImGui::TableSetColumnIndex(1);
+    ImGui::SeparatorText("");
+}
+
 void settingsHelp(const char* help) {
     if (!help || !*help) return;
     ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));

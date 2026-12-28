@@ -17,18 +17,21 @@ world. The plan and its status are in `docs/design/SQUADFARE.md`; the decisions 
 ## Game settings
 
 Game-wide values the studio sets for every build (not a player's options): cvars kept in
-`assets/data/game_settings.json` (`src/settings/game_settings.h`), edited in the studio's floating
-**Squadfare** panel (View > Squadfare, `src/editor/game_settings_panel.cpp`), saved to the build and
-the source tree as each edit is let go.
+`assets/data/game_settings.json` (`src/settings/game_settings.h`), edited as numbers in the **View**
+panel's Play camera section (Quick Edit's and the studio's, `src/editor/zoom_settings.cpp`), saved to
+the build and the source tree as each edit is let go.
 
 | Cvar | Default | What |
 |---|---|---|
 | `sf_zoom_min` | -2 | the play camera's closest zoom (pixel camera levels) |
 | `sf_zoom_max` | 1 | its farthest |
 | `sf_zoom_default` | 0 | the zoom each level starts at |
+| `sf_res_cap` | 540 | the resolution cap, in lines (the source's `max_internal_resolution`, 1080 there): zoomed out past it the view still grows, its texels with it |
 
-The range holds while the camera follows the player (`PixelCamera::setZoomRange`); the editor's
-camera (F4, the studio) has the pixel camera's whole range, -2 to 1, the frame being allocated for it.
+Zoom levels are not limited: each one doubles the lines shown (270 at zoom 0). The range holds while
+the camera follows the player (`PixelCamera::setZoomRange`); the editor's camera (F4, the studio)
+has -2 to 1 and the play range both. The cap holds in both (`PixelCamera::setMaxHeight`). The source's
+play camera ran -2 to 4 from zoom 2.
 
 ## Code
 

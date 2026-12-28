@@ -81,9 +81,11 @@ public:
     // line with the background. Unchanged when the camera did not snap (pc_snap 0).
     glm::vec3 snapPoint(const glm::vec3& world) const;
 
-    // The range pc_zoom is held in, inside the config's [zoomMin, zoomMax] (the frame is allocated for
-    // that): a game narrows it for its play camera and widens it back for a tool's. Clamps pc_zoom.
+    // The range pc_zoom is held in (any levels; the config's [zoomMin, zoomMax] at first): a game sets
+    // its play camera's and widens it back for a tool's. Clamps pc_zoom.
     void setZoomRange(float min, float max);
+    // The resolution cap (ZoomConfig::maxHeight, lines): the target grows to it when raised.
+    void setMaxHeight(float lines);
     glm::vec2 zoomRange() const { return range_; } // x min, y max
     // Adds `levels` to pc_zoom (clamped to the zoom range): what a zoom key calls.
     void zoomBy(float levels);
@@ -124,6 +126,7 @@ private:
     glm::vec2 shown_{0.0f};         // the texels shown at the last view()
     glm::ivec2 hookInternal_{-1};   // the frame size hook's last size and shown texels (the zoom's)
     glm::vec2 hookShown_{0.0f};
+    float hookTexelsPerMetre_ = 64.0f;
     float orthoHeight_ = 0.0f;
     SnapSpace space_;
     Snap snap_;

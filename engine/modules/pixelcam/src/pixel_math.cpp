@@ -13,11 +13,13 @@ int frameTexels(float shown) {
 }
 
 ZoomSize zoomSize(float zoom, float aspect, const ZoomConfig& config, float resScale) {
-    zoom = std::clamp(zoom, config.zoomMin, config.zoomMax);
     resScale = std::max(resScale, 0.01f);
-    const float texelsPerMetre = config.texelsPerMetre * resScale;
+    const float wanted = config.baseHeight * std::exp2(std::clamp(zoom, -16.0f, 16.0f)) * resScale;
     ZoomSize out;
-    out.shown.y = std::clamp(config.baseHeight * std::exp2(zoom) * resScale, config.minHeight, config.maxHeight);
+    out.shown.y = std::clamp(wanted, config.minHeight, std::max(config.maxHeight, config.minHeight));
+    // The view is the zoom's whatever the clamp: past it, fewer (or more) texels cover it.
+    const float texelsPerMetre = config.texelsPerMetre * resScale * out.shown.y / wanted;
+    out.texelsPerMetre = texelsPerMetre;
     out.shown.x = out.shown.y * std::max(aspect, 1e-3f);
     out.internal = {frameTexels(out.shown.x), frameTexels(out.shown.y)};
     out.orthoHeight = static_cast<float>(out.internal.y) / texelsPerMetre;

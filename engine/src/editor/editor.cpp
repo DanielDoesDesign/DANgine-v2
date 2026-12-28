@@ -1302,7 +1302,7 @@ void Editor::studioMenuBar() {
         }
         ImGui::EndMenu();
     }
-    if (ImGui::BeginMenu("View")) { // the viewport: its camera and the views' layout (the panels: Settings > View)
+    if (ImGui::BeginMenu("View")) { // the viewport: its camera, the views' layout, and the panels (as Settings > View)
         const std::string flyKey = keyName(boundKey(Act::Fly));
         if (view_.home() != EditorViewMode::Fly) {
             const char* home = view_.home() == EditorViewMode::Iso ? "Camera: iso (pan, zoom)" : "Camera: the game's";
@@ -1315,11 +1315,7 @@ void Editor::studioMenuBar() {
         if (has(edmod::Ortho) && ImGui::MenuItem("Four views", nullptr, maximized_.empty())) showOrtho_ = true, setMaximized("");
         if (ImGui::MenuItem("3D only", nullptr, maximized_ == "3D")) setMaximized("3D"); // (each view: Maximise / Restore)
         if (has(edmod::Ortho) && ImGui::MenuItem("Frame selection", "F")) frameViews_ = true;
-        if (!studioPanels_.empty()) { // the floating panels: ticked here (the docked ones: Settings > View)
-            ImGui::Separator();
-            for (const StudioPanel& p : studioPanels_)
-                if (ImGui::MenuItem(p.title.c_str(), nullptr, floatingShown(p.id))) setStudioShown(p.id, !floatingShown(p.id));
-        }
+        studioPanelList(true); // Engine: Tools, Scene tree, ... Game: the game's panels
         ImGui::Separator();
         if (ImGui::MenuItem("Reset layout")) layoutBuilt_ = false, maximized_.clear(), splitSizes_.clear(), restoreSplits_ = false;
         ImGui::EndMenu();
@@ -1490,7 +1486,7 @@ void Editor::levelWorkspace(ImGuiViewport* vp) {
     panel("properties", "Properties", false, [this] { selectionUi(); });
     for (const QuickEditPanel& p : quick_.panels) // the game's, as in Quick Edit
         panel(p.id.c_str(), std::format("{}###studio_{}", p.title, p.id), true, [this, &p] { p.draw(*this); });
-    for (const StudioPanel& p : studioPanels_) { // floating, once ticked in the View menu
+    for (const StudioPanel& p : studioPanels_) { // floating at first (dockable), once ticked
         if (!floatingShown(p.id)) continue;
         bool open = true;
         ImGui::SetNextWindowSize(ImVec2(320.0f, 0.0f), ImGuiCond_FirstUseEver);

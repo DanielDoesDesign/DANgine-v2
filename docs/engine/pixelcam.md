@@ -13,11 +13,15 @@ look exactly as before: the engine's defaults (whole frame, nearest, no screen l
 
 ## How it works
 
-**Zoom by texels shown.** The window shows `270 x 2^zoom` lines (zoom −2…1, clamped to 20…540: low-res even at the furthest zoom-out),
+**Zoom by texels shown.** The window shows `270 x 2^zoom` lines, held between 20 and the **resolution cap**
+(`ZoomConfig::maxHeight`, 540 by default: low-res even far out; `PixelCamera::setMaxHeight` changes it, and the
+target grows to it once). The zoom level itself is not limited (`setZoomRange` takes any range; the config's
+−2…1 is only the start): past the cap the view keeps the zoom's size and its texels grow instead (the
+Squadfare source's `max_internal_resolution`; `ZoomSize::texelsPerMetre`). Below the cap the window shows those lines
 as wide as the window's aspect, and that number is fractional: the zoom is smooth. The frame drawn
 is a whole, **even** number of texels a little bigger (`frameTexels`: rounded up to even, plus a
 1-texel margin each side), and the orthographic camera frames exactly `frame lines / 64` metres: a
-texel is always exactly 1/64 m and square, at every zoom, so the ground and sprites never come out
+texel is always exactly 1/64 m and square, at every zoom under the cap, so the ground and sprites never come out
 uneven. The blit shows only the zoom's part of the frame, centred (`blitSource`), so zooming between
 texel counts happens in the upscale; the even size keeps the frame's centre, where the camera looks,
 on a texel edge. The low-res target is allocated **once**, at the largest zoom-out

@@ -49,7 +49,7 @@ void PixelCamera::attach(Renderer& renderer, const ZoomConfig& config) {
     config_ = config;
     g_attached = this;
     CVarRegistry& r = cvars();
-    zoomTarget_ = r.add("pc_zoom", "0", "pixel camera zoom level, -2..1: the internal height is 270 x 2^zoom lines (more lines show more world)");
+    zoomTarget_ = r.add("pc_zoom", "0", "pixel camera zoom level: the view is 270 x 2^zoom lines high (more show more world; past the resolution cap the texels grow)");
     zoomSpeed_ = r.add("pc_zoom_speed", "18", "pixel camera zoom: how fast it closes on pc_zoom (1/s; 18: most of the way in 0.1 s; 0: at once)");
     zoomStep_ = r.add("pc_zoom_step", "0.1", "pixel camera zoom: levels per wheel notch (0.1: ten notches to double the view)");
     resScale_ = r.add("pc_res_scale", "1", "pixel camera pixel density: the internal resolution x this, the view the same (0.25..2; below 1 chunkier texels)");
@@ -57,7 +57,7 @@ void PixelCamera::attach(Renderer& renderer, const ZoomConfig& config) {
     upscale_ = r.add("pc_upscale", "1", "pixel camera upscale: 0 nearest, 1 smooth pixel (hard texels, antialiased edges)");
     uiHeight_ = r.add("pc_ui_height", "360", "pixel camera screen layer (HUD after the upscale): canvas height in UI pixels");
     range_ = {config_.zoomMin, config_.zoomMax};
-    zoom_ = std::clamp(zoomTarget_->asFloat(), config_.zoomMin, config_.zoomMax);
+    zoom_ = std::clamp(zoomTarget_->asFloat(), range_.x, range_.y);
 
     const auto pc = [](auto get) {
         return [get]() -> double { return g_attached ? static_cast<double>(get(*g_attached)) : 0.0; };
@@ -140,6 +140,7 @@ void PixelCamera::attach(Renderer& renderer, const ZoomConfig& config) {
         const ZoomSize zs = zoomSize(zoom_, aspect, config_, resScale_->asFloat());
         hookInternal_ = zs.internal;
         hookShown_ = zs.shown;
+        hookTexelsPerMetre_ = zs.texelsPerMetre;
         return zs.internal;
     });
 }
@@ -170,13 +171,13 @@ Camera PixelCamera::view(const glm::vec3& target, float yaw, float pitch, float 
     internal_ = {renderer_->targetWidth(), renderer_->targetHeight()};
     // The texels shown: the zoom's, as the frame was sized for it (a frame sized otherwise: all but the margin).
     shown_ = internal_ == hookInternal_ ? hookShown_ : glm::vec2(internal_ - 2 * kBorder);
-    const float texelsPerMetre = config_.texelsPerMetre * std::max(resScale_->asFloat(), 0.01f);
+    const float texelsPerMetre = internal_ == hookInternal_ ? hookTexelsPerMetre_ : config_.texelsPerMetre * std::max(resScale_->asFloat(), 0.01f);
     orthoHeight_ = shown_.y / texelsPerMetre;
     sizedBy_ = 0.0f;
 
     Camera cam;
     cam.ortho = true;
-    cam.orthoHeight = static_cast<float>(internal_.y) / texelsPerMetre; // the whole frame: every texel exactly 1/64 m
+    cam.orthoHeight = static_cast<float>(internal_.y) / texelsPerMetre; // the whole frame: every texel 1/64 m (below the cap)
     cam.yaw = yaw;
     cam.pitch = pitch;
     cam.nearPlane = 0.1f;
@@ -278,14 +279,17 @@ Camera PixelCamera::windowCamera() const {
 void PixelCamera::zoomWheel(float notches) { zoomBy(-(zoomStep_ ? zoomStep_->asFloat() : 0.1f) * notches); }
 
 void PixelCamera::setZoomRange(float min, float max) {
-    min = std::clamp(min, config_.zoomMin, config_.zoomMax);
-    max = std::clamp(max, min, config_.zoomMax);
+    max = std::max(max, min);
     if (range_ == glm::vec2(min, max)) return;
     range_ = {min, max};
     if (zoomTarget_) {
         const float z = zoomTarget_->asFloat();
         if (z < min || z > max) cvars().set("pc_zoom", std::format("{}", std::clamp(z, min, max)));
     }
+}
+
+void PixelCamera::setMaxHeight(float lines) {
+    config_.maxHeight = std::clamp(lines, config_.minHeight, 2160.0f); // the next frame reserves its target (4096 wide at most)
 }
 
 void PixelCamera::zoomBy(float levels) {

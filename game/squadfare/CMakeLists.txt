@@ -115,7 +115,7 @@ if(DANGINE_EDITOR)
         src/editor/tile_editor.cpp
         src/editor/tile_view.cpp
         src/editor/spawner_panel.cpp
-        src/editor/game_settings_panel.cpp
+        src/editor/zoom_settings.cpp
     )
     # The editor saves levels to the source tree too, so edits survive the next build's asset copy.
     target_compile_definitions(squadfare_editor PRIVATE SQUADFARE_SOURCE_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/assets")

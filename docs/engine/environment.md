@@ -24,7 +24,7 @@ one `"environment"` object (`dangine/environment.h`, `engine/src/scene/environme
 - **Defaults.** A level without the object, or a key of it, gets the game's
   (`LevelFiles::environment`, `levels.h`); Squadfare's keeps the light its tiles were baked with,
   and the source's fog and sky colours.
-- **Editing.** The studio's floating **World lighting** panel (View > World lighting) edits the open
+- **Editing.** The studio's **Lighting** panel (View > Lighting; it starts floating, dock it anywhere) edits the open
   level's environment live; Save writes it, Game default drops it. `ed_env` prints it over MCP.
 
 ## Day and night
@@ -38,7 +38,7 @@ derives any other hour from them:
 
 `runDayNight` (called by `drawLevel`) moves `World::hour` with the game clock: one day every
 `dayLength` seconds, frozen while paused. `World::daylight` (0 at night, 1 in the day) is what
-night-only lights read. The World lighting panel's **Day and night** section edits the cycle;
+night-only lights read. The Lighting panel's **Day and night** section edits the cycle;
 `env_hour [h]` reads or sets the hour, and the watches `env_hour`, `env_daylight` follow it.
 
 ## Lights

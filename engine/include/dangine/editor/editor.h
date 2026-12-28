@@ -132,9 +132,9 @@ struct QuickEditPanel {
     std::string title; // its window's title
     std::function<void(Editor&)> draw; // its contents (Editor::viewControls, gameToolControls, the game's own)
 };
-// A floating panel of the studio only (not Quick Edit): ticked in its View menu, hidden at first,
-// whether it is shown saved with the other panels' ticks. The editor's own (World lighting) and the
-// game's (EditorLayer::studioPanels).
+// A panel of the studio only (not Quick Edit): floating at first (dock it anywhere: the layout keeps
+// it), hidden until ticked in the View menu or Settings > View, its tick saved with the others. The
+// editor's own (Lighting) and the game's (EditorLayer::studioPanels).
 struct StudioPanel {
     std::string id;    // saved with the ticks
     std::string title; // its window's title and its View menu item
@@ -178,14 +178,14 @@ public:
     // the views. Off: Quick Edit (the game's QuickEdit says what it shows).
     void setStudio(bool on) { studio_ = on; }
     void setQuickEdit(QuickEdit quick) { quick_ = std::move(quick); }
-    // The game's floating panels, after the editor's own (World lighting).
+    // The game's studio-only panels, after the editor's own (Lighting).
     void setStudioPanels(std::vector<StudioPanel> panels);
     // The open level's environment (its document's "environment" over the game's), and setting it: into
     // the document and the scene, live (relight: the entities' light too, once a control is let go).
     Environment levelEnvironment() const;
     void setLevelEnvironment(const Environment& env, bool relight);
-    void worldLightingUi(); // View > World lighting (editor_environment.cpp)
-    // A floating studio panel shown (StudioPanel: hidden until ticked).
+    void worldLightingUi(); // the Lighting panel (editor_environment.cpp)
+    // A studio-only panel shown (StudioPanel: hidden until ticked).
     bool floatingShown(const std::string& id) const;
     bool ownsCamera() const { return studio_ || quick_.camera; } // the editor's camera drives the view
     bool picks() const { return studio_ || quick_.picking; }     // the cursor, gizmo and tools act in the 3D view
@@ -583,15 +583,17 @@ private:
     void quickSelection(); // the Selection panel: what the cursor is on, the selection and its actions, undo / redo
     void quickCamera();    // the Camera panel: free rotation
     QuickEdit quick_;
-    // The floating studio panels: the editor's (World lighting), then the game's.
-    std::vector<StudioPanel> studioPanels_{{"world_lighting", "World lighting", [](Editor& e) { e.worldLightingUi(); }}};
+    // The studio-only panels: the editor's (Lighting; kEditorStudioPanels of them), then the game's.
+    static constexpr std::size_t kEditorStudioPanels = 1;
+    std::vector<StudioPanel> studioPanels_{{"lighting", "Lighting", [](Editor& e) { e.worldLightingUi(); }}};
     std::map<std::string, bool> quickShown_; // Settings > View's ticks (a panel not in it: shown)
     // The studio's panels (Settings > View): Tools, Scene tree, Properties and the game's
     // (QuickEdit::panels, docked under Tools), each closable; kept in "quick_edit" too ("studio").
     std::map<std::string, bool> studioShown_;
     bool studioShown(const std::string& id) const;
     void setStudioShown(const std::string& id, bool on);
-    void studioViewPage(); // the studio settings' View page: a tick box per panel, the camera's options
+    void studioPanelList(bool menu); // the panels' ticks, the engine's then the game's (View menu, Settings > View)
+    void studioViewPage(); // the studio settings' View page: the panel list
     void studioMenuBar();  // File, Edit, View, Play, Settings (a click), the level's name
     // Saved layouts (workspaces.h): the console's ed_workspace, a switch applied between frames (custom
     // layouts in the UI come later: docs/design/STUDIO.md).

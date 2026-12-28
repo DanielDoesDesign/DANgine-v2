@@ -252,26 +252,37 @@ void setEditorSettingsEntry(const char* key, const json& value) {
     std::ofstream(settingsFile()) << j.dump(2) << "\n";
 }
 
-// The studio settings' View page, as Quick Edit's: a tick box per panel (the game's in its colour).
-void Editor::studioViewPage() {
-    for (const auto& [id, title] : {std::pair{"tools", "Tools"}, std::pair{"scene_tree", "Scene tree"}, std::pair{"properties", "Properties"}}) {
+// The studio's panels, ticked on and off: the engine's, then the game's (in its colour). In the View
+// menu (menu items) and on the settings' View page (tick boxes); the same list.
+void Editor::studioPanelList(bool menu) {
+    const auto section = [menu](const char* title) {
+        if (menu) ImGui::SeparatorText(title);
+        else settingsSection(title);
+    };
+    const auto tick = [menu](const std::string& label, bool on) {
+        if (menu) return ImGui::MenuItem(label.c_str(), nullptr, on);
         settingsCell();
-        bool on = studioShown(id);
-        if (ImGui::Checkbox(title, &on)) setStudioShown(id, on);
-    }
-    if (const CVar* prof = cvars().find("prof_window")) { // its own window, in play too
-        settingsCell();
-        bool on = prof->asBool();
-        if (ImGui::Checkbox("Profiler", &on)) cvars().set("prof_window", on ? "1" : "0");
-    }
-    ImGui::PushStyleColor(ImGuiCol_Text, editorGameColour()); // the game's panels, in its colour
-    for (const QuickEditPanel& p : quick_.panels) {
-        settingsCell();
-        bool on = studioShown(p.id);
-        if (ImGui::Checkbox(std::format("{}##{}", p.title, p.id).c_str(), &on)) setStudioShown(p.id, on);
-    }
+        return ImGui::Checkbox(label.c_str(), &on);
+    };
+    section("Engine");
+    for (const auto& [id, title] : {std::pair{"tools", "Tools"}, std::pair{"scene_tree", "Scene tree"}, std::pair{"properties", "Properties"}})
+        if (tick(title, studioShown(id))) setStudioShown(id, !studioShown(id));
+    for (std::size_t i = 0; i < kEditorStudioPanels && i < studioPanels_.size(); ++i) // the editor's floating ones (Lighting)
+        if (const StudioPanel& p = studioPanels_[i]; tick(std::format("{}##{}", p.title, p.id), floatingShown(p.id))) setStudioShown(p.id, !floatingShown(p.id));
+    if (const CVar* prof = cvars().find("prof_window")) // its own window, in play too
+        if (tick("Profiler", prof->asBool())) cvars().set("prof_window", prof->asBool() ? "0" : "1");
+    if (quick_.panels.empty() && studioPanels_.size() <= kEditorStudioPanels) return;
+    ImGui::PushStyleColor(ImGuiCol_Text, editorGameColour());
+    section("Game");
+    for (const QuickEditPanel& p : quick_.panels)
+        if (tick(std::format("{}##{}", p.title, p.id), studioShown(p.id))) setStudioShown(p.id, !studioShown(p.id));
+    for (std::size_t i = kEditorStudioPanels; i < studioPanels_.size(); ++i)
+        if (const StudioPanel& p = studioPanels_[i]; tick(std::format("{}##{}", p.title, p.id), floatingShown(p.id))) setStudioShown(p.id, !floatingShown(p.id));
     ImGui::PopStyleColor();
 }
+
+// The studio settings' View page: the panels, as the View menu lists them.
+void Editor::studioViewPage() { studioPanelList(false); }
 
 void Editor::settingsUi() {
     if (!showSettings_) return void(bindCapture_ = -1);

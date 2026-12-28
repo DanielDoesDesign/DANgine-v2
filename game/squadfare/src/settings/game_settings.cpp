@@ -17,13 +17,14 @@ using namespace dangine;
 
 namespace {
 constexpr const char* kFile = "assets/data/game_settings.json";
-constexpr const char* kKeys[] = {"sf_zoom_min", "sf_zoom_max", "sf_zoom_default"};
+constexpr const char* kKeys[] = {"sf_zoom_min", "sf_zoom_max", "sf_zoom_default", "sf_res_cap"};
 } // namespace
 
 void registerGameSettings() {
-    cvars().add("sf_zoom_min", "-2", "game setting: the play camera's closest zoom (pixel camera levels, -2..1)");
-    cvars().add("sf_zoom_max", "1", "game setting: the play camera's farthest zoom (pixel camera levels, -2..1)");
+    cvars().add("sf_zoom_min", "-2", "game setting: the play camera's closest zoom (pixel camera levels: 270 x 2^zoom lines)");
+    cvars().add("sf_zoom_max", "1", "game setting: the play camera's farthest zoom (pixel camera levels)");
     cvars().add("sf_zoom_default", "0", "game setting: the zoom a level starts at (pixel camera levels)");
+    cvars().add("sf_res_cap", "540", "game setting: the pixel camera's resolution cap (lines; the source's max_internal_resolution): past it the view grows, its texels with it");
     bool ok = false;
     const std::string text = readTextAsset(kFile, &ok);
     if (!ok) return;

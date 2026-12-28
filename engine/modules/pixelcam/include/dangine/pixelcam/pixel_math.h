@@ -18,12 +18,13 @@ namespace dangine::pixelcam {
 // The sizes the zoom works with (Squadfare's values by default).
 struct ZoomConfig {
     float baseHeight = 270.0f;    // internal height at zoom 0 (1080 / 4)
-    float maxHeight = 540.0f;     // internal height never goes above this (and the target is allocated at it):
-                                  // half of 1080, so the frame stays low-res at the furthest zoom-out
+    float maxHeight = 540.0f;     // the resolution cap: the internal height never goes above this (the target is
+                                  // allocated at it); zoomed out further the view still grows, its texels with it
+                                  // (the source's max_internal_resolution). Half of 1080: low-res at any zoom-out
     float minHeight = 20.0f;      // ... nor below this
     float texelsPerMetre = 64.0f; // world scale: the ortho height is the internal height / this
-    float zoomMin = -2.0f;        // zoom levels: each one doubles or halves the internal height
-    float zoomMax = 1.0f;         // 270 x 2 = 540 lines: the cap
+    float zoomMin = -2.0f;        // the zoom range a camera starts with (zoom levels: each one doubles or halves
+    float zoomMax = 1.0f;         // the lines shown); not a limit: setZoomRange takes any
 };
 
 // Texels kept round the shown part on each side, at least: the snap's sub-texel shift never shows an edge.
@@ -39,12 +40,13 @@ struct ZoomSize {
     glm::ivec2 internal{0};   // the frame drawn: frameTexels of each
     float orthoHeight = 0.0f; // the frame's height in metres (the camera's): internal.y texels, exact
     float shownHeight = 0.0f; // metres shown vertically
+    float texelsPerMetre = 0.0f; // the world scale at this zoom: the config's x resScale, less past the cap
 };
 
 // Shown height = baseHeight x 2^zoom x resScale texels, clamped to [minHeight, maxHeight]; width =
-// height x aspect. zoom is clamped to [zoomMin, zoomMax] first. A texel is 1 / (texelsPerMetre x
-// resScale) m: resScale changes the texels, not the view (the source's t_up / t_down: chunkier or
-// finer pixels over the same picture).
+// height x aspect. A texel is 1 / (texelsPerMetre x resScale) m: resScale changes the texels, not
+// the view (the source's t_up / t_down: chunkier or finer pixels over the same picture). Past a
+// clamp the view keeps the zoom's size and the texels change instead (the source's resolution cap).
 ZoomSize zoomSize(float zoom, float aspect, const ZoomConfig& config = {}, float resScale = 1.0f);
 
 // The storage the frame needs at the largest zoom-out: maxHeight shown lines at `aspect`.
