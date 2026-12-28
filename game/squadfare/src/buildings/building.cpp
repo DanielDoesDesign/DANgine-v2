@@ -113,7 +113,8 @@ EntityId spawnBuilding(Scene& scene, const BuildingKind& k, const glm::vec3& at,
     reg.add<Building>(e, {.kind = k.name, .size = k.size, .colliderTag = tag});
     if (const auto style = healthBarStyle(k.healthBar)) reg.add<HealthBar>(e, {*style, k.healthBarLift});
     if (k.name == "spawner") reg.add<Spawner>(e); // its props from the level entry (spawner.h)
-    if (k.name == "turret") reg.add<TurretGun>(e); // turret.h
+    // small_turret.tscn: the Muzzle 0.0108 m over the Pivot (1.154 m up) and 0.652 m out (turret.h).
+    if (k.name == "small_turret") reg.add<TurretGun>(e, {.muzzleHeight = 1.1647737f, .muzzleReach = 0.65152586f});
     if (k.name == "inventory_station") // intStation.tscn's UI_Interact: a cylinder, the prompt at PromptOverlayPosition
         reg.add<Interactable>(e, {.prompt = "Inventory Station", .radius = 0.2553711f, .height = 1.1224365f,
                                   .centre = 1.4876626f - 0.92467546f, .promptLift = 1.3026239f, .action = "station"});
@@ -167,10 +168,10 @@ void registerBuildings(Scene& scene, Occupancy& occ) {
     occ.blockedHook = [s, prev = std::move(occ.blockedHook)](const glm::vec3& from, const glm::vec3& to) {
         return (prev && prev(from, to)) || insideBuilding(*s, to);
     };
-    console().addCommand("sf_building", "sf_building <kind> <x> <z> [team] [health]: a building on the ground (command, spawner, turret, generator)",
+    console().addCommand("sf_building", "sf_building <kind> <x> <z> [team] [health]: a building on the ground (command, spawner, turret, small_turret, generator)",
                          [s, &occ](const Console::Args& a, std::string& out) {
                              const BuildingKind* k = a.size() > 3 ? kindOf(a[1]) : nullptr;
-                             if (!k) return void(out += "usage: sf_building <command|spawner|turret|generator> <x> <z> [team]\n");
+                             if (!k) return void(out += "usage: sf_building <command|spawner|turret|small_turret|generator> <x> <z> [team]\n");
                              const float x = std::stof(a[2]), z = std::stof(a[3]);
                              const int team = a.size() > 4 ? std::stoi(a[4]) : 0;
                              const EntityId e = placeBuilding(*s, k->name, {x, occ.ground.heightAt(x, z), z}, team);

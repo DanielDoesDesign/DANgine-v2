@@ -34,7 +34,7 @@ struct BuildingKind {
 const std::vector<BuildingKind>& buildingKinds();
 
 struct Building {
-    std::string kind;     // "command", "spawner", "turret", "generator", "inventory_station"
+    std::string kind;     // "command", "spawner", "turret", "small_turret", "generator", "inventory_station"
     glm::vec3 size{1.0f}; // the box: width (x), height, depth (z)
     int colliderTag = 0;  // its collision box (removed with it)
 };

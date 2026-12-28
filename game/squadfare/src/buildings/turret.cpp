@@ -1,6 +1,7 @@
 #include "buildings/turret.h"
 
 #include "buildings/building.h"
+#include "buildings/building_parts.h"
 
 #include <dangine/combat/damage.h>
 #include <dangine/combat/projectile.h>
@@ -9,6 +10,9 @@
 #include <dangine/devtools.h>
 
 #include <glm/geometric.hpp>
+#include <glm/trigonometric.hpp>
+
+#include <cmath>
 #include <utility>
 #include <vector>
 
@@ -59,13 +63,18 @@ void turretSystem(Scene& scene, float dt) {
                 if (const float d2 = glm::dot(d, d); d2 <= best) best = d2, g.target = o;
             });
         }
-        if (g.target == kNoEntity || g.ready > 0.0f) return;
-        const glm::vec3 muzzle = t.position + glm::vec3(0.0f, b.size.y, 0.0f);
+        if (g.target == kNoEntity) return;
+        const glm::vec3 pivot = t.position + glm::vec3(0.0f, g.muzzleHeight > 0.0f ? g.muzzleHeight : b.size.y, 0.0f);
         const cb::Hurtbox* hb = reg.get<cb::Hurtbox>(g.target);
         const glm::vec3 aim = reg.get<Transform>(g.target)->position + glm::vec3(0.0f, hb ? hb->height * 0.5f : 0.2f, 0.0f);
-        const glm::vec3 dir = aim - muzzle;
+        const glm::vec3 dir = aim - pivot;
         if (glm::length(dir) < 1e-3f) return;
-        shots.push_back({e, team.id, muzzle + glm::normalize(dir) * (b.size.x * 0.5f + 0.1f), glm::normalize(dir)});
+        // _physics_process: the Pivot looks at the target (its -Z ahead; yaw 0 faces +Z), about Y.
+        if (Transform* head = reg.get<Transform>(buildingPivot(scene, e)))
+            head->yawDeg = glm::degrees(std::atan2(dir.x, dir.z)) + 180.0f - t.yawDeg;
+        if (g.ready > 0.0f) return;
+        const float reach = g.muzzleReach > 0.0f ? g.muzzleReach : b.size.x * 0.5f + 0.1f;
+        shots.push_back({e, team.id, pivot + glm::normalize(dir) * reach, glm::normalize(dir)});
         g.ready = g.period;
         ++g.shots;
     });

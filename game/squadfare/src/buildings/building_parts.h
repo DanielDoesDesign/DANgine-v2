@@ -6,7 +6,9 @@
 //   spawner            spawner.tscn: the box, its doorway (a subtracted box: drawn as a dark panel),
 //                      the hemisphere on top
 //   generator          generator.tscn: the box, six capsules and the sphere (x3, instanced at x0.5)
-//   turret             turret.tscn: the base box, the ring and two barrels (x2)
+//   turret             turret.tscn: the base box, the ring and two barrels (x2); it does not shoot
+//   small_turret       small_turret.tscn: the base box, and on its Pivot (which turns to the target:
+//                      a BuildingPivot child, turret.h) the head sphere and the barrel
 //   inventory_station  intStation.tscn: the base and the glowing glass column (instanced at x1.5)
 #include <dangine/registry.h>
 
@@ -19,6 +21,11 @@ struct Scene;
 }
 
 namespace squadfare {
+
+// The child the turning parts hang on (a source scene's Pivot node), turned by its owner.
+struct BuildingPivot {};
+// The building's pivot child (kNoEntity: none).
+dangine::EntityId buildingPivot(const dangine::Scene& scene, dangine::EntityId building);
 
 // Adds the kind's parts under `building` (its Transform at scale 1). False: no parts for that kind.
 bool addBuildingParts(dangine::Scene& scene, dangine::EntityId building, std::string_view kind, const glm::vec3& teamColour);

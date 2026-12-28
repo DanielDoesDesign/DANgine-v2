@@ -46,7 +46,7 @@ void Placement::init(Scene& scene, Occupancy& occ) {
                              on_ = !on_;
                              out += on_ ? "placing\n" : "not placing\n";
                          });
-    console().addCommand("sf_place_at", "sf_place_at <x> <z>: build a turret at that tile for the player's team, as a click would",
+    console().addCommand("sf_place_at", "sf_place_at <x> <z>: build a small turret at that tile for the player's team, as a click would",
                          [this](const Console::Args& a, std::string& out) {
                              if (a.size() < 3) return void(out += "usage: sf_place_at <x> <z>\n");
                              const std::string why = placeAt(std::stof(a[1]), std::stof(a[2]), feet_);
@@ -116,7 +116,7 @@ void Placement::carry(const std::string& kind) {
 void Placement::stopCarry() {
     if (!carrying_) return;
     carrying_ = on_ = shown_ = false;
-    kind_ = "turret"; // the player's carried_building (PlayerAgent.tscn: small_turret)
+    kind_ = "small_turret"; // the player's carried_building (PlayerAgent.tscn: SmallTurret)
 }
 
 void Placement::update(const glm::vec3* cursor, const glm::vec3& feet) {

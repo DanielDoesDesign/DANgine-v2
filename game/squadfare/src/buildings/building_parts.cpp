@@ -27,11 +27,13 @@ struct Part {
     glm::vec3 colour{1.0f};
     bool team = false;      // no colour in the source (Godot's white): the team's colour
     float coverage = 1.0f;  // see-through parts (the station's glass)
+    bool pivot = false;     // on the scene's Pivot node (`at` still in the scene): turns with it
 };
 
 struct Look {
     float scale = 1.0f; // the scene's own group scale times the maps' instance scale
     std::vector<Part> parts;
+    glm::vec3 pivotAt{0.0f}; // the Pivot node's origin, for parts marked pivot
 };
 
 const std::map<std::string, Look, std::less<>>& looks() {
@@ -58,6 +60,13 @@ const std::map<std::string, Look, std::less<>>& looks() {
             {Shape::Capsule, {0.1f, 1.2f, 0}, {-0.18755639f, 0.8297442f, -0.26718447f}, 0, 100, {1, 1, 1}, true},
             {Shape::Capsule, {0.1f, 1.2f, 0}, {0.17838365f, 0.8297442f, -0.26718447f}, 0, 100, {1, 1, 1}, true},
         }}},
+        // The player's turret (PlayerAgent.tscn's carried_building). BarrelMesh: a capsule turned onto
+        // the Pivot's -Z, its centre 0.363 m out.
+        {"small_turret", {1.0f, {
+            {Shape::Box, {0.5f, 0.82f, 0.5f}, {0.0f, 0.43519545f, 0.0f}, 0, 0, {0.45f, 0.45f, 0.45f}},
+            {Shape::Sphere, {0.2f, 0.4f, 0}, {0.0f, 1.1539515f, 0.0f}, 0, 0, {1, 1, 1}, true, 1.0f, true},
+            {Shape::Capsule, {0.05f, 0.6f, 0}, {0.0f, 1.1539515f, -0.36346525f}, 0, 90, {0.3f, 0.3f, 0.3f}, false, 1.0f, true},
+        }, {0.0f, 1.1539515f, 0.0f}}},
         {"inventory_station", {1.5f, {
             {Shape::Cylinder, {0.095f, 0.25f, 0.05f}, {0.0f, 0.056973577f, 0.0f}, 0, 0, {1, 1, 1}, false, 0.5f},
             {Shape::Cylinder, {0.25f, 0.25f, 1.0f}, {0.0f, 0.52533853f, 0.0f}, 0, 0, {0.38039216f, 1.0f, 1.0f}, false, 0.4f},
@@ -90,8 +99,15 @@ bool addBuildingParts(Scene& scene, EntityId building, std::string_view kind, co
     if (uploadedFor != scene.renderer) meshes.clear(), uploadedFor = scene.renderer;
     Registry& reg = scene.registry;
     const Look& look = it->second;
+    EntityId pivot = kNoEntity;
     for (std::size_t i = 0; i < look.parts.size(); ++i) {
         const Part& p = look.parts[i];
+        if (p.pivot && pivot == kNoEntity) {
+            pivot = reg.create();
+            reg.add<Transform>(pivot, {.position = look.pivotAt * look.scale});
+            reg.add<BuildingPivot>(pivot);
+            attachChild(scene, building, pivot);
+        }
         const std::string key = std::format("{}/{}", kind, i);
         auto m = meshes.find(key);
         if (m == meshes.end()) m = meshes.emplace(key, prim::draw3D(*scene.renderer, meshOf(p), p.colour)).first;
@@ -99,18 +115,27 @@ bool addBuildingParts(Scene& scene, EntityId building, std::string_view kind, co
         d.colour = p.team ? teamColour : p.colour;
         d.coverage = p.coverage;
         const EntityId e = reg.create();
-        reg.add<Transform>(e, {.position = p.at * look.scale, .yawDeg = p.yawDeg, .scale = glm::vec3(look.scale), .pitchDeg = p.pitchDeg});
+        const glm::vec3 local = p.pivot ? p.at - look.pivotAt : p.at;
+        reg.add<Transform>(e, {.position = local * look.scale, .yawDeg = p.yawDeg, .scale = glm::vec3(look.scale), .pitchDeg = p.pitchDeg});
         reg.add<Draw3D>(e, d);
         if (p.team) reg.add<TeamPart>(e);
-        attachChild(scene, building, e);
+        attachChild(scene, p.pivot ? pivot : building, e);
     }
     return true;
 }
 
-void tintBuildingParts(Scene& scene, EntityId building, const glm::vec3& teamColour) {
+EntityId buildingPivot(const Scene& scene, EntityId building) {
     for (const EntityId c : childrenOf(scene, building))
-        if (scene.registry.has<TeamPart>(c))
+        if (scene.registry.has<BuildingPivot>(c)) return c;
+    return kNoEntity;
+}
+
+void tintBuildingParts(Scene& scene, EntityId building, const glm::vec3& teamColour) {
+    for (const EntityId c : childrenOf(scene, building)) {
+        if (scene.registry.has<BuildingPivot>(c)) tintBuildingParts(scene, c, teamColour); // its parts too
+        else if (scene.registry.has<TeamPart>(c))
             if (Draw3D* d = scene.registry.get<Draw3D>(c)) d->colour = teamColour;
+    }
 }
 
 } // namespace squadfare

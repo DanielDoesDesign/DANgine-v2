@@ -42,7 +42,7 @@ private:
 
     dangine::Scene* scene_ = nullptr;
     dangine::Occupancy* occ_ = nullptr;
-    std::string kind_ = "turret";
+    std::string kind_ = "small_turret"; // the player's carried_building
     bool on_ = false, shown_ = false, ok_ = false;
     bool carrying_ = false, placed_ = false;
     glm::vec3 at_{0.0f};

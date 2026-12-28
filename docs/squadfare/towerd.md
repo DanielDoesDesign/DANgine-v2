@@ -8,8 +8,8 @@ and `game/squadfare/src/match/`.
 | Key | What it does |
 |---|---|
 | Enter | starts the match (pre-game), then a 5 s countdown |
-| B | toggles placement: a turret ghost under the cursor, green where it may go, red where not |
-| Left click | fires; while placing, builds the turret there (5 gold) |
+| B | toggles placement: a small turret ghost under the cursor, green where it may go, red where not |
+| Left click | fires; while placing, builds the small turret there (5 gold) |
 | Esc | leaves placement |
 | R | after the match, plays the level again |
 
@@ -20,14 +20,14 @@ time, gold and both Commands' health.
 
 | File | What it does |
 |---|---|
-| `buildings/building.*` | the kinds (command, spawner, turret, generator): box size, health, cost; `placeBuilding` |
+| `buildings/building.*` | the kinds (command, spawner, turret, small_turret, generator): box size, health, cost; `placeBuilding` |
 | `buildings/spawner.*` | waves from `assets/data/spawner_difficulty.csv`; mobs flow to the allied Command |
-| `buildings/turret.*` | shoots the nearest enemy agent within 10 m every 0.5 s |
+| `buildings/turret.*` | the small turret (the player's `carried_building`, `small_turret.tscn`): shoots the nearest enemy agent within 10 m every 0.5 s, its head (a pivot child) turned to the target. The big `turret` of the maps is a plain building, as in the source |
 | `buildings/economy.*` | gold per team; coins a team's member picks up add to it; `sf_start_gold` (10) each level |
 | `buildings/placement.*` | B, the ghost (the engine's `drawMeshDithered`), the checks, the build |
 | `match/match.*` | free play, pre-game, countdown, running, won, lost; spawners run only in free play or a running match |
 
-A turret may go on a 1 m tile:
+A small turret may go on a 1 m tile:
 - inside the level;
 - within 6 m of the player;
 - on flat ground (the corners within 5 cm);
