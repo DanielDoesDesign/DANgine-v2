@@ -4,6 +4,8 @@
 //
 //   { "name": "gym", "title": "Testing Gym", "description": "...", "modes": ["free"],
 //     "tiles": "maps/gym.tiles",            the sidecar (tile_map.h), relative to assets/
+//     "size": [w, h],                       optional: a new level's size while its sidecar is not written
+//                                           yet (a flat floor; saving its tiles writes the sidecar)
 //     "materials": "test",                  optional: a table in the materials file (default: its "default")
 //     "ambient": [r, g, b], "sun": {"direction": [x, y, z], "color": [r, g, b]}, "fog": {...},   optional
 //     "entities": [ { "type": "player_start", "pos": [x, y, z], "yaw": 0 }, ... ] }

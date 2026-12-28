@@ -167,11 +167,17 @@ bool loadTiles(Scene& scene, const json& level) {
     if (level.contains("tiles")) {
         const std::string path = "assets/" + level.value("tiles", std::string());
         std::string bytes, error;
+        const json size = level.value("size", json());
+        const bool sized = size.is_array() && size.size() == 2 && size[0].is_number_integer() && size[1].is_number_integer();
         if (!readBinaryAsset(path, bytes)) {
-            log::error("level: tiles '{}': cannot read", path);
-            return false;
-        }
-        if (!decodeTileSidecar(bytes, *map, error)) {
+            if (!sized) {
+                log::error("level: tiles '{}': cannot read", path);
+                return false;
+            }
+            // A new level: its sidecar is written on the first save of its tiles; till then a flat floor.
+            *map = makeTileMap(std::max(1, size[0].get<int>()), std::max(1, size[1].get<int>()));
+            log::info("level: tiles '{}' not written yet: a flat floor of {} x {} tiles", path, map->width, map->height);
+        } else if (!decodeTileSidecar(bytes, *map, error)) {
             log::error("level: tiles '{}': {}", path, error);
             return false;
         }

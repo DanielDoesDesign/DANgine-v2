@@ -48,7 +48,7 @@ rebindable in F12 > Settings > Bindings (kept in engine_settings.json); the othe
 | `doc_commands` | doc_commands [file]: write every command and setting to a Markdown file |
 | `echo` | print the arguments |
 | `ed_levels` | ed_levels: the level files the studio's Open level dialog lists (name, title, kind, size) |
-| `ed_new_level` | ed_new_level <name> [title]: File > New level: write a level of the game's format and open it (an existing file is kept) |
+| `ed_new_level` | ed_new_level <name> [title] [w h]: File > New level: write a level of the game's format and open it (w h: its size fields, as the world size; an existing file is kept) |
 | `ed_quick` | ed_quick [<id> 0\|1]: Quick Edit's panels (the bar's Panels), * shown; or show / hide one |
 | `ed_tab` | ed_tab [level\|tables\|ui]: show or switch the studio's tab |
 | `ed_tables` | ed_tables [open\|close\|<table>]: the Data tables window (a table: its tab brought forward); lists the tables (rows, tweaked cells) |

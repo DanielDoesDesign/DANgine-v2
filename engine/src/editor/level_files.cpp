@@ -270,9 +270,11 @@ bool openLevelDialog(bool& open, std::string& chosen) {
 }
 
 namespace {
-// The game's metadata fields (levels.h LevelFiles::meta) over `values`, edited in place.
-void metaFieldsUi(nlohmann::ordered_json& values, const std::string& defaultTitle) {
+// The game's metadata fields (levels.h LevelFiles::meta) over `values`, edited in place; the
+// New-level-only ones (newOnly) only when `creating`.
+void metaFieldsUi(nlohmann::ordered_json& values, const std::string& defaultTitle, bool creating) {
     for (const LevelMetaField& f : levelFiles().meta) {
+        if (f.newOnly && !creating) continue;
         ImGui::PushID(f.key.c_str());
         switch (f.kind) {
         case LevelMetaField::Kind::Text:
@@ -299,6 +301,13 @@ void metaFieldsUi(nlohmann::ordered_json& values, const std::string& defaultTitl
             }
             break;
         }
+        case LevelMetaField::Kind::Size: {
+            const nlohmann::ordered_json v = values.contains(f.key) ? values[f.key] : nlohmann::ordered_json();
+            int size[2] = {f.initialSize.first, f.initialSize.second};
+            if (v.is_array() && v.size() == 2 && v[0].is_number_integer() && v[1].is_number_integer()) size[0] = v[0].get<int>(), size[1] = v[1].get<int>();
+            if (ImGui::InputInt2(f.label.c_str(), size)) values[f.key] = {std::clamp(size[0], 1, 4096), std::clamp(size[1], 1, 4096)};
+            break;
+        }
         }
         if (!f.help.empty()) ImGui::SetItemTooltip("%s", f.help.c_str());
         ImGui::PopID();
@@ -313,6 +322,8 @@ bool newLevelDialog(bool& open, std::string& name, nlohmann::ordered_json& meta)
     if (beginModal(kId, open, ImVec2(460, 0))) {
         std::snprintf(nameBuf, sizeof nameBuf, "%s", name.c_str());
         meta = nlohmann::ordered_json::object();
+        for (const LevelMetaField& f : levelFiles().meta) // the game's starting values (a world size)
+            if (f.kind == LevelMetaField::Kind::Size) meta[f.key] = {f.initialSize.first, f.initialSize.second};
         overwrite = false;
     }
     if (!ImGui::BeginPopupModal(kId, &open, ImGuiWindowFlags_AlwaysAutoResize)) return false;
@@ -321,7 +332,7 @@ bool newLevelDialog(bool& open, std::string& name, nlohmann::ordered_json& meta)
     ImGui::InputText("File name", nameBuf, sizeof nameBuf, ImGuiInputTextFlags_CallbackCharFilter, nameFilter);
     const std::string file = nameBuf;
     const std::string defaultTitle = file.empty() ? "New Level" : titleFromName(file);
-    metaFieldsUi(meta, defaultTitle);
+    metaFieldsUi(meta, defaultTitle, true);
 
     const bool valid = validLevelName(file);
     const bool exists = valid && levelExists(file);
@@ -362,7 +373,7 @@ bool levelInfoDialog(bool& open, nlohmann::ordered_json& doc) {
     bool result = false;
     const std::string level = doc.value("_level", doc.value("name", std::string()));
     ImGui::TextDisabled("%s", levelFileName(level).c_str());
-    metaFieldsUi(values, titleFromName(level));
+    metaFieldsUi(values, titleFromName(level), false);
     ImGui::Separator();
     if (ImGui::Button("OK", ImVec2(100, 0))) {
         for (const auto& [key, value] : values.items()) {

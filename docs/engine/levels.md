@@ -87,13 +87,14 @@ game_layout). A format says:
 |---|---|---|
 | `extension` | the files' extension in `assets/maps/` | `.json` (Squadfare: `.SFlevel`) |
 | `onlyRegisteredKinds` | only the game's registered kinds load; nothing falls back to the engine's grid, terrain or scene formats | false |
-| `meta` | the metadata fields (`LevelMetaField`: Text, Paragraph or Choices), edited in File > New level and File > Level info | title and description |
+| `meta` | the metadata fields (`LevelMetaField`: Text, Paragraph, Choices or Size), edited in File > New level and File > Level info (`newOnly`: New level only, as a world size) | title and description |
 | `kind`, `size` | the words the Open level dialog (and `ed_levels`) shows for a level | "level", no size |
 | `create` | a new level's document from its file name and metadata | the name, the metadata, no entities |
 
 A new game gets only those defaults: every level is a "level". Squadfare's format
-(`game/squadfare/src/levels/level_format.cpp`) adds a Modes field (its game types), shows the size of
-the level's `.tiles` sidecar ("flat" without one), and creates a flat level with one player start.
+(`game/squadfare/src/levels/level_format.cpp`) adds a Modes field (its game types) and a World size
+(tiles, New level only), shows the size of the level's `.tiles` sidecar ("flat" without one), and
+creates a flat level of that size naming its own sidecar, with the player start in the middle.
 The sandbox's own words (dungeon, outdoor) wait until it is picked up again.
 
 `dangine/editor/level_files.h` lists, validates and creates level files (the New, Open and Level info

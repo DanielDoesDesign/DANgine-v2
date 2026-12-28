@@ -40,12 +40,16 @@ void registerEditorCommands(Editor& editor) {
                              for (const LevelInfo& l : listLevels())
                                  out += std::format("{}  \"{}\"  {}  {}\n", l.name, l.title, l.kind, l.dims.empty() ? "-" : l.dims);
                          });
-    console().addCommand("ed_new_level", "ed_new_level <name> [title]: File > New level: write a level of the game's format and open it (an existing file is kept)",
+    console().addCommand("ed_new_level", "ed_new_level <name> [title] [w h]: File > New level: write a level of the game's format and open it (w h: its size fields, as the world size; an existing file is kept)",
                          [ed](const Console::Args& a, std::string& out) {
-                             if (a.size() < 2 || !validLevelName(a[1])) return void(out += "usage: ed_new_level <name: a-z, 0-9, _> [title]\n");
+                             if (a.size() < 2 || !validLevelName(a[1])) return void(out += "usage: ed_new_level <name: a-z, 0-9, _> [title] [w h]\n");
                              if (levelExists(a[1])) return void(out += levelFileName(a[1]) + " exists\n");
                              nlohmann::ordered_json meta = nlohmann::ordered_json::object();
                              if (a.size() > 2) meta["title"] = a[2];
+                             for (const LevelMetaField& f : levelFiles().meta) // the size fields: given, or the game's start
+                                 if (f.kind == LevelMetaField::Kind::Size)
+                                     meta[f.key] = a.size() > 4 ? nlohmann::ordered_json{std::max(1, std::atoi(a[3].c_str())), std::max(1, std::atoi(a[4].c_str()))}
+                                                            : nlohmann::ordered_json{f.initialSize.first, f.initialSize.second};
                              out += ed->newLevel(a[1], meta) ? "wrote " + levelFileName(a[1]) + ": opening it\n" : "could not write " + levelFileName(a[1]) + "\n";
                          });
     console().addCommand("ed_ui", "ed_ui [panel]: the panel the studio's UI tab shows (lists them)",

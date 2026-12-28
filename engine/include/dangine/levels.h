@@ -49,13 +49,15 @@ const LevelLoader* findLevelLoader(const nlohmann::json& level);
 
 // One metadata field of a game's levels, as the studio's New level and Level info dialogs edit it:
 // a string ("title"), a longer text ("description"), or a set of choices kept as an array of
-// strings ("modes": "war", "free").
+// strings ("modes": "war", "free"), or a size of two whole numbers kept as [w, h] ("size").
 struct LevelMetaField {
-    enum class Kind { Text, Paragraph, Choices };
+    enum class Kind { Text, Paragraph, Choices, Size };
     std::string key, label;
     Kind kind = Kind::Text;
     std::vector<std::pair<std::string, std::string>> choices; // Choices: value, label
     std::string help;
+    std::pair<int, int> initialSize{1, 1}; // Size: what New level starts it at
+    bool newOnly = false;                  // asked in New level only (what the level is made with), not in Level info
 };
 
 // The game's level format. Each game made with DANgine has its own (its code in game/<name>/src/levels/,

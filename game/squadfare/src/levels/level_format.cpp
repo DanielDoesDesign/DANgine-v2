@@ -21,19 +21,29 @@ void registerLevelFormat() {
     files.extension = ".SFlevel";
     files.onlyRegisteredKinds = true;
     files.meta.push_back(modes); // after the engine's title and description
+    files.meta.push_back({.key = "size", .label = "World size", .kind = dangine::LevelMetaField::Kind::Size,
+                          .help = "Width and depth in tiles: a flat floor to paint, written to maps/<name>.tiles on the first Save tiles.",
+                          .initialSize = {100, 100}, .newOnly = true});
     files.kind = [](const nlohmann::json&) { return std::string("level"); };
     files.size = [](const nlohmann::json& level) {
         const std::string tiles = level.value("tiles", std::string());
         if (tiles.empty()) return std::string("flat");
         int w = 0, h = 0;
-        return dangine::tiles::tileSidecarSize("assets/" + tiles, w, h) ? std::format("{} x {} tiles", w, h) : std::string("?");
+        if (dangine::tiles::tileSidecarSize("assets/" + tiles, w, h)) return std::format("{} x {} tiles", w, h);
+        const nlohmann::json size = level.value("size", nlohmann::json()); // a new level, its tiles not saved yet
+        if (size.is_array() && size.size() == 2) return std::format("{} x {} tiles (new)", size[0].dump(), size[1].dump());
+        return std::string("?");
     };
-    // A flat floor (no "tiles": the tile kind sizes it to its entities) with one player start.
+    // A flat floor of the world size, its sidecar maps/<name>.tiles written on the first Save tiles
+    // (the tile kind loads a missing sidecar of a sized level as flat), and a player start in the middle.
     files.create = [](const std::string& name, const nlohmann::ordered_json& meta) {
         nlohmann::ordered_json doc = {{"name", name}};
         for (const auto& [key, value] : meta.items()) doc[key] = value;
+        if (!doc.contains("size")) doc["size"] = {100, 100};
+        doc["tiles"] = "maps/" + name + ".tiles";
+        const double x = doc["size"][0].get<int>() * 0.5, z = doc["size"][1].get<int>() * 0.5;
         doc["entities"] = nlohmann::ordered_json::array(
-            {{{"type", "player_start"}, {"pos", {8.0, 0.0, 8.0}}, {"yaw", 0.0}, {"name", "SpawnPoint"}, {"groups", {"spawn_any", "spawn_freeroam"}}}});
+            {{{"type", "player_start"}, {"pos", {x, 0.0, z}}, {"yaw", 0.0}, {"name", "SpawnPoint"}, {"groups", {"spawn_any", "spawn_freeroam"}}}});
         return doc;
     };
     dangine::setLevelFiles(std::move(files));

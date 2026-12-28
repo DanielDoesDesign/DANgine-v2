@@ -58,6 +58,8 @@ the magic, the version and the exact size. Squadfare's maps are written by `tool
 - A level with no geometry at all (no `tiles`, `grid`, `terrain`, `scene` or `generate`: metadata and
   entities only, like Squadfare's SmallTestArena) loads as a flat floor at level 0 reaching 8 tiles past
   its farthest entity (at least 16 × 16).
+- A level whose sidecar is not written yet but which has `"size": [w, h]` (a new level from the studio's
+  New level) loads as a flat floor of that size; the tile editor's Save tiles writes the sidecar.
 
 ## Meshing and collision
 
