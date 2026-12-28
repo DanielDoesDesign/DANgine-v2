@@ -1,8 +1,11 @@
 #include <dangine/console.h>
 #include <dangine/cvar.h>
 #include <dangine/devtools.h>
+#include <dangine/files.h>
 
+#include <filesystem>
 #include <format>
+#include <fstream>
 
 namespace dangine {
 
@@ -90,6 +93,18 @@ std::string Console::exec(std::string_view line) {
             }
             continue;
         }
+        if (auto al = aliases_.find(name); al != aliases_.end()) {
+            if (depth_ >= 8) {
+                out += std::format("{}: aliases nest too deep\n", name);
+                continue;
+            }
+            std::string expanded = al->second;
+            for (std::size_t i = 1; i < args.size(); ++i) expanded += " \"" + args[i] + "\"";
+            ++depth_;
+            out += exec(expanded);
+            --depth_;
+            continue;
+        }
         if (CVar* var = cvars().find(name)) {
             if (args.size() == 1) {
                 out += std::format("{} = \"{}\" (default \"{}\") - {}\n", var->name, var->value,
@@ -108,6 +123,28 @@ std::string Console::exec(std::string_view line) {
         out += std::format("unknown command or cvar: {}\n", name);
     }
     return out;
+}
+
+void Console::addAlias(std::string_view name, std::string_view line) { aliases_.insert_or_assign(std::string(name), std::string(line)); }
+
+void Console::removeAlias(std::string_view name) {
+    if (auto it = aliases_.find(name); it != aliases_.end()) aliases_.erase(it);
+}
+
+bool Console::execFile(const std::string& path, std::string& out) {
+    std::filesystem::path p(path);
+    if (!p.is_absolute()) p = std::filesystem::path(executableDir()) / p;
+    std::ifstream in(p);
+    if (!in) return false;
+    if (depth_ >= 8) return out += std::format("{}: scripts nest too deep\n", path), true;
+    ++depth_;
+    for (std::string line; std::getline(in, line);) {
+        const std::size_t first = line.find_first_not_of(" \t\r");
+        if (first == std::string::npos || line[first] == '#' || line.compare(first, 2, "//") == 0) continue;
+        out += exec(line);
+    }
+    --depth_;
+    return true;
 }
 
 std::vector<std::pair<std::string, std::string>> Console::commandList() const {

@@ -8,6 +8,7 @@ find_package(nlohmann_json CONFIG REQUIRED)
 find_package(httplib CONFIG REQUIRED)
 find_package(Stb REQUIRED)
 find_package(Jolt CONFIG REQUIRED) # collision (CollisionWorld, physics.md)
+find_package(spdlog CONFIG REQUIRED) # the log's stdout and file outputs (log.h, docs/engine/log.md)
 find_package(blend2d CONFIG REQUIRED) # vector drawing: draw.h's Blend2D backend, the editor's ortho views (vector_canvas.h)
 find_path(CGLTF_INCLUDE_DIR cgltf.h REQUIRED) # header-only: Blender .glb levels (gltf_model.h)
 
@@ -58,6 +59,8 @@ add_library(dangine STATIC
     src/render/gl/gl_backend.cpp
     src/ui/overlay.cpp
     src/ui/console_view.cpp
+    src/ui/boxed_art.cpp
+    src/ui/log_hud.cpp
     src/ui/engine_menu.cpp
     src/ui/settings_dialog.cpp
     src/ui/rich_text.cpp
@@ -144,7 +147,7 @@ target_compile_definitions(dangine PRIVATE "$<$<CONFIG:Debug>:JPH_DEBUG;JPH_ENAB
 target_link_libraries(dangine
     PUBLIC  glm::glm imgui::imgui nlohmann_json::nlohmann_json # level JSON is part of the API
             blend2d::blend2d # vector_canvas.h
-    PRIVATE SDL3::SDL3 glad::glad httplib::httplib Jolt::Jolt
+    PRIVATE SDL3::SDL3 glad::glad httplib::httplib Jolt::Jolt spdlog::spdlog
 )
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
     # Tables of settings, items and steps leave fields at their defaults on purpose (designated initializers).

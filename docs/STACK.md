@@ -31,6 +31,7 @@ user approves them (see CLAUDE.md).
 | **Jolt Physics** | the collision world: static solids and terrain, casts, raycasts, overlaps, and the player and monsters as `CharacterVirtual` capsules (`collision.h`); built with clang-cl (`triplets/`) |
 | **RmlUi** (with FreeType) | the game's UI standard: panels as RML / RCSS documents with a C++ mediator each (`dangine_ui`, `docs/engine/ui.md`) |
 | **miniaudio** (header-only) | sound: the audio service's real backend (device, mixing, 3D, decoding WAV / MP3 / FLAC, streaming); the opt-in module `dangine_miniaudio` (`docs/engine/audio.md`) |
+| **spdlog** | the log's stdout (colour) and rotating file outputs; levels, categories and the other outputs are the engine's own (`docs/engine/log.md`) |
 | **doctest** | unit tests (`tests/test_*.cpp`) |
 
 Planned for M15 steps 15–21, already approved: **recastnavigation**

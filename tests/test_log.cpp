@@ -1,0 +1,50 @@
+// The log's filters (log.h) and the console's aliases and scripts (console.h).
+#include <dangine/console.h>
+#include <dangine/files.h>
+#include <dangine/log.h>
+
+#include <doctest/doctest.h>
+
+#include <filesystem>
+#include <fstream>
+
+using namespace dangine;
+
+TEST_CASE("a category's minimum level drops lines from every output") {
+    log::setCategoryLevel("test_chatty", log::Level::Warn);
+    log::Channel{"test_chatty"}.info("dropped");
+    log::Channel{"test_chatty"}.warn("kept");
+    const auto lines = log::tail(50, "[TEST_CHATTY]");
+    REQUIRE(lines.size() == 1);
+    CHECK(lines[0].find("kept") != std::string::npos);
+    CHECK_FALSE(log::passes(log::Output::Console, log::Level::Info, "test_chatty"));
+}
+
+TEST_CASE("the HUD shows only the categories turned on for it") {
+    CHECK_FALSE(log::passes(log::Output::Hud, log::Level::Info, "test_hud_cat"));
+    log::setOutputCategory(log::Output::Hud, "test_hud_cat", true);
+    CHECK(log::passes(log::Output::Hud, log::Level::Info, "test_hud_cat"));
+    CHECK_FALSE(log::passes(log::Output::Hud, log::Level::Debug, "test_hud_cat")); // the HUD starts at info
+    log::Channel{"test_hud_cat"}.info("on the hud");
+    CHECK(log::hudEntries().back().text == "on the hud");
+    log::clearHud();
+    CHECK(log::hudEntries().empty());
+}
+
+TEST_CASE("aliases append the words typed after them; scripts run line by line") {
+    Console c;
+    c.addCommand("t_echo", "", [](const Console::Args& a, std::string& out) {
+        for (std::size_t i = 1; i < a.size(); ++i) out += a[i] + ";";
+    });
+    c.addAlias("t_hi", "t_echo hello");
+    CHECK(c.exec("t_hi world") == "hello;world;");
+    c.addAlias("t_loop", "t_loop");
+    CHECK(c.exec("t_loop").find("nest too deep") != std::string::npos);
+    const std::filesystem::path script = std::filesystem::path(executableDir()) / "test_log_script.cfg";
+    std::ofstream(script) << "# a comment\n\nt_echo a\n// another\nt_hi b\n";
+    std::string out;
+    CHECK(c.execFile(script.string(), out));
+    CHECK(out == "a;hello;b;");
+    std::filesystem::remove(script);
+    CHECK_FALSE(c.execFile("no_such_script.cfg", out));
+}

@@ -35,6 +35,16 @@ public:
     // Splits on whitespace, honouring "double quoted strings".
     static Args tokenize(std::string_view line);
 
+    // Aliases (LimboConsole's): `name` runs `line`, with the words typed after the name appended.
+    // A command of the same name wins.
+    void addAlias(std::string_view name, std::string_view line);
+    void removeAlias(std::string_view name);
+    const std::map<std::string, std::string, std::less<>>& aliases() const { return aliases_; }
+
+    // Runs a script: every line of the file (relative paths are from the executable's folder),
+    // skipping blank lines and those starting with '#' or "//". False when it does not open.
+    bool execFile(const std::string& path, std::string& out);
+
 private:
     struct Entry {
         std::string help;
@@ -42,6 +52,8 @@ private:
         bool engine = false;
     };
     std::map<std::string, Entry, std::less<>> commands_;
+    std::map<std::string, std::string, std::less<>> aliases_;
+    int depth_ = 0; // aliases and scripts inside each other: a loop stops
 };
 
 // The global console.

@@ -1,4 +1,5 @@
 #include "buildings/placement.h"
+#include "common/logging.h"
 #include "buildings/building.h"
 #include "buildings/economy.h"
 #include "common/team.h"
@@ -134,9 +135,10 @@ void Placement::update(const glm::vec3* cursor, const glm::vec3& feet) {
             if (shown_ && ok_) {
                 placeBuilding(*scene_, kind_, at_, kPlayerTeam);
                 placed_ = true;
+                kInteractionsLog.info("Building placed: {}", kind_); // G_PlacementService
                 stopCarry();
             } else {
-                log::info("squadfare: can't place the carried {} there", kind_); // report_placement_failure
+                kInteractionsLog.info("can't place the carried {} there", kind_); // report_placement_failure
             }
         }
         return;

@@ -18,6 +18,7 @@
 #include "render/render_util.h"
 #include "ui/relative_windows.h"
 #include "ui/console_view.h"
+#include "ui/log_hud.h"
 #include "ui/control_indicator.h"
 #include "ui/engine_menu_view.h"
 #include "ui/overlay.h"
@@ -88,12 +89,67 @@ EngineCVars registerEngineCVars() {
 
 void registerEngineCommands(EngineState& e) {
     Console& c = console();
-    c.addCommand("help", "list commands", [](const Console::Args&, std::string& out) {
+    c.addCommand("help", "help [command]: list commands, or show one command's help", [](const Console::Args& a, std::string& out) {
+        if (a.size() > 1) {
+            for (const auto& [name, help] : console().commandList())
+                if (name == a[1]) return void(out += std::format("{}: {}\n", name, help));
+            if (const auto al = console().aliases().find(a[1]); al != console().aliases().end())
+                return void(out += std::format("{} is an alias of '{}'\n", a[1], al->second));
+            if (const CVar* v = cvars().find(a[1])) return void(out += std::format("{} (cvar) = \"{}\": {}\n", v->name, v->value, v->description));
+            return void(out += std::format("no command '{}'\n", a[1]));
+        }
         for (const auto& [name, help] : console().commandList()) {
             out += std::format("{:12} {}\n", name, help);
         }
         out += "Type a cvar name to see it, 'name value' to set it; 'cvar_list' lists cvars.\n";
     });
+    // LimboConsole's built-ins (the Squadfare source's console): commands, aliases, scripts.
+    c.addCommand("commands", "list every command's name", [](const Console::Args&, std::string& out) {
+        std::string line;
+        for (const auto& [name, help] : console().commandList()) {
+            if (line.size() + name.size() > 100) out += line + "\n", line.clear();
+            line += name + "  ";
+        }
+        out += line + "\n";
+    });
+    c.addCommand("alias", "alias <name> <command line>: a new name for a command line (the words typed after it are appended)",
+                 [](const Console::Args& a, std::string& out) {
+                     if (a.size() < 3) return void(out += "usage: alias <name> <command line>\n");
+                     std::string line;
+                     for (std::size_t i = 2; i < a.size(); ++i) line += (i > 2 ? " " : "") + a[i];
+                     console().addAlias(a[1], line);
+                     out += std::format("alias {} = '{}'\n", a[1], line);
+                 });
+    c.addCommand("unalias", "unalias <name>: remove an alias", [](const Console::Args& a, std::string& out) {
+        if (a.size() < 2 || !console().aliases().contains(a[1])) return void(out += "no such alias\n");
+        console().removeAlias(a[1]);
+        out += std::format("alias {} removed\n", a[1]);
+    });
+    c.addCommand("aliases", "list the aliases", [](const Console::Args&, std::string& out) {
+        for (const auto& [name, line] : console().aliases()) out += std::format("{:12} {}\n", name, line);
+    });
+    c.addCommand("exec", "exec <file>: run a console script (one command per line, # comments), from the game's folder",
+                 [](const Console::Args& a, std::string& out) {
+                     if (a.size() < 2) return void(out += "usage: exec <file>\n");
+                     if (!console().execFile(a[1], out)) out += std::format("cannot open {}\n", a[1]);
+                 });
+    c.addCommand("clear", "clear the console window", [](const Console::Args&, std::string&) { consoleView().clear(); });
+    c.addCommand("erase_history", "forget the console's command history (and its saved file)",
+                 [](const Console::Args&, std::string& out) {
+                     consoleView().eraseHistory();
+                     out += "history erased\n";
+                 });
+    c.addCommand("fullscreen", "toggle fullscreen (r_fullscreen)", [](const Console::Args&, std::string& out) {
+        cvars().set("r_fullscreen", cvars().find("r_fullscreen")->asBool() ? "0" : "1");
+        out += std::format("fullscreen {}\n", cvars().find("r_fullscreen")->asBool() ? "on" : "off");
+    });
+    c.addCommand("vsync", "vsync [0|1]: show or set vertical sync (r_vsync)", [](const Console::Args& a, std::string& out) {
+        if (a.size() > 1) cvars().set("r_vsync", a[1]);
+        out += std::format("vsync {}\n", cvars().find("r_vsync")->asBool() ? "on" : "off");
+    });
+    c.addAlias("exit", "quit"); // limbo_console.cfg's
+    c.addAlias("source", "exec");
+    c.addAlias("usage", "help");
     c.addCommand("echo", "print the arguments", [](const Console::Args& a, std::string& out) {
         for (std::size_t i = 1; i < a.size(); ++i) {
             out += a[i] + (i + 1 < a.size() ? " " : "");
@@ -221,6 +277,10 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
     registerAudio();           // the audio service's backends, cvars and commands (audio.h)
     registerSoundEvents();     // sound events, emitters and music players (sound.h)
     registerEngineCommands(e);
+    log::registerLogCommands(); // log ..., the HUD log's cvars (log.h)
+    cvars().add("con_pause", "1", "the game pauses while the console is open (LimboConsole's pause_when_open)");
+    cvars().add("con_height", "0.9", "the console's height, a share of the window");
+    cvars().add("con_opacity", "0.9", "the console's background opacity");
     registerHitchWatches(e);
     draw::registerDraw();
     prof::registerProfiler(); // prof_on, the profile tool
@@ -320,6 +380,9 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         e.quit = true;
     }
     if (cmdLine.scriptPath.empty()) loadEngineSettings(cmdLine.named); // the saved engine settings; scripted runs start clean
+    // The console's greeting, saved history and autoexec.cfg (LimboConsole's); tests and scripts
+    // (hidden or scripted runs) neither read nor write them.
+    consoleView().start(config.title, !cmdLine.hidden && cmdLine.scriptPath.empty());
     for (const auto& [name, value] : cmdLine.deferredCvars) { // game cvars now exist
         if (cvars().set(name, value) == CVarRegistry::SetResult::Unknown) {
             log::warn("unknown cvar on command line: +{}", name);
@@ -449,6 +512,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         debug::drawLabels(); // the debug-draw texts, crisp over the frame
         if (showFps->asBool()) drawFpsCounter(e);
         drawControlIndicator(e); // always visible, even with the overlay hidden
+        drawLogHud(); // the log's HUD output (log.h)
         consoleView().draw(static_cast<float>(realDt));
         ImGui::Render();
         {
@@ -595,7 +659,8 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         // spiralling. Paused, only engine_step / scripts advance it, one tick per frame.
         constexpr int kMaxTicks = 5;
         int ticks = 0;
-        if (!e.paused) {
+        static const CVar* conPause = cvars().find("con_pause");
+        if (!e.paused && !(consoleView().open() && conPause->asBool())) {
             double step = realDt;
             if (cv.vsync->asBool()) { // whole display periods: one tick per frame at 60 Hz, no beating
                 const SDL_DisplayMode* mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(e.window));

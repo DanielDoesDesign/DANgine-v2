@@ -28,6 +28,7 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <map>
 #include <set>
 #include <unordered_map>
 #include <chrono>
@@ -49,6 +50,26 @@ std::vector<LevelLoader>& levelLoaders() {
 
 // A level entry's entity: the game's prefab, else the engine's own "player_start" (the editor's
 // spawn point object). kNoEntity for a type neither knows.
+// The loading lines (docs/engine/log.md): `log filter stdout level info` hides the debug ones.
+constexpr log::Channel kLevelLog{"level"};
+
+// The entity types spawned and those with no prefab, counted over one load (loadLevel reports them).
+struct SpawnTally {
+    std::map<std::string, int> spawned, unknown;
+};
+SpawnTally& spawnTally() {
+    static SpawnTally t;
+    return t;
+}
+std::string tallyText(const std::map<std::string, int>& m) {
+    std::vector<std::pair<int, std::string>> byCount;
+    for (const auto& [type, n] : m) byCount.emplace_back(-n, type);
+    std::sort(byCount.begin(), byCount.end());
+    std::string out;
+    for (const auto& [n, type] : byCount) out += std::format("{}{} {}", out.empty() ? "" : ", ", type, -n);
+    return out;
+}
+
 EntityId createLevelEntity(Scene& scene, std::string_view type, const glm::vec3& position, float yawDeg) {
     if (const EntityId e = scene.prefabs.create(type, position, yawDeg); e != kNoEntity || type != "player_start") return e;
     const EntityId e = scene.registry.create();
@@ -548,9 +569,10 @@ EntityId spawnOutdoorEntity(Scene& scene, const json& e, int index) {
     const float ground = scene.world.terrain ? scene.world.terrain->heightAt(p.x, p.y) : 0.0f;
     const EntityId spawned = createLevelEntity(scene, e["type"].get<std::string>(), {p.x, ground + entryLift(e), p.y}, e.value("yaw", 0.0f));
     if (spawned == kNoEntity) {
-        log::warn("level: unknown entity type '{}'", e["type"].get<std::string>());
+        ++spawnTally().unknown[e["type"].get<std::string>()];
         return spawned;
     }
+    ++spawnTally().spawned[e["type"].get<std::string>()];
     applyPose(scene, spawned, e), scaleEntity(scene, spawned, e.value("scale", 1.0f)), scene.registry.add<LevelRef>(spawned, {index});
     applyRigParams(scene, spawned, e);
     applyPanelParam(scene, spawned, e);
@@ -566,9 +588,10 @@ EntityId spawnMapEntity(Scene& scene, std::size_t i, const json& entries) {
     if (i < entries.size()) p.y += entryLift(entries[i]);
     const EntityId e = createLevelEntity(scene, me.type, p, me.yawDeg);
     if (e == kNoEntity) {
-        log::warn("level: unknown entity type '{}'", me.type);
+        ++spawnTally().unknown[me.type];
         return e;
     }
+    ++spawnTally().spawned[me.type];
     scaleEntity(scene, e, me.scale), scene.registry.add<LevelRef>(e, {static_cast<int>(i)});
     if (i < entries.size()) {
         applyRigParams(scene, e, entries[i]);
@@ -619,6 +642,8 @@ bool loadLevel(Scene& scene, const std::string& name, const std::string& spawn) 
         log::error("level: no level '{}' ({})", name, path);
         return false;
     }
+    spawnTally() = {};
+    kLevelLog.info("loading '{}' ({}, {} KB)", name, path, file.size() / 1024);
     scene.loadStats.mark("read");
     json j;
     try {
@@ -649,6 +674,12 @@ bool loadLevel(Scene& scene, const std::string& name, const std::string& spawn) 
         scene.world.source = built ? j.dump() : file;
         scene.loadStats.mark("generate");
         const LevelLoader* kind = findLevelLoader(j);
+        {
+            const json ents = j.value("entities", json::array());
+            const std::string size = levelSizeOf(j);
+            kLevelLog.info("'{}': kind {}{}{}, {} entities in the file{}", name, levelKindOf(j), size.empty() ? "" : ", ", size,
+                           ents.is_array() ? ents.size() : 0, built ? " (built by the game)" : "");
+        }
         if (!kind && levelFiles().onlyRegisteredKinds) {
             log::error("level: '{}' is not a level of this game (no registered kind matches it)", name);
             return false;
@@ -731,8 +762,15 @@ bool loadLevel(Scene& scene, const std::string& name, const std::string& spawn) 
     ls.entities = static_cast<int>(scene.registry.entities().size());
     ls.colliders = static_cast<int>(scene.world.collision.colliderCount());
     ls.statics = static_cast<int>(scene.world.view.statics.size());
-    log::info("level '{}' ({}): {} entities, {} colliders, loaded in {:.1f} ms", name, scene.world.title, ls.entities,
-              ls.colliders, ls.totalMs);
+    SpawnTally& tally = spawnTally();
+    if (!tally.spawned.empty()) kLevelLog.info("'{}': spawned {}", name, tallyText(tally.spawned));
+    if (!tally.unknown.empty()) kLevelLog.warn("'{}': entity types with no prefab (kept in the file, not spawned): {}", name, tallyText(tally.unknown));
+    std::string phases;
+    for (const auto& [phase, ms] : ls.phases) phases += std::format("{}{} {:.0f}", phases.empty() ? "" : ", ", phase, ms);
+    kLevelLog.info("'{}': phases (ms): {}; {} asset loads from disk in {:.0f} ms", name, phases, ls.assetLoads, ls.assetMs);
+    if (scene.player) kLevelLog.debug("'{}': the player starts at ({:.1f}, {:.1f}, {:.1f}), spawn '{}'", name, sp.position.x, sp.position.y, sp.position.z, spawn);
+    kLevelLog.info("'{}' ({}): {} entities, {} colliders, {} static meshes, loaded in {:.1f} ms", name, scene.world.title, ls.entities,
+                   ls.colliders, ls.statics, ls.totalMs);
     return true;
 }
 

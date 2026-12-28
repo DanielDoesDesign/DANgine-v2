@@ -1,4 +1,5 @@
 #include "match/match.h"
+#include "common/logging.h"
 
 #include "game_types/game_type.h"
 #include "buildings/building.h"
@@ -68,7 +69,7 @@ void Match::decide() {
 
 bool Match::restart() {
     const std::string level = scene_->world.name;
-    log::info("squadfare: match restart ({})", level);
+    kMatchLog.info("match restart ({})", level);
     return enterLevel(*scene_, level);
 }
 
@@ -92,7 +93,7 @@ bool Match::update(float dt) {
         timer_ += dt;
         if (!findBuilding(*scene_, "command", kPlayerTeam)) state_ = MatchState::Lost;
         else if (!findBuilding(*scene_, "command", kEnemyTeam)) state_ = MatchState::Won;
-        if (state_ != MatchState::Running) log::info("squadfare: match {} after {:.0f} s", state_ == MatchState::Won ? "won" : "lost", timer_);
+        if (state_ != MatchState::Running) kMatchLog.info("match {} after {:.0f} s", state_ == MatchState::Won ? "won" : "lost", timer_);
         break;
     case MatchState::Won:
     case MatchState::Lost:

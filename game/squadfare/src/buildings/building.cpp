@@ -1,4 +1,5 @@
 #include "buildings/building.h"
+#include "common/logging.h"
 
 #include "data/reflection.h"
 #include "buildings/building_parts.h"
@@ -162,7 +163,7 @@ void registerBuildings(Scene& scene, Occupancy& occ) {
     // A building's death: its box goes (the combat module destroys the entity after).
     cb::onDeath([](Scene& sc, const cb::Hit& h) {
         if (Building* b = sc.registry.get<Building>(h.target)) {
-            log::info("squadfare: {} (team {}) destroyed", b->kind, sc.registry.get<cb::Team>(h.target)->id);
+            kCombatLog.info("{} (team {}) destroyed", b->kind, sc.registry.get<cb::Team>(h.target)->id);
             if (b->colliderTag) sc.world.collision.removeTagged(b->colliderTag);
             b->colliderTag = 0;
         }

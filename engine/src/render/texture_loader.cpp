@@ -51,7 +51,7 @@ ImageData decodeImage(const std::string& relativePath) {
 TextureHandle uploadImage(Renderer& renderer, const ImageData& image, const std::string& name) {
     if (!image.valid()) return 0;
     const TextureHandle handle = renderer.createTexture(image.width, image.height, image.rgba.data());
-    log::info("texture {} ({}x{}) -> #{}", name, image.width, image.height, handle);
+    log::Channel{"assets"}.info("texture {} ({}x{}) -> #{}", name, image.width, image.height, handle);
     return handle;
 }
 

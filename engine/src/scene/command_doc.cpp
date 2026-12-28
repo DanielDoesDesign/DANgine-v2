@@ -21,9 +21,12 @@ commands and settings come first, then the game's; a command belongs to whoever 
 
 ## Opening the console
 Press the backquote key (`` ` ``, under Esc) to drop the console down; press it again or **Esc**
-to close it. Type a command and press Enter. **Tab** completes command and setting names, **Up/Down**
-walk through what you typed before. The list on the right holds every command: click one to put it
-on the input line, hover it for its help.
+to close it; the game pauses while it is open (`con_pause`). Type a command and press Enter. **Tab**
+completes command, alias and setting names (and longer lines from the history), **Up/Down** walk
+through what you typed before (kept between runs), **Ctrl+R** searches it. The list on the right
+holds every command: click one to put it on the input line, hover it for its help. The level combo
+and the filter above the lines narrow them; `log ...` sets what each output shows, `autoexec.cfg`
+beside the game runs at start (docs/engine/log.md).
 
 Commands also run over MCP (`console_exec`) and in test scripts (`{"exec": "..."}`).
 

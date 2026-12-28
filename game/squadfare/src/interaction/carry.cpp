@@ -1,4 +1,5 @@
 #include "interaction/carry.h"
+#include "common/logging.h"
 
 #include "agents/movement/move_actions.h"
 #include "agents/movement/mover.h"
@@ -94,7 +95,7 @@ void Carry::pickUp(Scene& scene) {
     hovered_ = kNoEntity;
     carrying_ = true;
     setPenalty(scene, kCarryPenalty);
-    log::info("squadfare: carrying {}", kind_);
+    kInteractionsLog.info("carrying {}", kind_);
     if (c.toInventory) return store(scene);
     placement_->carry(kind_); // GhostPlacer.start_agent_placement at the aim target
 }

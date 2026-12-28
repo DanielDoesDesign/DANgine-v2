@@ -64,7 +64,7 @@ void LoadingState::update(Scene& scene, float) {
     scene.loadProgress = nullptr;
     load_.real = 1.0f;
     load_.finished = true;
-    log::info("loading: '{}' {} in {:.0f} ms, {} frames drawn while building", load_.level, load_.ok ? "built" : "FAILED", load_.realMs,
+    dangine::log::Channel{"level"}.info("loading screen: '{}' {} in {:.0f} ms, {} frames drawn while building", load_.level, load_.ok ? "built" : "FAILED", load_.realMs,
               load_.presents);
     machine_.go("level"); // back to the level state beneath, now with its level
 }

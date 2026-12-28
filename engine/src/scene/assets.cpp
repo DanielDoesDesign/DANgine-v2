@@ -34,7 +34,9 @@ const ModelAsset* AssetCache::model(Renderer& r, const std::string& path) {
     const auto t0 = std::chrono::steady_clock::now();
     ModelAsset& m = models[path];
     if (!loadModelAsset(r, path, m)) m = {}; // remembered as missing: one error, not one per spawn
-    diskMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+    if (!m.meshes.empty()) log::Channel{"assets"}.info("model {} ({} parts) in {:.1f} ms", path, m.meshes.size(), ms);
+    diskMs += ms;
     ++diskLoads;
     return m.meshes.empty() ? nullptr : &m;
 }

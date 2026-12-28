@@ -1,4 +1,5 @@
 #include "interaction/interaction.h"
+#include "common/logging.h"
 
 #include "agents/movement/move_actions.h"
 #include "buildings/building_visual.h"
@@ -81,7 +82,7 @@ void Interaction::update(Scene& scene, bool keyAllowed) {
 void Interaction::use(Scene& scene) {
     const Interactable* i = scene.registry.get<Interactable>(focus_);
     if (!i) return;
-    log::info("interactions: interacting with {}", i->prompt);
+    kInteractionsLog.info("interacting with {}", i->prompt);
     if (onAction) onAction(scene, focus_, i->action);
     ++uses_;
     last_ = focus_; // last_interacted; the prompt goes (interactable_focus_exited)

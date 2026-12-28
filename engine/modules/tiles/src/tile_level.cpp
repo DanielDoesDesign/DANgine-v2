@@ -173,14 +173,14 @@ bool loadTiles(Scene& scene, const json& level) {
             }
             // A new level: its sidecar is written on the first save of its tiles; till then a flat floor.
             *map = makeTileMap(std::max(1, size[0].get<int>()), std::max(1, size[1].get<int>()));
-            log::info("level: tiles '{}' not written yet: a flat floor of {} x {} tiles", path, map->width, map->height);
+            log::Channel{"level"}.info("tiles '{}' not written yet: a flat floor of {} x {} tiles", path, map->width, map->height);
         } else if (!decodeTileSidecar(bytes, *map, error)) {
             log::error("level: tiles '{}': {}", path, error);
             return false;
         }
     } else {
         *map = flatMapFor(level);
-        log::info("level: no tiles: a flat floor of {} x {} tiles under its entities", map->width, map->height);
+        log::Channel{"level"}.info("no tiles: a flat floor of {} x {} tiles under its entities", map->width, map->height);
     }
     std::string atlasPath;
     const auto materials = std::make_shared<const TileMaterials>(loadMaterials(s.settings.materials, level.value("materials", std::string()), atlasPath));
@@ -269,6 +269,9 @@ bool loadTiles(Scene& scene, const json& level) {
     }
     s.jobs.clear();
     collision.optimize();
+    log::Channel{"level"}.info("tiles: {} x {}, {} chunks meshed ({} on workers) in {:.0f} ms, {} triangles", map->width, map->height, s.chunks,
+                               s.chunksOnWorker.load(), std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - waitStart).count(),
+                               s.triangles);
     scene.loadStats.mark("meshes");
 
     // Placed entities, on the tile surface under them.
