@@ -2,6 +2,7 @@
 #include "guns/fire_modes.h"
 #include "guns/gun_controller.h"
 
+#include <dangine/collision.h>
 #include <dangine/combat/explosion.h>
 #include <dangine/combat/projectile.h>
 #include <dangine/components.h>
@@ -30,7 +31,7 @@ constexpr glm::vec4 kArcFaint{1.0f, 0.62f, 0.12f, 0.45f};
 constexpr glm::vec4 kBounce{0.3f, 0.85f, 1.0f, 1.0f};     // a bounce: light blue
 constexpr glm::vec4 kHitMark{1.0f, 0.2f, 0.2f, 1.0f};     // a hurtbox met: red
 constexpr glm::vec4 kHeal{0.3f, 1.0f, 0.4f, 1.0f};        // the repair gun's target: green
-struct ArcStats { int points = 0, bounces = 0, hits = 0; glm::vec3 end{0.0f}; float time = 0.0f; };
+struct ArcStats { int points = 0, bounces = 0, hits = 0; glm::vec3 end{0.0f}; float time = 0.0f; glm::vec3 first{0.0f}; };
 ArcStats g_arc; // the last projectile arc drawn (watches)
 constexpr float kGizmoRadius = 2.0f; // the player scene's CorrectedPlane radius
 constexpr int kDirections = 8;
@@ -50,6 +51,9 @@ void AimController::init() {
     watch("sf_arc_end_x", [] { return g_arc.end.x; }, "Squadfare aim: where the projectile arc ends, x");
     watch("sf_arc_end_y", [] { return g_arc.end.y; }, "Squadfare aim: where the projectile arc ends, y");
     watch("sf_arc_end_z", [] { return g_arc.end.z; }, "Squadfare aim: where the projectile arc ends, z");
+    watch("sf_arc_first_x", [] { return g_arc.first.x; }, "Squadfare aim: where the projectile arc first touches the level (its first bounce, or its end), x");
+    watch("sf_arc_first_y", [] { return g_arc.first.y; }, "Squadfare aim: the arc's first touch, y");
+    watch("sf_arc_first_z", [] { return g_arc.first.z; }, "Squadfare aim: the arc's first touch, z");
     watch("sf_arc_time", [] { return g_arc.time; }, "Squadfare aim: seconds the predicted projectile flies");
     watch("sf_aim_on", [this] { return valid_ ? 1.0 : 0.0; }, "Squadfare aim: 1 when the cursor gives an aim");
     watch("sf_aim_x", [this] { return target_.x; }, "Squadfare aim: the target, x");
@@ -58,8 +62,11 @@ void AimController::init() {
     watch("sf_aim_deg", [this] { return glm::degrees(angle_); }, "Squadfare aim: the aim's angle in the xz plane, degrees (atan2(z, x))");
 }
 
-std::optional<glm::vec3> AimController::update(const std::optional<ViewRay>& ray, const glm::vec3& body, const Camera& camera) {
+std::optional<glm::vec3> AimController::update(const std::optional<ViewRay>& ray, const glm::vec3& body, const Camera& camera,
+                                              const CollisionWorld* level) {
     valid_ = false;
+    ground_.reset();
+    if (RayHit hit; ray && level && level->raycast(ray->origin, glm::normalize(ray->dir), 5000.0f, hit)) ground_ = hit.point; // what the cursor is over
     body_ = body;
     // The corrected plane: up, tilted toward the camera by the tilt's share of the camera's angle
     // from vertical (corrected_plane.gd: rotated about the camera's right).
@@ -113,8 +120,18 @@ void AimController::drawPrediction(Scene& scene, const GunController& guns) cons
         const combat::ProjectileSpec* spec = combat::findProjectile(gun.projectile);
         if (!spec) return;
         const float speed = gun.speed > 0.0f ? gun.speed : spec->speed; // projectile_launcher.cpp
-        const combat::ProjectilePath path = combat::predictProjectile(scene, *spec, shot->muzzle, shot->dir * speed, me);
-        g_arc = {static_cast<int>(path.points.size()), static_cast<int>(path.bounces.size()), static_cast<int>(path.hits.size()), path.end, path.time};
+        // Run again when the shot changed, else a few times a second (the hurtboxes move).
+        static combat::ProjectilePath path;
+        static glm::vec3 lastFrom{0.0f}, lastVel{0.0f};
+        static std::string lastSpec;
+        static int age = 0;
+        const glm::vec3 vel = shot->dir * speed;
+        if (++age > 6 || lastSpec != spec->name || glm::length(lastFrom - shot->muzzle) > 1e-3f || glm::length(lastVel - vel) > 1e-3f) {
+            path = combat::predictProjectile(scene, *spec, shot->muzzle, vel, me);
+            lastFrom = shot->muzzle, lastVel = vel, lastSpec = spec->name, age = 0;
+        }
+        g_arc = {static_cast<int>(path.points.size()), static_cast<int>(path.bounces.size()), static_cast<int>(path.hits.size()), path.end, path.time,
+                 path.bounces.empty() ? path.end : path.bounces.front()};
         draw::polyline(path.points, {kArc});
         for (const glm::vec3& b : path.bounces) draw::circle(b, 0.12f, {kBounce}, 10);
         for (const combat::ProjectilePath::Hit& h : path.hits) draw::cross(h.at, 0.2f, {kHitMark});

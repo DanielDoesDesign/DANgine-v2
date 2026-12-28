@@ -59,6 +59,11 @@ step (the same function: gravity, bounces, a bouncing projectile's health, its f
 and the hurtboxes as they stand, with no effects: a `ProjectilePath` (points, bounces, hits, end, how
 it ends, its time). Squadfare's aim controller draws it (the projectile arc). Watches
 `cb_last_explosion_x/y/z` say where the last explosion started.
+`predictFirstContact` is the same flight against the level only, stopped where it first touches it;
+`solveLaunchPitch(scene, spec, origin, flatDir, speed, target, options)` finds the launch pitch whose
+first touch lands at the target's distance (with gravity: the flat-ground answer, then a few launches
+either side of it and halving; else sampled every `stepDeg`), the flatter arc or the lob, or the
+nearest when out of reach (`reaches` false).
 
 **Explosions** (`explosion.h`, the source's `explosion.gd`). `defineExplosion(ExplosionSpec)`:
 radius, expand time, damage and knockback at the centre, falloff powers, the knockback's

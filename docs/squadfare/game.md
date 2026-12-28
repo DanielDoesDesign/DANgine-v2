@@ -43,3 +43,16 @@ play camera ran -2 to 4 from zoom 2.
 | `entry/game.cpp`, `entry/editor.cpp` | the two executables: the game (F4 to edit in debug) and the studio |
 
 The folder follows `docs/GAME_LAYOUT.md`.
+
+## Aiming (the iso camera's aim aid)
+
+The cursor's ray meets the level (`AimController::ground`, watches `sf_aim_ground_*`), and the gun in
+hand aims at that point, per gun from `assets/data/gun_aim.csv` (`guns/gun_aim.h`): `direct` points
+the arm straight at it (the disc, Tribes-style: from the air you aim at the ground by a target),
+`first_bounce` picks the arm's angle whose shot first touches the level there (the grenade:
+`combat::solveLaunchPitch`; the power never changes; out of reach, its farthest throw and
+`sf_gun_reaches` 0). `recoil` kicks the arm up each shot up to `recoil_max`, easing back at
+`recoil_recover` degrees a second once the trigger is let go (the machine gun: 1.5, 15, 30). The torso
+shows the nearest of its seven pitch columns. The wheel cycles the guns (down: next); `sf_pitch 0..6`
+holds a fixed level as the source's wheel did, `sf_pitch auto` goes back. The projectile arc
+(`sf_aim_predict`) draws where that shot goes.

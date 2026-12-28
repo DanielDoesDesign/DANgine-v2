@@ -20,7 +20,7 @@
 #include <glm/vec3.hpp>
 #include <optional>
 
-namespace dangine { struct Scene; }
+namespace dangine { struct Scene; class CollisionWorld; }
 
 namespace squadfare {
 
@@ -31,7 +31,10 @@ public:
     void init(); // the sf_aim_* cvars and watches
     // This tick's aim from the cursor's ray (none: the cursor is off the picture), the body's point
     // and the camera the picture was drawn with. Returns the target, or nothing.
-    std::optional<glm::vec3> update(const std::optional<dangine::ViewRay>& ray, const glm::vec3& body, const dangine::Camera& camera);
+    // `level` (optional): the cursor's ray also meets it, at ground() (the guns aim there, gun_aim.h).
+    std::optional<glm::vec3> update(const std::optional<dangine::ViewRay>& ray, const glm::vec3& body, const dangine::Camera& camera,
+                                    const dangine::CollisionWorld* level = nullptr);
+    std::optional<glm::vec3> ground() const { return ground_; }
     std::optional<glm::vec3> target() const { return valid_ ? std::optional<glm::vec3>(target_) : std::nullopt; }
     // The gizmo (sf_aim_debug), on the debug layer: call while drawing a frame.
     void drawDebug() const;
@@ -40,6 +43,7 @@ public:
 
 private:
     bool valid_ = false;
+    std::optional<glm::vec3> ground_; // the cursor's ray on the level
     glm::vec3 body_{0.0f}, hit_{0.0f}, target_{0.0f};
     glm::vec3 normal_{0.0f, 1.0f, 0.0f}, towardCamera_{0.0f, 0.0f, 1.0f}; // the plane's, and its tilt's direction (flat)
     float angle_ = 0.0f, distance_ = 0.0f; // the polar aim: radians in the xz plane (atan2(z, x)), metres

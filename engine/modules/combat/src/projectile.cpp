@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <utility>
 
 namespace dangine::combat {
@@ -79,7 +80,7 @@ struct Candidate { float s; EntityId e; glm::vec3 centre; };
 // how and where (its expiry included).
 template <class OnHit, class OnWall>
 bool advance(Scene& scene, Projectile& p, glm::vec3& position, float dt, std::vector<Candidate>& along, OnHit&& onHit, OnWall&& onWall,
-             OnContact& what, glm::vec3& at) {
+             OnContact& what, glm::vec3& at, bool hurtboxes = true) {
     const ProjectileSpec& spec = p.spec;
     Registry& reg = scene.registry;
     const auto finish = [&](OnContact w, const glm::vec3& where) {
@@ -97,7 +98,7 @@ bool advance(Scene& scene, Projectile& p, glm::vec3& position, float dt, std::ve
         const float limit = wall ? wh.distance : len;
         // Hurtboxes along this tick's path, nearest first (each grown by the projectile's radius).
         along.clear();
-        reg.each<Health, Hurtbox, Transform>([&](EntityId target, Health& hp, Hurtbox& hb, Transform& tt) {
+        if (hurtboxes) reg.each<Health, Hurtbox, Transform>([&](EntityId target, Health& hp, Hurtbox& hb, Transform& tt) {
             if (target == p.owner || hp.dead || std::find(p.passed.begin(), p.passed.end(), target) != p.passed.end()) return;
             float s = 0.0f;
             Transform low = tt;
@@ -178,8 +179,10 @@ void projectileSystem(Scene& scene, float dt) {
     }
 }
 
-ProjectilePath predictProjectile(Scene& scene, const ProjectileSpec& spec, const glm::vec3& origin, const glm::vec3& velocity, EntityId owner,
-                                 float dt) {
+namespace {
+// predictProjectile's run; `firstContact`: the level only (no hurtboxes), stopped at its first touch.
+ProjectilePath predict(Scene& scene, const ProjectileSpec& spec, const glm::vec3& origin, const glm::vec3& velocity, EntityId owner, float dt,
+                       bool firstContact) {
     ProjectilePath path;
     dt = std::max(dt, 1e-3f);
     Projectile p{.spec = spec, .velocity = velocity, .owner = owner, .health = spec.health};
@@ -190,16 +193,25 @@ ProjectilePath predictProjectile(Scene& scene, const ProjectileSpec& spec, const
     for (int i = 0; i < steps; ++i) {
         OnContact what = OnContact::Stop;
         glm::vec3 at{0.0f};
+        bool touched = false;
         const bool gone = advance(
             scene, p, position, dt, along,
             [&](EntityId target, const glm::vec3& hitAt, const glm::vec3&) { path.hits.push_back({target, hitAt}); },
-            [&](const glm::vec3& wallAt, const glm::vec3& normal, bool bounced) {
+            [&](const glm::vec3& wallAt, const glm::vec3&, bool bounced) {
+                touched = true;
                 if (bounced) path.points.push_back(wallAt), path.bounces.push_back(wallAt);
-                (void)normal;
+                at = wallAt;
             },
-            what, at);
-        path.points.push_back(position);
+            what, at, !firstContact);
         path.time += dt;
+        if (firstContact && (touched || gone)) { // the first touch of the level (or its end before one)
+            path.end = touched && !path.bounces.empty() ? path.bounces.front() : at;
+            path.ending = what;
+            path.points.push_back(path.end);
+            path.ended = true;
+            return path;
+        }
+        path.points.push_back(position);
         if (gone) {
             path.end = at, path.ending = what, path.ended = true;
             return path;
@@ -213,6 +225,75 @@ ProjectilePath predictProjectile(Scene& scene, const ProjectileSpec& spec, const
     }
     path.end = position;
     return path;
+}
+} // namespace
+
+ProjectilePath predictProjectile(Scene& scene, const ProjectileSpec& spec, const glm::vec3& origin, const glm::vec3& velocity, EntityId owner,
+                                 float dt) {
+    return predict(scene, spec, origin, velocity, owner, dt, false);
+}
+
+ProjectilePath predictFirstContact(Scene& scene, const ProjectileSpec& spec, const glm::vec3& origin, const glm::vec3& velocity, float dt) {
+    return predict(scene, spec, origin, velocity, kNoEntity, dt, true);
+}
+
+LaunchAim solveLaunchPitch(Scene& scene, const ProjectileSpec& spec, const glm::vec3& origin, const glm::vec3& flatDir, float speed,
+                           const glm::vec3& target, const LaunchAimOptions& o) {
+    // How far past the target (along the flat direction) the first contact lands at a pitch.
+    const glm::vec3 flat = glm::normalize(glm::vec3(flatDir.x, 0.0f, flatDir.z));
+    const float want = glm::dot(target - origin, flat);
+    const auto launch = [&](float deg) {
+        const float r = glm::radians(deg);
+        return predictFirstContact(scene, spec, origin, (flat * std::cos(r) + glm::vec3(0.0f, std::sin(r), 0.0f)) * speed, o.dt);
+    };
+    const auto error = [&](const ProjectilePath& p) { return glm::dot(p.end - origin, flat) - want; };
+    const auto bisect = [&](float lo, float hi, float errLo) {
+        for (int n = 0; n < o.refine; ++n) {
+            const float mid = 0.5f * (lo + hi);
+            const float e = error(launch(mid));
+            if ((e <= 0.0f) == (errLo <= 0.0f)) lo = mid, errLo = e;
+            else hi = mid;
+        }
+        const float deg = 0.5f * (lo + hi);
+        return LaunchAim{deg, launch(deg).end, true};
+    };
+    // With gravity, the flat-ground answer first (tan = (v^2 -/+ sqrt(v^4 - g(g x^2 + 2 y v^2))) / g x):
+    // the level only bends it a little, so a few launches either side of it find the crossing.
+    if (spec.gravity > 0.0f && want > 0.05f) {
+        const float v2 = speed * speed, g = spec.gravity, x = want, y = target.y - origin.y;
+        const float disc = v2 * v2 - g * (g * x * x + 2.0f * y * v2);
+        if (disc >= 0.0f) {
+            const float guess = glm::degrees(std::atan((v2 + (o.highArc ? 1.0f : -1.0f) * std::sqrt(disc)) / (g * x)));
+            constexpr float kNear = 1.5f;
+            float prevDeg = std::clamp(guess - 4.0f * kNear, o.minDeg, o.maxDeg), prevErr = error(launch(prevDeg));
+            for (int i = -3; i <= 4; ++i) {
+                const float deg = std::clamp(guess + static_cast<float>(i) * kNear, o.minDeg, o.maxDeg);
+                const float e = error(launch(deg));
+                const bool cross = (prevErr <= 0.0f) != (e <= 0.0f);
+                if (cross && (o.highArc ? prevErr > 0.0f : prevErr <= 0.0f)) return bisect(prevDeg, deg, prevErr);
+                prevDeg = deg, prevErr = e;
+            }
+        }
+    }
+    const int samples = std::max(2, static_cast<int>(std::ceil((o.maxDeg - o.minDeg) / std::max(o.stepDeg, 0.1f))) + 1);
+    std::vector<float> pitch(static_cast<std::size_t>(samples)), err(pitch.size());
+    LaunchAim best{.pitchDeg = 0.0f};
+    float bestAbs = std::numeric_limits<float>::max();
+    for (int i = 0; i < samples; ++i) {
+        const float deg = o.minDeg + (o.maxDeg - o.minDeg) * static_cast<float>(i) / static_cast<float>(samples - 1);
+        const ProjectilePath p = launch(deg);
+        pitch[static_cast<std::size_t>(i)] = deg, err[static_cast<std::size_t>(i)] = error(p);
+        if (std::abs(err[static_cast<std::size_t>(i)]) < bestAbs) bestAbs = std::abs(err[static_cast<std::size_t>(i)]), best = {deg, p.end, false};
+    }
+    // The first crossing from short to long: from the low pitches up (the flat arc), or from the
+    // high ones down (the lob); then halved down to the crossing.
+    for (int k = 0; k + 1 < samples; ++k) {
+        const int i = o.highArc ? samples - 2 - k : k;
+        const std::size_t a = static_cast<std::size_t>(i), b = a + 1;
+        if ((err[a] <= 0.0f) == (err[b] <= 0.0f)) continue;
+        return bisect(pitch[a], pitch[b], err[a]);
+    }
+    return best; // out of reach: the pitch that comes nearest
 }
 
 } // namespace dangine::combat

@@ -207,7 +207,8 @@ void LevelState::updateView(float dt) {
     // snapping (its zoom sets the size), or the rig's own before the first frame.
     // The aim: that ray through the corrected plane at the body (AimController.gd), not the floor.
     const Camera drawn = viewDrawn_ ? pixelCamera_.windowCamera() : activeCamera(*scene_);
-    cursorPoint_ = aim_.update(cursorRay(drawn, ctx_->renderer), playerFeet(), drawn);
+    cursorPoint_ = aim_.update(cursorRay(drawn, ctx_->renderer), playerFeet(), drawn, &scene_->world.collision);
+    combat_.guns().setGround(aim_.ground()); // the guns aim at the cursor's point on the level (guns/gun_aim.h)
     // The agents (agent.h): the player is an agent the local player possesses. Its controller turns the
     // keys and the cursor into its intent, Squadfare's movement rules shape it, its body moves by it.
     Scene& scene = *scene_;

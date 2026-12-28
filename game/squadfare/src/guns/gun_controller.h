@@ -1,9 +1,12 @@
 #pragma once
 // The player's guns (gameplay/guns/GunController.gd): eight slots from assets/data/guns.csv, the
 // Disc Launcher (3) in hand at start. The source's keys: 1..3 pick slots 1..3 (it binds no
-// slot_4..8), sf_key_next_gun / sf_key_prev_gun (= and -) cycle through all eight; the wheel moves the arm's pitch over the source's seven levels (-30..30 degrees,
-// 3 flat), which raises the shots and turns the torso's column. Holding the left mouse button fires
-// the gun in hand every `interval`, from the player toward the aim target (AimController).
+// slot_4..8), sf_key_next_gun / sf_key_prev_gun (= and -) cycle through all eight, and so does the
+// wheel (down: next). The arm's angle follows the cursor's point on the level per gun (guns/gun_aim.h:
+// straight at it, or the angle whose first bounce lands there; the machine gun's recoil on top); the
+// torso shows the nearest of the source's seven pitch columns (-30..30 degrees). sf_pitch 0..6 holds
+// a fixed level instead (the source's wheel pitch), sf_pitch auto goes back. Holding the left mouse
+// button fires the gun in hand every `interval`, from the player toward that point.
 #include "guns/gun.h"
 #include "guns/gun_visual.h"
 
@@ -51,6 +54,8 @@ public:
     // The fixed tick: slot keys, pitch, the trigger. canFire false: the click is someone else's
     // (placing a building, the weapon HUD).
     void update(dangine::Scene& scene, float dt, const glm::vec3* aim, bool canFire);
+    // Where the cursor's ray meets the level (AimController::ground): the guns aim there.
+    void setGround(const std::optional<glm::vec3>& ground) { ground_ = ground; }
     // Every AI agent's GunHand: its cooldown, its trigger, the gun in its hand. After update.
     void updateAgents(dangine::Scene& scene, float dt);
     // Launches a projectile (projectiles.csv) from the player towards `target` (or along the view).
@@ -67,8 +72,8 @@ public:
     const GunSpec* bySlot(int slot) const; // guns.csv's own slot (an AI agent's eight)
     int activeSlot() const { return slot_; }
     float cooldown() const { return cooldown_; }  // seconds until the gun in hand can fire again
-    int pitch() const { return pitch_; }          // 0..6, 3 flat, 6 the highest (the source's pitch_index)
-    float pitchDegrees() const;
+    int pitch() const;          // the torso's column level: 0..6, 3 flat, 6 the highest (the source's pitch_index)
+    float pitchDegrees() const; // the arm's angle now, degrees (+ up): tracked plus recoil, or sf_pitch's level
     // The shot the player's gun in hand would fire towards `aim` (none: no gun, no player, no aim).
     std::optional<ShotPlan> plan(const dangine::Scene& scene, const glm::vec3* aim) const;
 
@@ -80,7 +85,17 @@ private:
     std::vector<std::string> loadout_; // setLoadout's; empty: every gun in its own slot
     int slot_ = 3;
     float cooldown_ = 0.0f;
-    int pitch_ = kGunPitchFlat;
+    // The arm's angle for the gun in hand toward ground_ (gun_aim.h), this tick.
+    void track(dangine::Scene& scene);
+
+    int pitch_ = kGunPitchFlat; // sf_pitch's fixed level (manualPitch_)
+    bool manualPitch_ = false;
+    std::optional<glm::vec3> ground_;
+    float trackedDeg_ = 0.0f; // track's angle
+    float recoilDeg_ = 0.0f;  // the machine gun's climb, easing back
+    bool reaches_ = true;     // first_bounce: the point is in reach
+    const GunSpec* solvedGun_ = nullptr; // what the last first_bounce solve was for
+    glm::vec3 solvedFrom_{0.0f}, solvedAt_{0.0f};
     int shots_ = 0;
 };
 

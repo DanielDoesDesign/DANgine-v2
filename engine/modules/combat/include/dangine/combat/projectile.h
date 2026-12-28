@@ -102,5 +102,27 @@ struct ProjectilePath {
 };
 ProjectilePath predictProjectile(Scene& scene, const ProjectileSpec& spec, const glm::vec3& origin, const glm::vec3& velocity,
                                  EntityId owner = kNoEntity, float dt = 1.0f / 60.0f);
+// The same flight against the level only (no hurtboxes), stopped where it first touches it: `end`
+// is that point (a bounce, or where it ends on the level), or where it ends in the air.
+ProjectilePath predictFirstContact(Scene& scene, const ProjectileSpec& spec, const glm::vec3& origin, const glm::vec3& velocity,
+                                   float dt = 1.0f / 60.0f);
+
+// The launch pitch whose first contact with the level lands at `target`'s distance along `flatDir`
+// (the shot's heading; the power stays `speed`): sampled every stepDeg from minDeg to maxDeg, then
+// halved `refine` times at the first crossing (the flatter arc, or the lob with highArc). Out of
+// reach: the pitch that comes nearest, `reaches` false.
+struct LaunchAimOptions {
+    float minDeg = -80.0f, maxDeg = 80.0f, stepDeg = 5.0f;
+    int refine = 8;
+    bool highArc = false;
+    float dt = 1.0f / 60.0f;
+};
+struct LaunchAim {
+    float pitchDeg = 0.0f;
+    glm::vec3 contact{0.0f}; // where that pitch first touches
+    bool reaches = false;
+};
+LaunchAim solveLaunchPitch(Scene& scene, const ProjectileSpec& spec, const glm::vec3& origin, const glm::vec3& flatDir, float speed,
+                           const glm::vec3& target, const LaunchAimOptions& options = {});
 
 } // namespace dangine::combat

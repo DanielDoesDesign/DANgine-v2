@@ -1,0 +1,9 @@
+id,mode,recoil,recoil_max,recoil_recover
+machine_gun,direct,1.5,15,30
+grenade_launcher,first_bounce,0,0,0
+disc_launcher,direct,0,0,0
+shotgun,direct,0,0,0
+laser_rifle,direct,0,0,0
+repair_gun,direct,0,0,0
+plasma_launcher,direct,0,0,0
+mortar_gun,direct,0,0,0

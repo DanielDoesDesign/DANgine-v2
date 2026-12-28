@@ -3,6 +3,7 @@
 #include "agents/movement/move_actions.h"
 #include "agents/visual/torso.h"
 #include "guns/fire_modes.h"
+#include "guns/gun_aim.h"
 #include "items/inventory.h"
 
 #include <dangine/agent.h>
@@ -48,6 +49,17 @@ std::optional<glm::vec3> flatAim(const Scene& scene, const Transform& t, const g
     if (glm::length(dir) < 1e-4f) return std::nullopt;
     return glm::normalize(dir);
 }
+
+// Where `shooter`'s shot of `gun` leaves and goes (fire and plan both).
+std::optional<ShotPlan> shotFrom(const Scene& scene, EntityId shooter, const GunSpec& gun, const glm::vec3* aim, float pitchDeg) {
+    const Transform* t = scene.registry.get<Transform>(shooter);
+    if (!t) return std::nullopt;
+    const auto flat = flatAim(scene, *t, aim);
+    if (!flat) return std::nullopt;
+    const float up = glm::radians(pitchDeg);
+    return ShotPlan{&gun, t->position + glm::vec3(0.0f, kMuzzleHeight, 0.0f) + *flat * 0.3f,
+                    glm::normalize(*flat * std::cos(up) + glm::vec3(0.0f, std::sin(up), 0.0f)), aim ? *aim : t->position + *flat};
+}
 } // namespace
 
 void GunController::init(Scene& scene, particles::ParticleSystem& particles) {
@@ -59,8 +71,14 @@ void GunController::init(Scene& scene, particles::ParticleSystem& particles) {
     watch("sf_gun_slot", [this] { return slot_; }, "Squadfare: the gun in hand, its slot 1..8");
     watch("sf_gun_cooldown", [this] { return cooldown_; }, "Squadfare: seconds until the gun in hand fires again");
     watch("sf_gun_shots", [this] { return shots_; }, "Squadfare: shots the player has fired");
-    watch("sf_gun_pitch", [this] { return pitch_; }, "Squadfare: the arm's pitch level 0..6 (3 flat, 6 the highest)");
-    watch("sf_gun_pitch_deg", [this] { return pitchDegrees(); }, "Squadfare: the arm's pitch, degrees (+ up)");
+    watch("sf_gun_pitch", [this] { return pitch(); }, "Squadfare: the torso's pitch column level 0..6 (3 flat, 6 the highest), nearest the arm's angle");
+    watch("sf_gun_pitch_deg", [this] { return pitchDegrees(); }, "Squadfare: the arm's angle, degrees (+ up): tracked toward the cursor's ground point, plus recoil");
+    watch("sf_gun_recoil", [this] { return recoilDeg_; }, "Squadfare: the gun's recoil climb now, degrees (gun_aim.csv)");
+    watch("sf_gun_reaches", [this] { return reaches_ ? 1.0 : 0.0; }, "Squadfare: 1 when a first_bounce gun can land its first bounce on the cursor's point");
+    watch("sf_aim_ground_on", [this] { return ground_ ? 1.0 : 0.0; }, "Squadfare: 1 when the cursor's ray meets the level (the guns aim at that point)");
+    watch("sf_aim_ground_x", [this] { return ground_ ? ground_->x : 0.0f; }, "Squadfare: the level's point under the cursor, x");
+    watch("sf_aim_ground_y", [this] { return ground_ ? ground_->y : 0.0f; }, "Squadfare: the level's point under the cursor, y (its height)");
+    watch("sf_aim_ground_z", [this] { return ground_ ? ground_->z : 0.0f; }, "Squadfare: the level's point under the cursor, z");
 
     Scene* sc = &scene;
     Console& con = console();
@@ -84,11 +102,13 @@ void GunController::init(Scene& scene, particles::ParticleSystem& particles) {
         const GunSpec* g = active();
         out += g ? std::format("{} {}\n", g->slot, g->name) : "none\n";
     });
-    con.addCommand("sf_pitch", "sf_pitch [0..6]: the arm's pitch level (3 flat, 6 the highest: +30 degrees)", [this](const Console::Args& a, std::string& out) {
-        float n = 0.0f;
-        if (a.size() > 1 && number(a[1], n)) pitch_ = std::clamp(static_cast<int>(n), 0, kGunPitchLevels - 1);
-        out += std::format("pitch {} ({:+.0f} degrees)\n", pitch_, pitchDegrees());
-    });
+    con.addCommand("sf_pitch", "sf_pitch [0..6|auto]: hold the arm at a pitch level (3 flat, 6 the highest: +30 degrees), or follow the cursor again (auto, the default)",
+                   [this](const Console::Args& a, std::string& out) {
+                       float n = 0.0f;
+                       if (a.size() > 1 && a[1] == "auto") manualPitch_ = false;
+                       else if (a.size() > 1 && number(a[1], n)) pitch_ = std::clamp(static_cast<int>(n), 0, kGunPitchLevels - 1), manualPitch_ = true;
+                       out += std::format("pitch {} ({:+.1f} degrees, {})\n", pitch(), pitchDegrees(), manualPitch_ ? "held" : "auto");
+                   });
 }
 
 const GunSpec* GunController::active() const { return inSlot(slot_); }
@@ -123,7 +143,40 @@ void GunController::setLoadout(const std::vector<std::string>& gunIds) {
     slot_ = 1;
 }
 
-float GunController::pitchDegrees() const { return kPitchDegrees[static_cast<std::size_t>(std::clamp(pitch_, 0, kGunPitchLevels - 1))]; }
+float GunController::pitchDegrees() const {
+    if (manualPitch_) return kPitchDegrees[static_cast<std::size_t>(std::clamp(pitch_, 0, kGunPitchLevels - 1))];
+    return std::clamp(trackedDeg_ + recoilDeg_, -85.0f, 85.0f);
+}
+
+int GunController::pitch() const {
+    const float deg = pitchDegrees();
+    int best = kGunPitchFlat;
+    for (int i = 0; i < kGunPitchLevels; ++i)
+        if (std::abs(kPitchDegrees[static_cast<std::size_t>(i)] - deg) < std::abs(kPitchDegrees[static_cast<std::size_t>(best)] - deg)) best = i;
+    return best;
+}
+
+void GunController::track(Scene& scene) {
+    const GunSpec* gun = active();
+    if (!gun || !ground_) { trackedDeg_ = 0.0f, reaches_ = true; return; }
+    const auto shot = shotFrom(scene, scene.playerEntity, *gun, &*ground_, 0.0f);
+    if (!shot) return; // the point straight below: keep the last angle
+    const glm::vec3 flat = shot->dir; // at pitch 0: the flat heading
+    const glm::vec3 to = *ground_ - shot->muzzle;
+    if (gunAim(gun->id).mode == AimMode::FirstBounce) {
+        if (const cb::ProjectileSpec* spec = cb::findProjectile(gun->projectile)) {
+            // Solved again only when the gun, the muzzle or the point moved (a few launches each time).
+            if (solvedGun_ == gun && glm::length(solvedFrom_ - shot->muzzle) < 0.01f && glm::length(solvedAt_ - *ground_) < 0.01f) return; // (reaches_ as solved)
+            solvedGun_ = gun, solvedFrom_ = shot->muzzle, solvedAt_ = *ground_;
+            const float speed = gun->speed > 0.0f ? gun->speed : spec->speed; // projectile_launcher.cpp
+            const cb::LaunchAim solved = cb::solveLaunchPitch(scene, *spec, shot->muzzle, flat, speed, *ground_);
+            trackedDeg_ = solved.pitchDeg, reaches_ = solved.reaches;
+            return;
+        }
+    }
+    reaches_ = true;
+    trackedDeg_ = glm::degrees(std::atan2(to.y, std::max(glm::dot(to, flat), 0.05f))); // straight at it
+}
 
 void GunController::update(Scene& scene, float dt, const glm::vec3* aim, bool canFire) {
     Input& in = input();
@@ -139,16 +192,22 @@ void GunController::update(Scene& scene, float dt, const glm::vec3* aim, bool ca
         const int index = at == held.end() ? 0 : static_cast<int>(at - held.begin()), n = static_cast<int>(held.size());
         if (intent && intent->hit(moveActions().nextGun)) select(held[static_cast<std::size_t>((index + 1) % n)]);
         if (intent && intent->hit(moveActions().prevGun)) select(held[static_cast<std::size_t>((index + n - 1) % n)]);
+        // The wheel cycles them too (down: next). The zoom is on T and G (camera/zoom_keys.h).
+        if (const float wheel = in.mouseWheel(); wheel != 0.0f) select(held[static_cast<std::size_t>((index + (wheel < 0.0f ? 1 : n - 1)) % n)]);
     }
-    // pitch_up / pitch_down: the wheel (away: up). The zoom is on T and G (camera/zoom_keys.h).
-    if (const float wheel = in.mouseWheel(); wheel != 0.0f)
-        pitch_ = std::clamp(pitch_ + (wheel > 0.0f ? 1 : -1), 0, kGunPitchLevels - 1);
-    if (Torso* torso = scene.registry.get<Torso>(scene.playerEntity)) torso->pitch = (kGunPitchLevels - 1) - pitch_; // column 0: the arm highest
+    const GunSpec* gun = active();
+    const GunAim& aimRow = gunAim(gun ? gun->id : std::string());
+    const bool trigger = intent && intent->holding(moveActions().shoot) && canFire;
+    if (!trigger) recoilDeg_ = std::max(0.0f, recoilDeg_ - aimRow.recoilRecover * dt); // eases back once the trigger is let go
+    track(scene); // the arm's angle toward the cursor's point on the level
+    if (Torso* torso = scene.registry.get<Torso>(scene.playerEntity)) torso->pitch = (kGunPitchLevels - 1) - pitch(); // column 0: the arm highest
 
     cooldown_ = std::max(0.0f, cooldown_ - dt);
-    const GunSpec* gun = active();
     if (!gun || !canFire || !intent || !intent->holding(moveActions().shoot) || cooldown_ > 0.0f) return;
-    if (fire(scene, scene.playerEntity, *gun, aim, pitchDegrees())) cooldown_ = gun->interval, ++shots_;
+    if (fire(scene, scene.playerEntity, *gun, ground_ ? &*ground_ : aim, pitchDegrees())) {
+        cooldown_ = gun->interval, ++shots_;
+        recoilDeg_ = std::min(recoilDeg_ + aimRow.recoil, aimRow.recoilMax); // the kick, felt by the next shot
+    }
 }
 
 void GunController::updateAgents(Scene& scene, float dt) {
@@ -166,22 +225,10 @@ void GunController::updateAgents(Scene& scene, float dt) {
     });
 }
 
-namespace {
-// Where `shooter`'s shot of `gun` leaves and goes (fire and plan both).
-std::optional<ShotPlan> shotFrom(const Scene& scene, EntityId shooter, const GunSpec& gun, const glm::vec3* aim, float pitchDeg) {
-    const Transform* t = scene.registry.get<Transform>(shooter);
-    if (!t) return std::nullopt;
-    const auto flat = flatAim(scene, *t, aim);
-    if (!flat) return std::nullopt;
-    const float up = glm::radians(pitchDeg);
-    return ShotPlan{&gun, t->position + glm::vec3(0.0f, kMuzzleHeight, 0.0f) + *flat * 0.3f,
-                    glm::normalize(*flat * std::cos(up) + glm::vec3(0.0f, std::sin(up), 0.0f)), aim ? *aim : t->position + *flat};
-}
-} // namespace
 
 std::optional<ShotPlan> GunController::plan(const Scene& scene, const glm::vec3* aim) const {
     const GunSpec* gun = active();
-    return gun ? shotFrom(scene, scene.playerEntity, *gun, aim, pitchDegrees()) : std::nullopt;
+    return gun ? shotFrom(scene, scene.playerEntity, *gun, ground_ ? &*ground_ : aim, pitchDegrees()) : std::nullopt;
 }
 
 bool GunController::fire(Scene& scene, EntityId shooter, const GunSpec& gun, const glm::vec3* aim, float pitchDeg) {
