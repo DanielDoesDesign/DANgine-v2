@@ -118,6 +118,12 @@ void turnRig(Scene& scene, int steps) {
 }
 
 namespace {
+// Where the target was on the last follow: a jump of more than kTeleport metres between two follows
+// is a teleport (respawn, level load, player_teleport). The camera's own lag is not: a fast climb or
+// fall leaves the eased camera far behind, and it keeps easing (the source always lerps).
+constexpr float kTeleport = 4.0f;
+glm::vec3 g_lastTarget{0.0f};
+bool g_hasLast = false;
 } // namespace
 
 void cameraRigKeys(Scene& scene, Input& in, float dt) {
@@ -159,9 +165,11 @@ void cameraRigFollow(Scene& scene, Input& in, const glm::vec3& target, float dt)
     }
     if (g_follow) g->r.followRate = g_follow->asFloat();
     const glm::vec3 d = target - g->t.position;
+    const bool teleported = !g_hasLast || glm::length(target - g_lastTarget) > kTeleport;
+    g_lastTarget = target, g_hasLast = true;
     if (g->r.followRate <= 0.0f) { // locked: the player is the dead centre, blended with it
         g->t.position = target;
-    } else if (glm::length(d) > 4.0f) { // a teleport: there at once
+    } else if (teleported) { // there at once
         g->t.position = target;
         snapPose(scene, g->e);
     } else {
