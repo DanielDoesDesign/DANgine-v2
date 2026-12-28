@@ -80,6 +80,7 @@ struct SpriteVisual {
     // A second layer drawn over the first on the same quad (a torso over the legs): 0 for none.
     TextureHandle overlay = 0;
     glm::vec4 overlayUv{0.0f, 0.0f, 1.0f, 1.0f};
+    bool playerLayer = false; // drawn on the player layer, never snapped (SpriteStyle::playerLayer)
 };
 
 // Drawn white for `time` more seconds (the hit flash; flashSystem counts it down, flash() starts it).

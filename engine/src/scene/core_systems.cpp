@@ -248,8 +248,9 @@ void renderSystem(Scene& scene, Renderer& r, double time, const AreaCull* cull) 
         const float bob = s.bob * static_cast<float>(std::sin(at * 3.0));
         const Flash* fl = reg.get<Flash>(e);
         SpriteStyle style{s.facing, s.depthOffset, s.lift, (fl && fl->time > 0.0f) ? 1.0f : 0.0f};
+        style.playerLayer = s.playerLayer;
         glm::vec3 at3 = t.position + glm::vec3(0, bob, 0);
-        if (scene.drawSnap) at3 = scene.drawSnap(at3);
+        if (scene.drawSnap && !s.playerLayer) at3 = scene.drawSnap(at3); // the player layer is placed where it is
         const glm::vec4 tint(mark(e, hurt(e, light)), 1.0f);
         r.drawSprite(s.texture, at3, s.size, s.uvRect.z > s.uvRect.x ? s.uvRect : spriteFrame(frame, s.frames), tint, style);
         if (s.overlay) { // the second layer, a hair nearer the camera so it wins on the same quad

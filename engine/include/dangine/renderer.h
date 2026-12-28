@@ -157,6 +157,11 @@ struct SpriteStyle {
     float lift = 0.0f;
     float flash = 0.0f;           // 0..1: the colour blends to white (the hit flash), fog still applies
     glm::vec3 up{0.0f, 1.0f, 0.0f}; // Ground only: the surface normal it lies across
+    // Drawn on the player layer (RenderLayer::Player), not into the frame: its own pass at the window's
+    // resolution after the upscale, placed where it really is (no texel snap), its art still at the
+    // world's texel size, hidden where the world's depth is nearer. Without an upscale (no blit) it is
+    // drawn with the other sprites.
+    bool playerLayer = false;
 };
 
 // GPU resources alive right now (meshes and textures the renderer created and not yet destroyed),
@@ -176,6 +181,7 @@ enum class RenderLayer : unsigned {
     Frame2D,  // the 2D calls on UILayer::Frame: the low-res canvas (menus drawn there)
     Screen2D, // the 2D calls on UILayer::Screen: the HUD over the upscaled picture
     Overlay,  // drawOverlayMesh / drawOverlayWire: gizmos, wireframes
+    Player,   // drawSprite with SpriteStyle::playerLayer: its own pass at window resolution
     Count
 };
 

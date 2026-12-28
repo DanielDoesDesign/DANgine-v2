@@ -24,6 +24,13 @@ layout(location = 1) uniform vec4 uTint; // per draw: light/colour for dynamic o
 layout(location = 2) uniform float uFlash; // per draw: 0..1 towards white (a sprite's hit flash)
 layout(location = 3) uniform float uCoverage; // per draw: 1 solid; less keeps that share of pixels (ordered dither)
 layout(location = 4) uniform float uLit; // per draw: 1 lights the mesh with the world light (MeshData::lit); 0 baked
+// The player layer (SpriteStyle::playerLayer): drawn at window resolution after the upscale. Its art
+// is sampled as hard texels at any scale (no shimmer as it moves by fractions of one), and a pixel is
+// dropped where the world frame's depth there is nearer (the world hides the player as before).
+layout(location = 5) uniform int uPlayerLayer;
+layout(location = 6) uniform vec4 uFrameRect; // the whole world frame in this target's pixels: x, y (bottom-left), w, h
+layout(location = 7) uniform vec2 uFrameSize; // the world frame in its own texels
+layout(binding = 1) uniform sampler2D uSceneDepth; // the world frame's depth
 
 layout(std140, binding = 5) uniform Volume {
     vec4 uCamera;  // xyz, w = time
@@ -51,7 +58,17 @@ void main() {
         ivec2 p = ivec2(gl_FragCoord.xy) & 3;
         if (uCoverage <= (bayer[p.y * 4 + p.x] + 0.5) / 16.0) discard;
     }
-    vec4 tex = texture(uTex, vUV);
+    vec2 uv = vUV;
+    if (uPlayerLayer == 1) {
+        vec2 size = vec2(textureSize(uTex, 0));
+        vec2 px = vUV * size;
+        vec2 seam = floor(px + 0.5);
+        uv = (seam + clamp((px - seam) / max(fwidth(px), vec2(1e-5)), -0.5, 0.5)) / size;
+        vec2 at = (gl_FragCoord.xy - uFrameRect.xy) / uFrameRect.zw * uFrameSize;
+        ivec2 texel = clamp(ivec2(floor(at)), ivec2(0), ivec2(uFrameSize) - 1);
+        if (gl_FragCoord.z > texelFetch(uSceneDepth, texel, 0).r) discard;
+    }
+    vec4 tex = texture(uTex, uv);
     if (tex.a < 0.5) {
         discard; // cut-out transparency
     }

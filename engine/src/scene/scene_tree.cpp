@@ -21,13 +21,14 @@ struct LayerDef {
     const char* help;
 };
 
-constexpr std::array<LayerDef, 7> kLayers{{
+constexpr std::array<LayerDef, 8> kLayers{{
     {"sky", "Sky", RenderLayer::Sky, "the sky gradient, clouds and sun behind everything"},
     {"world", "World (3D)", RenderLayer::World, "level meshes, tiles, blocks and models"},
     {"sprites", "Sprites", RenderLayer::Sprites, "billboards and flat sprites: characters, foliage, pickups"},
     {"frame2d", "Frame 2D", RenderLayer::Frame2D, "2D drawn on the low-res frame, under the upscale"},
     {"screen", "Screen (HUD, UI)", RenderLayer::Screen2D, "the HUD and the game's UI panels, after the upscale"},
     {"overlay", "Overlay", RenderLayer::Overlay, "full-res meshes over the picture: gizmos"},
+    {"player", "Player layer", RenderLayer::Player, "sprites on the player layer: their own pass at window resolution"},
     {"debug", "Debug draw", RenderLayer::Count, "debug lines, boxes, labels and the screen helpers (r_debug_draw)"},
 }};
 

@@ -1,17 +1,19 @@
-"""Shows the player-jitter test on screen: the player walks a fixed pattern while the pixel camera
-switches between its two modes, named in the control banner at the top of the window.
+"""Shows the player-jitter test on screen: the player walks a fixed pattern while the game switches
+between drawing the player in the world frame and on the player layer, named in the control banner.
 
     python tools/squadfare/jitter_demo.py            # starts squadfare.exe (debug build) in a window
     python tools/squadfare/jitter_demo.py --attach   # uses a game already running with +mcp_port 7790
     options: --port 7790  --level flatland  --rounds 2  --seconds 8  --run
 
-  A  pc_shift 1 (today): the world glides by sub-texel blit shifts; the player, snapped to the
-     world's texels, slides up to half a texel and jumps back (the jitter).
-  B  pc_shift 0: the world still snaps but is not shifted, so it steps one texel at a time; the
-     player, whom the camera is locked on, stands still in the middle of the screen.
+  A  sf_player_layer 0 (before): the player is drawn in the low-res world frame, snapped to its
+     texels, while the world glides by sub-texel shifts: the player slides and jumps back (jitter).
+  B  sf_player_layer 1 (the test): the player is drawn on its own render layer, a pass at the
+     window's resolution after the upscale, placed where it really is; art still at the world's
+     texel size; hidden where the world is in front (the world's depth).
 
-At the end the game stays open on mode B with control handed back: walk about yourself, and type
-pc_shift 1 / pc_shift 0 in the console (~) to compare.
+At the end the game stays open on mode B with control handed back: walk about yourself (behind
+things too), and type sf_player_layer 0 / 1 in the console (~) to compare. pc_shift 0 is the other
+test (the world steps, nothing shifts).
 """
 import argparse
 import json
@@ -78,16 +80,16 @@ def main():
             time.sleep(frames / 60.0)
             leg += 1
 
-    modes = [("1", "A  pc_shift 1 (today): world glides, player snaps to world texels - watch the player jitter"),
-             ("0", "B  pc_shift 0 (test): world steps a texel at a time, player stands still in the middle")]
+    modes = [("0", "A  sf_player_layer 0 (before): player in the world frame, snapped - watch it jitter"),
+             ("1", "B  sf_player_layer 1 (test): player on its own render layer at window resolution")]
     for r in range(args.rounds):
         for value, text in modes:
-            call(args.port, "console_exec", {"command": f"pc_shift {value}"})
+            call(args.port, "console_exec", {"command": f"sf_player_layer {value}"})
             say(f"[{r + 1}/{args.rounds}] {text}")
             walk(args.seconds)
-    call(args.port, "console_exec", {"command": "pc_shift 0"})
+    call(args.port, "console_exec", {"command": "sf_player_layer 1"})
     call(args.port, "control_release")
-    print("done: the game is yours, on pc_shift 0 (type pc_shift 1 in the console to compare)")
+    print("done: the game is yours, on sf_player_layer 1 (type sf_player_layer 0 in the console to compare)")
 
 
 if __name__ == "__main__":

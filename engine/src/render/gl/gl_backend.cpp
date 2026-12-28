@@ -219,6 +219,8 @@ public:
             glTextureParameteri(*t, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
             glTextureParameteri(*t, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
         }
+        glCreateFramebuffers(1, &playerFbo_); // the player layer
+        glCreateTextures(GL_TEXTURE_2D, 1, &playerTex_);
         glCreateSamplers(1, &linearSampler_); // the smooth-pixel blit samples the frame bilinearly
         glSamplerParameteri(linearSampler_, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
         glSamplerParameteri(linearSampler_, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
@@ -240,6 +242,8 @@ public:
         for (GLuint f : {ovFbo_, ovResolveFbo_, ovOutFbo_}) glDeleteFramebuffers(1, &f);
         for (GLuint r : {ovColorRb_, ovDepthRb_}) glDeleteRenderbuffers(1, &r);
         for (GLuint t : {ovResolveTex_, ovOutTex_}) glDeleteTextures(1, &t);
+        glDeleteFramebuffers(1, &playerFbo_);
+        glDeleteTextures(1, &playerTex_);
         glDeleteSamplers(1, &linearSampler_);
         meshes_.forEach([](GLMesh& m) { deleteMesh(m); });
         meshes_.clear();
@@ -617,8 +621,8 @@ public:
 
     void drawSprite(TextureHandle texture, const glm::vec3& position, glm::vec2 size, const glm::vec4& uvRect,
                     const glm::vec4& tint, const SpriteStyle& style) override {
-        if (passHidden(RenderLayer::Sprites)) return;
-        sprites_.push_back({texture, position, size, uvRect, tint, style});
+        if (passHidden(style.playerLayer ? RenderLayer::Player : RenderLayer::Sprites)) return;
+        (style.playerLayer ? playerSprites_ : sprites_).push_back({texture, position, size, uvRect, tint, style});
     }
 
     void drawRect(float x, float y, float w, float h, const glm::vec4& color) override {
@@ -660,7 +664,13 @@ public:
 
     void endFrame(ImDrawData* imgui, bool integerScale, const Viewport& area, bool blit) override {
         if (offscreen_.texture) endOffscreen(); // a forgotten endOffscreen
+        const bool upscaled = blit || (area.width > 0 && area.height > 0);
+        if (!upscaled) { // no picture to put the player layer over: drawn into the frame like any sprite
+            for (SpriteItem& it : playerSprites_) it.style.playerLayer = false, sprites_.push_back(std::move(it));
+            playerSprites_.clear();
+        }
         flushSprites();
+        const Camera frameCamera = camera_; // the frame's (snapped) camera, for the player layer
         flushUI(); // (back to solid polygons for the blit and ImGui)
         lastStats_ = stats_;
         int ww = 0, wh = 0;
@@ -710,6 +720,17 @@ public:
             glBindVertexArray(emptyVao_);
             glDrawArrays(GL_TRIANGLES, 0, 3);
             glBindSampler(0, 0);
+            if (!playerSprites_.empty() && vp.width > 0 && vp.height > 0) { // the player layer over the world
+                renderPlayerLayer(vp, place.frame, frameCamera);
+                glBindFramebuffer(GL_FRAMEBUFFER, shown ? ovOutFbo_ : 0);
+                glViewport(ox + vp.x, oy + vp.y, vp.width, vp.height);
+                glDisable(GL_DEPTH_TEST);
+                glDisable(GL_CULL_FACE);
+                glEnable(GL_BLEND);
+                glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA); // premultiplied (cut-out: alpha 0 or 1)
+                composite(playerTex_);
+                glDisable(GL_BLEND);
+            }
             if (overlay) { // the overlay target is the picture's size and place
                 glViewport(ox + vp.x, oy + vp.y, vp.width, vp.height);
                 glEnable(GL_BLEND);
@@ -728,6 +749,7 @@ public:
         for (UITextItem t : screenUi_.texts()) t.screen = true, lastText_.push_back(std::move(t));
         screenUi_.clear();
         overlay_.clear();
+        playerSprites_.clear();
 
         glViewport(0, 0, ww, wh);
         if (imgui) {
@@ -991,12 +1013,79 @@ private:
 
     // Draws ovResolveTex_ over the bound framebuffer's viewport (same size): premultiplied, or
     // (straight) with the alpha divided back out.
-    void compositeOverlay(bool straight) {
+    void compositeOverlay(bool straight) { composite(ovResolveTex_, straight); }
+
+    // Draws a picture-sized texture over the bound framebuffer's viewport (premultiplied, or straight).
+    void composite(GLuint texture, bool straight = false) {
         glUseProgram(compositeProgram_);
         glProgramUniform1i(compositeProgram_, 0, straight ? 1 : 0);
-        glBindTextureUnit(0, ovResolveTex_);
+        glBindTextureUnit(0, texture);
         glBindVertexArray(emptyVao_);
         glDrawArrays(GL_TRIANGLES, 0, 3);
+    }
+
+    // The player layer into playerTex_ (the picture's size, `picture` in area pixels, GL rows; `frame`
+    // where the whole world frame lies in the same pixels, sub-pixel shift included). Its sprites go
+    // through the frame's camera mapped onto the picture, so they stand where the world shows them,
+    // but at window pixels: never snapped to the frame's texels. The world shader's player mode samples
+    // their art as hard texels and drops pixels the frame's depth has nearer.
+    void renderPlayerLayer(const Viewport& picture, const glm::vec4& frame, const Camera& camera) {
+        const int w = std::clamp(picture.width, 1, 8192), h = std::clamp(picture.height, 1, 8192);
+        if (w != playerW_ || h != playerH_) {
+            playerW_ = w, playerH_ = h;
+            glDeleteTextures(1, &playerTex_);
+            glCreateTextures(GL_TEXTURE_2D, 1, &playerTex_);
+            glTextureStorage2D(playerTex_, 1, GL_RGBA8, w, h);
+            glTextureParameteri(playerTex_, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            glTextureParameteri(playerTex_, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            glNamedFramebufferTexture(playerFbo_, GL_COLOR_ATTACHMENT0, playerTex_, 0);
+        }
+        glBindFramebuffer(GL_FRAMEBUFFER, playerFbo_);
+        glViewport(0, 0, w, h);
+        glDisable(GL_SCISSOR_TEST);
+        const float clear[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+        glClearNamedFramebufferfv(playerFbo_, GL_COLOR, 0, clear);
+        // Far to near: no depth buffer of its own, the nearer layer (the torso) drawn last.
+        const glm::vec3 fwd = camera.forward();
+        std::stable_sort(playerSprites_.begin(), playerSprites_.end(), [&](const SpriteItem& a, const SpriteItem& b) {
+            return glm::dot(a.position, fwd) - a.style.depthOffset > glm::dot(b.position, fwd) - b.style.depthOffset;
+        });
+        std::vector<SpriteRange> ranges;
+        buildSpriteVertices(std::move(playerSprites_), camera, spriteVerts_, ranges);
+        playerSprites_.clear();
+        glNamedBufferData(spriteVbo_, static_cast<GLsizeiptr>(spriteVerts_.size() * sizeof(Vertex)), spriteVerts_.data(), GL_STREAM_DRAW);
+        setWorldUniforms(glm::mat4(1.0f)); // fog, light, volume as the world had them
+        // The frame's clip space onto the picture.
+        glm::mat4 m(1.0f);
+        m[0][0] = frame.z / static_cast<float>(w);
+        m[1][1] = frame.w / static_cast<float>(h);
+        m[3][0] = (2.0f * (frame.x - static_cast<float>(picture.x)) + frame.z) / static_cast<float>(w) - 1.0f;
+        m[3][1] = (2.0f * (frame.y - static_cast<float>(picture.y)) + frame.w) / static_cast<float>(h) - 1.0f;
+        const WorldVertexUniforms vs{m * cameraProjection(camera, viewAspect()) * camera.view()};
+        lastVs_ = vs;
+        glNamedBufferSubData(worldVsUbo_, 0, sizeof(vs), &vs);
+        glProgramUniform1i(worldProgram_, 5, 1);
+        glProgramUniform4f(worldProgram_, 6, frame.x - static_cast<float>(picture.x), frame.y - static_cast<float>(picture.y), frame.z, frame.w);
+        glProgramUniform2f(worldProgram_, 7, static_cast<float>(width_), static_cast<float>(height_));
+        glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+        glDisable(GL_DEPTH_TEST);
+        glDisable(GL_CULL_FACE);
+        glDisable(GL_BLEND);
+        glUseProgram(worldProgram_);
+        glBindVertexArray(spriteVao_);
+        glBindTextureUnit(1, depthTex_);
+        glBindSampler(0, linearSampler_); // the hard-texel sampling blends across each texel edge only
+        for (const SpriteRange& range : ranges) {
+            GLuint* tex = textures_.get(range.texture);
+            glBindTextureUnit(0, tex ? *tex : 0);
+            glProgramUniform1f(worldProgram_, 2, range.flash);
+            glDrawArrays(GL_TRIANGLES, range.first, range.count);
+            ++stats_.drawCalls;
+            stats_.triangles += static_cast<std::uint32_t>(range.count / 3);
+        }
+        glBindSampler(0, 0);
+        glBindTextureUnit(1, 0);
+        glProgramUniform1i(worldProgram_, 5, 0);
     }
 
     // Sizes shownTexture (ovOutTex_): mutable storage, so it keeps its id (ImGui may hold it from
@@ -1097,11 +1186,13 @@ private:
         glTextureParameteri(colorTex_, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         glTextureParameteri(colorTex_, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTextureParameteri(colorTex_, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        glCreateRenderbuffers(1, &depthRb_);
-        glNamedRenderbufferStorage(depthRb_, GL_DEPTH_COMPONENT32F, texW_, texH_);
+        glCreateTextures(GL_TEXTURE_2D, 1, &depthTex_); // a texture: the player layer reads it
+        glTextureStorage2D(depthTex_, 1, GL_DEPTH_COMPONENT32F, texW_, texH_);
+        glTextureParameteri(depthTex_, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTextureParameteri(depthTex_, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         glCreateFramebuffers(1, &fbo_);
         glNamedFramebufferTexture(fbo_, GL_COLOR_ATTACHMENT0, colorTex_, 0);
-        glNamedFramebufferRenderbuffer(fbo_, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depthRb_);
+        glNamedFramebufferTexture(fbo_, GL_DEPTH_ATTACHMENT, depthTex_, 0);
         if (glCheckNamedFramebufferStatus(fbo_, GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
             log::error("GL: low-res framebuffer incomplete");
         }
@@ -1111,8 +1202,8 @@ private:
     void destroyTarget() {
         glDeleteFramebuffers(1, &fbo_);
         glDeleteTextures(1, &colorTex_);
-        glDeleteRenderbuffers(1, &depthRb_);
-        fbo_ = colorTex_ = depthRb_ = 0;
+        glDeleteTextures(1, &depthTex_);
+        fbo_ = colorTex_ = depthTex_ = 0;
     }
 
     SDL_Window* window_ = nullptr;
@@ -1161,7 +1252,11 @@ private:
     bool mipmaps_ = true;
     std::chrono::steady_clock::time_point started_ = std::chrono::steady_clock::now();
     float effectsTime_ = -1.0f; // setEffectsTime; < 0: the wall clock since started_
-    GLuint fbo_ = 0, colorTex_ = 0, depthRb_ = 0;
+    GLuint fbo_ = 0, colorTex_ = 0, depthTex_ = 0;
+    // The player layer: its sprites, and its own target at the picture's size (window pixels).
+    std::vector<SpriteItem> playerSprites_;
+    GLuint playerFbo_ = 0, playerTex_ = 0;
+    int playerW_ = 0, playerH_ = 0;
     // Where 3D draws go: the frame (fbo_) or a render texture between begin/endOffscreen.
     GLuint drawFbo_ = 0;
     int drawW_ = 0, drawH_ = 0;
