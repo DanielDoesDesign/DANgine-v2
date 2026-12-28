@@ -68,7 +68,7 @@ how it appears there is the user's call (asked each time; `CLAUDE.md`).
 |---|---|
 | File | Save, Save as, New level, Open level, Level info, Recent, Data tables, Quit |
 | Edit | Undo, Redo, Duplicate, Delete, Set player start at the camera |
-| View | the viewport: the camera (home mode, fly, free rotation over an iso camera) and the views' layout (Four views, 3D only, Frame selection, Reset layout); then a tick per **floating panel** (`StudioPanel`: studio only, hidden until ticked; the game's come from `EditorLayer::studioPanels`) |
+| View | the viewport: the camera (home mode, fly, free rotation over an iso camera) and the views' layout (Four views, 3D only, Frame selection, Reset layout); then a tick per **floating panel** (`StudioPanel`: studio only, hidden until ticked; the editor's own is **World lighting** (@ref environment); the game's come from `EditorLayer::studioPanels`) |
 | Play | Play from the player start (F4), Edit in the full window on foot (Enter) |
 | Settings | a click: the Editor settings window. Its **Editor controls** page rebinds the editor's own keys; **Game controls** the game's actions (Keyboard and Controller columns). The engine's keys (F1, F4, F10, F12) are in F12 > Settings > Bindings. Key bindings are the studio's only: Quick Edit stays light |
 | Light mode / Dark mode | a click: the light / dark switch (below); in Quick Edit's bar too |

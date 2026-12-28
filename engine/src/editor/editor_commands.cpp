@@ -35,6 +35,18 @@ void registerEditorCommands(Editor& editor) {
                              static const char* kNames[] = {"level", "tables", "ui"};
                              out += std::format("tab {}\n", kNames[static_cast<int>(ed->studioTab())]);
                          });
+    console().addCommand("ed_env", "ed_env: the open level's environment (World lighting): its own or the game's, and what the scene shows",
+                         [ed](const Console::Args&, std::string& out) {
+                             if (!ed->hasScene()) return void(out += "no level\n");
+                             const Environment e = ed->levelEnvironment();
+                             const auto v = [](const glm::vec3& c) { return std::format("{:.3f} {:.3f} {:.3f}", c.x, c.y, c.z); };
+                             out += std::format("ambient {}  sun {}  to sun {}\n", v(e.light.ambient), v(e.light.sunColor), v(e.light.toSun));
+                             out += std::format("fog {} {} {:.1f}..{:.1f}  sky {} top {} horizon {} bottom {}\n", e.fog ? "on" : "off", v(e.fogColor),
+                                                e.fogStart, e.fogEnd, e.sky ? "on" : "off", v(e.skyTop), v(e.skyHorizon), v(e.skyBottom));
+                             const LevelView& view = ed->scene().world.view;
+                             out += std::format("scene: ambient {}  fog in ortho {}  backdrop {}  environment-lit {}\n", v(view.light.ambient),
+                                                view.fog.inOrtho ? 1 : 0, view.sky && view.sky->backdrop ? 1 : 0, view.environmentLit ? 1 : 0);
+                         });
     console().addCommand("ed_levels", "ed_levels: the level files the studio's Open level dialog lists (name, title, kind, size)",
                          [](const Console::Args&, std::string& out) {
                              for (const LevelInfo& l : listLevels())

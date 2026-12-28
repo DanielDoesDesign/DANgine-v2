@@ -6,6 +6,7 @@
 // registry and rebuilds everything for the level. The game takes part through Scene::levelHooks
 // (what carries across, generators, its entity params, the player); an outdoor level needs
 // Scene::chunks.
+#include <dangine/environment.h>
 #include <dangine/scene_commands.h>
 #include <dangine/scene.h>
 
@@ -75,6 +76,8 @@ struct LevelFiles {
     // A new level's document from its file name and its metadata (the fields above). Empty: the name, the
     // metadata and no entities (newLevelDocument).
     std::function<nlohmann::ordered_json(const std::string& name, const nlohmann::ordered_json& meta)> create;
+    // The environment a level without its own "environment" (or a key of it) gets (environment.h).
+    Environment environment;
 };
 void setLevelFiles(LevelFiles files);
 const LevelFiles& levelFiles();

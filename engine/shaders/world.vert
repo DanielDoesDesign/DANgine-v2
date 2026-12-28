@@ -14,6 +14,7 @@ layout(location = 0) out vec2 vUV;
 layout(location = 1) out vec4 vColor;
 layout(location = 2) out float vDepth;
 layout(location = 3) out vec3 vWorld;
+layout(location = 4) out vec3 vNormal; // world space, for the world light
 
 void main() {
     vec4 world = uModel * vec4(aPosition, 1.0);
@@ -22,4 +23,5 @@ void main() {
     vColor = aColor;
     vDepth = gl_Position.w; // view-space distance along the view axis
     vWorld = world.xyz;
+    vNormal = mat3(uModel) * aNormal;
 }

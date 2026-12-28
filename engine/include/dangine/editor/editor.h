@@ -26,6 +26,7 @@
 #include <dangine/editor/entity_props.h>
 #include <dangine/scene.h>
 #include <dangine/editor/level_files.h>
+#include <dangine/environment.h>
 #include <dangine/vector_canvas.h>
 
 #include <dangine/dangine.h>
@@ -177,7 +178,13 @@ public:
     // the views. Off: Quick Edit (the game's QuickEdit says what it shows).
     void setStudio(bool on) { studio_ = on; }
     void setQuickEdit(QuickEdit quick) { quick_ = std::move(quick); }
-    void setStudioPanels(std::vector<StudioPanel> panels) { studioPanels_ = std::move(panels); }
+    // The game's floating panels, after the editor's own (World lighting).
+    void setStudioPanels(std::vector<StudioPanel> panels);
+    // The open level's environment (its document's "environment" over the game's), and setting it: into
+    // the document and the scene, live (relight: the entities' light too, once a control is let go).
+    Environment levelEnvironment() const;
+    void setLevelEnvironment(const Environment& env, bool relight);
+    void worldLightingUi(); // View > World lighting (editor_environment.cpp)
     // A floating studio panel shown (StudioPanel: hidden until ticked).
     bool floatingShown(const std::string& id) const;
     bool ownsCamera() const { return studio_ || quick_.camera; } // the editor's camera drives the view
@@ -576,7 +583,8 @@ private:
     void quickSelection(); // the Selection panel: what the cursor is on, the selection and its actions, undo / redo
     void quickCamera();    // the Camera panel: free rotation
     QuickEdit quick_;
-    std::vector<StudioPanel> studioPanels_; // the game's floating studio panels
+    // The floating studio panels: the editor's (World lighting), then the game's.
+    std::vector<StudioPanel> studioPanels_{{"world_lighting", "World lighting", [](Editor& e) { e.worldLightingUi(); }}};
     std::map<std::string, bool> quickShown_; // Settings > View's ticks (a panel not in it: shown)
     // The studio's panels (Settings > View): Tools, Scene tree, Properties and the game's
     // (QuickEdit::panels, docked under Tools), each closable; kept in "quick_edit" too ("studio").

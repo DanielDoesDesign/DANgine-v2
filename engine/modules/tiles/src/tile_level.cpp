@@ -116,13 +116,10 @@ TileMaterials loadMaterials(const std::string& file, const std::string& name, st
     return m;
 }
 
-TileLook lookOf(const json& level) {
+// The tiles' colours only: the light is the level's environment, the renderer's (environment.h).
+TileLook lookOf(const json&) {
     TileLook look;
-    look.ambient = vec3Of(level.value("ambient", json()), look.ambient);
-    const json sun = level.value("sun", json::object());
-    const glm::vec3 dir = vec3Of(sun.value("direction", json()), look.toSun);
-    if (glm::dot(dir, dir) > 0.0f) look.toSun = glm::normalize(dir);
-    look.sunColor = vec3Of(sun.value("color", json()), look.sunColor);
+    look.lit = true;
     return look;
 }
 
@@ -302,16 +299,15 @@ bool loadTiles(Scene& scene, const json& level) {
     scene.loadStats.mark("entities");
     reportLoadProgress(scene, "lighting", 0.0f);
 
-    // Light for the entities: ambient and sun, blocked by the collision.
-    scene.world.lighting.sunDirection = look->toSun;
-    scene.world.lighting.sunColor = look->sunColor;
+    // Light for the entities: the environment's ambient and sun (applyEnvironment, after this load,
+    // works it out), blocked by the collision.
+    scene.world.view.environmentLit = true;
     scene.world.lighting.lineOfSight = [&collision](const glm::vec3& from, const glm::vec3& to) {
         const glm::vec3 d = to - from;
         const float len = glm::length(d);
         RayHit hit;
         return len < 0.05f || !collision.raycast(from, d / len, len - 0.02f, hit);
     };
-    lightingSystem(scene);
     scene.loadStats.mark("lighting");
 
     const json fog = level.value("fog", json::object());

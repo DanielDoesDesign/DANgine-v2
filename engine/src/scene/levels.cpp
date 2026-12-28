@@ -662,6 +662,7 @@ bool loadLevel(Scene& scene, const std::string& name, const std::string& spawn) 
             scene.world.title = std::move(meta.title);
             scene.world.description = std::move(meta.description);
             scene.world.modes = std::move(meta.modes);
+            applyEnvironment(scene, readEnvironment(j, levelFiles().environment), true); // light, fog, sky (environment.h)
             // Volumetric haze over the distance fog ("fog": density, heightBase, heightFalloff,
             // scatter); every level gets a light one unless it says otherwise.
             const json fj = j.value("fog", json::object());

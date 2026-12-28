@@ -42,11 +42,16 @@ struct alignas(16) WorldVertexUniforms { // per camera (the model matrix is a pl
 struct alignas(16) SkyUniforms {
     float invViewProj[16];
     float zenith[4], horizon[4], ground[4], sunDir[4], sunColor[4], clouds[4], cameraPos[4], cloudColor[4];
+    float mode[4]; // x = 1: the backdrop (a screen gradient)
 };
 
 struct alignas(16) WorldFragmentUniforms {
     float fogColor[4];  // rgb, unused
-    float fogParams[4]; // start, end, lightLevels, unused
+    float fogParams[4]; // start, end, lightLevels, brightness
+    float ambient[4];   // rgb (the world light, on lit meshes)
+    float sunColor[4];  // rgb
+    float toSun[4];     // xyz
+    float view[4];      // xyz the camera's forward, w = 1: fog measured along it (an orthographic view's)
 };                      // (the per-draw tint is a plain uniform, location 1)
 
 // Per frame (binding 5): the camera, the haze and the lights it scatters.

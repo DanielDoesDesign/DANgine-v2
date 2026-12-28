@@ -52,6 +52,11 @@ bool Editor::studioShown(const std::string& id) const {
     return it == studioShown_.end() || it->second;
 }
 
+void Editor::setStudioPanels(std::vector<StudioPanel> panels) {
+    studioPanels_.resize(1); // the editor's own: World lighting
+    for (StudioPanel& p : panels) studioPanels_.push_back(std::move(p));
+}
+
 bool Editor::floatingShown(const std::string& id) const {
     const auto it = studioShown_.find(id);
     return it != studioShown_.end() && it->second;

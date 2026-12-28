@@ -37,8 +37,10 @@ struct TileMaterials {
 // The table where material id == layer, for `count` ids (a map without a material database).
 TileMaterials identityMaterials(int columns, int rows, int cellPixels = 64);
 
-// How the meshes are lit and coloured: light = ambient + sun * max(0, n . toSun), baked into the vertex colours.
+// How the meshes are lit and coloured: light = ambient + sun * max(0, n . toSun), baked into the vertex
+// colours; or, `lit`, left to the renderer (MeshData::lit: the level's environment, environment.h).
 struct TileLook {
+    bool lit = false;
     glm::vec3 ambient{0.6f};
     glm::vec3 sunColor{0.55f};
     glm::vec3 toSun{0.37f, 0.84f, 0.4f}; // unit length

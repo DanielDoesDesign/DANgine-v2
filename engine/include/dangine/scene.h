@@ -51,7 +51,11 @@ struct LevelView {
     };
     std::vector<Static> statics;
     FogSettings fog;
-    std::optional<SkySettings> sky; // outdoors
+    WorldLight light;               // on lit meshes (MeshData::lit): the level's environment (environment.h)
+    // The level kind leaves its light to the environment (the tile levels): the entities' light (the
+    // sun, the map's ambient) comes from it too, and is worked out again when it changes.
+    bool environmentLit = false;
+    std::optional<SkySettings> sky; // outdoors; an environment's backdrop
     glm::vec3 clearColor{0.0f};
     float viewDistance = 120.0f;
 };

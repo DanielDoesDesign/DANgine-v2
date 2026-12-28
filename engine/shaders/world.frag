@@ -7,6 +7,7 @@ layout(location = 0) in vec2 vUV;
 layout(location = 1) in vec4 vColor;
 layout(location = 2) in float vDepth;
 layout(location = 3) in vec3 vWorld;
+layout(location = 4) in vec3 vNormal;
 layout(location = 0) out vec4 oColor;
 
 layout(binding = 0) uniform sampler2D uTex;
@@ -14,10 +15,15 @@ layout(binding = 0) uniform sampler2D uTex;
 layout(std140, binding = 2) uniform WorldFS { // per camera / fog change
     vec4 uFogColor;  // rgb
     vec4 uFogParams; // x = start, y = end, z = light levels (0 = smooth), w = brightness (gamma)
+    vec4 uAmbient;   // rgb: the world light on lit meshes
+    vec4 uSunColor;  // rgb
+    vec4 uToSun;     // xyz
+    vec4 uView;      // xyz the camera's forward, w = 1: fog measured along it (orthographic)
 };
 layout(location = 1) uniform vec4 uTint; // per draw: light/colour for dynamic objects
 layout(location = 2) uniform float uFlash; // per draw: 0..1 towards white (a sprite's hit flash)
 layout(location = 3) uniform float uCoverage; // per draw: 1 solid; less keeps that share of pixels (ordered dither)
+layout(location = 4) uniform float uLit; // per draw: 1 lights the mesh with the world light (MeshData::lit); 0 baked
 
 layout(std140, binding = 5) uniform Volume {
     vec4 uCamera;  // xyz, w = time
@@ -41,7 +47,9 @@ void main() {
     if (tex.a < 0.5) {
         discard; // cut-out transparency
     }
-    vec3 color = mix(tex.rgb * vColor.rgb * uTint.rgb, vec3(1.0), uFlash);
+    vec3 light = vec3(1.0);
+    if (uLit > 0.5) light = uAmbient.rgb + uSunColor.rgb * max(dot(normalize(vNormal), uToSun.xyz), 0.0);
+    vec3 color = mix(tex.rgb * vColor.rgb * light * uTint.rgb, vec3(1.0), uFlash);
     float levels = uFogParams.z;
 
     vec3 ray = vWorld - uCamera.xyz;
@@ -50,7 +58,8 @@ void main() {
 
     // Distance fog, and height haze: density d(y) = density * exp(-falloff * (y - base)),
     // integrated along the ray from the eye to this point.
-    float fog = clamp((vDepth - uFogParams.x) / max(uFogParams.y - uFogParams.x, 0.001), 0.0, 1.0);
+    float depth = uView.w > 0.5 ? dot(ray, uView.xyz) : vDepth; // an orthographic view: along its axis
+    float fog = clamp((depth - uFogParams.x) / max(uFogParams.y - uFogParams.x, 0.001), 0.0, 1.0);
     float density = uVolume.x;
     if (density > 0.0) {
         float fall = max(uVolume.z, 1e-3);

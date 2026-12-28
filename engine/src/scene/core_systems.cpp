@@ -372,6 +372,7 @@ LevelDrawStats drawLevel(Scene& scene, Renderer& r, const Camera& camera, double
     FogSettings fog = view.fog;
     if (!haze) fog.density = fog.scatter = 0.0f;
     r.setFog(fog);
+    r.setWorldLight(view.light);
     // Level meshes outside the view are skipped (the renderer draws whatever it is given).
     const float aspect = static_cast<float>(r.targetWidth()) / static_cast<float>(std::max(r.targetHeight(), 1));
     const Frustum frustum = cameraFrustum(camera, aspect);

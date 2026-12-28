@@ -5,6 +5,7 @@
 #include <dangine/levels.h>
 #include <dangine/tiles/tile_map.h>
 
+#include <glm/geometric.hpp>
 #include <nlohmann/json.hpp>
 
 #include <format>
@@ -46,6 +47,12 @@ void registerLevelFormat() {
             {{{"type", "player_start"}, {"pos", {x, 0.0, z}}, {"yaw", 0.0}, {"name", "SpawnPoint"}, {"groups", {"spawn_any", "spawn_freeroam"}}}});
         return doc;
     };
+    // A level's environment unless it has its own (environment.h): the light the tile meshes were baked
+    // with before (ambient 0.6, sun 0.55); fog and sky off, their colours from the source's
+    // CT/environment/world_environment.tscn (fog_light_color, the procedural sky's horizon).
+    files.environment.light = {glm::vec3(0.6f), glm::vec3(0.55f), glm::normalize(glm::vec3(0.37f, 0.84f, 0.4f))};
+    files.environment.fogColor = {0.614f, 0.757f, 0.847f};
+    files.environment.skyHorizon = {0.662f, 0.672f, 0.687f};
     dangine::setLevelFiles(std::move(files));
 }
 

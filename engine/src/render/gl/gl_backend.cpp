@@ -109,6 +109,7 @@ struct GLMesh {
     GLuint vao = 0, vbo = 0, ibo = 0;
     GLsizei indexCount = 0;
     GLenum mode = GL_TRIANGLES; // GL_LINES for MeshData::lines
+    bool lit = false;           // MeshData::lit: the world light on it
     std::uint64_t bytes = 0;    // vertex + index buffers (resourceStats)
 };
 
@@ -307,7 +308,7 @@ public:
     bool uiHidden() const { return !layerShown(uiLayer_ == UILayer::Screen ? RenderLayer::Screen2D : RenderLayer::Frame2D); }
 
     void drawSky(const SkySettings& sky) override {
-        if (camera_.ortho || passHidden(RenderLayer::Sky)) return; // no view rays to shade: every pixel looks the same way
+        if ((camera_.ortho && !sky.backdrop) || passHidden(RenderLayer::Sky)) return; // no view rays to shade: every pixel looks the same way
         glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
         const glm::mat4 inv = glm::inverse(cameraProjection(camera_, viewAspect()) * camera_.view());
         SkyUniforms u{};
@@ -321,6 +322,7 @@ public:
         put(u.clouds, {sky.cloudCover, sky.cloudHeight, sky.time}, static_cast<float>(sky.bands));
         put(u.cameraPos, camera_.position, 1.0f);
         put(u.cloudColor, sky.cloudColor, 1.0f);
+        put(u.mode, {sky.backdrop ? 1.0f : 0.0f, 0.0f, 0.0f}, 0.0f);
         glNamedBufferSubData(skyUbo_, 0, sizeof(u), &u);
         glBindFramebuffer(GL_FRAMEBUFFER, drawFbo_);
         glDisable(GL_DEPTH_TEST);
@@ -348,6 +350,7 @@ public:
         setWorldAttribs(m.vao);
         m.indexCount = static_cast<GLsizei>(data.indices.size());
         m.mode = data.lines ? GL_LINES : GL_TRIANGLES;
+        m.lit = data.lit;
         m.bytes = data.vertices.size() * sizeof(Vertex) + data.indices.size() * sizeof(std::uint32_t);
         resources_.meshBytes += m.bytes;
         ++resources_.meshes;
@@ -512,6 +515,7 @@ public:
         camera_ = camera;
         volumeDirty_ = true;
     }
+    void setWorldLight(const WorldLight& light) override { light_ = light; }
     void setFog(const FogSettings& fog) override {
         fog_ = fog;
         volumeDirty_ = true;
@@ -556,6 +560,7 @@ public:
 
         setWorldUniforms(model, tint);
         glProgramUniform1f(worldProgram_, 3, coverage);
+        glProgramUniform1f(worldProgram_, 4, mesh->lit ? 1.0f : 0.0f);
         glPolygonMode(GL_FRONT_AND_BACK, wireframe_ ? GL_LINE : GL_FILL);
         glEnable(GL_DEPTH_TEST);
         glDepthFunc(GL_LESS);
@@ -805,16 +810,24 @@ private:
         // Per-camera blocks are rewritten only when they change: rewriting a buffer the GPU may
         // still read is a copy or a stall on some drivers (Mesa over D3D12: ~55 us a draw).
         const WorldVertexUniforms vs{cameraProjection(camera_, viewAspect()) * camera_.view()};
-        // Orthographic views get no fog: it measures distance from the eye (see Camera::ortho).
-        const float fogStart = camera_.ortho ? 1e9f : fog_.start, fogEnd = camera_.ortho ? 2e9f : fog_.end;
+        // Orthographic views get no fog (it measures distance from the eye, see Camera::ortho) unless the
+        // fog asks for it (an iso game's camera): then measured along the view axis.
+        const bool orthoFog = camera_.ortho && fog_.inOrtho;
+        const float fogStart = camera_.ortho && !orthoFog ? 1e9f : fog_.start, fogEnd = camera_.ortho && !orthoFog ? 2e9f : fog_.end;
+        const glm::vec3 fwd = camera_.forward();
         const WorldFragmentUniforms fs{{fog_.color.r, fog_.color.g, fog_.color.b, 1.0f},
-                                       {fogStart, fogEnd, static_cast<float>(lightLevels_), brightness_}};
+                                       {fogStart, fogEnd, static_cast<float>(lightLevels_), brightness_},
+                                       {light_.ambient.r, light_.ambient.g, light_.ambient.b, 1.0f},
+                                       {light_.sunColor.r, light_.sunColor.g, light_.sunColor.b, 1.0f},
+                                       {light_.toSun.x, light_.toSun.y, light_.toSun.z, 0.0f},
+                                       {fwd.x, fwd.y, fwd.z, orthoFog ? 1.0f : 0.0f}};
         if (std::memcmp(&vs, &lastVs_, sizeof(vs)) != 0) lastVs_ = vs, glNamedBufferSubData(worldVsUbo_, 0, sizeof(vs), &vs);
         if (std::memcmp(&fs, &lastFs_, sizeof(fs)) != 0) lastFs_ = fs, glNamedBufferSubData(worldFsUbo_, 0, sizeof(fs), &fs);
         glProgramUniformMatrix4fv(worldProgram_, 0, 1, GL_FALSE, &model[0][0]);
         glProgramUniform4f(worldProgram_, 1, tint.r, tint.g, tint.b, tint.a);
         glProgramUniform1f(worldProgram_, 2, 0.0f); // no flash (sprite ranges set their own)
         glProgramUniform1f(worldProgram_, 3, 1.0f); // solid (drawMeshDithered sets its own)
+        glProgramUniform1f(worldProgram_, 4, 0.0f); // not lit (drawWorldMesh sets a lit mesh's)
         if (volumeDirty_) {
             volumeDirty_ = false;
             VolumeUniforms v{};
@@ -1152,6 +1165,7 @@ private:
     ResourceStats resources_;
     Camera camera_;
     FogSettings fog_;
+    WorldLight light_;
     int lightLevels_ = 8;
     float brightness_ = 1.0f; // setBrightness
     RenderStats stats_, lastStats_;

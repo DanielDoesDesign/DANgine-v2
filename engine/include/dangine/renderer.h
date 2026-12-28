@@ -24,6 +24,16 @@ struct MeshData {
     std::vector<Vertex> vertices;
     std::vector<std::uint32_t> indices; // triangle list (or, with `lines`, pairs: a line list)
     bool lines = false;                 // a line list (featureEdges): for drawOverlayWire's `edges` only
+    // The renderer lights it with the world light (setWorldLight: ambient plus the sun on its normals),
+    // over its vertex colours; false: its vertex colours are its light (baked by the level kind).
+    bool lit = false;
+};
+
+// The world light (setWorldLight) on meshes made `lit`: colour x (ambient + sunColor x max(0, n . toSun)).
+struct WorldLight {
+    glm::vec3 ambient{1.0f};
+    glm::vec3 sunColor{0.0f};
+    glm::vec3 toSun{0.0f, 1.0f, 0.0f}; // unit length, toward the sun
 };
 
 // Opaque handles; 0 is "none".
@@ -41,6 +51,9 @@ struct FogSettings {
     float heightBase = 0.0f;
     float heightFalloff = 0.5f;
     float scatter = 0.0f;
+    // Orthographic views get no fog unless this is set (an iso game's camera, not the editor's top,
+    // front and side views): then start and end are metres from the camera along its view axis.
+    bool inOrtho = false;
 };
 
 // A light the haze scatters (see FogSettings::scatter); up to kMaxScatterLights per frame.
@@ -100,6 +113,10 @@ struct SkySettings {
     float cloudHeight = 80.0f;
     float time = 0.0f;         // drifts the clouds
     int bands = 10;            // gradient steps
+    // A backdrop instead: a screen gradient from zenith (top) through horizon (middle) to ground
+    // (bottom), no sun or clouds. What an orthographic view can show (its rays are all parallel: the
+    // procedural sky would be one colour, so it is not drawn there without this).
+    bool backdrop = false;
 };
 
 struct RenderStats {
@@ -186,6 +203,8 @@ public:
     // The current camera's projection x view, with the current viewport's aspect (as the world is drawn).
     virtual glm::mat4 viewProjection() const { return glm::mat4(1.0f); }
     virtual void setFog(const FogSettings& fog) = 0;
+    // The light on meshes made with MeshData::lit (the level's environment, environment.h).
+    virtual void setWorldLight(const WorldLight& /*light*/) {}
     // Light is quantised to this many levels for a banded, old-school look (0 = smooth).
     virtual void setLightLevels(int levels) = 0;
     // Brightness of the 3D scene (world, sprites, sky; not the UI): a gamma curve, 1 = as authored,

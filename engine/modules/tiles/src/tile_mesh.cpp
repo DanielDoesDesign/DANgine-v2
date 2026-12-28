@@ -27,7 +27,9 @@ struct Builder {
     const TileLook& look;
     TileChunkMesh& out;
 
-    glm::vec3 light(const glm::vec3& n) const { return look.ambient + look.sunColor * std::max(0.0f, glm::dot(n, look.toSun)); }
+    glm::vec3 light(const glm::vec3& n) const {
+        return look.lit ? glm::vec3(1.0f) : look.ambient + look.sunColor * std::max(0.0f, glm::dot(n, look.toSun));
+    }
 
     // One collision triangle facing `outward`; degenerate ones are dropped.
     void solid(glm::vec3 a, glm::vec3 b, glm::vec3 c, const glm::vec3& outward) {
@@ -61,6 +63,7 @@ struct Builder {
 
 TileChunkMesh buildTileChunk(const TileMap& map, const TileMaterials& materials, const TileLook& look, int cx, int cz) {
     TileChunkMesh out;
+    out.textured.lit = out.coloured.lit = look.lit; // the renderer lights them
     Builder b{look, out};
     const int x0 = cx * kChunkTiles, z0 = cz * kChunkTiles;
     const int x1 = std::min(x0 + kChunkTiles, map.width), z1 = std::min(z0 + kChunkTiles, map.height);

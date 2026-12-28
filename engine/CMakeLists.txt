@@ -96,6 +96,7 @@ add_library(dangine STATIC
     src/camera/view_ray.cpp
     src/ai/navigation.cpp
     src/scene/levels.cpp
+    src/scene/environment.cpp
     src/scene/area_entities.cpp
     src/scene/area_stream.cpp
     src/scene/chunk_entities.cpp
@@ -165,6 +166,7 @@ add_dependencies(dangine dangine_include_check)
 add_library(dangine_editor STATIC
     # sources
     src/editor/editor_commands.cpp
+    src/editor/editor_environment.cpp
     src/editor/editor_areas.cpp
     src/editor/editor_ortho.cpp
     src/editor/editor_vertical.cpp

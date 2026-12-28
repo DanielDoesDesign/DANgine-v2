@@ -14,6 +14,7 @@ layout(std140, binding = 4) uniform Sky {
     vec4 uClouds;     // x = cover 0..1, y = height, z = time, w = colour bands
     vec4 uCameraPos;  // xyz
     vec4 uCloudColor; // rgb
+    vec4 uMode;       // x = 1: the backdrop, a screen gradient (zenith top, horizon middle, ground bottom)
 };
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -24,6 +25,14 @@ float noise(vec2 p) {
 }
 
 void main() {
+    if (uMode.x > 0.5) { // the backdrop: banded like the sky, from the bottom (vUV.y 0) to the top
+        float bands = max(uClouds.w, 1.0);
+        float y = vUV.y * 2.0 - 1.0;
+        float t = floor(abs(y) * bands) / bands;
+        vec3 c = y >= 0.0 ? mix(uHorizon.rgb, uZenith.rgb, t) : mix(uHorizon.rgb, uGround.rgb, t);
+        oColor = vec4(pow(max(c, vec3(0.0)), vec3(1.0 / uSunColor.w)), 1.0);
+        return;
+    }
     vec4 far = uInvViewProj * vec4(vUV * 2.0 - 1.0, 1.0, 1.0);
     vec3 dir = normalize(far.xyz / far.w - uCameraPos.xyz);
 

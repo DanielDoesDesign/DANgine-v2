@@ -1,0 +1,30 @@
+# World environment {#environment}
+
+A level's world light, fog and sky backdrop: the baseline every game gets, kept in the level JSON as
+one `"environment"` object (`dangine/environment.h`, `engine/src/scene/environment.cpp`).
+
+```json
+"environment": {
+  "ambient": [0.6, 0.6, 0.6],
+  "sun": {"direction": [0.37, 0.84, 0.4], "color": [0.55, 0.55, 0.55]},
+  "fog": {"on": true, "color": [0.61, 0.76, 0.85], "start": 40, "end": 120},
+  "sky": {"on": true, "top": [0.35, 0.5, 0.75], "horizon": [0.66, 0.67, 0.69], "bottom": [0.35, 0.38, 0.4]}
+}
+```
+
+- **Light.** The renderer lights meshes made `lit` (`MeshData::lit`) in the world shader:
+  colour x (ambient + sun colour x max(0, n . to sun)), `Renderer::setWorldLight`. Kinds that bake
+  their light into vertex colours (the sandbox's grid, terrain, scene levels) keep it. The tile kind
+  makes its meshes lit and sets `LevelView::environmentLit`, so the entities' light (static sprites'
+  tints, models' lit copies, `lightingSystem`) follows the environment too.
+- **Fog** with `inOrtho` (`FogSettings`): under an orthographic camera it is measured along the view
+  axis, so an iso view fogs its far side; the editor's top, front and side views stay clear.
+- **Sky backdrop** (`SkySettings::backdrop`): a banded screen gradient, top through horizon to bottom,
+  which an orthographic view can show (the procedural sky needs view rays).
+- **Defaults.** A level without the object, or a key of it, gets the game's
+  (`LevelFiles::environment`, `levels.h`); Squadfare's keeps the light its tiles were baked with,
+  and the source's fog and sky colours.
+- **Editing.** The studio's floating **World lighting** panel (View > World lighting) edits the open
+  level's environment live; Save writes it, Game default drops it. `ed_env` prints it over MCP.
+
+A game can add more on top (its own keys in the level, read by its hooks).
