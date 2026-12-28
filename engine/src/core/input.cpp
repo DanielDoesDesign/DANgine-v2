@@ -5,9 +5,15 @@
 #include <SDL3/SDL_keyboard.h>
 #include <SDL3/SDL_mouse.h>
 
+#include <cmath>
+#include <iterator>
 #include <utility>
 
 namespace dangine {
+
+namespace {
+constexpr int kPadPush = 16384; // a stick or trigger past half way (of 32767) is a key down
+} // namespace
 
 void InputImpl::consumeEdges() {
     clicked_ = false;
@@ -46,7 +52,48 @@ void InputImpl::handleEvent(const SDL_Event& e) {
         held_ &= ~SDL_BUTTON_MASK(e.button.button);
     } else if (e.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
         setMouseCaptured(false);
+    } else if (e.type == SDL_EVENT_GAMEPAD_ADDED) {
+        openPad();
+    } else if (e.type == SDL_EVENT_GAMEPAD_REMOVED) {
+        if (pad_ && SDL_GetGamepadID(pad_) == e.gdevice.which) {
+            SDL_CloseGamepad(pad_);
+            pad_ = nullptr;
+            openPad(); // another one, if there is
+        }
     }
+    // The input mode: the kind of the last input (a small mouse twitch does not count).
+    if (e.type == SDL_EVENT_KEY_DOWN || e.type == SDL_EVENT_MOUSE_BUTTON_DOWN || e.type == SDL_EVENT_MOUSE_WHEEL ||
+        (e.type == SDL_EVENT_MOUSE_MOTION && std::abs(e.motion.xrel) + std::abs(e.motion.yrel) > 3.0f))
+        mode_ = InputMode::Keyboard;
+    else if (e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ||
+             (e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION && std::abs(static_cast<int>(e.gaxis.value)) > kPadPush))
+        mode_ = InputMode::Controller;
+}
+
+void InputImpl::openPad() {
+    if (pad_) return;
+    int count = 0;
+    if (SDL_JoystickID* ids = SDL_GetGamepads(&count)) {
+        if (count > 0) pad_ = SDL_OpenGamepad(ids[0]);
+        SDL_free(ids);
+    }
+}
+
+void InputImpl::readPad() {
+    for (std::size_t k = static_cast<std::size_t>(Key::PadSouth); k <= static_cast<std::size_t>(Key::PadRightTrigger); ++k) real_[k] = false;
+    if (!pad_) return;
+    for (int b = 0; b <= SDL_GAMEPAD_BUTTON_DPAD_RIGHT; ++b)
+        real_[static_cast<std::size_t>(Key::PadSouth) + static_cast<std::size_t>(b)] = SDL_GetGamepadButton(pad_, static_cast<SDL_GamepadButton>(b));
+    const auto axis = [&](SDL_GamepadAxis a) { return static_cast<int>(SDL_GetGamepadAxis(pad_, a)); };
+    const auto set = [&](Key k, bool on) { real_[static_cast<std::size_t>(k)] = on; };
+    const int lx = axis(SDL_GAMEPAD_AXIS_LEFTX), ly = axis(SDL_GAMEPAD_AXIS_LEFTY);
+    const int rx = axis(SDL_GAMEPAD_AXIS_RIGHTX), ry = axis(SDL_GAMEPAD_AXIS_RIGHTY);
+    set(Key::PadLeftStickUp, ly < -kPadPush), set(Key::PadLeftStickDown, ly > kPadPush);
+    set(Key::PadLeftStickLeft, lx < -kPadPush), set(Key::PadLeftStickRight, lx > kPadPush);
+    set(Key::PadRightStickUp, ry < -kPadPush), set(Key::PadRightStickDown, ry > kPadPush);
+    set(Key::PadRightStickLeft, rx < -kPadPush), set(Key::PadRightStickRight, rx > kPadPush);
+    set(Key::PadLeftTrigger, axis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > kPadPush);
+    set(Key::PadRightTrigger, axis(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > kPadPush);
 }
 
 void InputImpl::endEvents(bool keyboardBlocked) {
@@ -62,6 +109,7 @@ void InputImpl::endEvents(bool keyboardBlocked) {
     real_[static_cast<std::size_t>(Key::MouseMiddle)] = (buttons & SDL_BUTTON_MMASK) != 0;
     real_[static_cast<std::size_t>(Key::MouseX1)] = (buttons & SDL_BUTTON_X1MASK) != 0;
     real_[static_cast<std::size_t>(Key::MouseX2)] = (buttons & SDL_BUTTON_X2MASK) != 0;
+    readPad(); // the controller is not the keyboard: ImGui owning the keyboard does not block it
     refresh();
 }
 
@@ -98,7 +146,18 @@ std::optional<Key> InputImpl::anyPressed() const {
     return std::nullopt;
 }
 
+namespace {
+// The controller keys' names, in Key order from PadSouth (a gap from PadRight to PadLeftStickUp).
+constexpr const char* kPadButtons[] = {"Pad South", "Pad East", "Pad West", "Pad North", "Pad Back", "Pad Guide", "Pad Start",
+                                       "Pad L3",    "Pad R3",   "Pad LB",   "Pad RB",    "Pad Up",   "Pad Down",  "Pad Left", "Pad Right"};
+constexpr const char* kPadAxes[] = {"Pad LS Up", "Pad LS Down", "Pad LS Left", "Pad LS Right", "Pad RS Up",
+                                    "Pad RS Down", "Pad RS Left", "Pad RS Right", "Pad LT", "Pad RT"};
+} // namespace
+
 std::string keyName(Key key) {
+    const int k = static_cast<int>(key);
+    if (k >= static_cast<int>(Key::PadSouth) && k <= static_cast<int>(Key::PadRight)) return kPadButtons[k - static_cast<int>(Key::PadSouth)];
+    if (k >= static_cast<int>(Key::PadLeftStickUp) && k <= static_cast<int>(Key::PadRightTrigger)) return kPadAxes[k - static_cast<int>(Key::PadLeftStickUp)];
     switch (key) {
     case Key::MouseLeft: return "Mouse 1";
     case Key::MouseRight: return "Mouse 2";
@@ -117,6 +176,10 @@ std::optional<Key> keyFromName(const std::string& name) {
     if (name == "Mouse 3") return Key::MouseMiddle;
     if (name == "Mouse 4") return Key::MouseX1;
     if (name == "Mouse 5") return Key::MouseX2;
+    for (int i = 0; i < static_cast<int>(std::size(kPadButtons)); ++i)
+        if (name == kPadButtons[i]) return static_cast<Key>(static_cast<int>(Key::PadSouth) + i);
+    for (int i = 0; i < static_cast<int>(std::size(kPadAxes)); ++i)
+        if (name == kPadAxes[i]) return static_cast<Key>(static_cast<int>(Key::PadLeftStickUp) + i);
     const SDL_Scancode code = SDL_GetScancodeFromName(name.c_str());
     if (code == SDL_SCANCODE_UNKNOWN) return std::nullopt;
     return static_cast<Key>(code);
@@ -179,6 +242,7 @@ std::vector<std::string> InputImpl::inject(const std::vector<std::string>& keys,
         }
         current_[code] = true; // visible to the next update even if it runs this frame
         injected_[code] = frames;
+        mode_ = isPadKey(*key) ? InputMode::Controller : InputMode::Keyboard; // as a real press would
     }
     injectedMouse_ += mouse;
     return unknown;

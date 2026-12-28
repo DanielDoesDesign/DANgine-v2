@@ -96,6 +96,7 @@ struct EngineState {
     bool quit = false;
     bool paused = false;
     int stepFrames = 0; // frames still to simulate while paused
+    std::uint64_t tickCount = 0; // fixed ticks run (stamps the input commands)
 
     double realTime = 0.0;
     double gameTime = 0.0;

@@ -1,5 +1,7 @@
 #include "agents/movement/move_actions.h"
 
+#include <dangine/agent.h>
+
 #include <glm/trigonometric.hpp>
 #include <cmath>
 
@@ -12,9 +14,13 @@ constexpr float kEps = 1e-5f;
 }
 
 const MoveActions& moveActions() {
-    static const MoveActions a{playerAction("dodge"), playerAction("melee"), playerAction("jet"), playerAction("shoot")};
+    static const MoveActions a{playerAction("dodge"),    playerAction("melee"),    playerAction("jet"),
+                               playerAction("shoot"),    playerAction("place"),    playerAction("interact"),
+                               playerAction("store"),    playerAction("next_gun"), playerAction("prev_gun")};
     return a;
 }
+
+const PlayerInput* localIntent(Scene& scene) { return scene.registry.get<Intent>(scene.playerEntity); }
 
 glm::vec2 snap8(glm::vec2 dir) {
     if (dir.x == 0.0f && dir.y == 0.0f) return glm::vec2(0.0f);

@@ -66,6 +66,7 @@ rebindable in F12 > Settings > Bindings (kept in engine_settings.json); the othe
 | `flash` | flash [entity\|player] [seconds=0.15]: draw an entity's sprite white for a while (the hit flash) |
 | `help` | list commands |
 | `hitch_reset` | restart hitch measurement (watches frame_ms_max, hitches, frame_ms_p99) |
+| `input_actions` | input_actions: the local player's actions held now and the last tick's commands; the input mode |
 | `level` | level [name] [spawn]: show or change the level (overworld, test_room) |
 | `look` | what the crosshair is on (the game says: an exhibit's label, a use prompt) |
 | `lt_drop` | lt_drop <table> [x y z]: roll a loot table and drop it at a point (default: the player's feet) |
@@ -128,22 +129,30 @@ Change with `set <name> <value>`, read with `get <name>`.
 | Name | Default | What it does |
 |---|---|---|
 | `bind_back` | `S` | key: Move back |
+| `bind_back_pad` | `Pad LS Down` | controller button: Move back |
 | `bind_down` | `C` | key: Fly down (noclip) |
+| `bind_down_pad` | `` | controller button: Fly down (noclip) |
 | `bind_edit` | `F4` | key (engine): Quick Edit |
 | `bind_engine_menu` | `F12` | key (engine): Engine menu |
 | `bind_fly` | `F5` | key (editor): Editor 3D view: fly, and back to its home camera (the game's view or iso) |
 | `bind_forward` | `W` | key: Move forward |
+| `bind_forward_pad` | `Pad LS Up` | controller button: Move forward |
 | `bind_gizmo_full` | `Left Ctrl` | key (editor): Hold for the full gizmo (up / down, pitch and roll rings) |
 | `bind_gizmo_move` | `T` | key (editor): Gizmo: move |
 | `bind_gizmo_rotate` | `Y` | key (editor): Gizmo: rotate |
 | `bind_gizmo_scale` | `U` | key (editor): Gizmo: scale |
 | `bind_jump` | `Space` | key: Jump / fly up |
+| `bind_jump_pad` | `Pad South` | controller button: Jump / fly up |
 | `bind_left` | `A` | key: Strafe left |
+| `bind_left_pad` | `Pad LS Left` | controller button: Strafe left |
 | `bind_noclip` | `N` | key: Noclip |
+| `bind_noclip_pad` | `` | controller button: Noclip |
 | `bind_nudge` | `Left Alt` | key (editor): Hold to nudge the selection (WASD, Space / C) |
 | `bind_overlay` | `F1` | key (engine): Debug overlay |
 | `bind_right` | `D` | key: Strafe right |
+| `bind_right_pad` | `Pad LS Right` | controller button: Strafe right |
 | `bind_run` | `Left Shift` | key: Run |
+| `bind_run_pad` | `Pad L3` | controller button: Run |
 | `bind_studio` | `F10` | key (engine): Open the studio: the game stops, the level opens as from its file |
 | `cb_friendly_fire` | `2` | combat: hits between allies (same team, or team 0): 0 none, 1 knockback only, 2 full damage |
 | `con_font_size` | `20` | console text size in pixels |
@@ -265,20 +274,34 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `sf_ed_chunks` | `0` | editor (Squadfare): the 16 x 16 chunk borders as straight grid lines at world y 0, each chunk's index |
 | `sf_ed_tile_mesh` | `0` | editor (Squadfare): the tile grid and its crease lines over the level |
 | `sf_game_type` | `free` | the game type the level select picked last (a level's modes entry: free, war, ctf, deathmatch) |
-| `sf_key_camera_rotate` | `Q` | key: Hold to turn the camera (then A / D) |
+| `sf_key_camera_rotate` | `Q` | key: Hold to turn the camera (then left / right) |
+| `sf_key_camera_rotate_pad` | `Pad R3` | controller button: Hold to turn the camera (then left / right) |
 | `sf_key_dodge` | `Mouse 5` | key: Dodge |
+| `sf_key_dodge_pad` | `Pad East` | controller button: Dodge |
 | `sf_key_fire` | `Mouse 1` | key: Fire |
+| `sf_key_fire_pad` | `Pad RT` | controller button: Fire |
 | `sf_key_interact` | `E` | key: Interact |
+| `sf_key_interact_pad` | `Pad North` | controller button: Interact |
 | `sf_key_jet` | `Mouse 2` | key: Jetpack (held) |
+| `sf_key_jet_pad` | `Pad LT` | controller button: Jetpack (held) |
 | `sf_key_melee` | `F` | key: Melee lunge |
+| `sf_key_melee_pad` | `Pad West` | controller button: Melee lunge |
 | `sf_key_next_gun` | `=` | key: Next gun |
+| `sf_key_next_gun_pad` | `Pad RB` | controller button: Next gun |
 | `sf_key_place` | `Mouse 4` | key: Placement mode |
+| `sf_key_place_pad` | `Pad Back` | controller button: Placement mode |
 | `sf_key_prev_gun` | `-` | key: Previous gun |
+| `sf_key_prev_gun_pad` | `Pad LB` | controller button: Previous gun |
 | `sf_key_res_down` | `H` | key: Finer texels (held) |
+| `sf_key_res_down_pad` | `` | controller button: Finer texels (held) |
 | `sf_key_res_up` | `Y` | key: Chunkier texels (held) |
+| `sf_key_res_up_pad` | `` | controller button: Chunkier texels (held) |
 | `sf_key_store` | `G` | key: Store the carried item |
+| `sf_key_store_pad` | `Pad Left` | controller button: Store the carried item |
 | `sf_key_zoom_in` | `T` | key: Zoom in (held) |
+| `sf_key_zoom_in_pad` | `Pad Up` | controller button: Zoom in (held) |
 | `sf_key_zoom_out` | `G` | key: Zoom out (held) |
+| `sf_key_zoom_out_pad` | `Pad Down` | controller button: Zoom out (held) |
 | `sf_loading` | `auto` | the loading screen: auto (both; hidden runs real only), both (fake task, then the real load), real (the level load's own progress), fake (a thread that stalls sf_loading_fake_s), off (no loading state: the level loads at once) |
 | `sf_loading_fake_s` | `2` | seconds the loading screen's fake task stalls (sf_loading fake / both) |
 | `sf_menu` | `1` | start in the menu state (the title screen); 0 starts straight in the level (sf_start_level): the studio, the scenarios |

@@ -228,9 +228,11 @@ void saveEditorSettings(bool editorKeysOnly) {
     }
     json& game = j["game_keys"];
     if (!game.is_object()) game = json::object();
-    for (const BindingDef& d : bindingDefs())
-        if (!d.editor && !d.engine)
-            if (const CVar* v = cvars().find(d.cvar)) game[d.cvar] = v->value;
+    for (const BindingDef& d : bindingDefs()) {
+        if (d.editor || d.engine) continue;
+        if (const CVar* v = cvars().find(d.cvar)) game[d.cvar] = v->value;
+        if (const CVar* v = cvars().find(padCvar(d))) game[v->name] = v->value; // its controller button
+    }
     for (const BindingDef& d : engineBindings()) game.erase(d.cvar); // kept by the engine now
     std::ofstream(settingsFile()) << j.dump(2) << "\n";
 }
@@ -330,38 +332,56 @@ void Editor::bindingsTable(bool editorKeys) {
             ImGui::AlignTextToFramePadding();
             ImGui::TextUnformatted(d.label);
             ImGui::TableNextColumn();
-            const bool waiting = bindCapture_ == i;
+            const bool waiting = bindCapture_ == i && !padCapture_;
             if (ImGui::Button(waiting ? "press a key (Esc: cancel)" : v->value.c_str(), ImVec2(-FLT_MIN, 0.0f))) {
-                bindCapture_ = waiting ? -1 : i;
+                bindCapture_ = waiting ? -1 : i, padCapture_ = false;
                 captureStarted = ImGui::GetFrameCount();
             }
             ImGui::SetItemTooltip("%s", d.cvar);
+            CVar* pad = editorKeys ? nullptr : cvars().find(padCvar(d));
             if (!editorKeys) {
                 ImGui::TableNextColumn();
-                ImGui::BeginDisabled();
-                ImGui::Button("-", ImVec2(-FLT_MIN, 0.0f));
-                ImGui::EndDisabled();
-                ImGui::SetItemTooltip("Controller buttons come with the input actions (docs/design/INPUT.md, step 3)");
+                const bool padWaiting = bindCapture_ == i && padCapture_;
+                const std::string padText = !pad || pad->value.empty() ? std::string("-") : pad->value;
+                if (pad && ImGui::Button(padWaiting ? "press a button (Esc: cancel)" : padText.c_str(), ImVec2(-FLT_MIN, 0.0f))) {
+                    bindCapture_ = padWaiting ? -1 : i, padCapture_ = true;
+                    captureStarted = ImGui::GetFrameCount();
+                }
+                if (pad) ImGui::SetItemTooltip("%s: click, then press a controller button, push a stick or a trigger; right click clears it", pad->name.c_str());
+                if (pad && ImGui::IsItemClicked(ImGuiMouseButton_Right)) cvars().set(pad->name, ""), settingsDirty_ = true;
             }
             ImGui::TableNextColumn();
-            ImGui::BeginDisabled(v->value == d.key);
-            if (ImGui::SmallButton("reset")) cvars().set(d.cvar, d.key), settingsDirty_ = true;
+            ImGui::BeginDisabled(v->value == d.key && (!pad || pad->value == d.pad));
+            if (ImGui::SmallButton("reset")) {
+                cvars().set(d.cvar, d.key);
+                if (pad) cvars().set(pad->name, d.pad);
+                settingsDirty_ = true;
+            }
             ImGui::EndDisabled();
             ImGui::PopID();
         }
         ImGui::EndTable();
     }
-    if (bindCapture_ >= 0) { // the next key or mouse button becomes the binding (Esc: the host cancels)
+    if (bindCapture_ >= 0 && bindCapture_ < static_cast<int>(bindingDefs().size())) { // the next key (Esc: the host cancels)
         std::optional<Key> k = input().anyPressed();
-        // Over this window the mouse buttons are not keys: ImGui sees them.
-        constexpr Key kButtons[] = {Key::MouseLeft, Key::MouseRight, Key::MouseMiddle, Key::MouseX1, Key::MouseX2};
-        if (!k && ImGui::GetFrameCount() > captureStarted)
-            for (int b = 0; b < 5; ++b)
-                if (ImGui::IsMouseClicked(b)) k = kButtons[b];
-        if (k && *k != Key::Escape && bindCapture_ < static_cast<int>(bindingDefs().size())) {
-            cvars().set(bindingDefs()[static_cast<std::size_t>(bindCapture_)].cvar, keyName(*k));
-            bindCapture_ = -1;
-            settingsDirty_ = true;
+        const BindingDef& d = bindingDefs()[static_cast<std::size_t>(bindCapture_)];
+        if (padCapture_) { // the Controller column: a controller button, stick or trigger only
+            if (k && isPadKey(*k)) {
+                cvars().set(padCvar(d), keyName(*k));
+                bindCapture_ = -1, padCapture_ = false;
+                settingsDirty_ = true;
+            }
+        } else {
+            // Over this window the mouse buttons are not keys: ImGui sees them.
+            constexpr Key kButtons[] = {Key::MouseLeft, Key::MouseRight, Key::MouseMiddle, Key::MouseX1, Key::MouseX2};
+            if (!k && ImGui::GetFrameCount() > captureStarted)
+                for (int b = 0; b < 5; ++b)
+                    if (ImGui::IsMouseClicked(b)) k = kButtons[b];
+            if (k && *k != Key::Escape && !isPadKey(*k)) { // the Keyboard column: keys and mouse buttons
+                cvars().set(d.cvar, keyName(*k));
+                bindCapture_ = -1;
+                settingsDirty_ = true;
+            }
         }
     }
 }
@@ -374,8 +394,9 @@ void Editor::editorControlsPage() {
 }
 
 void Editor::gameControlsPage() {
-    settingsHelp("The game's actions (and the movement keys). Click a key, then press the new key or mouse button "
-                 "(the side buttons are Mouse 4 and 5).");
+    settingsHelp("The game's actions (and the movement keys): a key and a controller button each. Click one, then press the new key or "
+                 "mouse button (the side buttons are Mouse 4 and 5), or the controller's button, stick or trigger. The game names "
+                 "whichever you used last in its hints.");
     bindingsTable(false);
 }
 

@@ -16,13 +16,13 @@ std::vector<BindingDef>& defs() {
 
 // The engine's actions, in Act order, and how many come before the game's.
 const BindingDef kEngine[] = {
-    {"bind_forward", "Move forward", "W"},
-    {"bind_back", "Move back", "S"},
-    {"bind_left", "Strafe left", "A"},
-    {"bind_right", "Strafe right", "D"},
-    {"bind_jump", "Jump / fly up", "Space"},
+    {.cvar = "bind_forward", .label = "Move forward", .key = "W", .pad = "Pad LS Up"},
+    {.cvar = "bind_back", .label = "Move back", .key = "S", .pad = "Pad LS Down"},
+    {.cvar = "bind_left", .label = "Strafe left", .key = "A", .pad = "Pad LS Left"},
+    {.cvar = "bind_right", .label = "Strafe right", .key = "D", .pad = "Pad LS Right"},
+    {.cvar = "bind_jump", .label = "Jump / fly up", .key = "Space", .pad = "Pad South"},
     {"bind_down", "Fly down (noclip)", "C"},
-    {"bind_run", "Run", "Left Shift"},
+    {.cvar = "bind_run", .label = "Run", .key = "Left Shift", .pad = "Pad L3"},
     {"bind_noclip", "Noclip", "N"},
     {"bind_edit", "Quick Edit", "F4", false, true},
     {"bind_nudge", "Hold to nudge the selection (WASD, Space / C)", "Left Alt", true},
@@ -57,8 +57,15 @@ std::vector<Action> registerBindings(const std::vector<BindingDef>& game) {
     for (const BindingDef& d : l) {
         cvars().add(d.cvar, d.key, std::string(d.editor ? "key (editor): " : "key: ") + d.label);
         if (auto it = saved().find(d.cvar); it != saved().end() && !d.engine) cvars().set(d.cvar, it->second); // the engine's: engine_settings.json
+        if (d.editor || d.engine) continue;
+        const std::string pad = padCvar(d); // the controller column
+        cvars().add(pad, d.pad, std::string("controller button: ") + d.label);
+        if (auto it = saved().find(pad); it != saved().end()) cvars().set(pad, it->second);
     }
-    for (const BindingDef& d : game) cvars().find(d.cvar)->engine = false; // the game's own keys, in its half of the command doc
+    for (const BindingDef& d : game) {
+        cvars().find(d.cvar)->engine = false; // the game's own keys, in its half of the command doc
+        cvars().find(padCvar(d))->engine = false;
+    }
     std::vector<Action> out;
     for (int i = 0; i < gameCount; ++i) out.push_back(kMovement + i);
     return out;
@@ -122,6 +129,8 @@ Key boundKey(Action action) {
         Key key{};
     };
     static std::array<Cached, 64> cache;
+    static std::uint64_t built = ~0ull; // registerBindings may rebuild the list: the cache follows
+    if (built != defs().size()) cache = {}, built = defs().size();
     if (action < 0 || action >= static_cast<int>(defs().size()) || action >= static_cast<int>(cache.size())) return Key{};
     Cached& c = cache[static_cast<std::size_t>(action)];
     if (!c.var) c.var = cvars().find(defs()[static_cast<std::size_t>(action)].cvar);
@@ -132,14 +141,44 @@ Key boundKey(Action action) {
     return c.key;
 }
 
+std::string padCvar(const BindingDef& d) { return std::string(d.cvar) + "_pad"; }
+
+Key boundPad(Action action) {
+    struct Cached {
+        const CVar* var = nullptr;
+        std::uint64_t mod = ~0ull;
+        Key key{};
+    };
+    static std::array<Cached, 64> cache;
+    static std::uint64_t built = ~0ull; // registerBindings may rebuild the list: the cache follows
+    if (built != defs().size()) cache = {}, built = defs().size();
+    if (action < 0 || action >= static_cast<int>(defs().size()) || action >= static_cast<int>(cache.size())) return Key{};
+    Cached& c = cache[static_cast<std::size_t>(action)];
+    if (!c.var) c.var = cvars().find(padCvar(defs()[static_cast<std::size_t>(action)]));
+    if (!c.var) return Key{};
+    if (c.var->modificationCount != c.mod) {
+        c.mod = c.var->modificationCount;
+        const std::optional<Key> k = keyFromName(c.var->value);
+        c.key = k && isPadKey(*k) ? *k : Key{};
+    }
+    return c.key;
+}
+
+std::string bindingLabel(Action action) {
+    const Key pad = boundPad(action);
+    if (static_cast<int>(pad) != 0 && input().inputMode() == InputMode::Controller) return keyName(pad);
+    const Key key = boundKey(action);
+    return static_cast<int>(key) != 0 ? keyName(key) : std::string("(none)");
+}
+
 bool held(const Input& in, Action action) {
-    const Key k = boundKey(action);
-    return static_cast<int>(k) != 0 && in.down(k);
+    const Key k = boundKey(action), p = boundPad(action);
+    return (static_cast<int>(k) != 0 && in.down(k)) || (static_cast<int>(p) != 0 && in.down(p));
 }
 
 bool hit(const Input& in, Action action) {
-    const Key k = boundKey(action);
-    return static_cast<int>(k) != 0 && in.pressed(k);
+    const Key k = boundKey(action), p = boundPad(action);
+    return (static_cast<int>(k) != 0 && in.pressed(k)) || (static_cast<int>(p) != 0 && in.pressed(p));
 }
 
 } // namespace dangine

@@ -1,6 +1,6 @@
 #include "interaction/carry.h"
 
-#include "agents/input/key_cvar.h"
+#include "agents/movement/move_actions.h"
 #include "agents/movement/mover.h"
 #include "buildings/building.h"
 #include "common/team.h"
@@ -20,8 +20,6 @@ using namespace dangine;
 namespace {
 constexpr float kHoldDuration = 0.6f;  // hold_duration
 constexpr float kCarryPenalty = -1.0f; // carry_speed_penalty
-KeyCvar interactKey{"sf_key_interact"};
-KeyCvar storeKey{"sf_key_store"};
 
 // The carryable building on the tile under the cursor (the occ-cell lookup: its own tile or its box), or none.
 EntityId hoveredAt(Scene& scene, const Placement& tiles, const glm::vec3& cursor) {
@@ -60,11 +58,10 @@ void Carry::init(Scene& scene, Placement& placement) {
 
 void Carry::update(Scene& scene, const glm::vec3* cursor, float dt, bool allowed) {
     hovered_ = cursor ? hoveredAt(scene, *placement_, *cursor) : kNoEntity;
-    Input& in = input();
+    const PlayerInput* intent = localIntent(scene); // the player's commands (game_keys.h)
     if (!carrying_) { // _tick_empty
         const Carryable* c = scene.registry.get<Carryable>(hovered_);
-        const auto k = interactKey.get();
-        if (allowed && c && c->canCarry && k && in.down(*k)) {
+        if (allowed && c && c->canCarry && intent && intent->holding(moveActions().interact)) {
             hold_ += dt;
             if (hold_ >= kHoldDuration) pickUp(scene);
         } else {
@@ -78,7 +75,7 @@ void Carry::update(Scene& scene, const glm::vec3* cursor, float dt, bool allowed
         return;
     }
     const Carryable* c = scene.registry.get<Carryable>(hovered_);
-    if (const auto k = storeKey.get(); k && in.pressed(*k) && c && c->canStore) store(scene);
+    if (intent && intent->hit(moveActions().store) && c && c->canStore) store(scene);
 }
 
 bool Carry::escape() {

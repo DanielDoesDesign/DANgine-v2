@@ -546,6 +546,7 @@ private:
     bool showSettings_ = false, settingsDirty_ = false; // Settings > Editor settings
     int settingsCategory_ = 0;
     int bindCapture_ = -1;      // Settings > Editor / Game controls: the binding (bindingDefs index) waiting for a key
+    bool padCapture_ = false;   // ...for its controller button (the Game controls' Controller column)
     bool rightTaken_ = false;   // in-game edit mode: this frame's right click already freed the cursor
     int rightMode_ = -1;        // in-game edit mode: the ed_right_click last applied (-1: since begin())
     bool fromStudio_ = false;

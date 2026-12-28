@@ -2,7 +2,7 @@
 #include "buildings/building.h"
 #include "buildings/economy.h"
 #include "common/team.h"
-#include "agents/input/key_cvar.h"
+#include "agents/movement/move_actions.h"
 
 #include <dangine/combat/damage.h>
 #include <dangine/console.h>
@@ -23,7 +23,6 @@ using namespace dangine;
 namespace cb = dangine::combat;
 
 namespace {
-KeyCvar placeKey{"sf_key_place"}; // place_mode: Mouse 4 (game_keys.h)
 constexpr float kReach = 6.0f;    // metres from the player's feet to the tile centre
 constexpr float kFlat = 0.05f;    // the footprint's corners within this of its centre's height
 constexpr float kCoverage = 0.5f; // the ghost's share of pixels drawn
@@ -123,14 +122,15 @@ void Placement::stopCarry() {
 void Placement::update(const glm::vec3* cursor, const glm::vec3& feet) {
     feet_ = feet;
     Input& in = input();
-    const auto k = placeKey.get();
+    const PlayerInput* intent = localIntent(*scene_);
+    const bool place = intent && intent->hit(moveActions().place); // place_mode (game_keys.h)
     if (carrying_) { // carry_state_machine.gd _tick_ghost_placing: place_mode confirms (Escape drops: carry.h)
         shown_ = cursor != nullptr;
         if (shown_) {
             at_ = snap(cursor->x, cursor->z);
             ok_ = whyNot(at_, feet).empty();
         }
-        if (k && in.pressed(*k)) {
+        if (place) {
             if (shown_ && ok_) {
                 placeBuilding(*scene_, kind_, at_, kPlayerTeam);
                 placed_ = true;
@@ -141,7 +141,7 @@ void Placement::update(const glm::vec3* cursor, const glm::vec3& feet) {
         }
         return;
     }
-    if (k && in.pressed(*k)) on_ = !on_;
+    if (place) on_ = !on_;
     if (in.pressed(Key::Escape)) on_ = false;
     shown_ = on_ && cursor;
     if (!shown_) return;

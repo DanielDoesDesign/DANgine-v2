@@ -163,6 +163,7 @@ and up). Prefer text tools (`entity_list`, `map_view`, `player_state`, `watch_ge
 | @ref scene_graph | parented entities (v1's SceneNode): attach / detach, the parent owns its children, world transforms, categories and commands |
 | @ref scene_tree | the scene as tools see it: the frame's layers and their eyes, the entities by parent, `ViewHidden`, `UiPanel` |
 | @ref reflect | opt-in reflection: a struct's fields (name, label, type, range) for the inspector, the tweaks and data table rows |
+| @ref input | keys and the controller (SDL3 gamepad), the input mode, bindings (engine, editor, game), the player's actions as commands into its intent |
 | @ref tweaks | editor edits not baked yet: one reflected field for a kind or one placed entity, kept per game, applied at spawn and live |
 | @ref pixelcam | module `dangine_pixelcam`: zoom by internal resolution, texel snap, smooth-pixel upscale, the screen UI layer |
 | @ref tiles | module `dangine_tiles`: the tile level kind, the `.tiles` sidecar, chunk meshing on jobs, `tileHeightAt`, a Jolt mesh per chunk |

@@ -24,7 +24,11 @@ struct BindingDef {
     const char* key;     // default
     bool editor = false; // the editor's own: the studio's Settings > Editor controls (the game's: Game controls)
     bool engine = false; // the engine's own (F1, F4, F10, F12): F12 > Settings > Bindings, kept in engine_settings.json
+    const char* pad = "";        // the controller button by default ("Pad South", "Pad LS Up"...): the cvar <cvar>_pad
+    const char* intent = nullptr; // the intent action it sets (playerAction name, "dodge"): input_commands.h
 };
+// A binding's controller cvar: "<cvar>_pad" (the game's and the movement bindings have one).
+std::string padCvar(const BindingDef& d);
 // All bindings, in Settings > Controls order (filled by registerBindings).
 const std::vector<BindingDef>& bindingDefs();
 
@@ -46,7 +50,12 @@ Key boundKey(Action action);
 // An engine action's key, by its cvar: it works before (or without) registerBindings. The engine
 // menu's key falls back to F12 when its binding is empty or unknown, so the menu stays reachable.
 Key boundKey(Act act);
-// True while the action's key is down.
+// The controller button an action is bound to now (none: Key{}).
+Key boundPad(Action action);
+// What to show for an action in hints and tooltips: its key, or its controller button while the
+// player is on a controller (Input::inputMode) and it has one.
+std::string bindingLabel(Action action);
+// True while the action's key (or controller button) is down.
 bool held(const Input& in, Action action);
 bool hit(const Input& in, Action action); // went down this frame
 inline bool held(const Input& in, Act act) {

@@ -1,26 +1,31 @@
 #include "agents/input/game_keys.h"
 
-#include <dangine/bindings.h>
-
 namespace squadfare {
 
+namespace {
+GameActions g_actions;
+} // namespace
+
 void registerGameKeys() {
-    dangine::registerBindings({
-        {"sf_key_fire", "Fire", "Mouse 1"},
-        {"sf_key_jet", "Jetpack (held)", "Mouse 2"},
-        {"sf_key_dodge", "Dodge", "Mouse 5"},
-        {"sf_key_melee", "Melee lunge", "F"},
-        {"sf_key_place", "Placement mode", "Mouse 4"},
-        {"sf_key_interact", "Interact", "E"},
-        {"sf_key_store", "Store the carried item", "G"},
-        {"sf_key_camera_rotate", "Hold to turn the camera (then A / D)", "Q"},
-        {"sf_key_next_gun", "Next gun", "="},
-        {"sf_key_prev_gun", "Previous gun", "-"},
-        {"sf_key_zoom_in", "Zoom in (held)", "T"},
-        {"sf_key_zoom_out", "Zoom out (held)", "G"},
-        {"sf_key_res_up", "Chunkier texels (held)", "Y"},
-        {"sf_key_res_down", "Finer texels (held)", "H"},
+    const std::vector<dangine::Action> a = dangine::registerBindings({
+        {.cvar = "sf_key_fire", .label = "Fire", .key = "Mouse 1", .pad = "Pad RT", .intent = "shoot"},
+        {.cvar = "sf_key_jet", .label = "Jetpack (held)", .key = "Mouse 2", .pad = "Pad LT", .intent = "jet"},
+        {.cvar = "sf_key_dodge", .label = "Dodge", .key = "Mouse 5", .pad = "Pad East", .intent = "dodge"},
+        {.cvar = "sf_key_melee", .label = "Melee lunge", .key = "F", .pad = "Pad West", .intent = "melee"},
+        {.cvar = "sf_key_place", .label = "Placement mode", .key = "Mouse 4", .pad = "Pad Back", .intent = "place"},
+        {.cvar = "sf_key_interact", .label = "Interact", .key = "E", .pad = "Pad North", .intent = "interact"},
+        {.cvar = "sf_key_store", .label = "Store the carried item", .key = "G", .pad = "Pad Left", .intent = "store"},
+        {.cvar = "sf_key_camera_rotate", .label = "Hold to turn the camera (then left / right)", .key = "Q", .pad = "Pad R3"},
+        {.cvar = "sf_key_next_gun", .label = "Next gun", .key = "=", .pad = "Pad RB", .intent = "next_gun"},
+        {.cvar = "sf_key_prev_gun", .label = "Previous gun", .key = "-", .pad = "Pad LB", .intent = "prev_gun"},
+        {.cvar = "sf_key_zoom_in", .label = "Zoom in (held)", .key = "T", .pad = "Pad Up"},
+        {.cvar = "sf_key_zoom_out", .label = "Zoom out (held)", .key = "G", .pad = "Pad Down"},
+        {.cvar = "sf_key_res_up", .label = "Chunkier texels (held)", .key = "Y"},
+        {.cvar = "sf_key_res_down", .label = "Finer texels (held)", .key = "H"},
     });
+    g_actions = {.turnCamera = a[7], .zoomIn = a[10], .zoomOut = a[11], .resUp = a[12], .resDown = a[13]};
 }
+
+const GameActions& gameActions() { return g_actions; }
 
 } // namespace squadfare

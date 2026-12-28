@@ -63,7 +63,7 @@ and applies the `player` row to the player.
 
 | | |
 |---|---|
-| bindings | `sf_key_dodge` (Mouse 5), `sf_key_melee` (F), `sf_key_jet` (Mouse 2, held): engine bindings (`agents/input/game_keys.h`), rebindable in Quick Edit > Controls |
+| bindings | `sf_key_dodge` (Mouse 5), `sf_key_melee` (F), `sf_key_jet` (Mouse 2, held): engine bindings (`agents/input/game_keys.h`), rebindable in the studio's Settings > Game controls (a key and a controller button each; they reach the agent as commands through its intent, `docs/engine/input.md`) |
 | commands | `sf_knockback fx fy fz [damp=5]`, `sf_mass [m]`, `sf_stamina [value]`, `sf_move_reload` |
 | watches | `sf_x`, `sf_y`, `sf_z`, `sf_speed` (horizontal), `sf_vy`, `sf_ground`, `sf_state`, `sf_stamina`, `sf_dodge_cd`, `sf_knockback`, `sf_mass`, `sf_facing` (degrees, 0 = +z, 90 = +x), `sf_fuel`, `sf_jetting` |
 

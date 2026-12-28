@@ -84,6 +84,7 @@ add_library(dangine STATIC
     src/scene/command_doc.cpp
     src/scene/settings.cpp
     src/scene/bindings.cpp
+    src/scene/input_commands.cpp
     src/scene/player.cpp
     src/scene/agent.cpp
     src/ai/brain.cpp

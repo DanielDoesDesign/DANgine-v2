@@ -28,6 +28,7 @@
 #include <dangine/data_tables.h>
 #include <dangine/tweaks.h>
 #include <dangine/bindings.h>
+#include <dangine/input_commands.h>
 #include <dangine/reflect.h>
 #include <dangine/files.h>
 #include <dangine/imgui_look.h>
@@ -244,7 +245,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
 
     log::info("DANgine 0.1.0 starting ({})", config.title);
     SDL_SetMainReady();
-    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS)) {
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_GAMEPAD)) {
         log::error("SDL_Init failed: {}", SDL_GetError());
         return 1;
     }
@@ -609,6 +610,8 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
             e.gameTime += kTickSeconds;
             if (!escapeEvent && !engineBindingCapture() && in.pressed(Key::Escape)) escape(); // injected (MCP / scripts): same as the key
             if (!engineMenuKey && !engineBindingCapture() && in.pressed(boundKey(Act::EngineMenu))) toggleEngineMenu(); // likewise
+            gatherLocalCommands(in, ++e.tickCount); // the player's bound actions as commands, into its input object (input_commands.h)
+            runCommands();
             escapeEvent = engineMenuKey = true; // once per frame
             g_inUpdate = true;
             app.onUpdate(kTickSeconds);

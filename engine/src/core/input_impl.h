@@ -3,6 +3,7 @@
 #include <dangine/input.h>
 
 #include <SDL3/SDL_events.h>
+#include <SDL3/SDL_gamepad.h>
 #include <SDL3/SDL_video.h>
 #include <array>
 #include <cstdint>
@@ -35,6 +36,8 @@ public:
     float frameWheel() const override { return muted_ ? 0.0f : frameWheel_; }
     void setMuted(bool muted) override { muted_ = muted; }
     bool muted() const override { return muted_; }
+    InputMode inputMode() const override { return mode_; }
+    bool controllerConnected() const override { return pad_ != nullptr; }
     bool mouseCaptured() const override { return captured_; }
     void setMouseCaptured(bool captured) override;
     bool freeCursor() const override { return freeCursor_; }
@@ -76,7 +79,7 @@ public:
     void feedImGui();
 
 private:
-    static constexpr std::size_t kKeys = 512;
+    static constexpr std::size_t kKeys = 560; // the keyboard's scancodes, the mouse buttons (500..), the controller (520..)
     bool muted_ = false; // setMuted
     SDL_Window* window_ = nullptr;
     std::array<bool, kKeys> current_{};
@@ -110,6 +113,10 @@ private:
     unsigned uiButtons_ = 0, uiSent_ = 0; // held, and as ImGui last heard
     float uiWheel_ = 0.0f;
 
+    InputMode mode_ = InputMode::Keyboard;
+    SDL_Gamepad* pad_ = nullptr; // the first controller connected
+    void openPad();              // the first controller there is, if none is open
+    void readPad();              // its buttons, sticks and triggers into real_
     void refresh(); // current_ from the real state and the injected keys
     void consumeEdges();
 };

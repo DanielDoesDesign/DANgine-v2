@@ -1,5 +1,7 @@
 #include "camera/camera_rig.h"
-#include "agents/input/key_cvar.h"
+#include "agents/input/game_keys.h"
+
+#include <dangine/input_commands.h>
 
 #include <dangine/camera/iso_camera.h>
 #include <dangine/components.h>
@@ -116,15 +118,15 @@ void turnRig(Scene& scene, int steps) {
 }
 
 namespace {
-KeyCvar turnKey{"sf_key_camera_rotate"}; // camera_rotate: Q (game_keys.h)
 } // namespace
 
 void cameraRigKeys(Scene& scene, Input& in, float dt) {
     // The source's camera_rotate (TexelatedCamera.handle_direction_keys): hold Q, then A or D turns
     // 45 degrees. Its A lowers the yaw a step, which is our next direction (ours count the other way).
-    if (const auto k = turnKey.get(); k && in.down(*k)) {
-        if (in.pressed(Key::A)) turnRig(scene, +1);
-        if (in.pressed(Key::D)) turnRig(scene, -1);
+    const ActionState& player = playerActions(0); // the player's own (game_keys.h), not its agent's
+    if (player.held(gameActions().turnCamera)) {
+        if (player.hit(Act::Left)) turnRig(scene, +1);
+        if (player.hit(Act::Right)) turnRig(scene, -1);
     }
     // ThirdPersonCamera: Up / Down (KEY_UP, KEY_DOWN) pitch the camera.
     auto g = rig(scene);

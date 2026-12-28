@@ -1,6 +1,6 @@
 # Input: bindings, controllers and commands
 
-Status: **steps 1 and 2 done; step 3 next.** Agreed with the user on 2026-12-28.
+Status: **steps 1 to 3 done** (the baseline). Guide: `docs/engine/input.md`. Agreed with the user on 2026-12-28.
 
 ## Where it starts
 
@@ -40,6 +40,13 @@ Status: **steps 1 and 2 done; step 3 next.** Agreed with the user on 2026-12-28.
    - Squadfare's `playerIntent` and the key readers move onto actions and the intent. Menus and Quick
      Edit keys stay on direct input.
    - MCP `input_inject` gets controller buttons, for tests without a pad.
+   - **Done:** the controller as keys (`Key::PadSouth`..., "Pad South"), `Input::inputMode`,
+     `bindingLabel`, `<cvar>_pad` controller bindings, `input_commands.h` (InputCommand, ActionState,
+     queueCommand, runCommands, intentFromActions); Squadfare's readers on the intent or
+     `playerActions`. MCP needed nothing new: `input_inject` takes the controller's key names.
+     Still raw keys: the gun slots 1-3, the wheel's arm pitch, the camera's Up / Down pitch,
+     placement's click and Esc, the observer's click, R to restart (UI and debug keys). Later: analogue
+     sticks (move and aim), controller labels per pad type (A / Cross), more than one local player.
 
 Each step is tested over MCP before the next.
 

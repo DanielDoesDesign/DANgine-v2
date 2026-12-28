@@ -1,6 +1,5 @@
 #include "guns/gun_controller.h"
 
-#include "agents/input/key_cvar.h"
 #include "agents/movement/move_actions.h"
 #include "agents/visual/torso.h"
 #include "guns/fire_modes.h"
@@ -30,9 +29,6 @@ namespace cb = dangine::combat;
 namespace {
 constexpr float kMuzzleHeight = 0.2f; // shots leave at the agents' middle (hurtbox height 0.4)
 constexpr std::array<float, kGunPitchLevels> kPitchDegrees{-30.0f, -20.0f, -10.0f, 0.0f, 10.0f, 20.0f, 30.0f}; // GunController.PITCH_LEVELS
-KeyCvar nextKey{"sf_key_next_gun"};
-KeyCvar prevKey{"sf_key_prev_gun"};
-KeyCvar fireKey{"sf_key_fire"};
 
 bool number(const std::string& text, float& out) {
     try {
@@ -131,6 +127,7 @@ float GunController::pitchDegrees() const { return kPitchDegrees[static_cast<std
 
 void GunController::update(Scene& scene, float dt, const glm::vec3* aim, bool canFire) {
     Input& in = input();
+    const PlayerInput* intent = localIntent(scene); // the player's commands (game_keys.h)
     // The source's keys (project.godot): slot_1..3 on 1..3 (4..8 unbound), next/prev_weapon on = and -.
     for (int i = 0; i < 3; ++i)
         if (in.pressed(static_cast<Key>(static_cast<int>(Key::Num1) + i))) select(i + 1);
@@ -140,8 +137,8 @@ void GunController::update(Scene& scene, float dt, const glm::vec3* aim, bool ca
     if (!held.empty()) {
         const auto at = std::find(held.begin(), held.end(), slot_);
         const int index = at == held.end() ? 0 : static_cast<int>(at - held.begin()), n = static_cast<int>(held.size());
-        if (const auto k = nextKey.get(); k && in.pressed(*k)) select(held[static_cast<std::size_t>((index + 1) % n)]);
-        if (const auto k = prevKey.get(); k && in.pressed(*k)) select(held[static_cast<std::size_t>((index + n - 1) % n)]);
+        if (intent && intent->hit(moveActions().nextGun)) select(held[static_cast<std::size_t>((index + 1) % n)]);
+        if (intent && intent->hit(moveActions().prevGun)) select(held[static_cast<std::size_t>((index + n - 1) % n)]);
     }
     // pitch_up / pitch_down: the wheel (away: up). The zoom is on T and G (camera/zoom_keys.h).
     if (const float wheel = in.mouseWheel(); wheel != 0.0f)
@@ -150,8 +147,7 @@ void GunController::update(Scene& scene, float dt, const glm::vec3* aim, bool ca
 
     cooldown_ = std::max(0.0f, cooldown_ - dt);
     const GunSpec* gun = active();
-    const auto trigger = fireKey.get();
-    if (!gun || !canFire || !trigger || !in.down(*trigger) || cooldown_ > 0.0f) return;
+    if (!gun || !canFire || !intent || !intent->holding(moveActions().shoot) || cooldown_ > 0.0f) return;
     if (fire(scene, scene.playerEntity, *gun, aim, pitchDegrees())) cooldown_ = gun->interval, ++shots_;
 }
 

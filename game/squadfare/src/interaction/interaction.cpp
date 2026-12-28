@@ -1,6 +1,6 @@
 #include "interaction/interaction.h"
 
-#include "agents/input/key_cvar.h"
+#include "agents/movement/move_actions.h"
 #include "buildings/building_visual.h"
 
 #include <dangine/combat/damage.h>
@@ -24,7 +24,6 @@ namespace cb = dangine::combat;
 namespace {
 constexpr float kDetectRadius = 0.46f, kDetectLift = 0.22858632f; // SphereShape3D_idet over the feet
 constexpr float kCharW = 6.0f, kLineH = 12.0f;
-KeyCvar interactKey{"sf_key_interact"};
 
 glm::vec3 centreOf(const Transform& t, const Interactable& i) { return t.position + glm::vec3(0.0f, i.centre, 0.0f); }
 
@@ -76,7 +75,7 @@ void Interaction::update(Scene& scene, bool keyAllowed) {
     else if (closest != focus_ && closest != last_) focus_ = closest; // the last used waits until left
 
     if (focus_ != kNoEntity && keyAllowed)
-        if (const auto k = interactKey.get(); k && input().pressed(*k)) use(scene);
+        if (const PlayerInput* intent = localIntent(scene); intent && intent->hit(moveActions().interact)) use(scene);
 }
 
 void Interaction::use(Scene& scene) {

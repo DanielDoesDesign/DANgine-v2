@@ -21,7 +21,20 @@ enum class Key : std::uint16_t {
     // Mouse buttons share the key state (while the mouse is captured by the game, or in free-cursor play).
     MouseLeft = 500, MouseRight = 501, MouseMiddle = 502,
     MouseX1 = 503, MouseX2 = 504, // the side buttons: back (X1, "Mouse 4") and forward (X2, "Mouse 5")
+    // A controller (SDL3 gamepad, the first one connected), as keys too: buttons by position (South is
+    // A on an Xbox pad, Cross on a PlayStation one), then the sticks' directions and the triggers
+    // pushed past half way. Names: "Pad South", "Pad LB", "Pad LS Up", "Pad RT"... (keyName).
+    PadSouth = 520, PadEast, PadWest, PadNorth, PadBack, PadGuide, PadStart, PadLeftStick, PadRightStick,
+    PadLeftShoulder, PadRightShoulder, PadUp, PadDown, PadLeft, PadRight, // SDL_GamepadButton order
+    PadLeftStickUp = 540, PadLeftStickDown, PadLeftStickLeft, PadLeftStickRight,
+    PadRightStickUp, PadRightStickDown, PadRightStickLeft, PadRightStickRight,
+    PadLeftTrigger, PadRightTrigger,
 };
+inline constexpr bool isPadKey(Key k) { return k >= Key::PadSouth && k <= Key::PadRightTrigger; }
+
+// What the player used last: the keyboard and mouse, or a controller. Hints and tooltips name an
+// action's key or button by it (bindings.h: bindingLabel).
+enum class InputMode { Keyboard, Controller };
 
 // Per-frame input state. Read it in onUpdate; get the instance with input().
 class Input {
@@ -56,6 +69,9 @@ public:
     // place). The scene machine mutes it for a state a state above filters input from.
     virtual void setMuted(bool muted) = 0;
     virtual bool muted() const = 0;
+    // The last input's kind: a key, a mouse button or a mouse move, or a controller button or stick.
+    virtual InputMode inputMode() const { return InputMode::Keyboard; }
+    virtual bool controllerConnected() const { return false; }
 };
 
 // Names for key bindings: SDL's key names ("W", "Space", "Left Shift", "F4") and
