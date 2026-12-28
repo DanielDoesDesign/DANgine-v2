@@ -26,6 +26,7 @@ struct CombatStats {
     int explosions = 0;      // explosions started
     int lastDamage = 0;      // the last landed hit's dealt points
     EntityId lastTarget = kNoEntity;
+    glm::vec3 lastExplosion{0.0f}; // where the last explosion started
 };
 CombatStats& stats();
 

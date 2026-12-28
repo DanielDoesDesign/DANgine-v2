@@ -7,15 +7,24 @@
 // (capped at sf_aim_radius), and the aim target is that offset on the flat, at the body's height:
 // the body faces it, the guns shoot at it, placement reads it.
 //
-// sf_aim_debug draws the source's gizmo on the debug layer: the plane's circle and its eight
-// direction segments, the aim line from the body to the target, the target's cross.
+// sf_aim_debug draws the source's gizmo (the iso compensation) on the debug layer: the plane's circle
+// and its eight direction segments, the aim line from the body to the target, the target's cross.
+// sf_aim_predict draws the projectile arc, a design aid: where the gun in hand's shot would go now.
+// Projectile guns: the flight run ahead (combat::predictProjectile: gravity, bounces, hits, its
+// fuse), a mark at each bounce and hit, its explosion's reach at the end. The laser: its beam through
+// what it pierces. The shotgun: its spread cone out to the first wall or its range. The repair gun:
+// a line to the building it would heal. Both toggles are in the game's View panel (saved).
 #include <dangine/camera.h>
 #include <dangine/camera/view_ray.h>
 
 #include <glm/vec3.hpp>
 #include <optional>
 
+namespace dangine { struct Scene; }
+
 namespace squadfare {
+
+class GunController;
 
 class AimController {
 public:
@@ -26,6 +35,8 @@ public:
     std::optional<glm::vec3> target() const { return valid_ ? std::optional<glm::vec3>(target_) : std::nullopt; }
     // The gizmo (sf_aim_debug), on the debug layer: call while drawing a frame.
     void drawDebug() const;
+    // The projectile arc (sf_aim_predict) of the player's gun in hand, on the debug layer.
+    void drawPrediction(dangine::Scene& scene, const GunController& guns) const;
 
 private:
     bool valid_ = false;

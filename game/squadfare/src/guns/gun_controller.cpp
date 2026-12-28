@@ -166,17 +166,31 @@ void GunController::updateAgents(Scene& scene, float dt) {
     });
 }
 
-bool GunController::fire(Scene& scene, EntityId shooter, const GunSpec& gun, const glm::vec3* aim, float pitchDeg) {
+namespace {
+// Where `shooter`'s shot of `gun` leaves and goes (fire and plan both).
+std::optional<ShotPlan> shotFrom(const Scene& scene, EntityId shooter, const GunSpec& gun, const glm::vec3* aim, float pitchDeg) {
     const Transform* t = scene.registry.get<Transform>(shooter);
-    const FireMode* mode = findFireMode(gun.fire);
-    if (!t || !mode || !particles_) return false;
+    if (!t) return std::nullopt;
     const auto flat = flatAim(scene, *t, aim);
-    if (!flat) return false;
+    if (!flat) return std::nullopt;
     const float up = glm::radians(pitchDeg);
-    const glm::vec3 dir = glm::normalize(*flat * std::cos(up) + glm::vec3(0.0f, std::sin(up), 0.0f));
+    return ShotPlan{&gun, t->position + glm::vec3(0.0f, kMuzzleHeight, 0.0f) + *flat * 0.3f,
+                    glm::normalize(*flat * std::cos(up) + glm::vec3(0.0f, std::sin(up), 0.0f)), aim ? *aim : t->position + *flat};
+}
+} // namespace
+
+std::optional<ShotPlan> GunController::plan(const Scene& scene, const glm::vec3* aim) const {
+    const GunSpec* gun = active();
+    return gun ? shotFrom(scene, scene.playerEntity, *gun, aim, pitchDegrees()) : std::nullopt;
+}
+
+bool GunController::fire(Scene& scene, EntityId shooter, const GunSpec& gun, const glm::vec3* aim, float pitchDeg) {
+    const FireMode* mode = findFireMode(gun.fire);
+    if (!mode || !particles_) return false;
+    const auto planned = shotFrom(scene, shooter, gun, aim, pitchDeg);
+    if (!planned) return false;
     const cb::Team* team = scene.registry.get<cb::Team>(shooter);
-    Shot shot{scene, gun, shooter, team ? team->id : cb::kNoTeam,
-              t->position + glm::vec3(0.0f, kMuzzleHeight, 0.0f) + *flat * 0.3f, dir, aim ? *aim : t->position + *flat, *particles_};
+    Shot shot{scene, gun, shooter, team ? team->id : cb::kNoTeam, planned->muzzle, planned->dir, planned->aim, *particles_};
     // _try_consume_ammo: a gun with an ammo type takes one from the shooter's inventory (none: free).
     if (Inventory* inv = scene.registry.get<Inventory>(shooter); inv && !gun.ammo.empty() && !inv->consume(gun.ammo, 1)) return false;
     return (*mode)(shot);

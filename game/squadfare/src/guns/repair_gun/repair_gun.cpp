@@ -18,20 +18,25 @@ namespace squadfare {
 using namespace dangine;
 namespace cb = dangine::combat;
 
+EntityId repairTarget(Scene& scene, const glm::vec3& shooterAt, const glm::vec3& aim, const GunSpec& gun) {
+    EntityId best = kNoEntity;
+    float bestDistance = std::numeric_limits<float>::max();
+    scene.registry.each<Building, cb::Health, Transform>([&](EntityId e, Building&, cb::Health& h, Transform& t) {
+        if (h.value <= 0 || h.value >= h.max) return;
+        const glm::vec3 toAim = t.position - aim, toMe = t.position - shooterAt;
+        const float d = glm::length(glm::vec2(toAim.x, toAim.z));
+        if (d > gun.latch || glm::length(glm::vec2(toMe.x, toMe.z)) > gun.reach || d >= bestDistance) return;
+        best = e, bestDistance = d;
+    });
+    return best;
+}
+
 void registerRepairGun() {
     registerFireMode("repair", [](Shot& s) {
         Registry& reg = s.scene.registry;
         const Transform* me = reg.get<Transform>(s.shooter);
         if (!me) return false;
-        EntityId best = kNoEntity;
-        float bestDistance = std::numeric_limits<float>::max();
-        reg.each<Building, cb::Health, Transform>([&](EntityId e, Building&, cb::Health& h, Transform& t) {
-            if (h.value <= 0 || h.value >= h.max) return;
-            const glm::vec3 toAim = t.position - s.aim, toMe = t.position - me->position;
-            const float d = glm::length(glm::vec2(toAim.x, toAim.z));
-            if (d > s.gun.latch || glm::length(glm::vec2(toMe.x, toMe.z)) > s.gun.reach || d >= bestDistance) return;
-            best = e, bestDistance = d;
-        });
+        const EntityId best = repairTarget(s.scene, me->position, s.aim, s.gun);
         if (best == kNoEntity) return false;
         cb::Health& h = *reg.get<cb::Health>(best);
         h.value = std::min(h.max, h.value + s.gun.heal);

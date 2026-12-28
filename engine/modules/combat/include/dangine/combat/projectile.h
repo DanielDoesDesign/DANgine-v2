@@ -87,4 +87,20 @@ void onImpact(ImpactFn fn);
 // Moves every Projectile by dt and applies what it meets (combatSystem calls it).
 void projectileSystem(Scene& scene, float dt);
 
+// Where a projectile fired now would go: the real flight (projectileSystem's own step, gravity,
+// bounces, the grenade's health, its fuse) run ahead in `dt` steps against the level and the
+// hurtboxes as they stand, with no effects. For aim aids and design.
+struct ProjectilePath {
+    struct Hit { EntityId target; glm::vec3 at; };
+    std::vector<glm::vec3> points;  // from the origin, one a step (and each bounce point)
+    std::vector<glm::vec3> bounces; // where it bounced off the level
+    std::vector<Hit> hits;          // the hurtboxes it meets (a Pass projectile's each, else the one that ends it)
+    glm::vec3 end{0.0f};            // where it ends (or the last point)
+    OnContact ending = OnContact::Stop; // how: Explode (its explosion there), Stop
+    bool ended = false;             // false: still flying at its lifetime's steps (should not happen)
+    float time = 0.0f;              // seconds to the end
+};
+ProjectilePath predictProjectile(Scene& scene, const ProjectileSpec& spec, const glm::vec3& origin, const glm::vec3& velocity,
+                                 EntityId owner = kNoEntity, float dt = 1.0f / 60.0f);
+
 } // namespace dangine::combat

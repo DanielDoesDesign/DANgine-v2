@@ -35,6 +35,7 @@ EntityId explode(Scene& scene, const ExplosionSpec& spec, const glm::vec3& at, E
     reg.add<Explosion>(e, {.spec = spec, .source = source, .team = team});
     detail::State& st = detail::state();
     ++st.stats.explosions;
+    st.stats.lastExplosion = at;
     for (std::size_t i = 0; i < st.exploded.size(); ++i) st.exploded[i](scene, spec, at);
     return e;
 }

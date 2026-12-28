@@ -18,17 +18,22 @@ namespace squadfare {
 using namespace dangine;
 namespace cb = dangine::combat;
 
-namespace {
-// A direction within `degrees` of `forward`, spun at random round it (Shotgun._spread_direction).
-glm::vec3 spreadDirection(const glm::vec3& forward, float degrees, std::mt19937& rng) {
-    std::uniform_real_distribution<float> unit(0.0f, 1.0f);
+glm::vec3 coneDirection(const glm::vec3& forward, float degrees, float spin) {
     glm::vec3 perp = glm::cross(forward, glm::vec3(0, 1, 0));
     if (glm::dot(perp, perp) < 1e-6f) perp = glm::vec3(1, 0, 0);
     perp = glm::normalize(perp);
     const glm::vec3 other = glm::cross(perp, forward);
-    const float off = glm::radians(degrees) * unit(rng), spin = glm::two_pi<float>() * unit(rng);
+    const float off = glm::radians(degrees);
     const glm::vec3 side = perp * std::cos(spin) + other * std::sin(spin);
     return glm::normalize(forward * std::cos(off) + side * std::sin(off));
+}
+
+namespace {
+// A direction within `degrees` of `forward`, spun at random round it (Shotgun._spread_direction).
+glm::vec3 spreadDirection(const glm::vec3& forward, float degrees, std::mt19937& rng) {
+    std::uniform_real_distribution<float> unit(0.0f, 1.0f);
+    const float off = degrees * unit(rng), spin = glm::two_pi<float>() * unit(rng);
+    return coneDirection(forward, off, spin);
 }
 } // namespace
 

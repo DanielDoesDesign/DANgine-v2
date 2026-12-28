@@ -72,6 +72,9 @@ void registerCombat(Scene& scene) {
     watch("cb_fired", [] { return static_cast<double>(stats().fired); }, "combat: projectiles launched since start");
     watch("cb_explosions_total", [] { return static_cast<double>(stats().explosions); }, "combat: explosions started since start");
     watch("cb_hits", [] { return static_cast<double>(stats().hits); }, "combat: hits landed since start (knockback-only included)");
+    watch("cb_last_explosion_x", [] { return stats().lastExplosion.x; }, "combat: where the last explosion started, x");
+    watch("cb_last_explosion_y", [] { return stats().lastExplosion.y; }, "combat: where the last explosion started, y");
+    watch("cb_last_explosion_z", [] { return stats().lastExplosion.z; }, "combat: where the last explosion started, z");
     watch("cb_kills", [] { return static_cast<double>(stats().kills); }, "combat: hits that took a Health to 0");
     watch("cb_last_damage", [] { return static_cast<double>(stats().lastDamage); }, "combat: hit points the last landed hit took");
     watch("cb_last_target", [] { return static_cast<double>(stats().lastTarget); }, "combat: the entity the last landed hit struck");

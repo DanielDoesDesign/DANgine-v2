@@ -1,4 +1,11 @@
 #include "agents/weapon/aim_controller.h"
+#include "guns/fire_modes.h"
+#include "guns/gun_controller.h"
+
+#include <dangine/combat/explosion.h>
+#include <dangine/combat/projectile.h>
+#include <dangine/components.h>
+#include <dangine/scene.h>
 
 #include <dangine/cvar.h>
 #include <dangine/devtools.h>
@@ -17,6 +24,14 @@ namespace {
 CVar* g_tilt = nullptr;
 CVar* g_radius = nullptr;
 CVar* g_debug = nullptr;
+CVar* g_predict = nullptr;
+constexpr glm::vec4 kArc{1.0f, 0.62f, 0.12f, 1.0f};       // the projectile arc: orange
+constexpr glm::vec4 kArcFaint{1.0f, 0.62f, 0.12f, 0.45f};
+constexpr glm::vec4 kBounce{0.3f, 0.85f, 1.0f, 1.0f};     // a bounce: light blue
+constexpr glm::vec4 kHitMark{1.0f, 0.2f, 0.2f, 1.0f};     // a hurtbox met: red
+constexpr glm::vec4 kHeal{0.3f, 1.0f, 0.4f, 1.0f};        // the repair gun's target: green
+struct ArcStats { int points = 0, bounces = 0, hits = 0; glm::vec3 end{0.0f}; float time = 0.0f; };
+ArcStats g_arc; // the last projectile arc drawn (watches)
 constexpr float kGizmoRadius = 2.0f; // the player scene's CorrectedPlane radius
 constexpr int kDirections = 8;
 constexpr glm::vec4 kMagenta{0.934f, 0.001f, 0.939f, 1.0f}; // the source's aim line colour
@@ -27,7 +42,15 @@ void AimController::init() {
     CVarRegistry& cv = cvars();
     g_tilt = cv.add("sf_aim_tilt", "0.3", "Squadfare aim: the corrected plane's tilt toward the camera, a fraction of the camera's angle from straight down (0: flat at the body; the source's gamepad 0.3)");
     g_radius = cv.add("sf_aim_radius", "20", "Squadfare aim: the farthest the aim target goes from the body, metres");
-    g_debug = cv.add("sf_aim_debug", "1", "Squadfare aim: draw the aim gizmo (the corrected plane's circle and directions, the aim line, the target)");
+    g_debug = cv.add("sf_aim_debug", "1", "Squadfare aim: draw the aim gizmo, the iso compensation (the corrected plane's circle and directions, the aim line, the target)");
+    g_predict = cv.add("sf_aim_predict", "1", "Squadfare aim: draw the projectile arc, where the gun in hand's shot would go (bounces, hits, its end)");
+    watch("sf_arc_points", [] { return g_arc.points; }, "Squadfare aim: the projectile arc's points last drawn (0: none)");
+    watch("sf_arc_bounces", [] { return g_arc.bounces; }, "Squadfare aim: the projectile arc's bounces");
+    watch("sf_arc_hits", [] { return g_arc.hits; }, "Squadfare aim: the hurtboxes the projectile arc meets");
+    watch("sf_arc_end_x", [] { return g_arc.end.x; }, "Squadfare aim: where the projectile arc ends, x");
+    watch("sf_arc_end_y", [] { return g_arc.end.y; }, "Squadfare aim: where the projectile arc ends, y");
+    watch("sf_arc_end_z", [] { return g_arc.end.z; }, "Squadfare aim: where the projectile arc ends, z");
+    watch("sf_arc_time", [] { return g_arc.time; }, "Squadfare aim: seconds the predicted projectile flies");
     watch("sf_aim_on", [this] { return valid_ ? 1.0 : 0.0; }, "Squadfare aim: 1 when the cursor gives an aim");
     watch("sf_aim_x", [this] { return target_.x; }, "Squadfare aim: the target, x");
     watch("sf_aim_z", [this] { return target_.z; }, "Squadfare aim: the target, z");
@@ -77,6 +100,59 @@ void AimController::drawDebug() const {
     if (!valid_) return;
     draw::line(body_, target_, {kMagenta});
     draw::cross(target_, 0.2f, {kMagenta});
+}
+
+void AimController::drawPrediction(Scene& scene, const GunController& guns) const {
+    g_arc = {};
+    if (!g_predict || !g_predict->asBool()) return;
+    const std::optional<ShotPlan> shot = guns.plan(scene, valid_ ? &target_ : nullptr);
+    if (!shot || !shot->gun) return;
+    const GunSpec& gun = *shot->gun;
+    const EntityId me = scene.playerEntity;
+    if (gun.fire == "projectile") {
+        const combat::ProjectileSpec* spec = combat::findProjectile(gun.projectile);
+        if (!spec) return;
+        const float speed = gun.speed > 0.0f ? gun.speed : spec->speed; // projectile_launcher.cpp
+        const combat::ProjectilePath path = combat::predictProjectile(scene, *spec, shot->muzzle, shot->dir * speed, me);
+        g_arc = {static_cast<int>(path.points.size()), static_cast<int>(path.bounces.size()), static_cast<int>(path.hits.size()), path.end, path.time};
+        draw::polyline(path.points, {kArc});
+        for (const glm::vec3& b : path.bounces) draw::circle(b, 0.12f, {kBounce}, 10);
+        for (const combat::ProjectilePath::Hit& h : path.hits) draw::cross(h.at, 0.2f, {kHitMark});
+        if (path.ending == combat::OnContact::Explode && !spec->explosion.empty()) {
+            if (const combat::ExplosionSpec* x = combat::findExplosion(spec->explosion)) draw::sphere(path.end, x->radius, {kArcFaint, true}, 20);
+        }
+        draw::cross(path.end, 0.15f, {kArc});
+    } else if (gun.fire == "laser") {
+        const LaserTrace beam = laserTrace(scene, shot->muzzle, shot->dir, gun, me);
+        g_arc = {2, 0, static_cast<int>(beam.hits.size()), beam.end, 0.0f};
+        draw::line(shot->muzzle, beam.end, {kArc});
+        for (const combat::ScanHit& h : beam.hits) draw::cross(h.point, 0.2f, {kHitMark});
+        draw::cross(beam.end, 0.15f, {kArc});
+    } else if (gun.fire == "shotgun") {
+        // The cone's edge: rays at the full spread, each to the first wall or the range (the pellets
+        // fall anywhere inside it), and the middle one.
+        constexpr int kEdges = 12;
+        std::array<glm::vec3, kEdges> rim{};
+        for (int i = 0; i <= kEdges; ++i) {
+            const glm::vec3 dir = i == kEdges ? shot->dir : coneDirection(shot->dir, gun.spread, glm::two_pi<float>() * static_cast<float>(i) / kEdges);
+            const combat::ScanHit hit = combat::hitscan(scene, shot->muzzle, dir, gun.range, me);
+            const glm::vec3 end = (hit.entity != kNoEntity || hit.world) ? hit.point : shot->muzzle + dir * gun.range;
+            if (hit.entity != kNoEntity) draw::cross(end, 0.2f, {kHitMark});
+            if (i == kEdges) {
+                draw::line(shot->muzzle, end, {kArc, true});
+                break;
+            }
+            rim[static_cast<std::size_t>(i)] = end;
+            if (i % 3 == 0) draw::line(shot->muzzle, end, {kArcFaint});
+        }
+        draw::polyline(rim, {kArc}, true);
+    } else if (gun.fire == "repair") {
+        const EntityId target = repairTarget(scene, shot->muzzle, shot->aim, gun);
+        const Transform* t = target != kNoEntity ? scene.registry.get<Transform>(target) : nullptr;
+        if (const Transform* body = scene.registry.get<Transform>(me)) draw::circle(body->position, gun.reach, {kArcFaint, true}, 32);
+        draw::circle(shot->aim, gun.latch, {kArcFaint, true}, 20);
+        if (t) draw::line(shot->muzzle, t->position + glm::vec3(0.0f, 0.5f, 0.0f), {kHeal});
+    }
 }
 
 } // namespace squadfare

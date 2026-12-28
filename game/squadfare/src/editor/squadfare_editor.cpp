@@ -23,6 +23,11 @@ dangine::EditorLayer editorLayer() {
         dangine::addEditorViewControl({"pc_res_scale", "Pixel density", K::Float, 0.25f, 2.0f, "%.2f",
                                        "The internal resolution over the same view: below 1 chunkier texels, above 1 finer."});
         // The mobs' flow field (ff_debug): arrows round the view's centre, closed tiles, targets.
+        // The aim's two gizmos (agents/weapon/aim_controller.h).
+        dangine::addEditorViewControl({"sf_aim_debug", "Aim gizmo (iso)", K::Toggle, 0.0f, 1.0f, "%.0f",
+                                       "The aim's iso compensation: the corrected plane's circle and directions, the aim line, the target (magenta)."});
+        dangine::addEditorViewControl({"sf_aim_predict", "Projectile arc", K::Toggle, 0.0f, 1.0f, "%.0f",
+                                       "Where the gun in hand's shot would go: the arc with its bounces and hits, the explosion's reach; the laser's beam, the shotgun's cone, the repair gun's target (orange)."});
         dangine::addEditorViewControl({"ff_debug", "Flow field", K::Toggle, 0.0f, 1.0f, "%.0f",
                                        "The mobs' flow field: arrows (green near the target, red far), closed tiles, targets."});
     };

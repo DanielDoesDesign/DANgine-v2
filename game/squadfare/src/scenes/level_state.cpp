@@ -369,6 +369,7 @@ void LevelState::render(Scene&, SceneFrame& f) {
         if (editing) nav_.ensureField(*scene_);
         flow_.drawDebug(focus);
         if (!editing) aim_.drawDebug(); // sf_aim_debug
+        if (!editing) aim_.drawPrediction(*scene_, combat_.guns()); // sf_aim_predict
     }
     {
         DANGINE_ZONE("combat draw");

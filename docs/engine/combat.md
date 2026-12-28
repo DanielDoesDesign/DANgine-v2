@@ -54,6 +54,11 @@ dir, owner, team)` launches one: an entity with a Transform and a `Projectile`. 
 meets the level along its path (`CollisionWorld::raycast`) and the hurtboxes on the way (grown by
 its radius, nearest first); its owner is never hit. `onImpact(fn)` hears it meet the level.
 `hitscan(scene, origin, dir, range, ignore)` is the instant version: the first hurtbox or wall.
+`predictProjectile(scene, spec, origin, velocity, owner, dt)` runs a shot ahead with the system's own
+step (the same function: gravity, bounces, a bouncing projectile's health, its fuse) against the level
+and the hurtboxes as they stand, with no effects: a `ProjectilePath` (points, bounces, hits, end, how
+it ends, its time). Squadfare's aim controller draws it (the projectile arc). Watches
+`cb_last_explosion_x/y/z` say where the last explosion started.
 
 **Explosions** (`explosion.h`, the source's `explosion.gd`). `defineExplosion(ExplosionSpec)`:
 radius, expand time, damage and knockback at the centre, falloff powers, the knockback's

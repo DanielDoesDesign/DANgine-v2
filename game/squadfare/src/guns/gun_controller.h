@@ -10,6 +10,7 @@
 #include <dangine/registry.h>
 
 #include <glm/vec3.hpp>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -32,6 +33,15 @@ struct GunHand {
     float cooldown = 0.0f;
     int pitch = kGunPitchFlat;
     HeldGun held;
+};
+
+// The shot the player's gun would fire now (fire's own muzzle and direction), for the aim
+// controller's projectile arc.
+struct ShotPlan {
+    const GunSpec* gun = nullptr;
+    glm::vec3 muzzle{0.0f};
+    glm::vec3 dir{0.0f, 0.0f, -1.0f}; // unit: toward the aim, raised by the arm's pitch
+    glm::vec3 aim{0.0f};
 };
 
 class GunController {
@@ -59,6 +69,8 @@ public:
     float cooldown() const { return cooldown_; }  // seconds until the gun in hand can fire again
     int pitch() const { return pitch_; }          // 0..6, 3 flat, 6 the highest (the source's pitch_index)
     float pitchDegrees() const;
+    // The shot the player's gun in hand would fire towards `aim` (none: no gun, no player, no aim).
+    std::optional<ShotPlan> plan(const dangine::Scene& scene, const glm::vec3* aim) const;
 
 private:
     // One shot of `gun` from `shooter` towards `aim`, the arm raised `pitchDeg`.
