@@ -47,6 +47,7 @@ rebindable in F12 > Settings > Bindings (kept in engine_settings.json); the othe
 | `dev_sleep` | dev_sleep <ms>: stall this frame (forces a hitch, at most 2000 ms) |
 | `doc_commands` | doc_commands [file]: write every command and setting to a Markdown file |
 | `echo` | print the arguments |
+| `ed_env` | ed_env: the open level's environment (World lighting): its own or the game's, and what the scene shows |
 | `ed_levels` | ed_levels: the level files the studio's Open level dialog lists (name, title, kind, size) |
 | `ed_new_level` | ed_new_level <name> [title] [w h]: File > New level: write a level of the game's format and open it (w h: its size fields, as the world size; an existing file is kept) |
 | `ed_quick` | ed_quick [<id> 0\|1]: Quick Edit's panels (the bar's Panels), * shown; or show / hide one |
@@ -57,6 +58,7 @@ rebindable in F12 > Settings > Bindings (kept in engine_settings.json); the othe
 | `ed_workspace` | ed_workspace [<name>\|save <name>\|delete <name>]: the studio's workspaces (* current); switch to one, save the layout as one, or delete one |
 | `edit` | edit [on\|off\|tool <name>\|select <i>\|nudge <dx> <dz>\|parent [<i>]\|rotate <deg>\|delete\|dup\|place <prefab> <x> <z> [yaw]\|paint wall\|floor <col> <row>\|sculpt <x> <z> <h>\|block <x> <y> <z> [yaw]\|selblock <i>\|raise <dy>\|grow <n> [n\|s\|e\|w]\|storey [n\|add [height]]\|bounds\|undo\|redo\|save [name]\|aim]: the level editor |
 | `engine_menu` | engine_menu [open\|close\|toggle\|settings]: the engine menu (F12; debug builds), or its settings window; lists its menus |
+| `env_hour` | env_hour [h]: show or set the day/night cycle's hour now (this run; the level's start: World lighting) |
 | `errand` | errand <kind> <what> \| stop: let the bot do it (built in: visit <npc>, enter <level>; the game adds its own) |
 | `ff_demo` | ff_demo [size]: a demo terrain (size x size tiles, default 24) into the flow fields, the field 'demo' toward its far corner and a mover walking there (ff_mover_* watches) |
 | `ff_list` | lists the flow fields: name, reached tiles, highest effort |
@@ -303,8 +305,6 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `sf_key_zoom_in_pad` | `Pad Up` | controller button: Zoom in (held) |
 | `sf_key_zoom_out` | `G` | key: Zoom out (held) |
 | `sf_key_zoom_out_pad` | `Pad Down` | controller button: Zoom out (held) |
-| `sf_loading` | `auto` | the loading screen: auto (both; hidden runs real only), both (fake task, then the real load), real (the level load's own progress), fake (a thread that stalls sf_loading_fake_s), off (no loading state: the level loads at once) |
-| `sf_loading_fake_s` | `2` | seconds the loading screen's fake task stalls (sf_loading fake / both) |
 | `sf_menu` | `1` | start in the menu state (the title screen); 0 starts straight in the level (sf_start_level): the studio, the scenarios |
 | `sf_start_gold` | `10` | Squadfare: gold each team starts a level with |
 | `sf_start_level` | `riverlands` | the level Squadfare opens at start, and the one the level select picked last (assets/maps/<name>.SFlevel) |
@@ -312,3 +312,6 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `sf_tracker` | `1` | Squadfare: the test picture over the player's head on the screen layer (H is the source's t_down: no key) |
 | `sf_visual` | `` | the player's look: empty for its own three-piece look (torso and legs), or a one-piece id from assets/data/characters.json to compare (Male, Female, MaleNoGun, ... or random) |
 | `sf_wake_radius` | `60` | metres from the player beyond which mobs sleep (sleep.h) |
+| `sf_zoom_default` | `0` | game setting: the zoom a level starts at (pixel camera levels) |
+| `sf_zoom_max` | `1` | game setting: the play camera's farthest zoom (pixel camera levels, -2..1) |
+| `sf_zoom_min` | `-2` | game setting: the play camera's closest zoom (pixel camera levels, -2..1) |

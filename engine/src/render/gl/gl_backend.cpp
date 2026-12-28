@@ -36,6 +36,7 @@ constexpr GLuint kBindingWorldFS = 2;
 constexpr GLuint kBindingUI = 3;
 constexpr GLuint kBindingSky = 4;
 constexpr GLuint kBindingVolume = 5;
+constexpr GLuint kBindingLights = 6;
 
 void APIENTRY glDebugCallback(GLenum /*source*/, GLenum type, GLuint id, GLenum severity, GLsizei /*length*/,
                               const GLchar* message, const void* /*user*/) {
@@ -174,6 +175,8 @@ public:
         worldFsUbo_ = makeUniformBuffer(sizeof(WorldFragmentUniforms));
         volumeUbo_ = makeUniformBuffer(sizeof(VolumeUniforms));
         glBindBufferBase(GL_UNIFORM_BUFFER, kBindingVolume, volumeUbo_);
+        lightsUbo_ = makeUniformBuffer(sizeof(LightsUniforms));
+        glBindBufferBase(GL_UNIFORM_BUFFER, kBindingLights, lightsUbo_);
         glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY, &maxAnisotropy_);
         glBindBufferBase(GL_UNIFORM_BUFFER, kBindingParams, paramsUbo_);
         glBindBufferBase(GL_UNIFORM_BUFFER, kBindingWorldVS, worldVsUbo_);
@@ -242,7 +245,7 @@ public:
         meshes_.clear();
         textures_.forEach([](GLuint& t) { glDeleteTextures(1, &t); });
         textures_.clear();
-        for (GLuint b : {paramsUbo_, worldVsUbo_, worldFsUbo_, volumeUbo_, uiUbo_, uiVbo_, spriteVbo_, skyUbo_}) glDeleteBuffers(1, &b);
+        for (GLuint b : {paramsUbo_, worldVsUbo_, worldFsUbo_, volumeUbo_, uiUbo_, uiVbo_, spriteVbo_, skyUbo_, lightsUbo_}) glDeleteBuffers(1, &b);
         for (GLuint v : {emptyVao_, uiVao_, spriteVao_}) glDeleteVertexArrays(1, &v);
         for (GLuint p : {testProgram_, blitProgram_, worldProgram_, uiProgram_, skyProgram_, overlayProgram_, compositeProgram_})
             glDeleteProgram(p);
@@ -516,6 +519,20 @@ public:
         volumeDirty_ = true;
     }
     void setWorldLight(const WorldLight& light) override { light_ = light; }
+    void setSceneLights(const std::vector<SceneLight>& lights) override {
+        flushSprites(); // drawn with the lights they were queued under
+        LightsUniforms u{};
+        const int n = std::min<int>(static_cast<int>(lights.size()), kMaxSceneLights);
+        u.count[0] = static_cast<float>(n);
+        for (int i = 0; i < n; ++i) {
+            const SceneLight& l = lights[static_cast<std::size_t>(i)];
+            u.pos[i][0] = l.position.x, u.pos[i][1] = l.position.y, u.pos[i][2] = l.position.z, u.pos[i][3] = std::max(l.radius, 0.01f);
+            u.color[i][0] = l.color.r, u.color[i][1] = l.color.g, u.color[i][2] = l.color.b, u.color[i][3] = l.spot ? 1.0f : 0.0f;
+            u.dir[i][0] = l.direction.x, u.dir[i][1] = l.direction.y, u.dir[i][2] = l.direction.z, u.dir[i][3] = l.cosOuter;
+            u.cone[i][0] = std::max(l.cosInner, l.cosOuter + 1e-3f);
+        }
+        if (std::memcmp(&u, &lastLights_, sizeof(u)) != 0) lastLights_ = u, glNamedBufferSubData(lightsUbo_, 0, sizeof(u), &u);
+    }
     void setFog(const FogSettings& fog) override {
         fog_ = fog;
         volumeDirty_ = true;
@@ -1134,7 +1151,8 @@ private:
     GLuint linearSampler_ = 0;            // the smooth-pixel blit
     int uiScale_ = 1;
     std::vector<UITextItem> lastText_;
-    GLuint paramsUbo_ = 0, worldVsUbo_ = 0, worldFsUbo_ = 0, volumeUbo_ = 0;
+    GLuint paramsUbo_ = 0, worldVsUbo_ = 0, worldFsUbo_ = 0, volumeUbo_ = 0, lightsUbo_ = 0;
+    LightsUniforms lastLights_{};
     WorldVertexUniforms lastVs_{glm::mat4(0.0f)}; // what the blocks hold
     WorldFragmentUniforms lastFs_{};
     std::vector<ScatterLight> scatterLights_;

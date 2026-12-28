@@ -33,6 +33,14 @@ layout(std140, binding = 5) uniform Volume {
     vec4 uLightColor[16]; // rgb
 };
 
+layout(std140, binding = 6) uniform Lights { // the point and spot lights on lit meshes
+    vec4 uLightCount;       // x = lights
+    vec4 uPointPos[32];     // xyz, w = radius
+    vec4 uPointColor[32];   // rgb, w = 1 spot
+    vec4 uSpotDir[32];      // xyz, w = cos outer
+    vec4 uSpotCone[32];     // x = cos inner
+};
+
 float band(float v, float levels) {
     return levels > 0.5 ? floor(v * levels + 0.5) / levels : v;
 }
@@ -48,7 +56,24 @@ void main() {
         discard; // cut-out transparency
     }
     vec3 light = vec3(1.0);
-    if (uLit > 0.5) light = uAmbient.rgb + uSunColor.rgb * max(dot(normalize(vNormal), uToSun.xyz), 0.0);
+    if (uLit > 0.5) {
+        vec3 n = normalize(vNormal);
+        light = uAmbient.rgb + uSunColor.rgb * max(dot(n, uToSun.xyz), 0.0);
+        int lights = int(uLightCount.x);
+        for (int i = 0; i < lights; ++i) {
+            vec3 toLight = uPointPos[i].xyz - vWorld;
+            float d = length(toLight);
+            float r = uPointPos[i].w;
+            if (d >= r) continue;
+            vec3 l = toLight / max(d, 1e-4);
+            float falloff = 1.0 - d / r;
+            falloff *= falloff;
+            float lambert = max(dot(n, l), 0.0);
+            float cone = 1.0;
+            if (uPointColor[i].w > 0.5) cone = smoothstep(uSpotDir[i].w, uSpotCone[i].x, dot(-l, uSpotDir[i].xyz));
+            light += uPointColor[i].rgb * band(falloff, uFogParams.z) * lambert * cone;
+        }
+    }
     vec3 color = mix(tex.rgb * vColor.rgb * light * uTint.rgb, vec3(1.0), uFlash);
     float levels = uFogParams.z;
 

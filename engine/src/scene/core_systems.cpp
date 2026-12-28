@@ -18,6 +18,9 @@
 #include <glm/gtc/matrix_transform.hpp>
 
 #include <algorithm>
+#include <dangine/light_prefabs.h>
+#include <dangine/math.h>
+
 #include <cmath>
 #include <utility>
 #include <vector>
@@ -359,6 +362,8 @@ void drawCollisionView(Scene& scene, Renderer& r, const Camera& camera) {
 
 LevelDrawStats drawLevel(Scene& scene, Renderer& r, const Camera& camera, double time, AreaCull& cull, bool editing) {
     DANGINE_ZONE("draw level");
+    runDayNight(scene, time); // the day/night cycle's hour, shown (environment.h)
+    if (editing) drawLightMarks(scene); // where the lights stand, their reach and aim (light_prefabs.h)
     const LevelView& view = scene.world.view;
     const auto on = [](const char* name) { const CVar* v = cvars().find(name); return !v || v->asBool(); };
     const bool haze = on("r_haze");        // off: distance fog only
@@ -373,6 +378,36 @@ LevelDrawStats drawLevel(Scene& scene, Renderer& r, const Camera& camera, double
     if (!haze) fog.density = fog.scatter = 0.0f;
     r.setFog(fog);
     r.setWorldLight(view.light);
+    { // The point and spot lights on lit meshes: the nearest to where the camera looks.
+        const glm::vec3 fwd = camera.forward();
+        const glm::vec3 focus = fwd.y < -0.05f ? camera.position + fwd * (camera.position.y / -fwd.y) : camera.position;
+        std::vector<std::pair<float, SceneLight>> near;
+        scene.registry.each<LightSource, Transform>([&](EntityId e, LightSource& l, Transform& t) {
+            const float on = l.nightOnly ? 1.0f - scene.world.daylight : 1.0f;
+            if (on <= 0.01f || l.intensity <= 0.0f) return;
+            SceneLight s;
+            s.position = worldPosition(scene, e) + glm::vec3(0.0f, l.height, 0.0f);
+            s.radius = l.radius;
+            s.color = l.color * l.intensity * on;
+            if (l.kind == LightKind::Spot) {
+                const glm::vec2 h = math::headingDir(t.yawDeg);
+                const float p = glm::radians(l.pitchDeg);
+                s.spot = true;
+                s.direction = glm::normalize(glm::vec3(h.x * std::cos(p), -std::sin(p), h.y * std::cos(p)));
+                s.cosOuter = std::cos(glm::radians(l.coneDeg));
+                s.cosInner = std::cos(glm::radians(l.coneDeg * (1.0f - std::clamp(l.softness, 0.0f, 1.0f))));
+            }
+            near.push_back({glm::length(s.position - focus) - l.radius, s});
+        });
+        std::sort(near.begin(), near.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+        std::vector<SceneLight> lights;
+        for (const auto& [d, l] : near) {
+            if (static_cast<int>(lights.size()) == kMaxSceneLights) break;
+            lights.push_back(l);
+        }
+        r.setSceneLights(lights);
+        scene.world.view.shownLights = static_cast<int>(lights.size());
+    }
     // Level meshes outside the view are skipped (the renderer draws whatever it is given).
     const float aspect = static_cast<float>(r.targetWidth()) / static_cast<float>(std::max(r.targetHeight(), 1));
     const Frustum frustum = cameraFrustum(camera, aspect);

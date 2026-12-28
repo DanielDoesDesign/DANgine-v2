@@ -97,6 +97,7 @@ add_library(dangine STATIC
     src/ai/navigation.cpp
     src/scene/levels.cpp
     src/scene/environment.cpp
+    src/scene/light_prefabs.cpp
     src/scene/area_entities.cpp
     src/scene/area_stream.cpp
     src/scene/chunk_entities.cpp

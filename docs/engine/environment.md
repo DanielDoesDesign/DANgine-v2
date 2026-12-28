@@ -27,4 +27,34 @@ one `"environment"` object (`dangine/environment.h`, `engine/src/scene/environme
 - **Editing.** The studio's floating **World lighting** panel (View > World lighting) edits the open
   level's environment live; Save writes it, Game default drops it. `ed_env` prints it over MCP.
 
+## Day and night
+
+`"cycle": {"on": true, "hour": 17.5, "dayLength": 120, "nightAmbient": [0.05, 0.06, 0.12]}` in the
+environment turns the day on. The level's light, fog and sky are noon's; `environmentAt(env, hour)`
+derives any other hour from them:
+- the sun rises in the east at 6:00, sets in the west at 18:00, and warms toward dusk;
+- a faint blue moon lights the night;
+- ambient fades to `nightAmbient`, and the sky and fog darken with it.
+
+`runDayNight` (called by `drawLevel`) moves `World::hour` with the game clock: one day every
+`dayLength` seconds, frozen while paused. `World::daylight` (0 at night, 1 in the day) is what
+night-only lights read. The World lighting panel's **Day and night** section edits the cycle;
+`env_hour [h]` reads or sets the hour, and the watches `env_hour`, `env_daylight` follow it.
+
+## Lights
+
+Point and spot lights are entities with a `LightSource` (`components.h`): colour, radius,
+intensity, and for spots the cone, softness and pitch (aimed along the entity's yaw). `Night only`
+lights scale by 1 - daylight, like street lamps. Each frame `drawLevel` hands the 32 nearest to the
+camera's focus to the renderer (`Renderer::setSceneLights`, `SceneLight`); the world shader adds them
+to lit meshes with a banded falloff that suits the pixel look. Watch `env_lights` counts them.
+
+A game opts in with `addLightPrefabs(scene)` (`dangine/light_prefabs.h`): the `point_light` and
+`spot_light` prefabs in the **Lights** group, with params `color`, `radius`, `intensity`, `height`,
+`pitch`, `cone`, `softness`, `night`. They show in the scene tree like any entity, are edited in
+Properties, and editing views draw a mark for each (a cross, a line to the ground, the radius or the
+spot's aim). Squadfare's test level `lights_test` shows them all, through a fast day.
+
+Sprites are not lit by point and spot lights yet; the environment's sun and ambient tint them.
+
 A game can add more on top (its own keys in the level, read by its hooks).

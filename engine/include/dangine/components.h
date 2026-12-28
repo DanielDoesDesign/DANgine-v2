@@ -119,10 +119,20 @@ struct LitTint {
 };
 
 // Casts baked light into the level.
+// A light: a point light shining every way, or a spot light, a cone turned by the entity's yaw and
+// tilted down by pitchDeg. Lit meshes (MeshData::lit) are shaded by the nearest ones each frame
+// (drawLevel); the entities' light (lightingSystem) takes them as points.
+enum class LightKind : std::uint8_t { Point, Spot };
 struct LightSource {
     glm::vec3 color{1.4f, 0.85f, 0.4f};
     float radius = 8.5f;
     float height = 1.4f;
+    LightKind kind = LightKind::Point;
+    float intensity = 1.0f;
+    float pitchDeg = 50.0f;  // spot: below the horizontal (90 straight down)
+    float coneDeg = 30.0f;   // spot: the cone's half angle
+    float softness = 0.35f;  // spot: the share of the cone's edge that fades
+    bool nightOnly = false;  // shines only as the day/night cycle's daylight fades (environment.h)
 };
 
 // Blocks movement (added to the static collision world at spawn).

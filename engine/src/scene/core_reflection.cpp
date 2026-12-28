@@ -52,7 +52,12 @@ void registerCoreReflection() {
     DANGINE_REFLECT_COMPONENT(LightSource,
                               DANGINE_COLOUR(color, "Colour"),
                               DANGINE_FIELD(radius, "Radius", 0.5f, 40.0f),
-                              DANGINE_FIELD(height, "Height", 0.0f, 20.0f));
+                              DANGINE_FIELD(height, "Height", 0.0f, 20.0f),
+                              DANGINE_FIELD(intensity, "Intensity", 0.0f, 8.0f),
+                              DANGINE_FIELD(pitchDeg, "Spot pitch", 0.0f, 90.0f),
+                              DANGINE_FIELD(coneDeg, "Spot cone", 1.0f, 89.0f),
+                              DANGINE_FIELD(softness, "Spot softness", 0.0f, 1.0f),
+                              DANGINE_FIELD(nightOnly, "Night only"));
     DANGINE_REFLECT_COMPONENT(Tint, DANGINE_COLOUR(color, "Colour"));
     DANGINE_REFLECT_COMPONENT(Interactable,
                               DANGINE_FIELD(prompt),

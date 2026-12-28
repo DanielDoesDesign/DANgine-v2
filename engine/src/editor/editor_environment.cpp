@@ -88,6 +88,17 @@ void Editor::worldLightingUi() {
     track(ImGui::ColorEdit3("Bottom", &env.skyBottom.x, ImGuiColorEditFlags_Float));
     ImGui::EndDisabled();
 
+    ImGui::SeparatorText("Day and night");
+    click(ImGui::Checkbox("Day/night cycle", &env.cycle.on));
+    ImGui::SetItemTooltip("The clock runs in play: sun, ambient, sky and fog follow the hour (the values above are the day's).");
+    ImGui::BeginDisabled(!env.cycle.on);
+    track(ImGui::SliderFloat("Hour", &env.cycle.hour, 0.0f, 24.0f, "%.1f h"));
+    ImGui::SetItemTooltip("Where the clock starts; the studio shows this hour. 6 sunrise, 12 noon, 18 sunset.");
+    track(ImGui::DragFloat("Day length", &env.cycle.dayLength, 5.0f, 10.0f, 7200.0f, "%.0f s"));
+    ImGui::SetItemTooltip("Seconds of play a whole day takes.");
+    track(ImGui::ColorEdit3("Night ambient", &env.cycle.nightAmbient.x, ImGuiColorEditFlags_Float));
+    ImGui::EndDisabled();
+
     if (changed) setLevelEnvironment(env, letGo); // shown live; the entities' light once let go
     ImGui::Separator();
     const bool own = doc_.contains("environment");

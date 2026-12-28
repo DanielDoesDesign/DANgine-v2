@@ -40,6 +40,7 @@
 #include <dangine/dangine.h>
 #include <dangine/console.h>
 #include <dangine/levels.h>
+#include <dangine/light_prefabs.h>
 #include <dangine/profiler.h>
 #include <dangine/prefabs.h>
 #include <dangine/log.h>
@@ -178,6 +179,7 @@ void LevelState::enter(Scene& scene) {
     match_.init(scene);             // the match states (match/match.h)
     registerRespawn(scene);         // the player and AI agents die and come back
     registerSpawnPoints(scene);     // after the buildings' prefabs: spawn_point, the maps' spawn groups
+    addLightPrefabs(scene);         // the engine's point_light and spot_light (light_prefabs.h)
     teamGame_.init(scene, playerRules_); // War: the teams (game_types/team_game.h)
     combat_.init(scene); // guns, projectiles, explosions, loot, particles (combat/combat.h)
     defineJetPlume(combat_.particles());

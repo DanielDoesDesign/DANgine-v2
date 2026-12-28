@@ -54,6 +54,15 @@ struct alignas(16) WorldFragmentUniforms {
     float view[4];      // xyz the camera's forward, w = 1: fog measured along it (an orthographic view's)
 };                      // (the per-draw tint is a plain uniform, location 1)
 
+// Per frame (binding 6): the point and spot lights on lit meshes (world.frag's Lights).
+struct alignas(16) LightsUniforms {
+    float count[4];       // x = lights
+    float pos[32][4];     // xyz, w = radius
+    float color[32][4];   // rgb, w = 1 spot
+    float dir[32][4];     // xyz (spot), w = cos outer
+    float cone[32][4];    // x = cos inner
+};
+
 // Per frame (binding 5): the camera, the haze and the lights it scatters.
 struct alignas(16) VolumeUniforms {
     float cameraPos[4];   // xyz, w = time (seconds) for flicker

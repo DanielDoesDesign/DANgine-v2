@@ -29,6 +29,18 @@ struct MeshData {
     bool lit = false;
 };
 
+// A light the renderer shades lit meshes with (setSceneLights): a point light, or a spot light (a cone
+// along `direction`, full inside cosInner, gone outside cosOuter). Falls off to nothing at `radius`.
+struct SceneLight {
+    glm::vec3 position{0.0f};
+    float radius = 8.0f;
+    glm::vec3 color{1.0f}; // times its intensity
+    bool spot = false;
+    glm::vec3 direction{0.0f, -1.0f, 0.0f}; // spot: unit length
+    float cosOuter = 0.82f, cosInner = 0.94f;
+};
+inline constexpr int kMaxSceneLights = 32;
+
 // The world light (setWorldLight) on meshes made `lit`: colour x (ambient + sunColor x max(0, n . toSun)).
 struct WorldLight {
     glm::vec3 ambient{1.0f};
@@ -205,6 +217,8 @@ public:
     virtual void setFog(const FogSettings& fog) = 0;
     // The light on meshes made with MeshData::lit (the level's environment, environment.h).
     virtual void setWorldLight(const WorldLight& /*light*/) {}
+    // The point and spot lights on lit meshes this frame (the nearest kMaxSceneLights; the rest dropped).
+    virtual void setSceneLights(const std::vector<SceneLight>& /*lights*/) {}
     // Light is quantised to this many levels for a banded, old-school look (0 = smooth).
     virtual void setLightLevels(int levels) = 0;
     // Brightness of the 3D scene (world, sprites, sky; not the UI): a gamma curve, 1 = as authored,

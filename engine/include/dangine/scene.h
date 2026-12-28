@@ -11,6 +11,7 @@
 #include <dangine/errands.h>
 #include <dangine/collision.h>
 #include <dangine/grid_map.h>
+#include <dangine/environment.h>
 #include <dangine/heightfield.h>
 #include <dangine/prefabs.h>
 #include <dangine/camera.h>
@@ -55,6 +56,7 @@ struct LevelView {
     // The level kind leaves its light to the environment (the tile levels): the entities' light (the
     // sun, the map's ambient) comes from it too, and is worked out again when it changes.
     bool environmentLit = false;
+    int shownLights = 0; // point and spot lights given to the renderer last frame (drawLevel)
     std::optional<SkySettings> sky; // outdoors; an environment's backdrop
     glm::vec3 clearColor{0.0f};
     float viewDistance = 120.0f;
@@ -159,6 +161,12 @@ struct World {
     std::string scene;
     std::int64_t sceneStamp = 0;
     std::vector<TextureHandle> sceneTextures;
+    // The level's environment (environment.h, applyEnvironment) and its day/night clock: the hour now,
+    // the game time it was last moved at (-1: not yet), and the daylight (1 day, 0 night).
+    Environment environment;
+    float hour = 10.0f;
+    double cycleTime = -1.0;
+    float daylight = 1.0f;
 };
 
 // What the sleep system (sleep.h) asks the game. Bodies and Animators always count as sleepers.

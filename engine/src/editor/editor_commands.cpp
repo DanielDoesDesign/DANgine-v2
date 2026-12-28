@@ -35,6 +35,16 @@ void registerEditorCommands(Editor& editor) {
                              static const char* kNames[] = {"level", "tables", "ui"};
                              out += std::format("tab {}\n", kNames[static_cast<int>(ed->studioTab())]);
                          });
+    watch("env_hour", [ed] { return static_cast<double>(ed->scene().world.hour); }, "the day/night cycle's hour now (0..24; World lighting)");
+    watch("env_lights", [ed] { return static_cast<double>(ed->scene().world.view.shownLights); }, "point and spot lights on the lit meshes last frame (the nearest 32)");
+    watch("env_daylight", [ed] { return static_cast<double>(ed->scene().world.daylight); }, "the day/night cycle's daylight: 1 day, 0 night");
+    console().addCommand("env_hour", "env_hour [h]: show or set the day/night cycle's hour now (this run; the level's start: World lighting)",
+                         [ed](const Console::Args& a, std::string& out) {
+                             if (!ed->hasScene()) return void(out += "no level\n");
+                             World& w = ed->scene().world;
+                             if (a.size() > 1) w.hour = std::fmod(std::max(0.0f, std::stof(a[1])), 24.0f);
+                             out += std::format("hour {:.2f}  daylight {:.2f}  cycle {}\n", w.hour, w.daylight, w.environment.cycle.on ? "on" : "off");
+                         });
     console().addCommand("ed_env", "ed_env: the open level's environment (World lighting): its own or the game's, and what the scene shows",
                          [ed](const Console::Args&, std::string& out) {
                              if (!ed->hasScene()) return void(out += "no level\n");
