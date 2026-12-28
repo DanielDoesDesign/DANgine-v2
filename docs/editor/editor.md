@@ -169,11 +169,12 @@ space, so each keeps its own layout in `editor_layout.ini`:
 | **UI** | the game's panels at the left; the one picked drawn as the game draws it, through RmlUi into the window (no controls yet). The game's UI module provides it (`ui_preview.h`, filled by `ui::start`), so the editor links no UI library. Console `ed_ui [panel]` |
 | **Effects** | particle effects: the list, a preview on a dummy, the effect's and emitters' fields with ImPlot curves (`docs/engine/particles.md`). The particles module's editor library fills it (`studio_workspace.h`); without it the tab says so. Studio-only |
 | **Audio** | the music and sound player (`audio_player.h`) over the audio service (`docs/engine/audio.md`): **Library** (every file under `assets/sounds` and `assets/music`, a filter, sounds / music; a double click plays), **Player** (play / pause, stop, a seek bar for music, loop, fade, volume, pitch, bus), **Mixer** (the bus volumes, which are the `snd_*` cvars, mutes, the backend), **Playing** (the music and the voices, each with a stop). Console `ed_audio [file]` picks a file |
+| **Assets** | the asset viewer (`asset_viewer.h`), studio-only. **Assets**: every image, sprite sheet (a `.json` naming its image and cell size) and model (OBJ with its MTL textures, `.vox`) under `assets/`, a filter, 2D / 3D, thumbnails of the 2D ones. **View**: a 2D asset over a checkerboard at a zoom (Fit, 1:1, Ctrl+wheel), its pixel grid, a sheet's cells, or a clip played with its pivot (action, clip, frame, play); hovering gives the texel and cell. A model is rendered offscreen with its textures, orbited by dragging, zoomed by the wheel, with Wireframe and Turntable. **Info**: sizes, cells and clips, parts, bounds, textures. Console `ed_asset [name] [clip\|sheet] [wire\|solid] [spin] [probe]` (`probe`: the share of the view the model covers) |
 
 The tabs and the Tables and UI workspaces are the engine's, the same for every game. Only the Level
 tab's contents come from the game. File > Data tables opens the Tables tab. The last tab is kept
-(`studio_tab` in `editor_settings.json`). Console `ed_tab [level|tables|ui|effects|audio]`, watch `ed_tab`
-(0 to 4). Each tab's own hint is in the hint bar; the status bar shows the last message.
+(`studio_tab` in `editor_settings.json`). Console `ed_tab [level|tables|ui|effects|audio|assets]`, watch `ed_tab`
+(0 to 5). Each tab's own hint is in the hint bar; the status bar shows the last message.
 
 **Pinned rows and Quick tables.** A row pinned in the Tables tab shows in Quick Edit's **Quick
 tables** panel (`dataTablesQuickPanel`), which is ticked on its Settings > View page and starts

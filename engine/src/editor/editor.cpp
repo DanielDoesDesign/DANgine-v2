@@ -2,6 +2,7 @@
 #include <dangine/editor/editor_look.h>
 #include <dangine/editor/area_view.h>
 #include <dangine/editor/editor_math.h>
+#include <dangine/editor/asset_viewer.h>
 #include <dangine/editor/data_tables_window.h>
 #include <dangine/editor/studio_workspace.h>
 #include <dangine/editor/gizmo3d.h>
@@ -872,6 +873,7 @@ void Editor::draw(Renderer& r) {
     // mapping the cursor into the 3D view.
     target_ = {r.targetWidth(), r.targetHeight()};
     renderer_ = &r;
+    if (studio_ && studioTab_ == StudioTab::Assets && scene_) assetViewerRender(*scene_, r); // the Assets tab's 3D view, offscreen
     if (ownsCamera()) r.setCamera(viewCamera()); // the thumbnails may have used their own since the world
     static const CVar* wire = cvars().find("ed_wire");
     static const CVar* wireAlpha = cvars().find("ed_wire_alpha");
@@ -1396,6 +1398,7 @@ void Editor::studioUi() {
                                    : studioTab_ == StudioTab::Ui  ? "UI: the game's panels as RmlUi draws them"
                                    : studioTab_ == StudioTab::Effects ? (studioEffects() ? studioEffects()->hint.c_str() : "Effects")
                                    : studioTab_ == StudioTab::Audio   ? "Audio: double click a file to play it; the bus volumes are the snd_* settings"
+                                   : studioTab_ == StudioTab::Assets  ? "Assets: 2D: Ctrl+wheel zooms, hover for texels and cells; 3D: drag to orbit, the wheel zooms"
                                                                   : mouseLine().c_str());
             ImGui::EndMenuBar();
         }
@@ -1406,6 +1409,7 @@ void Editor::studioUi() {
     else if (studioTab_ == StudioTab::Ui) uiWorkspace(vp);
     else if (studioTab_ == StudioTab::Effects) effectsWorkspace(vp);
     else if (studioTab_ == StudioTab::Audio) audioWorkspace(vp);
+    else if (studioTab_ == StudioTab::Assets) assetsWorkspace(vp);
     else levelWorkspace(vp);
     saveAsPopup();
     settingsUi();

@@ -4,6 +4,7 @@
 // so each keeps its own layout in the one ImGui file. The tabs and the Tables and UI workspaces are the
 // same for every game; only the Level tab's contents come from the game (its panels, tools, prefabs).
 #include <dangine/editor/editor.h>
+#include <dangine/editor/asset_viewer.h>
 #include <dangine/editor/audio_player.h>
 #include <dangine/editor/data_tables_window.h>
 #include <dangine/editor/studio_workspace.h>
@@ -25,6 +26,7 @@ const char* tabName(Editor::StudioTab tab) {
     case Editor::StudioTab::Ui: return "UI";
     case Editor::StudioTab::Effects: return "Effects";
     case Editor::StudioTab::Audio: return "Audio";
+    case Editor::StudioTab::Assets: return "Assets";
     default: return "Level";
     }
 }
@@ -82,7 +84,7 @@ void Editor::studioTabBar(ImGuiViewport* vp, float height) {
     const bool open = ImGui::BeginViewportSideBar("##studio_tabs", vp, ImGuiDir_Up, height, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings);
     ImGui::PopStyleVar();
     if (open && ImGui::BeginTabBar("##studio_tabbar", ImGuiTabBarFlags_NoTooltip)) {
-        for (StudioTab tab : {StudioTab::Level, StudioTab::Tables, StudioTab::Ui, StudioTab::Effects, StudioTab::Audio}) {
+        for (StudioTab tab : {StudioTab::Level, StudioTab::Tables, StudioTab::Ui, StudioTab::Effects, StudioTab::Audio, StudioTab::Assets}) {
             const ImGuiTabItemFlags flags = selectTab_ && tab == studioTab_ ? ImGuiTabItemFlags_SetSelected : 0;
             if (ImGui::BeginTabItem(tabName(tab), nullptr, flags)) {
                 if (!selectTab_ && tab != studioTab_) setStudioTab(tab), selectTab_ = false; // a click
@@ -165,6 +167,24 @@ void Editor::audioWorkspace(ImGuiViewport* vp) {
     dockedPanel("Player###audio_player", [] { audioPlayerPanel(false); });
     dockedPanel("Mixer###audio_mixer", [] { audioMixerPanel(false); });
     dockedPanel("Playing###audio_voices", [] { audioVoicesPanel(); });
+}
+
+// The Assets tab: the browser at the left, the view in the middle, the info at the right
+// (asset_viewer.h; the 3D view renders in Editor::draw). Studio-only.
+void Editor::assetsWorkspace(ImGuiViewport* vp) {
+    static bool checked = false;
+    tabDock(vp, "studio_assets", checked, [](ImGuiID dock) {
+        ImGuiID centre = dock;
+        const ImGuiID left = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Left, 0.24f, nullptr, &centre);
+        const ImGuiID right = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Right, 0.26f, nullptr, &centre);
+        ImGui::DockBuilderDockWindow("Assets###assets_browser", left);
+        ImGui::DockBuilderDockWindow("View###assets_view", centre);
+        ImGui::DockBuilderDockWindow("Info###assets_info", right);
+    });
+    Scene* scene = hasScene() ? &this->scene() : nullptr;
+    dockedPanel("Assets###assets_browser", [&] { assetBrowserPanel(scene, renderer_); });
+    dockedPanel("View###assets_view", [&] { assetViewPanel(scene, renderer_); }, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+    dockedPanel("Info###assets_info", [] { assetInfoPanel(); });
 }
 
 } // namespace dangine

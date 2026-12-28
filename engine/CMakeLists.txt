@@ -172,6 +172,7 @@ add_library(dangine_editor STATIC
     # sources
     src/editor/editor_commands.cpp
     src/editor/audio_player.cpp
+    src/editor/asset_viewer.cpp
     src/editor/editor_environment.cpp
     src/editor/editor_areas.cpp
     src/editor/editor_ortho.cpp
