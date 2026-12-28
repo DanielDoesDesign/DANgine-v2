@@ -76,6 +76,7 @@ struct State {
     std::vector<Sheet> sheets;
     int current = 0;       // the tab shown
     int selectTab = -1;    // a tab to bring forward next frame
+    std::uint64_t tweaksGeneration = 0; // tweaksGeneration() the highlights were built for
     std::map<std::string, std::map<std::string, std::string>> help; // table -> column -> description
     bool helpLoaded = false;
 };
@@ -319,6 +320,10 @@ std::vector<Sheet>& sheets() {
             resetSaved(s);
         }
     }
+    if (st.tweaksGeneration != tweaksGeneration()) { // the other process (game or studio) changed the tweaks
+        st.tweaksGeneration = tweaksGeneration();
+        for (Sheet& s : st.sheets) s.tweaksStale = false, resetSaved(s);
+    }
     for (Sheet& s : st.sheets) {
         sync(s);
         if (s.tweaksStale && !ImGui::IsAnyItemActive()) flushTweaks(s);
@@ -444,6 +449,32 @@ bool save(Sheet& s) {
     return ok;
 }
 
+// Saves one row: the file as it was, but for that row's cells as they are now. The row's cell tweaks
+// are baked; the table's other edits stay as they are.
+bool saveRow(Sheet& s, const std::string& id) {
+    if (s.tweaksStale) flushTweaks(s);
+    DataTable* t = tableOf(s);
+    const int r = t ? t->findRow(id) : -1;
+    const auto it = s.savedRows.find(id);
+    if (r < 0 || it == s.savedRows.end()) return s.status = std::format("{}.csv has no row {} yet: Save the table", s.name, id), false;
+    if (!source().write) return s.status = "this game's tables save whole: Save the table", false;
+    DataTable file = s.saved;
+    for (int c = 1; c < t->columnCount(); ++c)
+        if (const int fc = file.findColumn(t->columnName(c)); fc >= 0) file.setCell(it->second, fc, t->cell(r, c));
+    std::string message;
+    if (!source().write(s.name, file, message)) return s.status = message, false;
+    std::vector<std::string> keys;
+    for (const Tweak& tw : tweaks())
+        if (tw.scope == Tweak::Scope::Cell && tw.table == s.name && tw.row == id) keys.push_back(tw.key());
+    for (const std::string& k : keys) dropTweak(k);
+    setSaved(s, file.serialize());
+    const std::string text = t->serialize();
+    s.dirty = text != s.savedText;
+    s.mine = s.dirty ? text : std::string();
+    s.status = std::format("saved row {} into {}.csv", id, s.name);
+    return true;
+}
+
 // Revert drops the edits and the table's cell tweaks (the linked fields get their old values).
 bool revert(Sheet& s) {
     std::string message;
@@ -462,6 +493,39 @@ bool cellChanged(const Sheet& s, const DataTable& t, int row, int column) {
     if (it == s.savedRows.end()) return true;
     const int c = column == 0 ? 0 : s.saved.findColumn(t.columnName(column));
     return c < 0 || s.saved.cell(it->second, c) != t.cell(row, column);
+}
+
+// How a cell differs from the file, for its colour: a tweak (a cell the file has, another value), a
+// new row's, or another unsaved edit (a renamed id, a new column).
+enum class Mark { None, Tweak, NewRow, Edit };
+
+Mark cellMark(const Sheet& s, const DataTable& t, int row, int column, std::string* was = nullptr) {
+    const auto it = s.savedRows.find(t.id(row));
+    if (it == s.savedRows.end()) return Mark::NewRow;
+    const int c = column == 0 ? 0 : s.saved.findColumn(t.columnName(column));
+    if (c < 0) return Mark::Edit;
+    const std::string& old = s.saved.cell(it->second, c);
+    if (old == t.cell(row, column)) return Mark::None;
+    if (was) *was = old;
+    return column == 0 ? Mark::Edit : Mark::Tweak;
+}
+
+constexpr ImU32 kTweakBg = IM_COL32(190, 125, 0, 130), kNewRowBg = IM_COL32(40, 130, 60, 110), kEditBg = IM_COL32(60, 95, 170, 110);
+
+// The cell's background by its mark (call before its widget); the value it replaced, for wasTooltip.
+Mark markCell(const Sheet& s, const DataTable& t, int row, int column, std::string& was) {
+    was.clear();
+    const Mark m = cellMark(s, t, row, column, &was);
+    if (m != Mark::None) ImGui::TableSetBgColor(ImGuiTableBgTarget_CellBg, m == Mark::Tweak ? kTweakBg : m == Mark::NewRow ? kNewRowBg : kEditBg);
+    return m;
+}
+
+// After the cell's widget: what it was, on hover.
+void wasTooltip(Mark m, const std::string& was) {
+    if (m == Mark::None || !ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort | ImGuiHoveredFlags_AllowWhenDisabled)) return;
+    if (m == Mark::Tweak) ImGui::SetTooltip("Tweaked: was %s\nSave the row in the studio's Tweaks panel; Revert drops it", was.empty() ? "(empty)" : was.c_str());
+    else if (m == Mark::NewRow) ImGui::SetTooltip("A new row, not saved: Save the table");
+    else ImGui::SetTooltip("Not saved%s%s: Save the table", was.empty() ? "" : ", was ", was.c_str());
 }
 
 int changedCells(const Sheet& s) {
@@ -736,7 +800,6 @@ void sheetUi(Sheet& s) {
         for (const int r : s.order) {
             if (r < t.rowCount() && matches(t, r, filter)) rows.push_back(r);
         }
-        const ImU32 changedBg = IM_COL32(150, 105, 20, 110), newBg = IM_COL32(40, 130, 60, 110);
         ImGuiListClipper clipper;
         clipper.Begin(static_cast<int>(rows.size()));
         if (s.scrollTo >= 0) {
@@ -748,7 +811,6 @@ void sheetUi(Sheet& s) {
                 const int r = rows[static_cast<std::size_t>(i)];
                 ImGui::TableNextRow();
                 ImGui::PushID(r);
-                const bool fresh = !s.savedRows.contains(t.id(r));
                 if (ImGui::TableSetColumnIndex(0)) {
                     bool pin = pinned(s.name, t.id(r));
                     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(1.0f, 1.0f));
@@ -758,15 +820,18 @@ void sheetUi(Sheet& s) {
                 for (int c = 0; c < columns; ++c) {
                     if (!ImGui::TableSetColumnIndex(c + 1)) continue;
                     ImGui::PushID(c);
-                    if (cellChanged(s, t, r, c)) ImGui::TableSetBgColor(ImGuiTableBgTarget_CellBg, fresh ? newBg : changedBg);
+                    std::string was;
+                    const Mark mark = markCell(s, t, r, c, was);
                     if (c == 0) {
                         idCellUi(s, t, r);
+                        if (r < t.rowCount()) wasTooltip(mark, was);
                         if (r == s.scrollTo) {
                             ImGui::SetScrollHereY();
                             s.scrollTo = -1;
                         }
                     } else {
                         cellUi(s, t, r, c);
+                        wasTooltip(mark, was);
                     }
                     ImGui::PopID();
                     if (r >= t.rowCount()) break; // deleted from its menu
@@ -815,6 +880,7 @@ void registerDataTablesCommands() {
     src.path = [](std::string_view name) { return dataTablePath(name); };
     src.save = [](std::string_view name, std::string& message) { return saveDataTable(name, message); };
     src.reload = [](std::string_view name, std::string& message) { return reloadDataTable(name, message); };
+    src.write = [](std::string_view name, const DataTable& table, std::string& message) { return writeDataTable(name, table, message); };
     src.helpFile = [] { return dataTablePath("README").replace_extension(".md"); };
     registerDataTablesCommands(std::move(src));
 }
@@ -924,6 +990,30 @@ bool dataTablesRevert(std::string_view table, std::string& message) {
     return ok;
 }
 
+bool dataTablesSaveRow(std::string_view table, std::string_view row, std::string& message) {
+    Sheet* s = findSheet(table);
+    if (!s) return message = std::format("no table {}", table), false;
+    const bool ok = saveRow(*s, std::string(row));
+    message = s->status;
+    return ok;
+}
+
+namespace {
+bool& inPlayFlag() {
+    static bool on = [] {
+        const nlohmann::json j = editorSettingsEntry("quick_tables_in_play");
+        return j.is_boolean() && j.get<bool>();
+    }();
+    return on;
+}
+} // namespace
+
+bool quickTablesInPlay() { return inPlayFlag(); }
+void setQuickTablesInPlay(bool on) {
+    inPlayFlag() = on;
+    setEditorSettingsEntry("quick_tables_in_play", on);
+}
+
 bool dataTablesOpen() { return state().open; }
 void setDataTablesOpen(bool open) { state().open = open; }
 
@@ -975,6 +1065,9 @@ void dataTablesContents() {
 }
 
 void dataTablesQuickPanel() {
+    bool inPlay = quickTablesInPlay();
+    if (ImGui::Checkbox("Show in play", &inPlay)) setQuickTablesInPlay(inPlay);
+    ImGui::SetItemTooltip("Keep this panel over the game after Quick Edit closes (F4)");
     bool any = false;
     for (Sheet& s : sheets()) {
         DataTable& t = *tableOf(s);
@@ -986,9 +1079,8 @@ void dataTablesQuickPanel() {
         ImGui::PushID(s.name.c_str());
         if (ImGui::CollapsingHeader(s.name.c_str(), ImGuiTreeNodeFlags_DefaultOpen)) {
             ImGui::BeginDisabled(!s.dirty);
-            if (ImGui::SmallButton("Save")) save(s);
-            ImGui::SameLine();
             if (ImGui::SmallButton("Revert")) revert(s);
+            ImGui::SetItemTooltip("Drop %s's tweaks: back to %s.csv. Saving is the studio's (Tweaks panel, a row at a time)", s.name.c_str(), s.name.c_str());
             ImGui::EndDisabled();
             const int columns = t.columnCount();
             const float em = ImGui::GetFontSize();
@@ -1005,15 +1097,18 @@ void dataTablesQuickPanel() {
                     for (int c = 0; c < columns; ++c) {
                         if (!ImGui::TableSetColumnIndex(c)) continue;
                         ImGui::PushID(c);
-                        if (cellChanged(s, t, r, c)) ImGui::TableSetBgColor(ImGuiTableBgTarget_CellBg, IM_COL32(150, 105, 20, 110));
+                        std::string was;
+                        const Mark mark = markCell(s, t, r, c, was);
                         if (c == 0) {
                             bool pin = true;
                             if (ImGui::Checkbox("##unpin", &pin)) setPinned(s.name, t.id(r), false);
                             ImGui::SetItemTooltip("Unpin");
                             ImGui::SameLine();
                             ImGui::TextUnformatted(t.id(r).c_str());
+                            wasTooltip(mark, was);
                         } else {
                             cellUi(s, t, r, c);
+                            wasTooltip(mark, was);
                         }
                         ImGui::PopID();
                     }
@@ -1057,7 +1152,6 @@ void dataTablesRowPanel() {
     if (!ImGui::BeginTable("##row", 2, ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY)) return;
     ImGui::TableSetupColumn("column", ImGuiTableColumnFlags_WidthFixed, em * 9.0f);
     ImGui::TableSetupColumn("value", ImGuiTableColumnFlags_WidthStretch);
-    const bool fresh = !s.savedRows.contains(t.id(row));
     for (int c = 1; c < t.columnCount(); ++c) {
         ImGui::TableNextRow();
         ImGui::PushID(c);
@@ -1066,8 +1160,10 @@ void dataTablesRowPanel() {
         ImGui::TextUnformatted(t.columnName(c).c_str());
         if (const std::string& help = columnHelp(s.name, t.columnName(c)); !help.empty()) ImGui::SetItemTooltip("%s", help.c_str());
         ImGui::TableSetColumnIndex(1);
-        if (cellChanged(s, t, row, c)) ImGui::TableSetBgColor(ImGuiTableBgTarget_CellBg, fresh ? IM_COL32(40, 130, 60, 110) : IM_COL32(150, 105, 20, 110));
+        std::string was;
+        const Mark mark = markCell(s, t, row, c, was);
         cellUi(s, t, row, c);
+        wasTooltip(mark, was);
         ImGui::PopID();
     }
     ImGui::EndTable();

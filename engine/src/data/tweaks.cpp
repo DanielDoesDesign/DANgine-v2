@@ -9,8 +9,11 @@
 #include <dangine/scene.h>
 
 #include <algorithm>
+#include <chrono>
 #include <format>
 #include <fstream>
+#include <set>
+#include <sstream>
 
 namespace dangine {
 
@@ -33,8 +36,15 @@ namespace {
 struct State {
     bool loaded = false;
     std::vector<Tweak> list;
+    std::vector<std::string> dropped; // keys baked lately: another process leaves their values as they are
     std::vector<TableLink> links;
     std::function<Scene*()> scene;
+    // The file as this process last read or wrote it: another process's write shows as a change.
+    bool fileSeen = false;
+    fs::file_time_type stamp{};
+    std::string text;
+    std::uint64_t generation = 0; // moves when the file changed under this process
+    std::chrono::steady_clock::time_point polled{};
 };
 
 State& state() {
@@ -70,19 +80,47 @@ bool fromJson(const json& j, Tweak& t) {
     return !t.component.empty() && !t.field.empty();
 }
 
+// Remembers the file as it is now on disk (after reading or writing it).
+void noteFile(const std::string& text) {
+    State& s = state();
+    std::error_code ec;
+    s.stamp = fs::last_write_time(tweaksPath(), ec);
+    s.fileSeen = !ec;
+    s.text = text;
+}
+
+std::string readText(const fs::path& path, bool& ok) {
+    std::ifstream in(path, std::ios::binary);
+    ok = static_cast<bool>(in);
+    std::stringstream ss;
+    ss << in.rdbuf();
+    return ss.str();
+}
+
+// The tweaks (and the lately baked keys) in a file's text; false when it does not parse.
+bool parseTweaks(const std::string& text, std::vector<Tweak>& out, std::vector<std::string>& dropped) {
+    const json doc = json::parse(text, nullptr, false);
+    if (doc.is_discarded() || !doc.contains("tweaks")) return false;
+    for (const json& j : doc["tweaks"]) {
+        Tweak t;
+        if (fromJson(j, t)) out.push_back(std::move(t));
+    }
+    if (const auto it = doc.find("dropped"); it != doc.end() && it->is_array())
+        for (const json& k : *it)
+            if (k.is_string()) dropped.push_back(k.get<std::string>());
+    return true;
+}
+
 void load() {
     State& s = state();
     s.loaded = true;
-    s.list.clear();
+    s.list.clear(), s.dropped.clear();
     if (!kTweaksEnabled) return;
-    std::ifstream in(tweaksPath());
-    if (!in) return;
-    const json doc = json::parse(in, nullptr, false);
-    if (doc.is_discarded() || !doc.contains("tweaks")) return log::warn("tweaks: cannot read {}", tweaksPath().string());
-    for (const json& j : doc["tweaks"]) {
-        Tweak t;
-        if (fromJson(j, t)) s.list.push_back(std::move(t));
-    }
+    bool ok = false;
+    const std::string text = readText(tweaksPath(), ok);
+    noteFile(ok ? text : std::string());
+    if (!ok) return;
+    if (!parseTweaks(text, s.list, s.dropped)) return log::warn("tweaks: cannot read {}", tweaksPath().string());
     log::info("tweaks: {} from {}", s.list.size(), tweaksPath().string());
 }
 
@@ -93,16 +131,26 @@ std::vector<Tweak>& list() {
 
 void save() {
     if (!kTweaksEnabled) return;
+    State& s = state();
     json doc = {{"tweaks", json::array()}};
     for (const Tweak& t : list()) doc["tweaks"].push_back(toJson(t));
+    if (!s.dropped.empty()) doc["dropped"] = s.dropped;
     const fs::path path = tweaksPath();
     std::error_code ec;
     if (list().empty() && !fs::exists(path, ec)) return; // nothing to keep: no file
     fs::create_directories(path.parent_path(), ec);
-    std::ofstream out(path);
-    if (out) out << doc.dump(2) << "\n";
-    else log::warn("tweaks: cannot write {}", path.string());
+    const std::string text = doc.dump(2) + "\n";
+    {
+        std::ofstream out(path, std::ios::binary);
+        if (!out) return log::warn("tweaks: cannot write {}", path.string());
+        out << text;
+    }
+    noteFile(text);
 }
+
+void forgetDropped(const std::string& key) { std::erase(state().dropped, key); }
+
+bool syncFromDisk(); // below: another process's writes, taken before an edit
 
 const std::string& kindOf(const Scene& scene, EntityId e) {
     static const std::string none;
@@ -183,8 +231,6 @@ fs::path tweaksPath() {
 
 const std::vector<Tweak>& tweaks() { return list(); }
 
-void reloadTweaks() { load(); }
-
 void setTweaksScene(std::function<Scene*()> source) { state().scene = std::move(source); }
 
 void linkTableColumn(std::string component, std::string field, std::string table, std::string column) {
@@ -246,6 +292,8 @@ bool tweakFor(const Scene& scene, EntityId e, Tweak::Scope scope, std::string_vi
 bool setTweak(Scene& scene, Tweak tweak, std::string* why) {
     const auto fail = [&](std::string m) { if (why) *why = std::move(m); return false; };
     if (!kTweaksEnabled) return fail("tweaks are off in release builds");
+    syncFromDisk();
+    forgetDropped(tweak.key());
     std::vector<Tweak>& l = list();
     const auto same = std::ranges::find_if(l, [&](const Tweak& t) { return t.key() == tweak.key(); });
     if (tweak.scope == Tweak::Scope::Cell) {
@@ -295,41 +343,139 @@ bool setTweak(Scene& scene, Tweak tweak, std::string* why) {
     return true;
 }
 
+namespace {
+// A Kind or Entity tweak gone (already out of the list): its entities back to the old value, or to a
+// wider tweak where an entity's own goes.
+void putBack(Scene& scene, const Tweak& gone) {
+    if (gone.was.is_null()) return;
+    for (EntityId e : std::vector<EntityId>(scene.registry.entities())) {
+        if (!covers(scene, gone, e)) continue;
+        const Tweak* other = findTweak(scene, e, gone.component, gone.field);
+        if (other && other->scope == Tweak::Scope::Cell) {
+            const FieldInfo* f = nullptr;
+            if (void* obj = fieldObject(scene, e, gone.component, gone.field, &f)) fieldFromText(*f, obj, text(other->value));
+        } else {
+            setOn(scene, e, gone.component, gone.field, other ? other->value : gone.was);
+        }
+    }
+}
+
+// Another process (the game, the studio) changed the file: take its list and bring this process's
+// tables and live entities in line. A table that lost cell tweaks is read from its CSV again (they
+// were reverted or baked: the file says which), then gets the tweaks left.
+void applyFromDisk(const std::vector<Tweak>& before) {
+    State& s = state();
+    Scene* scene = liveScene();
+    const auto find = [](const std::vector<Tweak>& in, const std::string& key) -> const Tweak* {
+        for (const Tweak& t : in)
+            if (t.key() == key) return &t;
+        return nullptr;
+    };
+    std::set<std::string> reload;
+    std::vector<Tweak> goneCells;
+    for (const Tweak& o : before) {
+        if (find(s.list, o.key())) continue;
+        if (o.scope == Tweak::Scope::Cell) reload.insert(o.table), goneCells.push_back(o);
+        else if (scene && std::ranges::find(s.dropped, o.key()) == s.dropped.end()) putBack(*scene, o);
+    }
+    for (const std::string& table : reload) {
+        std::string message;
+        reloadDataTable(table, message); // applies the cell tweaks left
+    }
+    for (const Tweak& g : goneCells)
+        if (const DataTable* t = dataTable(g.table); t && t->findRow(g.row) >= 0 && t->findColumn(g.column) >= 0)
+            spreadCell(scene, g.table, g.row, g.column, t->cell(t->findRow(g.row), t->findColumn(g.column)));
+    for (const Tweak& n : s.list) {
+        const Tweak* o = find(before, n.key());
+        if (o && o->value == n.value) continue;
+        if (n.scope == Tweak::Scope::Cell) {
+            if (!reload.contains(n.table)) setStoreCell(n, text(n.value));
+            spreadCell(scene, n.table, n.row, n.column, text(n.value));
+        } else if (scene) {
+            spread(*scene, n, n.value);
+        }
+    }
+}
+
+// Reads the file again when another process wrote it since this one last read or wrote it.
+bool syncFromDisk() {
+    State& s = state();
+    if (!kTweaksEnabled) return false;
+    if (!s.loaded) return load(), false;
+    std::error_code ec;
+    const fs::path path = tweaksPath();
+    const fs::file_time_type stamp = fs::last_write_time(path, ec);
+    const bool there = !ec;
+    if (there == s.fileSeen && (!there || stamp == s.stamp)) return false;
+    bool ok = false;
+    const std::string text = there ? readText(path, ok) : std::string();
+    if (there && !ok) return false; // being written: next time
+    if (text == s.text) return s.stamp = stamp, s.fileSeen = there, false;
+    std::vector<Tweak> now;
+    std::vector<std::string> dropped;
+    if (there && !parseTweaks(text, now, dropped)) return false; // half written: next time
+    const std::vector<Tweak> before = std::move(s.list);
+    s.list = std::move(now), s.dropped = std::move(dropped);
+    noteFile(text);
+    ++s.generation;
+    log::info("tweaks: {} changed on disk, {} tweak(s)", path.filename().string(), s.list.size());
+    applyFromDisk(before);
+    return true;
+}
+} // namespace
+
+bool pollTweaks() {
+    State& s = state();
+    const auto now = std::chrono::steady_clock::now();
+    if (!kTweaksEnabled || now - s.polled < std::chrono::milliseconds(250)) return false;
+    s.polled = now;
+    return syncFromDisk();
+}
+
+std::uint64_t tweaksGeneration() { return state().generation; }
+
+void reloadTweaks() {
+    State& s = state();
+    const std::vector<Tweak> before = s.loaded ? s.list : std::vector<Tweak>();
+    load();
+    ++s.generation;
+    applyFromDisk(before);
+}
+
 bool revertTweak(Scene& scene, const std::string& key) {
+    syncFromDisk();
     std::vector<Tweak>& l = list();
     const auto it = std::ranges::find_if(l, [&](const Tweak& t) { return t.key() == key; });
     if (it == l.end()) return false;
     const Tweak gone = *it;
     l.erase(it);
+    forgetDropped(key);
     if (gone.scope == Tweak::Scope::Cell) {
         if (gone.was.is_string()) {
             setStoreCell(gone, text(gone.was));
             spreadCell(&scene, gone.table, gone.row, gone.column, text(gone.was));
         }
-    } else if (!gone.was.is_null()) {
-        // Back to the old value, or to a wider tweak where an entity's own goes.
-        for (EntityId e : std::vector<EntityId>(scene.registry.entities())) {
-            if (!covers(scene, gone, e)) continue;
-            const Tweak* other = findTweak(scene, e, gone.component, gone.field);
-            if (other && other->scope == Tweak::Scope::Cell) {
-                const FieldInfo* f = nullptr;
-                if (void* obj = fieldObject(scene, e, gone.component, gone.field, &f)) fieldFromText(*f, obj, text(other->value));
-            } else {
-                setOn(scene, e, gone.component, gone.field, other ? other->value : gone.was);
-            }
-        }
+    } else {
+        putBack(scene, gone);
     }
     save();
     return true;
 }
 
 bool dropTweak(const std::string& key) {
+    syncFromDisk();
     const auto n = std::erase_if(list(), [&](const Tweak& t) { return t.key() == key; });
-    if (n) save();
-    return n > 0;
+    if (!n) return false;
+    std::vector<std::string>& d = state().dropped;
+    forgetDropped(key);
+    d.push_back(key);
+    if (d.size() > 64) d.erase(d.begin());
+    save();
+    return true;
 }
 
 void clearTweaks(Scene& scene) {
+    syncFromDisk();
     while (!list().empty()) revertTweak(scene, list().back().key());
     save();
 }
@@ -365,6 +511,7 @@ int applyCellTweaks(std::string_view table, DataTable& t) {
 
 void setTableTweaks(std::string_view table, std::vector<Tweak> cells) {
     if (!kTweaksEnabled) return;
+    syncFromDisk();
     std::vector<Tweak>& l = list();
     std::vector<Tweak> gone;
     for (const Tweak& t : l)
@@ -382,6 +529,7 @@ void setTableTweaks(std::string_view table, std::vector<Tweak> cells) {
 }
 
 void clearTableTweaks(std::string_view table, bool putBack) {
+    syncFromDisk();
     std::vector<Tweak>& l = list();
     std::vector<Tweak> gone;
     for (const Tweak& t : l)

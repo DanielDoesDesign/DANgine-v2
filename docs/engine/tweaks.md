@@ -28,14 +28,20 @@ when the game calls `applyTweaks(scene, e)` after making it.
 A cell edit in the tables window (or `table_set`) becomes a cell tweak once the control is let go:
 every cell that differs from the file, in a row and column the file has. The engine's table store
 applies a table's cell tweaks when it loads it, so the cell stays tweaked (highlighted, "tweaked, not
-saved") after a restart. **Save bakes** the table's tweaks into the CSV; **Revert** drops them. New
-rows, deleted rows and renames are not tweaks: they stay unsaved edits of the run.
+saved") after a restart. **Revert** drops them (Quick tables and the Tables tab); saving is the
+studio's: the Tweaks panel's **Save row** writes one row into the CSV, and the Tables tab's Save
+writes the whole table. New rows, deleted rows and renames are not tweaks: they stay unsaved edits
+of the run, saved with the table.
+
+Every table view (the Tables tab's grid, its Row form, Quick tables) colours a cell by how it
+differs from the file: **amber** a tweak, **green** a new row's, **blue** another unsaved edit (a
+renamed id, a new column). The tooltip gives the value it replaced.
 
 A game links a component field to the table column it fills it from, the row being the entity's
 kind: `linkTableColumn("MeleeAttack", "reach", "mobs", "attack_range")`. Then:
 - a cell edit reaches the linked fields of the live entities of that row's kind;
 - the inspector shows the cell tweak on the field (tweak colour, tooltip "table mobs zombie_grunt");
-- an inspector edit for the whole kind becomes a cell tweak, baked into the CSV with the table.
+- an inspector edit for the whole kind becomes a cell tweak, baked into the CSV with its row.
 
 Squadfare links its mobs' MeleeAttack, MeleeEnemyTuning and Health fields to `mobs.csv`, and its
 buildings' Health to `buildings.csv` (`game/squadfare/src/data/reflection.cpp`).
@@ -43,7 +49,11 @@ buildings' Health to `buildings.csv` (`game/squadfare/src/data/reflection.cpp`).
 ## The file
 
 `game/<game>/editor/tweaks.json` in the source tree (next to the exe when there is no source tree),
-read on first use and written on every change:
+read on first use and written on every change. **The game and the studio share it:** each process
+reads it again when the other wrote it (checked every 250 ms, `pollTweaks`, and before every edit,
+so neither writes over the other), and applies the difference to its tables and live entities. A
+table that lost cell tweaks is read from its CSV again: they were reverted or saved, and the file
+says which. `dropped` lists the keys baked lately, so the other process keeps their values.
 
 ```json
 {"tweaks": [
@@ -59,9 +69,11 @@ entity's own one goes). **Release builds ignore the file** (`kTweaksEnabled`): b
 ## Baking
 
 The studio's **Tweaks panel** (Tables tab, beside Row) lists every tweak: where it applies, the field
-or column, the value (its tooltip: the value before). Each row has **Revert** and **Bake**; the panel
-has **Bake all** and **Clear all** (with a confirmation). Bake sends a tweak to its real home:
-- **a cell:** its table's Save writes the CSV (every tweaked cell of that table);
+or column, the value (its tooltip: the value before). A table row's cell tweaks sit under one line
+with **Save row** and **Revert row**, each cell with its own **Revert**; other tweaks have **Revert**
+and **Bake**. The panel has **Bake all** (every row and entity) and **Clear all** (with a
+confirmation). Bake sends a tweak to its real home:
+- **a cell:** Save row writes that row into the CSV (`dataTablesSaveRow`); the file's other rows stay as they were;
 - **an entity:** the level file's entry gets `"components": {"Component": {"field": value}}` (the
   layer under the tweaks), written as the editor saves levels;
 - **a kind:** a C++ default the editor cannot write: `tweaks_bake_list` gives each with where its

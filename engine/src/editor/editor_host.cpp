@@ -165,7 +165,12 @@ public:
         }
         profilerWindow(); // the Profiler, in play too
         editor_->imgui();
-        if (!(editor_->active() && editor_->studio())) dataTablesWindow(); // Quick Edit's floating window (the studio has its Tables tab)
+        if (!editor_->active() && quickTablesInPlay() && editor_->quickShown("quick_tables")) { // Quick tables ticked "Show in play"
+            bool open = true;
+            if (ImGui::Begin("Quick tables###quick_quick_tables", &open)) dataTablesQuickPanel(); // Quick Edit's window: same place
+            ImGui::End();
+            if (!open) setQuickTablesInPlay(false);
+        }
     }
     std::optional<Camera> viewCamera() const override {
         if (!editor_->ownsCamera()) return std::nullopt;                // Quick Edit on the game's camera

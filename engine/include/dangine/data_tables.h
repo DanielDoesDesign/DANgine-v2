@@ -28,6 +28,9 @@ DataTable* dataTable(std::string_view name);
 std::filesystem::path dataTablePath(std::string_view name);
 // Writes the table to the source tree (when set) and next to the executable.
 bool saveDataTable(std::string_view name, std::string& message);
+// Writes `table` as the table's file (source tree and next to the game) without touching the store:
+// the tables window saves one row this way (the file's other rows as they were).
+bool writeDataTable(std::string_view name, const DataTable& table, std::string& message);
 // Reads the table from its file again.
 bool reloadDataTable(std::string_view name, std::string& message);
 // Calls `fn` with the table now (when it loads) and again after every change.

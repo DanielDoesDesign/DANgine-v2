@@ -26,6 +26,7 @@
 #include <dangine/engine_menu.h>
 #include <dangine/cvar.h>
 #include <dangine/data_tables.h>
+#include <dangine/tweaks.h>
 #include <dangine/reflect.h>
 #include <dangine/files.h>
 #include <dangine/imgui_look.h>
@@ -598,6 +599,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
             if (e.stepFrames > 0) ticks = 1, --e.stepFrames;
         }
         eventsZone.end();
+        pollTweaks();     // the tweaks file, when the studio or the game wrote it (tweaks.h)
         pollDataTables(); // readers of an edited table rebuild before the tick (data_tables.h)
         for (int i = 0; i < ticks; ++i) {
             DANGINE_ZONE("tick");

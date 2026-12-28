@@ -51,7 +51,14 @@ constexpr bool kTweaksEnabled = true;
 // The tweaks file (loaded on first use) and its tweaks.
 std::filesystem::path tweaksPath();
 const std::vector<Tweak>& tweaks();
+// Reads the file again, bringing the tables and the live scene in line with it.
 void reloadTweaks();
+// The game and the studio share the file: each frame (at most every 250 ms) the engine reads it again
+// when another process wrote it, and applies the difference; true then. Edits re-read it first too, so
+// one process never writes over the other's tweaks.
+bool pollTweaks();
+// Moves each time the file changed under this process (the tables window rebuilds its highlights).
+std::uint64_t tweaksGeneration();
 // The scene live tweaks reach (table edits spread to linked fields); set by the scene commands.
 void setTweaksScene(std::function<Scene*()> source);
 

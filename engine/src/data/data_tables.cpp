@@ -76,6 +76,11 @@ DataTable* dataTable(std::string_view name) {
 bool saveDataTable(std::string_view name, std::string& message) {
     DataTable* t = dataTable(name);
     if (!t) return message = std::format("no table '{}'", name), false;
+    return writeDataTable(name, *t, message);
+}
+
+bool writeDataTable(std::string_view name, const DataTable& table, std::string& message) {
+    const DataTable* t = &table;
     std::vector<fs::path> targets;
     if (const fs::path source = sourceDataDir(); !source.empty()) targets.push_back(source / (std::string(name) + ".csv"));
     targets.push_back(exeDataDir() / (std::string(name) + ".csv"));

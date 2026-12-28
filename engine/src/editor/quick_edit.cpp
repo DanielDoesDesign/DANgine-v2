@@ -205,7 +205,6 @@ void Editor::quickEditBar() {
             if (savedAs_.empty()) openSaveAs_ = true;
             else save("", status_);
         }
-        dataTablesMenuItem();
         if (ImGui::MenuItem("Controls...")) showControls_ = true;
         ImGui::Separator();
         if (ImGui::MenuItem("Exit", "F4")) playRequested_ = true; // the host ends it, as F4

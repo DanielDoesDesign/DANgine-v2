@@ -6,8 +6,8 @@
 // file again. A file changed outside the editor (a spreadsheet program) reloads by itself, unless
 // the table has unsaved edits: then a notice offers Reload or Keep mine.
 //
-// Opened from the studio's View menu, the in-game edit mode window, or the console
-// (`ed_tables open`). Console commands go through the same edits as the window:
+// The engine's editor shows the tables in the studio's Tables tab and Quick Edit's Quick tables;
+// the floating window (dataTablesWindow, `ed_tables open`) is drawn only by the parked sandbox. Console commands go through the same edits as the window:
 // `ed_tables`, `table_set`, `table_row`, `table_save`, `table_revert`, `table_undo`.
 #include <dangine/data_table.h>
 
@@ -25,6 +25,8 @@ struct DataTableSource {
     std::function<DataTable*(std::string_view name)> table;            // null for an unknown name
     std::function<std::filesystem::path(std::string_view name)> path;  // the file a table is read from
     std::function<bool(std::string_view name, std::string& message)> save, reload; // write it out; read it again
+    // Optional: writes the given table as the file, leaving the game's table alone (one row saved).
+    std::function<bool(std::string_view name, const DataTable& table, std::string& message)> write;
     std::function<std::filesystem::path()> helpFile; // optional: markdown column descriptions ("## <table>", "| `col` | text |")
     // Optional: the values a column's cells pick from (a combo instead of a text field); empty: none.
     std::function<const std::vector<std::string>&(std::string_view table, std::string_view column)> choices;
@@ -50,6 +52,12 @@ void dataTablesWindow();
 // Save (bakes the table's cell tweaks into its CSV) and Revert (drops them), as the window's buttons.
 bool dataTablesSave(std::string_view table, std::string& message);
 bool dataTablesRevert(std::string_view table, std::string& message);
+// Saves one row: the file takes that row's cells as they are now (its other rows as they were), and
+// the row's cell tweaks go. The Tweaks panel's Save row. False for a row the file does not have yet.
+bool dataTablesSaveRow(std::string_view table, std::string_view row, std::string& message);
+// Quick tables shown in play too (its tick; editor_settings.json "quick_tables_in_play").
+bool quickTablesInPlay();
+void setQuickTablesInPlay(bool on);
 bool dataTablesOpen();
 void setDataTablesOpen(bool open);
 

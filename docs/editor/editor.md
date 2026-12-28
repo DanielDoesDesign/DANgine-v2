@@ -20,7 +20,7 @@ unless F10 opens the studio. The studio is the in-depth editor for building leve
 keeps the same core / game split, but its workspace is set and saved.
 
 The core pauses the game, frees the cursor and draws a bar over the scene, which keeps the whole
-window (watch `ed_scene_full`). The bar: **Quick Edit** (Save, Settings, Data tables, Controls, Exit)
+window (watch `ed_scene_full`). The bar: **Quick Edit** (Save, Settings, Controls, Exit)
 and **Settings**, a click that opens Quick Edit's settings window (`settings_dialog.h`, the settings
 blueprint: pages on the left, each page in two columns). Its pages: **View**, a tick box for each
 floating panel (the console: `ed_quick [<id> 0|1]`,
@@ -167,13 +167,16 @@ tab's contents come from the game. File > Data tables opens the Tables tab. The 
 
 **Pinned rows and Quick tables.** A row pinned in the Tables tab shows in Quick Edit's **Quick
 tables** panel (`dataTablesQuickPanel`), which is ticked on its Settings > View page and starts
-hidden. It lists every table's pinned rows, editable, with Save and Revert. The pins are kept per game
+hidden. It lists every table's pinned rows, editable, with Revert (saving is the studio's: the
+Tweaks panel's Save row). Its **Show in play** tick keeps it over the game after Quick Edit closes
+(`quick_tables_in_play` in `editor_settings.json`). It is the only table view outside the studio.
+Tweaked cells are amber, with the old value in the tooltip (`docs/engine/tweaks.md`). The pins are kept per game
 (`pinned_rows` in `editor_settings.json`). Console `table_pin [<table> <id> [0|1]]`, watch `ed_pinned`.
 
 **Data tables are core.** The engine's table store (`data_tables.h`) finds every
 `assets/data/*.csv` by itself. The editor host gives it to the tables window when the game
-registers no `DataTableSource` of its own, so any game gets the Tables tab and Quick Edit's
-floating Data tables window. A game's readers that copy a table's values out register
+registers no `DataTableSource` of its own, so any game gets the Tables tab and Quick tables. (The
+floating Data tables window, `dataTablesWindow`, is left only for the parked sandbox.) A game's readers that copy a table's values out register
 `onDataTableChanged` so an edit reaches them live. With a reflected struct (@ref reflect) a reader
 is one line: `tableRows<MobArchetype>("mobs")` gives the rows, a field per column, kept in step with
 the table (`readRows` for a reader that sorts or defines its rows somewhere else).
