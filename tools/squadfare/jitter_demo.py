@@ -1,7 +1,8 @@
 """Shows the player-jitter test on screen: the player walks a fixed pattern while the game switches
 between drawing the player in the world frame and on the player layer, named in the control banner.
 
-    python tools/squadfare/jitter_demo.py            # starts squadfare.exe (debug build) in a window
+    python tools/squadfare/jitter_demo.py            # starts squadfare.exe (debug build), borderless 1080p
+    python tools/squadfare/jitter_demo.py --windowed # in a 1920x1080 window instead
     python tools/squadfare/jitter_demo.py --attach   # uses a game already running with +mcp_port 7790
     options: --port 7790  --level flatland  --rounds 2  --seconds 8  --run
 
@@ -57,11 +58,12 @@ def main():
     ap.add_argument("--rounds", type=int, default=2)
     ap.add_argument("--seconds", type=float, default=8.0)
     ap.add_argument("--run", action="store_true", help="hold Shift: run instead of walk")
+    ap.add_argument("--windowed", action="store_true", help="a 1920x1080 window, not borderless fullscreen")
     args = ap.parse_args()
 
     if not args.attach:
-        subprocess.Popen([os.path.join(EXE_DIR, "squadfare.exe"), "+mcp_port", str(args.port),
-                          "+sf_menu", "0", "+sf_start_level", args.level], cwd=EXE_DIR)
+        subprocess.Popen([os.path.join(EXE_DIR, "squadfare.exe")] + ([] if args.windowed else ["--fullscreen"]) +
+                         ["+mcp_port", str(args.port), "+sf_menu", "0", "+sf_start_level", args.level], cwd=EXE_DIR)
     if not wait_for(args.port):
         raise SystemExit(f"no game answering on port {args.port}")
     time.sleep(2.0)  # the level loads

@@ -91,6 +91,11 @@ GameRun gameRun(bool studio) {
     registerGameSettings(); // sf_zoom_*: assets/data/game_settings.json (src/settings/game_settings.h)
     GameRun run;
     run.app.title = studio ? "Squadfare Editor" : "Squadfare";
+    if (!studio) { // designed for a 1080p window: the resolution cap (sf_res_cap 540) is half its lines, and the
+                   // player layer tracks the player at its pixels (F11 / --fullscreen: borderless, exactly 1080p here)
+        run.app.windowWidth = 1920;
+        run.app.windowHeight = 1080;
+    }
     run.app.imguiLayoutFile = studio ? "editor_layout.ini" : "game_layout.ini"; // docked panels, their sizes
     return run;
 }
