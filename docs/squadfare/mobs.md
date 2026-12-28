@@ -15,6 +15,7 @@ melee_enemy_brain.gd, mob_movement.gd, melee_attack.gd). Each mob is an engine a
 | `agents/movement/mover.*` | `mob_movement.gd` | the rules `squadfare_mob`: the 8-way snap, facing, the state its sprite shows |
 | `agents/weapon/melee_attack.*` | `melee_attack.gd` | the swing: damage, knockback, cooldown |
 | `agents/visual/agent_visual.*` | `SpriteManager.gd` | the sheet of every agent's `Visual`, its facing and action |
+| `agents/visual/proto_mesh.*` | `visual_system.gd` (`use_proto_mesh`) | a placeholder model in place of the sheet, turned in 45° steps with the movement |
 | `agents/debug/mob_commands.*` | | console commands and watches |
 | `navigation/tile_navigation.*` | `navigation_flowfield.gd` | the tile map feeds the occupancy grid and the flow fields; the field `player` |
 
@@ -22,13 +23,21 @@ melee_enemy_brain.gd, mob_movement.gd, melee_attack.gd). Each mob is an engine a
 
 A probed body (occupancy module: no physics shape, one 0.5 m cell each, so they never stack), the
 controller `brain` running `melee_enemy`, the rules `squadfare_mob`, `Navigation { "player" }`, a
-`MeleeAttack`, `Health`, a `Hurtbox`, the enemy team, its loot table, and its `Visual` tinted red.
+`MeleeAttack`, `Health`, a `Hurtbox`, the enemy team, its loot table, and its look: a `Visual`
+tinted red, or a `ProtoMesh` when its row has a `proto_mesh`.
 
 | Archetype | Health | Speed factor | Look |
 |---|---|---|---|
-| `zombie_grunt` | 100 | 0.3 (0.5 m/s) | MaleSpear |
-| `zombie_scout` | 30 | 0.8 (1.3 m/s) | FemaleSpear |
-| `zombie_brute` | 200 | 0.2 (0.3 m/s) | MaleNoGun |
+| `zombie_grunt` | 100 | 0.3 (0.5 m/s) | MaleSpear (sprite) |
+| `zombie_scout` | 30 | 0.8 (1.3 m/s) | the ghost (`proto_ghost.tscn`) |
+| `zombie_brute` | 200 | 0.2 (0.3 m/s) | the robot (`Brute_tester.tscn`) |
+
+The scout and the brute use their archetypes' `AgentVisualConfig.proto_mesh_scene`, as in the source.
+The models (`assets/models/mobs/ghost/ghost.obj`, `brute/brute.obj`) are baked from those scenes by
+`tools/squadfare/export_proto_meshes.py`: Godot headless (`--godot`, or the `GODOT` variable)
+bakes them, CSG included, in a scratch project holding copies of the scenes. Each surface's albedo
+becomes the material's `Kd`, which the engine's OBJ loader puts in the vertex colours. A
+`proto_mesh` mob has no death animation, so it goes when it dies.
 
 All swing for 10 damage every 3 s within 0.8 m, knockback 10 m/s.
 

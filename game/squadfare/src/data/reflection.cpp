@@ -38,7 +38,7 @@ void tables() {
                     DANGINE_FIELD(forwardWeight), DANGINE_FIELD(strafeWeight), DANGINE_FIELD(preferredRange),
                     DANGINE_FIELD(strafeFlipInterval), DANGINE_FIELD(separationStrength), DANGINE_FIELD(separationRadius),
                     DANGINE_FIELD(aggression), DANGINE_FIELD(rushTarget), DANGINE_FIELD(attackCooldownOverride), DANGINE_FIELD(damage),
-                    DANGINE_FIELD(attackCooldown), DANGINE_FIELD(knockback), DANGINE_FIELD(knockbackUp), DANGINE_FIELD(loot));
+                    DANGINE_FIELD(attackCooldown), DANGINE_FIELD(knockback), DANGINE_FIELD(knockbackUp), DANGINE_FIELD(loot), DANGINE_FIELD(protoMesh));
     DANGINE_REFLECT(PlayerArchetype, DANGINE_FIELD(id), DANGINE_FIELD(maxHealth), DANGINE_FIELD(visualType), DANGINE_FIELD(visualId));
     DANGINE_REFLECT(AmmoType, DANGINE_FIELD(id), DANGINE_FIELD(name), DANGINE_FIELD(maxStack), DANGINE_FIELD(pickupAmount),
                     DANGINE_FIELD(unitAmount), DANGINE_FIELD(unitCost));

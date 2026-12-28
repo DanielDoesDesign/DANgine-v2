@@ -1,6 +1,7 @@
 #include "agents/visual/agent_visual.h"
 
 #include "agents/visual/characters.h"
+#include "agents/visual/proto_mesh.h"
 #include "agents/visual/torso.h"
 #include "agents/movement/jetpack.h"
 #include "agents/respawn/respawn.h"
@@ -91,6 +92,7 @@ void agentVisualSystem(Scene& scene, float dt, const Camera& camera) {
         if (math::flatLength(v) > kFacingSpeed) s.facingYaw = math::viewYaw(v);
         s.action = actionFor(state, body->onGround);
     });
+    protoMeshSystem(scene);   // placeholder models in place of a sheet (the scout's ghost, the brute)
     torsoFacingSystem(scene); // the mouse turns a two-layer body
     flashSystem(scene, dt);
     sprites8::sprites8System(scene, dt, camera.yaw);

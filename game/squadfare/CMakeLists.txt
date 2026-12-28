@@ -92,6 +92,7 @@ add_library(squadfare_game STATIC
     src/agents/movement/mover.cpp
     src/agents/stats/stamina.cpp
     src/agents/visual/agent_visual.cpp
+    src/agents/visual/proto_mesh.cpp
     src/agents/visual/torso.cpp
     src/agents/weapon/aim_controller.cpp
     src/agents/visual/characters.cpp

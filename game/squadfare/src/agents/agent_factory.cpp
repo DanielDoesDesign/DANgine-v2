@@ -1,6 +1,7 @@
 #include "agents/agent_factory.h"
 #include "ui/overlays/health_bars.h"
 
+#include "agents/visual/proto_mesh.h"
 #include "agents/visual/torso.h"
 
 #include "agents/brain/ai_brain.h"
@@ -178,8 +179,9 @@ EntityId spawnMob(Scene& scene, Occupancy& occ, const MobArchetype& m, glm::vec2
     reg.add<cb::Hurtbox>(e, {}); // the source's agents: radius 0.1, height 0.4
     reg.add<cb::Team>(e, {.id = kEnemyTeam});
     if (!m.loot.empty() && m.loot != "-") reg.add<LootDrop>(e, {m.loot});
-    // How it looks.
-    reg.add<Visual>(e, {m.visual});
+    // How it looks: its sheet, or its archetype's placeholder model (proto_mesh.h) in its place.
+    if (!m.protoMesh.empty()) reg.add<ProtoMesh>(e, {m.protoMesh});
+    else reg.add<Visual>(e, {m.visual});
     reg.add<Tint>(e, {kEnemyTint});
     applyTweaks(scene, e); // its kind's (the archetype id) tweaks, over the table's values (tweaks.h)
     return place(scene, occ, e) ? e : kNoEntity;

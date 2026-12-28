@@ -27,8 +27,13 @@ int resolve(int index, std::size_t count) { // to 0-based, -1 if missing/out of 
     return (i >= 0 && i < static_cast<int>(count)) ? i : -1;
 }
 
-std::map<std::string, std::string> parseMtl(const std::string& text, const std::string& baseDir) {
-    std::map<std::string, std::string> textures;
+struct Material {
+    std::string texture;     // map_Kd
+    glm::vec3 colour{1.0f};  // Kd
+};
+
+std::map<std::string, Material> parseMtl(const std::string& text, const std::string& baseDir) {
+    std::map<std::string, Material> materials;
     std::istringstream in(text);
     std::string line, current;
     while (std::getline(in, line)) {
@@ -41,20 +46,24 @@ std::map<std::string, std::string> parseMtl(const std::string& text, const std::
             std::string file;
             std::getline(ls >> std::ws, file);
             while (!file.empty() && (file.back() == '\r' || file.back() == ' ')) file.pop_back();
-            textures[current] = baseDir + file;
+            materials[current].texture = baseDir + file;
+        } else if (key == "Kd" && !current.empty()) {
+            glm::vec3 c(1.0f);
+            if (ls >> c.r >> c.g >> c.b) materials[current].colour = c;
         }
     }
-    return textures;
+    return materials;
 }
 
 } // namespace
 
 bool parseObjModel(const std::string& objText, const std::string& mtlText, const std::string& baseDir,
                    ObjModel& out, std::string& error) {
-    const auto textures = parseMtl(mtlText, baseDir);
+    const auto materials = parseMtl(mtlText, baseDir);
     std::vector<glm::vec3> positions, normals;
     std::vector<glm::vec2> uvs;
     std::map<std::string, std::size_t> partOf; // material -> index in parts
+    std::vector<glm::vec4> partColour;         // per part: its vertices' colour
     ObjModel model;
     std::size_t current = 0;
     bool haveCurrent = false;
@@ -63,8 +72,13 @@ bool parseObjModel(const std::string& objText, const std::string& mtlText, const
         auto it = partOf.find(material);
         if (it == partOf.end()) {
             ModelPart part;
-            if (auto t = textures.find(material); t != textures.end()) part.texture = t->second;
+            glm::vec4 colour(1.0f);
+            if (auto m = materials.find(material); m != materials.end()) {
+                part.texture = m->second.texture;
+                if (part.texture.empty()) colour = glm::vec4(m->second.colour, 1.0f); // untextured: its Kd, as a .vox's palette
+            }
             model.parts.push_back(std::move(part));
+            partColour.push_back(colour);
             it = partOf.emplace(material, model.parts.size() - 1).first;
         }
         return it->second;
@@ -115,7 +129,7 @@ bool parseObjModel(const std::string& objText, const std::string& mtlText, const
                         error = "line " + std::to_string(lineNo) + ": bad vertex index";
                         return false;
                     }
-                    Vertex vert{positions[pi], glm::vec3(0, 1, 0), glm::vec2(0.0f), glm::vec4(1.0f)};
+                    Vertex vert{positions[pi], glm::vec3(0, 1, 0), glm::vec2(0.0f), partColour[current]};
                     if (const int ti = resolve(vt, uvs.size()); ti >= 0) vert.uv = uvs[ti];
                     if (const int ni = resolve(vn, normals.size()); ni >= 0) vert.normal = normals[ni];
                     corners.push_back(vert);

@@ -11,6 +11,9 @@ struct MobArchetype {
     std::string id;
     std::string brain = "melee_enemy"; // a registered brain type (ai/brain.h)
     std::string visual = "MaleSpear";  // a characters.json id
+    // AgentVisualConfig.proto_mesh_scene: a placeholder model drawn instead of the sprite sheet
+    // (agents/visual/proto_mesh.h); "" none. The scout's ghost, the brute's robot.
+    std::string protoMesh;
     int health = 100;
     float speedFactor = 0.3f;          // times the player's base speed (movement.csv)
     float mass = 1.0f;                 // agent_stat_config.gd: knockback / mass, gravity x mass

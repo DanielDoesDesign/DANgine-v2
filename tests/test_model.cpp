@@ -45,6 +45,17 @@ f 1//1 3//1 4//1
     CHECK(m.boundsMax == glm::vec3(1, 1, 0));
 }
 
+TEST_CASE("obj: an untextured material's Kd colours its vertices; a textured one stays white") {
+    const std::string obj = "v 0 0 0\nv 1 0 0\nv 1 1 0\nusemtl red\nf 1 2 3\nusemtl tex\nf 1 2 3\n";
+    const std::string mtl = "newmtl red\nKd 1 0 0\nnewmtl tex\nKd 0.5 0.5 0.5\nmap_Kd t.png\n";
+    ObjModel m;
+    std::string error;
+    REQUIRE(parseObjModel(obj, mtl, "", m, error));
+    REQUIRE(m.parts.size() == 2);
+    CHECK(m.parts[0].mesh.vertices[0].color == glm::vec4(1, 0, 0, 1));
+    CHECK(m.parts[1].mesh.vertices[0].color == glm::vec4(1.0f));
+}
+
 TEST_CASE("obj: errors") {
     ObjModel m;
     std::string error;

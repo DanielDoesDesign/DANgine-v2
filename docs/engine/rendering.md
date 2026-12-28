@@ -73,7 +73,8 @@ back. The editor uses these for the prefab thumbnails (`dangine/editor/thumbnail
    view-model and HUD.
 5. Debug a look with `capture_frame` (see @ref devtools).
 
-Models: `obj_model.cpp` loads OBJ (`model.h`); `vox_model.cpp` loads MagicaVoxel `.vox`
+Models: `obj_model.cpp` loads OBJ (`model.h`): a material's `map_Kd` is its texture, and an
+untextured material's `Kd` goes into its vertex colours; `vox_model.cpp` loads MagicaVoxel `.vox`
 (`parseVoxModel`: the first model, greedy faces open to air merged per colour, the palette in the
 vertex colours, Z up turned to Y up, standing on y = 0 centred on x and z, 0.1 m a voxel as
 MagicaVoxel's own OBJ export); `AssetCache::model` picks the loader by extension. `mesh_edges.h` extracts feature edges for the
