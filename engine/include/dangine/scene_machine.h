@@ -96,6 +96,9 @@ class SceneMachine {
 public:
     SceneMachine();
     ~SceneMachine();
+    // Every running state exits and its scene goes, top first (the stack ends empty). The host calls
+    // it at shutdown while the renderer still lives: a level's meshes are freed through it.
+    void leaveAll();
     SceneMachine(const SceneMachine&) = delete;
     SceneMachine& operator=(const SceneMachine&) = delete;
 

@@ -13,7 +13,9 @@ namespace dangine {
 
 SceneMachine::SceneMachine() = default;
 
-SceneMachine::~SceneMachine() {
+SceneMachine::~SceneMachine() { leaveAll(); }
+
+void SceneMachine::leaveAll() {
     while (!running_.empty()) leaveTop(); // every state exits before its scene goes
 }
 

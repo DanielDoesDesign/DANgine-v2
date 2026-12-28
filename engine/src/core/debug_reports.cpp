@@ -22,20 +22,23 @@ namespace dangine {
 #if defined(_WIN32)
 namespace {
 
-// The call stack, a line a frame: skips the report's own frames.
-std::string callStack(int skip) {
-    HANDLE process = GetCurrentProcess();
+bool loadSymbols() {
     static bool symbols = false;
     if (!symbols) {
         SymSetOptions(SYMOPT_LOAD_LINES | SYMOPT_UNDNAME | SYMOPT_DEFERRED_LOADS);
-        symbols = SymInitialize(process, nullptr, TRUE) != FALSE;
+        symbols = SymInitialize(GetCurrentProcess(), nullptr, TRUE) != FALSE;
     }
-    void* frames[48];
-    const USHORT count = CaptureStackBackTrace(static_cast<DWORD>(skip), 48, frames, nullptr);
+    return symbols;
+}
+
+// A line a frame (function, file, line) for the addresses.
+std::string describe(const DWORD64* frames, unsigned count) {
+    HANDLE process = GetCurrentProcess();
+    const bool symbols = loadSymbols();
     std::string out;
     alignas(SYMBOL_INFO) char buffer[sizeof(SYMBOL_INFO) + 256];
-    for (USHORT i = 0; i < count; ++i) {
-        const DWORD64 address = reinterpret_cast<DWORD64>(frames[i]);
+    for (unsigned i = 0; i < count; ++i) {
+        const DWORD64 address = frames[i];
         auto* symbol = reinterpret_cast<SYMBOL_INFO*>(buffer);
         symbol->SizeOfStruct = sizeof(SYMBOL_INFO);
         symbol->MaxNameLen = 255;
@@ -53,6 +56,37 @@ std::string callStack(int skip) {
         if (std::string(name) == "main" || std::string(name) == "SDL_main") break; // nothing worth reading below
     }
     return out;
+}
+
+// The call stack here, a line a frame: skips the report's own frames.
+std::string callStack(int skip) {
+    void* frames[48];
+    const USHORT count = CaptureStackBackTrace(static_cast<DWORD>(skip), 48, frames, nullptr);
+    DWORD64 addresses[48];
+    for (USHORT i = 0; i < count; ++i) addresses[i] = reinterpret_cast<DWORD64>(frames[i]);
+    return describe(addresses, count);
+}
+
+// The call stack where the exception happened (its context), not the handler's.
+std::string faultStack(const CONTEXT* faulted) {
+    if (!loadSymbols()) return callStack(0);
+    CONTEXT ctx = *faulted;
+    STACKFRAME64 frame{};
+#if defined(_M_ARM64)
+    const DWORD machine = IMAGE_FILE_MACHINE_ARM64;
+    frame.AddrPC.Offset = ctx.Pc, frame.AddrStack.Offset = ctx.Sp, frame.AddrFrame.Offset = ctx.Fp;
+#else
+    const DWORD machine = IMAGE_FILE_MACHINE_AMD64;
+    frame.AddrPC.Offset = ctx.Rip, frame.AddrStack.Offset = ctx.Rsp, frame.AddrFrame.Offset = ctx.Rbp;
+#endif
+    frame.AddrPC.Mode = frame.AddrStack.Mode = frame.AddrFrame.Mode = AddrModeFlat;
+    DWORD64 addresses[48];
+    unsigned count = 0;
+    while (count < 48 && StackWalk64(machine, GetCurrentProcess(), GetCurrentThread(), &frame, &ctx, nullptr,
+                                     SymFunctionTableAccess64, SymGetModuleBase64, nullptr) &&
+           frame.AddrPC.Offset != 0)
+        addresses[count++] = frame.AddrPC.Offset;
+    return describe(addresses, count);
 }
 
 std::string exeDir() {
@@ -76,7 +110,7 @@ void report(const char* what, const std::string& stack) {
 LONG WINAPI onCrash(EXCEPTION_POINTERS* info) {
     char what[160];
     std::snprintf(what, sizeof(what), "crash: exception 0x%08lx at 0x%p", info->ExceptionRecord->ExceptionCode, info->ExceptionRecord->ExceptionAddress);
-    report(what, callStack(0));
+    report(what, faultStack(info->ContextRecord));
     return EXCEPTION_EXECUTE_HANDLER; // the process ends
 }
 

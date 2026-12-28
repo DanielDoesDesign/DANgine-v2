@@ -34,7 +34,10 @@ Transform poseOf(const Camera& c) {
 void EditorView::begin(Scene& scene, EditorViewMode home) {
     active_ = true;
     home_ = mode_ = home;
-    const Camera view = camera(scene); // the game's view, as drawn
+    // The game's view: its active camera's (the studio launched straight into a level has drawn
+    // nothing yet, so drawnCamera is still blank), else the last picture's camera.
+    const BaseCamera* active = cameraAt(scene, scene.activeCamera);
+    const Camera view = active ? active->view() : camera(scene);
     flyPose_ = poseOf(view);
     rigPose_ = Transform{scene.player ? scene.player->body().position : view.position, glm::degrees(view.yaw)};
     isoPitch_ = -30.0f;

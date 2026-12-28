@@ -54,6 +54,9 @@ public:
     }
 
     void onShutdown() override {
+        // The states leave now, before the renderer shuts down: their levels free meshes through it
+        // (left to the destructor, the tile level's freed them through a dead renderer: a crash on close).
+        scenes_.leaveAll();
         setActiveSceneSource({});
     }
 

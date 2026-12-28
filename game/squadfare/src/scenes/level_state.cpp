@@ -212,11 +212,17 @@ glm::vec3 LevelState::playerFeet() const {
     return ctx_->player.body().position;
 }
 
+// Back from the loading state: the level is there (or failed), and starts at the game's zoom. Taken
+// by update and render both: the studio launched straight into a level stops the game, so render
+// is the first to see it (taken in update only, the level was never drawn until play).
+void LevelState::takeLoad() {
+    if (!load_->finished) return;
+    levelOk_ = load_->ok, load_->finished = false;
+    if (const CVar* z = cvars().find("sf_zoom_default")) cvars().set("pc_zoom", z->value);
+}
+
 void LevelState::update(Scene&, float dt) {
-    if (load_->finished) { // back from the loading state: the level starts at the game's zoom
-        levelOk_ = load_->ok, load_->finished = false;
-        if (const CVar* z = cvars().find("sf_zoom_default")) cvars().set("pc_zoom", z->value);
-    }
+    takeLoad();
     if (load_->restart) { // the pause menu's LOAD: a new level state, built behind the loading screen
         load_->restart = false;
         ctx_->scenes.go("level");
@@ -273,6 +279,7 @@ void LevelState::render(Scene&, SceneFrame& f) {
     const GameView mode = f.view;
     Renderer& r = frame.renderer;
     r.clear({scene_->world.view.clearColor, 1.0f});
+    takeLoad();
     if (!levelOk_) return;
     if (mode == GameView::PixelTool) { // the studio's iso view, the pixel way: sized by its camera
         const Camera view = pixelCamera_.viewFrom(camera);
