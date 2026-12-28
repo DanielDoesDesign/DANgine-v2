@@ -23,7 +23,8 @@ void registerEditorCommands(Editor& editor) {
     watch("ed_paint_ms", [ed] { return static_cast<double>(ed->paintMs()); }, "ms the editor spent drawing its Blend2D views last frame");
     watch("ed_paints", [ed] { return static_cast<double>(ed->paints()); }, "Blend2D views redrawn last frame");
     watch("ed_active", [ed] { return ed->active() ? 1.0 : 0.0; }, "1 while the level editor is on");
-    watch("ed_light", [] { return editorLookLight() ? 1.0 : 0.0; }, "editor: 1 while its look is light (the bar's Light mode / Dark mode switch, or a light theme)");
+    watch("ed_profile", [] { return editorLookDockedLaptop(); }, "editor: the bar's look profile switch, 0 Docked, 1 Laptop (-1: no profiles of those names)");
+    watch("ed_light", [] { return editorLookLight() ? 1.0 : 0.0; }, "editor: 1 while its look is light (the bar's Light / Dark switch, or a light theme)");
     watch("ed_selected", [ed] { return static_cast<double>(ed->selected()); }, "editor: selected entity index (-1 none)");
     watch("ed_tab", [ed] { return static_cast<double>(ed->studioTab()); }, "editor: the studio's tab (0 Level, 1 Tables, 2 UI)");
     console().addCommand("ed_tab", "ed_tab [level|tables|ui]: show or switch the studio's tab",

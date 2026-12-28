@@ -204,6 +204,64 @@ void toggleEditorLightDark() {
     save();
 }
 
+namespace {
+int profileNamed(const char* name) {
+    for (int i = 0; i < static_cast<int>(g_profiles.size()); ++i)
+        if (g_profiles[static_cast<std::size_t>(i)].name == name) return i;
+    return -1;
+}
+constexpr const char* kLight = " Light ", *kDark = " Dark ", *kDocked = " Docked ", *kLaptop = " Laptop ";
+float buttonWidth(const char* label) { return ImGui::CalcTextSize(label).x + ImGui::GetStyle().FramePadding.x * 2.0f; }
+
+// A bar button in its mode's colour (its own, whatever the theme), lighter when hovered.
+bool modeButton(const char* label, ImVec4 colour, ImVec4 text, const char* tip) {
+    const auto lift = [](ImVec4 c, float k) { return ImVec4(std::min(c.x + k, 1.0f), std::min(c.y + k, 1.0f), std::min(c.z + k, 1.0f), c.w); };
+    ImGui::PushStyleColor(ImGuiCol_Button, colour);
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, lift(colour, 0.12f));
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, lift(colour, 0.22f));
+    ImGui::PushStyleColor(ImGuiCol_Text, text);
+    const bool hit = ImGui::SmallButton(label);
+    ImGui::PopStyleColor(4);
+    ImGui::SetItemTooltip("%s", tip);
+    return hit;
+}
+} // namespace
+
+int editorLookDockedLaptop() {
+    const int docked = profileNamed("Docked"), laptop = profileNamed("Laptop");
+    if (docked < 0 || laptop < 0) return -1;
+    return g_active == laptop ? 1 : 0;
+}
+
+void toggleEditorDockedLaptop() {
+    const int state = editorLookDockedLaptop();
+    if (state < 0) return;
+    g_active = profileNamed(state == 1 ? "Docked" : "Laptop");
+    g_pending = true;
+    save();
+}
+
+float editorLookBarWidth() {
+    const float gap = ImGui::GetStyle().ItemSpacing.x;
+    float w = buttonWidth(editorLookLight() ? kLight : kDark);
+    if (editorLookDockedLaptop() >= 0) w += gap + buttonWidth(editorLookDockedLaptop() == 1 ? kLaptop : kDocked);
+    return w;
+}
+
+void editorLookBarButtons() {
+    const bool light = editorLookLight();
+    if (modeButton(light ? kLight : kDark, light ? ImVec4(0.96f, 0.80f, 0.32f, 1.0f) : ImVec4(0.18f, 0.24f, 0.48f, 1.0f),
+                   light ? ImVec4(0.12f, 0.10f, 0.05f, 1.0f) : ImVec4(0.90f, 0.93f, 1.0f, 1.0f),
+                   "The editor is light / dark: a click switches. Your theme stays as it is (Settings > Look)."))
+        toggleEditorLightDark(); // a quick switch over the theme
+    const int profile = editorLookDockedLaptop();
+    if (profile < 0) return;
+    ImGui::SameLine();
+    if (modeButton(profile == 1 ? kLaptop : kDocked, profile == 1 ? ImVec4(0.52f, 0.30f, 0.62f, 1.0f) : ImVec4(0.14f, 0.50f, 0.44f, 1.0f),
+                   ImVec4(1.0f, 1.0f, 1.0f, 1.0f), "The editor's look profile, Docked or Laptop: a click switches (Settings > Look)."))
+        toggleEditorDockedLaptop();
+}
+
 void editorLookPage() {
     bool dirty = false;
 

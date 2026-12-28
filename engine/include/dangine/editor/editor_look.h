@@ -31,6 +31,14 @@ const ImGuiLook& editorLook();
 // one) without changing the profile; kept with the look ("flipped").
 bool editorLookLight(); // the look as drawn is light
 void toggleEditorLightDark();
+// The bar's profile switch: between the profiles named "Docked" and "Laptop" (the user's two setups).
+// -1 while either is missing (the button hides), 0 Docked active, 1 Laptop active.
+int editorLookDockedLaptop();
+void toggleEditorDockedLaptop();
+// The bar's two switches, coloured by their mode (light / dark, Docked / Laptop), drawn from the
+// cursor on (the studio's and Quick Edit's bars, at their right); their width, to place them.
+float editorLookBarWidth();
+void editorLookBarButtons();
 
 // The settings pages; each applies and saves on a change.
 void editorLookPage();    // profile, theme preset, font, size, hinting, preview

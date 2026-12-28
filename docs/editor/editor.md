@@ -71,7 +71,7 @@ how it appears there is the user's call (asked each time; `CLAUDE.md`).
 | View | the viewport: the camera (home mode, fly, free rotation over an iso camera) and the views' layout (Four views, 3D only, Frame selection, Reset layout); then the panels' ticks, the same list as Settings > View: **Engine** (Tools, Scene tree, Properties, **Lighting** (@ref environment), Profiler) and **Game** (the game's, in its colour). Studio-only panels (`StudioPanel`: Lighting, and the game's `EditorLayer::studioPanels`) start floating and hidden; dock them anywhere and the layout keeps them |
 | Play | Play from the player start (F4), Edit in the full window on foot (Enter) |
 | Settings | a click: the Editor settings window. Its **Editor controls** page rebinds the editor's own keys; **Game controls** the game's actions (Keyboard and Controller columns). The engine's keys (F1, F4, F10, F12) are in F12 > Settings > Bindings. Key bindings are the studio's only: Quick Edit stays light |
-| Light mode / Dark mode | a click: the light / dark switch (below); in Quick Edit's bar too |
+| Light / Dark, Docked / Laptop | at the bar's right: the light / dark switch and the profile switch (below), each coloured by its mode (amber light, navy dark; teal Docked, purple Laptop); in Quick Edit's bar too, at its right end |
 
 **New level** and **Level info** are modals with the game's metadata fields (its level format,
 @ref levels "Level files"): New level takes a file name and the fields and writes a level the game's
@@ -104,7 +104,8 @@ settings show the same three pages (`editor_look.h`):
   to the theme.
 - **Colours:** every ImGui colour, with a filter; a changed colour has its own Reset, and Reset all.
 
-The bar's **Light mode / Dark mode** switch (the studio's and Quick Edit's) is a quick override:
+The bar's **Docked / Laptop** switch flips between the profiles of those names (hidden unless both
+exist; watch `ed_profile`: 0 Docked, 1 Laptop). The bar's **Light / Dark** switch (the studio's and Quick Edit's) is a quick override:
 it puts the other brightness's colours (Light over a dark theme, Slate over a light one) over the
 active profile without changing it, and is kept with the look (`flipped`; watch `ed_light`). The ortho views and the game colour follow whether the look is light (`editorTheme()`). FreeType draws the
 text (vcpkg `imgui[freetype]`). Inter, DejaVu Sans, Roboto and Noto Sans ship in
