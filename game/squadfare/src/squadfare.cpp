@@ -72,9 +72,7 @@ bool Squadfare::init(GameContext& ctx) {
         return menu ? (menu->page() == MenuState::Page::Title ? 1.0 : 2.0) : 0.0;
     }, "the menu state's page: 0 none (not in the menu), 1 title, 2 level select (the pause menu is the paused state: scenes)");
 
-    cvars().add("sf_loading_fake_s", "2", "seconds the loading screen's fake task stalls (sf_loading fake / both)");
     watch("sf_load_running", [load] { return load->running ? 1.0 : 0.0; }, "1 while the loading state is up");
-    watch("sf_load_fake", [load] { return static_cast<double>(load->fake); }, "the loading screen's fake task (a thread that stalls), 0..1");
     watch("sf_load_real", [load] { return static_cast<double>(load->real); }, "the last real level load's progress, 0..1");
     watch("sf_load_presents", [load] { return static_cast<double>(load->presents); }, "frames drawn while the last level built (its bar moving)");
     watch("sf_load_ms", [load] { return load->realMs; }, "the last level build behind the loading screen, ms");
@@ -86,8 +84,6 @@ GameRun gameRun(bool studio) {
     // before the level state loads it (the scenarios start in small_test_arena).
     cvars().add("sf_visual", "", "the player's look: empty for its own three-piece look (torso and legs), or a one-piece id from assets/data/characters.json to compare (Male, Female, MaleNoGun, ... or random)");
     cvars().add("sf_menu", studio ? "0" : "1", "start in the menu state (the title screen); 0 starts straight in the level (sf_start_level): the studio, the scenarios");
-    cvars().add("sf_loading", studio ? "real" : "auto",
-                "the loading screen: auto (both; hidden runs real only), both (fake task, then the real load), real (the level load's own progress), fake (a thread that stalls sf_loading_fake_s), off (no loading state: the level loads at once)");
     cvars().add("sf_start_level", "riverlands", "the level Squadfare opens at start, and the one the level select picked last (assets/maps/<name>.SFlevel)");
     registerLevelFormat(); // Squadfare's own level format (src/levels/level_format.h)
     GameRun run;

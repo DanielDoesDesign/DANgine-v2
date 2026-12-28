@@ -183,12 +183,8 @@ void LevelState::enter(Scene& scene) {
     defineJetPlume(combat_.particles());
     const CVar* start = cvars().find("sf_start_level");
     const std::string level = start ? start->value : "riverlands";
-    if (loadingScreenWanted()) { // the loading state, over this one, builds it (scenes/loading_state.h)
-        *load_ = {.level = level};
-        ctx.scenes.go("loading");
-    } else {
-        levelOk_ = loadLevel(scene, level); // sf_loading off: at once
-    }
+    *load_ = {.level = level}; // the loading state, over this one, builds it (scenes/loading_state.h)
+    ctx.scenes.go("loading");
 }
 
 void LevelState::updateView(float dt) {

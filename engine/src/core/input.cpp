@@ -15,8 +15,18 @@ namespace {
 constexpr int kPadPush = 16384; // a stick or trigger past half way (of 32767) is a key down
 } // namespace
 
+void InputImpl::setDrawing(bool drawing) {
+    if (drawing_ && !drawing) { // the frame drew: what it saw stays seen till an update uses it
+        for (std::size_t i = 0; i < kKeys; ++i) drawSeen_[i] = drawSeen_[i] || (current_[i] && !previous_[i]);
+        drawSeenClick_ = drawSeenClick_ || clicked_ || injectedClick_;
+    }
+    drawing_ = drawing;
+}
+
 void InputImpl::consumeEdges() {
     clicked_ = false;
+    drawSeen_.fill(false); // the presses are used: nothing pending stays seen
+    drawSeenClick_ = false;
     previous_ = current_;
     mouseDelta_ = glm::vec2(0.0f);
     wheel_ = 0.0f;
@@ -114,8 +124,9 @@ void InputImpl::endEvents(bool keyboardBlocked) {
 }
 
 void InputImpl::afterUpdate() {
-    for (std::size_t i = 0; i < kKeys; ++i) framePressed_[i] = framePressed_[i] || (current_[i] && !previous_[i]); // for drawing
-    frameClicked_ = frameClicked_ || clicked_ || injectedClick_;
+    for (std::size_t i = 0; i < kKeys; ++i) // for drawing, unless an earlier frame's drawing saw it
+        framePressed_[i] = framePressed_[i] || (current_[i] && !previous_[i] && !drawSeen_[i]);
+    frameClicked_ = frameClicked_ || ((clicked_ || injectedClick_) && !drawSeenClick_);
     consumeEdges();
     for (int& frames : injected_) {
         if (frames > 0) --frames;
@@ -141,7 +152,8 @@ bool InputImpl::pointerDown(int button) const {
 std::optional<Key> InputImpl::anyPressed() const {
     if (muted_) return std::nullopt;
     for (std::size_t i = 0; i < kKeys; ++i) {
-        if ((current_[i] && !previous_[i]) || (drawing_ && framePressed_[i])) return static_cast<Key>(i);
+        const bool edge = current_[i] && !previous_[i];
+        if (drawing_ ? (edge && !drawSeen_[i]) || framePressed_[i] : edge) return static_cast<Key>(i);
     }
     return std::nullopt;
 }
@@ -194,7 +206,9 @@ bool InputImpl::down(Key key) const {
 bool InputImpl::pressed(Key key) const {
     if (muted_) return false;
     const auto i = static_cast<std::size_t>(key);
-    return i < kKeys && ((current_[i] && !previous_[i]) || (drawing_ && framePressed_[i]));
+    if (i >= kKeys) return false;
+    const bool edge = current_[i] && !previous_[i];
+    return drawing_ ? (edge && !drawSeen_[i]) || framePressed_[i] : edge;
 }
 
 void InputImpl::setMouseCaptured(bool captured) {

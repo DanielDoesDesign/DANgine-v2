@@ -70,6 +70,34 @@ TEST_CASE("input: presses belong to updates, not frames") {
     CHECK_FALSE(in.down(Key::W)); // both injected updates used up, within the same frame
 }
 
+TEST_CASE("input: a menu drawing sees each press once, whatever the frames and updates") {
+    InputImpl in;
+    in.inject({"Right"}, 1, glm::vec2(0.0f));
+    // Two frames drawn before the update: only the first sees the press.
+    in.endEvents(false);
+    in.setDrawing(true);
+    CHECK(in.pressed(Key::Right));
+    in.setDrawing(false);
+    in.endEvents(false);
+    in.setDrawing(true);
+    CHECK_FALSE(in.pressed(Key::Right));
+    in.setDrawing(false);
+    // The frame whose update uses it: the game sees it, the drawing does not again.
+    in.endEvents(false);
+    CHECK(in.pressed(Key::Right));
+    in.afterUpdate();
+    in.setDrawing(true);
+    CHECK_FALSE(in.pressed(Key::Right));
+    in.setDrawing(false);
+    // A press an update used before any drawing saw it: that frame's drawing sees it.
+    in.inject({"Left"}, 1, glm::vec2(0.0f));
+    in.endEvents(false);
+    in.afterUpdate();
+    in.setDrawing(true);
+    CHECK(in.pressed(Key::Left));
+    in.setDrawing(false);
+}
+
 TEST_CASE("input: free-cursor play makes the mouse buttons keys, captured or not") {
     InputImpl in;
     in.injectPointer(glm::vec2(10.0f, 10.0f), 1u, 0.0f, 2);

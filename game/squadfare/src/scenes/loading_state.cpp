@@ -37,52 +37,21 @@ float realShare(std::string_view phase, float within) {
 
 } // namespace
 
-LoadingMode loadingMode() {
-    const CVar* v = cvars().find("sf_loading");
-    const std::string mode = v ? v->value : "auto";
-    if (mode == "fake") return {true, false};
-    if (mode == "real") return {false, true};
-    if (mode == "both") return {true, true};
-    return {!hiddenRun(), true}; // auto: both, the hidden runs (tests, agents) without the wait
-}
-
-bool loadingScreenWanted() {
-    const CVar* v = cvars().find("sf_loading");
-    return !v || v->value != "off";
-}
-
 void LoadingState::enter(Scene&) {
-    mode_ = loadingMode();
     load_.running = true;
-    load_.fake = mode_.fake ? 0.0f : 1.0f;
     load_.real = 0.0f;
     load_.presents = 0;
-    if (mode_.fake) {
-        const CVar* secs = cvars().find("sf_loading_fake_s");
-        fake_.execute(ParallelTask::stall(secs ? secs->asFloat() : 2.0f));
-        phase_ = "warming up";
-    }
 }
 
-void LoadingState::exit(Scene&) {
-    fake_.cancel();
-    fake_.wait();
-    load_.running = false;
-}
+void LoadingState::exit(Scene&) { load_.running = false; }
 
 void LoadingState::update(Scene& scene, float) {
-    if (fake_.isStarted() && !fake_.isFinished()) { // the book's way: the thread works, we only read it
-        load_.fake = fake_.completion();
-        return;
-    }
-    load_.fake = 1.0f;
     if (built_) return;
     built_ = true;
     // The real load, on this thread (it uploads meshes and spawns entities): each phase it reports
     // moves the bar and draws a frame now, so the screen keeps up while it builds.
     phase_ = "building";
     scene.loadProgress = [this](std::string_view phase, float within) {
-        if (!mode_.real) return;
         const float share = realShare(phase, within);
         if (share < 0.0f) return;
         load_.real = std::max(load_.real, share);
@@ -100,12 +69,6 @@ void LoadingState::update(Scene& scene, float) {
     machine_.go("level"); // back to the level state beneath, now with its level
 }
 
-float LoadingState::bar() const {
-    if (mode_.fake && mode_.real) return 0.5f * load_.fake + 0.5f * load_.real;
-    if (mode_.fake) return load_.fake;
-    return load_.real;
-}
-
 void LoadingState::render(Scene&, SceneFrame& f) {
     Renderer& r = f.frame.renderer;
     r.clear({0.04f, 0.05f, 0.06f, 1.0f});
@@ -116,10 +79,9 @@ void LoadingState::render(Scene&, SceneFrame& f) {
     r.drawText(std::floor((ui.x - textWidth(title)) * 0.5f), y - 16.0f, title, {0.9f, 0.88f, 0.8f, 1.0f});
     r.drawRect(x - 1.0f, y - 1.0f, w + 2.0f, h + 2.0f, {0.35f, 0.35f, 0.38f, 1.0f}); // the frame
     r.drawRect(x, y, w, h, {0.08f, 0.08f, 0.1f, 1.0f});
-    const float fill = std::floor(w * std::clamp(bar(), 0.0f, 1.0f));
+    const float fill = std::floor(w * std::clamp(load_.real, 0.0f, 1.0f));
     if (fill > 0.0f) r.drawRect(x, y, fill, h, {0.85f, 0.65f, 0.25f, 1.0f});
-    const std::string label = mode_.fake && !fake_.isFinished() ? std::format("{} (fake task {:.0f}%)", phase_, load_.fake * 100.0f)
-                                                                 : std::format("{} {:.0f}%", phase_, bar() * 100.0f);
+    const std::string label = std::format("{} {:.0f}%", phase_, load_.real * 100.0f);
     r.drawText(std::floor((ui.x - textWidth(label)) * 0.5f), y + h + 6.0f, label, {0.55f, 0.55f, 0.6f, 1.0f});
 }
 

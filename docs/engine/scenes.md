@@ -97,10 +97,9 @@ into that state's scene, then goes back to it. The engine gives it three pieces:
 While the lowest state drawn owns no scene (`SceneMachine::drawsScene()` false), the host leaves out the
 scene's helpers and the editor's marks, so a half-built level is never drawn.
 
-Squadfare's (`scenes/loading_state.h`): `sf_loading` picks `both` (the fake task's half, then the real
-load's), `real`, `fake` (`sf_loading_fake_s` seconds, default 2), `off` (no loading state) or `auto`
-(both; hidden runs real only). The studio starts with `real`. Watches: `sf_load_running`,
-`sf_load_fake`, `sf_load_real`, `sf_load_presents`, `sf_load_ms`.
+Squadfare's (`scenes/loading_state.h`): every level loads behind it, the bar showing the real load
+(a fake task's bar was removed on 2026-12-28). Watches: `sf_load_running`, `sf_load_real`,
+`sf_load_presents`, `sf_load_ms`.
 
 ## Console
 

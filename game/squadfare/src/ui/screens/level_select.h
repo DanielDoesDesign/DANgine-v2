@@ -21,6 +21,7 @@ public:
 
     // The pick, for PLAY.
     const LevelEntry* level() const;
+    int mapIndex() const { return map_; } // among the maps the game type shows
     const GameType& gameType() const;
     int team() const; // common/team.h's ids
 

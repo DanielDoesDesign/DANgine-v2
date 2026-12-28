@@ -27,7 +27,9 @@ public:
     // The engine, around a frame's drawing: while set, pressed() and pointerClicked() also answer for
     // the presses and clicks this frame's updates consumed, so a menu that reads them as it draws
     // (after the ticks) sees each one once. Cleared again at the next endEvents.
-    void setDrawing(bool drawing) { drawing_ = drawing; }
+    // A frame that draws before any update has used a press sees it once: the frames after it (and
+    // the frame whose update then uses it) do not see it again (drawSeen_).
+    void setDrawing(bool drawing);
 
     bool down(Key key) const override;
     bool pressed(Key key) const override;
@@ -45,7 +47,10 @@ public:
     glm::vec2 pointer() const override {
         return captured_ ? glm::vec2(-1.0f) : pointerFrames_ > 0 ? injectedPointer_ : pointer_;
     }
-    bool pointerClicked() const override { return (clicked_ || injectedClick_ || (drawing_ && frameClicked_)) && !captured_ && !muted_; }
+    bool pointerClicked() const override {
+        const bool pending = clicked_ || injectedClick_;
+        return (drawing_ ? (pending && !drawSeenClick_) || frameClicked_ : pending) && !captured_ && !muted_;
+    }
     bool pointerDown(int button) const override;
     std::optional<Key> anyPressed() const override;
     void setPointer(glm::vec2 ui) { pointer_ = ui; } // engine: real cursor in UI pixels (an injected one wins)
@@ -98,6 +103,8 @@ private:
     bool drawing_ = false;                 // setDrawing
     std::array<bool, kKeys> framePressed_{}; // presses this frame's updates consumed (read while drawing)
     bool frameClicked_ = false;              // likewise a click
+    std::array<bool, kKeys> drawSeen_{};     // presses no update has used yet that a frame's drawing has seen
+    bool drawSeenClick_ = false;             // likewise a click
     // Mouse buttons held, from our own down/up events: only presses that begin while captured (or
     // over the picture in free-cursor play) count, and capture changes clear them (a release lost across a relative-mode switch must
     // not leave a button stuck down).
