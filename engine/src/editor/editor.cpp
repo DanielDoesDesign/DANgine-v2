@@ -1395,6 +1395,7 @@ void Editor::studioUi() {
             ImGui::TextUnformatted(studioTab_ == StudioTab::Tables ? "Tables: edits apply live in the game; Save writes the CSV (Ctrl+S)"
                                    : studioTab_ == StudioTab::Ui  ? "UI: the game's panels as RmlUi draws them"
                                    : studioTab_ == StudioTab::Effects ? (studioEffects() ? studioEffects()->hint.c_str() : "Effects")
+                                   : studioTab_ == StudioTab::Audio   ? "Audio: double click a file to play it; the bus volumes are the snd_* settings"
                                                                   : mouseLine().c_str());
             ImGui::EndMenuBar();
         }
@@ -1404,6 +1405,7 @@ void Editor::studioUi() {
     if (studioTab_ == StudioTab::Tables) tablesWorkspace(vp);
     else if (studioTab_ == StudioTab::Ui) uiWorkspace(vp);
     else if (studioTab_ == StudioTab::Effects) effectsWorkspace(vp);
+    else if (studioTab_ == StudioTab::Audio) audioWorkspace(vp);
     else levelWorkspace(vp);
     saveAsPopup();
     settingsUi();

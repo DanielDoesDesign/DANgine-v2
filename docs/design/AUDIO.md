@@ -33,9 +33,10 @@ and the tests work before a real one is chosen (the options are below).
    Status: done (`docs/engine/audio.md`).
 3. **The studio's Audio tab (editor).** Library (filter, sounds / music), Player (transport, seek,
    loop, volume, pitch, bus), Mixer (bus volumes and mutes, the backend), Voices (live, stop).
-   Checked over MCP. Status: to do.
+   Checked over MCP. Status: done (play, pause, seek to 113 of 227 s, the Music bus cvar). MP3
+   lengths are read from the frame headers too (Xing / Info frame counts, else the bitrate).
 4. **Quick Edit's player panel (editor).** The same player, compact, with the bus volumes. Status:
-   to do.
+   done (`ed_quick audio 1`; played a track from it over MCP).
 
 Later: a real backend (the options below), the listener from the active camera, Squadfare's sound
 bank (what each event sounds like, as it registers particles).

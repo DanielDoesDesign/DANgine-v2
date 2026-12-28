@@ -3,6 +3,7 @@
 // (QuickEdit::panels, in the game colour). The ticks and the game's view controls' values are kept
 // in editor_settings.json ("quick_edit").
 #include <dangine/editor/editor.h>
+#include <dangine/editor/audio_player.h>
 #include <dangine/editor/data_tables_window.h>
 #include <dangine/editor/editor_look.h>
 
@@ -25,9 +26,9 @@ struct CorePanel {
     const char* title;
 };
 constexpr CorePanel kCorePanels[] = {{"tools", "Tools"},           {"selection", "Selection"},       {"camera", "Camera"},
-                                     {"scene_tree", "Scene tree"}, {"quick_tables", "Quick tables"}};
+                                     {"scene_tree", "Scene tree"}, {"quick_tables", "Quick tables"}, {"audio", "Audio player"}};
 // Shown only once ticked (the others start shown).
-bool hiddenAtFirst(const std::string& id) { return id == "quick_tables"; }
+bool hiddenAtFirst(const std::string& id) { return id == "quick_tables" || id == "audio"; }
 } // namespace
 
 std::vector<std::string> Editor::quickItems() const {
@@ -71,7 +72,7 @@ void Editor::loadQuickEdit() {
     if (const json w = editorSettingsEntry("workspace"); w.is_string()) workspace_ = w.get<std::string>(); // the studio's last workspace (its layout: editor_layout.ini)
     if (const json t = editorSettingsEntry("studio_tab"); t.is_string()) { // the studio's last tab
         const std::string tab = t.get<std::string>();
-        studioTab_ = tab == "Tables" ? StudioTab::Tables : tab == "UI" ? StudioTab::Ui : tab == "Effects" ? StudioTab::Effects : StudioTab::Level;
+        studioTab_ = tab == "Tables" ? StudioTab::Tables : tab == "UI" ? StudioTab::Ui : tab == "Effects" ? StudioTab::Effects : tab == "Audio" ? StudioTab::Audio : StudioTab::Level;
         selectTab_ = true;
     }
     const json j = editorSettingsEntry("quick_edit");
@@ -119,6 +120,8 @@ void Editor::quickEditUi() {
     quickWindow("selection", "Selection", {right, top}, {em * 20.0f, io.DisplaySize.y * 0.4f}, false, [this] { quickSelection(); });
     quickWindow("quick_tables", "Quick tables", {io.DisplaySize.x * 0.3f, io.DisplaySize.y * 0.62f}, {io.DisplaySize.x * 0.4f, io.DisplaySize.y * 0.3f}, false,
                 [] { dataTablesQuickPanel(); }); // the rows pinned in the studio's Tables tab
+    quickWindow("audio", "Audio player", {io.DisplaySize.x * 0.35f, top}, {em * 20.0f, em * 14.0f}, false,
+                [] { audioPlayerPanel(true); }); // the studio's Audio tab, compact (audio_player.h)
     quickWindow("scene_tree", "Scene tree", {left, top + io.DisplaySize.y * 0.4f + em * 6.0f}, {em * 18.0f, io.DisplaySize.y * 0.35f}, false, [this] { sceneTreeUi(); });
     float y = top + io.DisplaySize.y * 0.4f + em; // the game's down the right
     for (const QuickEditPanel& p : quick_.panels) {

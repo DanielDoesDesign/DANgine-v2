@@ -61,8 +61,8 @@ struct AudioAsset {
     bool music = false;    // under assets/music (else assets/sounds)
     std::string format;    // "wav", "mp3", "ogg", "flac"
     std::uintmax_t bytes = 0;
-    float length = 0.0f;   // seconds, when known (WAV: from its header)
-    int channels = 0, rate = 0; // when known (WAV)
+    float length = 0.0f;   // seconds, when known (WAV and MP3: from their headers)
+    int channels = 0, rate = 0; // when known
 };
 
 class AudioService : public Service {
@@ -122,6 +122,8 @@ void refreshAudioAssets();
 const AudioAsset* findAudioAsset(std::string_view name); // by its name, or a unique stem
 // A WAV file's length, channels and rate from its header (false: not a WAV it can read).
 bool readWavInfo(const std::string& path, float& length, int& channels, int& rate);
+// An MP3's from its first frame: a Xing / Info frame count (VBR), else the size over the bitrate (CBR).
+bool readMp3Info(const std::string& path, float& length, int& channels, int& rate);
 
 // The core backends, the cvars (snd_backend, snd_master, snd_music, snd_sfx, snd_ui), the commands
 // (snd_backends, snd_list, snd_play, snd_stop, snd_music, snd_voices) and the watches (snd_voices,

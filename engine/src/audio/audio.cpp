@@ -109,6 +109,44 @@ bool readWavInfo(const std::string& path, float& length, int& channels, int& rat
     return false;
 }
 
+bool readMp3Info(const std::string& path, float& length, int& channels, int& rate) {
+    std::ifstream in(path, std::ios::binary | std::ios::ate);
+    if (!in) return false;
+    const std::streamoff fileSize = in.tellg();
+    in.seekg(0);
+    std::vector<unsigned char> head(static_cast<std::size_t>(std::min<std::streamoff>(fileSize, 256 * 1024)));
+    if (!in.read(reinterpret_cast<char*>(head.data()), static_cast<std::streamsize>(head.size()))) return false;
+    std::size_t at = 0;
+    if (head.size() > 10 && std::memcmp(head.data(), "ID3", 3) == 0) // an ID3v2 tag first: its size is 4 x 7 bits
+        at = 10 + ((head[6] & 0x7f) << 21 | (head[7] & 0x7f) << 14 | (head[8] & 0x7f) << 7 | (head[9] & 0x7f));
+    static const int kBitrates[2][16] = {{0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0},  // MPEG-1 layer III
+                                         {0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0}}; // MPEG-2/2.5 layer III
+    static const int kRates[3][3] = {{44100, 48000, 32000}, {22050, 24000, 16000}, {11025, 12000, 8000}};
+    for (; at + 4 < head.size(); ++at) { // the first frame header: 11 sync bits, layer III
+        const unsigned char* h = head.data() + at;
+        if (h[0] != 0xff || (h[1] & 0xe0) != 0xe0 || ((h[1] >> 1) & 3) != 1) continue;
+        const int version = (h[1] >> 3) & 3; // 3 MPEG-1, 2 MPEG-2, 0 MPEG-2.5
+        const int bitrateIndex = h[2] >> 4, rateIndex = (h[2] >> 2) & 3;
+        if (version == 1 || bitrateIndex == 0 || bitrateIndex == 15 || rateIndex == 3) continue;
+        const bool mpeg1 = version == 3;
+        rate = kRates[mpeg1 ? 0 : version == 2 ? 1 : 2][rateIndex];
+        channels = ((h[3] >> 6) & 3) == 3 ? 1 : 2;
+        const int samplesPerFrame = mpeg1 ? 1152 : 576;
+        // A Xing / Info frame (VBR) gives the frame count after the side information.
+        const std::size_t side = mpeg1 ? (channels == 1 ? 17 : 32) : (channels == 1 ? 9 : 17);
+        const std::size_t xing = at + 4 + side;
+        if (xing + 12 < head.size() && (std::memcmp(&head[xing], "Xing", 4) == 0 || std::memcmp(&head[xing], "Info", 4) == 0) && (head[xing + 7] & 1)) {
+            const std::uint32_t frames = head[xing + 8] << 24 | head[xing + 9] << 16 | head[xing + 10] << 8 | head[xing + 11];
+            length = static_cast<float>(frames) * samplesPerFrame / static_cast<float>(rate);
+            return true;
+        }
+        const int kbps = kBitrates[mpeg1 ? 0 : 1][bitrateIndex]; // constant bitrate: the audio's bytes over it
+        length = static_cast<float>(fileSize - static_cast<std::streamoff>(at)) * 8.0f / (static_cast<float>(kbps) * 1000.0f);
+        return true;
+    }
+    return false;
+}
+
 namespace {
 std::vector<AudioAsset>& library() {
     static std::vector<AudioAsset> assets;
@@ -141,6 +179,7 @@ void refreshAudioAssets() {
             a.format = ext.substr(1);
             a.bytes = it->file_size(ec);
             if (a.format == "wav") readWavInfo(a.path, a.length, a.channels, a.rate);
+            else if (a.format == "mp3") readMp3Info(a.path, a.length, a.channels, a.rate);
             out.push_back(std::move(a));
         }
     }
