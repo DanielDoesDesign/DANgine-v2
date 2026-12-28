@@ -101,8 +101,13 @@ public:
 
 } // namespace
 
+void registerIntroCvar() {
+    cvars().add("intro", "1", "the engine's intro splash before the game: 0 straight in, 1 on (hidden runs and the studio skip it), 2 even in hidden runs (tests); "
+                              "kept between runs (F12 > Settings > Display: Skip intro)");
+}
+
 void addEngineIntro(SceneMachine& machine, std::string next) {
-    cvars().add("intro", "1", "the engine's intro splash before the game: 0 straight in, 1 on (hidden runs and the studio skip it), 2 even in hidden runs (tests)");
+    registerIntroCvar();
     SceneMachine* m = &machine;
     machine.add({.name = "intro", .make = [m, next] { return std::make_unique<IntroState>(*m, next); }});
 }

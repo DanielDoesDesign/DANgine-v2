@@ -169,7 +169,7 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `hitch_ms` | `50` | frames longer than this (ms) count as hitches (watch hitches) |
 | `in_invert_y` | `0` | mouse look: 1 = mouse up looks down |
 | `in_mouse_sens` | `0.0025` | mouse look: radians per mouse pixel |
-| `intro` | `1` | the engine's intro splash before the game: 0 straight in, 1 on (hidden runs and the studio skip it), 2 even in hidden runs (tests) |
+| `intro` | `1` | the engine's intro splash before the game: 0 straight in, 1 on (hidden runs and the studio skip it), 2 even in hidden runs (tests); kept between runs (F12 > Settings > Display: Skip intro) |
 | `ld_budget_ms` | `3` | main-thread time per frame for background-load commits (uploads, spawns) |
 | `mcp_control_timeout` | `30` | seconds without MCP activity before control returns to you (0 = never) |
 | `mcp_enable` | `1` | run the MCP dev server (takes effect on restart) |

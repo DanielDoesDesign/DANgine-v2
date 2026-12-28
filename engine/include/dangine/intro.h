@@ -16,6 +16,8 @@ namespace dangine {
 void addEngineIntro(SceneMachine& machine, std::string next);
 // The cvar `intro` (registered here) and the run allow it.
 bool introWanted();
+// Registers the cvar `intro` (once): the engine menu keeps it between runs ("Skip intro").
+void registerIntroCvar();
 
 // "no_game": dangine.exe's state with no game loaded (a dark window, the F12 / console hint).
 void addEngineNoGame(SceneMachine& machine);

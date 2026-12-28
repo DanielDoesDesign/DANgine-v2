@@ -10,6 +10,7 @@
 #include <dangine/cvar.h>
 #include <dangine/devtools.h>
 #include <dangine/files.h>
+#include <dangine/intro.h>
 #include <dangine/log.h>
 #include <dangine/settings_dialog.h>
 
@@ -63,6 +64,12 @@ void addCorePages() {
              settingsToggle("r_fullscreen", "Fullscreen", "The window covers the screen (F11).");
              settingsToggle("r_fps", "FPS counter", "Frames per second in the corner.");
              settingsToggle("r_vsync", "Vsync", "Wait for the display (caps the frame rate).");
+             if (CVar* intro = cvars().find("intro")) { // the cvar reads "show it": the tick reads "skip it"
+                 settingsCell();
+                 bool skip = intro->asInt() == 0;
+                 if (ImGui::Checkbox("Skip intro", &skip)) cvars().set("intro", skip ? "0" : "1");
+                 settingsHelp("Start straight in the game, without the engine's splash (cvar intro 0).");
+             }
          }},
         {"Rendering", [] {
              settingsChoice("draw_backend", "Draw backend", {"gl", "blend2d"},
@@ -74,7 +81,8 @@ void addCorePages() {
              settingsToggle("r_show_collision", "Collision", "The collision shapes over the world.");
          }},
     });
-    for (const char* cvar : {"r_fullscreen", "r_vsync", "r_fps", "draw_backend", "r_wireframe", "r_show_collision"}) persistEngineSetting(cvar);
+    registerIntroCvar(); // before the saved settings load
+    for (const char* cvar : {"r_fullscreen", "r_vsync", "r_fps", "draw_backend", "r_wireframe", "r_show_collision", "intro"}) persistEngineSetting(cvar);
 }
 
 std::filesystem::path engineSettingsFile() { return std::filesystem::path(executableDir()) / "engine_settings.json"; }
