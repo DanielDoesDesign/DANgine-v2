@@ -24,8 +24,8 @@ CLAUDE.md). From a shell, `python tools/mcp.py <tool> '<json args>'` calls any t
 | `control_acquire`, `control_release` | explicit control hand-over |
 
 **Reading the log as it grows.** `engine_log` ends with `next: <seq>`; pass it back as `since` to get only
-the lines after it. `level` (this level and up), `category` (`level`, `assets`, `combat`, ...; `general` is
-untagged) and `filter` (text) narrow it, `lines` caps it (the newest). A line repeated soon after folds
+the lines after it. `level` (this level and up), `category` (`level`, `assets`, `combat`, `damage`, ...; `general` is
+untagged), `entity` (lines about it) and `filter` (text) narrow it, `lines` caps it (the newest). A line repeated soon after folds
 into one, shown with ` (xN)` and moved to the end, so a `since` reader sees it again
 (`docs/engine/log.md`).
 
@@ -37,6 +37,25 @@ appended; one frame by default). For UI that updates as it draws, or a change th
 {"command": "ed_asset assets_dev/sprites/male.json all", "frames": 2, "then": "ed_asset"}
 {"command": "ent_set 24 Health.value 500", "frames": 2, "then": "status match"}
 ```
+
+**Breaking on a line.** `log break <text>` pauses the game after the tick that writes a line
+containing the text (as `engine_log` shows it, e.g. `[COMBAT`, `destroyed`, `#24`), or at once when
+it is written outside a tick; `status` shows the pattern, the hits and the line it stopped on (`last_break`).
+Look around (`ent`, `status`, `engine_log`), then `pause 0` or `engine_step`. `log break off` ends it.
+
+**Lines about an entity.** A line written with `Channel::at(e)` reads `[COMBAT #24] ...`. `log about <id>`
+(or `engine_log` with `entity`) lists them; `log focus <id>` narrows the console window to them. The combat
+module writes every hit about its target in the `damage` category (debug; a kill at info), so
+`log about 24` is that entity's damage history.
+
+**JSON answers.** `--json` anywhere after a command's name asks for JSON, where the command offers it:
+`ent_find`, `log` (lines, `about`, `categories`, `show_filters`), `ed_asset`; `ent` and `status` always
+answer in JSON. A command takes the flag with `Console::withoutFlag`.
+
+**Log checks in scenarios.** `{"expect_log": {...}}` counts the log lines since the script started, or
+since the last `{"log_mark": true}`, that match `level` (and up), `category`, `entity` and `filter`;
+`"none": true` wants none, else `min` (1) to `max`. A scenario can so fail on any new warning:
+`{"expect_log": {"level": "warning", "none": true}}`.
 
 **Entities.** `ent_find [kind text]` lists ids, kinds and world positions; `ent <id> [Component]` gives the
 entity as JSON with every reflected component's fields (the engine's, its modules', the game's; others by

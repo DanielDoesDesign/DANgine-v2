@@ -133,9 +133,9 @@ void Placement::update(const glm::vec3* cursor, const glm::vec3& feet) {
         }
         if (place) {
             if (shown_ && ok_) {
-                placeBuilding(*scene_, kind_, at_, kPlayerTeam);
+                const dangine::EntityId built = placeBuilding(*scene_, kind_, at_, kPlayerTeam);
                 placed_ = true;
-                kInteractionsLog.info("Building placed: {}", kind_); // G_PlacementService
+                kInteractionsLog.at(built).info("Building placed: {}", kind_); // G_PlacementService
                 stopCarry();
             } else {
                 kInteractionsLog.info("can't place the carried {} there", kind_); // report_placement_failure

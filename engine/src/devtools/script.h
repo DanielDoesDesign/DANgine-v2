@@ -53,6 +53,7 @@ private:
     mcp::json recording_;
 
     int updates_ = 0;
+    std::uint64_t logMark_ = 0; // expect_log looks at the lines after it (the start, or the last log_mark)
     mcp::json log_;
     mcp::json failures_;
     mcp::json recordings_;

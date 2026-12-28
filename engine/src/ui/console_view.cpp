@@ -262,7 +262,10 @@ void ConsoleView::draw(float dt) {
         const std::vector<log::Entry> lines = log::entries(clearedAt_, 600);
         const bool atBottom = ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 4.0f;
         std::size_t shown = 0;
+        const std::uint64_t focus = log::focus();
+        if (focus) ImGui::TextColored(ImVec4(0.95f, 0.75f, 0.35f, 1.0f), "focus: entity %llu only (log focus off)", static_cast<unsigned long long>(focus));
         for (const log::Entry& e : lines) {
+            if (focus && e.entity != focus) continue;
             if (static_cast<int>(e.level) < minLevel_ || !log::passes(log::Output::Console, e.level, e.category)) continue;
             if (textFilter_[0] && log::format(e).find(textFilter_) == std::string::npos) continue;
             drawEntry(e);

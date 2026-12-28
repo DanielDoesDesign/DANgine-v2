@@ -25,6 +25,7 @@
 #include <glm/trigonometric.hpp>
 #include <nlohmann/json.hpp>
 
+#include <cmath>
 #include <format>
 #include <string>
 
@@ -115,8 +116,11 @@ void levelCommands(const SceneSource& src) {
                      }
                  });
     // For an LLM over MCP (docs/DEVTOOLS.md): find entities, read one as JSON, change a field live.
-    c.addCommand("ent_find", "ent_find [text] [max=40]: entities whose kind contains the text (all without one): id, kind, world position, parent",
-                 [src](const Console::Args& a, std::string& out) { Scene* s = src(); if (!s) return void(out += "no scene is running\n");
+    c.addCommand("ent_find", "ent_find [text] [max=40] [--json]: entities whose kind contains the text (all without one): id, kind, world position, parent",
+                 [src](const Console::Args& in, std::string& out) { Scene* s = src(); if (!s) return void(out += "no scene is running\n");
+                     bool asJson = false;
+                     const Console::Args a = Console::withoutFlag(in, "--json", asJson);
+                     nlohmann::json list = nlohmann::json::array();
                      const std::string text = a.size() > 1 ? a[1] : "";
                      const int max = a.size() > 2 ? std::max(1, std::atoi(a[2].c_str())) : 40;
                      int found = 0, shown = 0;
@@ -128,8 +132,14 @@ void levelCommands(const SceneSource& src) {
                          ++shown;
                          const glm::vec3 p = worldPosition(*s, e);
                          const EntityId parent = parentOf(*s, e);
-                         out += std::format("{} {} ({:.2f}, {:.2f}, {:.2f}){}\n", e, kind, p.x, p.y, p.z, parent ? std::format(" under {}", parent) : "");
+                         if (asJson) {
+                             const auto r2 = [](float v) { return std::round(static_cast<double>(v) * 100.0) / 100.0; };
+                             nlohmann::json item{{"id", e}, {"kind", kind}, {"position", {r2(p.x), r2(p.y), r2(p.z)}}};
+                             if (parent) item["parent"] = parent;
+                             list.push_back(std::move(item));
+                         } else out += std::format("{} {} ({:.2f}, {:.2f}, {:.2f}){}\n", e, kind, p.x, p.y, p.z, parent ? std::format(" under {}", parent) : "");
                      }
+                     if (asJson) return void(out += nlohmann::json{{"found", found}, {"entities", list}}.dump(1) + "\n");
                      out += std::format("{} found{}\n", found, found > shown ? std::format(", {} shown (max=)", shown) : "");
                  });
     c.addCommand("ent", "ent <entity> [Component]: the entity as JSON: kind, parent, children, world position, every reflected component's "

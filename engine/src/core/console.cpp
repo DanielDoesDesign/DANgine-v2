@@ -63,6 +63,16 @@ Console::Args Console::tokenize(std::string_view line) {
     return args;
 }
 
+Console::Args Console::withoutFlag(const Args& args, std::string_view flag, bool& had) {
+    had = false;
+    Args out;
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        if (i > 0 && args[i] == flag) had = true;
+        else out.push_back(args[i]);
+    }
+    return out;
+}
+
 static std::vector<std::string_view> splitStatements(std::string_view line) {
     std::vector<std::string_view> parts;
     bool inQuotes = false;

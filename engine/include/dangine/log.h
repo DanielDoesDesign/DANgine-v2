@@ -8,6 +8,7 @@
 #include <array>
 #include <cstdint>
 #include <format>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -29,13 +30,14 @@ struct Entry {
     std::string category;  // "general" when none was given
     std::string text;
     int repeats = 1;       // the same line again soon after: folded into this one (moved to the end, a new seq)
+    std::uint64_t entity = 0; // the entity the line is about (Channel::at), 0: none
 };
 
 // Writes a line: the ring buffer and every output whose filters pass it. Prefer the helpers below.
 void write(Level level, std::string_view message); // category "general"
-void write(Level level, std::string_view category, std::string_view message);
+void write(Level level, std::string_view category, std::string_view message, std::uint64_t entity = 0);
 
-// "[    1.234] INFO  [LEVEL] text" (no tag for "general"; " (x3)" when folded).
+// "[    1.234] INFO  [LEVEL #24] text" (no tag for "general" without an entity; " (x3)" when folded).
 std::string format(const Entry& e);
 
 // The most recent `count` lines (formatted), oldest first; lines not containing `filter` are skipped.
@@ -50,9 +52,50 @@ std::array<std::uint64_t, 4> counts();
 std::vector<Entry> hudEntries();
 void clearHud();
 
+// A line's time, measured over a scope: logged when it ends ("<what>: 12.3 ms"), unless under
+// `minMs` or cancelled. From Channel::timed.
+class Timed {
+public:
+    Timed(std::string_view category, std::string what, double minMs, std::uint64_t entity = 0);
+    ~Timed();
+    Timed(const Timed&) = delete;
+    Timed& operator=(const Timed&) = delete;
+    double ms() const;          // so far
+    void cancel() { what_.clear(); }
+
+private:
+    std::string_view category_;
+    std::string what_;
+    double minMs_ = 0.0, start_ = 0.0;
+    std::uint64_t entity_ = 0;
+};
+
+// A category's lines about one entity: kCombatLog.at(e).info("hit for {}", n) -> [COMBAT #24].
+struct About {
+    std::string_view name;
+    std::uint64_t entity = 0;
+    template <class... Args> void debug(std::format_string<Args...> fmt, Args&&... args) const {
+        write(Level::Debug, name, std::format(fmt, std::forward<Args>(args)...), entity);
+    }
+    template <class... Args> void info(std::format_string<Args...> fmt, Args&&... args) const {
+        write(Level::Info, name, std::format(fmt, std::forward<Args>(args)...), entity);
+    }
+    template <class... Args> void warn(std::format_string<Args...> fmt, Args&&... args) const {
+        write(Level::Warn, name, std::format(fmt, std::forward<Args>(args)...), entity);
+    }
+    template <class... Args> void error(std::format_string<Args...> fmt, Args&&... args) const {
+        write(Level::Error, name, std::format(fmt, std::forward<Args>(args)...), entity);
+    }
+};
+
 // A category's helpers: constexpr log::Channel kLevelLog{"level"}; kLevelLog.info("{} tiles", n).
 struct Channel {
     std::string_view name;
+    // Lines about an entity (log about <id>, log focus <id>).
+    About at(std::uint64_t entity) const { return {name, entity}; }
+    // auto t = kLevelLog.timed("command models"); logs "command models: 812.4 ms" at the scope's end
+    // (info; nothing when under minMs).
+    Timed timed(std::string what, double minMs = 0.0) const { return Timed(name, std::move(what), minMs); }
     template <class... Args> void debug(std::format_string<Args...> fmt, Args&&... args) const {
         write(Level::Debug, name, std::format(fmt, std::forward<Args>(args)...));
     }
@@ -110,6 +153,18 @@ const char* levelName(Level level);          // "debug", "info", "warning", "err
 bool parseLevel(std::string_view s, Level& out);
 const char* outputName(Output o);            // "console", "stdout", "file", "hud"
 bool parseOutput(std::string_view s, Output& out);
+
+// ---- Breaks and focus ----
+// `log break <text>`: the first line containing `pattern` (as format() writes it) after it is set
+// becomes the hit; the engine pauses the game after the tick that wrote it. Empty: off.
+void setBreak(std::string pattern);
+std::string breakPattern();
+int breakHits();
+// The line that hit, once (the engine takes it each tick).
+std::optional<std::string> takeBreakHit();
+// `log focus <entity>`: the console window shows only lines about it (0: all).
+void setFocus(std::uint64_t entity);
+std::uint64_t focus();
 
 // The `log` console command and the cvar log_hud_lines; the engine calls it at start.
 void registerLogCommands();

@@ -154,6 +154,7 @@ std::vector<mcp::ToolDef> engineToolDefinitions() {
                  {"since", {{"type", "integer"}, {"description", "only lines after this cursor (the `next` of an earlier call)"}}},
                  {"level", {{"type", "string"}, {"description", "this level and up: debug, info, warning, error"}}},
                  {"category", {{"type", "string"}, {"description", "only this category (e.g. level, assets, combat; general: untagged)"}}},
+                 {"entity", {{"type", "integer"}, {"description", "only lines about this entity ([COMBAT #24])"}}},
                  {"filter", {{"type", "string"}, {"description", "only lines containing this text"}}}})},
         {"console_exec",
          "Run console command(s), ';'-separated, and return the output. 'help' lists commands. "
@@ -238,6 +239,8 @@ std::vector<mcp::ToolDef> engineToolDefinitions() {
          "  {\"until\": {\"watch\": \"pl_ground\", \"eq\": 1}, \"max\": 300}   (step until true; fails on max)\n"
          "  {\"expect\": \"pl_z\", \"near\": 2.3, \"tol\": 0.01}   ops: eq near(tol) lt le gt ge\n"
          "  {\"capture\": \"label\"}  {\"note\": \"text\"}\n"
+         "  {\"expect_log\": {\"level\": \"warning\", \"none\": true}}   (log lines since the start or the last\n"
+         "     {\"log_mark\": true}; also category, filter, entity, min (default 1), max)\n"
          "Values are watches, falling back to cvars. The engine is paused while the script runs and "
          "restored afterwards.",
          schema({{"steps", {{"type", "array"}, {"items", {{"type", "object"}}}}},
@@ -381,11 +384,12 @@ json runEngineTool(EngineState& e, const std::string& name, const json& args) {
         if (args.contains("level") && !log::parseLevel(args.value("level", ""), min))
             return Protocol::textResult("level: debug, info, warning or error", true);
         const std::string category = args.value("category", ""), filter = args.value("filter", "");
+        const std::uint64_t entity = args.value("entity", std::uint64_t{0});
         const std::uint64_t next = log::lastSeq();
         std::vector<std::string> picked;
         const std::vector<log::Entry> all = log::entries(since, 4000);
         for (auto it = all.rbegin(); it != all.rend() && picked.size() < lines; ++it) {
-            if (it->level < min || (!category.empty() && it->category != category)) continue;
+            if (it->level < min || (!category.empty() && it->category != category) || (entity && it->entity != entity)) continue;
             std::string line = log::format(*it);
             if (!filter.empty() && line.find(filter) == std::string::npos) continue;
             picked.push_back(std::move(line));

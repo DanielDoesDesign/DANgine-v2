@@ -76,6 +76,7 @@ struct State {
     glm::ivec2 targetSize{0};
     std::uint64_t renders = 0;
     std::string modelInfo;
+    nlohmann::json modelJson; // the same, for ed_asset --json
     bool probe = false;   // ed_asset probe: count the model's pixels on the next render
     double drawn = -1.0;  // the share of the view's pixels the model covered (the probe)
 };
@@ -358,6 +359,36 @@ void view3D(Renderer* r, const Entry& e) {
     else ImGui::GetWindowDrawList()->AddText({at.x + 8, at.y + 8}, IM_COL32(160, 160, 160, 255), std::format("Cannot load {}", e.name).c_str());
 }
 
+nlohmann::json describeJson() {
+    State& s = st();
+    const Entry* e = pickedEntry();
+    if (!e) return {{"assets", s.entries.size()}, {"picked", nullptr}};
+    nlohmann::json j{{"name", e->name}, {"kind", kKindNames[static_cast<int>(e->kind)]}};
+    if (e->kind == Kind::Model) {
+        j["model"] = s.modelJson;
+        j["view"] = {{"size", {s.viewSize.x, s.viewSize.y}}, {"yaw", s.yaw}, {"pitch", s.pitch}, {"distance", s.distance}, {"wire", s.wire}, {"spin", s.spin}, {"renders", s.renders}};
+        if (s.drawn >= 0.0) j["covers"] = std::round(s.drawn * 1000.0) / 1000.0;
+        return j;
+    }
+    j["size"] = {s.imageW, s.imageH};
+    j["zoom"] = s.zoom;
+    if (e->kind == Kind::Sheet && s.sheetOf == e->name) {
+        nlohmann::json actions = nlohmann::json::object();
+        for (const Action& a : s.sheet.actions) {
+            nlohmann::json clips = nlohmann::json::object();
+            for (const SheetClip& c : a.clips) clips[c.name] = {{"row", c.row}, {"frames", c.frames}};
+            actions[a.name] = {{"fps", a.fps}, {"loop", a.loop}, {"clips", clips}};
+        }
+        j["sheet"] = {{"image", s.sheet.image}, {"cell", {s.sheet.cellW, s.sheet.cellH}}, {"pivot", {s.sheet.pivotX, s.sheet.pivotY}}, {"actions", actions}};
+        if (s.clipView && !s.sheet.actions.empty()) {
+            const Action& a = s.sheet.actions[static_cast<std::size_t>(s.action)];
+            j["player"] = {{"action", a.name}, {"clip", s.allClips || a.clips.empty() ? "all" : a.clips[static_cast<std::size_t>(s.clip)].name},
+                           {"frame", s.frame}, {"playing", s.playing}, {"speed", s.speed}, {"loop", s.loop}};
+        }
+    }
+    return j;
+}
+
 std::string describe() {
     State& s = st();
     const Entry* e = pickedEntry();
@@ -498,6 +529,9 @@ void assetViewerRender(Scene& scene, Renderer& r) {
     s.modelInfo = std::format("{} parts ({} textured), {} objects, bounds {:.2f} x {:.2f} x {:.2f} m\n", model->meshes.size(), textured,
                               model->obj.objects.size(), hi.x - lo.x, hi.y - lo.y, hi.z - lo.z);
     if (!shownAs.empty()) s.modelInfo += std::format("untextured: showing the textured {}\n", shownAs);
+    s.modelJson = {{"parts", model->meshes.size()}, {"textured", textured}, {"objects", model->obj.objects.size()},
+                   {"bounds", {std::round((hi.x - lo.x) * 100.0) / 100.0, std::round((hi.y - lo.y) * 100.0) / 100.0, std::round((hi.z - lo.z) * 100.0) / 100.0}}};
+    if (!shownAs.empty()) s.modelJson["shown_as"] = shownAs;
     if (!s.target || !r.beginOffscreen(s.target, {0.16f, 0.17f, 0.2f, 1.0f})) return;
     r.setCamera(cam);
     r.setFog({});
@@ -520,8 +554,10 @@ void assetViewerRender(Scene& scene, Renderer& r) {
 }
 
 void registerAssetViewerCommands() {
-    console().addCommand("ed_asset", "ed_asset [name] [clip|sheet] [action=<a>] [all|one] [play|pause] [loop|once] [speed=<x>] [wire|solid] [spin] [probe]: pick an asset in the studio's Assets tab (2D, 3D and sheet animations), and describe the view",
-                         [](const Console::Args& a, std::string& out) {
+    console().addCommand("ed_asset", "ed_asset [name] [clip|sheet] [action=<a>] [all|one] [play|pause] [loop|once] [speed=<x>] [wire|solid] [spin] [probe] [--json]: pick an asset in the studio's Assets tab (2D, 3D and sheet animations), and describe the view",
+                         [](const Console::Args& in, std::string& out) {
+                             bool asJson = false;
+                             const Console::Args a = Console::withoutFlag(in, "--json", asJson);
                              State& s = st();
                              if (!s.scanned) scan();
                              if (a.size() > 1) {
@@ -551,7 +587,7 @@ void registerAssetViewerCommands() {
                                      if (!found) out += std::format("no action '{}'\n", a[i].substr(7));
                                  }
                              }
-                             out += describe();
+                             out += asJson ? describeJson().dump(1) + "\n" : describe();
                          });
 }
 

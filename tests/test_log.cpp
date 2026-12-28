@@ -61,3 +61,37 @@ TEST_CASE("a line repeated soon after folds into one, moved to the end with a ne
     CHECK(log::format(after[0]).ends_with("again (x2)"));
     CHECK(log::tail(50, "[TEST_FOLD] again").size() == 1);
 }
+
+TEST_CASE("lines about an entity carry its id; a timer logs at its scope's end; a break catches a line") {
+    log::Channel{"test_about"}.at(24).info("hit");
+    CHECK(log::tail(1, "[TEST_ABOUT #24] hit").size() == 1);
+    CHECK(log::entries(log::lastSeq() - 1).back().entity == 24);
+    {
+        const auto t = log::Channel{"test_timed"}.timed("work");
+    }
+    CHECK(log::tail(1, "[TEST_TIMED] work: ").size() == 1);
+    {
+        auto t = log::Channel{"test_timed"}.timed("cancelled");
+        t.cancel();
+    }
+    CHECK(log::tail(50, "cancelled").empty());
+    log::setBreak("needle here");
+    log::Channel{"test_break"}.info("hay");
+    CHECK_FALSE(log::takeBreakHit());
+    log::Channel{"test_break"}.info("a needle here");
+    const auto hit = log::takeBreakHit();
+    REQUIRE(hit);
+    CHECK(hit->find("a needle here") != std::string::npos);
+    CHECK_FALSE(log::takeBreakHit()); // taken once
+    CHECK(log::breakHits() == 1);
+    log::setBreak("");
+}
+
+TEST_CASE("a --json flag comes off the arguments wherever it is") {
+    bool had = false;
+    const Console::Args a = Console::withoutFlag({"ent_find", "--json", "spawner"}, "--json", had);
+    CHECK(had);
+    CHECK(a == Console::Args{"ent_find", "spawner"});
+    Console::withoutFlag({"ent_find", "spawner"}, "--json", had);
+    CHECK_FALSE(had);
+}

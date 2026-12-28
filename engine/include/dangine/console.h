@@ -34,6 +34,9 @@ public:
 
     // Splits on whitespace, honouring "double quoted strings".
     static Args tokenize(std::string_view line);
+    // The arguments without `flag` (e.g. "--json", anywhere after the name); `had` says whether it was
+    // there. Commands that answer in JSON on request take it this way (docs/DEVTOOLS.md).
+    static Args withoutFlag(const Args& args, std::string_view flag, bool& had);
 
     // Aliases (LimboConsole's): `name` runs `line`, with the words typed after the name appended.
     // A command of the same name wins.

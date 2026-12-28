@@ -18,6 +18,16 @@ A line reads `[   12.345] INFO  [LEVEL] text` (seconds since start; no tag for "
 newest 4000 stay in a ring buffer, read by the console window and MCP's `engine_log` (with a
 `since` cursor, `log::lastSeq`, `log::entries(afterSeq)`).
 
+**About an entity.** `kCombatLog.at(e).info(...)` tags the line with the entity: `[COMBAT #24]`.
+`log about <id> [n]` lists its lines, `log focus <id>` narrows the console window to them (`log focus
+off`). The combat module writes each hit in the `damage` category about its target.
+
+**Timers.** `auto t = kLevelLog.timed("command models", 1.0);` logs `command models: 812.4 ms` (info)
+when the scope ends, unless it took under the minimum (`t.cancel()` drops it).
+
+**Breaks.** `log break <text>` pauses the game after the tick that writes a matching line (`log break
+off`). See docs/DEVTOOLS.md.
+
 **Repeats fold.** The same line (level, category, text) again among the last 8 is folded into the
 earlier one: its count goes up (` (x3)`), and it moves to the end with a new seq. Stdout and the
 file print the first, then at x10, x100, ...; the HUD shows it once. `status`'s `log` section
@@ -48,6 +58,8 @@ wants. Squadfare's table is `game/squadfare/src/common/logging.cpp`: `occupancy`
 | Command | Does |
 |---|---|
 | `log [n]` | the last n lines (10) |
+| `log about <entity> [n]` / `log focus <entity>\|off` | the lines about an entity (30) / only those in the console window |
+| `log break <text>\|off` | pause after the tick that writes a matching line |
 | `log toggle_output <console\|stdout\|file\|hud>` | an output on or off |
 | `log filter <output> level <level>` | the output's minimum level |
 | `log filter <output> category <name> <enable\|disable>` | a category on or off for the output |
@@ -56,6 +68,7 @@ wants. Squadfare's table is `game/squadfare/src/common/logging.cpp`: `occupancy`
 | `log set_file_path <path>` / `log clear_file` | the file output's path / empty it |
 | `log set_hud_lines <n>` / `log clear_hud` | the HUD's line count / clear it |
 | `log write <level> <category> <text>` | write a line (scripts, tests) |
+| `--json` | lines, `about`, `categories` and `show_filters` answer in JSON |
 
 The source's output names `limbo` and `godot` are accepted for `console` and `stdout`.
 

@@ -10,6 +10,7 @@
 
 #include <cmath>
 #include <format>
+#include <limits>
 #include <fstream>
 #include <sstream>
 
@@ -121,6 +122,7 @@ bool ScriptRunner::start(EngineState& e, const json& scriptIn, Reply reply, std:
     failures_ = json::array();
     recordings_ = json::array();
     log::info("SCRIPT '{}' started ({} steps)", name_, steps_.size());
+    logMark_ = log::lastSeq();
     return true;
 }
 
@@ -182,6 +184,34 @@ bool ScriptRunner::runStep(EngineState& e, const json& step) {
         } else {
             fail(description);
         }
+    } else if (step.contains("log_mark")) {
+        logMark_ = log::lastSeq();
+        log_.push_back("log mark");
+    } else if (step.contains("expect_log")) {
+        // {"expect_log": {"level": "warning", "category": "level", "filter": "text", "entity": 24,
+        //  "none": true | "min": 1, "max": n}}: the lines since the start (or the last log_mark) that match.
+        const json& c = step["expect_log"];
+        log::Level min = log::Level::Debug;
+        if (c.contains("level") && !log::parseLevel(c.value("level", ""), min)) {
+            fail("expect_log: level is debug, info, warning or error");
+            return true;
+        }
+        const std::string category = c.value("category", ""), filter = c.value("filter", "");
+        const std::uint64_t entity = c.value("entity", std::uint64_t{0});
+        int count = 0;
+        std::string first;
+        for (const log::Entry& e : log::entries(logMark_)) {
+            if (e.level < min || (!category.empty() && e.category != category) || (entity && e.entity != entity) || e.category == "log_break") continue;
+            const std::string line = log::format(e);
+            if (!filter.empty() && line.find(filter) == std::string::npos) continue;
+            count += e.repeats;
+            if (first.empty()) first = line;
+        }
+        const int lo = c.value("none", false) ? 0 : c.value("min", 1);
+        const int hi = c.value("none", false) ? 0 : c.value("max", std::numeric_limits<int>::max());
+        const std::string what = std::format("expect_log {}: {} matching line(s){}", c.dump(), count, first.empty() ? "" : ", first: " + clip(first));
+        if (count >= lo && count <= hi) log_.push_back("ok   " + what);
+        else fail(what);
     } else if (step.contains("capture")) {
         json result = runEngineTool(e, "capture_frame", {{"scale", 2}, {"save", true}});
         const std::string text = result["content"].back().value("text", "");

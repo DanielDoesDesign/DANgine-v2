@@ -50,6 +50,7 @@
 #include <cstdio>
 #include <fstream>
 #include <format>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -279,10 +280,14 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
     registerSoundEvents();     // sound events, emitters and music players (sound.h)
     registerEngineCommands(e);
     log::registerLogCommands(); // log ..., the HUD log's cvars (log.h)
+    static std::string lastBreak; // the line the last log break paused on
     addStatus("engine", [&e] {
-        return nlohmann::json{{"fps", std::round(static_cast<double>(e.stats.fps()) * 10.0) / 10.0}, {"frame", e.frameIndex}, {"game_time", std::round(e.gameTime * 100.0) / 100.0},
-                              {"paused", e.paused}, {"console_open", consoleView().open()}, {"hidden", g_hiddenRun},
-                              {"claude_in_control", e.control.controlled}};
+        nlohmann::json j{{"fps", std::round(static_cast<double>(e.stats.fps()) * 10.0) / 10.0}, {"frame", e.frameIndex}, {"game_time", std::round(e.gameTime * 100.0) / 100.0},
+                         {"paused", e.paused}, {"console_open", consoleView().open()}, {"hidden", g_hiddenRun},
+                         {"claude_in_control", e.control.controlled}};
+        if (const std::string p = log::breakPattern(); !p.empty()) j["log_break"] = {{"pattern", p}, {"hits", log::breakHits()}};
+        if (!lastBreak.empty()) j["last_break"] = lastBreak;
+        return j;
     });
     console().addCommand("status", "status [section]: where things stand (engine, scene, log, the game's sections) as JSON; the MCP tool status",
                          [](const Console::Args& a, std::string& out) {
@@ -726,6 +731,19 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
             g_inUpdate = false;
             in.afterUpdate();
             scripts.afterUpdate(e);
+            if (const std::optional<std::string> hit = log::takeBreakHit()) { // log break: stop after the tick that wrote it
+                e.paused = true;
+                e.stepFrames = 0;
+                log::write(log::Level::Warn, "log_break", std::format("paused at game time {:.3f} s on: {}", e.gameTime, *hit));
+                lastBreak = *hit;
+                break;
+            }
+        }
+        if (const std::optional<std::string> hit = log::takeBreakHit()) { // written outside a tick (a load, the UI): pause now
+            e.paused = true;
+            e.stepFrames = 0;
+            log::write(log::Level::Warn, "log_break", std::format("paused at game time {:.3f} s on: {}", e.gameTime, *hit));
+            lastBreak = *hit;
         }
         if (ticks == 0 && e.paused) in.discardFrame(); // nothing gathers up while paused
         if (ticks > 0 || e.paused) escapeEvent = engineMenuKey = false; // the presses are used up

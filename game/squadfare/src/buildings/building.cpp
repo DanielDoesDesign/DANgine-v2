@@ -98,6 +98,7 @@ EntityId spawnBuilding(Scene& scene, const BuildingKind& k, const glm::vec3& at,
         reg.add<ModelVisual>(e, {.model = scene.assets.model(*scene.renderer, k.models[0]), .lift = k.modelLift});
         reg.add<BuildingVisual>(e, {.models = k.models, .shown = 0});
         // Its damaged states loaded now, with the level: the swap on a hit is then only a pointer.
+        const auto timer = dangine::log::Channel{"assets"}.timed(std::format("{}: {} damage-state models ready", k.name, k.models.size()), 1.0);
         for (const std::string& path : k.models)
             if (!path.empty()) scene.assets.model(*scene.renderer, path);
         reg.add<Tint>(e, {glm::vec3(1.0f)});
@@ -163,7 +164,7 @@ void registerBuildings(Scene& scene, Occupancy& occ) {
     // A building's death: its box goes (the combat module destroys the entity after).
     cb::onDeath([](Scene& sc, const cb::Hit& h) {
         if (Building* b = sc.registry.get<Building>(h.target)) {
-            kCombatLog.info("{} (team {}) destroyed", b->kind, sc.registry.get<cb::Team>(h.target)->id);
+            kCombatLog.at(h.target).info("{} (team {}) destroyed", b->kind, sc.registry.get<cb::Team>(h.target)->id);
             if (b->colliderTag) sc.world.collision.removeTagged(b->colliderTag);
             b->colliderTag = 0;
         }

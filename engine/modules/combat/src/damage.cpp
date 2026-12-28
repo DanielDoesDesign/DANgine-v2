@@ -2,8 +2,11 @@
 
 #include "state.h"
 
+#include <dangine/log.h>
+
 #include <algorithm>
 #include <cmath>
+#include <format>
 
 namespace dangine::combat {
 
@@ -69,6 +72,11 @@ Hit applyHit(Scene& scene, const HitRequest& request) {
     st.stats.lastDamage = h.dealt;
     st.stats.lastTarget = request.target;
     if (h.killed) ++st.stats.kills;
+    // The hit, about its target (log about <id>; the "damage" category: a game may keep it off stdout).
+    const std::string from = request.source ? std::format(" by #{}", request.source) : std::string();
+    if (h.killed) log::Channel{"damage"}.at(request.target).info("killed{} ({} {})", from, h.dealt, request.type);
+    else log::Channel{"damage"}.at(request.target).debug("hit{} for {} ({}), health {}{}", from, h.dealt, request.type, h.healthAfter,
+                                                          h.result == HitResult::KnockbackOnly ? ", knockback only" : "");
     for (std::size_t i = 0; i < st.hit.size(); ++i) st.hit[i](scene, h);
     if (h.killed) {
         for (std::size_t i = 0; i < st.death.size(); ++i) st.death[i](scene, h);

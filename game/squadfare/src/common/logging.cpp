@@ -18,6 +18,9 @@ void registerSquadfareLogging() {
     for (const auto& [name, min] : minLevels) lg::setCategoryLevel(name, min);
     // HUD_CATEGORIES: only these reach the HUD log.
     for (const char* name : {"combat", "interactions", "matchstate", "gamestate", "hud"}) lg::setOutputCategory(lg::Output::Hud, name, true);
+    // Every hit (the combat module's "damage" lines, about their target): kept for `log about <id>`
+    // and engine_log, out of the terminal.
+    lg::setOutputCategory(lg::Output::Stdout, "damage", false);
     // "hud" is HUD-only.
     for (lg::Output o : {lg::Output::Console, lg::Output::Stdout, lg::Output::File}) lg::setOutputCategory(o, "hud", false);
 }
