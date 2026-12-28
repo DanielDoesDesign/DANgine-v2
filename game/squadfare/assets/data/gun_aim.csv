@@ -1,5 +1,5 @@
 id,mode,recoil,recoil_max,recoil_recover
-machine_gun,direct,1.5,15,30
+machine_gun,direct,1.5,15,6.25
 grenade_launcher,first_bounce,0,0,0
 disc_launcher,direct,0,0,0
 shotgun,direct,0,0,0

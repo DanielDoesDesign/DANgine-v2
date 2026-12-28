@@ -5,8 +5,10 @@
 //                 Tribes-style, while flying)
 //   first_bounce  the arm's angle whose shot first touches the level at that point (the grenade:
 //                 combat::solveLaunchPitch, the power unchanged)
-// and `recoil` degrees kick the arm up each shot (the machine gun), up to recoil_max, easing back
-// at recoil_recover degrees a second. A gun not in the table aims direct, without recoil.
+// and `recoil` degrees kick the arm up each shot (the machine gun), up to recoil_max, while it eases
+// back at recoil_recover degrees a second all the time: the climb is the kicks less the recovery (the
+// machine gun: 1.5 x 7.5 shots a second (0.12 s is 8 ticks) = 11.25, less 6.25 = 5 degrees a
+// second, 15 in 3 s held). A gun not in the table aims direct, without recoil.
 #include <string>
 
 namespace squadfare {

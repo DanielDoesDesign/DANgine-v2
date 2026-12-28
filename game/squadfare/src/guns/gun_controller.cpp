@@ -197,8 +197,7 @@ void GunController::update(Scene& scene, float dt, const glm::vec3* aim, bool ca
     }
     const GunSpec* gun = active();
     const GunAim& aimRow = gunAim(gun ? gun->id : std::string());
-    const bool trigger = intent && intent->holding(moveActions().shoot) && canFire;
-    if (!trigger) recoilDeg_ = std::max(0.0f, recoilDeg_ - aimRow.recoilRecover * dt); // eases back once the trigger is let go
+    recoilDeg_ = std::max(0.0f, recoilDeg_ - aimRow.recoilRecover * dt); // always easing back, against each shot's kick
     track(scene); // the arm's angle toward the cursor's point on the level
     if (Torso* torso = scene.registry.get<Torso>(scene.playerEntity)) torso->pitch = (kGunPitchLevels - 1) - pitch(); // column 0: the arm highest
 

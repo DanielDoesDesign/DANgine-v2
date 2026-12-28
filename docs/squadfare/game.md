@@ -51,8 +51,9 @@ hand aims at that point, per gun from `assets/data/gun_aim.csv` (`guns/gun_aim.h
 the arm straight at it (the disc, Tribes-style: from the air you aim at the ground by a target),
 `first_bounce` picks the arm's angle whose shot first touches the level there (the grenade:
 `combat::solveLaunchPitch`; the power never changes; out of reach, its farthest throw and
-`sf_gun_reaches` 0). `recoil` kicks the arm up each shot up to `recoil_max`, easing back at
-`recoil_recover` degrees a second once the trigger is let go (the machine gun: 1.5, 15, 30). The torso
+`sf_gun_reaches` 0). `recoil` kicks the arm up each shot up to `recoil_max`, while it eases back
+at `recoil_recover` degrees a second all the time, so the two fight: the machine gun (1.5 a shot, 7.5
+shots a second, recovering 6.25) climbs 5 degrees a second and reaches its 15 after 3 s held. The torso
 shows the nearest of its seven pitch columns. The wheel cycles the guns (down: next); `sf_pitch 0..6`
 holds a fixed level as the source's wheel did, `sf_pitch auto` goes back. The projectile arc
 (`sf_aim_predict`) draws where that shot goes.
