@@ -173,7 +173,7 @@ void cameraRigFollow(Scene& scene, Input& in, const glm::vec3& target, float dt)
 
 void registerCameraRig(Scene& scene) {
     Scene* s = &scene;
-    g_follow = cvars().add("sf_cam_follow", "0", "Squadfare: the camera's follow rate toward the player, 1/s (0: locked on the player, no easing; the source eased at 2)");
+    g_follow = cvars().add("sf_cam_follow", "2", "Squadfare: the camera's follow rate toward the player, 1/s (the source's 2: eased; 0: locked on the player)");
     const auto pose = [s]() -> const Transform* { return s->registry.get<Transform>(cameraRig(*s)); };
     watch("rig_dir", [s] { return rigDirection(*s); },
           "camera rig: the direction it faces, 0 north (-Z) .. 7, clockwise in 45-degree steps");
