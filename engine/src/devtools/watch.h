@@ -10,6 +10,8 @@
 namespace dangine::watches {
 std::optional<double> read(std::string_view name);
 std::vector<std::tuple<std::string, std::string, double>> list(); // name, description, value
+// Every status section (addStatus), in the order added: {"engine": {...}, "scene": {...}, ...}.
+nlohmann::json statusSections();
 } // namespace dangine::watches
 
 namespace dangine::gametools {

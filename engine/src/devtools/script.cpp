@@ -72,6 +72,8 @@ bool evaluate(const json& cond, const char* key, std::string& description) {
 
 } // namespace
 
+bool evaluateWatchCondition(const json& cond, std::string& description) { return evaluate(cond, "watch", description); }
+
 bool ScriptRunner::loadFile(const std::string& path, json& out, std::string& error) {
     std::ifstream file(path);
     if (!file) {

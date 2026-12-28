@@ -48,3 +48,16 @@ TEST_CASE("aliases append the words typed after them; scripts run line by line")
     std::filesystem::remove(script);
     CHECK_FALSE(c.execFile("no_such_script.cfg", out));
 }
+
+TEST_CASE("a line repeated soon after folds into one, moved to the end with a new seq") {
+    log::Channel{"test_fold"}.warn("again");
+    log::Channel{"test_fold"}.info("between");
+    const std::uint64_t before = log::lastSeq();
+    log::Channel{"test_fold"}.warn("again");
+    const std::vector<log::Entry> after = log::entries(before);
+    REQUIRE(after.size() == 1);
+    CHECK(after[0].repeats == 2);
+    CHECK(after[0].seq > before);
+    CHECK(log::format(after[0]).ends_with("again (x2)"));
+    CHECK(log::tail(50, "[TEST_FOLD] again").size() == 1);
+}

@@ -10,6 +10,8 @@
 #include <string>
 #include <string_view>
 
+#include <nlohmann/json_fwd.hpp>
+
 namespace dangine {
 
 // Publishes a live value under `name`; the getter runs on the main thread when read.
@@ -34,5 +36,12 @@ struct ToolSpec {
 
 // Registers a tool (once, in App::onInit).
 void addTool(ToolSpec spec);
+
+// A section of `status` (the MCP tool and the console command): one call that says where things
+// stand. `fn` returns a JSON object, read when asked (main thread). The engine adds engine, scene and
+// log; a game adds its own (Squadfare: match). Registered inside a scene state's enter, it goes with
+// the state (RegistrationScope).
+void addStatus(std::string_view section, std::function<nlohmann::json()> fn);
+void removeStatus(std::string_view section);
 
 } // namespace dangine

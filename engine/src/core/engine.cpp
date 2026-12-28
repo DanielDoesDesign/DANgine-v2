@@ -24,6 +24,7 @@
 #include "ui/overlay.h"
 #include "ui/fps_counter.h"
 #include "devtools/ui_items.h"
+#include "devtools/watch.h"
 
 #include <dangine/app.h>
 #include <dangine/console.h>
@@ -278,6 +279,17 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
     registerSoundEvents();     // sound events, emitters and music players (sound.h)
     registerEngineCommands(e);
     log::registerLogCommands(); // log ..., the HUD log's cvars (log.h)
+    addStatus("engine", [&e] {
+        return nlohmann::json{{"fps", std::round(static_cast<double>(e.stats.fps()) * 10.0) / 10.0}, {"frame", e.frameIndex}, {"game_time", std::round(e.gameTime * 100.0) / 100.0},
+                              {"paused", e.paused}, {"console_open", consoleView().open()}, {"hidden", g_hiddenRun},
+                              {"claude_in_control", e.control.controlled}};
+    });
+    console().addCommand("status", "status [section]: where things stand (engine, scene, log, the game's sections) as JSON; the MCP tool status",
+                         [](const Console::Args& a, std::string& out) {
+                             const nlohmann::json all = watches::statusSections();
+                             if (a.size() > 1 && !all.contains(a[1])) return void(out += std::format("no section {}\n", a[1]));
+                             out += (a.size() > 1 ? all[a[1]] : all).dump(1) + "\n";
+                         });
     cvars().add("con_pause", "1", "the game pauses while the console is open (LimboConsole's pause_when_open)");
     cvars().add("con_height", "0.9", "the console's height, a share of the window");
     cvars().add("con_opacity", "0.9", "the console's background opacity");
@@ -396,12 +408,33 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
     }
     ScriptRunner scripts;
     std::vector<std::pair<mcp::json, mcp::Server::Reply>> windowCaptures; // capture_frame window: true
+    // console_exec with frames / until / then: the command ran; the reply waits for drawn frames.
+    struct PendingExec {
+        std::string out, then;
+        mcp::json until;
+        int frames = 0, maxFrames = 600, waited = 0;
+        mcp::Server::Reply reply;
+    };
+    std::vector<PendingExec> pendingExecs;
     const mcp::Server::AsyncInvoker executor = [&](const std::string& name, const mcp::json& args,
                                                    mcp::Server::Reply reply) {
         applyToolControl(e, name, args);
         if (name == "capture_frame" && args.value("window", false)) { // answered after the next frame
             windowCaptures.push_back({args, std::move(reply)});
             e.renderer->requestWindowCapture();
+            return;
+        }
+        if (name == "console_exec" && (args.contains("frames") || args.contains("until") || args.contains("then"))) {
+            PendingExec p;
+            const std::string command = args.value("command", "");
+            log::info("] {}", command);
+            p.out = console().exec(command);
+            p.then = args.value("then", "");
+            p.until = args.value("until", mcp::json());
+            p.frames = std::clamp(args.value("frames", p.then.empty() || !p.until.is_null() ? 0 : 1), 0, 100000);
+            p.maxFrames = std::clamp(args.value("max_frames", 600), 1, 100000);
+            p.reply = std::move(reply);
+            pendingExecs.push_back(std::move(p));
             return;
         }
         if (name != "run_script") {
@@ -731,6 +764,31 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         }
         prof::endFrame();
         ++e.frameIndex;
+        for (auto it = pendingExecs.begin(); it != pendingExecs.end();) { // console_exec waiting for frames / a watch
+            PendingExec& p = *it;
+            ++p.waited;
+            std::string held;
+            const bool waitedEnough = p.waited >= p.frames;
+            const bool holds = p.until.is_null() || evaluateWatchCondition(p.until, held);
+            const bool gaveUp = !p.until.is_null() && p.waited >= p.frames + p.maxFrames;
+            if (!(waitedEnough && holds) && !gaveUp) {
+                ++it;
+                continue;
+            }
+            std::string out = p.out.empty() ? std::string("(ok)\n") : p.out;
+            out += std::format("--- after {} frame(s){}\n", p.waited, held.empty() ? "" : ": " + held);
+            if (gaveUp && !holds) {
+                p.reply(mcp::Protocol::textResult(out + "until did not hold: gave up (max_frames)", true));
+            } else {
+                if (!p.then.empty()) {
+                    log::info("] {}", p.then);
+                    const std::string more = console().exec(p.then);
+                    out += more.empty() ? "(ok)\n" : more;
+                }
+                p.reply(mcp::Protocol::textResult(out));
+            }
+            it = pendingExecs.erase(it);
+        }
     }
 
     g_drawFrame = nullptr;

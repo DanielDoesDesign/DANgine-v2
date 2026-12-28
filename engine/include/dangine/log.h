@@ -5,6 +5,7 @@
 // lines stay in a ring buffer (the console window, MCP's engine_log). Stdout and the file go
 // through spdlog.
 #include <cstddef>
+#include <array>
 #include <cstdint>
 #include <format>
 #include <string>
@@ -27,19 +28,24 @@ struct Entry {
     Level level = Level::Info;
     std::string category;  // "general" when none was given
     std::string text;
+    int repeats = 1;       // the same line again soon after: folded into this one (moved to the end, a new seq)
 };
 
 // Writes a line: the ring buffer and every output whose filters pass it. Prefer the helpers below.
 void write(Level level, std::string_view message); // category "general"
 void write(Level level, std::string_view category, std::string_view message);
 
-// "[    1.234] INFO  [LEVEL] text" (no tag for "general").
+// "[    1.234] INFO  [LEVEL] text" (no tag for "general"; " (x3)" when folded).
 std::string format(const Entry& e);
 
 // The most recent `count` lines (formatted), oldest first; lines not containing `filter` are skipped.
 std::vector<std::string> tail(std::size_t count, std::string_view filter = {});
 // The kept lines after `afterSeq`, oldest first (at most the newest `max`).
 std::vector<Entry> entries(std::uint64_t afterSeq = 0, std::size_t max = 4000);
+// The newest line's seq (0 before any): a cursor for entries(afterSeq).
+std::uint64_t lastSeq();
+// Lines written at each level since start (repeats included), indexed by Level.
+std::array<std::uint64_t, 4> counts();
 // The HUD output's newest lines (64 at most; the HUD shows `log_hud_lines` of them), until clearHud.
 std::vector<Entry> hudEntries();
 void clearHud();

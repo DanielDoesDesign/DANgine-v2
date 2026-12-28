@@ -4,8 +4,10 @@
 
 #include <dangine/console.h>
 #include <dangine/cvar.h>
+#include <dangine/devtools.h>
 #include <dangine/files.h>
 
+#include <nlohmann/json.hpp>
 #include <spdlog/logger.h>
 #include <spdlog/sinks/rotating_file_sink.h>
 #include <spdlog/sinks/stdout_color_sinks.h>
@@ -44,6 +46,7 @@ struct State {
     std::mutex mutex;
     std::deque<Entry> lines, hud;
     std::uint64_t seq = 0;
+    std::array<std::uint64_t, 4> counts{};
     std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
     std::array<OutputState, kOutputCount> outputs{defaults(Output::Console), defaults(Output::Stdout), defaults(Output::File),
                                                   defaults(Output::Hud)};
@@ -106,10 +109,23 @@ const char* tagName(Level level) {
 } // namespace
 
 std::string format(const Entry& e) {
-    if (e.category == kGeneral) return std::format("[{:9.3f}] {} {}", e.time, tagName(e.level), e.text);
+    const std::string times = e.repeats > 1 ? std::format(" (x{})", e.repeats) : std::string();
+    if (e.category == kGeneral) return std::format("[{:9.3f}] {} {}{}", e.time, tagName(e.level), e.text, times);
     std::string tag = e.category;
     std::transform(tag.begin(), tag.end(), tag.begin(), [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
-    return std::format("[{:9.3f}] {} [{}] {}", e.time, tagName(e.level), tag, e.text);
+    return std::format("[{:9.3f}] {} [{}] {}{}", e.time, tagName(e.level), tag, e.text, times);
+}
+
+std::uint64_t lastSeq() {
+    State& s = state();
+    std::lock_guard lock(s.mutex);
+    return s.seq;
+}
+
+std::array<std::uint64_t, 4> counts() {
+    State& s = state();
+    std::lock_guard lock(s.mutex);
+    return s.counts;
 }
 
 void write(Level level, std::string_view message) { write(level, kGeneral, message); }
@@ -121,8 +137,23 @@ void write(Level level, std::string_view category, std::string_view message) {
     std::lock_guard lock(s.mutex);
     if (const auto it = s.seen.find(category); it == s.seen.end()) s.seen.emplace(std::string(category), true);
     if (!keptLocked(s, level, category)) return;
+    ++s.counts[static_cast<std::size_t>(level)];
     Entry e{++s.seq, t, level, std::string(category), std::string(message)};
-    const bool toStdout = passesLocked(s, Output::Stdout, level, category), toFile = passesLocked(s, Output::File, level, category);
+    // The same line among the last few: folded into it, moved to the end with a new seq (a reader's
+    // `since` cursor still sees it). Stdout and the file print the first, then x10, x100, ...
+    bool folded = false;
+    const std::size_t look = std::min<std::size_t>(s.lines.size(), 8);
+    for (std::size_t k = 0; k < look; ++k) {
+        auto it = s.lines.end() - 1 - static_cast<std::ptrdiff_t>(k);
+        if (it->level != level || it->text != message || it->category != category) continue;
+        e.repeats = it->repeats + 1;
+        s.lines.erase(it);
+        folded = true;
+        break;
+    }
+    bool print = !folded;
+    for (int p = 10; folded && p <= e.repeats; p *= 10) print = print || e.repeats == p;
+    const bool toStdout = print && passesLocked(s, Output::Stdout, level, category), toFile = print && passesLocked(s, Output::File, level, category);
     if (toStdout || toFile) {
         const std::string line = format(e);
         if (toStdout) {
@@ -142,7 +173,7 @@ void write(Level level, std::string_view category, std::string_view message) {
             if (s.file) s.file->log(spdLevel(level), line);
         }
     }
-    if (passesLocked(s, Output::Hud, level, category)) {
+    if (!folded && passesLocked(s, Output::Hud, level, category)) {
         s.hud.push_back(e);
         while (s.hud.size() > 64) s.hud.pop_front(); // the view shows the newest log_hud_lines
     }
@@ -287,6 +318,14 @@ bool parseOutput(std::string_view s, Output& out) {
 }
 
 void registerLogCommands() {
+    addStatus("log", [] {
+        const std::array<std::uint64_t, 4> n = counts();
+        nlohmann::json recent = nlohmann::json::array();
+        const std::vector<Entry> all = entries(0, kMaxLines);
+        for (auto it = all.rbegin(); it != all.rend() && recent.size() < 5; ++it)
+            if (it->level >= Level::Warn) recent.insert(recent.begin(), format(*it));
+        return nlohmann::json{{"warnings", n[2]}, {"errors", n[3]}, {"last_seq", lastSeq()}, {"recent_problems", recent}};
+    });
     cvars().add("log_hud_lines", "5", "lines the HUD log shows (log.h)");
     const char* help =
         "log [n]: the last n lines (10). log toggle_output <console|stdout|file|hud>; log filter <output> level <debug|info|warning|error>; "

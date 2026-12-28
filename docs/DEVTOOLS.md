@@ -10,9 +10,10 @@ CLAUDE.md). From a shell, `python tools/mcp.py <tool> '<json args>'` calls any t
 ## Engine tools
 | Tool | Use |
 |---|---|
-| `engine_status`, `engine_log` | fps, frame times, draw stats, control state; recent log lines |
+| `status` | **start here**: where things stand, as JSON sections: `engine` (fps, frame, game time, paused, console, control), `scene` (running states, level, entities, load time, the player's entity and position), `log` (warning and error counts, the last five), and the game's (Squadfare: `match`: state, time, gold, both Commands' health); `section` for one. Also the console command `status [section]`; a game adds sections with `addStatus` (`devtools.h`) |
+| `engine_status`, `engine_log` | fps, frame times, draw stats, control state; log lines (below) |
 | `profile` | the profiler (`on`, `reset`, `frames`): frame times, each zone's average (engine or game side), the worst frame's zones (`docs/engine/profiler.md`) |
-| `console_exec`, `cvar_get`, `cvar_set` | console commands and settings |
+| `console_exec`, `cvar_get`, `cvar_set` | console commands and settings; `console_exec` can wait (below) |
 | `engine_pause`, `engine_step` | freeze the game; advance exact fixed 1/60 s updates |
 | `input_inject` | hold keys (SDL names: `W`, `Space`, `Left Shift`; game mouse buttons `Mouse 1`/`Mouse 2`/`Mouse 3`) / mouse delta for N game updates; free cursor: `pointer` [x, y] (UI pixels), `buttons` (`left`/`right`/`middle`, `[]` releases), `wheel` (see below) |
 | `capture_frame` | the low-res frame as a PNG; `window: true`: the whole window as presented (ImGui, editor studio), answered after the next frame |
@@ -21,6 +22,26 @@ CLAUDE.md). From a shell, `python tools/mcp.py <tool> '<json args>'` calls any t
 | `watch_get` | live values published by the game (`dangine::watch`) |
 | `run_script` | run a scenario (inline `steps` or `file`) and get pass/fail, log, recordings |
 | `control_acquire`, `control_release` | explicit control hand-over |
+
+**Reading the log as it grows.** `engine_log` ends with `next: <seq>`; pass it back as `since` to get only
+the lines after it. `level` (this level and up), `category` (`level`, `assets`, `combat`, ...; `general` is
+untagged) and `filter` (text) narrow it, `lines` caps it (the newest). A line repeated soon after folds
+into one, shown with ` (xN)` and moved to the end, so a `since` reader sees it again
+(`docs/engine/log.md`).
+
+**Waiting for an effect.** `console_exec` replies at once, unless it is given `frames` (drawn frames to
+wait), `until` (a watch condition, as `run_script`'s: `{"watch": "sf_match", "eq": 3}`, given up after
+`max_frames`, 600, as an error with the value read) or `then` (commands run after the wait, their output
+appended; one frame by default). For UI that updates as it draws, or a change that lands next tick:
+```json
+{"command": "ed_asset assets_dev/sprites/male.json all", "frames": 2, "then": "ed_asset"}
+{"command": "ent_set 24 Health.value 500", "frames": 2, "then": "status match"}
+```
+
+**Entities.** `ent_find [kind text]` lists ids, kinds and world positions; `ent <id> [Component]` gives the
+entity as JSON with every reflected component's fields (the engine's, its modules', the game's; others by
+name under `unreflected`); `ent_set <id> <Component.field> <json>` changes a field live, not kept (a
+reload undoes it; `tweak` keeps one, `docs/engine/tweaks.md`).
 
 **Pointer (menus, editor).** `input_inject` drives the free cursor without a real mouse, also with
 the window hidden or paused. `pointer` overrides the cursor and `buttons` replaces the held set, each

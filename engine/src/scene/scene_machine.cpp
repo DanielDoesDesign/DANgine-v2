@@ -1,12 +1,17 @@
 #include <dangine/scene_machine.h>
 
+#include <dangine/components.h>
 #include <dangine/console.h>
+#include <dangine/devtools.h>
 #include <dangine/input.h>
 #include <dangine/levels.h>
 #include <dangine/log.h>
 #include <dangine/scene.h>
 
+#include <nlohmann/json.hpp>
+
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 namespace dangine {
@@ -193,6 +198,27 @@ void registerSceneMachineCommands(SceneMachine& machine) {
     const bool first = g_commandsMachine == nullptr;
     g_commandsMachine = &machine;
     if (!first) return;
+    addStatus("scene", [] {
+        nlohmann::json j;
+        if (g_commandsMachine) {
+            j["states"] = g_commandsMachine->running();
+            if (!g_commandsMachine->pending().empty()) j["going_to"] = g_commandsMachine->pending();
+        }
+        if (const Scene* s = activeScene()) {
+            j["level"] = s->world.name;
+            j["title"] = s->world.title;
+            j["entities"] = s->registry.entities().size();
+            j["load_ms"] = std::round(s->loadStats.totalMs);
+            if (s->playerEntity != kNoEntity)
+                if (const Transform* t = s->registry.get<Transform>(s->playerEntity))
+                    j["player"] = {{"entity", s->playerEntity},
+                                   {"position", {std::round(static_cast<double>(t->position.x) * 100.0) / 100.0,
+                                                 std::round(static_cast<double>(t->position.y) * 100.0) / 100.0,
+                                                 std::round(static_cast<double>(t->position.z) * 100.0) / 100.0}},
+                                   {"yaw", std::round(static_cast<double>(t->yawDeg))}};
+        } else j["level"] = nullptr;
+        return j;
+    });
     console().addCommand("scenes", "scenes: the scene state machine's running states (bottom first) and any request",
                          [](const Console::Args&, std::string& out) {
         if (!g_commandsMachine) return void(out += "no scene machine\n");

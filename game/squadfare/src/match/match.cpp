@@ -3,6 +3,7 @@
 
 #include "game_types/game_type.h"
 #include "buildings/building.h"
+#include "buildings/economy.h"
 #include "common/team.h"
 
 #include <dangine/combat/damage.h>
@@ -11,6 +12,8 @@
 #include <dangine/input.h>
 #include <dangine/levels.h>
 #include <dangine/log.h>
+
+#include <nlohmann/json.hpp>
 
 #include <cmath>
 #include <format>
@@ -56,6 +59,18 @@ void Match::init(Scene& scene) {
                          });
     watch("sf_match", [this] { return static_cast<double>(state_); }, "Squadfare: the match (0 free play, 1 pre-game, 2 countdown, 3 running, 4 won, 5 lost)");
     watch("sf_match_time", [this] { return static_cast<double>(timer_); }, "Squadfare: countdown left, or the match's running time (s)");
+    addStatus("match", [this] { // status (devtools.h): the match, the gold, both Commands
+        static constexpr const char* kStates[] = {"free play", "pre-game", "countdown", "running", "won", "lost"};
+        nlohmann::json j{{"state", kStates[static_cast<int>(state_)]}, {"time", std::round(static_cast<double>(timer_) * 10.0) / 10.0},
+                         {"gold", {{"player_team", teamGold(kPlayerTeam)}, {"enemy_team", teamGold(kEnemyTeam)}}}};
+        if (!scene_) return j;
+        for (const auto& [team, key] : {std::pair{kPlayerTeam, "player_command"}, std::pair{kEnemyTeam, "enemy_command"}}) {
+            const EntityId c = findBuilding(*scene_, "command", team);
+            const cb::Health* h = c ? scene_->registry.get<cb::Health>(c) : nullptr;
+            j[key] = h ? nlohmann::json{{"entity", c}, {"health", h->value}, {"max", h->max}} : nlohmann::json(nullptr);
+        }
+        return j;
+    });
 }
 
 void Match::decide() {

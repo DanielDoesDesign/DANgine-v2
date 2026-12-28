@@ -142,14 +142,30 @@ json captureResult(EngineState& e, const CapturedImage& image, const json& args,
 std::vector<mcp::ToolDef> engineToolDefinitions() {
     std::vector<mcp::ToolDef> defs = {
         {"engine_status", "Live engine stats: fps, frame times, resolution, backend/API, pause state.", schema()},
+        {"status",
+         "Where things stand, in one call: engine (fps, paused, game time, console, control), scene (running states, "
+         "level, entities, player position), log (warning and error counts, the last ones), and the game's own "
+         "sections (Squadfare: match, gold). Start here.",
+         schema({{"section", {{"type", "string"}, {"description", "only this section"}}}})},
         {"engine_log",
-         "Recent engine log lines (oldest first).",
-         schema({{"lines", {{"type", "integer"}, {"description", "how many lines (default 50)"}}},
+         "Engine log lines, oldest first, each '[seconds] LEVEL [CATEGORY] text', with ' (xN)' when the same line "
+         "repeated (folded). The last line gives `next`: pass it as `since` next time to get only newer lines.",
+         schema({{"lines", {{"type", "integer"}, {"description", "at most this many, the newest (default 50, 1000 at most)"}}},
+                 {"since", {{"type", "integer"}, {"description", "only lines after this cursor (the `next` of an earlier call)"}}},
+                 {"level", {{"type", "string"}, {"description", "this level and up: debug, info, warning, error"}}},
+                 {"category", {{"type", "string"}, {"description", "only this category (e.g. level, assets, combat; general: untagged)"}}},
                  {"filter", {{"type", "string"}, {"description", "only lines containing this text"}}}})},
         {"console_exec",
          "Run console command(s), ';'-separated, and return the output. 'help' lists commands. "
-         "A bare cvar name prints it; 'name value' sets it.",
-         schema({{"command", {{"type", "string"}}}}, {"command"})},
+         "A bare cvar name prints it; 'name value' sets it. To see the effect a frame or more later (UI that "
+         "updates as it draws, a state change), give `frames` and/or `until`: the reply waits, then runs `then` "
+         "(e.g. the same describe command again) and appends its output. Waiting works paused too (frames are drawn).",
+         schema({{"command", {{"type", "string"}}},
+                 {"frames", {{"type", "integer"}, {"description", "drawn frames to wait before replying (default 1 when then is given)"}}},
+                 {"until", {{"type", "object"}, {"description", "wait until a watch holds, as run_script: {\"watch\": \"pl_ground\", \"eq\": 1} (ops eq ne near lt le gt ge)"}}},
+                 {"max_frames", {{"type", "integer"}, {"description", "until: give up after this many frames (default 600): an error with the value read"}}},
+                 {"then", {{"type", "string"}, {"description", "command(s) run after the wait; their output is appended"}}}},
+                {"command"})},
         {"cvar_get",
          "Get one cvar, or all cvars when name is omitted.",
          schema({{"name", {{"type", "string"}}}})},
@@ -347,13 +363,38 @@ json runEngineTool(EngineState& e, const std::string& name, const json& args) {
         s["mcp_port"] = e.mcpPort;
         return Protocol::textResult(s.dump(2));
     }
+    if (name == "status") {
+        const nlohmann::json all = watches::statusSections();
+        const std::string section = args.value("section", "");
+        if (section.empty()) return Protocol::textResult(all.dump(1));
+        if (!all.contains(section)) return Protocol::textResult("no section " + section + "; sections: " + [&] {
+                std::string names;
+                for (const auto& [k, v] : all.items()) names += (names.empty() ? "" : ", ") + k;
+                return names;
+            }(), true);
+        return Protocol::textResult(all[section].dump(1));
+    }
     if (name == "engine_log") {
-        const int lines = std::clamp(args.value("lines", 50), 1, 1000);
-        std::string out;
-        for (const std::string& line : log::tail(static_cast<std::size_t>(lines), args.value("filter", ""))) {
-            out += line + '\n';
+        const std::size_t lines = static_cast<std::size_t>(std::clamp(args.value("lines", 50), 1, 1000));
+        const std::uint64_t since = args.value("since", std::uint64_t{0});
+        log::Level min = log::Level::Debug;
+        if (args.contains("level") && !log::parseLevel(args.value("level", ""), min))
+            return Protocol::textResult("level: debug, info, warning or error", true);
+        const std::string category = args.value("category", ""), filter = args.value("filter", "");
+        const std::uint64_t next = log::lastSeq();
+        std::vector<std::string> picked;
+        const std::vector<log::Entry> all = log::entries(since, 4000);
+        for (auto it = all.rbegin(); it != all.rend() && picked.size() < lines; ++it) {
+            if (it->level < min || (!category.empty() && it->category != category)) continue;
+            std::string line = log::format(*it);
+            if (!filter.empty() && line.find(filter) == std::string::npos) continue;
+            picked.push_back(std::move(line));
         }
-        return Protocol::textResult(out.empty() ? "(no matching lines)" : out);
+        std::string out;
+        for (auto it = picked.rbegin(); it != picked.rend(); ++it) out += *it + '\n';
+        if (picked.empty()) out += "(no matching lines)\n";
+        out += std::format("next: {}", next);
+        return Protocol::textResult(out);
     }
     if (name == "console_exec") {
         const std::string command = args.value("command", "");

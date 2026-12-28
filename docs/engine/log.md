@@ -15,7 +15,13 @@ kLevelLog.info("'{}': spawned {}", name, counts);  // [LEVEL] in the line
 ```
 
 A line reads `[   12.345] INFO  [LEVEL] text` (seconds since start; no tag for "general"). The
-newest 4000 stay in a ring buffer, read by the console window and MCP's `engine_log`.
+newest 4000 stay in a ring buffer, read by the console window and MCP's `engine_log` (with a
+`since` cursor, `log::lastSeq`, `log::entries(afterSeq)`).
+
+**Repeats fold.** The same line (level, category, text) again among the last 8 is folded into the
+earlier one: its count goes up (` (x3)`), and it moves to the end with a new seq. Stdout and the
+file print the first, then at x10, x100, ...; the HUD shows it once. `status`'s `log` section
+counts every line by level, repeats included.
 
 ## Filters
 

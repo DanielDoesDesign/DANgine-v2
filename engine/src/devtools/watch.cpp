@@ -2,6 +2,8 @@
 
 #include <dangine/console.h>
 
+#include <nlohmann/json.hpp>
+
 #include <map>
 
 namespace dangine {
@@ -21,11 +23,42 @@ void watch(std::string_view name, std::function<double()> getter, std::string_vi
     if (RegistrationScope* scope = currentRegistrationScope()) scope->watches.emplace_back(name); // console.h
 }
 
+namespace {
+std::vector<std::pair<std::string, std::function<nlohmann::json()>>>& statusRegistry() {
+    static std::vector<std::pair<std::string, std::function<nlohmann::json()>>> r;
+    return r;
+}
+} // namespace
+
+void addStatus(std::string_view section, std::function<nlohmann::json()> fn) {
+    auto& r = statusRegistry();
+    for (auto& [name, f] : r)
+        if (name == section) return void(f = std::move(fn));
+    r.emplace_back(std::string(section), std::move(fn));
+    if (RegistrationScope* scope = currentRegistrationScope()) scope->statuses.emplace_back(section);
+}
+
+void removeStatus(std::string_view section) {
+    std::erase_if(statusRegistry(), [&](const auto& p) { return p.first == section; });
+}
+
 void unwatch(std::string_view name) {
     if (auto it = registry().find(name); it != registry().end()) registry().erase(it);
 }
 
 namespace watches {
+
+nlohmann::json statusSections() {
+    nlohmann::ordered_json out = nlohmann::ordered_json::object();
+    for (const auto& [name, fn] : statusRegistry()) {
+        try {
+            out[name] = fn ? nlohmann::ordered_json(fn()) : nlohmann::ordered_json();
+        } catch (const std::exception& e) {
+            out[name] = std::string("error: ") + e.what();
+        }
+    }
+    return out;
+}
 
 std::optional<double> read(std::string_view name) {
     auto it = registry().find(name);

@@ -9,6 +9,10 @@
 
 namespace dangine {
 
+// {"watch": name, "eq"|"ne"|"near"|"lt"|"le"|"gt"|"ge": value, "tol": t} on a watch (or cvar): true
+// when it holds; `description` says what was read ("pl_y = 1.2000 gt 1").
+bool evaluateWatchCondition(const nlohmann::json& cond, std::string& description);
+
 class ScriptRunner {
 public:
     using Reply = std::function<void(const mcp::json& result)>;

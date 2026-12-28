@@ -114,6 +114,75 @@ void levelCommands(const SceneSource& src) {
                          out += describe(*t, t->get(s->registry, e));
                      }
                  });
+    // For an LLM over MCP (docs/DEVTOOLS.md): find entities, read one as JSON, change a field live.
+    c.addCommand("ent_find", "ent_find [text] [max=40]: entities whose kind contains the text (all without one): id, kind, world position, parent",
+                 [src](const Console::Args& a, std::string& out) { Scene* s = src(); if (!s) return void(out += "no scene is running\n");
+                     const std::string text = a.size() > 1 ? a[1] : "";
+                     const int max = a.size() > 2 ? std::max(1, std::atoi(a[2].c_str())) : 40;
+                     int found = 0, shown = 0;
+                     for (EntityId e : s->registry.entities()) {
+                         const Name* n = s->registry.get<Name>(e);
+                         const std::string kind = n ? n->kind : "-";
+                         if (!text.empty() && kind.find(text) == std::string::npos) continue;
+                         if (++found > max) continue;
+                         ++shown;
+                         const glm::vec3 p = worldPosition(*s, e);
+                         const EntityId parent = parentOf(*s, e);
+                         out += std::format("{} {} ({:.2f}, {:.2f}, {:.2f}){}\n", e, kind, p.x, p.y, p.z, parent ? std::format(" under {}", parent) : "");
+                     }
+                     out += std::format("{} found{}\n", found, found > shown ? std::format(", {} shown (max=)", shown) : "");
+                 });
+    c.addCommand("ent", "ent <entity> [Component]: the entity as JSON: kind, parent, children, world position, every reflected component's "
+                        "fields (others by name); or one component",
+                 [src](const Console::Args& a, std::string& out) { Scene* s = src(); if (!s) return void(out += "no scene is running\n");
+                     if (a.size() < 2) return void(out += "usage: ent <entity> [Component]\n");
+                     const EntityId e = static_cast<EntityId>(std::strtoul(a[1].c_str(), nullptr, 10));
+                     if (!s->registry.alive(e)) return void(out += std::format("no entity {}\n", a[1]));
+                     nlohmann::ordered_json j;
+                     const Name* n = s->registry.get<Name>(e);
+                     const glm::vec3 p = worldPosition(*s, e);
+                     j["id"] = e;
+                     j["kind"] = n ? n->kind : "";
+                     j["parent"] = parentOf(*s, e);
+                     j["children"] = childrenOf(*s, e);
+                     const auto r3 = [](float v) { return std::round(static_cast<double>(v) * 1000.0) / 1000.0; };
+                     j["position"] = {r3(p.x), r3(p.y), r3(p.z)};
+                     // Every reflected component it has (the engine's, its modules', the game's), then the
+                     // engine's others by name.
+                     nlohmann::ordered_json comps = nlohmann::ordered_json::object();
+                     std::vector<std::string> others;
+                     for (const TypeInfo* t : reflectedComponents()) {
+                         if ((a.size() > 2 && t->name != a[2]) || !t->has(s->registry, e)) continue;
+                         void* obj = t->get(s->registry, e);
+                         nlohmann::ordered_json fields = nlohmann::ordered_json::object();
+                         for (const FieldInfo& f : t->fields) fields[f.name] = fieldToJson(f, obj);
+                         comps[t->name] = std::move(fields);
+                     }
+                     for (const std::string& name : componentsOf(*s, e))
+                         if (!comps.contains(name) && (a.size() < 3 || name == a[2])) others.push_back(name);
+                     j["components"] = std::move(comps);
+                     if (!others.empty()) j["unreflected"] = others;
+                     out += j.dump(1) + "\n";
+                 });
+    c.addCommand("ent_set", "ent_set <entity> <Component.field> <value>: change a reflected field live (value as JSON: 2.5, true, [1,0.5,0], \"text\"); "
+                            "not kept: a reload undoes it (use tweak to keep one)",
+                 [src](const Console::Args& a, std::string& out) { Scene* s = src(); if (!s) return void(out += "no scene is running\n");
+                     if (a.size() < 4) return void(out += "usage: ent_set <entity> <Component.field> <value>\n");
+                     const EntityId e = static_cast<EntityId>(std::strtoul(a[1].c_str(), nullptr, 10));
+                     const std::size_t dot = a[2].find('.');
+                     if (!s->registry.alive(e) || dot == std::string::npos) return void(out += "no such entity, or not Component.field\n");
+                     const TypeInfo* t = findType(a[2].substr(0, dot));
+                     const FieldInfo* f = t ? t->field(a[2].substr(dot + 1)) : nullptr;
+                     void* obj = f && t->component && t->has(s->registry, e) ? t->get(s->registry, e) : nullptr;
+                     if (!obj) return void(out += std::format("no reflected {} on entity {} (see ent {})\n", a[2], e, e));
+                     std::string text;
+                     for (std::size_t i = 3; i < a.size(); ++i) text += (i > 3 ? " " : "") + a[i];
+                     nlohmann::json value = nlohmann::json::parse(text, nullptr, false);
+                     if (value.is_discarded()) value = text;
+                     const nlohmann::json was = fieldToJson(*f, obj);
+                     if (!fieldFromJson(*f, obj, value)) return void(out += std::format("{} does not fit {}\n", value.dump(), a[2]));
+                     out += std::format("{} {}: {} -> {}\n", e, a[2], was.dump(), fieldToJson(*f, obj).dump());
+                 });
     watch("scene_layers_hidden", [src]() -> double { Scene* s = src(); if (!s) return 0.0;
         double n = 0;
         for (const SceneTreeLayer& l : sceneLayers(*s)) n += !l.shown;

@@ -78,6 +78,10 @@ void drawEntry(const log::Entry& e) {
     ImGui::PushStyleColor(ImGuiCol_Text, text);
     ImGui::TextUnformatted(e.text.c_str());
     ImGui::PopStyleColor();
+    if (e.repeats > 1) {
+        ImGui::SameLine();
+        ImGui::TextDisabled("(x%d)", e.repeats);
+    }
 }
 
 // One UTF-8 code point from `s` at `i` (advances i).

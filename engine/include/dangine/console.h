@@ -63,7 +63,7 @@ Console& console(); // global console
 // taken away together: the scene machine opens one around each state's enter and undoes it when the
 // state is left, so nothing registered by a freed state (capturing it or its scene) is left behind.
 struct RegistrationScope {
-    std::vector<std::string> commands, watches;
+    std::vector<std::string> commands, watches, statuses;
     void undo(); // removes them all, and forgets them
 };
 // The scope recording now (null: none); set and restored by its owner.

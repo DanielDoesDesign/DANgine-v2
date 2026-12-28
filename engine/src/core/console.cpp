@@ -26,8 +26,10 @@ RegistrationScope*& currentRegistrationScope() {
 void RegistrationScope::undo() {
     for (const std::string& name : commands) console().removeCommand(name);
     for (const std::string& name : watches) unwatch(name);
+    for (const std::string& name : statuses) removeStatus(name);
     commands.clear();
     watches.clear();
+    statuses.clear();
 }
 
 bool Console::commandFromEngine(std::string_view name) const {
