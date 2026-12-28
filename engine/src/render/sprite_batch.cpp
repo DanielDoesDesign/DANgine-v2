@@ -6,10 +6,10 @@
 namespace dangine {
 
 void buildSpriteVertices(std::vector<SpriteItem> sprites, const Camera& camera, std::vector<Vertex>& vertices,
-                         std::vector<SpriteRange>& ranges) {
+                         std::vector<SpriteRange>& ranges, bool keepOrder) {
     vertices.clear();
     ranges.clear();
-    std::stable_sort(sprites.begin(), sprites.end(), [](const SpriteItem& a, const SpriteItem& b) {
+    if (!keepOrder) std::stable_sort(sprites.begin(), sprites.end(), [](const SpriteItem& a, const SpriteItem& b) {
         return a.texture != b.texture ? a.texture < b.texture : a.style.flash < b.style.flash;
     });
     const glm::vec3 right = camera.right(), up = camera.up(), forward = camera.forward();
@@ -22,8 +22,9 @@ void buildSpriteVertices(std::vector<SpriteItem> sprites, const Camera& camera, 
         return d > 1e-5f ? p + toEye * (std::min(amount, d * 0.99f) / d) : p;
     };
     for (const SpriteItem& s : sprites) {
-        if (ranges.empty() || ranges.back().texture != s.texture || ranges.back().flash != s.style.flash) {
-            ranges.push_back({s.texture, static_cast<int>(vertices.size()), 0, s.style.flash});
+        if (ranges.empty() || ranges.back().texture != s.texture || ranges.back().flash != s.style.flash ||
+            ranges.back().tracked != s.style.tracked) {
+            ranges.push_back({s.texture, static_cast<int>(vertices.size()), 0, s.style.flash, s.style.tracked});
         }
         // Corners: bottom-left, bottom-right, top-left, top-right; uvRect = (u0, v0, u1, v1), v0 the top row.
         glm::vec3 bl, br, tl, tr, normal;

@@ -24,13 +24,15 @@ struct SpriteRange {
     int first = 0;      // vertex index
     int count = 0;      // vertices (6 per sprite)
     float flash = 0.0f; // the flash uniform for the range
+    bool tracked = false; // its sprites are SpriteStyle::tracked (counted apart)
 };
 
 // Fills `vertices` (6 per sprite, triangle list) and `ranges` (one per texture and flash, in order).
 // Upright quads span the camera's right vector, so they always face it head-on in yaw; Camera ones
 // span its right and up vectors. A depth offset moves each corner toward the eye along its own line
 // of sight (orthographic: against the view direction), so the quad's place on screen is unchanged.
+// `keepOrder`: draw in the order given (the actor layer, sorted far to near), not grouped by texture.
 void buildSpriteVertices(std::vector<SpriteItem> sprites, const Camera& camera, std::vector<Vertex>& vertices,
-                         std::vector<SpriteRange>& ranges);
+                         std::vector<SpriteRange>& ranges, bool keepOrder = false);
 
 } // namespace dangine

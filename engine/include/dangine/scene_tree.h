@@ -35,7 +35,7 @@ struct SceneTreeNode {
     std::string panel;      // UiPanel.name, empty without one
     bool hidden = false;    // the game's Hidden
     bool viewHidden = false; // the tree's eye (ViewHidden)
-    bool playerLayer = false; // drawn on the player layer (SpriteVisual::playerLayer), not in the frame
+    bool actorLayer = false; // drawn on the actor layer (SpriteVisual::actorLayer), not in the frame
     int children = 0;
 };
 

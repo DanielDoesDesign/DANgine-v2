@@ -181,6 +181,21 @@ TextureHandle blobShadowTexture(Renderer& r) {
     return texture;
 }
 
+// Moving between the last two ticks: its own PrevPose, or the nearest parent's (a torso rides its
+// agent). An actor-layer sprite is drawn where it is while moving and on the texels at rest (the
+// frame it stops it snaps: SpriteStyle::actorLayer). Nothing keeping a PrevPose never moves: at rest.
+bool movingNow(const Registry& reg, EntityId e) {
+    for (EntityId up = e; up != kNoEntity;) {
+        if (const PrevPose* p = reg.get<PrevPose>(up)) {
+            const Transform* t = reg.get<Transform>(up);
+            return t && glm::distance(p->position, t->position) > 1e-4f;
+        }
+        const SceneNode* n = reg.get<SceneNode>(up);
+        up = n ? n->parent : kNoEntity;
+    }
+    return false;
+}
+
 } // namespace
 
 template <typename Culled>
@@ -194,7 +209,11 @@ static void drawBlobShadowsImpl(Scene& scene, Renderer& r, const Culled& culled)
         if (!scene.world.collision.raycast(from, {0.0f, -1.0f, 0.0f}, b.drop + 0.25f, hit)) return;
         if (!texture) texture = blobShadowTexture(r);
         SpriteStyle style{SpriteFacing::Ground, 0.03f, 0.0f, 0.0f, hit.normal};
-        r.drawSprite(texture, scene.drawSnap ? scene.drawSnap(hit.point) : hit.point, glm::vec2(b.radius * 2.0f), {0.0f, 0.0f, 1.0f, 1.0f},
+        const SpriteVisual* sv = scene.registry.get<SpriteVisual>(e); // an actor's shadow goes with it
+        style.actorLayer = sv && sv->actorLayer;
+        style.tracked = style.actorLayer && e == scene.playerEntity;
+        const bool smooth = style.actorLayer && movingNow(scene.registry, e);
+        r.drawSprite(texture, scene.drawSnap && !smooth ? scene.drawSnap(hit.point) : hit.point, glm::vec2(b.radius * 2.0f), {0.0f, 0.0f, 1.0f, 1.0f},
                      glm::vec4(0.0f, 0.0f, 0.0f, 1.0f), style);
     });
 }
@@ -248,9 +267,15 @@ void renderSystem(Scene& scene, Renderer& r, double time, const AreaCull* cull) 
         const float bob = s.bob * static_cast<float>(std::sin(at * 3.0));
         const Flash* fl = reg.get<Flash>(e);
         SpriteStyle style{s.facing, s.depthOffset, s.lift, (fl && fl->time > 0.0f) ? 1.0f : 0.0f};
-        style.playerLayer = s.playerLayer;
+        style.actorLayer = s.actorLayer;
+        // The player and what rides it (its torso): the renderer reports where they land (tests).
+        style.tracked = s.actorLayer && (e == scene.playerEntity || [&] {
+            const SceneNode* n = reg.get<SceneNode>(e);
+            return n && n->parent == scene.playerEntity;
+        }());
         glm::vec3 at3 = t.position + glm::vec3(0, bob, 0);
-        if (scene.drawSnap && !s.playerLayer) at3 = scene.drawSnap(at3); // the player layer is placed where it is
+        // On the actor layer: where it is while moving (smooth), on the texels at rest (the frame it stops).
+        if (scene.drawSnap && !(s.actorLayer && movingNow(reg, e))) at3 = scene.drawSnap(at3);
         const glm::vec4 tint(mark(e, hurt(e, light)), 1.0f);
         r.drawSprite(s.texture, at3, s.size, s.uvRect.z > s.uvRect.x ? s.uvRect : spriteFrame(frame, s.frames), tint, style);
         if (s.overlay) { // the second layer, a hair nearer the camera so it wins on the same quad

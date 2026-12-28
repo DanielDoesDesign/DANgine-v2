@@ -283,12 +283,17 @@ void viewCommands(const SceneSource& src) {
     const auto stat = [src](auto pick) {
         return [src, pick]() -> double { Scene* s = src(); return s && s->renderer ? static_cast<double>(pick(s->renderer->lastFrameStats())) : 0.0; };
     };
-    watch("r_player_layer", stat([](const RenderStats& r) { return r.playerLayerSprites; }), "sprites drawn on the player layer last frame");
-    watch("r_player_x", stat([](const RenderStats& r) { return r.playerLayerAt.x; }), "the player layer's first sprite on the picture, pixels from the left (fractional: not snapped)");
-    watch("r_player_y", stat([](const RenderStats& r) { return r.playerLayerAt.y; }), "the player layer's first sprite on the picture, pixels from the bottom");
-    watch("r_player_layer_w", stat([](const RenderStats& r) { return r.playerLayerSize.x; }), "the player layer's target width, window pixels");
-    watch("r_player_layer_h", stat([](const RenderStats& r) { return r.playerLayerSize.y; }), "the player layer's target height, window pixels");
-    watch("r_world_x", stat([](const RenderStats& r) { return r.worldOriginAt.x; }), "the world's origin on the picture with the player layer's mapping, pixels from the left");
+    watch("r_actor_sprites", stat([](const RenderStats& r) { return r.actorSprites; }), "sprites drawn on the actor layer last frame (agents and their shadows)");
+    watch("r_player_x", stat([](const RenderStats& r) { return r.trackedAt.x; }), "the player on the actor layer, picture pixels from the left (fractional: smooth while moving, on the texels at rest)");
+    watch("r_player_y", stat([](const RenderStats& r) { return r.trackedAt.y; }), "the player on the actor layer, picture pixels from the bottom");
+    watch("r_player_pixels", stat([](const RenderStats& r) { return r.trackedPixels; }), "window pixels the player (legs, torso, shadow) covered on the actor layer, a few frames late: drops when the world hides it");
+    watch("r_actor_layer_w", stat([](const RenderStats& r) { return r.actorLayerSize.x; }), "the actor layer's target width, window pixels");
+    watch("r_actor_layer_h", stat([](const RenderStats& r) { return r.actorLayerSize.y; }), "the actor layer's target height, window pixels");
+    watch("r_probe_depth", stat([](const RenderStats& r) { return r.trackedDepth; }), "probe: the player's point's depth as the actor layer computes it (0..1)");
+    watch("r_probe_scene", stat([](const RenderStats& r) { return r.sceneDepthAtTracked; }), "probe: the world frame's depth at the player's point's texel (0..1)");
+    watch("r_probe_tx", stat([](const RenderStats& r) { return r.trackedTexel.x; }), "probe: that texel, x");
+    watch("r_probe_ty", stat([](const RenderStats& r) { return r.trackedTexel.y; }), "probe: that texel, y (from the bottom)");
+    watch("r_world_x", stat([](const RenderStats& r) { return r.worldOriginAt.x; }), "the world's origin on the picture with the actor layer's mapping, pixels from the left");
     watch("r_world_y", stat([](const RenderStats& r) { return r.worldOriginAt.y; }), "the world's origin on the picture, pixels from the bottom");
     c.addCommand("wireframe", "toggle drawing the world as lines (F12 > View > Wireframe)", [](const Console::Args&, std::string& out) {
         CVar* v = cvars().find("r_wireframe");

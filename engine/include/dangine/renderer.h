@@ -135,11 +135,18 @@ struct RenderStats {
     std::uint32_t drawCalls = 0;
     std::uint32_t triangles = 0;
     std::uint32_t flashedSprites = 0; // sprites drawn with SpriteStyle::flash > 0
-    // The player layer (SpriteStyle::playerLayer): sprites drawn on it, and where its first sprite's
-    // point and the world's origin landed, picture pixels from its bottom-left (fractional).
-    std::uint32_t playerLayerSprites = 0;
-    glm::vec2 playerLayerAt{0.0f}, worldOriginAt{0.0f};
-    glm::ivec2 playerLayerSize{0}; // its target, window pixels
+    // The actor layer (SpriteStyle::actorLayer): sprites drawn on it; the window pixels the tracked
+    // ones (SpriteStyle::tracked) covered, counted by the GPU a frame or two late (behind the world:
+    // fewer); where the first tracked sprite's point and the world's origin landed, picture pixels
+    // from its bottom-left (fractional).
+    std::uint32_t actorSprites = 0;
+    std::uint32_t trackedPixels = 0;
+    glm::vec2 trackedAt{0.0f}, worldOriginAt{0.0f};
+    glm::ivec2 actorLayerSize{0}; // its target, window pixels
+    // Probe (debugging the depth test): the tracked sprite's point, its depth as the layer computes it
+    // and the world frame's depth at that texel (0..1), and the texel.
+    float trackedDepth = 0.0f, sceneDepthAtTracked = 0.0f;
+    glm::ivec2 trackedTexel{0};
 };
 
 // How a sprite's quad turns (drawSprite).
@@ -162,11 +169,12 @@ struct SpriteStyle {
     float lift = 0.0f;
     float flash = 0.0f;           // 0..1: the colour blends to white (the hit flash), fog still applies
     glm::vec3 up{0.0f, 1.0f, 0.0f}; // Ground only: the surface normal it lies across
-    // Drawn on the player layer (RenderLayer::Player), not into the frame: its own pass at the window's
-    // resolution after the upscale, placed where it really is (no texel snap), its art still at the
-    // world's texel size, hidden where the world's depth is nearer. Without an upscale (no blit) it is
-    // drawn with the other sprites.
-    bool playerLayer = false;
+    // Drawn on the actor layer (RenderLayer::Actors), not into the frame: its own pass at the window's
+    // resolution after the upscale, at the point given (renderSystem snaps it to the texels only at
+    // rest), its art still at the world's texel size, hidden pixel by pixel where the world frame's
+    // depth is nearer, drawn far to near. Without an upscale (no blit) it is drawn with the other sprites.
+    bool actorLayer = false;
+    bool tracked = false; // the renderer reports where it landed and its pixels (RenderStats): the player
 };
 
 // GPU resources alive right now (meshes and textures the renderer created and not yet destroyed),
@@ -186,7 +194,7 @@ enum class RenderLayer : unsigned {
     Frame2D,  // the 2D calls on UILayer::Frame: the low-res canvas (menus drawn there)
     Screen2D, // the 2D calls on UILayer::Screen: the HUD over the upscaled picture
     Overlay,  // drawOverlayMesh / drawOverlayWire: gizmos, wireframes
-    Player,   // drawSprite with SpriteStyle::playerLayer: its own pass at window resolution
+    Actors,   // drawSprite with SpriteStyle::actorLayer: the moving agents, their own pass at window resolution
     Count
 };
 

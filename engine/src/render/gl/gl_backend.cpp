@@ -7,6 +7,7 @@
 #include "render/sprite_batch.h"
 #include "render/ui_batch.h"
 
+#include <array>
 #include <dangine/log.h>
 #include <dangine/profiler.h>
 
@@ -37,6 +38,7 @@ constexpr GLuint kBindingUI = 3;
 constexpr GLuint kBindingSky = 4;
 constexpr GLuint kBindingVolume = 5;
 constexpr GLuint kBindingLights = 6;
+constexpr float kActorDepthSlack = 0.4f; // metres an actor-layer pixel may lie behind the world frame's depth there
 
 void APIENTRY glDebugCallback(GLenum /*source*/, GLenum type, GLuint id, GLenum severity, GLsizei /*length*/,
                               const GLchar* message, const void* /*user*/) {
@@ -219,8 +221,8 @@ public:
             glTextureParameteri(*t, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
             glTextureParameteri(*t, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
         }
-        glCreateFramebuffers(1, &playerFbo_); // the player layer
-        glCreateTextures(GL_TEXTURE_2D, 1, &playerTex_);
+        glCreateFramebuffers(1, &actorFbo_); // the actor layer
+        glCreateTextures(GL_TEXTURE_2D, 1, &actorTex_);
         glCreateSamplers(1, &linearSampler_); // the smooth-pixel blit samples the frame bilinearly
         glSamplerParameteri(linearSampler_, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
         glSamplerParameteri(linearSampler_, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
@@ -242,8 +244,9 @@ public:
         for (GLuint f : {ovFbo_, ovResolveFbo_, ovOutFbo_}) glDeleteFramebuffers(1, &f);
         for (GLuint r : {ovColorRb_, ovDepthRb_}) glDeleteRenderbuffers(1, &r);
         for (GLuint t : {ovResolveTex_, ovOutTex_}) glDeleteTextures(1, &t);
-        glDeleteFramebuffers(1, &playerFbo_);
-        glDeleteTextures(1, &playerTex_);
+        glDeleteFramebuffers(1, &actorFbo_);
+        for (PixelQueries& q : pixelQueries_) if (q.ids[0]) glDeleteQueries(static_cast<GLsizei>(q.ids.size()), q.ids.data());
+        glDeleteTextures(1, &actorTex_);
         glDeleteSamplers(1, &linearSampler_);
         meshes_.forEach([](GLMesh& m) { deleteMesh(m); });
         meshes_.clear();
@@ -621,8 +624,8 @@ public:
 
     void drawSprite(TextureHandle texture, const glm::vec3& position, glm::vec2 size, const glm::vec4& uvRect,
                     const glm::vec4& tint, const SpriteStyle& style) override {
-        if (passHidden(style.playerLayer ? RenderLayer::Player : RenderLayer::Sprites)) return;
-        (style.playerLayer ? playerSprites_ : sprites_).push_back({texture, position, size, uvRect, tint, style});
+        if (passHidden(style.actorLayer ? RenderLayer::Actors : RenderLayer::Sprites)) return;
+        (style.actorLayer ? actorSprites_ : sprites_).push_back({texture, position, size, uvRect, tint, style});
     }
 
     void drawRect(float x, float y, float w, float h, const glm::vec4& color) override {
@@ -665,12 +668,12 @@ public:
     void endFrame(ImDrawData* imgui, bool integerScale, const Viewport& area, bool blit) override {
         if (offscreen_.texture) endOffscreen(); // a forgotten endOffscreen
         const bool upscaled = blit || (area.width > 0 && area.height > 0);
-        if (!upscaled) { // no picture to put the player layer over: drawn into the frame like any sprite
-            for (SpriteItem& it : playerSprites_) it.style.playerLayer = false, sprites_.push_back(std::move(it));
-            playerSprites_.clear();
+        if (!upscaled) { // no picture to put the actor layer over: drawn into the frame like any sprite
+            for (SpriteItem& it : actorSprites_) it.style.actorLayer = false, sprites_.push_back(std::move(it));
+            actorSprites_.clear();
         }
         flushSprites();
-        const Camera frameCamera = camera_; // the frame's (snapped) camera, for the player layer
+        const Camera frameCamera = camera_; // the frame's (snapped) camera, for the actor layer
         flushUI(); // (back to solid polygons for the blit and ImGui)
         lastStats_ = stats_;
         int ww = 0, wh = 0;
@@ -720,15 +723,15 @@ public:
             glBindVertexArray(emptyVao_);
             glDrawArrays(GL_TRIANGLES, 0, 3);
             glBindSampler(0, 0);
-            if (!playerSprites_.empty() && vp.width > 0 && vp.height > 0) { // the player layer over the world
-                renderPlayerLayer(vp, place.frame, frameCamera);
+            if (!actorSprites_.empty() && vp.width > 0 && vp.height > 0) { // the actor layer over the world
+                renderActorLayer(vp, place.frame, frameCamera);
                 glBindFramebuffer(GL_FRAMEBUFFER, shown ? ovOutFbo_ : 0);
                 glViewport(ox + vp.x, oy + vp.y, vp.width, vp.height);
                 glDisable(GL_DEPTH_TEST);
                 glDisable(GL_CULL_FACE);
                 glEnable(GL_BLEND);
                 glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA); // premultiplied (cut-out: alpha 0 or 1)
-                composite(playerTex_);
+                composite(actorTex_);
                 glDisable(GL_BLEND);
             }
             if (overlay) { // the overlay target is the picture's size and place
@@ -749,7 +752,7 @@ public:
         for (UITextItem t : screenUi_.texts()) t.screen = true, lastText_.push_back(std::move(t));
         screenUi_.clear();
         overlay_.clear();
-        playerSprites_.clear();
+        actorSprites_.clear();
 
         glViewport(0, 0, ww, wh);
         if (imgui) {
@@ -1024,37 +1027,38 @@ private:
         glDrawArrays(GL_TRIANGLES, 0, 3);
     }
 
-    // The player layer into playerTex_ (the picture's size, `picture` in area pixels, GL rows; `frame`
+    // The actor layer into actorTex_ (the picture's size, `picture` in area pixels, GL rows; `frame`
     // where the whole world frame lies in the same pixels, sub-pixel shift included). Its sprites go
     // through the frame's camera mapped onto the picture, so they stand where the world shows them,
     // but at window pixels: never snapped to the frame's texels. The world shader's player mode samples
     // their art as hard texels and drops pixels the frame's depth has nearer.
-    void renderPlayerLayer(const Viewport& picture, const glm::vec4& frame, const Camera& camera) {
+    void renderActorLayer(const Viewport& picture, const glm::vec4& frame, const Camera& camera) {
         const int w = std::clamp(picture.width, 1, 8192), h = std::clamp(picture.height, 1, 8192);
-        if (w != playerW_ || h != playerH_) {
-            playerW_ = w, playerH_ = h;
-            glDeleteTextures(1, &playerTex_);
-            glCreateTextures(GL_TEXTURE_2D, 1, &playerTex_);
-            glTextureStorage2D(playerTex_, 1, GL_RGBA8, w, h);
-            glTextureParameteri(playerTex_, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-            glTextureParameteri(playerTex_, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-            glNamedFramebufferTexture(playerFbo_, GL_COLOR_ATTACHMENT0, playerTex_, 0);
+        if (w != actorW_ || h != actorH_) {
+            actorW_ = w, actorH_ = h;
+            glDeleteTextures(1, &actorTex_);
+            glCreateTextures(GL_TEXTURE_2D, 1, &actorTex_);
+            glTextureStorage2D(actorTex_, 1, GL_RGBA8, w, h);
+            glTextureParameteri(actorTex_, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            glTextureParameteri(actorTex_, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            glNamedFramebufferTexture(actorFbo_, GL_COLOR_ATTACHMENT0, actorTex_, 0);
         }
-        glBindFramebuffer(GL_FRAMEBUFFER, playerFbo_);
+        glBindFramebuffer(GL_FRAMEBUFFER, actorFbo_);
         glViewport(0, 0, w, h);
         glDisable(GL_SCISSOR_TEST);
         const float clear[4] = {0.0f, 0.0f, 0.0f, 0.0f};
-        glClearNamedFramebufferfv(playerFbo_, GL_COLOR, 0, clear);
+        glClearNamedFramebufferfv(actorFbo_, GL_COLOR, 0, clear);
         // Far to near: no depth buffer of its own, the nearer layer (the torso) drawn last.
         const glm::vec3 fwd = camera.forward();
-        std::stable_sort(playerSprites_.begin(), playerSprites_.end(), [&](const SpriteItem& a, const SpriteItem& b) {
+        std::stable_sort(actorSprites_.begin(), actorSprites_.end(), [&](const SpriteItem& a, const SpriteItem& b) {
             return glm::dot(a.position, fwd) - a.style.depthOffset > glm::dot(b.position, fwd) - b.style.depthOffset;
         });
-        const glm::vec3 firstAt = playerSprites_.front().position;
-        const std::uint32_t count = static_cast<std::uint32_t>(playerSprites_.size());
+        const auto tracked = std::find_if(actorSprites_.begin(), actorSprites_.end(), [](const SpriteItem& it) { return it.style.tracked; });
+        const glm::vec3 firstAt = tracked != actorSprites_.end() ? tracked->position : actorSprites_.front().position;
+        const std::uint32_t count = static_cast<std::uint32_t>(actorSprites_.size());
         std::vector<SpriteRange> ranges;
-        buildSpriteVertices(std::move(playerSprites_), camera, spriteVerts_, ranges);
-        playerSprites_.clear();
+        buildSpriteVertices(std::move(actorSprites_), camera, spriteVerts_, ranges, true); // far to near, as sorted
+        actorSprites_.clear();
         glNamedBufferData(spriteVbo_, static_cast<GLsizeiptr>(spriteVerts_.size() * sizeof(Vertex)), spriteVerts_.data(), GL_STREAM_DRAW);
         setWorldUniforms(glm::mat4(1.0f)); // fog, light, volume as the world had them
         // The frame's clip space onto the picture.
@@ -1070,13 +1074,49 @@ private:
             const glm::vec4 c = vs.viewProj * glm::vec4(p, 1.0f);
             return glm::vec2((c.x / c.w * 0.5f + 0.5f) * static_cast<float>(w), (c.y / c.w * 0.5f + 0.5f) * static_cast<float>(h));
         };
-        lastStats_.playerLayerSprites = count;
-        lastStats_.playerLayerSize = {w, h};
-        lastStats_.playerLayerAt = toPicture(firstAt);
+        lastStats_.actorSprites = count;
+        // The tracked sprites' pixels: GPU queries read back a few frames on, never waited for.
+        for (PixelQueries& slot : pixelQueries_) {
+            if (!slot.pending) continue;
+            GLuint ready = 0;
+            glGetQueryObjectuiv(slot.ids[slot.used - 1], GL_QUERY_RESULT_AVAILABLE, &ready);
+            if (!ready) continue;
+            std::uint32_t sum = 0;
+            for (int i = 0; i < slot.used; ++i) {
+                GLuint n = 0;
+                glGetQueryObjectuiv(slot.ids[i], GL_QUERY_RESULT, &n);
+                sum += n;
+            }
+            slot.pending = false;
+            trackedPixels_ = sum;
+        }
+        lastStats_.trackedPixels = trackedPixels_;
+        PixelQueries& slot = pixelQueries_[pixelSlot_];
+        pixelSlot_ = (pixelSlot_ + 1) % static_cast<int>(pixelQueries_.size());
+        const bool counting = !slot.pending;
+        if (counting && !slot.ids[0]) glCreateQueries(GL_SAMPLES_PASSED, static_cast<GLsizei>(slot.ids.size()), slot.ids.data());
+        if (counting) slot.used = 0;
+        lastStats_.actorLayerSize = {w, h};
+        lastStats_.trackedAt = toPicture(firstAt);
         lastStats_.worldOriginAt = toPicture(glm::vec3(0.0f));
+        { // probe: the world frame's depth under the tracked sprite's point (one texel read back)
+            const glm::vec4 c = vs.viewProj * glm::vec4(firstAt, 1.0f);
+            const glm::vec2 pic = lastStats_.trackedAt;
+            const glm::vec2 at = (pic - glm::vec2(frame.x - static_cast<float>(picture.x), frame.y - static_cast<float>(picture.y))) /
+                                 glm::vec2(frame.z, frame.w) * glm::vec2(static_cast<float>(width_), static_cast<float>(height_));
+            const glm::ivec2 texel = glm::clamp(glm::ivec2(glm::floor(at)), glm::ivec2(0), glm::ivec2(width_ - 1, height_ - 1));
+            float d = 0.0f;
+            glGetTextureSubImage(depthTex_, 0, texel.x, texel.y, 0, 1, 1, 1, GL_DEPTH_COMPONENT, GL_FLOAT, sizeof(d), &d);
+            lastStats_.trackedDepth = c.z / c.w; // depth 0..1 (glClipControl ZERO_TO_ONE)
+            lastStats_.sceneDepthAtTracked = d;
+            lastStats_.trackedTexel = texel;
+        }
         glProgramUniform1i(worldProgram_, 5, 1);
         glProgramUniform4f(worldProgram_, 6, frame.x - static_cast<float>(picture.x), frame.y - static_cast<float>(picture.y), frame.z, frame.w);
         glProgramUniform2f(worldProgram_, 7, static_cast<float>(width_), static_cast<float>(height_));
+        // A sprite's feet stand on the ground the frame sampled at its texel's centre: a little slack
+        // (kActorDepthSlack metres along the view) keeps them and the blob shadow from flickering out.
+        glProgramUniform1f(worldProgram_, 8, camera.ortho ? kActorDepthSlack / std::max(camera.farPlane - camera.nearPlane, 1e-3f) : 1e-4f);
         glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
         glDisable(GL_DEPTH_TEST);
         glDisable(GL_CULL_FACE);
@@ -1089,10 +1129,15 @@ private:
             GLuint* tex = textures_.get(range.texture);
             glBindTextureUnit(0, tex ? *tex : 0);
             glProgramUniform1f(worldProgram_, 2, range.flash);
+            const bool count = counting && range.tracked && slot.used < static_cast<int>(slot.ids.size());
+            if (count) glBeginQuery(GL_SAMPLES_PASSED, slot.ids[slot.used]);
             glDrawArrays(GL_TRIANGLES, range.first, range.count);
+            if (count) glEndQuery(GL_SAMPLES_PASSED), ++slot.used;
             ++stats_.drawCalls;
             stats_.triangles += static_cast<std::uint32_t>(range.count / 3);
         }
+        if (counting && slot.used == 0) trackedPixels_ = 0; // nothing tracked this frame
+        slot.pending = counting && slot.used > 0;
         glBindSampler(0, 0);
         glBindTextureUnit(1, 0);
         glProgramUniform1i(worldProgram_, 5, 0);
@@ -1196,7 +1241,7 @@ private:
         glTextureParameteri(colorTex_, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         glTextureParameteri(colorTex_, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTextureParameteri(colorTex_, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        glCreateTextures(GL_TEXTURE_2D, 1, &depthTex_); // a texture: the player layer reads it
+        glCreateTextures(GL_TEXTURE_2D, 1, &depthTex_); // a texture: the actor layer reads it
         glTextureStorage2D(depthTex_, 1, GL_DEPTH_COMPONENT32F, texW_, texH_);
         glTextureParameteri(depthTex_, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
         glTextureParameteri(depthTex_, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
@@ -1263,10 +1308,18 @@ private:
     std::chrono::steady_clock::time_point started_ = std::chrono::steady_clock::now();
     float effectsTime_ = -1.0f; // setEffectsTime; < 0: the wall clock since started_
     GLuint fbo_ = 0, colorTex_ = 0, depthTex_ = 0;
-    // The player layer: its sprites, and its own target at the picture's size (window pixels).
-    std::vector<SpriteItem> playerSprites_;
-    GLuint playerFbo_ = 0, playerTex_ = 0;
-    int playerW_ = 0, playerH_ = 0;
+    // The actor layer: its sprites, and its own target at the picture's size (window pixels).
+    std::vector<SpriteItem> actorSprites_;
+    struct PixelQueries { // GL_SAMPLES_PASSED around the tracked sprites' draws, one frame's
+        std::array<GLuint, 8> ids{};
+        int used = 0;
+        bool pending = false;
+    };
+    std::array<PixelQueries, 4> pixelQueries_{};
+    int pixelSlot_ = 0;
+    std::uint32_t trackedPixels_ = 0;
+    GLuint actorFbo_ = 0, actorTex_ = 0;
+    int actorW_ = 0, actorH_ = 0;
     // Where 3D draws go: the frame (fbo_) or a render texture between begin/endOffscreen.
     GLuint drawFbo_ = 0;
     int drawW_ = 0, drawH_ = 0;

@@ -119,9 +119,9 @@ void Editor::sceneTreeUi() {
         ImGui::PopStyleColor(colours);
         const bool rowClicked = ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen();
         const bool rowHovered = ImGui::IsItemHovered();
-        if (n.playerLayer) { // on the player layer: its own pass at window resolution, not in the frame
+        if (n.actorLayer) { // on the actor layer: its own pass at window resolution, not in the frame
             ImGui::SameLine();
-            ImGui::TextColored(ImVec4(0.45f, 0.75f, 1.0f, 1.0f), "[player layer]");
+            ImGui::TextColored(ImVec4(0.45f, 0.75f, 1.0f, 1.0f), "[actor layer]");
         }
         if (rowClicked) {
             if (n.levelIndex >= 0) select(n.levelIndex);

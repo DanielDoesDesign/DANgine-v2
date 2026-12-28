@@ -28,7 +28,7 @@ constexpr std::array<LayerDef, 8> kLayers{{
     {"frame2d", "Frame 2D", RenderLayer::Frame2D, "2D drawn on the low-res frame, under the upscale"},
     {"screen", "Screen (HUD, UI)", RenderLayer::Screen2D, "the HUD and the game's UI panels, after the upscale"},
     {"overlay", "Overlay", RenderLayer::Overlay, "full-res meshes over the picture: gizmos"},
-    {"player", "Player layer", RenderLayer::Player, "sprites on the player layer: their own pass at window resolution"},
+    {"actors", "Actor layer", RenderLayer::Actors, "agents on the actor layer: their own pass at window resolution, smooth while moving, on the texels at rest"},
     {"debug", "Debug draw", RenderLayer::Count, "debug lines, boxes, labels and the screen helpers (r_debug_draw)"},
 }};
 
@@ -55,7 +55,7 @@ void addNode(const Scene& scene, EntityId e, int depth, std::vector<SceneTreeNod
     if (const UiPanel* p = reg.get<UiPanel>(e)) n.panel = p->name;
     n.hidden = reg.has<Hidden>(e);
     n.viewHidden = reg.has<ViewHidden>(e);
-    if (const SpriteVisual* s = reg.get<SpriteVisual>(e)) n.playerLayer = s->playerLayer;
+    if (const SpriteVisual* s = reg.get<SpriteVisual>(e)) n.actorLayer = s->actorLayer;
     const std::vector<EntityId>& kids = childrenOf(scene, e);
     n.children = static_cast<int>(kids.size());
     out.push_back(std::move(n));
@@ -148,7 +148,7 @@ std::string printSceneTree(const Scene& scene) {
         if (!n.panel.empty()) out += std::format(" panel={}", n.panel);
         if (n.hidden) out += " hidden";
         if (n.viewHidden) out += " eye-off";
-        if (n.playerLayer) out += " layer=player";
+        if (n.actorLayer) out += " layer=actors";
         out += "\n";
     }
     return out;

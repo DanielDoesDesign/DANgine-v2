@@ -67,7 +67,10 @@ void agentVisualSystem(Scene& scene, float dt, const Camera& camera) {
         if (ShownVisual* s = reg.get<ShownVisual>(e)) s->id = id;
         else reg.add<ShownVisual>(e, {id});
     }
+    const bool actors = actorLayerOn();
     reg.each<Visual, sprites8::Sprite8>([&](EntityId e, Visual&, sprites8::Sprite8& s) {
+        // Every agent on the engine's actor layer: smooth while it moves, on the texels at rest.
+        if (SpriteVisual* sv = reg.get<SpriteVisual>(e)) sv->actorLayer = actors;
         const BodyState* body = reg.get<BodyState>(e);
         if (!body) return;
         const glm::vec3& v = body->velocity;

@@ -94,6 +94,25 @@ texel of it. The cursor ray and the
 editor's picking use `windowCamera()`: the unsnapped camera framing only the shown part, so window
 pixels map to the world exactly at every zoom.
 
+**The actor layer (engine core, branch `port-smooth-player`).** Sprites with `SpriteVisual::actorLayer`
+(`SpriteStyle::actorLayer`) skip the low-res frame: after the upscale they are drawn into a target of
+their own at the picture's size (1080p, whatever the zoom), through the frame camera mapped onto the
+picture. Their art is sampled as hard texels, so it keeps the world's texel size while its position
+is tracked per screen pixel. While an actor moves (its blended pose differs from its tick pose) it is
+not texel-snapped; when it stops, it snaps for the frame it lands on. A pixel is dropped where the
+world frame's depth at its texel is nearer, with a slack of 0.4 m (`kActorDepthSlack`) so feet and
+blob shadows on the ground do not flicker out: buildings and terrain hide actors as before. Squadfare
+puts every agent on it (`sf_actor_layer`, 1). The scene tree shows the layer (`[actor layer]`,
+`layer=actors`).
+
+| Watch | What |
+|---|---|
+| `r_actor_sprites` | sprites drawn on the layer last frame |
+| `r_actor_layer_w`, `r_actor_layer_h` | the layer's size (the picture's) |
+| `r_player_x`, `r_player_y` | the player's point on the layer (pixels, bottom-left) |
+| `r_player_pixels` | the player's pixels that passed the depth test (GPU count, a few frames late): ~4000 in the open, 0 behind a building |
+| `r_probe_depth`, `r_probe_scene`, `r_probe_tx`, `r_probe_ty` | the player's depth at its feet, the world frame's depth at that texel, and the texel |
+
 ## Using it
 
 ```cpp
