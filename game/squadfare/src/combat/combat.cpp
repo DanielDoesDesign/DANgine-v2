@@ -2,6 +2,7 @@
 
 #include "agents/agent_factory.h"
 #include "agents/respawn/respawn.h"
+#include "combat/combat_sounds.h"
 #include "items/inventory.h"
 
 #include "agents/archetypes.h"
@@ -36,6 +37,7 @@ void Combat::init(Scene& scene) {
     particles::registerParticles(particles_);
     registerExplosions(particles_);
     projectiles_.init(particles_);
+    registerCombatSounds(); // gunshots are GunController::fire's
     trackLootTables();
     // What the events mean here. Hits: the flash and sparks, the knockback, the number.
     registerHitFlash(particles_);

@@ -119,10 +119,11 @@ bool advance(Scene& scene, Projectile& p, glm::vec3& position, float dt, std::ve
         if (wall) {
             const float speed = glm::length(p.velocity);
             const bool bounce = spec.onWorld == OnContact::Bounce;
-            if (speed > 1.0f || !bounce) onWall(wh.point, wh.normal, bounce);
-            if (!bounce) return finish(spec.onWorld, wh.point - dir * 0.01f);
             const glm::vec3 before = p.velocity;
-            p.velocity = glm::reflect(p.velocity, wh.normal) * spec.bounce;
+            const glm::vec3 after = bounce ? glm::reflect(p.velocity, wh.normal) * spec.bounce : glm::vec3(0.0f);
+            if (speed > 1.0f || !bounce) onWall(wh.point, wh.normal, bounce, glm::length(after - before));
+            if (!bounce) return finish(spec.onWorld, wh.point - dir * 0.01f);
+            p.velocity = after;
             position = wh.point + wh.normal * 0.01f;
             // Too slow to bounce again on ground it can stand on: it lies there.
             if (glm::length(p.velocity) < 0.5f && wh.normal.y > 0.7f) p.velocity = glm::vec3(0.0f), p.resting = true;
@@ -142,10 +143,10 @@ bool advance(Scene& scene, Projectile& p, glm::vec3& position, float dt, std::ve
 void projectileSystem(Scene& scene, float dt) {
     Registry& reg = scene.registry;
     struct Blast { ExplosionSpec spec; glm::vec3 at; EntityId source; int team; };
-    struct Impact { ProjectileSpec spec; glm::vec3 at, normal; };
+    struct Contact { ProjectileSpec spec; EntityId projectile; glm::vec3 at, normal; bool bounced; float impulse, age; };
     std::vector<HitRequest> hits; // applied after the loop: subscribers may add entities
     std::vector<Blast> blasts;
-    std::vector<Impact> impacts;
+    std::vector<Contact> impacts;
     std::vector<Candidate> along;
 
     reg.each<Projectile, Transform>([&](EntityId e, Projectile& p, Transform& t) {
@@ -161,7 +162,10 @@ void projectileSystem(Scene& scene, float dt) {
                                 .knockback = d > 1e-6f ? away / d * spec.knockback : glm::vec3(0.0f), .damp = spec.damp,
                                 .from = hitAt, .type = spec.hitType.empty() ? spec.name : spec.hitType});
             },
-            [&](const glm::vec3& wallAt, const glm::vec3& normal, bool) { impacts.push_back({spec, wallAt, normal}); }, what, at);
+            [&](const glm::vec3& wallAt, const glm::vec3& normal, bool bounced, float impulse) {
+                impacts.push_back({spec, e, wallAt, normal, bounced, impulse, p.age});
+            },
+            what, at);
         if (gone) {
             if (what == OnContact::Explode && !spec.explosion.empty()) {
                 if (const ExplosionSpec* x = findExplosion(spec.explosion)) blasts.push_back({*x, at, p.owner, p.team});
@@ -174,8 +178,9 @@ void projectileSystem(Scene& scene, float dt) {
     for (const HitRequest& h : hits) applyHit(scene, h);
     for (const Blast& b : blasts) explode(scene, b.spec, b.at, b.source, b.team);
     const auto& subscribers = detail::state().impact;
-    for (const Impact& i : impacts) {
-        for (std::size_t k = 0; k < subscribers.size(); ++k) subscribers[k](scene, i.spec, i.at, i.normal);
+    for (const Contact& c : impacts) {
+        const Impact i{.spec = c.spec, .projectile = c.projectile, .at = c.at, .normal = c.normal, .bounced = c.bounced, .impulse = c.impulse, .age = c.age};
+        for (std::size_t k = 0; k < subscribers.size(); ++k) subscribers[k](scene, i);
     }
 }
 
@@ -197,7 +202,7 @@ ProjectilePath predict(Scene& scene, const ProjectileSpec& spec, const glm::vec3
         const bool gone = advance(
             scene, p, position, dt, along,
             [&](EntityId target, const glm::vec3& hitAt, const glm::vec3&) { path.hits.push_back({target, hitAt}); },
-            [&](const glm::vec3& wallAt, const glm::vec3&, bool bounced) {
+            [&](const glm::vec3& wallAt, const glm::vec3&, bool bounced, float) {
                 touched = true;
                 if (bounced) path.points.push_back(wallAt), path.bounces.push_back(wallAt);
                 at = wallAt;

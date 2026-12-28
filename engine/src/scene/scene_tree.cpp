@@ -2,6 +2,7 @@
 #include <dangine/scene_tree.h>
 
 #include <dangine/components.h>
+#include <dangine/sound.h>
 #include <dangine/cvar.h>
 #include <dangine/renderer.h>
 #include <dangine/scene.h>
@@ -41,6 +42,8 @@ std::string unnamedKind(const Registry& reg, EntityId e) {
     if (reg.has<BlobShadow>(e)) return "(shadow)";
     if (reg.has<Solid>(e)) return "(solid)";
     if (reg.has<AudioListener>(e)) return "(listener)";
+    if (reg.has<MusicPlayer>(e)) return "(music)";
+    if (reg.has<SoundEmitter>(e)) return "(sound)";
     return "(entity)";
 }
 
@@ -118,6 +121,8 @@ std::vector<std::string> componentsOf(const Scene& scene, EntityId e) {
     has.operator()<Body>("Body");
     has.operator()<Interactable>("Interactable");
     has.operator()<AudioListener>("AudioListener");
+    has.operator()<SoundEmitter>("SoundEmitter");
+    has.operator()<MusicPlayer>("MusicPlayer");
     has.operator()<Portal>("Portal");
     has.operator()<Sealed>("Sealed");
     has.operator()<Squash>("Squash");

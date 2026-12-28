@@ -55,10 +55,10 @@ void Projectiles::init(particles::ParticleSystem& particles) {
     particles.define({.name = "impact", .count = 6, .speedMin = 0.5f, .speedMax = 1.5f, .lifeMin = 0.15f, .lifeMax = 0.3f,
                       .sizeStart = 0.05f, .sizeEnd = 0.02f, .colorStart = {0.8f, 0.8f, 0.75f, 1.0f}, .colorEnd = {0.5f, 0.5f, 0.5f, 1.0f},
                       .gravity = 4.0f, .drag = 3.0f, .spread = 70.0f});
-    cb::onImpact([&particles](Scene&, const cb::ProjectileSpec&, const glm::vec3& at, const glm::vec3& normal) {
+    cb::onImpact([&particles](Scene&, const cb::Impact& i) {
         particles::BurstSpec spec = *particles.find("impact");
-        spec.direction = normal;
-        particles.burst(spec, at + normal * 0.02f);
+        spec.direction = i.normal;
+        particles.burst(spec, i.at + i.normal * 0.02f);
     });
 }
 

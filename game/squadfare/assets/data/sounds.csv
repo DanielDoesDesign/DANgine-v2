@@ -1,0 +1,15 @@
+id,files,bus,volume_db,pitch,pitch_jitter,min_distance,max_distance
+disc_launcher_fire,sounds/disc_shoot.wav,sfx,-10,0.95,0.1,10,0
+machine_gun_fire,sounds/lmg_fire01.mp3,sfx,-10,0.95,0.1,10,0
+grenade_launcher_fire,sounds/grenLaunch_01.wav;sounds/grenLaunch_02.wav;sounds/grenLaunch_03.wav;sounds/grenLaunch_04.wav,sfx,1,1,0,10,0
+laser_rifle_fire,,sfx,-8,0.95,0.1,10,0
+mortar_gun_fire,,sfx,0,0.7,0.1,10,0
+plasma_launcher_fire,,sfx,-6,0.9,0.1,10,0
+shotgun_fire,,sfx,-5,0.9,0.15,10,0
+grenade_bounce,sounds/gren_bounce_01.wav;sounds/gren_bounce_02.wav;sounds/gren_bounce_03.wav,sfx,0,1,0,10,0
+disc_explosion,sounds/disc_explosion.wav,sfx,0,1,0,10,0
+grenade_explosion,sounds/gren_explosion.wav,sfx,-18.073,1,0,10,0
+bfg_explosion,sounds/gren_explosion.wav,sfx,0,0.7,0,10,0
+menu_music,music/NylonBomb/17 Nylon Bomb - Internalized Machine Fear.mp3,music,0,1,0,10,0
+pause_music,music/Misc/Fear Factory - Refueled.mp3,music,0,1,0,10,0
+gameplay_music,music/NylonBomb/01 Nylon Bomb - Mechanized Oppression.mp3;music/NylonBomb/02 Nylon Bomb - Machine Gods.mp3;music/NylonBomb/03 Nylon Bomb - Coldwire Dominion.mp3;music/NylonBomb/04 Nylon Bomb - Hostile Assembly Line.mp3;music/NylonBomb/05 Nylon Bomb - Exile From Flesh.mp3;music/NylonBomb/06 Nylon Bomb - Circuits Of Obedience.mp3;music/NylonBomb/07 Nylon Bomb - Dehumanized Design.mp3;music/NylonBomb/08 Nylon Bomb - Machine Has Spoken.mp3;music/NylonBomb/09 Nylon Bomb - Neural Containment Protocol.mp3;music/NylonBomb/10 Nylon Bomb - Deleted By Design.mp3;music/NylonBomb/11 Nylon Bomb - Broken Inside The Grid.mp3;music/NylonBomb/12 Nylon Bomb - Blood In The Server.mp3;music/NylonBomb/13 Nylon Bomb - Engineered Extinction.mp3;music/NylonBomb/14 Nylon Bomb - Cybernetic Rebellion.mp3;music/NylonBomb/15 Nylon Bomb - Touch Of The Terminal.mp3;music/NylonBomb/16 Nylon Bomb - Terminal Hate Loop.mp3;music/NylonBomb/18 Nylon Bomb - Digital Slaughterhouse.mp3;music/NylonBomb/19 Nylon Bomb - Shatter The System.mp3,music,0,1,0,10,0

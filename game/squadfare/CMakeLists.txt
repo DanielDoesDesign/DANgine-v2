@@ -12,6 +12,7 @@ add_library(squadfare_game STATIC
     src/scenes/loading_state.cpp
     src/scenes/menu_state.cpp
     src/combat/combat.cpp
+    src/combat/combat_sounds.cpp
     src/common/damage_labels.cpp
     src/common/death.cpp
     src/common/death_drop.cpp

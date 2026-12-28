@@ -37,6 +37,9 @@ struct PlayParams {
     float pitch = 1.0f;  // speed (1: as recorded)
     bool loop = false;
     std::optional<glm::vec3> position; // in the world (3D, heard from the listener); none: 2D
+    // 3D: full volume within minDistance metres, then min / distance (inverse distance, as Godot's
+    // AudioStreamPlayer3D with its unit_size); the fall stops at maxDistance (0: never).
+    float minDistance = 10.0f, maxDistance = 0.0f;
 };
 
 struct VoiceInfo {

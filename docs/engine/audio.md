@@ -33,7 +33,8 @@ domain / MIT-0). A game links `DANgine::miniaudio` and calls `registerMiniaudio(
   - A muted bus is volume 0.
 - **3D sounds** (`PlayParams::position`):
   - spatialised from the listener (`setListener`);
-  - full volume within 4 m, fading linearly to silence at 50 m.
+  - inverse distance, as Godot's `AudioStreamPlayer3D`: full volume within `minDistance` (default
+    10 m, Godot's `unit_size`), then `min / distance`; the fall stops at `maxDistance` (0: never).
 
   2D sounds skip spatialisation.
 - **Music.**
@@ -75,6 +76,42 @@ a.setListener(cameraPos, forward, up);
   name, path, format, size, and, for WAV, its length, channels and rate. `refreshAudioAssets()` reads
   the folders again; `findAudioAsset(name)` finds one.
 
+## Sound events, emitters and music players (`dangine/sound.h`)
+
+The game names its sounds; the engine plays them. All of it is engine core.
+
+- **Sound events** are the rows of the data table `sounds` (`assets/data/sounds.csv`), so the studio's
+  Tables tab edits them live. Columns:
+  - `id`: the name the game plays it by;
+  - `files`: one or more sounds, `;` between, one picked at random each play;
+  - `bus`: `master`, `music`, `sfx` (default) or `ui`;
+  - `volume_db`: its volume in dB;
+  - `pitch`, `pitch_jitter`: each play's pitch is `pitch + random(0..pitch_jitter)`, the source's
+    `pitch_scale = base + randf() * jitter`;
+  - `min_distance`, `max_distance`: as `PlayParams`.
+
+  An event with no files plays nothing, but its trigger still counts (`snd_events`). Use
+  `playSoundEvent(id, at, volumeDb)` for a one-shot (2D, or 3D at `at`), and `findSoundEvent(id)`.
+- **`SoundEmitter`** (a component, Godot's `AudioStreamPlayer3D`): an entity's sounds.
+  - `emitSound(scene, e, event, volumeDb)` plays one at the entity's world position, adding the
+    component when it has none.
+  - One voice at a time: a new play cuts the last, as Godot's `max_polyphony` 1.
+  - `soundEmitterSystem` moves each playing voice with its entity every frame, and plays `autoplay`
+    emitters once. A sound still playing when its entity goes stays where it was.
+  - `positional` false: heard 2D.
+- **`MusicPlayer`** (a component): the music a scene wants.
+  - The present player with the highest `priority` plays its event's files. One file loops. Several
+    are a playlist, played in order (or `shuffle`, never the same track twice running), back to the
+    first after the last.
+  - A player that loses the music to a higher one keeps its track and place, and resumes there when it
+    wins again: a pause track over a level's playlist.
+  - A scene with no player leaves the music as it is, so a loading screen keeps the menu's. An empty
+    event stops it.
+  - `musicPlayerSystem` runs every frame on the current scene (for a paused state, the level's
+    beneath it). `fade`: seconds to fade in.
+
+The game host runs both systems after `audioListenerSystem`.
+
 ## Cvars, commands, watches
 
 - **Cvars:**
@@ -87,12 +124,16 @@ a.setListener(cameraPos, forward, up);
   - `snd_play <sound> [bus] [volume] [pitch] [loop]`: play a sound;
   - `snd_stop [voice|all]`: stop one sound, or all of them;
   - `snd_music <track> [fade] | stop [fade] | pause | resume | seek <s>`: the music;
-  - `snd_voices`: buses, music and voices.
+  - `snd_voices`: buses, music and voices;
+  - `snd_events [filter]`: the sound events, with how often each has played;
+  - `snd_event <id> [x y z]`: play a sound event, 2D or at a point.
 - **Watches:**
   - `snd_voices`: voices playing;
   - `snd_music_pos`: the music's position;
   - `snd_music_playing`: 1 while music plays;
-  - `snd_listener_x`, `snd_listener_y`, `snd_listener_z`: where sound is heard from.
+  - `snd_listener_x`, `snd_listener_y`, `snd_listener_z`: where sound is heard from;
+  - `snd_emitters`: SoundEmitters whose sound is playing;
+  - `snd_events_played`: sound events played since start.
 
 ## The tools
 

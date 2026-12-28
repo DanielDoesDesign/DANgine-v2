@@ -1,4 +1,5 @@
 #include "scenes/menu_state.h"
+#include "scenes/scene_music.h"
 
 #include "ui/panels/title/title_panel.h"
 
@@ -25,6 +26,7 @@ void MenuState::enter(Scene& scene) {
     }
     panels_.define("title", [this] { return titleMediator([this] { pendingLevels_ = true; }); });
     goTo(page_);
+    addSceneMusic(scene, "menu_music");
     watch("sf_select_map", [this] { return static_cast<double>(levels_.mapIndex()); }, "the level select's map: its index among the game type's maps");
     watch("ui_menu_panels", [this] { return panels_.empty() ? 0.0 : 1.0; }, "1 while the menu shows a dangine_ui panel (the title)");
 }

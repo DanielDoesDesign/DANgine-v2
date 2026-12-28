@@ -2,6 +2,7 @@
 
 #include "agents/movement/move_actions.h"
 #include "agents/visual/torso.h"
+#include "combat/combat_sounds.h"
 #include "guns/fire_modes.h"
 #include "guns/gun_aim.h"
 #include "items/inventory.h"
@@ -262,7 +263,9 @@ bool GunController::fire(Scene& scene, EntityId shooter, const GunSpec& gun, con
     Shot shot{scene, gun, shooter, team ? team->id : cb::kNoTeam, planned->muzzle, planned->dir, planned->aim, *particles_};
     // _try_consume_ammo: a gun with an ammo type takes one from the shooter's inventory (none: free).
     if (Inventory* inv = scene.registry.get<Inventory>(shooter); inv && !gun.ammo.empty() && !inv->consume(gun.ammo, 1)) return false;
-    return (*mode)(shot);
+    if (!(*mode)(shot)) return false;
+    playGunSound(scene, shooter, gun); // GunshotAudio.play() on every shot
+    return true;
 }
 
 EntityId GunController::fireFromPlayer(Scene& scene, const std::string& projectile, const glm::vec3* target) {

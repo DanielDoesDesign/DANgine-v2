@@ -1,4 +1,5 @@
 #include "scenes/level_state.h"
+#include "scenes/scene_music.h"
 #include "buildings/building.h"
 #include "buildings/building_visual.h"
 #include "buildings/economy.h"
@@ -130,6 +131,7 @@ void LevelState::enter(Scene& scene) {
         wirePlayer(s, playerRules_, startVisual_.empty() ? (v ? v->value : "") : startVisual_);
         if (s.player) spawnCameraRig(s, s.player->body().position); // the view, made with each level
         spawnPlayerTracker(s, ctx_->renderer);
+        addSceneMusic(s, "gameplay_music"); // with each level built: the playlist from its first track
     };
     // The editor's Properties: a player_start picks the player's character from a dropdown.
     registerParamChoices("characters", characterIds);

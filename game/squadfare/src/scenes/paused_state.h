@@ -19,6 +19,7 @@ class PausedState final : public dangine::SceneState {
 public:
     PausedState(dangine::SceneMachine& machine, LevelLoad& load) : machine_(machine), load_(load) {}
     void enter(dangine::Scene& scene) override;
+    void exit(dangine::Scene& scene) override;
     void render(dangine::Scene& scene, dangine::SceneFrame& f) override;
     bool onEscape(dangine::Scene& scene) override;
 
@@ -26,6 +27,7 @@ private:
     dangine::SceneMachine& machine_;
     LevelLoad& load_;
     PauseMenu menu_;
+    dangine::EntityId music_ = dangine::kNoEntity; // the pause track's player, in the level's scene
 };
 
 } // namespace squadfare

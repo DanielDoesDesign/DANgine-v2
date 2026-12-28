@@ -52,7 +52,9 @@ have `health` (the source's grenade): each bounce costs it the change in its spe
 and the lifetime is only the longest fuse. `fire(scene, name, origin,
 dir, owner, team)` launches one: an entity with a Transform and a `Projectile`. Each tick it moves,
 meets the level along its path (`CollisionWorld::raycast`) and the hurtboxes on the way (grown by
-its radius, nearest first); its owner is never hit. `onImpact(fn)` hears it meet the level.
+its radius, nearest first); its owner is never hit. `onImpact(fn)` hears it meet the level: a
+`combat::Impact` with the projectile, the point and normal, whether it bounced, the bounce's impulse
+(the change in velocity, m/s) and its age. Bounces slower than 1 m/s are not reported.
 `hitscan(scene, origin, dir, range, ignore)` is the instant version: the first hurtbox or wall.
 `predictProjectile(scene, spec, origin, velocity, owner, dt)` runs a shot ahead with the system's own
 step (the same function: gravity, bounces, a bouncing projectile's health, its fuse) against the level

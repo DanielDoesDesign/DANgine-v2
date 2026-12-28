@@ -1,6 +1,7 @@
 // Engine entry point and main loop.
 #include "core/engine_state.h"
 #include "audio/audio_backends.h"
+#include <dangine/sound.h>
 #include <dangine/services.h>
 #include "core/frame_timing.h"
 #include "core/input_impl.h"
@@ -218,6 +219,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
     EngineCVars cv = registerEngineCVars();
     registerServiceCommands(); // the service locator (services.h), first: everything after may use it
     registerAudio();           // the audio service's backends, cvars and commands (audio.h)
+    registerSoundEvents();     // sound events, emitters and music players (sound.h)
     registerEngineCommands(e);
     registerHitchWatches(e);
     draw::registerDraw();

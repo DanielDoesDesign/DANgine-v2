@@ -80,8 +80,17 @@ struct ScanHit {
 };
 ScanHit hitscan(Scene& scene, const glm::vec3& origin, const glm::vec3& dir, float range, EntityId ignore = kNoEntity);
 
-// A projectile met the level (a wall, the floor): where, the surface normal, and what it did.
-using ImpactFn = std::function<void(Scene&, const ProjectileSpec&, const glm::vec3& at, const glm::vec3& normal)>;
+// A projectile met the level (a wall, the floor): which, where, the surface normal, and what it did.
+// Reported when it stops there, or bounces faster than 1 m/s.
+struct Impact {
+    const ProjectileSpec& spec;
+    EntityId projectile = kNoEntity; // gone already when it did not bounce
+    glm::vec3 at{0.0f}, normal{0.0f};
+    bool bounced = false;
+    float impulse = 0.0f; // the change in its velocity, m/s (Godot's grenade: vel_change)
+    float age = 0.0f;     // its seconds in flight
+};
+using ImpactFn = std::function<void(Scene&, const Impact&)>;
 void onImpact(ImpactFn fn);
 
 // Moves every Projectile by dt and applies what it meets (combatSystem calls it).

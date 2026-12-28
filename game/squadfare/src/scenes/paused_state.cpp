@@ -1,4 +1,5 @@
 #include "scenes/paused_state.h"
+#include "scenes/scene_music.h"
 
 #include <dangine/console.h>
 #include <dangine/cvar.h>
@@ -10,7 +11,15 @@ namespace squadfare {
 
 using namespace dangine;
 
-void PausedState::enter(Scene&) { menu_.open(); }
+void PausedState::enter(Scene& scene) {
+    menu_.open();
+    music_ = addSceneMusic(scene, "pause_music", kPauseMusicPriority); // over the level's, which waits
+}
+
+void PausedState::exit(Scene& scene) {
+    if (scene.registry.alive(music_)) scene.registry.destroy(music_);
+    music_ = kNoEntity;
+}
 
 void PausedState::render(Scene&, SceneFrame& f) {
     Renderer& r = f.frame.renderer;

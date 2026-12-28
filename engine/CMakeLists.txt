@@ -22,6 +22,9 @@ add_library(dangine STATIC
     src/audio/audio.cpp
     src/audio/null_audio.cpp
     src/audio/simulated_audio.cpp
+    src/audio/sound_events.cpp
+    src/audio/sound_emitter.cpp
+    src/audio/music_player.cpp
     src/core/jobs.cpp
     src/core/parallel_task.cpp
     src/core/profiler.cpp

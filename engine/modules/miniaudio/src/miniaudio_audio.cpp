@@ -12,6 +12,7 @@
 #include <miniaudio.h>
 
 #include <algorithm>
+#include <limits>
 #include <array>
 #include <memory>
 #include <string>
@@ -20,9 +21,6 @@
 namespace dangine {
 
 namespace {
-
-// 3D sounds: full volume within kNear metres of the listener, fading linearly to silence at kFar.
-constexpr float kNear = 4.0f, kFar = 50.0f;
 
 class MiniaudioAudio final : public AudioService {
 public:
@@ -79,7 +77,7 @@ public:
         ma_sound_set_volume(m, std::max(0.0f, params.volume));
         ma_sound_set_pitch(m, std::max(0.01f, params.pitch));
         ma_sound_set_looping(m, params.loop ? MA_TRUE : MA_FALSE);
-        if (params.position) place(m, *params.position);
+        if (params.position) place(m, params);
         ma_sound_start(m);
         voices_.push_back(std::move(v));
         return voices_.back().info.id;
@@ -107,7 +105,7 @@ public:
         Voice* v = find(id);
         if (!v) return;
         v->info.params.position = position;
-        place(&v->sound->sound, position);
+        place(&v->sound->sound, v->info.params);
     }
     std::vector<VoiceInfo> voices() const override {
         std::vector<VoiceInfo> out;
@@ -224,12 +222,16 @@ private:
             if (v.info.id == id) return &v;
         return nullptr;
     }
-    static void place(ma_sound* s, const glm::vec3& p) {
+    // 3D: inverse distance (Godot's AudioStreamPlayer3D): full volume within minDistance, then
+    // min / distance; the fall stops at maxDistance (0: never).
+    static void place(ma_sound* s, const PlayParams& p) {
         ma_sound_set_spatialization_enabled(s, MA_TRUE);
-        ma_sound_set_attenuation_model(s, ma_attenuation_model_linear);
-        ma_sound_set_min_distance(s, kNear);
-        ma_sound_set_max_distance(s, kFar);
-        ma_sound_set_position(s, p.x, p.y, p.z);
+        ma_sound_set_attenuation_model(s, ma_attenuation_model_inverse);
+        ma_sound_set_rolloff(s, 1.0f);
+        ma_sound_set_min_distance(s, std::max(0.01f, p.minDistance));
+        ma_sound_set_max_distance(s, p.maxDistance > 0.0f ? std::max(p.minDistance, p.maxDistance) : std::numeric_limits<float>::max());
+        const glm::vec3 at = p.position.value_or(glm::vec3(0.0f));
+        ma_sound_set_position(s, at.x, at.y, at.z);
     }
     void endMusic() {
         music_.reset();

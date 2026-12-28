@@ -52,9 +52,37 @@ Status: **steps 1 to 5 done** (branch `effects`). The API, the tools and the rea
    child. The source heard from its camera. Checked over MCP: the listener stays 1.5 m over the player
    as they walk. Status: done.
 
-Later: the settings screen's volume slider on `snd_master`,
-Squadfare's sound bank (what each event sounds like, as it registers particles; the source's 11 SFX
-ids, its UI sounds and its menu and pause music: `port/AUDIT.md`, Globals).
+7. **Sounds in the game (engine core; Squadfare triggers them).** The user, 2026-12-29: a spatial
+   sound emitter component for entities, the source's trigger conditions, and the sound and music
+   components on the engine side.
+   - **Engine:** sound events (the `sounds` data table), the `SoundEmitter` and `MusicPlayer`
+     components and their systems (`docs/engine/audio.md`). Attenuation is now Godot's: inverse
+     distance from 10 m.
+   - **The combat module:** `onImpact` now reports a `combat::Impact`: the projectile, whether it
+     bounced, the bounce's impulse, and its age.
+   - **Squadfare** (`combat/combat_sounds.h`, `scenes/scene_music.h`; values from the source's scenes
+     in `sounds.csv`):
+     - gunshots: `<gun id>_fire` on every shot, from a `gun_sound` child of the shooter;
+     - grenade bounces: impulse over 0.5, at most one per 0.1 s, at lerp(−18, −4) dB;
+     - explosions, by the explosion's name;
+     - music: the menu track, the gameplay playlist (built with each level), and the pause track over
+       it.
+
+     The source's laser, mortar, plasma and shotgun had no sound file: their events have none.
+   - Checked over MCP with miniaudio and the master at 0:
+     - menu music;
+     - the playlist from track 01 in the Gym, moving to 02 when a track ends;
+     - pause plays its own track, and resuming goes on at the same second;
+     - disc shots at −10 dB with a jittered pitch;
+     - a grenade's launch, bounces and explosion counted (`snd_events`).
+
+   Status: done.
+
+Later:
+- the settings screen's volume slider on `snd_master`;
+- the source's UI sounds (`UISoundRouter`);
+- stopping the music at game over (the source's GAME_OVER);
+- the 11 sfx_database ids, which the source never plays by id.
 
 ## What the source does (what audio has to cover)
 
