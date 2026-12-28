@@ -57,3 +57,9 @@ shots a second, recovering 6.25) climbs 5 degrees a second and reaches its 15 af
 shows the nearest of its seven pitch columns. The wheel cycles the guns (down: next); `sf_pitch 0..6`
 holds a fixed level as the source's wheel did, `sf_pitch auto` goes back. The projectile arc
 (`sf_aim_predict`) draws where that shot goes.
+
+The arc and the `first_bounce` angle each run simulated flights, so they are kept cheap:
+- **Gated:** while the shot keeps changing (walking, the jetpack), the angle is solved again at most every `sf_aim_solve_ticks` ticks (6, 10 a second), and the arc runs again at most every `sf_aim_arc_frames` frames (3).
+- **Off when extreme:** above the aimed point by more than `sf_aim_max_height` (12 m), a lobbing gun takes its angle from the formula (`combat::ballisticPitch`, no flights) and draws no arc.
+
+Before this, jetting high with the grenade launcher ran about 5,000 raycasts a tick. A debug frame took 86 ms; it now takes about 3 ms. The profiler zones are `gun track` and `aim prediction`.

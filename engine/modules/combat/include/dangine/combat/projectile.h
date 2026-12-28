@@ -110,7 +110,8 @@ ProjectilePath predictFirstContact(Scene& scene, const ProjectileSpec& spec, con
 // The launch pitch whose first contact with the level lands at `target`'s distance along `flatDir`
 // (the shot's heading; the power stays `speed`): sampled every stepDeg from minDeg to maxDeg, then
 // halved `refine` times at the first crossing (the flatter arc, or the lob with highArc). Out of
-// reach: the pitch that comes nearest, `reaches` false.
+// reach: the pitch that comes nearest, `reaches` false. A point no flight can reach within the
+// projectile's lifetime (farther than speed x lifetime) is answered by ballisticPitch, with no flights.
 struct LaunchAimOptions {
     float minDeg = -80.0f, maxDeg = 80.0f, stepDeg = 5.0f;
     int refine = 8;
@@ -124,5 +125,12 @@ struct LaunchAim {
 };
 LaunchAim solveLaunchPitch(Scene& scene, const ProjectileSpec& spec, const glm::vec3& origin, const glm::vec3& flatDir, float speed,
                            const glm::vec3& target, const LaunchAimOptions& options = {});
+
+// The same answer in open air, from the formula (no level, no flights: costs nothing): the pitch whose
+// parabola passes through `target` (the flatter one, or the lob with highArc). Out of reach: the pitch
+// that goes farthest toward it (45 degrees on flat ground, flatter from above), `reaches` false.
+// `contact`: where that pitch comes down to the target's height. No gravity: straight at it.
+LaunchAim ballisticPitch(const glm::vec3& origin, const glm::vec3& flatDir, float speed, float gravity, const glm::vec3& target,
+                         bool highArc = false);
 
 } // namespace dangine::combat

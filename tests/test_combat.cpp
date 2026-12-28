@@ -243,3 +243,35 @@ TEST_CASE("hitscan: the nearest hurtbox, unless a wall comes first; the ignored 
     CHECK(h.world);
     CHECK(h.distance == doctest::Approx(2.0f));
 }
+
+TEST_CASE("launch pitch: a reachable point is landed on; past the lifetime's reach, the formula answers") {
+    resetCombat();
+    Scene scene;
+    floor(scene);
+    defineProjectile({.name = "lob", .speed = 7.0f, .lifetime = 2.6f, .radius = 0.08f, .gravity = 9.8f, .bounce = 0.6f,
+                      .onWorld = OnContact::Bounce, .onExpire = OnContact::Explode});
+    const ProjectileSpec& lob = *findProjectile("lob");
+    const glm::vec3 from{0.0f, 1.0f, 0.0f}, ahead{1.0f, 0.0f, 0.0f};
+
+    const LaunchAim near = solveLaunchPitch(scene, lob, from, ahead, lob.speed, {3.0f, 0.0f, 0.0f});
+    CHECK(near.reaches);
+    CHECK(near.contact.x == doctest::Approx(3.0f).epsilon(0.05));
+    // The level is flat: the formula (open air) agrees with the flights, within their 1/60 s steps.
+    const LaunchAim open = ballisticPitch(from, ahead, lob.speed, lob.gravity, {3.0f, 0.0f, 0.0f});
+    CHECK(open.reaches);
+    CHECK(std::abs(open.pitchDeg - near.pitchDeg) < 1.5f);
+
+    // 40 m away and 30 m below: farther than 7 m/s x 2.6 s, so no flight is run.
+    const glm::vec3 high{0.0f, 30.0f, 0.0f}, far{40.0f, 0.0f, 0.0f};
+    const LaunchAim out = solveLaunchPitch(scene, lob, high, ahead, lob.speed, far);
+    CHECK_FALSE(out.reaches);
+    const float h = high.y - far.y; // the farthest pitch from h above: tan = v / sqrt(v^2 + 2 g h)
+    CHECK(out.pitchDeg == doctest::Approx(glm::degrees(std::atan(7.0f / std::sqrt(49.0f + 2.0f * 9.8f * h)))).epsilon(0.001));
+
+    // Flat ground, out of reach: 45 degrees, landing at v^2 / g.
+    const LaunchAim flat = ballisticPitch({0, 0, 0}, ahead, 7.0f, 9.8f, {20.0f, 0.0f, 0.0f});
+    CHECK_FALSE(flat.reaches);
+    CHECK(flat.pitchDeg == doctest::Approx(45.0f));
+    CHECK(flat.contact.x == doctest::Approx(49.0f / 9.8f).epsilon(0.001));
+    resetCombat();
+}

@@ -63,7 +63,11 @@ it ends, its time). Squadfare's aim controller draws it (the projectile arc). Wa
 `solveLaunchPitch(scene, spec, origin, flatDir, speed, target, options)` finds the launch pitch whose
 first touch lands at the target's distance (with gravity: the flat-ground answer, then a few launches
 either side of it and halving; else sampled every `stepDeg`), the flatter arc or the lob, or the
-nearest when out of reach (`reaches` false).
+nearest when out of reach (`reaches` false). A target farther than `speed x lifetime` cannot be reached
+by any flight. That case runs no flights (from high up, each would fly its whole lifetime in the air):
+`ballisticPitch` answers it. `ballisticPitch(origin, flatDir, speed, gravity, target, highArc)` is the
+open-air formula, with no level and no flights. It gives the pitch through the target or, out of reach,
+the farthest pitch (45 degrees on flat ground, flatter from above), plus where that pitch comes down.
 
 **Explosions** (`explosion.h`, the source's `explosion.gd`). `defineExplosion(ExplosionSpec)`:
 radius, expand time, damage and knockback at the centre, falloff powers, the knockback's

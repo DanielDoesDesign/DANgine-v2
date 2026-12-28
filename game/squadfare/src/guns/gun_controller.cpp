@@ -6,6 +6,7 @@
 #include "guns/gun_aim.h"
 #include "items/inventory.h"
 
+#include <dangine/profiler.h>
 #include <dangine/agent.h>
 #include <dangine/combat/projectile.h>
 #include <dangine/combat/team.h>
@@ -60,10 +61,21 @@ std::optional<ShotPlan> shotFrom(const Scene& scene, EntityId shooter, const Gun
     return ShotPlan{&gun, t->position + glm::vec3(0.0f, kMuzzleHeight, 0.0f) + *flat * 0.3f,
                     glm::normalize(*flat * std::cos(up) + glm::vec3(0.0f, std::sin(up), 0.0f)), aim ? *aim : t->position + *flat};
 }
+CVar* g_maxHeight = nullptr;  // sf_aim_max_height
+CVar* g_solveTicks = nullptr; // sf_aim_solve_ticks
 } // namespace
+
+bool GunController::tooHighForArcs(const glm::vec3& muzzle, const glm::vec3& at) {
+    const float limit = g_maxHeight ? g_maxHeight->asFloat() : 0.0f;
+    return limit > 0.0f && muzzle.y - at.y > limit;
+}
 
 void GunController::init(Scene& scene, particles::ParticleSystem& particles) {
     particles_ = &particles;
+    g_maxHeight = cvars().add("sf_aim_max_height", "12",
+                              "Squadfare aim: above the aimed point by more than this (metres), a lobbing gun aims by the formula (no simulated flights) and its arc is not drawn; 0: never");
+    g_solveTicks = cvars().add("sf_aim_solve_ticks", "6",
+                               "Squadfare aim: while the shot keeps changing, a lobbing gun's launch angle is solved again at most every this many ticks (6: 10 a second)");
     registerProjectileLauncher();
     registerShotgun();
     registerLaserRifle();
@@ -157,6 +169,8 @@ int GunController::pitch() const {
 }
 
 void GunController::track(Scene& scene) {
+    DANGINE_ZONE("gun track");
+    ++sinceSolve_;
     const GunSpec* gun = active();
     if (!gun || !ground_) { trackedDeg_ = 0.0f, reaches_ = true; return; }
     const auto shot = shotFrom(scene, scene.playerEntity, *gun, &*ground_, 0.0f);
@@ -165,10 +179,19 @@ void GunController::track(Scene& scene) {
     const glm::vec3 to = *ground_ - shot->muzzle;
     if (gunAim(gun->id).mode == AimMode::FirstBounce) {
         if (const cb::ProjectileSpec* spec = cb::findProjectile(gun->projectile)) {
-            // Solved again only when the gun, the muzzle or the point moved (a few launches each time).
-            if (solvedGun_ == gun && glm::length(solvedFrom_ - shot->muzzle) < 0.01f && glm::length(solvedAt_ - *ground_) < 0.01f) return; // (reaches_ as solved)
-            solvedGun_ = gun, solvedFrom_ = shot->muzzle, solvedAt_ = *ground_;
             const float speed = gun->speed > 0.0f ? gun->speed : spec->speed; // projectile_launcher.cpp
+            if (tooHighForArcs(shot->muzzle, *ground_)) { // far above it (the jetpack): the formula, no flights
+                const cb::LaunchAim open = cb::ballisticPitch(shot->muzzle, flat, speed, spec->gravity, *ground_);
+                trackedDeg_ = std::clamp(open.pitchDeg, -80.0f, 80.0f), reaches_ = open.reaches;
+                solvedGun_ = nullptr; // back down: solved at once
+                return;
+            }
+            // Solved again only when the gun, the muzzle or the point moved (a few launches each time),
+            // and while they keep moving at most every sf_aim_solve_ticks ticks (the last answer meanwhile).
+            const bool fresh = solvedGun_ != gun;
+            if (!fresh && glm::length(solvedFrom_ - shot->muzzle) < 0.01f && glm::length(solvedAt_ - *ground_) < 0.01f) return; // (reaches_ as solved)
+            if (!fresh && sinceSolve_ < (g_solveTicks ? g_solveTicks->asInt() : 0)) return;
+            solvedGun_ = gun, solvedFrom_ = shot->muzzle, solvedAt_ = *ground_, sinceSolve_ = 0;
             const cb::LaunchAim solved = cb::solveLaunchPitch(scene, *spec, shot->muzzle, flat, speed, *ground_);
             trackedDeg_ = solved.pitchDeg, reaches_ = solved.reaches;
             return;

@@ -247,6 +247,13 @@ LaunchAim solveLaunchPitch(Scene& scene, const ProjectileSpec& spec, const glm::
         return predictFirstContact(scene, spec, origin, (flat * std::cos(r) + glm::vec3(0.0f, std::sin(r), 0.0f)) * speed, o.dt);
     };
     const auto error = [&](const ProjectilePath& p) { return glm::dot(p.end - origin, flat) - want; };
+    // Farther than any flight goes in its lifetime: the formula's farthest pitch, no flights (from high
+    // up, each would fly its whole lifetime in the air: dozens of them a tick).
+    if (spec.lifetime > 0.0f && want > speed * spec.lifetime) {
+        LaunchAim far = ballisticPitch(origin, flat, speed, spec.gravity, target, o.highArc);
+        far.pitchDeg = std::clamp(far.pitchDeg, o.minDeg, o.maxDeg), far.reaches = false;
+        return far;
+    }
     const auto bisect = [&](float lo, float hi, float errLo) {
         for (int n = 0; n < o.refine; ++n) {
             const float mid = 0.5f * (lo + hi);
@@ -294,6 +301,28 @@ LaunchAim solveLaunchPitch(Scene& scene, const ProjectileSpec& spec, const glm::
         return bisect(pitch[a], pitch[b], err[a]);
     }
     return best; // out of reach: the pitch that comes nearest
+}
+
+LaunchAim ballisticPitch(const glm::vec3& origin, const glm::vec3& flatDir, float speed, float gravity, const glm::vec3& target, bool highArc) {
+    const glm::vec3 flat = glm::normalize(glm::vec3(flatDir.x, 0.0f, flatDir.z));
+    const float x = std::max(glm::dot(target - origin, flat), 1e-3f), y = target.y - origin.y;
+    if (gravity <= 0.0f || speed <= 0.0f) return {glm::degrees(std::atan2(y, x)), target, speed > 0.0f};
+    const float v2 = speed * speed, g = gravity;
+    const float disc = v2 * v2 - g * (g * x * x + 2.0f * y * v2);
+    LaunchAim out;
+    if (disc >= 0.0f) {
+        out.pitchDeg = glm::degrees(std::atan((v2 + (highArc ? 1.0f : -1.0f) * std::sqrt(disc)) / (g * x)));
+        out.reaches = true;
+    } else { // the farthest pitch from a height h above the target: tan = v / sqrt(v^2 + 2 g h)
+        const float k = v2 - 2.0f * g * y;
+        out.pitchDeg = k > 0.0f ? glm::degrees(std::atan(speed / std::sqrt(k))) : 45.0f;
+    }
+    // Where it comes down to the target's height (the apex, when it never does).
+    const float r = glm::radians(out.pitchDeg), vx = speed * std::cos(r), vy = speed * std::sin(r);
+    const float under = vy * vy - 2.0f * g * y;
+    const float t = under >= 0.0f ? (vy + std::sqrt(under)) / g : std::max(vy / g, 0.0f);
+    out.contact = origin + flat * (vx * t) + glm::vec3(0.0f, vy * t - 0.5f * g * t * t, 0.0f);
+    return out;
 }
 
 } // namespace dangine::combat

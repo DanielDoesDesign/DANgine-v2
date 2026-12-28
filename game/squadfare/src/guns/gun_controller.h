@@ -76,6 +76,9 @@ public:
     float pitchDegrees() const; // the arm's angle now, degrees (+ up): tracked plus recoil, or sf_pitch's level
     // The shot the player's gun in hand would fire towards `aim` (none: no gun, no player, no aim).
     std::optional<ShotPlan> plan(const dangine::Scene& scene, const glm::vec3* aim) const;
+    // The muzzle is too far above the aimed point for simulated arcs (sf_aim_max_height): the launch
+    // angle comes from the formula and the arc is not drawn.
+    static bool tooHighForArcs(const glm::vec3& muzzle, const glm::vec3& at);
 
 private:
     // One shot of `gun` from `shooter` towards `aim`, the arm raised `pitchDeg`.
@@ -96,6 +99,7 @@ private:
     bool reaches_ = true;     // first_bounce: the point is in reach
     const GunSpec* solvedGun_ = nullptr; // what the last first_bounce solve was for
     glm::vec3 solvedFrom_{0.0f}, solvedAt_{0.0f};
+    int sinceSolve_ = 0; // ticks since that solve (sf_aim_solve_ticks)
     int shots_ = 0;
 };
 

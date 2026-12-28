@@ -2,6 +2,7 @@
 #include "guns/fire_modes.h"
 #include "guns/gun_controller.h"
 
+#include <dangine/profiler.h>
 #include <dangine/collision.h>
 #include <dangine/combat/explosion.h>
 #include <dangine/combat/projectile.h>
@@ -26,6 +27,7 @@ CVar* g_tilt = nullptr;
 CVar* g_radius = nullptr;
 CVar* g_debug = nullptr;
 CVar* g_predict = nullptr;
+CVar* g_arcFrames = nullptr; // sf_aim_arc_frames
 constexpr glm::vec4 kArc{1.0f, 0.62f, 0.12f, 1.0f};       // the projectile arc: orange
 constexpr glm::vec4 kArcFaint{1.0f, 0.62f, 0.12f, 0.45f};
 constexpr glm::vec4 kBounce{0.3f, 0.85f, 1.0f, 1.0f};     // a bounce: light blue
@@ -45,6 +47,7 @@ void AimController::init() {
     g_radius = cv.add("sf_aim_radius", "20", "Squadfare aim: the farthest the aim target goes from the body, metres");
     g_debug = cv.add("sf_aim_debug", "1", "Squadfare aim: draw the aim gizmo, the iso compensation (the corrected plane's circle and directions, the aim line, the target)");
     g_predict = cv.add("sf_aim_predict", "1", "Squadfare aim: draw the projectile arc, where the gun in hand's shot would go (bounces, hits, its end)");
+    g_arcFrames = cv.add("sf_aim_arc_frames", "3", "Squadfare aim: while the shot keeps changing, the projectile arc is run again at most every this many frames (it also refreshes every 6 for moving hurtboxes)");
     watch("sf_arc_points", [] { return g_arc.points; }, "Squadfare aim: the projectile arc's points last drawn (0: none)");
     watch("sf_arc_bounces", [] { return g_arc.bounces; }, "Squadfare aim: the projectile arc's bounces");
     watch("sf_arc_hits", [] { return g_arc.hits; }, "Squadfare aim: the hurtboxes the projectile arc meets");
@@ -110,6 +113,7 @@ void AimController::drawDebug() const {
 }
 
 void AimController::drawPrediction(Scene& scene, const GunController& guns) const {
+    DANGINE_ZONE("aim prediction");
     g_arc = {};
     if (!g_predict || !g_predict->asBool()) return;
     const std::optional<ShotPlan> shot = guns.plan(scene, valid_ ? &target_ : nullptr);
@@ -119,14 +123,17 @@ void AimController::drawPrediction(Scene& scene, const GunController& guns) cons
     if (gun.fire == "projectile") {
         const combat::ProjectileSpec* spec = combat::findProjectile(gun.projectile);
         if (!spec) return;
+        if (spec->gravity > 0.0f && GunController::tooHighForArcs(shot->muzzle, shot->aim)) return; // too far above it: no arc (sf_aim_max_height)
         const float speed = gun.speed > 0.0f ? gun.speed : spec->speed; // projectile_launcher.cpp
-        // Run again when the shot changed, else a few times a second (the hurtboxes move).
+        // Run again when the shot changed (at most every sf_aim_arc_frames frames), else a few times a
+        // second (the hurtboxes move).
         static combat::ProjectilePath path;
         static glm::vec3 lastFrom{0.0f}, lastVel{0.0f};
         static std::string lastSpec;
         static int age = 0;
         const glm::vec3 vel = shot->dir * speed;
-        if (++age > 6 || lastSpec != spec->name || glm::length(lastFrom - shot->muzzle) > 1e-3f || glm::length(lastVel - vel) > 1e-3f) {
+        const bool changed = glm::length(lastFrom - shot->muzzle) > 1e-3f || glm::length(lastVel - vel) > 1e-3f;
+        if (++age > 6 || lastSpec != spec->name || (changed && age >= (g_arcFrames ? g_arcFrames->asInt() : 0))) {
             path = combat::predictProjectile(scene, *spec, shot->muzzle, vel, me);
             lastFrom = shot->muzzle, lastVel = vel, lastSpec = spec->name, age = 0;
         }
