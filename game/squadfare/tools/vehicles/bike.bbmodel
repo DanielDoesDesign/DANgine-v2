@@ -1,0 +1,535 @@
+{
+ "meta": {
+  "format_version": "4.10",
+  "model_format": "free",
+  "box_uv": false
+ },
+ "name": "bike",
+ "resolution": {
+  "width": 16,
+  "height": 16
+ },
+ "elements": [
+  {
+   "name": "meshinstance3d",
+   "type": "cube",
+   "uuid": "31158fce-f770-41d4-b199-dd8f65d5fb6c",
+   "from": [
+    -12.3696,
+    3.2335999999999996,
+    -14.1344
+   ],
+   "to": [
+    -2.7696000000000005,
+    6.4336,
+    -4.534400000000001
+   ],
+   "origin": [
+    -7.5696,
+    4.8336,
+    -9.3344
+   ],
+   "rotation": [
+    -0.0,
+    0.0,
+    90.0
+   ],
+   "autouv": 0,
+   "color": 0,
+   "faces": {
+    "north": {
+     "uv": [
+      1,
+      1,
+      3,
+      3
+     ],
+     "texture": 0
+    },
+    "south": {
+     "uv": [
+      1,
+      1,
+      3,
+      3
+     ],
+     "texture": 0
+    },
+    "west": {
+     "uv": [
+      1,
+      1,
+      3,
+      3
+     ],
+     "texture": 0
+    },
+    "east": {
+     "uv": [
+      1,
+      1,
+      3,
+      3
+     ],
+     "texture": 0
+    },
+    "down": {
+     "uv": [
+      1,
+      1,
+      3,
+      3
+     ],
+     "texture": 0
+    },
+    "up": {
+     "uv": [
+      1,
+      1,
+      3,
+      3
+     ],
+     "texture": 0
+    }
+   }
+  },
+  {
+   "name": "meshinstance3d2",
+   "type": "cube",
+   "uuid": "f622ad4e-da8b-4e35-8a49-1b63867f0921",
+   "from": [
+    -12.3696,
+    3.2335999999999996,
+    4.8608
+   ],
+   "to": [
+    -2.7696000000000005,
+    6.4336,
+    14.460799999999999
+   ],
+   "origin": [
+    -7.5696,
+    4.8336,
+    9.6608
+   ],
+   "rotation": [
+    -0.0,
+    0.0,
+    90.0
+   ],
+   "autouv": 0,
+   "color": 0,
+   "faces": {
+    "north": {
+     "uv": [
+      1,
+      1,
+      3,
+      3
+     ],
+     "texture": 0
+    },
+    "south": {
+     "uv": [
+      1,
+      1,
+      3,
+      3
+     ],
+     "texture": 0
+    },
+    "west": {
+     "uv": [
+      1,
+      1,
+      3,
+      3
+     ],
+     "texture": 0
+    },
+    "east": {
+     "uv": [
+      1,
+      1,
+      3,
+      3
+     ],
+     "texture": 0
+    },
+    "down": {
+     "uv": [
+      1,
+      1,
+      3,
+      3
+     ],
+     "texture": 0
+    },
+    "up": {
+     "uv": [
+      1,
+      1,
+      3,
+      3
+     ],
+     "texture": 0
+    }
+   }
+  },
+  {
+   "name": "meshinstance3d3",
+   "type": "cube",
+   "uuid": "34d1428a-aacc-42bd-a9e4-c7ada1f9e5c6",
+   "from": [
+    2.9135999999999997,
+    3.2335999999999996,
+    -14.1344
+   ],
+   "to": [
+    12.5136,
+    6.4336,
+    -4.534400000000001
+   ],
+   "origin": [
+    7.7136,
+    4.8336,
+    -9.3344
+   ],
+   "rotation": [
+    -0.0,
+    0.0,
+    90.0
+   ],
+   "autouv": 0,
+   "color": 0,
+   "faces": {
+    "north": {
+     "uv": [
+      1,
+      1,
+      3,
+      3
+     ],
+     "texture": 0
+    },
+    "south": {
+     "uv": [
+      1,
+      1,
+      3,
+      3
+     ],
+     "texture": 0
+    },
+    "west": {
+     "uv": [
+      1,
+      1,
+      3,
+      3
+     ],
+     "texture": 0
+    },
+    "east": {
+     "uv": [
+      1,
+      1,
+      3,
+      3
+     ],
+     "texture": 0
+    },
+    "down": {
+     "uv": [
+      1,
+      1,
+      3,
+      3
+     ],
+     "texture": 0
+    },
+    "up": {
+     "uv": [
+      1,
+      1,
+      3,
+      3
+     ],
+     "texture": 0
+    }
+   }
+  },
+  {
+   "name": "meshinstance3d4",
+   "type": "cube",
+   "uuid": "332c4ac8-bceb-4223-bee6-5e1a31b4b794",
+   "from": [
+    2.9135999999999997,
+    3.2335999999999996,
+    4.8608
+   ],
+   "to": [
+    12.5136,
+    6.4336,
+    14.460799999999999
+   ],
+   "origin": [
+    7.7136,
+    4.8336,
+    9.6608
+   ],
+   "rotation": [
+    -0.0,
+    0.0,
+    90.0
+   ],
+   "autouv": 0,
+   "color": 0,
+   "faces": {
+    "north": {
+     "uv": [
+      1,
+      1,
+      3,
+      3
+     ],
+     "texture": 0
+    },
+    "south": {
+     "uv": [
+      1,
+      1,
+      3,
+      3
+     ],
+     "texture": 0
+    },
+    "west": {
+     "uv": [
+      1,
+      1,
+      3,
+      3
+     ],
+     "texture": 0
+    },
+    "east": {
+     "uv": [
+      1,
+      1,
+      3,
+      3
+     ],
+     "texture": 0
+    },
+    "down": {
+     "uv": [
+      1,
+      1,
+      3,
+      3
+     ],
+     "texture": 0
+    },
+    "up": {
+     "uv": [
+      1,
+      1,
+      3,
+      3
+     ],
+     "texture": 0
+    }
+   }
+  },
+  {
+   "name": "meshinstance3d5",
+   "type": "cube",
+   "uuid": "4019502a-9ece-4656-b73c-677016ea1c66",
+   "from": [
+    -6.1232,
+    7.5344,
+    -10.3808
+   ],
+   "to": [
+    5.9568,
+    11.2144,
+    10.8992
+   ],
+   "origin": [
+    -0.0832,
+    9.3744,
+    0.2592
+   ],
+   "rotation": [
+    -0.0,
+    0.0,
+    -0.0
+   ],
+   "autouv": 0,
+   "color": 0,
+   "faces": {
+    "north": {
+     "uv": [
+      5,
+      1,
+      7,
+      3
+     ],
+     "texture": 0
+    },
+    "south": {
+     "uv": [
+      5,
+      1,
+      7,
+      3
+     ],
+     "texture": 0
+    },
+    "west": {
+     "uv": [
+      5,
+      1,
+      7,
+      3
+     ],
+     "texture": 0
+    },
+    "east": {
+     "uv": [
+      5,
+      1,
+      7,
+      3
+     ],
+     "texture": 0
+    },
+    "down": {
+     "uv": [
+      5,
+      1,
+      7,
+      3
+     ],
+     "texture": 0
+    },
+    "up": {
+     "uv": [
+      5,
+      1,
+      7,
+      3
+     ],
+     "texture": 0
+    }
+   }
+  },
+  {
+   "name": "meshinstance3d6",
+   "type": "cube",
+   "uuid": "a8134462-f96e-4bd3-9fde-3905db964344",
+   "from": [
+    -3.6848,
+    11.1296,
+    -12.6848
+   ],
+   "to": [
+    3.4352,
+    15.689599999999999,
+    -0.6848000000000001
+   ],
+   "origin": [
+    -0.1248,
+    13.4096,
+    -6.6848
+   ],
+   "rotation": [
+    0.0,
+    90.0,
+    0.0
+   ],
+   "autouv": 0,
+   "color": 0,
+   "faces": {
+    "north": {
+     "uv": [
+      5,
+      1,
+      7,
+      3
+     ],
+     "texture": 0
+    },
+    "south": {
+     "uv": [
+      5,
+      1,
+      7,
+      3
+     ],
+     "texture": 0
+    },
+    "west": {
+     "uv": [
+      5,
+      1,
+      7,
+      3
+     ],
+     "texture": 0
+    },
+    "east": {
+     "uv": [
+      5,
+      1,
+      7,
+      3
+     ],
+     "texture": 0
+    },
+    "down": {
+     "uv": [
+      5,
+      1,
+      7,
+      3
+     ],
+     "texture": 0
+    },
+    "up": {
+     "uv": [
+      5,
+      1,
+      7,
+      3
+     ],
+     "texture": 0
+    }
+   }
+  }
+ ],
+ "outliner": [
+  "31158fce-f770-41d4-b199-dd8f65d5fb6c",
+  "f622ad4e-da8b-4e35-8a49-1b63867f0921",
+  "34d1428a-aacc-42bd-a9e4-c7ada1f9e5c6",
+  "332c4ac8-bceb-4223-bee6-5e1a31b4b794",
+  "4019502a-9ece-4656-b73c-677016ea1c66",
+  "a8134462-f96e-4bd3-9fde-3905db964344"
+ ],
+ "textures": [
+  {
+   "name": "bike.png",
+   "id": "0",
+   "uuid": "10804712-a742-43c7-8c54-b6048d1edc7c",
+   "width": 16,
+   "height": 16,
+   "uv_width": 16,
+   "uv_height": 16,
+   "particle": false,
+   "render_mode": "default",
+   "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAGUlEQVR4nGOQRQL/kQADLjAINYyCUUAlAAA9wDVBAHrBlAAAAABJRU5ErkJggg=="
+  }
+ ],
+ "muzzle": null
+}

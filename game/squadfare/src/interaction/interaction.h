@@ -11,8 +11,8 @@
 // - The interact key (sf_key_interact, E) uses it: its `action` runs and the focus drops.
 //
 // The only interactable in the port is the Inventory Station: its action is the loadout screen
-// (Screens/InventoryStation), not ported yet; it says so in the log. The portal and the bike are
-// out of the port.
+// (Screens/InventoryStation), not ported yet; it says so in the log. The bike's "ride" action is
+// LevelState's (vehicles/bike.h); the portal is out of the port.
 #include <dangine/pixelcam/pixel_camera.h>
 #include <dangine/renderer.h>
 #include <dangine/scene.h>

@@ -125,6 +125,8 @@ rebindable in F12 > Settings > Bindings (kept in engine_settings.json); the othe
 | `ui_panels` | ui_panels: each open UI panel, its focused element and its elements with an id (text, box in canvas pixels) |
 | `ui_reload` | ui_reload: reads the open UI panels' .rml / .rcss files again |
 | `ui_themes` | ui_themes: the UI themes offered (ui_theme picks one) |
+| `veh_dismount` | veh_dismount: the player gets off its vehicle |
+| `veh_mount` | veh_mount <vehicle id>: the player gets on that vehicle |
 | `wireframe` | toggle drawing the world as lines (F12 > View > Wireframe) |
 
 ## Settings (cvars)

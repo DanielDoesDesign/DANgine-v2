@@ -8,7 +8,7 @@ improving. Decisions behind each line are in `port/DECISIONS.md`; open questions
 ## Not ported, by plan
 
 Out of the port, as the plan and the interview decided: multiplayer, the RTS and FPS cameras
-(CameraManager), vehicles (Riverlands' `bike` entry is skipped on load), the overworld hub, its portal
+(CameraManager), the overworld hub, its portal
 and PlayerMeta, audio (hit sounds, the music player UI, `Game/Audio/`), height fog, fog of war, the
 terrain generator.
 

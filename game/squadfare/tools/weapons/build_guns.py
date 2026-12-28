@@ -40,7 +40,7 @@ def rotate(p, deg):
     return x, y, z
 
 
-def build(gid, gun):
+def build(gid, gun, assets=ASSETS, bb_dir=HERE, credit="game/squadfare/tools/weapons/build_guns.py from the source's gun scene"):
     colours = []
     for p in gun["parts"]:
         if p["colour"] not in colours:
@@ -55,11 +55,11 @@ def build(gid, gun):
                 pixels[y][x] = rgb
     image = png(16, 16, pixels)
 
-    out = ASSETS / gid
+    out = assets / gid
     out.mkdir(parents=True, exist_ok=True)
     (out / f"{gid}.png").write_bytes(image)
     (out / f"{gid}.mtl").write_text(f"newmtl {gid}\nKd 1 1 1\nmap_Kd {gid}.png\n")
-    lines = [f"# {gid}: built by game/squadfare/tools/weapons/build_guns.py from the source's gun scene",
+    lines = [f"# {gid}: built by {credit}",
              f"# muzzle {gun['muzzle']}", f"mtllib {gid}.mtl", f"o {gid}"]
     for i, c in enumerate(colours):
         cx, cy = cell(i)
@@ -103,7 +103,7 @@ def build(gid, gun):
         }],
         "muzzle": gun["muzzle"],
     }
-    (HERE / f"{gid}.bbmodel").write_text(json.dumps(bbmodel, indent=1))
+    (bb_dir / f"{gid}.bbmodel").write_text(json.dumps(bbmodel, indent=1))
     return len(elements), len(colours)
 
 

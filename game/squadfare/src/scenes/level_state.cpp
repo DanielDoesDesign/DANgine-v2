@@ -18,6 +18,7 @@
 #include "agents/debug/debug_boxes.h"
 #include "agents/debug/movement_debug.h"
 #include "agents/input/player_intent.h"
+#include "agents/movement/move_actions.h"
 #include "agents/movement/jetpack.h"
 #include "agents/movement/mover.h"
 #include "agents/stats/stamina.h"
@@ -31,6 +32,7 @@
 #include "items/inventory.h"
 #include "ui/overlays/health_bars.h"
 #include "ui/overlays/player_tracker.h"
+#include "vehicles/bike.h"
 
 #include <dangine/agent.h>
 #include <dangine/camera/active_camera.h>
@@ -42,6 +44,7 @@
 #include <dangine/levels.h>
 #include <dangine/light_prefabs.h>
 #include <dangine/data_tables.h>
+#include <dangine/vehicles/vehicle.h>
 #include <dangine/profiler.h>
 #include <dangine/prefabs.h>
 #include <dangine/log.h>
@@ -165,9 +168,12 @@ void LevelState::enter(Scene& scene) {
     registerSpawners(scene, occ_);  // their waves (buildings/spawner/spawner.h)
     registerTurrets(scene);         // buildings/turret.h
     registerEconomy(scene);         // team gold (buildings/economy.h)
+    vehicles::registerVehicles(scene); // the engine's vehicles: riding, throttle and steering (dangine_vehicles)
+    registerBikes(scene);           // the "bike" prefab (vehicles/bike.h)
     interaction_.init(scene);
-    interaction_.onAction = [this](Scene&, EntityId, const std::string& action) {
+    interaction_.onAction = [this](Scene&, EntityId what, const std::string& action) {
         if (action == "station") station_.open(); // interactable_UI: the Station_UI screen
+        if (action == "ride") vehicles::mount(*scene_, what, scene_->playerEntity); // bike_interact.gd: enter_control
     };
     watch("sf_station_open", [this] { return station_.isOpen() ? 1.0 : 0.0; }, "Squadfare: the inventory station's loadout screen is open");
     console().addCommand("sf_give", "sf_give <item> <n>: add to the player's inventory (coin, bullets, grenades, discs)", [s = &scene](const Console::Args& a, std::string& out) {
@@ -204,6 +210,7 @@ void LevelState::updateView(float dt) {
     // keys and the cursor into its intent, Squadfare's movement rules shape it, its body moves by it.
     Scene& scene = *scene_;
     agentSystem(scene, dt);
+    vehicles::vehicleSystem(scene); // a ridden vehicle faces its heading (backing up too)
     staminaSystem(scene, dt);
     bodySystem(scene, dt);
     const std::optional<glm::vec3> observed = observer_.update(scene, in); // dead: an ally
@@ -269,8 +276,13 @@ void LevelState::update(Scene&, float dt) {
     });
     const bool playerDown = isDead(scene, scene.playerEntity);
     timed("interaction", [&] {
-        interaction_.update(scene, !playerDown);
-        carry_.update(scene, cursor, dt, !playerDown);
+        // Riding (scene.playerEntity is the vehicle): E gets off (Vehicle.gd's _input: exit_control); the
+        // interactables and carrying wait until then.
+        const bool riding = scene.registry.has<vehicles::Vehicle>(scene.playerEntity);
+        if (const PlayerInput* i = riding ? localIntent(scene) : nullptr; i && i->hit(moveActions().interact))
+            vehicles::dismount(scene, scene.playerEntity);
+        interaction_.update(scene, !playerDown && !riding);
+        carry_.update(scene, cursor, dt, !playerDown && !riding);
     });
     timed("combat", [&] { combat_.update(scene, dt, cursor, !placement_.active() && !playerDown && !hud_.pointerOver() && !preGame_.pointerOver() && !station_.pointerOver()); }); // projectiles, explosions, loot, particles
     timed("melee", [&] { meleeAttackSystem(scene, dt); });

@@ -51,6 +51,7 @@ add_library(squadfare_game STATIC
     src/ui/hud/hud.cpp
     src/interaction/carry.cpp
     src/interaction/interaction.cpp
+    src/vehicles/bike.cpp
     src/items/armor.cpp
     src/items/inventory.cpp
     src/levels/level_catalog.cpp
@@ -94,7 +95,7 @@ add_library(squadfare_game STATIC
     src/agents/weapon/melee_attack.cpp
 )
 target_include_directories(squadfare_game PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
-target_link_libraries(squadfare_game PUBLIC DANgine::engine DANgine::pixelcam DANgine::ui DANgine::sprites8 DANgine::tiles DANgine::occupancy DANgine::flowfield
+target_link_libraries(squadfare_game PUBLIC DANgine::engine DANgine::pixelcam DANgine::ui DANgine::sprites8 DANgine::tiles DANgine::occupancy DANgine::flowfield DANgine::vehicles
     DANgine::combat DANgine::loot DANgine::particles)
 
 # The game layer includes no editor header (checked on every build).

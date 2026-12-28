@@ -23,6 +23,7 @@ simple graphics, but craftly made. Old school vibes.
   - `UI.md`: the game's panels on swappable UI libraries (a mediator per open panel, backends picked per scene, themes); why the current buttons miss clicks.
   - `SCENE_TREE.md`: RmlUi as the game UI standard (a folder per panel), studio workspaces (saved layouts, the UI viewer), the editor's scene tree (layers and entities, visibility, inspector; panel owners highlighted).
   - `STUDIO.md`: the studio's tabs (Level, Tables, UI) as workspaces, opt-in C++ reflection for a Unity-like component inspector, tweaks (every edit a tweak until baked; ignored in release).
+  - `SPRITE_PIPELINE.md`: characters as sprites rendered from one template `.blend` (the player rig); the player first, then normal maps for lighting and indexed team-colour bands; originals kept in `tools/player_sprites/reference/`.
   - `AUDIO.md`: audio library options for Squadfare (miniaudio recommended), waiting on the user's pick.
   - `INPUT.md`: bindings (engine keys in F12 > Settings, game and editor controls in the studio's Settings), controllers (SDL3 gamepad, input mode), input actions as commands queued into agent intents; players possessing agents, teams and CPU players later.
 

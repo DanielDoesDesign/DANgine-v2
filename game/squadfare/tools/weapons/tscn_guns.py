@@ -70,6 +70,8 @@ def mesh_size(sub):
     if t == "SphereMesh":
         r = f("radius", 0.5)
         return [2 * r, f("height", 1.0), 2 * r]
+    if t == "PrismMesh":  # its bounds (a vehicle's seat)
+        return nums(p["size"]) if "size" in p else [1, 1, 1]
     if t == "TorusMesh":
         o = f("outer_radius", 1.0)
         i = f("inner_radius", 0.5)
@@ -143,5 +145,6 @@ def gun(path):
         })
     return {"parts": out, "muzzle": [round(c, 4) for c in muzzle] if muzzle else None}
 
-root = Path(sys.argv[1])
-print(json.dumps({gid: gun(root / rel) for gid, rel in GUNS.items()}, indent=1))
+if __name__ == "__main__":  # imported by tools/vehicles/build_vehicles.py for gun()
+    root = Path(sys.argv[1])
+    print(json.dumps({gid: gun(root / rel) for gid, rel in GUNS.items()}, indent=1))
