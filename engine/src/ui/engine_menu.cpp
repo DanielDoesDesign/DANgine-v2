@@ -1,6 +1,7 @@
 #include <dangine/engine_menu.h>
 
 #include <dangine/app.h>
+#include <dangine/audio.h>
 #include <dangine/bindings.h>
 #include <dangine/input.h>
 
@@ -14,6 +15,7 @@
 #include <dangine/files.h>
 #include <dangine/intro.h>
 #include <dangine/log.h>
+#include <dangine/services.h>
 #include <dangine/settings_dialog.h>
 
 #include <imgui.h>
@@ -115,6 +117,31 @@ void addCorePages() {
                             "What draws the debug shapes (lines, boxes, arrows): the GL overlay, or Blend2D on the screen layer.");
              settingsToggle("r_wireframe", "Wireframe", "The low-res world drawn as lines.");
          }},
+        {"Audio", [] {
+             // The audio service's backend (services.h): swapped live, the old one handing over what plays.
+             settingsChoice("snd_backend", "Backend", services().backends<AudioService>(),
+                            "What makes the sound: miniaudio (real sound, when the game links dangine_miniaudio), simulated (silent, "
+                            "counted for tests) or null. Swapped at once, and kept for the next start.");
+             settingsCell();
+             const std::string running = audio().backend();
+             const CVar* chosen = cvars().find("snd_backend");
+             if (chosen && running != chosen->value) ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.35f, 1.0f), "Running: %s", running.c_str());
+             else ImGui::Text("Running: %s", running.c_str());
+             settingsHelp(chosen && running != chosen->value ? "The chosen backend did not start here: the service fell back to this one." : "The backend in use now.");
+             static const char* kBuses[][3] = {{"snd_master", "Master volume", "Everything."},
+                                               {"snd_music", "Music volume", "The music bus."},
+                                               {"snd_sfx", "Effects volume", "The sound effects bus."},
+                                               {"snd_ui", "UI volume", "The interface's sounds."}};
+             for (const auto& [cvar, label, help] : kBuses) {
+                 CVar* v = cvars().find(cvar);
+                 if (!v) continue;
+                 settingsCell();
+                 float f = v->asFloat();
+                 ImGui::SetNextItemWidth(-1);
+                 if (ImGui::SliderFloat(label, &f, 0.0f, 1.0f, "%.2f")) cvars().set(cvar, std::format("{:.2f}", f));
+                 settingsHelp(help);
+             }
+         }},
         {"Bindings", [] { bindingsPage(); }},
         {"Debug", [] {
              settingsToggle("dev_overlay", "Debug overlay", "Frame time, the level, watches (F1).");
@@ -123,7 +150,8 @@ void addCorePages() {
     });
     registerIntroCvar(); // before the saved settings load
     registerEngineBindings();
-    for (const char* cvar : {"r_fullscreen", "r_vsync", "r_fps", "draw_backend", "r_wireframe", "r_show_collision", "intro"}) persistEngineSetting(cvar);
+    for (const char* cvar : {"r_fullscreen", "r_vsync", "r_fps", "draw_backend", "r_wireframe", "r_show_collision", "intro",
+                             "snd_backend", "snd_master", "snd_music", "snd_sfx", "snd_ui"}) persistEngineSetting(cvar);
     for (const BindingDef& d : engineBindings()) persistEngineSetting(d.cvar);
 }
 
@@ -207,7 +235,8 @@ void loadEngineSettings(const std::vector<std::string>& skip) {
     if (!j.is_object()) return;
     for (const std::string& name : s.persisted) {
         if (std::find(skip.begin(), skip.end(), name) != skip.end() || !j.contains(name) || !j[name].is_string()) continue;
-        if (held(name) || (name == "r_fullscreen" && hiddenRun())) { // the app's own value (set in onInit, before this) or a hidden test window: the saved value is kept
+        // The app's own value (set in onInit, before this), or a hidden test window (windowed and silent): the saved value is kept.
+        if (held(name) || (hiddenRun() && (name == "r_fullscreen" || name == "snd_backend"))) {
             s.savedValues[name] = j[name].get<std::string>();
             continue;
         }

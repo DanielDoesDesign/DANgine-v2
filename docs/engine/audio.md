@@ -11,7 +11,13 @@ There are two backends in the core:
   sounds play, loop, fade and end.
 
 Real backends (a sound library) are opt-in modules that `registerBackend<AudioService>` under a
-name. The cvar `snd_backend` picks one at runtime.
+name. The cvar `snd_backend` picks one at runtime: the service locator swaps it live (the old
+backend hands over its settings and what plays), so no restart is needed.
+
+**Engine settings (F12 > Settings > Audio).** The backend (the ones registered), what is running
+(amber when the chosen one did not start and the service fell back), and the four bus volumes.
+`snd_backend` and the volumes are kept in `engine_settings.json` between runs. Hidden runs (tests)
+ignore the saved backend and stay silent.
 
 ## miniaudio (`dangine_miniaudio`)
 
