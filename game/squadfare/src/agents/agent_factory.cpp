@@ -16,6 +16,7 @@
 #include "items/inventory.h"
 #include "navigation/tile_navigation.h"
 
+#include <dangine/data_tables.h>
 #include <dangine/tweaks.h>
 #include <dangine/ai/brain.h>
 #include <dangine/ai/navigation.h>
@@ -42,14 +43,16 @@ std::uint32_t nextSeed() {
     return gSeed | 1u;
 }
 
-// The movement numbers mobs start from: the player row (base speed, gravity...), loaded once.
+// The movement numbers mobs start from: the player row (base speed, gravity...), read again when the
+// movement table changes (the studio's edits reach the next spawns).
 const MoveRules& baseRules() {
-    static const MoveRules rules = [] {
-        MoveRules r;
-        std::string error;
-        if (!loadMoveRules("player", r, error)) log::warn("squadfare: {}", error);
-        return r;
-    }();
+    static MoveRules rules;
+    static std::uint64_t version = ~0ull;
+    const DataTable* t = dataTable("movement");
+    if (t && t->version() == version) return rules;
+    version = t ? t->version() : version;
+    std::string error;
+    if (!loadMoveRules("player", rules, error)) log::warn("squadfare: {}", error);
     return rules;
 }
 

@@ -7,6 +7,12 @@
 
 namespace squadfare {
 
+struct MoveRules;
+
+// The movement rules onto the player: its body, its Mover, its stamina's limits (sf_move_reload; the
+// level state, when the movement table changes).
+void applyPlayerMoveRules(dangine::Scene& scene, const MoveRules& rules);
+
 void registerMovementDebug(dangine::Scene& scene);
 
 } // namespace squadfare

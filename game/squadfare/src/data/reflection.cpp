@@ -50,7 +50,7 @@ void tables() {
     DANGINE_REFLECT(ArmorClass, DANGINE_FIELD(id), DANGINE_FIELD(mass), DANGINE_FIELD(jetpackBurnRate), DANGINE_FIELD(suitCost));
     DANGINE_REFLECT(MoveRules, DANGINE_FIELD(speedFactor), DANGINE_FIELD(mass), DANGINE_FIELD(baseSpeed), DANGINE_FIELD(runMultiplier),
                     DANGINE_FIELD(dodgeSpeed), DANGINE_FIELD(dodgeDuration), DANGINE_FIELD(dodgeCooldown), DANGINE_FIELD(lungeSpeed),
-                    DANGINE_FIELD(lungeDuration), DANGINE_FIELD(gravity), DANGINE_FIELD(terminalXZ), DANGINE_FIELD(terminalDown),
+                    DANGINE_FIELD(lungeDuration), DANGINE_FIELD(gravity), DANGINE_FIELD_AS(terminalXZ, "terminal_xz"), DANGINE_FIELD(terminalDown),
                     DANGINE_FIELD(radius), DANGINE_FIELD(height), DANGINE_FIELD(stamina), DANGINE_FIELD(staminaRegen),
                     DANGINE_FIELD(staminaRegenDelay), DANGINE_FIELD(staminaRunDrain), DANGINE_FIELD(staminaDodgeCost),
                     DANGINE_FIELD(staminaMeleeCost));

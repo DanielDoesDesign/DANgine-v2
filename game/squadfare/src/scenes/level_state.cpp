@@ -41,6 +41,7 @@
 #include <dangine/console.h>
 #include <dangine/levels.h>
 #include <dangine/light_prefabs.h>
+#include <dangine/data_tables.h>
 #include <dangine/profiler.h>
 #include <dangine/prefabs.h>
 #include <dangine/log.h>
@@ -103,6 +104,7 @@ void LevelState::enter(Scene& scene) {
     // stamina) on the engine Player's body.
     std::string error;
     if (!loadMoveRules("player", playerRules_, error)) log::warn("{}", error);
+    if (const DataTable* t = dataTable("movement")) movementVersion_ = t->version();
     registerMovementDebug(scene);
     registerDebugBoxes();
     registerMoverRules(); // "squadfare" (the player's), "squadfare_mob"
@@ -221,8 +223,20 @@ void LevelState::takeLoad() {
     if (const CVar* z = cvars().find("sf_zoom_default")) cvars().set("pc_zoom", z->value);
 }
 
+// An edit of movement.csv's player row (the Tables tab, a cell tweak, a reload) reaches the player at
+// once, as sf_move_reload does; mobs take it as they spawn (agent_factory.cpp).
+void LevelState::syncMoveRules() {
+    const DataTable* t = dataTable("movement");
+    if (!t || t->version() == movementVersion_) return;
+    movementVersion_ = t->version();
+    std::string error;
+    if (!loadMoveRules("player", playerRules_, error)) return log::warn("{}", error);
+    applyPlayerMoveRules(*scene_, playerRules_);
+}
+
 void LevelState::update(Scene&, float dt) {
     takeLoad();
+    syncMoveRules();
     if (load_->restart) { // the pause menu's LOAD: a new level state, built behind the loading screen
         load_->restart = false;
         ctx_->scenes.go("level");
@@ -280,6 +294,7 @@ void LevelState::render(Scene&, SceneFrame& f) {
     Renderer& r = frame.renderer;
     r.clear({scene_->world.view.clearColor, 1.0f});
     takeLoad();
+    syncMoveRules(); // the studio's game is stopped: a table edit still shows on the player
     if (!levelOk_) return;
     if (mode == GameView::PixelTool) { // the studio's iso view, the pixel way: sized by its camera
         const Camera view = pixelCamera_.viewFrom(camera);

@@ -82,6 +82,8 @@ private:
     double time_ = 0.0;
     bool levelOk_ = false;
     void takeLoad(); // the loading state's result, once it is back
+    void syncMoveRules(); // the movement table changed (the studio's edits): the player takes it now
+    std::uint64_t movementVersion_ = 0;
     std::string startVisual_; // the level's player_start "visual" (empty: sf_visual)
     bool viewDrawn_ = false; // the pixel camera has drawn a frame (its unsnapped camera aims the cursor)
     dangine::Occupancy occ_; // many movers (dangine_occupancy): the grid and the probed bodies' ground

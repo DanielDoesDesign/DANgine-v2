@@ -75,16 +75,7 @@ void registerCommands(Scene* sc) {
                          out += error + "\n";
                          return;
                      }
-                     PlayerBodyRef b = playerBody(*sc);
-                     Mover* m = playerGet<Mover>(*sc);
-                     Stamina* s = playerGet<Stamina>(*sc);
-                     if (b) applyMoveRules(r, *b.settings);
-                     if (m) m->rules = r;
-                     if (s) {
-                         const float now = s->current;
-                         *s = staminaFrom(r);
-                         s->current = std::min(now, s->max);
-                     }
+                     applyPlayerMoveRules(*sc, r);
                      out += "movement.csv reloaded\n";
                  });
 }
@@ -118,6 +109,19 @@ void registerWatches(Scene* sc) {
     watch("sf_jetting", [sc] { const Jetpack* j = playerGet<Jetpack>(*sc); return j && j->jetting ? 1.0 : 0.0; }, "the player's jetpack fires");
 }
 } // namespace
+
+void applyPlayerMoveRules(Scene& scene, const MoveRules& r) {
+    PlayerBodyRef b = playerBody(scene);
+    Mover* m = playerGet<Mover>(scene);
+    Stamina* s = playerGet<Stamina>(scene);
+    if (b) applyMoveRules(r, *b.settings);
+    if (m) m->rules = r;
+    if (s) { // the new limits, the stamina it has kept
+        const float now = s->current;
+        *s = staminaFrom(r);
+        s->current = std::min(now, s->max);
+    }
+}
 
 void registerMovementDebug(Scene& scene) {
     registerCommands(&scene);

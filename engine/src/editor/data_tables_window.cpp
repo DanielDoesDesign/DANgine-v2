@@ -60,6 +60,7 @@ struct Sheet {
     bool tweaksStale = false;    // edited since the table's cell tweaks were last written (tweaks.h)
     std::vector<std::string> undo; // snapshots (serialize()) before each edit
     std::vector<Column> columns;
+    const TypeInfo* typedBy = nullptr; // the reflected type the columns were built from (tableType; null: guessed)
     std::vector<int> order;      // rows in display order (sorted)
     int orderRows = -1;          // the row count `order` was built for
     bool resort = true;
@@ -165,6 +166,7 @@ DataTable* tableOf(const Sheet& s) { return source().table ? source().table(s.na
 // Kinds, formats and drag speeds from the cells (column 0, the id, is text).
 void buildColumns(Sheet& s) {
     const DataTable& t = *tableOf(s);
+    s.typedBy = tableType(s.name);
     s.columns.assign(static_cast<std::size_t>(t.columnCount()), Column{});
     for (int c = 1; c < t.columnCount(); ++c) {
         Column& col = s.columns[static_cast<std::size_t>(c)];
@@ -326,6 +328,9 @@ std::vector<Sheet>& sheets() {
     }
     for (Sheet& s : st.sheets) {
         sync(s);
+        // A type registered after the sheet was built (the game reads its tables lazily): the columns
+        // again, from the fields. Guessed from the cells, a column of whole numbers took no fractions.
+        if (tableType(s.name) != s.typedBy) buildColumns(s);
         if (s.tweaksStale && !ImGui::IsAnyItemActive()) flushTweaks(s);
     }
     return st.sheets;
