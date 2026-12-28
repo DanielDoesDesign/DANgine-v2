@@ -20,6 +20,7 @@
 #include <array>
 
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <map>
 #include <string>
@@ -100,6 +101,16 @@ public:
     // Queues every live particle as a camera-facing sprite, blended `alpha` between the last two
     // ticks. Makes its textures on first use.
     void draw(Renderer& r, float alpha);
+    // What draw queues, without a renderer (the studio's preview): every particle and trail dot as a
+    // square `size` across at `at`, its dither level (0 solid, then 3/4, 1/2, 1/4 of the pixels).
+    struct Sprite {
+        glm::vec3 at{0.0f};
+        float size = 0.0f;
+        glm::vec4 colour{1.0f};
+        int level = 0;
+        bool trail = false;
+    };
+    void sprites(float alpha, const std::function<void(const Sprite&)>& fn) const;
     void clear(); // every particle, and every effect (a level load: entity ids come again)
 
     std::size_t count() const { return live_.size(); }

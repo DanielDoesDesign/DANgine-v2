@@ -225,6 +225,14 @@ void ParticleSystem::draw(Renderer& r, float alpha) {
     SpriteStyle style;
     style.facing = SpriteFacing::Camera;
     drawn_ = 0, trailDots_ = 0;
+    sprites(alpha, [&](const Sprite& sp) {
+        style.lift = -sp.size * 0.5f; // centred on its point
+        r.drawSprite(textures_[sp.level], sp.at, glm::vec2(sp.size), {0.0f, 0.0f, 1.0f, 1.0f}, sp.colour, style);
+        ++(sp.trail ? trailDots_ : drawn_);
+    });
+}
+
+void ParticleSystem::sprites(float alpha, const std::function<void(const Sprite&)>& fn) const {
     auto ditherLevel = [](float fade) { return std::clamp(static_cast<int>(fade * 4.0f), 0, 3); }; // 0 solid .. 3 a quarter
     for (const Particle& p : live_) {
         const float k = std::clamp(p.age / p.life, 0.0f, 1.0f);
@@ -249,10 +257,7 @@ void ParticleSystem::draw(Renderer& r, float alpha) {
                         const glm::vec4 c = e.trailColour;
                         const float fade = 1.0f - c.a * (1.0f - along) * (1.0f - lifeFade);
                         if (fade >= 1.0f) continue;
-                        style.lift = -w * 0.5f;
-                        r.drawSprite(textures_[ditherLevel(fade)], from + (to - from) * (static_cast<float>(d) / dots), glm::vec2(w),
-                                     {0.0f, 0.0f, 1.0f, 1.0f}, glm::vec4(glm::vec3(c), 1.0f), style);
-                        ++trailDots_;
+                        fn({from + (to - from) * (static_cast<float>(d) / dots), w, glm::vec4(glm::vec3(c), 1.0f), ditherLevel(fade), true});
                     }
                     from = to;
                 }
@@ -261,10 +266,7 @@ void ParticleSystem::draw(Renderer& r, float alpha) {
         }
         int level = 0;
         if (k > p.fadeFrom && p.fadeFrom < 1.0f) level = std::min(3, 1 + static_cast<int>((k - p.fadeFrom) / (1.0f - p.fadeFrom) * 3.0f));
-        style.lift = -size * 0.5f; // centred on the particle
-        const glm::vec3 at = p.previous + (p.position - p.previous) * alpha;
-        r.drawSprite(textures_[level], at, glm::vec2(size), {0.0f, 0.0f, 1.0f, 1.0f}, tint, style);
-        ++drawn_;
+        fn({p.previous + (p.position - p.previous) * alpha, size, tint, level, false});
     }
 }
 

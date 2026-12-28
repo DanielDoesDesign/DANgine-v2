@@ -47,6 +47,9 @@ Status (2026-12-28): approved; steps 1 to 10 done. It takes over `SCENE_TREE.md`
    the tab bar, and each tab's windows after a switch.
    *Done:* one dock space per tab (no layout swapping: each keeps its own in `editor_layout.ini`; Level
    keeps today's, so a saved arrangement stays); `ed_tab`, watch `ed_tab`; the tab is kept.
+   *Later:* a fourth tab, **Effects** (`docs/design/EFFECTS.md`): its contents come from the particles
+   module's editor library through `studio_workspace.h` (`setStudioEffects`), so the editor links no
+   module; `studioDock` / `studioPanel` are the workspace helpers a module uses.
 2. **Editor: the Tables tab.**
    - The data tables window fills the middle, docked.
    - A side panel works on the selected cell and row: the column, the value, Save, Revert, Undo, the

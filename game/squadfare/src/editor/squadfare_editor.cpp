@@ -1,4 +1,5 @@
 #include "editor/squadfare_editor.h"
+#include <dangine/particles/effects_editor.h>
 #include "editor/spawner_panel.h"
 #include "editor/tile_editor.h"
 #include "editor/tile_view.h"
@@ -12,6 +13,7 @@ namespace squadfare {
 
 dangine::EditorLayer editorLayer() {
     dangine::setSourceAssets(SQUADFARE_SOURCE_ASSETS); // saved levels survive the next build's asset copy
+    dangine::particles::registerEffectsEditor(); // the studio's Effects tab
     dangine::EditorLayer layer;
     // The 3D viewport looks as the game does: the locked iso camera (pan, zoom); the fly key flies.
     layer.studioView = dangine::EditorViewMode::Iso;

@@ -38,4 +38,8 @@ cylinder, a sphere) and stream their effects; particle effects become data, edit
    has no transparency, so the 0.54 alpha did nothing). The grenade's 0.01 m squares are smaller than
    a texel at most zooms: as in the source, to tune in the tab.
 4. **ImPlot and the studio's Effects tab (editor).** The effect list, its emitters' fields, curves on
-   ImPlot, a preview (the effect on a dummy standing, circling or flying), save. Status: to do.
+   ImPlot, a preview (the effect on a dummy standing, circling or flying), save. Status: done:
+   `dangine_particles_editor` (`effects_editor.h`, linked by Squadfare's editor layer), the tab through
+   `studio_workspace.h`; `ed_tab effects`, `ed_effect <name> [motion] [view]`, `ed_effects`. Checked
+   over MCP: the panels, the preview's counts (the disc flying: about 30 particles and 210 trail dots),
+   an emitter duplicated live, Reload, Save to both folders.

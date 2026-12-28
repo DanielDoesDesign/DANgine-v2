@@ -3,6 +3,7 @@
 #include <dangine/editor/area_view.h>
 #include <dangine/editor/editor_math.h>
 #include <dangine/editor/data_tables_window.h>
+#include <dangine/editor/studio_workspace.h>
 #include <dangine/editor/gizmo3d.h>
 #include <dangine/bindings.h>
 
@@ -1393,6 +1394,7 @@ void Editor::studioUi() {
         if (ImGui::BeginMenuBar()) { // the tool's hint: what the mouse will do, and what the cursor is on
             ImGui::TextUnformatted(studioTab_ == StudioTab::Tables ? "Tables: edits apply live in the game; Save writes the CSV (Ctrl+S)"
                                    : studioTab_ == StudioTab::Ui  ? "UI: the game's panels as RmlUi draws them"
+                                   : studioTab_ == StudioTab::Effects ? (studioEffects() ? studioEffects()->hint.c_str() : "Effects")
                                                                   : mouseLine().c_str());
             ImGui::EndMenuBar();
         }
@@ -1401,6 +1403,7 @@ void Editor::studioUi() {
     studioTabBar(vp, bar); // under the menu bar: Level, Tables, UI (editor_studio_tabs.cpp)
     if (studioTab_ == StudioTab::Tables) tablesWorkspace(vp);
     else if (studioTab_ == StudioTab::Ui) uiWorkspace(vp);
+    else if (studioTab_ == StudioTab::Effects) effectsWorkspace(vp);
     else levelWorkspace(vp);
     saveAsPopup();
     settingsUi();

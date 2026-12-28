@@ -5,6 +5,7 @@
   "dependencies": [
     "sdl3",
     { "name": "imgui", "features": ["sdl3-binding", "opengl3-binding", "docking-experimental", "freetype"] },
+    "implot",
     "glm",
     { "name": "glad", "features": ["gl-api-46"] },
     "stb",

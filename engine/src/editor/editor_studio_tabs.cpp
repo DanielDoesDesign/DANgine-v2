@@ -1,15 +1,18 @@
 // The studio's tabs along the top (docs/design/STUDIO.md): Level (the level editor), Tables (the data
-// tables, full screen) and UI (the game's RmlUi panels). Each tab is a workspace: its own dock space,
+// tables, full screen), UI (the game's RmlUi panels) and Effects (particle effects, from the particles
+// module's editor through studio_workspace.h). Each tab is a workspace: its own dock space,
 // so each keeps its own layout in the one ImGui file. The tabs and the Tables and UI workspaces are the
 // same for every game; only the Level tab's contents come from the game (its panels, tools, prefabs).
 #include <dangine/editor/editor.h>
 #include <dangine/editor/data_tables_window.h>
+#include <dangine/editor/studio_workspace.h>
 #include <dangine/ui_preview.h>
 
 #include <imgui.h>
 #include <imgui_internal.h> // DockBuilder, BeginViewportSideBar
 
 #include <functional>
+#include <optional>
 
 namespace dangine {
 
@@ -19,12 +22,22 @@ const char* tabName(Editor::StudioTab tab) {
     switch (tab) {
     case Editor::StudioTab::Tables: return "Tables";
     case Editor::StudioTab::Ui: return "UI";
+    case Editor::StudioTab::Effects: return "Effects";
     default: return "Level";
     }
 }
 
-// A workspace's panel: docked, no close button (the tab owns its panels).
-void dockedPanel(const char* name, const std::function<void()>& body, ImGuiWindowFlags flags = 0) {
+std::optional<StudioEffects>& effectsSlot() {
+    static std::optional<StudioEffects> s;
+    return s;
+}
+
+} // namespace
+
+void setStudioEffects(StudioEffects effects) { effectsSlot() = std::move(effects); }
+const StudioEffects* studioEffects() { return effectsSlot() ? &*effectsSlot() : nullptr; }
+
+void studioPanel(const char* name, const std::function<void()>& body, ImGuiWindowFlags flags) {
     ImGuiWindowClass cls;
     cls.DockNodeFlagsOverrideSet = ImGuiDockNodeFlags_NoCloseButton;
     ImGui::SetNextWindowClass(&cls);
@@ -32,8 +45,7 @@ void dockedPanel(const char* name, const std::function<void()>& body, ImGuiWindo
     ImGui::End();
 }
 
-// The dock space of a tab; `build` lays it out the first time (a layout from editor_layout.ini stays).
-ImGuiID tabDock(ImGuiViewport* vp, const char* id, bool& checked, const std::function<void(ImGuiID)>& build) {
+ImGuiID studioDock(ImGuiViewport* vp, const char* id, bool& checked, const std::function<void(ImGuiID)>& build) {
     const ImGuiID dock = ImGui::DockSpaceOverViewport(ImHashStr(id), vp);
     if (!checked) {
         checked = true;
@@ -49,6 +61,11 @@ ImGuiID tabDock(ImGuiViewport* vp, const char* id, bool& checked, const std::fun
     return dock;
 }
 
+namespace {
+void dockedPanel(const char* name, const std::function<void()>& body, ImGuiWindowFlags flags = 0) { studioPanel(name, body, flags); }
+ImGuiID tabDock(ImGuiViewport* vp, const char* id, bool& checked, const std::function<void(ImGuiID)>& build) {
+    return studioDock(vp, id, checked, build);
+}
 } // namespace
 
 void Editor::setStudioTab(StudioTab tab) {
@@ -63,7 +80,7 @@ void Editor::studioTabBar(ImGuiViewport* vp, float height) {
     const bool open = ImGui::BeginViewportSideBar("##studio_tabs", vp, ImGuiDir_Up, height, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings);
     ImGui::PopStyleVar();
     if (open && ImGui::BeginTabBar("##studio_tabbar", ImGuiTabBarFlags_NoTooltip)) {
-        for (StudioTab tab : {StudioTab::Level, StudioTab::Tables, StudioTab::Ui}) {
+        for (StudioTab tab : {StudioTab::Level, StudioTab::Tables, StudioTab::Ui, StudioTab::Effects}) {
             const ImGuiTabItemFlags flags = selectTab_ && tab == studioTab_ ? ImGuiTabItemFlags_SetSelected : 0;
             if (ImGui::BeginTabItem(tabName(tab), nullptr, flags)) {
                 if (!selectTab_ && tab != studioTab_) setStudioTab(tab), selectTab_ = false; // a click
@@ -118,6 +135,14 @@ void Editor::uiWorkspace(ImGuiViewport* vp) {
         if (!renderer_ || !preview->draw(uiPanel_, *renderer_, {avail.x, avail.y}))
             ImGui::TextDisabled("Cannot load %s.rml", uiPanel_.c_str());
     }, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+}
+
+// The Effects tab: the particles module's editor (studio_workspace.h), when the game links it.
+void Editor::effectsWorkspace(ImGuiViewport* vp) {
+    if (const StudioEffects* fx = studioEffects(); fx && fx->workspace) return fx->workspace(vp, renderer_);
+    static bool checked = false;
+    tabDock(vp, "studio_effects", checked, [](ImGuiID dock) { ImGui::DockBuilderDockWindow("Effects###fx_none", dock); });
+    dockedPanel("Effects###fx_none", [] { ImGui::TextDisabled("This game has no particle effects editor (dangine_particles_editor)."); });
 }
 
 } // namespace dangine

@@ -1,6 +1,7 @@
 #include <dangine/editor/editor_commands.h>
 #include <dangine/editor/editor_look.h>
 #include <dangine/editor/level_files.h>
+#include <dangine/editor/studio_workspace.h>
 #include <dangine/levels.h>
 #include <dangine/ui_preview.h>
 
@@ -26,15 +27,20 @@ void registerEditorCommands(Editor& editor) {
     watch("ed_profile", [] { return editorLookDockedLaptop(); }, "editor: the bar's look profile switch, 0 Docked, 1 Laptop (-1: no profiles of those names)");
     watch("ed_light", [] { return editorLookLight() ? 1.0 : 0.0; }, "editor: 1 while its look is light (the bar's Light / Dark switch, or a light theme)");
     watch("ed_selected", [ed] { return static_cast<double>(ed->selected()); }, "editor: selected entity index (-1 none)");
-    watch("ed_tab", [ed] { return static_cast<double>(ed->studioTab()); }, "editor: the studio's tab (0 Level, 1 Tables, 2 UI)");
-    console().addCommand("ed_tab", "ed_tab [level|tables|ui]: show or switch the studio's tab",
+    watch("ed_tab", [ed] { return static_cast<double>(ed->studioTab()); }, "editor: the studio's tab (0 Level, 1 Tables, 2 UI, 3 Effects)");
+    console().addCommand("ed_tab", "ed_tab [level|tables|ui|effects]: show or switch the studio's tab",
                          [ed](const Console::Args& a, std::string& out) {
                              if (a.size() > 1) {
                                  using T = Editor::StudioTab;
-                                 ed->setStudioTab(a[1] == "tables" ? T::Tables : a[1] == "ui" ? T::Ui : T::Level);
+                                 ed->setStudioTab(a[1] == "tables" ? T::Tables : a[1] == "ui" ? T::Ui : a[1] == "effects" ? T::Effects : T::Level);
                              }
-                             static const char* kNames[] = {"level", "tables", "ui"};
+                             static const char* kNames[] = {"level", "tables", "ui", "effects"};
                              out += std::format("tab {}\n", kNames[static_cast<int>(ed->studioTab())]);
+                         });
+    console().addCommand("ed_effects", "ed_effects: the studio's Effects tab: the effect open, its emitters, the preview",
+                         [](const Console::Args&, std::string& out) {
+                             const StudioEffects* fx = studioEffects();
+                             out += fx && fx->describe ? fx->describe() : std::string("no effects editor in this game\n");
                          });
     watch("env_hour", [ed] { return static_cast<double>(ed->scene().world.hour); }, "the day/night cycle's hour now (0..24; the Lighting panel)");
     watch("env_lights", [ed] { return static_cast<double>(ed->scene().world.view.shownLights); }, "point and spot lights on the lit meshes last frame (the nearest 32)");

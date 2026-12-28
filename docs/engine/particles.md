@@ -94,6 +94,30 @@ The API:
   effect to the entity's `Transform`, gives it the entity's velocity from tick to tick and its yaw,
   and stops it when the entity is gone or loses its `Transform`.
 
+## The Effects tab
+
+`dangine_particles_editor` (`effects_editor.h`) is a library beside the module. Games link it only in
+their editor layer, since it brings ImPlot. `registerEffectsEditor()` gives the studio its **Effects**
+tab (`studio_workspace.h`), which has three panels:
+
+- **Effects:** the list, and New, Duplicate, Save and Reload. An unsaved effect is marked `*`.
+- **Preview:** the effect on a dummy (a white ring, its heading a line) that stands, circles or flies,
+  seen from the side, from above or as the iso camera sees it, at a zoom (the wheel) and speed.
+  It is drawn from `ParticleSystem::sprites`, the same particles and trail dots the game draws, with
+  dither levels shown as alpha.
+- **Effect:** the duration, the emitters (add, duplicate, remove) and the selected emitter's fields.
+  The size curve is an ImPlot plot: drag a key, double-click to add one, right-click one to remove it.
+  The colour gradient is a bar with its keys.
+
+Every edit applies at once (`setEffect`), so the game's next use of the effect plays it. Save writes
+the file to the source tree and next to the executable.
+
+Commands for MCP:
+
+- `ed_tab effects` opens the tab.
+- `ed_effect <name> [standing|circling|flying] [side|top|iso]` opens an effect and sets its preview.
+- `ed_effects` describes the open effect, its emitters and the preview's counts.
+
 ## Watches and commands
 
 - **Watches:**

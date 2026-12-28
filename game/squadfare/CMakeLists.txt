@@ -122,7 +122,7 @@ if(DANGINE_EDITOR)
     )
     # The editor saves levels to the source tree too, so edits survive the next build's asset copy.
     target_compile_definitions(squadfare_editor PRIVATE SQUADFARE_SOURCE_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/assets")
-    target_link_libraries(squadfare_editor PUBLIC squadfare_game DANgine::editor)
+    target_link_libraries(squadfare_editor PUBLIC squadfare_game DANgine::editor DANgine::particles_editor)
 
     target_compile_definitions(squadfare PRIVATE DANGINE_EDITOR)
     target_link_libraries(squadfare PRIVATE squadfare_editor)
