@@ -44,6 +44,7 @@ add_library(squadfare_game STATIC
     src/buildings/turret.cpp
     src/camera/camera_rig.cpp
     src/camera/zoom_keys.cpp
+    src/experimental/low_health_texels.cpp
     src/navigation/tile_navigation.cpp
     src/match/match.cpp
     src/ui/overlays/health_bars.cpp

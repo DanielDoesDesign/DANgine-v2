@@ -10,6 +10,7 @@
 #include "camera/zoom_keys.h"
 #include "common/death.h"
 #include "common/team.h"
+#include "experimental/low_health_texels.h"
 #include "agents/agent_factory.h"
 #include "agents/brain/ai_brain.h"
 #include "agents/brain/melee_enemy_brain.h"
@@ -92,6 +93,7 @@ void LevelState::enter(Scene& scene) {
     registerTorso(scene);
     registerGameKeys(); // the sf_key_* bindings, the source's input map (agents/input/game_keys.h)
     registerZoomKeys();
+    registerLowHealthTexels(scene); // experimental (experimental/low_health_texels.h)
     aim_.init(); // sf_aim_tilt, sf_aim_radius, sf_aim_debug // sf_pitch, sf_torso_* (the two-layer player)
     tiles::registerTileLevels(scene);        // tile maps (dangine_tiles): levels with "tiles": "maps/<name>.tiles"
 
@@ -349,6 +351,7 @@ void LevelState::render(Scene&, SceneFrame& f) {
     if (mode == GameView::Play) {
         pixelCamera_.setZoomRange(playMin, playMax);
         zoomKeys(pixelCamera_, frame.dt);
+        lowHealthTexels(*scene_); // experimental: below 50% health the world's texels grow
     } else {
         pixelCamera_.setZoomRange(std::min(playMin, pixelCamera_.config().zoomMin), std::max(playMax, pixelCamera_.config().zoomMax));
     }
