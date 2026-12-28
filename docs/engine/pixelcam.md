@@ -110,6 +110,7 @@ puts every agent on it (`sf_actor_layer`, 1). The scene tree shows the layer (`[
 | `r_actor_sprites` | sprites drawn on the layer last frame |
 | `r_actor_layer_w`, `r_actor_layer_h` | the layer's size (the picture's) |
 | `r_player_x`, `r_player_y` | the player's point on the layer (pixels, bottom-left) |
+| `r_actor_probe` | cvar, 0: with 1 the two rows below are measured (a GPU readback each frame: costs ~10 ms, debug only) |
 | `r_player_pixels` | the player's pixels that passed the depth test (GPU count, a few frames late): ~4000 in the open, 0 behind a building |
 | `r_probe_depth`, `r_probe_scene`, `r_probe_tx`, `r_probe_ty` | the player's depth at its feet, the world frame's depth at that texel, and the texel |
 

@@ -314,6 +314,9 @@ public:
     // World meshes and sprites as lines (debug); the 2D overlay and the sky stay solid.
     // Applies to 3D draws after the call, so it can differ per viewport within a frame.
     virtual void setWireframe(bool /*on*/) {}
+    // Debug: count the tracked sprites' pixels (GPU queries) and read the world's depth under the
+    // tracked point back each frame (RenderStats' tracked fields). Off: the readback stalls the frame.
+    virtual void setActorProbe(bool /*on*/) {}
 
     // Sub-rectangle of the low-res target for the 3D draws that follow (sky, meshes, sprites), in
     // target pixels with the origin top-left (like the UI, but target pixels, not UI pixels);

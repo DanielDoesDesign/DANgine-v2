@@ -224,6 +224,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
     const CommandLine cmdLine = parseCommandLine(argc, argv);
     g_hiddenRun = cmdLine.hidden;
     cvars().add("r_wireframe", "0", "draw the world as lines (debug)");
+    cvars().add("r_actor_probe", "0", "debug: the actor layer counts the player's pixels and reads the world's depth under it (r_player_pixels, r_probe_*); costs a GPU stall per frame");
     cvars().add("r_show_collision", "0", "debug: draw the collision shapes near the camera as lines (orange solids, green terrain)");
     const CVar* lightBands = cvars().add("r_light_bands", "8", "light and fog bands (0 = smooth)");
     const CVar* brightness = cvars().add("r_brightness", "1.0", "brightness of the 3D scene (gamma; 1 = as made, higher lifts the shadows)");
@@ -396,6 +397,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
                                                     : std::max(1, static_cast<int>(std::lround(targetH / 400.0)));
         e.renderer->beginFrame(targetW, targetH, uiScale);
         e.renderer->setWireframe(cvars().find("r_wireframe")->asBool());
+        e.renderer->setActorProbe(cvars().find("r_actor_probe")->asBool());
         e.renderer->setLightLevels(std::max(lightBands->asInt(), 0));
         e.renderer->setBrightness(brightness->asFloat());
         FrameContext frame{e.gameTime, dt, *e.renderer, e.alpha};

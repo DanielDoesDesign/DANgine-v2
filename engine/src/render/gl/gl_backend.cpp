@@ -818,6 +818,7 @@ public:
         return true;
     }
 
+    void setActorProbe(bool on) override { actorProbe_ = on; }
     void setWireframe(bool on) override {
         if (on != wireframe_) flushSprites();
         wireframe_ = on;
@@ -1077,7 +1078,7 @@ private:
         lastStats_.actorSprites = count;
         // The tracked sprites' pixels: GPU queries read back a few frames on, never waited for.
         for (PixelQueries& slot : pixelQueries_) {
-            if (!slot.pending) continue;
+            if (!slot.pending || !actorProbe_) continue;
             GLuint ready = 0;
             glGetQueryObjectuiv(slot.ids[slot.used - 1], GL_QUERY_RESULT_AVAILABLE, &ready);
             if (!ready) continue;
@@ -1093,13 +1094,13 @@ private:
         lastStats_.trackedPixels = trackedPixels_;
         PixelQueries& slot = pixelQueries_[pixelSlot_];
         pixelSlot_ = (pixelSlot_ + 1) % static_cast<int>(pixelQueries_.size());
-        const bool counting = !slot.pending;
+        const bool counting = actorProbe_ && !slot.pending;
         if (counting && !slot.ids[0]) glCreateQueries(GL_SAMPLES_PASSED, static_cast<GLsizei>(slot.ids.size()), slot.ids.data());
         if (counting) slot.used = 0;
         lastStats_.actorLayerSize = {w, h};
         lastStats_.trackedAt = toPicture(firstAt);
         lastStats_.worldOriginAt = toPicture(glm::vec3(0.0f));
-        { // probe: the world frame's depth under the tracked sprite's point (one texel read back)
+        if (actorProbe_) { // probe: the world frame's depth under the tracked sprite's point (one texel read back)
             const glm::vec4 c = vs.viewProj * glm::vec4(firstAt, 1.0f);
             const glm::vec2 pic = lastStats_.trackedAt;
             const glm::vec2 at = (pic - glm::vec2(frame.x - static_cast<float>(picture.x), frame.y - static_cast<float>(picture.y))) /
@@ -1299,6 +1300,7 @@ private:
     std::vector<UITextItem> lastText_;
     GLuint paramsUbo_ = 0, worldVsUbo_ = 0, worldFsUbo_ = 0, volumeUbo_ = 0, lightsUbo_ = 0;
     LightsUniforms lastLights_{};
+    bool actorProbe_ = false; // r_actor_probe: pixel counts and the depth readback
     WorldVertexUniforms lastVs_{glm::mat4(0.0f)}; // what the blocks hold
     WorldFragmentUniforms lastFs_{};
     std::vector<ScatterLight> scatterLights_;
