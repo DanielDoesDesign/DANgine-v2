@@ -9,7 +9,8 @@
 #include "scenes/loading_state.h"
 #include "scenes/menu_state.h"
 #include "scenes/paused_state.h"
-#include "ui/screens/settings_menu.h" // kSettingsFile
+#include "scenes/settings_state.h"
+#include "ui/panels/settings/settings_panel.h" // kSettingsFile
 
 #include <dangine/console.h>
 #include <dangine/cvar.h>
@@ -46,10 +47,12 @@ bool Squadfare::init(GameContext& ctx) {
     ctx.scenes.add({.name = "level", .make = [c, load] { return std::make_unique<LevelState>(*c, *load); }});
     ctx.scenes.add({.name = "loading", .over = true, .ownsScene = false, .make = [m, load] { return std::make_unique<LoadingState>(*m, *load); }});
     ctx.scenes.add({.name = "paused", .over = true, .ownsScene = false, .make = [m, load] { return std::make_unique<PausedState>(*m, *load); }});
-    ctx.scenes.allow("menu", {"level"});
+    ctx.scenes.add({.name = "settings", .over = true, .ownsScene = false, .make = [m] { return std::make_unique<SettingsState>(*m); }});
+    ctx.scenes.allow("menu", {"level", "settings"});
     ctx.scenes.allow("level", {"paused", "level", "loading", "menu"});
     ctx.scenes.allow("loading", {"level"});
-    ctx.scenes.allow("paused", {"level", "menu"});
+    ctx.scenes.allow("paused", {"level", "menu", "settings"});
+    ctx.scenes.allow("settings", {"menu", "paused"}); // back to the state it opened over
 
     // The game's UI (dangine_ui on RmlUi): panels, themes and fonts under assets/ui/.
     ui::start("assets/ui");

@@ -8,7 +8,7 @@ namespace dangine {
 
 void audioLibraryPanel();            // the files under assets/sounds and assets/music: filter, pick, double click plays
 void audioPlayerPanel(bool compact); // the picked file: previous / play / pause / stop / next, shuffle, loop mode, seek (music), volume, pitch, bus
-void audioMixerPanel(bool compact);  // the bus volumes (the snd_* cvars) and mutes; the backend (not compact)
+void audioMixerPanel(bool compact);  // the bus volumes and mutes of the face's own mix (compact: Quick Edit's); the backend (not compact)
 void audioVoicesPanel();             // the music and the sounds playing, each with a stop button
 
 // Who has the music: the studio its own (its track, playing or not, saved in editor_settings.json:
@@ -17,6 +17,13 @@ void audioVoicesPanel();             // the music and the sounds playing, each w
 // players hold still) until its "Game's music" button hands it back.
 void audioPlayerUpdate();               // every frame, in play too: follows the game's track; at a track's end the loop mode's next
 void audioPlayerSetStudio(bool on);     // the editor entering (true) or leaving the studio
+
+// The mixes (audio.h): Quick Edit and the studio each have their own, independent of the game's and of
+// each other, saved in editor_settings.json ("mix_quick", "mix_studio") as they change. Every frame the
+// editor makes the face showing the active mix: Quick Edit's, the studio's, or in play the game's.
+inline constexpr const char* kQuickMix = "quick";
+inline constexpr const char* kStudioMix = "studio";
+void useEditorMix(bool editing, bool studio);
 
 const std::string& audioPicked();    // the file the player has ("" none)
 void pickAudio(const std::string& name);

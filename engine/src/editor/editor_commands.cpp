@@ -103,7 +103,10 @@ void registerEditorCommands(Editor& editor) {
     watch("ed_tree_entity", [ed] { return static_cast<double>(ed->treeEntity()); }, "editor: the spawned entity picked in the scene tree (0 none)");
     watch("ed_entities", [ed] { return static_cast<double>(ed->entityCount()); }, "editor: entities in the level document");
     watch("ed_blocks", [ed] { return static_cast<double>(ed->blockCount()); }, "editor: blockout shapes in the document");
-    watch("ed_gizmo_hover", [ed] { return static_cast<double>(ed->gizmoHover()); }, "editor: gizmo handle aimed at (-1 none, 0-2 axes, 3 ring, 4-6 move planes: 5 the floor)");
+    watch("ed_hover", [ed] { return ed->hoverEntity() == kNoEntity ? -1.0 : static_cast<double>(ed->hoverEntity()); }, "editor: the entity the cursor is on in the 3D view (Select; -1 none)");
+    watch("ed_cursor_x", [ed] { const auto p = ed->cursorPoint(); return p ? static_cast<double>(p->x) : -1.0e6; }, "editor: where the cursor's ray meets the level in the 3D view, x (-1e6 off the view)");
+    watch("ed_cursor_z", [ed] { const auto p = ed->cursorPoint(); return p ? static_cast<double>(p->z) : -1.0e6; }, "editor: where the cursor's ray meets the level in the 3D view, z");
+    watch("ed_gizmo_hover",[ed] { return static_cast<double>(ed->gizmoHover()); }, "editor: gizmo handle aimed at (-1 none, 0-2 axes, 3 ring, 4-6 move planes: 5 the floor)");
     watch("ed_gizmo_drag", [ed] { return static_cast<double>(ed->gizmoDragged()); }, "editor: gizmo handle being dragged (-1 none)");
     watch("ed_sel_x", [ed] { return static_cast<double>(ed->selectionPos().x); }, "editor: selected entry's position x");
     watch("ed_sel_y", [ed] { return static_cast<double>(ed->selectionPos().y); }, "editor: selected block's base y");

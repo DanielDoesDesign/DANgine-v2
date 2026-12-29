@@ -34,6 +34,7 @@ void PausedState::render(Scene&, SceneFrame& f) {
             machine_.go("level");
         }
         break;
+    case PauseMenu::Choice::Options: machine_.go("settings"); break; // over this one; back here after
     case PauseMenu::Choice::MainMenu: machine_.go("menu"); break; // the level is freed; a hard exit is the window's
     case PauseMenu::Choice::None: break;
     }

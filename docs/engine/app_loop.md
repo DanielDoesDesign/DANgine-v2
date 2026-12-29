@@ -1,8 +1,20 @@
 # The app loop and the frame {#app_loop}
 
 The engine owns the main loop. A game (or a tool) is an `App` handed to `dangine::run()` (`app.h`),
-and the loop calls the App's hooks at fixed points. The loop is one function in
-`engine/src/core/engine.cpp`. Read it first: it is the best map of what happens when.
+and the loop calls the App's hooks at fixed points. `run()` in `engine/src/core/engine.cpp` is the
+map of what happens when: a few lines, one call per part of a frame. Each part is a method of the
+`Engine` class (`engine_loop.h`), in files by subject:
+
+| File | What it holds |
+|---|---|
+| `engine_loop.cpp` | start (SDL, the window, the renderer, ImGui, the app, MCP, a script), between frames, the ticks, after the frame, shutdown |
+| `engine_events.cpp` | the frame's real time, the window's events and the engine's keys, the free cursor |
+| `engine_frame.cpp` | the frame drawn: the picture, C1, the ImGui frame, present |
+| `engine_cvars.cpp` | every engine cvar, in one place |
+| `engine_commands.cpp` | the console built-ins, the status section, `r_layers`, the loop's watches |
+| `command_line.cpp` | `--hidden`, `--script`, `+cvar value` |
+| `mcp_bridge.cpp` | MCP tool calls between frames, and the replies that wait (window captures, `console_exec` frames / until) |
+| `frame_timing.h` | the fixed-tick maths (`advanceTicks`) and vsync frame snapping (`snapFrameTime`) |
 
 ## One iteration
 

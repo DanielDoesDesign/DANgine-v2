@@ -12,20 +12,22 @@ namespace {
 
 class TitleMediator final : public Mediator {
 public:
-    explicit TitleMediator(std::function<void()> start) : start_(std::move(start)) {}
+    TitleMediator(std::function<void()> start, std::function<void()> options) : start_(std::move(start)), options_(std::move(options)) {}
     void onEvent(const Event& e) override {
         if (e.type != Event::Type::Clicked) return;
         if (e.id == "start" && start_) start_();               // SceneRouter.go_to_game
+        else if (e.id == "options" && options_) options_();    // the settings (main_menu.gd's handler is `pass`)
         else if (e.id == "quit") dangine::console().exec("quit"); // get_tree().quit()
-        // "options": main_menu.gd's handler is `pass`
     }
 
 private:
-    std::function<void()> start_;
+    std::function<void()> start_, options_;
 };
 
 } // namespace
 
-std::unique_ptr<Mediator> titleMediator(std::function<void()> start) { return std::make_unique<TitleMediator>(std::move(start)); }
+std::unique_ptr<Mediator> titleMediator(std::function<void()> start, std::function<void()> options) {
+    return std::make_unique<TitleMediator>(std::move(start), std::move(options));
+}
 
 } // namespace squadfare

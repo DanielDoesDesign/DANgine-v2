@@ -197,7 +197,7 @@ space, so each keeps its own layout in `imgui_layout.ini` (the same file whichev
 | **Tables** | the data tables full screen (`dataTablesContents`), and at the right the selected row as a form (`dataTablesRowPanel`: a field per column with its description, Save, Revert, Undo). The first column's tick **pins** a row |
 | **UI** | the game's panels at the left; the one picked drawn as the game draws it, through RmlUi into the window (no controls yet), nearest (no filtering or mipmaps); the wheel zooms about the cursor, a middle drag pans, a middle double click resets. The game's UI module provides it (`ui_preview.h`, filled by `ui::start`), so the editor links no UI library. Console `ed_ui [panel]` |
 | **Effects** | particle effects: the list, a preview on a dummy, the effect's and emitters' fields with ImPlot curves (`docs/engine/particles.md`). The particles module's editor library fills it (`studio_workspace.h`); without it the tab says so. Studio-only |
-| **Audio** | the music and sound player (`audio_player.h`) over the audio service (`docs/engine/audio.md`): **Library** (every file under `assets/sounds` and `assets/music`, a filter, sounds / music; a double click plays), **Player** (previous / play / pause / stop / next, shuffle, loop off / all / one, a seek bar for music, fade, volume, pitch, bus), **Mixer** (the bus volumes, which are the `snd_*` cvars, mutes, the backend), **Playing** (the music and the voices, each with a stop). Console `ed_audio [file]` picks a file |
+| **Audio** | the music and sound player (`audio_player.h`) over the audio service (`docs/engine/audio.md`): **Library** (every file under `assets/sounds` and `assets/music`, a filter, sounds / music; a double click plays), **Player** (previous / play / pause / stop / next, shuffle, loop off / all / one, a seek bar for music, fade, volume, pitch, bus), **Mixer** (the studio's own mix: bus volumes and mutes, saved as `mix_studio` in `editor_settings.json`, apart from the game's and Quick Edit's; the backend), **Playing** (the music and the voices, each with a stop). Console `ed_audio [file]` picks a file |
 | **Assets** | the asset viewer (`asset_viewer.h`), studio-only. **Assets**: every image, sprite sheet (a `.json` naming its image and cell size) and model (OBJ with its MTL textures, `.vox`) under `assets/` and the dev-only `assets_dev/` (the agents' sheets), a filter, All / 2D / 3D / Anims (sheets with actions), thumbnails of the 2D ones. **View**: a 2D asset over a checkerboard at a zoom (Fit, 1:1, the wheel about the cursor; a middle drag pans, a middle double click centres), its pixel grid, a sheet's cells, or the animation player: an action's clip with its pivot, or **All directions** side by side on one clock; Play/Pause, frame step (< >), Frame, Speed (0.1–4x) and Loop (one setting for every sheet, kept in `editor_settings.json`; off, a one-shot action such as `death` holds its last frame); images are drawn nearest (no filtering or mipmaps, shrunk too: `Renderer::imguiNearest`); hovering gives the texel and cell. A model is rendered offscreen with its textures, orbited by dragging, zoomed by the wheel, with Wireframe and Turntable; an untextured model (a stray export without its `.mtl`) shows its textured namesake when there is one. **Info**: sizes, cells and clips, parts, bounds, textures. Console `ed_asset [name] [clip\|sheet] [action=<a>] [all\|one] [play\|pause] [loop\|once] [speed=<x>] [wire\|solid] [spin] [probe]` (names keep their root, `assets/` may be left out; `probe`: the share of the view the model covers) |
 
 **Idling.** The studio idles while nothing moves: with its 3D view unfocused (another tab, a click on a
@@ -220,8 +220,9 @@ Tweaked cells are amber, with the old value in the tooltip (`docs/engine/tweaks.
 (`pinned_rows` in `editor_settings.json`). Console `table_pin [<table> <id> [0|1]]`, watch `ed_pinned`.
 
 **Audio player (Quick Edit).** The Audio tab's player, compact: a file picked from a list, play /
-pause, stop, the position, loop, volume, pitch (sounds) or fade (music), and the bus volumes. Ticked
-on Quick Edit's Settings > View page (`audio`); it starts hidden.
+pause, stop, the position, loop, volume, pitch (sounds) or fade (music), and Quick Edit's own mix
+(bus volumes and mutes, `mix_quick` in `editor_settings.json`; the game's mix and the studio's are
+apart, `docs/engine/audio.md`). Ticked on Quick Edit's Settings > View page (`audio`); it starts hidden.
 
 **Whose music.** The studio has its own music: its track, whether it plays and where, kept with
 shuffle and the loop mode in `editor_settings.json` (`audio_player`). Entering the studio plays it
@@ -364,7 +365,7 @@ The tools are data (`editor_tools.h`): Select, Place, Wall, Floor, Raise, Lower 
 shape tools Height, Slope and Chamfer (`editor_vertical.cpp`). Only the tools for the open level's
 kind are listed, numbered by key. `EditorAction`s are the buttons for the selection (move, rotate,
 scale, duplicate, delete...). A new tool or action is one more entry in `Editor::toolTable()` /
-`actionTable()`. Right-click opens a context menu; F1 shows the controls.
+`actionTable()`. F1 shows the controls (the right button only looks or pans: no menu).
 
 ## Views and gizmos
 

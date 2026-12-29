@@ -127,6 +127,21 @@ private:
 // The audio service (services().get<AudioService>()).
 AudioService& audio();
 
+// Mixes: the bus volumes and mutes under a name, kept apart for each face that plays sound. The buses
+// play the active one (applied each frame). The game's is "game": its volumes are the snd_* cvars,
+// saved with the player's settings (settings.h). A tool keeps its own and makes it active while it
+// shows: the editor's "quick" (Quick Edit) and "studio" (editor/audio_player.h), saved with the
+// editor's settings; useMix(kGameMix) gives the game its sound back. Changing a mix never touches
+// another.
+struct Mix {
+    std::array<float, kBusCount> volume{1.0f, 1.0f, 1.0f, 1.0f};
+    std::array<bool, kBusCount> muted{};
+};
+inline constexpr const char* kGameMix = "game";
+Mix& mix(std::string_view name);        // made on first use: every bus at 1, none muted
+void useMix(std::string_view name);     // the buses play it from the next frame
+const std::string& activeMix();
+
 // The library: every sound and music file under the game's assets (the source tree's when the game
 // set one, as the data tables), sorted by name. Read again by refreshAudioAssets().
 const std::vector<AudioAsset>& audioAssets();
@@ -137,7 +152,7 @@ bool readWavInfo(const std::string& path, float& length, int& channels, int& rat
 // An MP3's from its first frame: a Xing / Info frame count (VBR), else the size over the bitrate (CBR).
 bool readMp3Info(const std::string& path, float& length, int& channels, int& rate);
 
-// The core backends, the cvars (snd_backend, snd_master, snd_music, snd_sfx, snd_ui), the commands
+// The core backends, the cvars (snd_backend; snd_master, snd_music, snd_sfx, snd_ui: the game's mix), the commands
 // (snd_backends, snd_list, snd_play, snd_stop, snd_music, snd_voices) and the watches (snd_voices,
 // snd_music_pos, snd_music_playing). The engine calls it at start.
 void registerAudio();

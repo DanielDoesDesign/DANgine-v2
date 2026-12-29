@@ -243,12 +243,13 @@ unsigned Editor::underCursor(std::string* label) const {
     const auto say = [&](std::string s) {
         if (label) *label = std::move(s);
     };
-    if (const int e = pickEntity(o, d); e >= 0) {
+    const std::optional<Hit> hit = crosshair ? castRay(o, d) : cursorHit_; // the cursor's: the one ray, cast already
+    const LevelRef* ref = scene_->registry.get<LevelRef>(pickAlong(o, d, hit));
+    if (const int e = ref ? ref->index : -1; e >= 0) {
         const json* j = const_cast<Editor*>(this)->entry(e);
         say(std::format("{} #{}", j ? j->value("type", "entity") : "entity", e));
         return edtool::EntityId;
     }
-    const std::optional<Hit> hit = castRay(o, d);
     if (const int b = pickBlock(o, d); b >= 0) {
         say(std::format("block #{}", b));
         return edtool::Block;
@@ -264,9 +265,6 @@ std::string Editor::mouseLine() const {
     const Camera& cam = viewCamera();
     const bool crosshair = input().mouseCaptured() && !looking_;
     const glm::vec3 o = crosshair ? cam.position : (cursorRay_ ? cursorO_ : glm::vec3(0.0f)), d = crosshair ? cam.forward() : (cursorRay_ ? cursorD_ : glm::vec3(0.0f));
-    const int now = ImGui::GetFrameCount();
-    const std::uint64_t rev = revision_ + reloads_ * 1000003u;
-    if (mouseCache_.fresh(o, d, rev, static_cast<int>(tool_), now)) return mouseCache_.text; // the same ray, tool and level
     std::string under;
     DANGINE_ZONE("cursor line");
     const unsigned kind = underCursor(&under);
@@ -275,7 +273,6 @@ std::string Editor::mouseLine() const {
         line += std::format("   [cursor: {}]", under);
         if (!(t.acts & kind)) line += std::format(" - {} does nothing here", t.label);
     }
-    mouseCache_ = {o, d, rev, static_cast<int>(tool_), now, line};
     return line;
 }
 
@@ -479,43 +476,6 @@ void Editor::helpUi() {
     }
     ImGui::PopTextWrapPos();
     ImGui::End();
-}
-
-void Editor::contextMenuUi() {
-    if (std::exchange(openContext_, false)) ImGui::OpenPopup("##editor_context");
-    if (!ImGui::BeginPopup("##editor_context")) return;
-    const auto& table = toolTable();
-    const auto shown = visibleTools();
-    ImGui::TextDisabled("Tools");
-    for (std::size_t k = 0; k < shown.size(); ++k) {
-        const int i = shown[k];
-        const EditorTool& t = table[static_cast<std::size_t>(i)];
-        const std::string key = k < 9 ? std::format("{}", k + 1) : std::string();
-        if (ImGui::MenuItem(t.label, key.c_str(), static_cast<int>(tool_) == i, toolUsable(i))) tool_ = static_cast<Tool>(i);
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", t.summary);
-    }
-    const auto& actions = actionTable();
-    bool any = false;
-    for (int i = 0; i < static_cast<int>(actions.size()); ++i) {
-        if (!actionShown(i)) continue;
-        if (!any) ImGui::Separator(), ImGui::TextDisabled("Selection");
-        any = true;
-        const EditorAction& a = actions[static_cast<std::size_t>(i)];
-        if (ImGui::MenuItem(a.label, a.key, a.on && a.on(*this)) && a.run) a.run(*this);
-        if (ImGui::IsItemHovered() && a.tip[0]) ImGui::SetTooltip("%s", a.tip);
-    }
-    if (doc_.contains("grid")) {
-        ImGui::Separator();
-        if (ImGui::BeginMenu(std::format("Storey: {}", storey_ == 0 ? std::string("ground") : std::format("{}", storey_)).c_str())) {
-            for (int s = 0; s < storeyCount(); ++s)
-                if (ImGui::MenuItem(s == 0 ? "ground" : std::format("storey {}", s).c_str(), nullptr, s == storey_)) setStorey(s);
-            if (ImGui::MenuItem("Add storey")) addStorey();
-            ImGui::EndMenu();
-        }
-    }
-    ImGui::Separator();
-    if (ImGui::MenuItem("Help", "F1", helpOpen_)) helpOpen_ = !helpOpen_;
-    ImGui::EndPopup();
 }
 
 } // namespace dangine

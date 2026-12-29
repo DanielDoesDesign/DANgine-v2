@@ -61,6 +61,24 @@ TEST_CASE("frame timing: jittery vsync frames snap to the refresh period without
     CHECK(dangine::snapFrameTime(0.016, 0.0, residual) == 0.016); // unknown refresh: unchanged
 }
 
+TEST_CASE("fixed ticks: whole ticks out of real time, the rest carried, a stall capped") {
+    constexpr double tick = 1.0 / 60.0;
+    dangine::FixedTicks t = dangine::advanceTicks(0.0, tick * 0.5, tick, 5); // half a tick: none yet
+    CHECK(t.ticks == 0);
+    CHECK(t.alpha == doctest::Approx(0.5f));
+    t = dangine::advanceTicks(t.accumulator, tick * 0.75, tick, 5); // 1.25 ticks in all
+    CHECK(t.ticks == 1);
+    CHECK(t.accumulator == doctest::Approx(tick * 0.25));
+    CHECK(t.alpha == doctest::Approx(0.25f));
+    t = dangine::advanceTicks(0.0, 3.0, tick, 5); // a stall: at most five, the rest dropped
+    CHECK(t.ticks == 5);
+    CHECK(t.accumulator == doctest::Approx(0.0));
+    t = dangine::advanceTicks(0.0, 0.21, tick, 100);
+    CHECK(t.ticks == 12);
+    // A frame adds a quarter second at most.
+    CHECK(dangine::advanceTicks(0.0, 1.0, tick, 100).ticks == dangine::advanceTicks(0.0, 0.25, tick, 100).ticks);
+}
+
 TEST_CASE("handle pool: 1-based handles, 0 invalid, freed handles reused in O(1)") {
     dangine::HandlePool<int> pool;
     CHECK(pool.get(0) == nullptr);

@@ -132,7 +132,7 @@ PauseMenu::Choice PauseMenu::draw(const Canvas2D& r, glm::vec2 canvas, const Scr
         y += h + sep + 20.0f * s + sep; // the HSeparator
         if (pressed(screenButton(r, p, x, y, w, h, "LEVEL SELECT", focus_ == 3), 3)) panel_ = Panel::Levels; // _on_level_button_pressed
         y += h + sep;
-        if (pressed(screenButton(r, p, x, y, w, h, "OPTIONS", focus_ == 4), 4)) panel_ = Panel::Settings; // _on_options_button_pressed
+        if (pressed(screenButton(r, p, x, y, w, h, "OPTIONS", focus_ == 4), 4)) choice = Choice::Options; // _on_options_button_pressed: the settings state
         y += h + sep;
         if (pressed(screenButton(r, p, x, y, w, h, "MAIN MENU", focus_ == 5), 5)) choice = Choice::MainMenu;
     }
@@ -142,9 +142,6 @@ PauseMenu::Choice PauseMenu::draw(const Canvas2D& r, glm::vec2 canvas, const Scr
     switch (panel_) {
     case Panel::Controls: paragraphs(r, textX, textY, 753.0f * s, kControls); break;
     case Panel::Instructions: paragraphs(r, textX, textY, 753.0f * s, kInstructions); break;
-    case Panel::Settings:
-        if (!settings_.draw(r, canvas, p)) panel_ = Panel::None;
-        break;
     case Panel::Levels: {
         // CenterContainer (-483, -170) to (307, 153) from the centre; its VBox is 500 wide.
         const float bw = std::max(500.0f * s, 46.0f * kCharW), rowH = kLineH + 4.0f, labelW = 20.0f * kCharW;

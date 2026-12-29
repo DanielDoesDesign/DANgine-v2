@@ -1,0 +1,33 @@
+/* The settings menu's own styles, after the theme's. The source's TabContainer is 700 x 360 at its
+   1080 lines; here about 460 x 240 canvas pixels. */
+.settings { width: 460px; align-items: stretch; }
+.settings .title { text-align: left; margin-bottom: 6px; }
+
+.tabs { justify-content: flex-start; }
+.tabs > * { margin: 0px 1px 0px 0px; }
+.tab { min-width: 64px; }
+.tab.open { border-color: rgba(255, 219, 89, 255); background-color: rgba(56, 77, 107, 242); }
+
+.page {
+    height: 190px;
+    padding: 8px;
+    border: 1px rgba(140, 153, 179, 255);
+    background-color: rgba(31, 33, 41, 247);
+}
+.setting { display: flex; flex-direction: row; align-items: center; height: 24px; margin-bottom: 4px; }
+.label { width: 150px; }
+.field { flex: 1; justify-content: flex-start; }
+.field.row > * { margin: 0px 2px; }
+.box { height: 18px; line-height: 18px; padding: 0px 4px; background-color: rgba(20, 23, 31, 242); border: 1px rgba(140, 153, 179, 255); }
+.note { margin-top: 120px; }
+
+.step { min-width: 18px; padding: 0px 2px; }
+.toggle { min-width: 48px; }
+.toggle.on { color: rgba(255, 219, 89, 255); }
+.bar { width: 150px; height: 8px; background-color: rgba(20, 23, 31, 242); border: 1px rgba(140, 153, 179, 255); }
+.fill { height: 100%; width: 0%; background-color: rgba(255, 219, 89, 255); }
+.value { width: 30px; text-align: right; }
+.choice { width: 196px; text-align: center; }
+
+.buttons { justify-content: space-between; margin-top: 8px; }
+.spacer { flex: 1; }

@@ -11,6 +11,7 @@
 #include <dangine/log.h>
 
 #include <algorithm>
+#include <map>
 #include <cstring>
 #include <filesystem>
 #include <format>
@@ -220,6 +221,15 @@ struct Settings {
 };
 Settings g_settings;
 
+struct Mixes {
+    std::map<std::string, Mix, std::less<>> byName;
+    std::string active = kGameMix;
+};
+Mixes& mixes() {
+    static Mixes m;
+    return m;
+}
+
 bool number(const std::string& text, float& out) {
     try {
         std::size_t used = 0;
@@ -243,14 +253,37 @@ void syncAudioSettings() {
             if (!services().running<AudioService>() && s.backend->value != "miniaudio") services().use<AudioService>("miniaudio");
         }
     }
-    AudioService& a = audio();
+    // The game's mix follows its cvars; the buses play the active mix (unchanged: untouched).
+    Mix& game = mix(kGameMix);
     for (int i = 0; i < kBusCount; ++i) {
         if (s.volume[i]->modificationCount != s.volumeMod[i]) {
             s.volumeMod[i] = s.volume[i]->modificationCount;
-            a.setBusVolume(static_cast<Bus>(i), s.volume[i]->asFloat());
+            game.volume[i] = std::clamp(s.volume[i]->asFloat(), 0.0f, 1.0f);
         }
     }
+    AudioService& a = audio();
+    const Mix& now = mix(mixes().active);
+    for (int i = 0; i < kBusCount; ++i) {
+        const Bus bus = static_cast<Bus>(i);
+        if (a.busVolume(bus) != now.volume[i]) a.setBusVolume(bus, now.volume[i]);
+        if (a.busMuted(bus) != now.muted[i]) a.setBusMuted(bus, now.muted[i]);
+    }
 }
+
+Mix& mix(std::string_view name) {
+    auto& all = mixes().byName;
+    auto it = all.find(name);
+    if (it == all.end()) it = all.emplace(std::string(name), Mix{}).first;
+    return it->second;
+}
+
+void useMix(std::string_view name) {
+    if (mixes().active == name) return;
+    mixes().active = std::string(name);
+    mix(name); // made now, so the next frame plays it
+}
+
+const std::string& activeMix() { return mixes().active; }
 
 void registerAudio() {
     registerBackend<AudioService>("simulated", [] { return makeSimulatedAudio(); });

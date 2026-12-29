@@ -4,10 +4,11 @@
 // again or RESUME closes it.
 //
 // - the title "PROJECT SQUADFARE (working title)" across the top;
-// - bottom right: RESUME, LEVEL SELECT, OPTIONS (the settings menu), MAIN MENU (the source's QUIT);
+// - bottom right: RESUME, LEVEL SELECT, OPTIONS (the settings: the settings state over the paused
+//   one, scenes/settings_state.h), MAIN MENU (the source's QUIT);
 // - bottom centre: DISPLAY CONTROLS and DISPLAY INSTRUCTIONS, toggles in one group (allow_unpress);
-// - the middle shows one panel at a time: the level select (open at first), the controls text, the
-//   instructions text or the settings menu.
+// - the middle shows one panel at a time: the level select (open at first), the controls text or the
+//   instructions text.
 //
 // Its level select is Screens/LevelSelect/LevelSelect.gd, level first and sorted by popularity
 // (sort_mode = POPULARITY: launch_count, most first): LEVEL, the name, the description, "Played:",
@@ -15,7 +16,6 @@
 // if the level has it, else the first: for every map that is the first (FreeRoam), so the default
 // mode is not exported.
 #include "levels/level_catalog.h"
-#include "ui/screens/settings_menu.h"
 #include "ui/screens/widgets.h"
 
 #include <vector>
@@ -24,7 +24,7 @@ namespace squadfare {
 
 class PauseMenu {
 public:
-    enum class Choice { None, Resume, Load, MainMenu };
+    enum class Choice { None, Resume, Load, Options, MainMenu };
     // The menu opens: the first button takes the keyboard (_notification), the maps are read once
     // (the level select's _ready).
     void open();
@@ -35,12 +35,11 @@ public:
     const char* mode() const; // the level's "modes" entry
 
 private:
-    enum class Panel { None, Levels, Controls, Instructions, Settings };
+    enum class Panel { None, Levels, Controls, Instructions };
     void pickLevel(int index); // _on_level_selected: the game types follow the level
 
     Panel panel_ = Panel::Levels;
     bool controlsOn_ = false, instructionsOn_ = false; // the toggle buttons' pressed state
-    SettingsMenu settings_;
     std::vector<LevelEntry> levels_;
     bool scanned_ = false;
     int level_ = 0, mode_ = 0;

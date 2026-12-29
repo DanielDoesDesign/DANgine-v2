@@ -108,6 +108,8 @@ struct EngineState {
 
     bool mcpRunning = false;
     int mcpPort = 0;
+
+    std::string lastBreak; // the log line the last log break paused on (status: last_break)
 };
 
 } // namespace dangine

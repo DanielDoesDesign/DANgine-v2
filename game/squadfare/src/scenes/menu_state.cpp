@@ -24,7 +24,7 @@ void MenuState::enter(Scene& scene) {
         backdrop_ = uploadImage(*renderer_, image, "menu backdrop");
         backdropSize_ = {static_cast<float>(image.width), static_cast<float>(image.height)};
     }
-    panels_.define("title", [this] { return titleMediator([this] { pendingLevels_ = true; }); });
+    panels_.define("title", [this] { return titleMediator([this] { pendingLevels_ = true; }, [this] { machine_.go("settings"); }); });
     goTo(page_);
     addSceneMusic(scene, "menu_music");
     watch("sf_select_map", [this] { return static_cast<double>(levels_.mapIndex()); }, "the level select's map: its index among the game type's maps");

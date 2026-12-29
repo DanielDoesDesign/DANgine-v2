@@ -108,6 +108,7 @@ struct EditorHooks {
     // the cursor, or null when the cursor is off the view (or looking). The game picks with it.
     struct Ray {
         glm::vec3 origin, dir;
+        std::optional<glm::vec3> hit; // where the editor's ray meets the level (none: it hits nothing)
     };
     std::function<void(Scene&, const Ray*)> pointer;
     // Drawing while editing, with the editor's camera (debug_draw.h, Renderer overlay meshes).
@@ -344,13 +345,16 @@ public:
 
     // What the view ray hits: a floor or terrain point, or a grid wall (its tile).
     using Hit = EditorHit;
-    std::optional<Hit> castRay(const glm::vec3& origin, const glm::vec3& dir, float maxDist = 80.0f) const;
+    std::optional<Hit> castRay(const glm::vec3& origin, const glm::vec3& dir, float maxDist = 1.0e4f) const;
     // The picker: the first entity along the ray (probe.h pickEntity: one box per root entity, its
     // children with it), not past the level's surface. Any entity, placed or spawned.
     EntityId pickAny(const glm::vec3& origin, const glm::vec3& dir) const;
+    EntityId pickAlong(const glm::vec3& origin, const glm::vec3& dir, const std::optional<Hit>& level) const; // with the ray's hit known
     int pickEntity(const glm::vec3& origin, const glm::vec3& dir) const; // pickAny's document index, -1 none (or a spawned entity)
     std::string pickTip(EntityId e) const; // what the picker found: its name, kind, id, level entry or spawned, components, box
     EntityId hoverEntity() const { return hoverEntity_; } // what the cursor is on in the 3D view (Select), else none
+    // Where the ray under the cursor in the 3D view meets the level (nothing when the cursor is off the view).
+    std::optional<glm::vec3> cursorPoint() const { return cursorHit_ ? std::optional<glm::vec3>(cursorHit_->point) : std::nullopt; }
     int pickBlock(const glm::vec3& origin, const glm::vec3& dir, float* distance = nullptr, glm::vec3* normal = nullptr) const;
 
 private:
@@ -439,12 +443,9 @@ private:
     void shapeUi(int which);                         // mode bar: 0 Height, 1 Slope
     void storeyUi();
     // Hints (editor_tools.cpp): F1 opens a help window (the current tool's controls, every tool for
-    // this level, the selection's actions and their keys); a right click (not a drag) in the 3D or
-    // an ortho view opens a menu of the same tools and actions.
+    // this level, the selection's actions and their keys). The right button only looks or pans: no menu.
     void helpUi();
-    void contextMenuUi();
     bool helpOpen_ = false;
-    bool openContext_ = false;
     float lookHeld_ = 0.0f; // seconds the right button has been down in the 3D view                                 // the storey picker (grid tools' options)
     nlohmann::ordered_json& plan();                  // the active storey's object ("grid", "gridOrigin", "tiles")
     float planBase() const;                          // the active storey's floor height (world y)
@@ -474,42 +475,10 @@ private:
     void saveAsPopup();
     static bool writeLevel(const std::string& name, const nlohmann::ordered_json& doc); // both asset trees
     std::string hoverText() const;
-    // The status lines' ray casts, kept while the ray, the level and the tool stay as they were
-    // (and for a few frames at most: things move): two casts every frame cost milliseconds in debug.
-    struct RayLineCache {
-        glm::vec3 o{0.0f}, d{0.0f};
-        std::uint64_t revision = 0;
-        int tool = -1, frame = -1000;
-        std::string text;
-        bool fresh(const glm::vec3& o2, const glm::vec3& d2, std::uint64_t rev, int tl, int now) const {
-            return o == o2 && d == d2 && revision == rev && tool == tl && now - frame < 15;
-        }
-    };
-    mutable RayLineCache hoverCache_, mouseCache_;
-    // The cursor's ray, worked out once in the UI pass (the 3D view's hover, the status and hint lines
-    // ask about the same ray): castRay's and pickBlock's answers per ray and level revision (again after
-    // 15 frames: the level can change under a still cursor), pickAny's per ray and frame (things move).
-    // Outside the UI pass (tools, console commands, tests) nothing is kept.
-    struct RayKey {
-        glm::vec3 o{0.0f}, d{0.0f};
-        float reach = 0.0f;
-        std::uint64_t revision = 0;
-        int frame = -1000;
-        bool same(const RayKey& k, int maxAge) const {
-            return o == k.o && d == k.d && reach == k.reach && revision == k.revision && k.frame - frame < maxAge;
-        }
-    };
-    RayKey rayKey(const glm::vec3& o, const glm::vec3& d, float reach = 0.0f) const;
-    mutable struct { RayKey key; std::optional<Hit> hit; bool set = false; } castMemo_;
-    mutable struct { RayKey key; int block = -1; float t = 1e9f; glm::vec3 normal{0.0f}; bool set = false; } blockMemo_;
-    mutable struct { RayKey key; EntityId entity = kNoEntity; bool set = false; } pickMemo_;
-    int uiFrame_ = 0;     // counts UI passes (imgui)
-    bool inUi_ = false;   // inside imgui: the ray memos are used
     // The document's blocks as raycastBlocks reads them, converted once per revision (not per cast).
     mutable nlohmann::json blocksJson_;
     mutable std::uint64_t blocksFor_ = 0;
     const nlohmann::json& blocksJson() const;
-    std::optional<Hit> castRayUncached(const glm::vec3& origin, const glm::vec3& dir, float maxDist) const;
     void act(const glm::vec3& origin, const glm::vec3& dir); // the tool, along a ray
     void actAt(glm::vec3 point);                           // the tool, at a point of the Top view
     void setBlockY(float y);
@@ -554,6 +523,7 @@ private:
     float strength_ = 1.0f;    // terrain: metres raised or lowered per stroke
     glm::vec3 cursorO_{0.0f}, cursorD_{0.0f}; // the ray under the cursor in the 3D view (cursorRay_: valid)
     bool cursorRay_ = false;
+    std::optional<EditorHit> cursorHit_; // what that ray hits: the editor's one cast of it a frame
     std::string status_;       // last message, shown in the status bar
     std::string hover_, hoverShown_; // world coordinates under the cursor in an ortho view (this frame, last frame)
     char saveName_[64] = {};

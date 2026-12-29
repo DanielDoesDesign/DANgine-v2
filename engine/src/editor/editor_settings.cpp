@@ -39,7 +39,7 @@ std::vector<Category>& categories() {
              {"ed_gizmo_size", "Gizmo size", K::Float, 0.06f, 0.3f, "%.2f", "Gizmo handle length, as a part of the view's height."},
              {"in_mouse_sens", "Look speed", K::Float, 0.001f, 0.012f, "%.4f", "Mouse look in the 3D view (the editor's own; the game keeps its)."},
              {"ed_studio_return", "F10 from the game", K::Choice, 0, 1, "", "What the game does when F10 opens the studio: paused (F4 in the studio resumes it where it was), or stopped (the studio's level from its document; F4 launches it from the player start).", "Pause the game\0Stop the game\0\0"},
-             {"ed_right_click", "Right click (Quick Edit)", K::Choice, 0, 1, "", "Toggle: right click frees the cursor for the edit window, right click in the view captures it again. Hold: the cursor is free; hold right click to look around and fly, a quick click opens the menu.", "Toggle\0Hold to capture\0\0"},
+             {"ed_right_click", "Right click (Quick Edit)", K::Choice, 0, 1, "", "Toggle: right click frees the cursor for the edit window, right click in the view captures it again. Hold: the cursor is free; hold right click to look around and fly.", "Toggle\0Hold to capture\0\0"},
          }},
         {"Display",
          {

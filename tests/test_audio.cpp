@@ -1,5 +1,6 @@
 // The service locator (services.h) and the audio service (audio.h) on its core backends.
 #include <dangine/audio.h>
+#include <dangine/cvar.h>
 #include <dangine/files.h>
 #include <dangine/services.h>
 
@@ -141,4 +142,35 @@ TEST_CASE("audio: the simulated backend plays voices to their end, loops, fades 
     next->stopMusic(0.0f);
     CHECK(next->music().track.empty());
     CHECK(AudioService::makeNull()->play("disc_shoot") == 0);
+}
+
+TEST_CASE("audio mixes: the game's follows its cvars, a tool's is apart, the buses play the active one") {
+    registerAudio();
+    cvars().set("snd_backend", "simulated"); // tests make no sound
+    cvars().set("snd_music", "0.5");
+    syncAudioSettings();
+    CHECK(activeMix() == kGameMix);
+    CHECK(mix(kGameMix).volume[static_cast<int>(Bus::Music)] == doctest::Approx(0.5f));
+    CHECK(audio().busVolume(Bus::Music) == doctest::Approx(0.5f));
+
+    Mix& tool = mix("regression tool");
+    CHECK(tool.volume[static_cast<int>(Bus::Music)] == 1.0f); // a new mix: every bus at 1
+    tool.volume[static_cast<int>(Bus::Music)] = 0.2f;
+    tool.muted[static_cast<int>(Bus::Sfx)] = true;
+    useMix("regression tool");
+    syncAudioSettings();
+    CHECK(audio().busVolume(Bus::Music) == doctest::Approx(0.2f));
+    CHECK(audio().busMuted(Bus::Sfx));
+    cvars().set("snd_music", "0.75"); // the game's changes while the tool's plays
+    syncAudioSettings();
+    CHECK(audio().busVolume(Bus::Music) == doctest::Approx(0.2f));
+
+    useMix(kGameMix);
+    syncAudioSettings();
+    CHECK(audio().busVolume(Bus::Music) == doctest::Approx(0.75f));
+    CHECK_FALSE(audio().busMuted(Bus::Sfx));
+    CHECK(mix("regression tool").volume[static_cast<int>(Bus::Music)] == doctest::Approx(0.2f));
+    cvars().set("snd_music", "1");
+    syncAudioSettings();
+    services().stopAll();
 }

@@ -5,7 +5,8 @@
 // over the source's backdrop (Assets/images/bg3.jpg, as a PNG: dimmed, kept to its aspect, centred).
 //
 // - the title: a dangine_ui panel on RmlUi (assets/ui/panels/title.rml, its mediator
-//   ui/panels/title/title_panel.h); ui_theme its theme, switched live.
+//   ui/panels/title/title_panel.h); ui_theme its theme, switched live. OPTIONS opens the settings
+//   state over it (scenes/settings_state.h).
 // - the level select (still the draw.h screen, ui/screens/level_select.h): PLAY notes the game type and
 //   team (sf_game_type, sf_team), sets sf_start_level and goes to the level state, which loads it behind
 //   the loading screen. Escape goes back to the title.

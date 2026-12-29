@@ -19,6 +19,13 @@ add_library(dangine STATIC
     src/core/cvar.cpp
     src/core/console.cpp
     src/core/engine.cpp
+    src/core/engine_loop.cpp
+    src/core/engine_events.cpp
+    src/core/engine_frame.cpp
+    src/core/engine_cvars.cpp
+    src/core/engine_commands.cpp
+    src/core/command_line.cpp
+    src/core/mcp_bridge.cpp
     src/core/debug_reports.cpp
     src/core/input.cpp
     src/core/services.cpp

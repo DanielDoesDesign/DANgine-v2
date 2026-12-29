@@ -14,6 +14,15 @@ world. The plan and its status are in `docs/design/SQUADFARE.md`; the decisions 
 - `build/debug/squadfare/squadfare-editor.exe` (debug only): the same game opened in the studio.
 - Tests: parked until there is a playable slice (`DANGINE_SQUADFARE_SCENARIOS`, off; port/PARKED_TESTS.md). Levels are `assets/maps/<name>.SFlevel` (JSON inside for now; tile levels only: `src/levels/level_format.cpp`).
 
+## The player's settings
+
+The settings panel (`src/ui/panels/settings/`, `assets/ui/panels/settings.rml`; the source's
+SettingsMenu: Game, Display, Audio and Input tabs, APPLY and CLOSE) is a state of its own
+(`src/scenes/settings_state.h`), entered over the state that opened it and back to it as it was:
+OPTIONS on the title screen, and OPTIONS in the pause menu. Its volumes are the game's mix (the `snd_*`
+cvars, `docs/engine/audio.md`), saved to `settings.json` beside the exe as they change; Quick Edit's
+and the studio's mixes are their own. As in the source, only RESOLUTION and the volumes do anything.
+
 ## Game settings
 
 Game-wide values the studio sets for every build (not a player's options): cvars kept in

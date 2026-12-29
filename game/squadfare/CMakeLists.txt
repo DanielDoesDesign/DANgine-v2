@@ -9,6 +9,7 @@ add_library(squadfare_game STATIC
     src/data/reflection.cpp
     src/scenes/level_state.cpp
     src/scenes/paused_state.cpp
+    src/scenes/settings_state.cpp
     src/scenes/loading_state.cpp
     src/scenes/menu_state.cpp
     src/combat/combat.cpp
@@ -68,12 +69,12 @@ add_library(squadfare_game STATIC
     src/ui/screens/post_game_screen.cpp
     src/ui/screens/pause_menu.cpp
     src/ui/screens/pre_game_screen.cpp
-    src/ui/screens/settings_menu.cpp
     src/ui/screens/station_screen.cpp
     src/ui/screens/widgets.cpp
     src/ui/panels/title/title_panel.cpp
     src/ui/panels/hud/hud_panel.cpp
     src/ui/panels/log/log_panel.cpp
+    src/ui/panels/settings/settings_panel.cpp
     src/agents/agent_factory.cpp
     src/agents/respawn/respawn.cpp
     src/camera/observer.cpp

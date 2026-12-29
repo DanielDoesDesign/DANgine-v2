@@ -336,7 +336,7 @@ not moved into a folder of their own: debug_target.h is its one door, and draw.h
        With debug off, the display is B again and B's hash is unchanged;
      - no warning in the log.
 8. **C2.** ✅ 2026-12-29; redone without ImGui 2026-12-30.
-   - **The hook:** `Renderer::setScreenDebug`. The engine sets it once (`engine.cpp`). Each frame,
+   - **The hook:** `Renderer::setScreenDebug`. The engine sets it once (`engine_loop.cpp`). Each frame,
      endFrame gives it a `ScreenDebugFrame`:
      - `canvas`, a `Canvas2D` on the new stage `Canvas2DStage::ScreenDebug`;
      - `size`, the picture's full pixels (the window, or the studio's view);

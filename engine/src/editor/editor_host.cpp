@@ -179,6 +179,7 @@ public:
         }
         {
             DANGINE_ZONE("audio player");
+            useEditorMix(editor_->active(), editor_->studio()); // the face showing has its own mix; in play the game's
             audioPlayerUpdate(); // the editor's audio player: its playlist goes on, in play too
         }
         DANGINE_ZONE(render::stage::kEditorUi); // D2

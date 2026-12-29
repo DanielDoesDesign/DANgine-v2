@@ -9,8 +9,10 @@
 
 #include <imgui.h>
 #include <imgui_stdlib.h>
+#include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <format>
 #include <random>
 #include <vector>
@@ -305,21 +307,62 @@ void audioPlayerPanel(bool compact) {
     }
 }
 
+namespace {
+const char* mixKey(const char* name) { return std::string_view(name) == kQuickMix ? "mix_quick" : "mix_studio"; }
+
+// A face's mix, read from editor_settings.json the first time it is wanted.
+Mix& editorMix(const char* name) {
+    static bool loaded[2] = {false, false};
+    bool& done = loaded[std::string_view(name) == kQuickMix ? 0 : 1];
+    Mix& m = mix(name);
+    if (done) return m;
+    done = true;
+    const nlohmann::json j = editorSettingsEntry(mixKey(name));
+    if (!j.is_object()) return m;
+    for (int i = 0; i < kBusCount; ++i) {
+        const char* bus = busName(static_cast<Bus>(i));
+        if (const auto v = j.find(bus); v != j.end() && v->is_number()) m.volume[i] = std::clamp(v->get<float>(), 0.0f, 1.0f);
+        if (const auto mu = j.find(std::string(bus) + "_muted"); mu != j.end() && mu->is_boolean()) m.muted[i] = mu->get<bool>();
+    }
+    return m;
+}
+
+void saveEditorMix(const char* name) {
+    const Mix& m = mix(name);
+    nlohmann::json j = nlohmann::json::object();
+    for (int i = 0; i < kBusCount; ++i) {
+        const char* bus = busName(static_cast<Bus>(i));
+        j[bus] = std::round(m.volume[i] * 1000.0f) / 1000.0f;
+        j[std::string(bus) + "_muted"] = m.muted[i];
+    }
+    setEditorSettingsEntry(mixKey(name), j);
+}
+} // namespace
+
+void useEditorMix(bool editing, bool studio) {
+    if (!editing) return useMix(kGameMix);
+    const char* name = studio ? kStudioMix : kQuickMix;
+    editorMix(name);
+    useMix(name);
+}
+
 void audioMixerPanel(bool compact) {
     AudioService& au = audio();
+    const char* name = compact ? kQuickMix : kStudioMix; // this face's own mix
+    Mix& m = editorMix(name);
+    bool changed = false;
     for (int i = 0; i < kBusCount; ++i) {
-        const Bus bus = static_cast<Bus>(i);
         ImGui::PushID(i);
-        bool muted = au.busMuted(bus);
-        if (ImGui::Checkbox("##mute", &muted)) au.setBusMuted(bus, muted);
+        if (ImGui::Checkbox("##mute", &m.muted[i])) changed = true;
         ImGui::SetItemTooltip("Mute");
         ImGui::SameLine();
-        float volume = au.busVolume(bus);
         ImGui::SetNextItemWidth(compact ? -ImGui::GetFontSize() * 4.0f : ImGui::GetFontSize() * 12.0f);
-        if (ImGui::SliderFloat(kBusLabels[i], &volume, 0.0f, 1.0f, "%.2f")) // the cvar: kept with the settings, applied next frame
-            cvars().set(std::format("snd_{}", busName(bus)), std::format("{:.3f}", volume));
+        ImGui::SliderFloat(kBusLabels[i], &m.volume[i], 0.0f, 1.0f, "%.2f"); // heard next frame (the active mix)
+        if (ImGui::IsItemDeactivatedAfterEdit()) changed = true;            // saved once the drag ends
         ImGui::PopID();
     }
+    if (changed) saveEditorMix(name);
+    ImGui::TextDisabled("%s", compact ? "Quick Edit's own mix: the game's and the studio's are apart." : "The studio's own mix: the game's and Quick Edit's are apart.");
     if (compact) return;
     ImGui::Separator();
     std::vector<std::string> names{"null"};

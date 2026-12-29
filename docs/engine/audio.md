@@ -125,12 +125,26 @@ The game names its sounds; the engine plays them. All of it is engine core.
 
 The game host runs both systems after `audioListenerSystem`.
 
+## Mixes
+
+Each face that plays sound has its own mix, independent of the others. A mix is the four bus volumes
+and mutes under a name (`audio.h`: `Mix`, `mix(name)`, `useMix(name)`, `activeMix()`). The buses play
+the active mix, applied each frame; switching mixes changes only the volumes, so the music goes on.
+
+| Mix | Who sets it | Active | Saved in |
+|---|---|---|---|
+| `game` (`kGameMix`) | the game's settings (Squadfare's settings panel), the F12 menu's volumes, the `snd_*` cvars | in play, and whenever no tool shows | the player's `settings.json` (`settings.h`) |
+| `quick` | Quick Edit's audio panel | while Quick Edit is open | `editor_settings.json` (`mix_quick`) |
+| `studio` | the studio's Audio tab, Mixer | while the studio is open | `editor_settings.json` (`mix_studio`) |
+
+The editor switches them every frame (`useEditorMix`, `editor/audio_player.h`).
+
 ## Cvars, commands, watches
 
 - **Cvars:**
   - `snd_backend`: the backend in use (default `simulated`);
-  - `snd_master`, `snd_music`, `snd_sfx`, `snd_ui`: the bus volumes, 0..1. They are saved with the
-    settings and applied when they change.
+  - `snd_master`, `snd_music`, `snd_sfx`, `snd_ui`: the game's mix, 0..1. They are saved with the
+    player's settings; Quick Edit and the studio play their own mixes over them.
 - **Commands:**
   - `snd_backends`: the backends there are;
   - `snd_list [filter]`: the library;
@@ -150,7 +164,7 @@ The game host runs both systems after `audioListenerSystem`.
 
 ## The tools
 
-- **The studio's Audio tab:** the library, a player, the bus mixer and the live voices.
-- **Quick Edit:** a compact player panel.
+- **The studio's Audio tab:** the library, a player, the studio's mix and the live voices.
+- **Quick Edit:** a compact player panel with Quick Edit's mix.
 
 See `docs/editor/editor.md`.

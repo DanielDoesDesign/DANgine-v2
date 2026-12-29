@@ -82,7 +82,7 @@ Status: advice only. Written 2026-12-27 while porting Squadfare's screens.
 
 The screens (`game/squadfare/src/ui/screens/`) are drawn in the render pass and read
 `input().pointerClicked()` and `pressed(Key::Return)` there. Those edges are consumed after each fixed
-tick (`InputImpl::afterUpdate` → `consumeEdges`, `engine.cpp` tick loop), and the render runs after
+tick (`InputImpl::afterUpdate` → `consumeEdges`, `Engine::runTicks`, engine_loop.cpp), and the render runs after
 the ticks. So a click reaches a button only on a frame where no tick ran. At 60 ticks a second and a
 similar frame rate, that is rare. Whatever library is chosen, the fix is the same idea: UI input must
 come from the frame's events (or edges kept until the frame is drawn), not from the per-tick
