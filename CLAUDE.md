@@ -21,6 +21,7 @@ simple graphics, but craftly made. Old school vibes.
   - `AI.md`: backlog: GOAP decision making for allies, NPCs and enemies; recruiting companions.
   - `SCENE_STACK.md`: the menu as its own scene (like DANgine v1's state stack), levels behind a loading screen; before the UI plan.
   - `UI.md`: the game's panels on swappable UI libraries (a mediator per open panel, backends picked per scene, themes); why the current buttons miss clicks.
+  - `UI_INPUT.md` (later): who gets the mouse when panels sit over play: input modes per panel (modal, blocking, passthrough), RmlUi's `pointer-events`, the UI processed before the game update, input consumption.
   - `SCENE_TREE.md`: RmlUi as the game UI standard (a folder per panel), studio workspaces (saved layouts, the UI viewer), the editor's scene tree (layers and entities, visibility, inspector; panel owners highlighted).
   - `STUDIO.md`: the studio's tabs (Level, Tables, UI) as workspaces, opt-in C++ reflection for a Unity-like component inspector, tweaks (every edit a tweak until baked; ignored in release).
   - `SPRITE_PIPELINE.md`: characters as sprites rendered from one template `.blend` (the player rig); the player first, then normal maps for lighting and indexed team-colour bands; originals kept in `tools/player_sprites/reference/`.
