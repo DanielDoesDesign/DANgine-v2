@@ -1,0 +1,13 @@
+{
+  // Launch buttons in the status bar (extension: Task Buttons, spencerwmiles.vscode-task-buttons).
+  // Each runs a task in tasks.json that builds its target first. The status bar allows only left or
+  // right alignment and one height; the extension's colours are default, warning (yellow), error (red).
+  "VsCodeTaskButtons.showCounter": false,
+  "VsCodeTaskButtons.tasks": [
+    { "label": "$(play)  GAME  ", "task": "run: game", "color": "warning", "tooltip": "Build and start squadfare.exe (debug)" },
+    { "label": "$(tools)  STUDIO  ", "task": "run: studio", "color": "error", "tooltip": "Build and start squadfare-editor.exe (debug)" },
+    { "label": "$(book) Docs", "task": "docs: open", "alignment": "right", "tooltip": "Open the generated docs (build/debug/docs/html/index.html); regenerate with Ctrl+Shift+P > Tasks: Run Task > docs: build" },
+    { "label": "$(gear) Build", "task": "build: all", "alignment": "right", "tooltip": "Build everything (debug)" },
+    { "label": "$(beaker) Tests", "task": "test: engine", "alignment": "right", "tooltip": "Build, then ctest --preset engine" }
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  // One task per launch button (settings.json, Task Buttons): each builds its target first
+  // (CMake skips the build when nothing changed), then starts it.
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "build: squadfare",
+      "type": "process",
+      "command": "cmake",
+      "args": ["--build", "--preset", "debug", "--target", "squadfare"],
+      "problemMatcher": [],
+      "presentation": { "reveal": "silent", "panel": "shared", "clear": true }
+    },
+    {
+      "label": "build: squadfare-editor",
+      "type": "process",
+      "command": "cmake",
+      "args": ["--build", "--preset", "debug", "--target", "squadfare-editor"],
+      "problemMatcher": [],
+      "presentation": { "reveal": "silent", "panel": "shared", "clear": true }
+    },
+    {
+      "label": "build: all",
+      "type": "process",
+      "command": "cmake",
+      "args": ["--build", "--preset", "debug"],
+      "problemMatcher": [],
+      "group": { "kind": "build", "isDefault": true },
+      "presentation": { "reveal": "always", "panel": "shared", "clear": true }
+    },
+    {
+      "label": "run: game",
+      "type": "process",
+      "command": "${workspaceFolder}/build/debug/squadfare/squadfare.exe",
+      "options": { "cwd": "${workspaceFolder}/build/debug/squadfare" },
+      "dependsOn": "build: squadfare",
+      "problemMatcher": [],
+      "presentation": { "reveal": "silent", "panel": "dedicated" }
+    },
+    {
+      "label": "run: studio",
+      "type": "process",
+      "command": "${workspaceFolder}/build/debug/squadfare/squadfare-editor.exe",
+      "options": { "cwd": "${workspaceFolder}/build/debug/squadfare" },
+      "dependsOn": "build: squadfare-editor",
+      "problemMatcher": [],
+      "presentation": { "reveal": "silent", "panel": "dedicated" }
+    },
+    {
+      "label": "docs: build",
+      "type": "process",
+      "command": "cmake",
+      "args": ["--build", "--preset", "debug", "--target", "docs"],
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "shared", "clear": true }
+    },
+    {
+      // Opens the generated docs in the default browser (built first when they are missing).
+      "label": "docs: open",
+      "type": "process",
+      "command": "powershell",
+      "args": ["-NoProfile", "-Command",
+               "$i = '${workspaceFolder}/build/debug/docs/html/index.html'; if (-not (Test-Path $i)) { cmake --build --preset debug --target docs }; Start-Process $i"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "presentation": { "reveal": "silent", "panel": "shared" }
+    },
+    {
+      "label": "test: engine",
+      "type": "process",
+      "command": "ctest",
+      "args": ["--preset", "engine"],
+      "dependsOn": "build: all",
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "shared" }
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+{
+    // Mermaid diagrams in the Markdown preview (docs/diagrams/)
+    "recommendations": ["bierner.markdown-mermaid"]
+}

@@ -1,0 +1,113 @@
+{
+  "dropped": [
+    "table mobs zombie_grunt health",
+    "table mobs zombie_grunt damage",
+    "table projectiles grenade speed",
+    "table projectiles grenade lifetime",
+    "table projectiles grenade gravity",
+    "table projectiles grenade health",
+    "table guns grenade_launcher interval",
+    "table guns grenade_launcher speed",
+    "table guns disc_launcher interval",
+    "table guns disc_launcher speed",
+    "table movement player stamina",
+    "table movement player stamina_regen_delay",
+    "table movement player stamina_run_drain",
+    "table movement player stamina_melee_cost",
+    "table movement player speed_factor",
+    "table movement player mass",
+    "table movement player base_speed",
+    "table movement player run_multiplier",
+    "table players light_player max_health"
+  ],
+  "tweaks": [
+    {
+      "column": "base_speed",
+      "row": "player",
+      "table": "movement",
+      "value": "2",
+      "was": "1"
+    },
+    {
+      "column": "stamina_regen",
+      "row": "player",
+      "table": "movement",
+      "value": "20.8",
+      "was": "15"
+    },
+    {
+      "column": "stamina_regen_delay",
+      "row": "player",
+      "table": "movement",
+      "value": "0.64",
+      "was": "2.14"
+    },
+    {
+      "column": "stamina_run_drain",
+      "row": "player",
+      "table": "movement",
+      "value": "11.17",
+      "was": "21.9"
+    },
+    {
+      "column": "stamina_melee_cost",
+      "row": "player",
+      "table": "movement",
+      "value": "32.56",
+      "was": "44.2"
+    },
+    {
+      "component": "Transform",
+      "field": "position",
+      "kind": "sprite",
+      "value": [
+        16.7,
+        0.0,
+        3.0
+      ],
+      "was": [
+        17.0,
+        0.0,
+        3.0
+      ]
+    },
+    {
+      "component": "Tint",
+      "field": "color",
+      "kind": "zombie_grunt",
+      "value": [
+        0.792,
+        1.001,
+        1.66
+      ],
+      "was": [
+        1.0,
+        0.55,
+        0.55
+      ]
+    },
+    {
+      "component": "Transform",
+      "field": "position",
+      "kind": "zombie_grunt",
+      "value": [
+        39.6,
+        3.5,
+        17.126335
+      ],
+      "was": [
+        40.354362,
+        3.5,
+        17.126335
+      ]
+    },
+    {
+      "component": "SpriteVisual",
+      "field": "fullbright",
+      "index": 6,
+      "level": "riverlands",
+      "value": true,
+      "was": true
+    }
+  ]
+}

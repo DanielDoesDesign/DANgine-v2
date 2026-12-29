@@ -2,12 +2,66 @@
   "name": "protoworld",
   "title": "First Concept",
   "description": "This was the map that started it all! Highly experimental landscape views. A playground of sorts",
-  "modes": ["free"],
+  "modes": [
+    "free"
+  ],
   "tiles": "maps/protoworld.tiles",
   "materials": "test",
+  "environment": {
+    "ambient": [0.6070460677146912, 0.43009626865386963, 0.12338333576917648],
+    "sun": {
+      "direction": [-0.2475098967552185, 0.2923716902732849, -0.9237194657325745],
+      "color": [0.7817767858505249, 0.9593495726585388, 0.2547866404056549]
+    },
+    "fog": {
+      "on": false,
+      "color": [0.6140000224113464, 0.7570000290870667, 0.847000002861023],
+      "start": 40.0,
+      "end": 120.0
+    },
+    "sky": {
+      "on": true,
+      "top": [0.4869999885559082, 0.9100000262260437, 0.7620000243186951],
+      "horizon": [0.6620000004768372, 0.671999990940094, 0.6869999766349792],
+      "bottom": [0.3499999940395355, 0.24300000071525574, 0.0]
+    },
+    "cycle": {
+      "on": false,
+      "hour": 10.0,
+      "dayLength": 600.0,
+      "nightAmbient": [0.07000000029802322, 0.09000000357627869, 0.18000000715255737]
+    }
+  },
   "entities": [
-    {"type": "player_start", "pos": [78.553, -0.1, 57.955], "yaw": 0.0, "name": "SpawnPoint", "groups": ["spawn_any", "spawn_freeroam"]},
-    {"type": "spawn_point", "pos": [40.318, -0.1, 70.804], "yaw": 0.0, "name": "SpawnPoint2", "groups": ["spawn_any", "spawn_freeroam"]},
-    {"type": "spawn_point", "pos": [39.321, 3.434, 16.163], "yaw": 0.0, "name": "SpawnPoint3", "groups": ["spawn_any", "spawn_freeroam"]}
+    {
+      "type": "player_start",
+      "pos": [78.553, -0.1, 57.955],
+      "yaw": 0.0,
+      "name": "SpawnPoint",
+      "groups": [
+        "spawn_any",
+        "spawn_freeroam"
+      ]
+    },
+    {
+      "type": "spawn_point",
+      "pos": [40.318, -0.1, 70.804],
+      "yaw": 0.0,
+      "name": "SpawnPoint2",
+      "groups": [
+        "spawn_any",
+        "spawn_freeroam"
+      ]
+    },
+    {
+      "type": "spawn_point",
+      "pos": [39.321, 3.434, 16.163],
+      "yaw": 0.0,
+      "name": "SpawnPoint3",
+      "groups": [
+        "spawn_any",
+        "spawn_freeroam"
+      ]
+    }
   ]
 }
