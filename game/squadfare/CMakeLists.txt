@@ -53,7 +53,6 @@ add_library(squadfare_game STATIC
     src/match/match.cpp
     src/ui/overlays/health_bars.cpp
     src/ui/overlays/player_tracker.cpp
-    src/ui/hud/hud.cpp
     src/interaction/carry.cpp
     src/interaction/interaction.cpp
     src/vehicles/bike.cpp
@@ -71,6 +70,7 @@ add_library(squadfare_game STATIC
     src/ui/screens/station_screen.cpp
     src/ui/screens/widgets.cpp
     src/ui/panels/title/title_panel.cpp
+    src/ui/panels/hud/hud_panel.cpp
     src/agents/agent_factory.cpp
     src/agents/respawn/respawn.cpp
     src/camera/observer.cpp

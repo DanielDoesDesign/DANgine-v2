@@ -1,0 +1,89 @@
+/* The HUD's own styles, after the theme's. Sized for the pixel camera's screen layer (pc_ui_height
+   360: a 640 x 360 canvas at 16:9), in Press Start 2P on its 8 px grid: small plates hugging the edges,
+   thin bars, so play keeps the screen. */
+
+body {
+    display: block;
+    font-family: "Press Start 2P";
+    font-size: 8px;
+    line-height: 8px;
+    color: rgba(236, 236, 228, 255);
+}
+span { display: inline-block; }
+
+/* A plate: a dark, slightly see-through box with a hairline edge. */
+.plate {
+    position: absolute;
+    padding: 4px 5px;
+    background-color: rgba(12, 14, 20, 190);
+    border: 1px rgba(90, 100, 120, 200);
+}
+
+/* Meters: a tag, a thin track with its fill, the value. */
+.meter { display: flex; flex-direction: row; align-items: center; height: 8px; margin-top: 3px; }
+.meter:first-child { margin-top: 0px; }
+.tag { width: 26px; color: rgba(170, 176, 190, 255); }
+.track {
+    flex: 1;
+    height: 4px;
+    background-color: rgba(40, 44, 56, 255);
+    border: 1px rgba(0, 0, 0, 160);
+}
+.fill { height: 100%; width: 0%; }
+.val { width: 26px; text-align: right; margin-left: 4px; }
+.hp { background-color: rgba(214, 64, 56, 255); }
+.sp { background-color: rgba(90, 196, 92, 255); }
+.jet { background-color: rgba(78, 132, 230, 255); }
+.ally { color: rgba(140, 190, 255, 255); }
+.enemy { color: rgba(255, 128, 115, 255); }
+.fill.ally { background-color: rgba(96, 150, 235, 255); }
+.fill.enemy { background-color: rgba(220, 90, 78, 255); }
+
+/* Top left: currency, then both Commands' health in a match. */
+#meta { left: 4px; top: 4px; width: 104px; }
+.gold { color: rgba(255, 214, 92, 255); height: 8px; }
+.coin {
+    width: 6px;
+    height: 6px;
+    margin: 1px 4px 0px 0px;
+    background-color: rgba(255, 196, 60, 255);
+    border: 1px rgba(150, 100, 20, 255);
+    border-radius: 4px;
+}
+#commands { margin-top: 5px; }
+#commands .tag { width: 46px; }
+
+/* Top centre: HP, SP, JET. */
+#status { left: 50%; top: 4px; width: 140px; margin-left: -75px; }
+
+/* Right edge, centred: the weapon slots. */
+#weapons { position: absolute; right: 4px; top: 50%; width: 148px; margin-top: -40px; } /* names up to 16 letters */
+.slot {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    height: 22px;
+    margin-bottom: 3px;
+    padding: 0px 3px 0px 0px;
+    background-color: rgba(12, 14, 20, 190);
+    border: 1px rgba(90, 100, 120, 200);
+}
+.slot:hover { background-color: rgba(36, 42, 58, 220); }
+.slot.active { background-color: rgba(34, 70, 40, 225); border-color: rgba(120, 210, 120, 255); }
+.slot .key {
+    width: 10px;
+    height: 22px;
+    line-height: 22px;
+    margin-right: 4px;
+    text-align: center;
+    color: rgba(150, 156, 170, 255);
+    background-color: rgba(0, 0, 0, 90);
+}
+.slot.active .key { color: rgba(170, 240, 170, 255); }
+.info { flex: 1; overflow: hidden; white-space: nowrap; }
+.name { height: 8px; }
+.ammo { height: 8px; margin-top: 3px; color: rgba(190, 196, 206, 255); }
+.slot.empty .name, .slot.empty .ammo { color: rgba(100, 104, 116, 255); }
+
+/* Bottom right: the match timer. */
+#timer { right: 4px; bottom: 4px; color: rgba(255, 214, 92, 255); }

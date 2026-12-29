@@ -7,6 +7,7 @@
 #include <dangine/log.h>
 #include <dangine/renderer.h>
 #include <dangine/ui/ui.h>
+#include <dangine/ui/ui_sounds.h>
 
 #include <RmlUi/Core.h>
 
@@ -72,6 +73,7 @@ PanelManager::PanelManager(Rml::RenderInterface* render) {
     ensureRmlUi();
     static int count = 0;
     contextName_ = "dangine_ui_" + std::to_string(++count);
+    sounds_ = render == nullptr; // the studio's preview stays silent
     context_ = Rml::CreateContext(contextName_, Rml::Vector2i(640, 400), render);
     if (!context_) log::error("ui: cannot create a RmlUi context");
     liveManagers().push_back(this);
@@ -128,6 +130,21 @@ bool PanelManager::load(Open& o) {
     focusFirst(o);
     if (o.mediator) o.mediator->onOpen();
     return true;
+}
+
+namespace {
+// The button `e` is or is inside (ui_sounds.h): null when none.
+Rml::Element* buttonOf(Rml::Element* e) {
+    for (; e && e != e->GetOwnerDocument(); e = e->GetParentNode()) {
+        const Rml::String& tag = e->GetTagName();
+        if (tag == "button" || tag == "select" || e->IsClassSet("btn") || e->HasAttribute("clickable")) return e;
+    }
+    return nullptr;
+}
+} // namespace
+
+void PanelManager::sound(UiSound s) const {
+    if (sounds_) playUiSound(s);
 }
 
 void PanelManager::focusFirst(Open& o) {
@@ -209,6 +226,8 @@ void PanelManager::update(glm::vec2 canvas, const FrameInput& in) {
     if (in.clicked && !wasDown_) context_->ProcessMouseButtonDown(0, 0);
     if (!in.pointerDown && (wasDown_ || in.clicked)) context_->ProcessMouseButtonUp(0, 0);
     wasDown_ = in.pointerDown;
+    for (std::size_t i = 0; i < open_.size(); ++i) // by index: onFrame may open a panel
+        if (!open_[i].closing && open_[i].doc && open_[i].mediator) open_[i].mediator->onFrame();
     if (top && top->doc) {
         if (in.up) context_->ProcessKeyDown(Rml::Input::KI_UP, 0); // RCSS `nav` moves the focus
         if (in.down) context_->ProcessKeyDown(Rml::Input::KI_DOWN, 0);
@@ -219,12 +238,26 @@ void PanelManager::update(glm::vec2 canvas, const FrameInput& in) {
             if (in.accept) f->Click();
         }
     }
+    // ui_hover: the pointer onto a button, or the keys moving the focus onto one (not the panel's first focus).
+    Rml::Element* hovered = buttonOf(context_->GetHoverElement());
+    if (hovered && hovered != hovered_ && !hovered->HasAttribute("disabled")) sound(UiSound::Hover);
+    hovered_ = hovered;
+    Rml::Element* focused = context_->GetFocusElement();
+    if ((in.up || in.down || in.tab) && focused && focused != focused_ && buttonOf(focused)) sound(UiSound::Hover);
+    focused_ = focused;
     dispatchPending();
     sweep();
 }
 
 void PanelManager::ProcessEvent(Rml::Event& event) {
     Rml::Element* e = event.GetTargetElement();
+    if (Rml::Element* b = buttonOf(event.GetTargetElement()); b && ownsDocument(b->GetOwnerDocument())) {
+        const bool select = b->GetTagName() == "select";
+        if (event.GetId() == Rml::EventId::Click) sound(b->HasAttribute("disabled") ? UiSound::Error : select ? UiSound::DropdownOpen : UiSound::Down);
+        else if (select) sound(UiSound::DropdownSelect);
+    }
+    if (Rml::Element* t = event.GetTargetElement(); event.GetId() == Rml::EventId::Change && t && t->GetTagName() == "input" &&
+        t->GetAttribute<Rml::String>("type", "") == "range" && ownsDocument(t->GetOwnerDocument())) sound(UiSound::Slider);
     while (e && e->GetId().empty() && e != e->GetOwnerDocument()) e = e->GetParentNode();
     if (!e || e->GetId().empty() || e->HasAttribute("disabled")) return;
     for (const Open& o : open_) {
@@ -236,6 +269,18 @@ void PanelManager::ProcessEvent(Rml::Event& event) {
         pending_.push_back(std::move(ev));
         return;
     }
+}
+
+bool PanelManager::pointerOverPanel() const {
+    if (!context_ || open_.empty()) return false;
+    const Rml::Element* hover = context_->GetHoverElement();
+    return hover && hover != hover->GetOwnerDocument(); // a document is its <body>
+}
+
+bool PanelManager::ownsDocument(const Rml::ElementDocument* doc) const {
+    for (const Open& o : open_)
+        if (!o.closing && o.doc == doc) return true;
+    return false;
 }
 
 void PanelManager::dispatchPending() {
@@ -250,6 +295,7 @@ void PanelManager::dispatchPending() {
 bool PanelManager::back() {
     Open* top = topOpen();
     if (!top) return false;
+    sound(UiSound::Cancel); // UISoundRouter: ui_cancel
     const bool taken = top->mediator && top->mediator->onBack();
     sweep();
     return taken;
@@ -260,8 +306,11 @@ std::string PanelManager::describe() const {
     const Rml::Element* focus = context_ ? context_->GetFocusElement() : nullptr;
     for (const Open& o : open_) {
         if (o.closing || !o.doc) continue;
-        out += std::format("panel {} (id {}, theme {}), focus: {}\n", o.name, o.id, theme_,
-                           focus && focus->GetOwnerDocument() == o.doc ? focus->GetId() : std::string("-"));
+        const Rml::Element* hover = context_ ? context_->GetHoverElement() : nullptr;
+        while (hover && hover->GetId().empty() && hover != hover->GetOwnerDocument()) hover = hover->GetParentNode();
+        out += std::format("panel {} (id {}, theme {}), focus: {}, hover: {}\n", o.name, o.id, theme_,
+                           focus && focus->GetOwnerDocument() == o.doc ? focus->GetId() : std::string("-"),
+                           hover && hover->GetOwnerDocument() == o.doc && !hover->GetId().empty() ? hover->GetId() : std::string("-"));
         Rml::ElementList list;
         o.doc->QuerySelectorAll(list, "[id]");
         for (Rml::Element* e : list) {

@@ -17,6 +17,8 @@
 #include <RmlUi/Core/EventListener.h>
 #include <RmlUi/Core/RenderInterface.h>
 
+#include <dangine/ui/ui_sounds.h>
+
 #include <glm/vec2.hpp>
 
 #include <functional>
@@ -58,6 +60,8 @@ public:
     // The document is loaded (also after a reload or a theme change): fill it from the game.
     virtual void onOpen() {}
     virtual void onEvent(const Event& event) = 0;
+    // Each frame before the events (a HUD shows the game's values): edit the document here.
+    virtual void onFrame() {}
     // Escape on its panel (the top one): true when taken. Default: no.
     virtual bool onBack() { return false; }
 
@@ -106,6 +110,9 @@ public:
     void update(glm::vec2 canvas, const FrameInput& input);
     // Hands the queued events to their mediators (frame does; tests that click elements directly).
     void dispatchPending();
+    // The pointer is over an element of an open panel (not only a panel's empty, full-screen body):
+    // a click there is the UI's, not the game's (a HUD over play).
+    bool pointerOverPanel() const;
     // Escape: the top panel's mediator first; true when taken.
     bool back();
 
@@ -127,6 +134,8 @@ private:
     bool load(Open& o); // (re)loads its document with the theme in front
     void focusFirst(Open& o);
     void sweep();       // removes the panels closed during dispatch
+    void sound(UiSound s) const; // ui_sounds.h, unless this manager is silent
+    bool ownsDocument(const Rml::ElementDocument* doc) const;
 
     std::string contextName_;
     Rml::Context* context_ = nullptr;
@@ -136,6 +145,9 @@ private:
     std::vector<Event> pending_;
     int nextId_ = 1;
     bool wasDown_ = false;
+    bool sounds_ = true;                  // the UI sounds (ui_sounds.h); the studio's preview has none
+    Rml::Element* hovered_ = nullptr;     // the button under the pointer last update (ui_hover on a new one)
+    Rml::Element* focused_ = nullptr;     // the focused element last update
 };
 
 } // namespace dangine::ui

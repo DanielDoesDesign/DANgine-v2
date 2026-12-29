@@ -118,12 +118,4 @@ bool Match::update(float dt) {
     return false;
 }
 
-void Match::drawHud(Renderer& r, glm::vec2 canvas) const {
-    if (state_ == MatchState::Free) return;
-    // The screens show the states (ui/screens/pre_game_screen.h, post_game_screen.h), the HUD the timer.
-    const glm::vec4 ally(0.55f, 0.75f, 1.0f, 1.0f), enemy(1.0f, 0.5f, 0.45f, 1.0f);
-    r.drawText(6.0f, 30.0f, std::format("our command {}", commandHealth(*scene_, kPlayerTeam)), ally);
-    r.drawText(6.0f, 40.0f, std::format("their command {}", commandHealth(*scene_, kEnemyTeam)), enemy);
-}
-
 } // namespace squadfare

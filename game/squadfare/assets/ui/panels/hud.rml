@@ -1,0 +1,32 @@
+<!-- The game HUD (Game/hudUI.gd on hud_layer.tscn): its mediator is src/ui/panels/hud/hud_panel.cpp.
+     The source's placement: currency (and the Commands) top left, the status bars top centre, the
+     weapon slots on the right edge, the match timer bottom right. Styled by the theme, then hud.rcss. -->
+<rml>
+<head>
+    <title>hud</title>
+    <link type="text/rcss" href="hud.rcss"/>
+</head>
+<body>
+    <div id="meta" class="plate">
+        <div class="gold"><span class="coin">&nbsp;</span><span id="gold">0</span></div>
+        <div id="commands">
+            <div class="meter"><span class="tag ally">OURS</span><div class="track"><div id="cmd_ours" class="fill ally"></div></div></div>
+            <div class="meter"><span class="tag enemy">THEIRS</span><div class="track"><div id="cmd_theirs" class="fill enemy"></div></div></div>
+        </div>
+    </div>
+
+    <div id="status" class="plate">
+        <div class="meter"><span class="tag">HP</span><div class="track"><div id="hp_fill" class="fill hp"></div></div><span id="hp" class="val">0</span></div>
+        <div class="meter"><span class="tag">SP</span><div class="track"><div id="sp_fill" class="fill sp"></div></div><span id="sp" class="val">0</span></div>
+        <div id="jet_row" class="meter"><span class="tag">JET</span><div class="track"><div id="jet_fill" class="fill jet"></div></div><span id="jet" class="val">0</span></div>
+    </div>
+
+    <div id="weapons">
+        <div id="slot1" class="slot" clickable="1"><span class="key">1</span><div class="info"><div id="slot1_name" class="name">Empty</div><div id="slot1_ammo" class="ammo">-- / --</div></div></div>
+        <div id="slot2" class="slot" clickable="1"><span class="key">2</span><div class="info"><div id="slot2_name" class="name">Empty</div><div id="slot2_ammo" class="ammo">-- / --</div></div></div>
+        <div id="slot3" class="slot" clickable="1"><span class="key">3</span><div class="info"><div id="slot3_name" class="name">Empty</div><div id="slot3_ammo" class="ammo">-- / --</div></div></div>
+    </div>
+
+    <div id="timer" class="plate">00:00</div>
+</body>
+</rml>

@@ -18,6 +18,7 @@ __pycache__/
 # Squadfare: dev-only third-party assets (licences forbid the repo; port/DECISIONS.md Q51)
 game/squadfare/assets_dev/
 game/squadfare/assets/music/
+game/squadfare/assets/sounds/ui/
 
 # dangine_ui unit tests write a UI folder in the working folder
 dangine_ui_test/

@@ -15,7 +15,7 @@
 #include "agents/movement/move_rules.h"
 #include "navigation/tile_navigation.h"
 #include "camera/observer.h"
-#include "ui/hud/hud.h"
+#include "ui/panels/hud/hud_panel.h"
 #include "ui/screens/post_game_screen.h"
 #include "ui/screens/pre_game_screen.h"
 #include "scenes/loading_state.h"
@@ -26,6 +26,7 @@
 #include <dangine/flowfield/flow_fields.h>
 #include <dangine/game.h>
 #include <dangine/scene_machine.h>
+#include <dangine/ui/panel_manager.h>
 #include <dangine/occupancy/occupancy.h>
 #include <dangine/pixelcam/pixel_camera.h>
 
@@ -71,7 +72,8 @@ private:
     PostGameScreen postGame_; // VICTORY / DEFEAT, return, play again
     bool pendingReady_ = false;
     PostGameScreen::Choice pendingPost_ = PostGameScreen::Choice::None;
-    Hud hud_;             // hudUI.gd: currency, status panel, weapon slots, match timer (ui/hud/)
+    dangine::ui::PanelManager hudPanels_; // the HUD panel (hudUI.gd: currency, status, weapon slots, timer; ui/panels/hud/)
+    HudSource hudSource_;                 // what its mediator reads, kept current in drawHud
     Observer observer_;   // dead: the camera on an ally, a click respawns (camera/observer.h)
     TeamGame teamGame_;   // War: both teams through the agent factory (game_types/)
     Match match_;         // TowerD: pre-game, countdown, running, won / lost (match/match.h)

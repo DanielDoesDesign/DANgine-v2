@@ -22,7 +22,6 @@ public:
     // The waves run: free play, or a running match.
     bool spawnersOn() const { return state_ == MatchState::Free || state_ == MatchState::Running; }
     // The state, the time and both Commands' health, on the screen layer (`canvas`: its size).
-    void drawHud(dangine::Renderer& r, glm::vec2 canvas) const;
     MatchState state() const { return state_; }
     float countdown() const { return state_ == MatchState::Countdown ? timer_ : 0.0f; } // seconds left
     // player_ready (the pre-game screen's READY): pre-game to the countdown.

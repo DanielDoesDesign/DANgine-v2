@@ -31,6 +31,10 @@ game/<game>/assets/ui/fonts/**.ttf                       every font face, loaded
 - **The mediator** gets the events (`Event::Clicked` / `Changed` with the element id and value),
   fills its document in `onOpen` (`setText(id, text)`, `element(id)`, `document()`), calls the
   game, `close()`s, or asks `manager()` to open another panel by name. `onBack` takes Escape.
+  `onFrame` runs every frame before the events: a HUD writes the game's values there (change only
+  what changed: a new text or style lays the document out again).
+- **Over play** (a HUD): `pointerOverPanel()` is true while the pointer is over an element of an open
+  panel rather than only its full-screen body, so the game leaves that click alone.
 
 ```cpp
 class TitleMediator : public ui::Mediator {
@@ -54,13 +58,24 @@ by a mediator during an event are shown at once; a closed one goes after the eve
 A modal is a panel opened on top: only the top panel takes the keys, and `body.dim` darkens what is
 beneath.
 
+## Sounds
+
+The panel manager plays the UI's sound events (`dangine/ui/ui_sounds.h`, after Squadfare's
+UISoundRouter): `ui_hover` (the pointer onto a button, or the keys moving the focus onto one),
+`ui_down` (a click), `ui_cancel` (Escape), `ui_error` (a disabled button clicked),
+`ui_dropdown_open` / `ui_dropdown_select` (a `<select>`), `ui_slider` (a range input, at most one each
+0.08 s). A button is a `button` or `select`, an element with the class `btn`, or one with the
+attribute `clickable`. The game names the events in its sounds table (`sound.h`); an event it has not
+named plays nothing. One UI sound at a time: a new one cuts the one before. The studio's preview is
+silent. A game's own drawn widgets can call `playUiSound` too.
+
 ## Console, for MCP
 
 | Name | What |
 |---|---|
 | `ui_theme` | cvar: the theme by name; switching reloads the open panels |
 | `ui_themes` | the themes offered (`*` the current one) |
-| `ui_panels` | each open panel, its focused element, and every element with an id: its text and its box in canvas pixels (click it with `input_inject {"pointer": [x, y], ...}` at the box's centre) |
+| `ui_panels` | each open panel, its focused and hovered element, and every element with an id: its text and its box in canvas pixels (click it with `input_inject {"pointer": [x, y], ...}` at the box's centre; `pointer` is in UI pixels, so scale by UI size / canvas when they differ, as on the pixel camera's 360-line screen layer) |
 | `ui_reload` | reads the open panels' `.rml` / `.rcss` files again: an edited file shows at once |
 
 ## The studio's preview

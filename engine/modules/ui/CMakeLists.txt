@@ -9,5 +9,6 @@ dangine_module(ui
     src/panel_manager.cpp
     src/rmlui_interfaces.cpp
     src/ui_preview.cpp
+    src/ui_sounds.cpp
 )
 target_link_libraries(dangine_ui PUBLIC RmlUi::RmlUi)

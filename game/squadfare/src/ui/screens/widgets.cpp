@@ -2,8 +2,10 @@
 
 #include <dangine/draw.h>
 #include <dangine/input.h>
+#include <dangine/ui/ui_sounds.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 
 namespace squadfare {
@@ -51,12 +53,29 @@ void screenTextCentred(Renderer& r, float cx, float y, std::string_view text, co
     draw::screenText(r, cx - static_cast<float>(text.size()) * kCharW * 0.5f, y, text, colour);
 }
 
+namespace {
+// UISoundRouter's ui_hover for these drawn widgets: a button hovered that was not hovered a moment ago
+// (they keep no state: a button is known by its box, and a frame passes well within 0.1 s).
+void hoverSound(float x, float y, float w, float h) {
+    using Clock = std::chrono::steady_clock;
+    static float last[4] = {-1.0f, -1.0f, -1.0f, -1.0f};
+    static Clock::time_point lastAt{};
+    const Clock::time_point now = Clock::now();
+    const bool same = last[0] == x && last[1] == y && last[2] == w && last[3] == h;
+    if (!same || now - lastAt > std::chrono::milliseconds(100)) ui::playUiSound(ui::UiSound::Hover);
+    last[0] = x, last[1] = y, last[2] = w, last[3] = h;
+    lastAt = now;
+}
+} // namespace
+
 bool screenButton(Renderer& r, const ScreenPointer& p, float x, float y, float w, float h, std::string_view label, bool focused) {
     const bool hover = inside(p.pos, x, y, w, h);
     const bool lit = hover || focused;
     draw::screenRect(r, x, y, w, h, lit ? kLit : kFill);
     draw::screenFrame(r, x, y, w, h, lit ? kEdgeLit : kEdge);
     screenTextCentred(r, x + w * 0.5f, y + (h - kLineH) * 0.5f + 2.0f, label, kText);
+    if (hover) hoverSound(x, y, w, h);
+    if (hover && p.clicked) ui::playUiSound(ui::UiSound::Down); // UISoundRouter: pressed
     return hover && p.clicked;
 }
 
@@ -76,6 +95,7 @@ bool screenCheckbox(Renderer& r, const ScreenPointer& p, float x, float y, bool&
     if (on) draw::screenRect(r, x + 2.0f, y + 2.0f, 5.0f, 5.0f, kText);
     if (!p.clicked || !inside(p.pos, x - 2.0f, y - 2.0f, 13.0f, 13.0f)) return false;
     on = !on;
+    ui::playUiSound(ui::UiSound::Down);
     return true;
 }
 
@@ -90,6 +110,7 @@ bool screenSlider(Renderer& r, const ScreenPointer& p, float x, float y, float w
     if (step > 0.0f) v = min + std::round((v - min) / step) * step;
     if (v == value) return false;
     value = v;
+    ui::playUiSound(ui::UiSound::Slider); // at most one each 0.08 s
     return true;
 }
 
