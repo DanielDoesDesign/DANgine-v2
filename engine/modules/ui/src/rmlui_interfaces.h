@@ -21,6 +21,9 @@ void ensureRmlUi();
 bool rmlShutDown();
 // The renderer RmlUi draws on during a context's Render (set around it).
 void setRenderTarget(Renderer* renderer);
+// RmlUi's pixels to the UI layer's during a context's Render (1: the same; a high-resolution panel's
+// 1 / density).
+void setRenderScale(float scale);
 // Loads a font face once per path (Rml::LoadFontFace); false if it cannot.
 bool ensureFont(const std::string& path);
 

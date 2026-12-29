@@ -1,0 +1,39 @@
+/* The weapon HUD's own styles, after the theme's: a quarter of the old block's area, in Inter.
+   Sizes in dp (canvas pixels); 1px lines are window pixels: hairlines. */
+
+body {
+    display: block;
+    font-family: Inter;
+    font-size: 4.5dp;
+    line-height: 5dp;
+    color: rgba(236, 238, 242, 255);
+}
+span { display: inline-block; }
+
+#weapons { position: absolute; right: 4dp; top: 50%; width: 74dp; margin-top: -21dp; }
+
+.slot {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    height: 13dp;
+    margin-bottom: 1.5dp;
+    background-color: rgba(10, 12, 18, 180);
+    border: 1px rgba(255, 255, 255, 40);
+    border-radius: 1.5dp;
+}
+.slot:hover { background-color: rgba(30, 36, 50, 210); border-color: rgba(255, 255, 255, 90); }
+.slot.active { background-color: rgba(22, 52, 34, 215); border-color: rgba(110, 220, 140, 230); }
+
+.key {
+    width: 8dp;
+    text-align: center;
+    font-size: 4dp;
+    color: rgba(150, 158, 175, 255);
+}
+.slot.active .key { color: rgba(140, 235, 165, 255); }
+
+.info { flex: 1; overflow: hidden; white-space: nowrap; padding-right: 2dp; }
+.name { font-size: 4.5dp; line-height: 5dp; }
+.ammo { font-size: 3.75dp; line-height: 4.5dp; color: rgba(170, 178, 192, 255); }
+.slot.empty .name, .slot.empty .ammo { color: rgba(95, 100, 112, 255); }

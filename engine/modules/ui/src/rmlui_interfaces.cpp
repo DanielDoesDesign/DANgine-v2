@@ -14,6 +14,7 @@ namespace dangine::ui {
 namespace {
 
 Renderer* g_renderer = nullptr;
+float g_scale = 1.0f; // setRenderScale
 bool g_shutDown = false;
 
 class System final : public Rml::SystemInterface {
@@ -50,7 +51,11 @@ public:
     }
     void RenderGeometry(Rml::CompiledGeometryHandle handle, Rml::Vector2f translation, Rml::TextureHandle texture) override {
         const auto* g = reinterpret_cast<const Geometry*>(handle);
-        if (g && g_renderer) g_renderer->drawTriangles(static_cast<TextureHandle>(texture), g->vertices, g->indices, {translation.x, translation.y});
+        if (!g || !g_renderer) return;
+        if (g_scale == 1.0f) return g_renderer->drawTriangles(static_cast<TextureHandle>(texture), g->vertices, g->indices, {translation.x, translation.y});
+        scaled_ = g->vertices; // a high-resolution panel: laid out in finer pixels, drawn on the canvas
+        for (Vertex2D& v : scaled_) v.pos *= g_scale;
+        g_renderer->drawTriangles(static_cast<TextureHandle>(texture), scaled_, g->indices, {translation.x * g_scale, translation.y * g_scale});
     }
     void ReleaseGeometry(Rml::CompiledGeometryHandle handle) override { delete reinterpret_cast<Geometry*>(handle); }
 
@@ -77,15 +82,16 @@ public:
 
     void EnableScissorRegion(bool enable) override {
         scissor_ = enable;
-        if (g_renderer) g_renderer->setUIClip(enable ? region_ : glm::vec4(0.0f));
+        if (g_renderer) g_renderer->setUIClip(enable ? region_ * g_scale : glm::vec4(0.0f));
     }
     void SetScissorRegion(Rml::Rectanglei region) override {
         region_ = {static_cast<float>(region.Left()), static_cast<float>(region.Top()), static_cast<float>(region.Width()), static_cast<float>(region.Height())};
-        if (scissor_ && g_renderer) g_renderer->setUIClip(region_);
+        if (scissor_ && g_renderer) g_renderer->setUIClip(region_ * g_scale);
     }
 
 private:
     bool scissor_ = false;
+    std::vector<Vertex2D> scaled_;
     glm::vec4 region_{0.0f};
 };
 
@@ -110,6 +116,7 @@ void ensureRmlUi() {
 bool rmlShutDown() { return g_shutDown; }
 
 void setRenderTarget(Renderer* renderer) { g_renderer = renderer; }
+void setRenderScale(float scale) { g_scale = scale; }
 
 bool ensureFont(const std::string& path) {
     static std::set<std::string> loaded;

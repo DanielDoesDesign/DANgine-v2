@@ -98,6 +98,11 @@ public:
     bool isOpen(std::string_view name) const;
     Rml::ElementDocument* document(int id);
 
+    // High resolution: the panels are laid out and their text drawn at the window's pixels, not the
+    // canvas's (a small modern font stays sharp on a low-resolution screen layer). Their RCSS sizes in
+    // `dp` stay canvas pixels (1dp = one canvas pixel); `px` become window pixels.
+    void setHighResolution(bool on) { highRes_ = on; }
+
     // Reads every open panel's files again (and the theme): an edited .rml shows at once.
     void reload();
 
@@ -113,6 +118,9 @@ public:
     // The pointer is over an element of an open panel (not only a panel's empty, full-screen body):
     // a click there is the UI's, not the game's (a HUD over play).
     bool pointerOverPanel() const;
+    // Clicks the element with this id in its open panels, top first (the console's ui_click, tests):
+    // its sounds and its mediator's event, at once. False when none has it.
+    bool clickElement(std::string_view id);
     // Escape: the top panel's mediator first; true when taken.
     bool back();
 
@@ -145,6 +153,8 @@ private:
     std::vector<Event> pending_;
     int nextId_ = 1;
     bool wasDown_ = false;
+    bool highRes_ = false;
+    float density_ = 1.0f;                // window pixels per canvas pixel while high resolution
     bool sounds_ = true;                  // the UI sounds (ui_sounds.h); the studio's preview has none
     Rml::Element* hovered_ = nullptr;     // the button under the pointer last update (ui_hover on a new one)
     Rml::Element* focused_ = nullptr;     // the focused element last update

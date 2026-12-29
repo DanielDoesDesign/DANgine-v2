@@ -73,7 +73,8 @@ private:
     bool pendingReady_ = false;
     PostGameScreen::Choice pendingPost_ = PostGameScreen::Choice::None;
     dangine::ui::PanelManager hudPanels_; // the HUD panel (hudUI.gd: currency, status, weapon slots, timer; ui/panels/hud/)
-    HudSource hudSource_;                 // what its mediator reads, kept current in drawHud
+    dangine::ui::PanelManager weaponPanels_; // the weapon HUD panel (weapons.rml): high resolution, its Inter text sharp
+    HudSource hudSource_;                 // what their mediators read, kept current in drawHud
     Observer observer_;   // dead: the camera on an ally, a click respawns (camera/observer.h)
     TeamGame teamGame_;   // War: both teams through the agent factory (game_types/)
     Match match_;         // TowerD: pre-game, countdown, running, won / lost (match/match.h)

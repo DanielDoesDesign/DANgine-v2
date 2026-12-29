@@ -88,6 +88,9 @@ void LevelState::enter(Scene& scene) {
     if (!hudPanels_.isOpen("hud")) {
         hudPanels_.define("hud", [this] { return hudMediator(hudSource_); }); // assets/ui/panels/hud.rml
         hudPanels_.open("hud");
+        weaponPanels_.setHighResolution(true);
+        weaponPanels_.define("weapons", [this] { return hudMediator(hudSource_); }); // assets/ui/panels/weapons.rml
+        weaponPanels_.open("weapons");
     }
     registerHealthBars();
     registerPlayerTracker(scene, pixelCamera_); // the screen-layer test sprite over the player (H)
@@ -295,7 +298,7 @@ void LevelState::update(Scene&, float dt) {
         interaction_.update(scene, !playerDown && !riding);
         carry_.update(scene, cursor, dt, !playerDown && !riding);
     });
-    timed("combat", [&] { combat_.update(scene, dt, cursor, !placement_.active() && !playerDown && !hudPanels_.pointerOverPanel() && !preGame_.pointerOver() && !station_.pointerOver()); }); // projectiles, explosions, loot, particles
+    timed("combat", [&] { combat_.update(scene, dt, cursor, !placement_.active() && !playerDown && !hudPanels_.pointerOverPanel() && !weaponPanels_.pointerOverPanel() && !preGame_.pointerOver() && !station_.pointerOver()); }); // projectiles, explosions, loot, particles
     timed("melee", [&] { meleeAttackSystem(scene, dt); });
     if (match_.spawnersOn()) timed("spawners", [&] { spawnerSystem(scene, occ_, dt); }); // the waves wait for the match
     timed("turrets", [&] { turretSystem(scene, dt); });
@@ -399,7 +402,8 @@ void LevelState::drawHud(Renderer& r) {
     pixelcam::drawScreenSprites(*scene_, pixelCamera_, r); // world-anchored, under the HUD
     const glm::vec4 grey(0.75f, 0.75f, 0.8f, 1.0f);
     hudSource_ = {scene_, &combat_.guns(), &match_};
-    hudPanels_.frame(r, canvas); // the HUD panel (hudUI.gd): currency and Commands, status, weapons, timer
+    hudPanels_.frame(r, canvas); // the HUD panel (hudUI.gd): currency and Commands, status, timer
+    weaponPanels_.frame(r, canvas); // its WeaponHUD: slots 1..3
     if (placement_.active()) r.drawText(canvas.x - 106.0f, canvas.y - 26.0f, "placing (Mouse 4)", grey);
     drawPlayerTrackerHud(r, canvas.x - 94.0f, 26.0f);
     const glm::ivec2 size = pixelCamera_.internalSize();

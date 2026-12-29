@@ -414,6 +414,9 @@ public:
     virtual int targetWidth() const = 0;
     virtual int targetHeight() const = 0;
     virtual glm::vec2 uiSize() const = 0; // 2D overlay canvas size in UI pixels
+    // The window pixels the screen layer (setScreenCanvas) was last drawn over; 0 before it was drawn.
+    // Its canvas pixel is screenLayerPixels() / screenCanvas() window pixels.
+    virtual glm::vec2 screenLayerPixels() const { return glm::vec2(0.0f); }
     virtual std::string apiInfo() const = 0; // e.g. "OpenGL 4.6 ... / Adreno ..."
 
 private:

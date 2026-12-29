@@ -3,6 +3,7 @@
 
 #include "rmlui_interfaces.h"
 
+#include <dangine/cvar.h>
 #include <dangine/input.h>
 #include <dangine/log.h>
 #include <dangine/renderer.h>
@@ -203,11 +204,20 @@ void PanelManager::frame(Renderer& r, glm::vec2 canvas) {
 }
 
 void PanelManager::frame(Renderer& r, glm::vec2 canvas, const FrameInput& input) {
+    static const CVar* allowed = cvars().find("ui_high_res");
+    if (highRes_ && (!allowed || allowed->asBool())) { // the window's pixels per canvas pixel: RmlUi lays out and draws text at that size
+        const glm::vec2 px = r.screenLayerPixels(); // last frame's: the screen layer's window pixels
+        density_ = canvas.y > 0.0f && px.y > canvas.y ? px.y / canvas.y : 1.0f;
+    } else {
+        density_ = 1.0f;
+    }
     update(canvas, input);
     if (!context_) return;
     context_->Update();
     setRenderTarget(&r);
+    setRenderScale(1.0f / density_);
     context_->Render();
+    setRenderScale(1.0f);
     r.setUIClip(glm::vec4(0.0f));
     setRenderTarget(nullptr);
 }
@@ -216,13 +226,14 @@ void PanelManager::update(glm::vec2 canvas, const FrameInput& in) {
     sweep();
     if (!context_) return;
     if (currentTheme() != theme_ && !open_.empty()) reload(); // ui_theme changed
-    context_->SetDimensions(Rml::Vector2i(static_cast<int>(std::lround(canvas.x)), static_cast<int>(std::lround(canvas.y))));
+    context_->SetDimensions(Rml::Vector2i(static_cast<int>(std::lround(canvas.x * density_)), static_cast<int>(std::lround(canvas.y * density_))));
+    if (context_->GetDensityIndependentPixelRatio() != density_) context_->SetDensityIndependentPixelRatio(density_); // 1dp = a canvas pixel
     Open* top = topOpen();
     if (top && top->doc) {
         Rml::Element* f = context_->GetFocusElement();
         if (!f || f->GetOwnerDocument() != top->doc) focusFirst(*top); // the keyboard belongs to the top panel
     }
-    if (in.pointer.x >= 0.0f) context_->ProcessMouseMove(static_cast<int>(in.pointer.x), static_cast<int>(in.pointer.y), 0);
+    if (in.pointer.x >= 0.0f) context_->ProcessMouseMove(static_cast<int>(in.pointer.x * density_), static_cast<int>(in.pointer.y * density_), 0);
     if (in.clicked && !wasDown_) context_->ProcessMouseButtonDown(0, 0);
     if (!in.pointerDown && (wasDown_ || in.clicked)) context_->ProcessMouseButtonUp(0, 0);
     wasDown_ = in.pointerDown;
@@ -277,6 +288,19 @@ bool PanelManager::pointerOverPanel() const {
     return hover && hover != hover->GetOwnerDocument(); // a document is its <body>
 }
 
+bool PanelManager::clickElement(std::string_view id) {
+    for (auto it = open_.rbegin(); it != open_.rend(); ++it) {
+        if (it->closing || !it->doc) continue;
+        if (Rml::Element* e = it->doc->GetElementById(Rml::String(id))) {
+            e->Click(); // the click event: ProcessEvent queues it (and plays its sound)
+            dispatchPending();
+            sweep();
+            return true;
+        }
+    }
+    return false;
+}
+
 bool PanelManager::ownsDocument(const Rml::ElementDocument* doc) const {
     for (const Open& o : open_)
         if (!o.closing && o.doc == doc) return true;
@@ -308,7 +332,8 @@ std::string PanelManager::describe() const {
         if (o.closing || !o.doc) continue;
         const Rml::Element* hover = context_ ? context_->GetHoverElement() : nullptr;
         while (hover && hover->GetId().empty() && hover != hover->GetOwnerDocument()) hover = hover->GetParentNode();
-        out += std::format("panel {} (id {}, theme {}), focus: {}, hover: {}\n", o.name, o.id, theme_,
+        out += std::format("panel {} (id {}, theme {}{}), focus: {}, hover: {}\n", o.name, o.id, theme_,
+                           highRes_ ? std::format(", density {:.2f}", density_) : std::string(),
                            focus && focus->GetOwnerDocument() == o.doc ? focus->GetId() : std::string("-"),
                            hover && hover->GetOwnerDocument() == o.doc && !hover->GetId().empty() ? hover->GetId() : std::string("-"));
         Rml::ElementList list;
@@ -316,7 +341,7 @@ std::string PanelManager::describe() const {
         for (Rml::Element* e : list) {
             const Rml::Vector2f at = e->GetAbsoluteOffset(Rml::BoxArea::Border), size = e->GetBox().GetSize(Rml::BoxArea::Border);
             out += std::format("  {}{}: {}  at ({:.0f}, {:.0f}) {:.0f}x{:.0f}\n", e->GetId(), e->HasAttribute("disabled") ? " (disabled)" : "",
-                               plain(e->GetInnerRML()), at.x, at.y, size.x, size.y);
+                               plain(e->GetInnerRML()), at.x / density_, at.y / density_, size.x / density_, size.y / density_); // canvas pixels
         }
     }
     return out;

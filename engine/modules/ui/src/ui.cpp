@@ -33,6 +33,7 @@ void start(std::string folder) {
     log::info("ui: {} font faces from {}/fonts, themes: {}", fonts, g_root, themes().size());
     registerUiPreview(); // the studio's UI tab (ui_preview.h)
 
+    cvars().add("ui_high_res", "1", "0: high-resolution panels (PanelManager::setHighResolution) draw at the canvas's pixels like the rest");
     cvars().add("ui_theme", "", "the game's UI theme by name (assets/ui/themes/<name>.rcss; ui_themes); empty: the first");
     console().addCommand("ui_themes", "ui_themes: the UI themes offered (ui_theme picks one)", [](const Console::Args&, std::string& out) {
         const std::string current = currentTheme();
@@ -42,6 +43,14 @@ void start(std::string folder) {
                          [](const Console::Args&, std::string& out) {
                              for (const PanelManager* m : liveManagers()) out += m->describe();
                              if (out.empty()) out = "no panels open\n";
+                         });
+    console().addCommand("ui_click", "ui_click <id>: clicks the element with that id in the open UI panels (top first), as the player would: its sounds, its mediator",
+                         [](const Console::Args& a, std::string& out) {
+                             if (a.size() < 2) return void(out = "usage: ui_click <id>\n");
+                             auto& all = liveManagers();
+                             for (auto it = all.rbegin(); it != all.rend(); ++it)
+                                 if ((*it)->clickElement(a[1])) return void(out = "clicked " + a[1] + "\n");
+                             out = "no open panel has an element '" + a[1] + "' (ui_panels)\n";
                          });
     console().addCommand("ui_reload", "ui_reload: reads the open UI panels' .rml / .rcss files again", [](const Console::Args&, std::string& out) {
         for (PanelManager* m : liveManagers()) m->reload();

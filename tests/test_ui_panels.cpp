@@ -2,6 +2,8 @@
 // manager. No drawing: documents are loaded and their elements clicked directly.
 #include <dangine/ui/panel_manager.h>
 #include <dangine/ui/ui.h>
+#include <dangine/ui/ui_sounds.h>
+#include <dangine/console.h>
 
 #include <doctest/doctest.h>
 
@@ -121,4 +123,63 @@ TEST_CASE("ui: clicks reach the panel's mediator by element id; a mediator opens
 
     m.closeAll();
     CHECK(m.empty());
+}
+
+// Clicking by id (the MCP way to drive panels: no coordinates): clickElement and the console's ui_click.
+TEST_CASE("ui: clickElement and ui_click click an element by id, top panel first, as the player would") {
+    uiFolder();
+    Log log;
+    PanelManager m;
+    m.define("title", [&] { return std::make_unique<TitleMediator>(log); });
+    m.define("levels", [] { return std::make_unique<LevelsMediator>(); });
+    REQUIRE(m.open("title") > 0);
+
+    CHECK_FALSE(m.clickElement("nope"));
+    CHECK(m.clickElement("quit")); // there, but disabled: no event
+    CHECK(log.lines.empty());
+    CHECK(m.clickElement("start")); // the mediator's event at once: it opens the level select
+    REQUIRE(log.lines.size() == 1);
+    CHECK(log.lines[0] == "start");
+    CHECK(m.top() == "levels");
+
+    // The console command: the top panel's BACK closes the level select.
+    CHECK(dangine::console().exec("ui_click back").find("clicked back") != std::string::npos);
+    CHECK(m.top() == "title");
+    CHECK(dangine::console().exec("ui_click nope").find("no open panel") != std::string::npos);
+    CHECK(dangine::console().exec("ui_click").find("usage") != std::string::npos);
+}
+
+// onFrame: each update, every open panel's mediator (a HUD reads the game there).
+TEST_CASE("ui: onFrame runs on every open panel each update") {
+    uiFolder();
+    struct Counter final : public Mediator {
+        explicit Counter(int& n) : n_(n) {}
+        void onEvent(const Event&) override {}
+        void onFrame() override {
+            ++n_;
+            setText("heading", std::to_string(n_));
+        }
+        int& n_;
+    };
+    int frames = 0;
+    PanelManager m;
+    m.define("title", [&] { return std::make_unique<Counter>(frames); });
+    const int id = m.open("title");
+    REQUIRE(id > 0);
+    m.update({640.0f, 360.0f}, FrameInput{});
+    m.update({640.0f, 360.0f}, FrameInput{});
+    CHECK(frames == 2);
+    CHECK(m.document(id)->GetElementById("heading")->GetInnerRML() == "2");
+    m.closeAll();
+    m.update({640.0f, 360.0f}, FrameInput{});
+    CHECK(frames == 2); // closed: no more
+}
+
+// The UI's sound event names (ui_sounds.h); with no sounds table they play nothing (and do not throw).
+TEST_CASE("ui: the UI sounds are named sound events; unnamed ones are silent") {
+    CHECK(std::string(uiSoundEvent(UiSound::Hover)) == "ui_hover");
+    CHECK(std::string(uiSoundEvent(UiSound::Down)) == "ui_down");
+    CHECK(std::string(uiSoundEvent(UiSound::Cancel)) == "ui_cancel");
+    CHECK(std::string(uiSoundEvent(UiSound::Slider)) == "ui_slider");
+    playUiSound(UiSound::Down);
 }

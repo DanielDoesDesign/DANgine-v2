@@ -69,14 +69,36 @@ attribute `clickable`. The game names the events in its sounds table (`sound.h`)
 named plays nothing. One UI sound at a time: a new one cuts the one before. The studio's preview is
 silent. A game's own drawn widgets can call `playUiSound` too.
 
+## High resolution
+
+`setHighResolution(true)` lays a manager's panels out, and draws their text, at the window's pixels
+instead of the screen layer's canvas, so a small modern font stays sharp (Squadfare's weapon slots in
+Inter). The density is the screen layer's window pixels per canvas pixel
+(`Renderer::screenLayerPixels()`, last frame's); RmlUi's `dp` unit stays one canvas pixel, so a panel's
+RCSS sizes in `dp` and its `1px` lines are window hairlines. The render interface scales the geometry
+back onto the canvas. `ui_high_res 0` turns it off everywhere (to compare). It is for panels on the
+pixel camera's screen layer.
+
 ## Console, for MCP
+
+Drive panels **by id first**: `ui_panels` to see the ids, `ui_click <id>` to click one. No
+coordinates, no pointer, nothing to scale: it is the player's click (its sound, its mediator's event).
+Inject the pointer (`input_inject`) only for what an id cannot show: hover, a drag, what is under a
+point.
 
 | Name | What |
 |---|---|
+| `ui_click <id>` | clicks the element with that id in the open panels, top first: its sounds and its mediator's event at once (a disabled one: none) |
+| `ui_panels` | each open panel (its density when high resolution), its focused and hovered element, and every element with an id: its text and its box in canvas pixels |
 | `ui_theme` | cvar: the theme by name; switching reloads the open panels |
 | `ui_themes` | the themes offered (`*` the current one) |
-| `ui_panels` | each open panel, its focused and hovered element, and every element with an id: its text and its box in canvas pixels (click it with `input_inject {"pointer": [x, y], ...}` at the box's centre; `pointer` is in UI pixels, so scale by UI size / canvas when they differ, as on the pixel camera's 360-line screen layer) |
-| `ui_reload` | reads the open panels' `.rml` / `.rcss` files again: an edited file shows at once |
+| `ui_reload` | reads the open panels' `.rml` / `.rcss` files again. The game's assets are copied into the build at build time: rebuild (or edit the build's copy) for an edit to show |
+| `ui_high_res` | cvar: 0 draws high-resolution panels at the canvas's pixels like the rest |
+
+The pointer fallback: `input_inject`'s `pointer` is in UI pixels (`Renderer::uiSize()`, about 400
+lines), not canvas pixels, so scale a `ui_panels` box by UI size / canvas. Between `input_inject` calls
+the real (absent) mouse returns for a moment, so a hover starts again and its sound cuts a click's: keep
+one long-held `pointer` and change only `buttons`, or read the result right after the click.
 
 ## The studio's preview
 

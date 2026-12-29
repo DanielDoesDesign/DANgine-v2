@@ -661,6 +661,7 @@ public:
     void setUIClip(const glm::vec4& rect) override { ui().setClip(rect); }
     void setScreenCanvas(glm::vec2 size) override { screenCanvas_ = glm::max(size, glm::vec2(0.0f)); }
     glm::vec2 screenCanvas() const override { return screenCanvas_; }
+    glm::vec2 screenLayerPixels() const override { return screenLayerPx_; }
     void setBlit(const BlitSettings& settings) override { blit_ = settings; }
     BlitSettings blit() const override { return blit_; }
     void reserveTarget(int w, int h) override {
@@ -756,6 +757,7 @@ public:
             }
             if (!screenUi_.vertices().empty()) { // the screen layer: the whole area at its own canvas, whatever the picture does
                 glViewport(ox, oy, shown ? shownW_ : area.width, shown ? shownH_ : area.height);
+                screenLayerPx_ = {static_cast<float>(shown ? shownW_ : area.width), static_cast<float>(shown ? shownH_ : area.height)};
                 const glm::vec2 canvas = screenCanvas_.x > 0.0f && screenCanvas_.y > 0.0f
                                              ? screenCanvas_ : glm::vec2(static_cast<float>(area.width), static_cast<float>(area.height));
                 drawUI(screenUi_, canvas);
@@ -1308,6 +1310,7 @@ private:
     UIBatch screenUi_;                    // UILayer::Screen, drawn after the blit
     UILayer uiLayer_ = UILayer::Frame;    // where the 2D calls go
     glm::vec2 screenCanvas_{0.0f};        // setScreenCanvas
+    glm::vec2 screenLayerPx_{0.0f};       // screenLayerPixels: the window pixels it was last drawn over
     BlitSettings blit_;                   // setBlit (reset by beginFrame)
     GLuint linearSampler_ = 0;            // the smooth-pixel blit
     GLuint whiteTex_ = 0;                 // bound for world meshes drawn without a texture

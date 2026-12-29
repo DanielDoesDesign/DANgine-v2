@@ -56,34 +56,5 @@ span { display: inline-block; }
 /* Top centre: HP, SP, JET. */
 #status { left: 50%; top: 4px; width: 140px; margin-left: -75px; }
 
-/* Right edge, centred: the weapon slots. */
-#weapons { position: absolute; right: 4px; top: 50%; width: 148px; margin-top: -40px; } /* names up to 16 letters */
-.slot {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    height: 22px;
-    margin-bottom: 3px;
-    padding: 0px 3px 0px 0px;
-    background-color: rgba(12, 14, 20, 190);
-    border: 1px rgba(90, 100, 120, 200);
-}
-.slot:hover { background-color: rgba(36, 42, 58, 220); }
-.slot.active { background-color: rgba(34, 70, 40, 225); border-color: rgba(120, 210, 120, 255); }
-.slot .key {
-    width: 10px;
-    height: 22px;
-    line-height: 22px;
-    margin-right: 4px;
-    text-align: center;
-    color: rgba(150, 156, 170, 255);
-    background-color: rgba(0, 0, 0, 90);
-}
-.slot.active .key { color: rgba(170, 240, 170, 255); }
-.info { flex: 1; overflow: hidden; white-space: nowrap; }
-.name { height: 8px; }
-.ammo { height: 8px; margin-top: 3px; color: rgba(190, 196, 206, 255); }
-.slot.empty .name, .slot.empty .ammo { color: rgba(100, 104, 116, 255); }
-
 /* Bottom right: the match timer. */
 #timer { right: 4px; bottom: 4px; color: rgba(255, 214, 92, 255); }

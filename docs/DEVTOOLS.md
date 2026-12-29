@@ -62,6 +62,11 @@ entity as JSON with every reflected component's fields (the engine's, its module
 name under `unreflected`); `ent_set <id> <Component.field> <json>` changes a field live, not kept (a
 reload undoes it; `tweak` keeps one, `docs/engine/tweaks.md`).
 
+**Game UI panels (RmlUi): by id first.** `ui_panels` lists each open panel's elements by id; `ui_click <id>`
+clicks one as the player would (its sound, its mediator's event), with no coordinates. Use the pointer
+below only for hover, drags or what is under a point (`docs/engine/ui.md`, "Console, for MCP"). The
+easy way first; fancier tools only when it fails.
+
 **Pointer (menus, editor).** `input_inject` drives the free cursor without a real mouse, also with
 the window hidden or paused. `pointer` overrides the cursor and `buttons` replaces the held set, each
 for `frames` game updates (then the real mouse returns); a left press that was not already held is one
