@@ -14,7 +14,7 @@ namespace squadfare {
 class PreGameScreen {
 public:
     // While the match is in pre-game or counting down. True when READY was pressed (or Enter).
-    bool draw(dangine::Renderer& r, glm::vec2 canvas, const Match& match, const std::string& mapName);
+    bool draw(const dangine::Canvas2D& r, glm::vec2 canvas, const Match& match, const std::string& mapName);
     // The pointer is over the panel (its clicks are the screen's).
     bool pointerOver() const { return pointerOver_; }
 

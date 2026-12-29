@@ -45,7 +45,7 @@ void tables() {
     DANGINE_REFLECT(GunSpec, DANGINE_FIELD(id), DANGINE_FIELD(name), DANGINE_FIELD(slot), DANGINE_FIELD(fire), DANGINE_FIELD(interval),
                     DANGINE_FIELD(projectile), DANGINE_FIELD(speed), DANGINE_FIELD(pellets), DANGINE_FIELD(spread), DANGINE_FIELD(range),
                     DANGINE_FIELD(damage), DANGINE_FIELD(knockback), DANGINE_FIELD(damp), DANGINE_FIELD(pierce), DANGINE_FIELD(heal),
-                    DANGINE_FIELD(reach), DANGINE_FIELD(latch), DANGINE_FIELD(ammo), DANGINE_FIELD(model), DANGINE_FIELD(cost),
+                    DANGINE_FIELD(reach), DANGINE_FIELD(latch), DANGINE_FIELD(ammo), DANGINE_FIELD(model), DANGINE_FIELD(scale), DANGINE_FIELD(cost),
                     DANGINE_FIELD(baseAmmo));
     DANGINE_REFLECT(ArmorClass, DANGINE_FIELD(id), DANGINE_FIELD(mass), DANGINE_FIELD(jetpackBurnRate), DANGINE_FIELD(suitCost));
     DANGINE_REFLECT(MoveRules, DANGINE_FIELD(speedFactor), DANGINE_FIELD(mass), DANGINE_FIELD(baseSpeed), DANGINE_FIELD(runMultiplier),

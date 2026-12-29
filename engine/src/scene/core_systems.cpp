@@ -1,5 +1,7 @@
 #include <dangine/core_systems.h>
+#include "render/debug_target.h"
 #include <dangine/profiler.h>
+#include <dangine/render/stages.h>
 
 #include <dangine/camera/active_camera.h>
 #include <dangine/camera/view_ray.h>
@@ -204,8 +206,8 @@ TextureHandle blobShadowTexture(Renderer& r) {
 }
 
 // Moving between the last two ticks: its own PrevPose, or the nearest parent's (a torso rides its
-// agent). An actor-layer sprite is drawn where it is while moving and on the texels at rest (the
-// frame it stops it snaps: SpriteStyle::actorLayer). Nothing keeping a PrevPose never moves: at rest.
+// agent). A smooth sprite (B2) is drawn where it is while moving and on the texels at rest (the
+// frame it stops it snaps: SpriteStyle::smooth). Nothing keeping a PrevPose never moves: at rest.
 bool movingNow(const Registry& reg, EntityId e) {
     for (EntityId up = e; up != kNoEntity;) {
         if (const PrevPose* p = reg.get<PrevPose>(up)) {
@@ -232,10 +234,10 @@ static void drawBlobShadowsImpl(Scene& scene, Renderer& r, const Culled& culled)
         if (!texture) texture = blobShadowTexture(r);
         SpriteStyle style{SpriteFacing::Ground, 0.03f, 0.0f, 0.0f, hit.normal};
         const SpriteVisual* sv = scene.registry.get<SpriteVisual>(e); // an actor's shadow goes with it
-        style.actorLayer = sv && sv->actorLayer;
-        style.tracked = style.actorLayer && e == scene.playerEntity;
-        const bool smooth = style.actorLayer && movingNow(scene.registry, e);
-        r.drawSprite(texture, scene.drawSnap && !smooth ? scene.drawSnap(hit.point) : hit.point, glm::vec2(b.radius * 2.0f), {0.0f, 0.0f, 1.0f, 1.0f},
+        style.smooth = sv && sv->smooth;
+        style.tracked = style.smooth && e == scene.playerEntity;
+        const bool smooth = style.smooth && movingNow(scene.registry, e);
+        r.sprites().drawSprite(texture, scene.drawSnap && !smooth ? scene.drawSnap(hit.point) : hit.point, glm::vec2(b.radius * 2.0f), {0.0f, 0.0f, 1.0f, 1.0f},
                      glm::vec4(0.0f, 0.0f, 0.0f, 1.0f), style);
     });
 }
@@ -292,20 +294,20 @@ void renderSystem(Scene& scene, Renderer& r, double time, const AreaCull* cull) 
         const float bob = s.bob * static_cast<float>(std::sin(at * 3.0));
         const Flash* fl = reg.get<Flash>(e);
         SpriteStyle style{s.facing, s.depthOffset, s.lift, (fl && fl->time > 0.0f) ? 1.0f : 0.0f};
-        style.actorLayer = s.actorLayer;
+        style.smooth = s.smooth;
         // The player and what rides it (its torso): the renderer reports where they land (tests).
-        style.tracked = s.actorLayer && (e == scene.playerEntity || [&] {
+        style.tracked = s.smooth && (e == scene.playerEntity || [&] {
             const SceneNode* n = reg.get<SceneNode>(e);
             return n && n->parent == scene.playerEntity;
         }());
         glm::vec3 at3 = t.position + glm::vec3(0, bob, 0);
-        // On the actor layer: where it is while moving (smooth), on the texels at rest (the frame it stops).
-        if (scene.drawSnap && !(s.actorLayer && movingNow(reg, e))) at3 = scene.drawSnap(at3);
+        // On the smooth sprites stage: where it is while moving (smooth), on the texels at rest (the frame it stops).
+        if (scene.drawSnap && !(s.smooth && movingNow(reg, e))) at3 = scene.drawSnap(at3);
         const glm::vec4 tint(mark(e, hurt(e, light)), 1.0f);
-        r.drawSprite(s.texture, at3, s.size, s.uvRect.z > s.uvRect.x ? s.uvRect : spriteFrame(frame, s.frames), tint, style);
+        r.sprites().drawSprite(s.texture, at3, s.size, s.uvRect.z > s.uvRect.x ? s.uvRect : spriteFrame(frame, s.frames), tint, style);
         if (s.overlay) { // the second layer, a hair nearer the camera so it wins on the same quad
             style.depthOffset += 0.01f;
-            r.drawSprite(s.overlay, at3, s.size, s.overlayUv, tint, style);
+            r.sprites().drawSprite(s.overlay, at3, s.size, s.overlayUv, tint, style);
         }
     });
     drawBlobShadowsImpl(scene, r, culled);
@@ -321,12 +323,12 @@ void renderSystem(Scene& scene, Renderer& r, double time, const AreaCull* cull) 
         const glm::mat4 mm = modelMatrix(shown);
         if (!m.baked.empty()) {
             const glm::vec4 tint(mark(e, m.tint), 1.0f);
-            for (std::size_t i = 0; i < m.baked.size(); ++i) r.drawMesh(m.baked[i], m.model->textures[i], mm, tint);
+            for (std::size_t i = 0; i < m.baked.size(); ++i) r.world().drawMesh(m.baked[i], m.model->textures[i], mm, tint);
             return;
         }
         if (envLit && m.model->litMeshes.size() == m.model->meshes.size()) { // the renderer lights it: sun, ambient, lamps
             const glm::vec4 tint(mark(e, hurt(e, m.tint)), 1.0f);
-            for (std::size_t i = 0; i < m.model->litMeshes.size(); ++i) r.drawMeshLit(m.model->litMeshes[i], m.model->textures[i], mm, tint);
+            for (std::size_t i = 0; i < m.model->litMeshes.size(); ++i) r.world().drawMeshLit(m.model->litMeshes[i], m.model->textures[i], mm, tint);
             return;
         }
         // Moving model: light sampled where it stands now.
@@ -334,7 +336,7 @@ void renderSystem(Scene& scene, Renderer& r, double time, const AreaCull* cull) 
             sampleGridLight(scene.world.map, scene.world.lighting, t.position + glm::vec3(0, 0.5f, 0));
         const glm::vec4 tint(mark(e, hurt(e, light) * m.tint), 1.0f);
         for (std::size_t i = 0; i < m.model->meshes.size(); ++i) {
-            r.drawMesh(m.model->meshes[i], m.model->textures[i], mm, tint);
+            r.world().drawMesh(m.model->meshes[i], m.model->textures[i], mm, tint);
         }
     });
     // Draw3D (primitives.h): one flat colour on a white texel, lit like moving models.
@@ -349,9 +351,9 @@ void renderSystem(Scene& scene, Renderer& r, double time, const AreaCull* cull) 
         if (!d.mesh || culled(e)) return;
         const Transform t = shownTransform(reg, e, now);
         if (envLit && d.litMesh)
-            return r.drawMeshLit(d.litMesh, white, modelMatrix(t), glm::vec4(mark(e, hurt(e, d.colour)), 1.0f), d.coverage);
+            return r.world().drawMeshLit(d.litMesh, white, modelMatrix(t), glm::vec4(mark(e, hurt(e, d.colour)), 1.0f), d.coverage);
         const glm::vec3 light = sampleGridLight(scene.world.map, scene.world.lighting, t.position + glm::vec3(0, 0.5f, 0));
-        r.drawMeshDithered(d.mesh, white, modelMatrix(t), glm::vec4(mark(e, hurt(e, light * d.colour)), 1.0f), d.coverage);
+        r.world().drawMeshDithered(d.mesh, white, modelMatrix(t), glm::vec4(mark(e, hurt(e, light * d.colour)), 1.0f), d.coverage);
     });
     // Rigs (rigs.h): posed by their Animator, lit like moving models.
     reg.each<RigVisual, Transform>([&](EntityId e, RigVisual& v, Transform& now) {
@@ -412,8 +414,9 @@ void drawCollisionView(Scene& scene, Renderer& r, const Camera& camera) {
         m.colliders = world.colliderCount();
         m.age = 0;
     }
-    if (m.hasSolid) r.drawOverlayWire(m.solid, glm::mat4(1.0f), glm::vec4(1.0f, 0.55f, 0.1f, 0.9f), m.solid);
-    if (m.hasGround) r.drawOverlayWire(m.ground, glm::mat4(1.0f), glm::vec4(0.3f, 0.9f, 0.35f, 0.6f), m.ground);
+    // C1 world debug: into the debug target, never the viewport.
+    if (m.hasSolid) DebugTarget::wire(r, m.solid, glm::mat4(1.0f), glm::vec4(1.0f, 0.55f, 0.1f, 0.9f), m.solid);
+    if (m.hasGround) DebugTarget::wire(r, m.ground, glm::mat4(1.0f), glm::vec4(0.3f, 0.9f, 0.35f, 0.6f), m.ground);
 }
 
 } // namespace
@@ -430,7 +433,7 @@ LevelDrawStats drawLevel(Scene& scene, Renderer& r, const Camera& camera, double
     if (view.sky) {
         SkySettings sky = *view.sky;
         sky.time = static_cast<float>(time);
-        r.drawSky(sky);
+        r.sky().draw(sky);
     }
     FogSettings fog = view.fog;
     if (!haze) fog.density = fog.scatter = 0.0f;
@@ -471,21 +474,24 @@ LevelDrawStats drawLevel(Scene& scene, Renderer& r, const Camera& camera, double
     const Frustum frustum = cameraFrustum(camera, aspect);
     LevelDrawStats stats;
     cull = cullForCamera(scene, camera, aspect, !editing); // dungeon areas out of sight (area_cull.h)
-    for (const LevelView::Static& s : view.statics) {
-        if (!cull.shows(s.area)) {
-            ++cull.staticsHidden;
-            continue;
+    {
+        DANGINE_ZONE(render::stage::kWorld); // A2: the level's meshes and the entities' (their sprites are queued, drawn by A3)
+        for (const LevelView::Static& s : view.statics) {
+            if (!cull.shows(s.area)) {
+                ++cull.staticsHidden;
+                continue;
+            }
+            if (frustumCull && s.bounds && !frustum.intersects(*s.bounds)) {
+                ++stats.culled;
+                continue;
+            }
+            ++stats.drawn;
+            const bool sel = s.blockIndex >= 0 && s.blockIndex == scene.selectedBlock, hov = s.blockIndex >= 0 && s.blockIndex == scene.highlightBlock;
+            if (sel || hov) r.world().drawMesh(s.mesh, s.texture, glm::mat4(1.0f), glm::vec4(markTint(glm::vec3(1.0f), sel, hov, time), 1.0f));
+            else r.world().drawMesh(s.mesh, s.texture, glm::mat4(1.0f));
         }
-        if (frustumCull && s.bounds && !frustum.intersects(*s.bounds)) {
-            ++stats.culled;
-            continue;
-        }
-        ++stats.drawn;
-        const bool sel = s.blockIndex >= 0 && s.blockIndex == scene.selectedBlock, hov = s.blockIndex >= 0 && s.blockIndex == scene.highlightBlock;
-        if (sel || hov) r.drawMesh(s.mesh, s.texture, glm::mat4(1.0f), glm::vec4(markTint(glm::vec3(1.0f), sel, hov, time), 1.0f));
-        else r.drawMesh(s.mesh, s.texture, glm::mat4(1.0f));
+        renderSystem(scene, r, time, &cull);
     }
-    renderSystem(scene, r, time, &cull);
     scene.staticsDrawn = stats.drawn;
     scene.staticsCulled = stats.culled;
     if (on("r_show_collision") && cvars().find("r_show_collision")) drawCollisionView(scene, r, camera);

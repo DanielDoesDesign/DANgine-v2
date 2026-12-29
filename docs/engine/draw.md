@@ -8,7 +8,10 @@ it does not use ImGui.
 ## World shapes (metres)
 
 You can queue shapes at any time during a frame. They are drawn after the app's `onRender`, in thin
-lines over the frame at the window's full resolution.
+lines over the frame at the window's full resolution, into the debug target (C1 world debug,
+@ref rendering): shown over the game's picture, never part of it. `r_debug_draw 0` hides them.
+So `draw::` is for debug pictures. A visual the game itself shows is not drawn with it: it belongs to
+the game's stages (A and B). Squadfare's aim and projectile arcs are debug for now (the plan's step 7).
 
 | Call | Shape |
 |---|---|
@@ -35,28 +38,25 @@ draw::box(min, max, {.colour = {0, 1, 0, 1}, .dashed = true});
 
 ## Screen shapes (UI pixels, origin top-left)
 
-These are drawn straight away, in call order, on the renderer's current UI layer (`setUILayer`):
+These are drawn straight away, in call order, on the 2D canvas they are given: a stage's
+(`Renderer::pixel2d()` for the frame's pixels, `Renderer::hud()` for the crisp HUD; @ref rendering):
 - `screenRect` draws a filled rectangle;
 - `screenFrame` draws an outline (`thickness` sets its width);
 - `screenText` draws text.
 
+```cpp
+draw::screenFrame(r.hud(), 10, 10, 120, 40, {1, 1, 1, 1});
+```
+
 ## Backends
 
 A `draw::Backend` draws the shapes. It handles three things: a frame's world lines, rects and text.
-The cvar `draw_backend` picks one of the two that come with the engine:
+The engine's is `rendererBackend()`: world lines as the renderer's debug wire (`DebugTarget::wire`, C1, 1 px,
+all of a frame's lines in one mesh with a colour per vertex, so a gradient costs one draw; depth
+tested among themselves, over the world); rects and text through the canvas's `drawRect` /
+`drawText`. The Blend2D backend went with the render pipeline plan (2026-12-29).
 
-| `draw_backend` | Backend | What you get |
-|---|---|---|
-| `gl` (default) | `rendererBackend()` | world lines as the renderer's overlay wire lines (1 px, all of a frame's lines in one mesh with a colour per vertex, so a gradient costs one draw; depth tested among themselves, over the world); rects and text through `drawRect` / `drawText` |
-| `blend2d` | `blend2dBackend()` | anti-aliased lines, rects and text on a Blend2D canvas (`vector_canvas.h`) the size of the shown picture, put on the screen layer once a frame with `drawImageBlended` |
-
-With `blend2d`:
-- there is no depth test, so lines show in call order;
-- screen shapes are in the screen canvas's units;
-- the shapes all go over the rest of the screen layer.
-
-`setBackend(&mine)` puts your own backend in place of the cvar's choice; `setBackend(nullptr)` goes
-back to the cvar's.
+`setBackend(&mine)` puts your own backend in its place; `setBackend(nullptr)` goes back to it.
 
 Draw order is the order of your calls. The library does not sort anything.
 

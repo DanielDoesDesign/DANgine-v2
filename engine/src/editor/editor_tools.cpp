@@ -4,6 +4,7 @@
 #include <dangine/editor/editor_tools.h>
 
 #include <dangine/player.h>
+#include <dangine/profiler.h>
 #include <dangine/editor/thumbnails.h>
 
 #include <imgui.h>
@@ -260,13 +261,21 @@ unsigned Editor::underCursor(std::string* label) const {
 
 std::string Editor::mouseLine() const {
     const EditorTool& t = currentTool();
+    const Camera& cam = viewCamera();
+    const bool crosshair = input().mouseCaptured() && !looking_;
+    const glm::vec3 o = crosshair ? cam.position : (cursorRay_ ? cursorO_ : glm::vec3(0.0f)), d = crosshair ? cam.forward() : (cursorRay_ ? cursorD_ : glm::vec3(0.0f));
+    const int now = ImGui::GetFrameCount();
+    const std::uint64_t rev = revision_ + reloads_ * 1000003u;
+    if (mouseCache_.fresh(o, d, rev, static_cast<int>(tool_), now)) return mouseCache_.text; // the same ray, tool and level
     std::string under;
+    DANGINE_ZONE("cursor line");
     const unsigned kind = underCursor(&under);
     std::string line = std::format("{}: {}", t.label, t.hint);
     if (!under.empty()) {
         line += std::format("   [cursor: {}]", under);
         if (!(t.acts & kind)) line += std::format(" - {} does nothing here", t.label);
     }
+    mouseCache_ = {o, d, rev, static_cast<int>(tool_), now, line};
     return line;
 }
 

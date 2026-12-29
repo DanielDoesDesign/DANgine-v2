@@ -101,7 +101,7 @@ public:
     // Queues every live particle as a camera-facing sprite, blended `alpha` between the last two
     // ticks. Makes its textures on first use.
     void draw(Renderer& r, float alpha);
-    // What draw queues, without a renderer (the studio's preview): every particle and trail dot as a
+    // What draw queues, without a renderer (tools and tests): every particle and trail dot as a
     // square `size` across at `at`, its dither level (0 solid, then 3/4, 1/2, 1/4 of the pixels).
     struct Sprite {
         glm::vec3 at{0.0f};

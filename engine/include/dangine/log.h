@@ -31,6 +31,7 @@ struct Entry {
     std::string text;
     int repeats = 1;       // the same line again soon after: folded into this one (moved to the end, a new seq)
     std::uint64_t entity = 0; // the entity the line is about (Channel::at), 0: none
+    std::uint32_t clock = 0;  // the local time of day it was written, in seconds since midnight (a HUD's [HH:MM:SS])
 };
 
 // Writes a line: the ring buffer and every output whose filters pass it. Prefer the helpers below.
@@ -48,8 +49,11 @@ std::vector<Entry> entries(std::uint64_t afterSeq = 0, std::size_t max = 4000);
 std::uint64_t lastSeq();
 // Lines written at each level since start (repeats included), indexed by Level.
 std::array<std::uint64_t, 4> counts();
-// The HUD output's newest lines (64 at most; the HUD shows `log_hud_lines` of them), until clearHud.
+// The HUD output's newest lines (64 at most), until clearHud: data for the game, which draws them on
+// its HUD (Squadfare's log panel shows `log_hud_lines` of them). A folded repeat is not a new line.
 std::vector<Entry> hudEntries();
+// The newest HUD line's seq (0 when there is none): read hudEntries again only when it changes.
+std::uint64_t hudSeq();
 void clearHud();
 
 // A line's time, measured over a scope: logged when it ends ("<what>: 12.3 ms"), unless under

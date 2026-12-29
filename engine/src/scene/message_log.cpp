@@ -27,8 +27,8 @@ void MessageLog::tick(double time) {
     }
 }
 
-void MessageLog::draw(Renderer& r, double time) const {
-    const glm::vec2 ui = glm::floor(r.uiSize());
+void MessageLog::draw(const Canvas2D& r, double time) const {
+    const glm::vec2 ui = glm::floor(r.size());
     // The faded ones close up; each line types out from its own left edge, then fades.
     std::vector<const Line*> live;
     for (const Line& l : lines_)

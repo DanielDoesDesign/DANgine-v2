@@ -94,6 +94,10 @@ void appendPng(void* context, void* data, int size) {
 
 json captureFrame(EngineState& e, const json& args) {
     CapturedImage image;
+    if (args.value("viewport", false)) { // B: the game's picture alone, at the scene area's size
+        if (!e.renderer->captureViewport(image)) return Protocol::textResult("capture failed (no viewport rendered yet?)", true);
+        return captureResult(e, image, args, true);
+    }
     if (!e.renderer->capture(image)) {
         return Protocol::textResult("capture failed (no frame rendered yet?)", true);
     }
@@ -219,8 +223,10 @@ std::vector<mcp::ToolDef> engineToolDefinitions() {
          schema({{"window", {{"type", "string"}}}, {"label", {{"type", "string"}}}, {"windows_only", {{"type", "boolean"}}}})},
         {"capture_frame",
          "Capture the low-res game frame as a PNG (nearest-upscaled), returned inline and saved to disk. "
-         "window: true captures the whole window as presented instead (ImGui included, the next frame).",
+         "window: true captures the whole window as presented instead (ImGui included, the next frame); "
+         "viewport: true the viewport (the game's picture after the upscale, its screen layer, no ImGui) as last rendered.",
          schema({{"window", {{"type", "boolean"}, {"description", "the whole window, UI included (default false)"}}},
+                 {"viewport", {{"type", "boolean"}, {"description", "the viewport alone: the game's picture at window resolution (default false)"}}},
                  {"scale", {{"type", "integer"}, {"description", "integer upscale 1-8 (default 2)"}}},
                  {"save", {{"type", "boolean"}, {"description", "also write to bin/captures (default true)"}}}})},
         {"ui_text",

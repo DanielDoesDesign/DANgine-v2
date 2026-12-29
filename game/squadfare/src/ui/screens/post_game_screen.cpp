@@ -8,7 +8,7 @@ namespace squadfare {
 
 using namespace dangine;
 
-PostGameScreen::Choice PostGameScreen::draw(Renderer& r, glm::vec2 canvas, const Match& match) {
+PostGameScreen::Choice PostGameScreen::draw(const Canvas2D& r, glm::vec2 canvas, const Match& match) {
     if (match.state() != MatchState::Won && match.state() != MatchState::Lost) return Choice::None;
     const ScreenPointer p = screenPointer(r, canvas);
     const float cx = canvas.x * 0.5f, cy = canvas.y * 0.5f;

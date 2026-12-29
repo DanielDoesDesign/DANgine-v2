@@ -33,7 +33,7 @@ public:
     // The particles, after the level with its camera.
     void draw(dangine::Renderer& r, float alpha);
     // Floating damage numbers, inside the pixel camera's screen UI (beginScreenUI .. endScreenUI).
-    void drawNumbers(const dangine::pixelcam::PixelCamera& camera, dangine::Renderer& r) const { labels_.draw(camera, r); }
+    void drawNumbers(const dangine::pixelcam::PixelCamera& camera, const dangine::Canvas2D& r) const { labels_.draw(camera, r); }
     // The particle pool, shared with the game's other effects (the jetpack's plume).
     dangine::particles::ParticleSystem& particles() { return particles_; }
     GunController& guns() { return guns_; }

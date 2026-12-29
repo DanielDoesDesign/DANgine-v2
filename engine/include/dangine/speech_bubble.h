@@ -75,7 +75,7 @@ BubbleLayout layoutSpeechBubble(glm::vec2 anchor, std::string_view text, std::st
 
 // Draws a laid-out bubble. `visibleChars`: how much of the text to show (typewriter; the box keeps
 // its full size); `alpha` multiplies every colour (fading).
-void drawSpeechBubble(Renderer& renderer, const BubbleLayout& layout, const BubbleStyle& style = {},
+void drawSpeechBubble(const Canvas2D& canvas, const BubbleLayout& layout, const BubbleStyle& style = {},
                       std::size_t visibleChars = static_cast<std::size_t>(-1), float alpha = 1.0f);
 
 } // namespace dangine

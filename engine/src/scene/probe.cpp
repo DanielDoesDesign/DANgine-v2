@@ -1,12 +1,14 @@
 #include <dangine/probe.h>
 #include <dangine/scene_node.h>
 #include <dangine/components.h>
+#include <dangine/profiler.h>
 
 #include <glm/gtc/matrix_transform.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <vector>
 
 namespace dangine {
 
@@ -45,41 +47,86 @@ float rayBoxImpl(const glm::vec3& o, const glm::vec3& d, const AABB& b) {
 
 float rayBox(const glm::vec3& o, const glm::vec3& d, const AABB& b) { return rayBoxImpl(o, d, b); }
 
+namespace {
+// A local box's eight corners through `xf`, into `out`.
+void growCorners(AABB& out, bool& any, const glm::mat4& xf, const glm::vec3& lo, const glm::vec3& hi) {
+    for (int i = 0; i < 8; ++i) {
+        const glm::vec3 corner((i & 1) ? hi.x : lo.x, (i & 2) ? hi.y : lo.y, (i & 4) ? hi.z : lo.z);
+        const glm::vec3 w = glm::vec3(xf * glm::vec4(corner, 1.0f));
+        grow(out, any, w, w);
+    }
+}
+} // namespace
+
 bool entityBounds(Scene& scene, EntityId e, AABB& out) {
-    const Transform* t = scene.registry.get<Transform>(e);
+    const Registry& reg = scene.registry;
+    const Transform* t = reg.get<Transform>(e);
     if (!t) return false;
+    const glm::mat4 xf = worldTransform(scene, e);
     bool any = false;
-    if (const Solid* s = scene.registry.get<Solid>(e)) grow(out, any, s->box.min, s->box.max);
-    if (const ModelVisual* m = scene.registry.get<ModelVisual>(e); m && m->model) {
-        const glm::mat4 xf = glm::scale(glm::rotate(glm::translate(glm::mat4(1.0f), t->position), glm::radians(t->yawDeg),
-                                                    glm::vec3(0, 1, 0)),
-                                        t->scale);
-        const glm::vec3 lo = m->model->obj.boundsMin, hi = m->model->obj.boundsMax;
-        for (int i = 0; i < 8; ++i) {
-            const glm::vec3 corner((i & 1) ? hi.x : lo.x, (i & 2) ? hi.y : lo.y, (i & 4) ? hi.z : lo.z);
-            const glm::vec3 w = glm::vec3(xf * glm::vec4(corner, 1.0f));
-            grow(out, any, w, w);
-        }
+    if (const PickBox* p = reg.get<PickBox>(e)) { // its own hitbox, chosen over what it draws
+        growCorners(out, any, xf, p->min, p->max);
+        return true;
     }
-    if (const Draw3D* d = scene.registry.get<Draw3D>(e)) { // a primitive: its bounds where the node is
-        const glm::mat4 xf = worldTransform(scene, e);
-        for (int i = 0; i < 8; ++i) {
-            const glm::vec3 corner((i & 1) ? d->boundsMax.x : d->boundsMin.x, (i & 2) ? d->boundsMax.y : d->boundsMin.y,
-                                   (i & 4) ? d->boundsMax.z : d->boundsMin.z);
-            const glm::vec3 w = glm::vec3(xf * glm::vec4(corner, 1.0f));
-            grow(out, any, w, w);
-        }
-    }
-    if (const SpriteVisual* sp = scene.registry.get<SpriteVisual>(e)) {
+    if (const Solid* s = reg.get<Solid>(e)) grow(out, any, s->box.min, s->box.max); // a solid's box is in the world already
+    if (const ModelVisual* m = reg.get<ModelVisual>(e); m && m->model) // lifted off the ground as it is drawn
+        growCorners(out, any, glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, m->lift, 0.0f)) * xf, m->model->obj.boundsMin, m->model->obj.boundsMax);
+    if (const Draw3D* d = reg.get<Draw3D>(e)) growCorners(out, any, xf, d->boundsMin, d->boundsMax);
+    const glm::vec3 at(xf[3]);
+    if (const SpriteVisual* sp = reg.get<SpriteVisual>(e)) {
         const glm::vec2 size = sp->size * glm::vec2(t->scale.x, t->scale.y);
-        const glm::vec3 base = t->position + glm::vec3(0.0f, sp->lift, 0.0f);
+        const glm::vec3 base = at + glm::vec3(0.0f, sp->lift, 0.0f);
         const float r = size.x * 0.5f; // a billboard turns to face you: treat it as a column
         grow(out, any, base - glm::vec3(r, 0.0f, r), base + glm::vec3(r, size.y, r));
+    }
+    if (const LightSource* l = reg.get<LightSource>(e)) { // its editor mark: a cross at its height, a line down
+        constexpr float kHalf = 0.15f;
+        grow(out, any, at - glm::vec3(kHalf, 0.0f, kHalf), at + glm::vec3(kHalf, l->height + kHalf, kHalf));
     }
     return any;
 }
 
+bool entityTreeBounds(Scene& scene, EntityId e, AABB& out) {
+    bool any = false;
+    std::vector<EntityId> todo{e};
+    while (!todo.empty()) {
+        const EntityId n = todo.back();
+        todo.pop_back();
+        AABB b;
+        if (entityBounds(scene, n, b)) grow(out, any, b.min, b.max);
+        for (const EntityId c : childrenOf(scene, n)) todo.push_back(c);
+    }
+    return any;
+}
+
+bool pickBox(Scene& scene, EntityId e, AABB& out) {
+    if (scene.registry.has<ToolOnly>(e) || parentOf(scene, e) != kNoEntity) return false; // roots: a child counts with its root
+    if (entityTreeBounds(scene, e, out)) return true;
+    if (!scene.registry.has<LevelRef>(e)) return false;
+    // A placed thing that shows nothing (a player start, a spawn point): a half-metre marker.
+    const glm::vec3 at = worldPosition(scene, e);
+    out = {at - glm::vec3(0.25f, 0.0f, 0.25f), at + glm::vec3(0.25f, 0.5f, 0.25f)};
+    return true;
+}
+
+EntityId pickEntity(Scene& scene, const glm::vec3& origin, const glm::vec3& dir, float maxDistance, float* distance, EntityId ignore) {
+    DANGINE_ZONE("raycast");
+    DANGINE_ZONE("entity ray"); // which ray, under the "raycast" all ray queries share
+    EntityId best = kNoEntity;
+    float bestT = maxDistance;
+    scene.registry.each<Transform>([&](EntityId e, Transform&) {
+        AABB box;
+        if (e == ignore || !pickBox(scene, e, box)) return;
+        const float t = rayBoxImpl(origin, dir, box);
+        if (t >= 0.0f && t < bestT) bestT = t, best = e;
+    });
+    if (distance) *distance = bestT;
+    return best;
+}
+
 json probeRay(Scene& scene, const glm::vec3& origin, const glm::vec3& dir, float maxDistance, EntityId ignore) {
+    DANGINE_ZONE("raycast");
+    DANGINE_ZONE("probe ray"); // which ray, under the "raycast" all ray queries share
     // Nearest entity.
     float bestT = maxDistance;
     EntityId best = kNoEntity;

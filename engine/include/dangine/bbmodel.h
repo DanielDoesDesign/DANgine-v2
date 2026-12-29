@@ -13,7 +13,7 @@
 //   player.update(dt, onEvent);
 //   std::vector<glm::mat4> bones;
 //   dangine::poseRig(rig, dangine::clipSampler(rig, player), bones);
-//   for (const auto& part : rig.parts) renderer.drawMesh(mesh, tex, entityMatrix * partMatrix(bones, part));
+//   for (const auto& part : rig.parts) renderer.world().drawMesh(mesh, tex, entityMatrix * partMatrix(bones, part));
 //
 // Units and conventions follow the OBJ export of the same model (known good): metres (16 Blockbench
 // units per metre), +Y up, Blockbench's north = -Z, UV v = 0 at the image's top row. Rotations are

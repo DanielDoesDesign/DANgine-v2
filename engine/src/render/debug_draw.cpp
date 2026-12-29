@@ -1,4 +1,5 @@
-// The debug overlay (debug_draw.h): labels as ImGui text over the frame, markers, r_debug_draw.
+// The debug overlay (debug_draw.h): labels and badges as crisp text in the debug target (C2: the
+// renderer's screen debug canvas, the engine's 2D batch), markers, r_debug_draw.
 #include <dangine/debug_draw.h>
 
 #include <dangine/app.h>
@@ -8,8 +9,7 @@
 #include <dangine/draw.h>
 #include <dangine/renderer.h>
 
-#include <imgui.h>
-
+#include <cmath>
 #include <format>
 
 namespace dangine::debug {
@@ -22,7 +22,8 @@ struct Mark {
 
 struct State {
     std::vector<Label> labels;
-    std::vector<Label> shown; // flushed: drawn by drawLabels this frame
+    std::vector<Label> shown; // flushed: drawn by drawScreen this frame
+    std::vector<Badge> badges, shownBadges;
     glm::mat4 viewProj{1.0f};
     std::vector<Mark> marks; // dbg_mark
     std::size_t lastSegments = 0, lastLabels = 0;
@@ -38,10 +39,16 @@ State& state() {
 
 void text(const glm::vec3& at, std::string_view t, const glm::vec4& color) { state().labels.push_back({at, std::string(t), color}); }
 
+void badge(const glm::vec3& at, const std::vector<glm::vec4>& swatches, std::string_view t) {
+    state().badges.push_back({at, swatches, std::string(t)});
+}
+const std::vector<Badge>& badges() { return state().badges; }
+
 const std::vector<Label>& labels() { return state().labels; }
 void clear() {
     draw::clear();
     state().labels.clear();
+    state().badges.clear();
 }
 
 void flush(Renderer& r, const glm::mat4& viewProj) {
@@ -55,33 +62,58 @@ void flush(Renderer& r, const glm::mat4& viewProj) {
     s.lastSegments = draw::flush(r); // also frees last frame's meshes when off
     s.lastLabels = on ? s.labels.size() : 0;
     s.shown.clear();
+    s.shownBadges.clear();
     if (on) {
         s.shown = std::move(s.labels);
+        s.shownBadges = std::move(s.badges);
         s.viewProj = viewProj;
     }
     s.labels.clear();
+    s.badges.clear();
 }
 
-void drawLabels() {
+void drawScreen(const Canvas2D& c, const glm::vec4& frame, float k) {
     State& s = state();
-    if (s.shown.empty()) return;
-    const ScreenRect frame = sceneRect(); // where the frame is shown, window pixels
-    if (frame.w <= 0.0f || frame.h <= 0.0f) return;
-    ImDrawList* dl = ImGui::GetForegroundDrawList();
-    dl->PushClipRect({frame.x, frame.y}, {frame.x + frame.w, frame.y + frame.h});
-    for (const Label& l : s.shown) {
-        const glm::vec4 clip = s.viewProj * glm::vec4(l.at, 1.0f);
-        if (clip.w <= 1e-4f) continue; // behind the camera
+    if (s.shown.empty() && s.shownBadges.empty()) return;
+    if (frame.z <= 0.0f || frame.w <= 0.0f) return;
+    // Sizes in text pixels, times k (the text scale) on the full-resolution canvas.
+    const float glyph = 7.0f * k;                 // a capital's height
+    const float square = 5.0f * k, gap = 1.0f * k; // a badge's swatches
+    const glm::vec4 shadow(0.0f, 0.0f, 0.0f, 0.78f);
+    // A world point on the canvas; false behind the camera or outside its depth range.
+    const auto place = [&](const glm::vec3& at, glm::vec2& out) {
+        const glm::vec4 clip = s.viewProj * glm::vec4(at, 1.0f);
+        if (clip.w <= 1e-4f) return false;
         const glm::vec3 ndc = glm::vec3(clip) / clip.w;
-        if (ndc.z < 0.0f || ndc.z > 1.0f) continue;
-        const ImVec2 size = ImGui::CalcTextSize(l.text.c_str());
-        const float x = frame.x + (ndc.x * 0.5f + 0.5f) * frame.w - size.x * 0.5f;
-        const float y = frame.y + (0.5f - ndc.y * 0.5f) * frame.h - size.y * 0.5f;
-        const ImU32 shadow = IM_COL32(0, 0, 0, static_cast<int>(200 * l.color.a));
-        dl->AddText({x + 1.0f, y + 1.0f}, shadow, l.text.c_str());
-        dl->AddText({x, y}, ImGui::GetColorU32(ImVec4(l.color.r, l.color.g, l.color.b, l.color.a)), l.text.c_str());
+        if (ndc.z < 0.0f || ndc.z > 1.0f) return false;
+        out = {frame.x + (ndc.x * 0.5f + 0.5f) * frame.z, frame.y + (0.5f - ndc.y * 0.5f) * frame.w};
+        return true;
+    };
+    // The badges: squares, then text, centred above their point.
+    for (const Badge& b : s.shownBadges) {
+        glm::vec2 p;
+        if (!place(b.at, p)) continue;
+        const float squares = b.swatches.empty() ? 0.0f : b.swatches.size() * (square + gap);
+        const float textW = b.text.empty() ? 0.0f : textWidth(b.text) * k;
+        float x = std::round(p.x - (squares + textW) * 0.5f);
+        const float y = std::round(p.y - glyph - 2.0f * k);
+        for (const glm::vec4& colour : b.swatches) {
+            draw::screenRect(c, x, y + k, square, square, colour);
+            draw::screenFrame(c, x, y + k, square, square, {0.0f, 0.0f, 0.0f, 0.86f}, k);
+            x += square + gap;
+        }
+        if (!b.text.empty()) {
+            draw::screenText(c, x + k, y + k, b.text, shadow, k);
+            draw::screenText(c, x, y, b.text, {1.0f, 1.0f, 1.0f, 0.92f}, k);
+        }
     }
-    dl->PopClipRect();
+    for (const Label& l : s.shown) {
+        glm::vec2 p;
+        if (!place(l.at, p)) continue;
+        const float x = std::round(p.x - textWidth(l.text) * k * 0.5f), y = std::round(p.y - glyph * 0.5f);
+        draw::screenText(c, x + k, y + k, l.text, {0.0f, 0.0f, 0.0f, shadow.a * l.color.a}, k);
+        draw::screenText(c, x, y, l.text, l.color, k);
+    }
 }
 
 void registerDebugDraw() {

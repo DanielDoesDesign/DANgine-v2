@@ -1,6 +1,7 @@
 #include <dangine/editor/profiler_window.h>
 
 #include <dangine/cvar.h>
+#include <dangine/devtools.h>
 #include <dangine/profiler.h>
 #include <dangine/rich_text.h>
 
@@ -9,8 +10,11 @@
 #include <algorithm>
 #include <cstdint>
 #include <format>
+#include <functional>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -76,6 +80,7 @@ struct Shown {
     int frames = 0;
     float avg = 0.0f, worst = 0.0f, fps = 0.0f, frameAvg = 0.0f;
     std::vector<prof::Stat> stats;
+    std::vector<prof::Total> totals;
 };
 Shown g_shown;
 
@@ -88,12 +93,13 @@ void refresh() {
     g_shown.avg = g_shown.worst = 0.0f;
     for (int i = 0; i < n; ++i) g_shown.avg += prof::frame(i).ms, g_shown.worst = std::max(g_shown.worst, prof::frame(i).ms);
     g_shown.avg /= static_cast<float>(std::max(1, n));
-    g_shown.fps = ImGui::GetIO().Framerate;
+    g_shown.fps = static_cast<float>(readWatch("fps").value_or(0.0)); // the engine's, as r_fps and the status bar show it
     const int first = std::max(0, n - kAverageFrames);
     g_shown.frameAvg = 0.0f;
     for (int i = first; i < n; ++i) g_shown.frameAvg += prof::frame(i).ms;
     g_shown.frameAvg /= static_cast<float>(std::max(1, n - first));
     g_shown.stats = prof::stats(kAverageFrames);
+    g_shown.totals = prof::totals(kAverageFrames);
 }
 
 // The graph's frames: the live ring, or a copy taken when the mouse came over the graph, so the
@@ -168,18 +174,44 @@ const char* leaf(const std::string& path) { return path.c_str() + (path.rfind('/
 constexpr ImGuiTableFlags kTable = ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY | ImGuiTableFlags_SizingStretchProp |
                                    ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_Sortable;
 
-// The sort the table's headers ask for: column 0 is the tree (the default); another column sorts a
-// flat list by it (slowest first unless flipped). Returns {column, descending}.
+// The sort the table's headers ask for: column 0 is the order the zones ran in (the default); another
+// column orders each zone's children by it (slowest first unless flipped). Returns {column, descending}.
 std::pair<int, bool> sortSpec() {
     const ImGuiTableSortSpecs* specs = ImGui::TableGetSortSpecs();
     if (!specs || specs->SpecsCount == 0) return {0, false};
     return {specs->Specs[0].ColumnIndex, specs->Specs[0].SortDirection == ImGuiSortDirection_Descending};
 }
 
-// A zone's name in a flat list: its parents dim before it.
-std::string flatName(const std::string& path, const char* name, bool game, int thread, bool wait) {
-    const std::size_t cut = path.rfind('/');
-    return (cut == std::string::npos ? std::string() : "{dim}" + path.substr(0, cut + 1) + "{/}") + zoneText(leaf(path), name, game, thread, wait);
+// Rows as a tree: each zone under the one it ran in, indented, so a parent sits above everything that
+// made up its time; a branch folds by its arrow. Siblings in the order the headers ask (`key`, or as
+// they ran when `key` is null). `parent(i)`: its parent row, or -1. `id(i)`: keeps a branch folded
+// across refreshes. `name(i)` draws its name after the arrow, `cells(i)` the other columns.
+void treeRows(int n, const std::function<int(int)>& parent, const std::function<float(int)>& key, bool descending,
+              const std::function<std::string(int)>& id, const std::function<void(int)>& name, const std::function<void(int)>& cells) {
+    std::vector<std::vector<int>> children(static_cast<std::size_t>(n) + 1); // the last: the top-level rows
+    for (int i = 0; i < n; ++i) {
+        const int up = parent(i);
+        children[static_cast<std::size_t>(up >= 0 && up < n ? up : n)].push_back(i);
+    }
+    if (key)
+        for (std::vector<int>& list : children)
+            std::stable_sort(list.begin(), list.end(), [&](int a, int b) { return descending ? key(a) > key(b) : key(a) < key(b); });
+    const auto emit = [&](auto&& self, int row) -> void {
+        const bool branch = !children[static_cast<std::size_t>(row)].empty();
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        const ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_SpanAvailWidth |
+                                         (branch ? ImGuiTreeNodeFlags_DefaultOpen : ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen);
+        const bool open = ImGui::TreeNodeEx(id(row).c_str(), flags, "%s", "");
+        ImGui::SameLine(0.0f, 0.0f);
+        name(row);
+        cells(row);
+        if (branch && open) {
+            for (const int c : children[static_cast<std::size_t>(row)]) self(self, c);
+            ImGui::TreePop();
+        }
+    };
+    for (const int top : children[static_cast<std::size_t>(n)]) emit(emit, top);
 }
 
 void averageTable() {
@@ -192,29 +224,71 @@ void averageTable() {
     ImGui::TableSetupColumn("calls", ImGuiTableColumnFlags_PreferSortDescending);
     ImGui::TableHeadersRow();
     const auto [column, descending] = sortSpec();
-    std::vector<const prof::Stat*> rows;
-    for (const prof::Stat& st : g_shown.stats) rows.push_back(&st);
-    if (column > 0) {
-        const auto key = [c = column](const prof::Stat* s) { return c == 3 ? s->maxMs : c == 4 ? s->calls : s->avgMs; };
-        std::stable_sort(rows.begin(), rows.end(), [&](const prof::Stat* a, const prof::Stat* b) { return descending ? key(a) > key(b) : key(a) < key(b); });
-    }
-    for (const prof::Stat* st : rows) {
+    const std::vector<prof::Stat>& rows = g_shown.stats;
+    std::unordered_map<std::string_view, int> byPath;
+    for (std::size_t i = 0; i < rows.size(); ++i) byPath[rows[i].path] = static_cast<int>(i);
+    const auto stat = [&](int i) -> const prof::Stat& { return rows[static_cast<std::size_t>(i)]; };
+    treeRows(
+        static_cast<int>(rows.size()),
+        [&](int i) {
+            const std::string& path = stat(i).path;
+            const std::size_t cut = path.rfind('/');
+            if (cut == std::string::npos || stat(i).depth == 0) return -1;
+            const auto it = byPath.find(std::string_view(path).substr(0, cut));
+            return it == byPath.end() ? -1 : it->second;
+        },
+        column > 0 ? std::function<float(int)>([&, c = column](int i) { return c == 3 ? stat(i).maxMs : c == 4 ? stat(i).calls : stat(i).avgMs; })
+                   : std::function<float(int)>(),
+        descending, [&](int i) { return "##" + stat(i).path; },
+        [&](int i) { zoneLabel(leaf(stat(i).path), stat(i).name, stat(i).game, stat(i).thread, stat(i).wait); },
+        [&](int i) {
+            const prof::Stat& st = stat(i);
+            ImGui::TableNextColumn();
+            msCell(st.avgMs, kZoneBudgetMs, st.wait);
+            ImGui::TableNextColumn();
+            if (!st.thread) shareCell(g_shown.frameAvg > 0.0f ? st.avgMs / g_shown.frameAvg : 0.0f, st.wait ? kWaitColour : zoneColour(st.name));
+            ImGui::TableNextColumn();
+            msCell(st.maxMs, kZoneBudgetMs, st.wait);
+            ImGui::TableNextColumn();
+            ImGui::TextDisabled("%.1f", st.calls);
+        });
+    ImGui::EndTable();
+}
+
+// The totals: a zone name that runs under several paths, summed over them ("raycast" from the hover
+// pick, the hint line and the tile pick together). Shown above the tree, folded away by its header.
+void totalsTable() {
+    if (g_shown.totals.empty()) return;
+    if (!ImGui::CollapsingHeader("Summed by name: a zone that runs in several places, all its places added up###totals", ImGuiTreeNodeFlags_DefaultOpen)) return;
+    ImGui::SetItemTooltip("Not more zones: each row adds up every row of that name in the tree below (one inside another of the same name counts once). Hover a row for its places.");
+    const float rowH = ImGui::GetTextLineHeightWithSpacing();
+    const int rows = std::min<int>(static_cast<int>(g_shown.totals.size()), 6);
+    if (!ImGui::BeginTable("##totals", 5, (kTable & ~ImGuiTableFlags_Sortable), ImVec2(0.0f, rowH * static_cast<float>(rows + 1) + 4.0f))) return;
+    ImGui::TableSetupScrollFreeze(0, 1);
+    ImGui::TableSetupColumn("all of", ImGuiTableColumnFlags_WidthStretch, 4.0f);
+    ImGui::TableSetupColumn("sum ms");
+    ImGui::TableSetupColumn("% frame");
+    ImGui::TableSetupColumn("max ms");
+    ImGui::TableSetupColumn("calls");
+    ImGui::TableHeadersRow();
+    for (const prof::Total& t : g_shown.totals) {
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
-        if (column > 0) richText(flatName(st->path, st->name, st->game, st->thread, st->wait));
-        else {
-            ImGui::Indent(static_cast<float>(st->depth) * ImGui::GetFontSize());
-            zoneLabel(leaf(st->path), st->name, st->game, st->thread, st->wait);
-            ImGui::Unindent(static_cast<float>(st->depth) * ImGui::GetFontSize());
+        richText("{dim}all{/} " + zoneText(t.name.c_str(), t.name.c_str(), t.game, 0) + std::format(" {{dim}}in {} places{{/}}", t.paths));
+        if (ImGui::IsItemHovered()) { // its places: the tree's rows it adds up
+            std::string places;
+            for (const prof::Stat& st : g_shown.stats)
+                if (t.name == st.name) places += std::format("{}  {:.3f} ms\n", st.path, st.avgMs);
+            ImGui::SetTooltip("%s", places.c_str());
         }
         ImGui::TableNextColumn();
-        msCell(st->avgMs, kZoneBudgetMs, st->wait);
+        msCell(t.avgMs, kZoneBudgetMs);
         ImGui::TableNextColumn();
-        if (!st->thread) shareCell(g_shown.frameAvg > 0.0f ? st->avgMs / g_shown.frameAvg : 0.0f, st->wait ? kWaitColour : zoneColour(st->name));
+        shareCell(g_shown.frameAvg > 0.0f ? t.avgMs / g_shown.frameAvg : 0.0f, zoneColour(t.name.c_str()));
         ImGui::TableNextColumn();
-        msCell(st->maxMs, kZoneBudgetMs, st->wait);
+        msCell(t.maxMs, kZoneBudgetMs);
         ImGui::TableNextColumn();
-        ImGui::TextDisabled("%.1f", st->calls);
+        ImGui::TextDisabled("%.1f", t.calls);
     }
     ImGui::EndTable();
 }
@@ -228,26 +302,21 @@ void frameTable(const prof::Frame& f) {
     ImGui::TableSetupColumn("at ms");
     ImGui::TableHeadersRow();
     const auto [column, descending] = sortSpec();
-    std::vector<const prof::Zone*> rows;
-    for (const prof::Zone& z : f.zones) rows.push_back(&z);
-    if (column > 0) {
-        const auto key = [c = column](const prof::Zone* z) { return c == 3 ? z->startMs : z->ms; };
-        std::stable_sort(rows.begin(), rows.end(), [&](const prof::Zone* a, const prof::Zone* b) { return descending ? key(a) > key(b) : key(a) < key(b); });
-    }
-    for (const prof::Zone* z : rows) {
-        ImGui::TableNextRow();
-        ImGui::TableNextColumn();
-        const float indent = column > 0 ? 0.0f : static_cast<float>(z->depth) * ImGui::GetFontSize();
-        if (indent > 0.0f) ImGui::Indent(indent);
-        zoneLabel(z->name, z->name, z->game, z->thread, z->wait);
-        if (indent > 0.0f) ImGui::Unindent(indent);
-        ImGui::TableNextColumn();
-        msCell(z->ms, kZoneBudgetMs, z->wait);
-        ImGui::TableNextColumn();
-        if (!z->thread) shareCell(f.ms > 0.0f ? z->ms / f.ms : 0.0f, z->wait ? kWaitColour : zoneColour(z->name));
-        ImGui::TableNextColumn();
-        ImGui::TextDisabled("%.2f", z->startMs);
-    }
+    const auto zone = [&](int i) -> const prof::Zone& { return f.zones[static_cast<std::size_t>(i)]; };
+    treeRows(
+        static_cast<int>(f.zones.size()), [&](int i) { return zone(i).thread ? -1 : zone(i).parent; },
+        column > 0 ? std::function<float(int)>([&, c = column](int i) { return c == 3 ? zone(i).startMs : zone(i).ms; }) : std::function<float(int)>(),
+        descending, [&](int i) { return std::format("##{}", i); },
+        [&](int i) { zoneLabel(zone(i).name, zone(i).name, zone(i).game, zone(i).thread, zone(i).wait); },
+        [&](int i) {
+            const prof::Zone& z = zone(i);
+            ImGui::TableNextColumn();
+            msCell(z.ms, kZoneBudgetMs, z.wait);
+            ImGui::TableNextColumn();
+            if (!z.thread) shareCell(f.ms > 0.0f ? z.ms / f.ms : 0.0f, z.wait ? kWaitColour : zoneColour(z.name));
+            ImGui::TableNextColumn();
+            ImGui::TextDisabled("%.2f", z.startMs);
+        });
     ImGui::EndTable();
 }
 
@@ -308,7 +377,8 @@ void profilerWindow() {
             richText(std::format("{{b}}Frame {}{{/b}}  ", g_held->index) + msColour(g_held->ms, kBudgetMs) + std::format("{:.2f} ms{{/}}  {{dim}}(held){{/}}", g_held->ms));
             frameTable(*g_held);
         } else {
-            richText(std::format("{{dim}}Last {} frames. Mouse on the graph: still, click holds. Headers sort.{{/}}  {{b}}Bold{{/b}}{{dim}}: game{{/}}", kAverageFrames));
+            richText(std::format("{{dim}}Last {} frames. Mouse on the graph: still, click holds. Each zone holds what made it up; headers sort inside each, arrows fold.{{/}}  {{b}}Bold{{/b}}{{dim}}: game{{/}}", kAverageFrames));
+            totalsTable();
             averageTable();
         }
     }

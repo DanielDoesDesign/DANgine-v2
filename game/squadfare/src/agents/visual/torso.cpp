@@ -25,7 +25,7 @@ constexpr float kTorsoAbove = 0.48409855f - 0.25f; // the source's torso quad ov
 constexpr float kAimDeadzone = 0.05f;               // metres: an aim closer than this keeps the facing
 constexpr float kInFront = 0.01f;                   // the torso over the legs on the same point
 constexpr float kSector = glm::quarter_pi<float>();
-CVar* g_actorLayer = nullptr; // sf_actor_layer
+CVar* g_smoothSprites = nullptr; // sf_smooth_sprites
 
 // The walks by sector, to the left from forward. The rig has one side of each (Walk_Strafe,
 // Walk_Diagonal_Forward, Walk_Diagonal_Back_Left); the other side is one of them played backwards
@@ -117,7 +117,7 @@ void torsoDrawSystem(Scene& scene, const Camera& camera) {
         v->lift = torso.sheet->lift() + lift;
         v->frames = 1;
         v->depthOffset = legs->depthOffset + kInFront;
-        v->actorLayer = legs->actorLayer; // the torso rides the legs' layer (agentVisualSystem sets it)
+        v->smooth = legs->smooth; // the torso rides the legs' layer (agentVisualSystem sets it)
         v->minLight = legs->minLight;
         // The hit flash on the whole body.
         if (const Flash* f = reg.get<Flash>(e)) {
@@ -127,11 +127,11 @@ void torsoDrawSystem(Scene& scene, const Camera& camera) {
     });
 }
 
-bool actorLayerOn() { return !g_actorLayer || g_actorLayer->asBool(); }
+bool smoothSpritesOn() { return !g_smoothSprites || g_smoothSprites->asBool(); }
 
 void registerTorso(Scene& scene) {
-    g_actorLayer = cvars().add("sf_actor_layer", "1",
-                                "Squadfare: every agent (and its shadow) on the actor layer: its own pass at window resolution, smooth while moving, on the texels at rest; 0 in the world frame, snapped to its texels");
+    g_smoothSprites = cvars().add("sf_smooth_sprites", "1",
+                                  "Squadfare: every agent (and its shadow) on the engine's smooth sprites stage (B2): its own pass at window resolution, smooth while moving, on the texels at rest; 0 in the world frame's sprites (A3), snapped to its texels");
     Scene* sc = &scene;
     const auto player = [sc]() -> Torso* { return sc->registry.get<Torso>(sc->playerEntity); };
     watch("sf_torso_pitch", [player] { const Torso* t = player(); return t ? t->pitch : -1; },

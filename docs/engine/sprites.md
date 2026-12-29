@@ -5,9 +5,9 @@ per action and direction, a white flash when hit, a dark blob on the ground unde
 core draws the quads; the opt-in module `dangine_sprites8` picks the frame; `tools/sprites/` makes
 the sheets.
 
-## Core: `drawSprite` and `SpriteStyle` (`renderer.h`, `engine/src/render/sprite_batch.cpp`)
+## Core: `r.sprites().drawSprite` and `SpriteStyle` (`renderer.h`, `engine/src/render/sprite_batch.cpp`)
 
-`Renderer::drawSprite(texture, position, size, uvRect, tint, style)` queues a quad; `SpriteStyle`
+`r.sprites().drawSprite(texture, position, size, uvRect, tint, style)` (A3, `SpriteStage`) queues a quad; `SpriteStyle`
 holds the per-sprite options:
 
 - **facing**: `Upright` (the default, Doom style: stands up, turned about the vertical to face the

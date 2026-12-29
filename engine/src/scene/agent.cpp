@@ -57,6 +57,8 @@ Agent makeAgent(Scene& scene, EntityId e, const AgentSpec& spec) {
         body.body->settings() = spec.settings;
         body.body->teleport(feet);
         a.add<AgentBody>(std::move(body));
+        const float w = spec.settings.halfWidth; // its hitbox for picking: the body's box
+        if (!a.has<PickBox>()) a.add<PickBox>({{-w, 0.0f, -w}, {w, spec.settings.height, w}});
     }
     return a;
 }

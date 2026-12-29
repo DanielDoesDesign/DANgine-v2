@@ -32,7 +32,7 @@ int commandHealth(const Scene& scene, int team) {
     return h ? h->value : 0;
 }
 
-void centred(Renderer& r, float canvasW, float y, const std::string& text, const glm::vec4& color) {
+void centred(const Canvas2D& r, float canvasW, float y, const std::string& text, const glm::vec4& color) {
     const float x = std::floor((canvasW - textWidth(text)) * 0.5f);
     r.drawText(x + 1.0f, y + 1.0f, text, {0.0f, 0.0f, 0.0f, 1.0f});
     r.drawText(x, y, text, color);

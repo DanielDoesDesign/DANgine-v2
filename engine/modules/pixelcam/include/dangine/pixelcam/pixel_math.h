@@ -81,7 +81,7 @@ glm::vec3 snapPointToTexels(const SnapSpace& space, const glm::vec3& point, floa
 
 // The part of an `internal`-sized frame the blit shows: `shown` texels, centred (the rest is the
 // margin), moved by `texelError` (Snap::texelError) so that a picture drawn from the snapped camera
-// appears where the unsnapped camera would have drawn it. BlitSettings::source.
+// appears where the unsnapped camera would have drawn it. MainSubViewport::shown.
 glm::vec4 blitSource(glm::ivec2 internal, glm::vec2 shown, glm::vec2 texelError);
 
 // The screen layer's canvas for `shown` texels: `height` UI pixels tall, as wide as their aspect.

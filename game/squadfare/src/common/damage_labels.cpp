@@ -32,7 +32,7 @@ void DamageLabels::update(float dt) {
     std::erase_if(numbers_, [](const Number& n) { return n.age >= kTime; });
 }
 
-void DamageLabels::draw(const pixelcam::PixelCamera& camera, Renderer& r) const {
+void DamageLabels::draw(const pixelcam::PixelCamera& camera, const Canvas2D& r) const {
     for (const Number& n : numbers_) {
         const float k = std::clamp(n.age / kTime, 0.0f, 1.0f);
         const float rise = 1.0f - std::pow(1.0f - k, 4.0f); // ease-out quart, as the source's tween

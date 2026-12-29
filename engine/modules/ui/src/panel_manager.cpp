@@ -190,23 +190,23 @@ void PanelManager::reload() {
         if (!o.closing) load(o);
 }
 
-void PanelManager::frame(Renderer& r, glm::vec2 canvas) {
+void PanelManager::frame(const Canvas2D& target, glm::vec2 canvas) {
     Input& in = input();
     FrameInput f;
-    const glm::vec2 ui = r.uiSize(), at = in.pointer();
+    const glm::vec2 ui = target.renderer().uiSize(), at = in.pointer(); // the pointer is in pixel 2d's UI pixels
     if (at.x >= 0.0f && ui.x > 0.0f && ui.y > 0.0f) f.pointer = at / ui * canvas;
     f.pointerDown = in.pointerDown(0);
     f.clicked = in.pointerClicked();
     f.up = in.pressed(Key::Up), f.down = in.pressed(Key::Down);
     f.left = in.pressed(Key::Left), f.right = in.pressed(Key::Right);
     f.accept = in.pressed(Key::Return), f.tab = in.pressed(Key::Tab);
-    frame(r, canvas, f);
+    frame(target, canvas, f);
 }
 
-void PanelManager::frame(Renderer& r, glm::vec2 canvas, const FrameInput& input) {
+void PanelManager::frame(const Canvas2D& target, glm::vec2 canvas, const FrameInput& input) {
     static const CVar* allowed = cvars().find("ui_high_res");
     if (highRes_ && (!allowed || allowed->asBool())) { // the window's pixels per canvas pixel: RmlUi lays out and draws text at that size
-        const glm::vec2 px = r.screenLayerPixels(); // last frame's: the screen layer's window pixels
+        const glm::vec2 px = target.renderer().screenLayerPixels(); // last frame's: the hud's window pixels
         density_ = canvas.y > 0.0f && px.y > canvas.y ? px.y / canvas.y : 1.0f;
     } else {
         density_ = 1.0f;
@@ -214,11 +214,11 @@ void PanelManager::frame(Renderer& r, glm::vec2 canvas, const FrameInput& input)
     update(canvas, input);
     if (!context_) return;
     context_->Update();
-    setRenderTarget(&r);
+    setRenderTarget(&target);
     setRenderScale(1.0f / density_);
     context_->Render();
     setRenderScale(1.0f);
-    r.setUIClip(glm::vec4(0.0f));
+    target.setClip(glm::vec4(0.0f));
     setRenderTarget(nullptr);
 }
 
@@ -340,7 +340,8 @@ std::string PanelManager::describe() const {
         o.doc->QuerySelectorAll(list, "[id]");
         for (Rml::Element* e : list) {
             const Rml::Vector2f at = e->GetAbsoluteOffset(Rml::BoxArea::Border), size = e->GetBox().GetSize(Rml::BoxArea::Border);
-            out += std::format("  {}{}: {}  at ({:.0f}, {:.0f}) {:.0f}x{:.0f}\n", e->GetId(), e->HasAttribute("disabled") ? " (disabled)" : "",
+            out += std::format("  {}{}{}: {}  at ({:.0f}, {:.0f}) {:.0f}x{:.0f}\n", e->GetId(), e->HasAttribute("disabled") ? " (disabled)" : "",
+                               e->IsVisible(true) ? "" : " (hidden)", // display none, itself or a parent
                                plain(e->GetInnerRML()), at.x / density_, at.y / density_, size.x / density_, size.y / density_); // canvas pixels
         }
     }

@@ -55,9 +55,9 @@ public:
 
     bool editable() const override { return false; }
     void render(Scene&, SceneFrame& f) override {
-        Renderer& r = f.frame.renderer;
-        r.clear(kBack);
-        const glm::vec2 ui = r.uiSize();
+        f.frame.renderer.clear(kBack);
+        const Canvas2D r = f.frame.renderer.pixel2d(); // the splash, in the frame's pixels
+        const glm::vec2 ui = r.size();
         const float fade = 1.0f - smooth((t_ - kHold) / kFade);
         const int cols = static_cast<int>(kLogo.size()) * (kGlyphW + 1) - 1;
         const float cell = std::max(1.0f, std::floor(ui.x * 0.55f / static_cast<float>(cols)));
@@ -89,9 +89,9 @@ class NoGameState final : public SceneState {
 public:
     bool editable() const override { return false; }
     void render(Scene&, SceneFrame& f) override {
-        Renderer& r = f.frame.renderer;
-        r.clear({0.05f, 0.05f, 0.07f, 1.0f});
-        const glm::vec2 ui = r.uiSize();
+        f.frame.renderer.clear({0.05f, 0.05f, 0.07f, 1.0f});
+        const Canvas2D r = f.frame.renderer.pixel2d();
+        const glm::vec2 ui = r.size();
         constexpr std::string_view kTitle = "DANgine - no game running";
         const std::string_view hint = engineMenuAvailable() ? "F12: the engine menu   `: the console" : "`: the console";
         r.drawText(std::floor((ui.x - textWidth(kTitle)) * 0.5f), std::floor(ui.y * 0.5f - 8.0f), kTitle, {0.9f, 0.9f, 0.9f, 1.0f});

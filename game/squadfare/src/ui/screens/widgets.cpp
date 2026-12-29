@@ -22,9 +22,9 @@ bool inside(glm::vec2 p, float x, float y, float w, float h) {
 }
 } // namespace
 
-ScreenPointer screenPointer(Renderer& r, glm::vec2 canvas) {
+ScreenPointer screenPointer(const Canvas2D& r, glm::vec2 canvas) {
     ScreenPointer p;
-    const glm::vec2 ui = r.uiSize(), at = input().pointer();
+    const glm::vec2 ui = r.renderer().uiSize(), at = input().pointer(); // the pointer is in pixel 2d's UI pixels
     if (at.x < 0.0f || ui.x <= 0.0f || ui.y <= 0.0f) return p;
     p.pos = at / ui * canvas;
     p.clicked = input().pointerClicked();
@@ -49,7 +49,7 @@ std::vector<std::string> wrapText(std::string_view text, int maxChars) {
     return lines;
 }
 
-void screenTextCentred(Renderer& r, float cx, float y, std::string_view text, const glm::vec4& colour) {
+void screenTextCentred(const Canvas2D& r, float cx, float y, std::string_view text, const glm::vec4& colour) {
     draw::screenText(r, cx - static_cast<float>(text.size()) * kCharW * 0.5f, y, text, colour);
 }
 
@@ -68,7 +68,7 @@ void hoverSound(float x, float y, float w, float h) {
 }
 } // namespace
 
-bool screenButton(Renderer& r, const ScreenPointer& p, float x, float y, float w, float h, std::string_view label, bool focused) {
+bool screenButton(const Canvas2D& r, const ScreenPointer& p, float x, float y, float w, float h, std::string_view label, bool focused) {
     const bool hover = inside(p.pos, x, y, w, h);
     const bool lit = hover || focused;
     draw::screenRect(r, x, y, w, h, lit ? kLit : kFill);
@@ -79,7 +79,7 @@ bool screenButton(Renderer& r, const ScreenPointer& p, float x, float y, float w
     return hover && p.clicked;
 }
 
-int screenSelector(Renderer& r, const ScreenPointer& p, float x, float y, float w, float h, std::string_view value, bool focused) {
+int screenSelector(const Canvas2D& r, const ScreenPointer& p, float x, float y, float w, float h, std::string_view value, bool focused) {
     const float arrow = h; // square arrow cells at both ends
     draw::screenRect(r, x, y, w, h, focused ? kLit : kFill);
     draw::screenFrame(r, x, y, w, h, focused ? kEdgeLit : kEdge);
@@ -90,7 +90,7 @@ int screenSelector(Renderer& r, const ScreenPointer& p, float x, float y, float 
     return step;
 }
 
-bool screenCheckbox(Renderer& r, const ScreenPointer& p, float x, float y, bool& on) {
+bool screenCheckbox(const Canvas2D& r, const ScreenPointer& p, float x, float y, bool& on) {
     draw::screenFrame(r, x, y, 9.0f, 9.0f, kText);
     if (on) draw::screenRect(r, x + 2.0f, y + 2.0f, 5.0f, 5.0f, kText);
     if (!p.clicked || !inside(p.pos, x - 2.0f, y - 2.0f, 13.0f, 13.0f)) return false;
@@ -99,7 +99,7 @@ bool screenCheckbox(Renderer& r, const ScreenPointer& p, float x, float y, bool&
     return true;
 }
 
-bool screenSlider(Renderer& r, const ScreenPointer& p, float x, float y, float w, float h, float& value, float min, float max, float step) {
+bool screenSlider(const Canvas2D& r, const ScreenPointer& p, float x, float y, float w, float h, float& value, float min, float max, float step) {
     const float cy = y + h * 0.5f;
     draw::screenRect(r, x, cy - 1.0f, w, 2.0f, kEdge);
     const float t = max > min ? std::clamp((value - min) / (max - min), 0.0f, 1.0f) : 0.0f;

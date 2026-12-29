@@ -1,29 +1,24 @@
 #include "ui/fps_counter.h"
 
-#include <dangine/app.h>
-
-#include <imgui.h>
+#include <dangine/draw.h>
+#include <dangine/renderer.h>
 
 #include <cmath>
 #include <string>
 
 namespace dangine {
 
-void drawFpsCounter(const EngineState& e) {
+void drawFpsCounter(const EngineState& e, const Canvas2D& c, glm::vec2 size, float k) {
     static double shownAt = -1.0;
     static std::string text;
     if (shownAt < 0.0 || e.realTime - shownAt >= 0.5 || e.realTime < shownAt) {
         shownAt = e.realTime;
         text = std::to_string(static_cast<int>(std::lround(e.stats.fps())));
     }
-    const ScreenRect scene = sceneRect(); // window pixels
-    const ImVec2 fb = ImGui::GetIO().DisplayFramebufferScale;
-    const float kx = fb.x > 0.0f ? fb.x : 1.0f, ky = fb.y > 0.0f ? fb.y : 1.0f;
-    const ImVec2 size = ImGui::CalcTextSize(text.c_str());
-    const ImVec2 at(std::floor((scene.x + scene.w) / kx - size.x - 6.0f), std::floor((scene.y + scene.h) / ky - size.y - 4.0f));
-    ImDrawList* dl = ImGui::GetForegroundDrawList();
-    dl->AddText(ImVec2(at.x + 1.0f, at.y + 1.0f), IM_COL32(0, 0, 0, 200), text.c_str());
-    dl->AddText(at, IM_COL32(230, 230, 210, 255), text.c_str());
+    // Sizes in text pixels (a capital is 7 high), times k on the full-resolution canvas.
+    const float x = std::floor(size.x - (textWidth(text) + 3.0f) * k), y = std::floor(size.y - 10.0f * k);
+    draw::screenText(c, x + k, y + k, text, {0.0f, 0.0f, 0.0f, 0.78f}, k);
+    draw::screenText(c, x, y, text, {0.9f, 0.9f, 0.82f, 1.0f}, k);
 }
 
 } // namespace dangine

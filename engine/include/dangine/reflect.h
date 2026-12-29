@@ -46,6 +46,7 @@ struct TypeInfo {
     std::string name;
     std::vector<FieldInfo> fields;
     bool component = false; // an ECS component (reflectedComponents), else a plain struct
+    bool live = false;      // run-time state (DANGINE_REFLECT_LIVE): tools show it read only, never a tweak
     std::function<bool(const Registry&, EntityId)> has; // components only
     std::function<void*(Registry&, EntityId)> get;      // components only (null when absent)
     const FieldInfo* field(std::string_view name) const;
@@ -93,8 +94,8 @@ template <class T> const TypeInfo& reflectType(std::string name, std::vector<Fie
     reflect::slot<T>() = &info;
     return info;
 }
-template <class T> const TypeInfo& reflectComponent(std::string name, std::vector<FieldInfo> fields) {
-    TypeInfo t{std::move(name), std::move(fields), true};
+template <class T> const TypeInfo& reflectComponent(std::string name, std::vector<FieldInfo> fields, bool live = false) {
+    TypeInfo t{std::move(name), std::move(fields), true, live};
     t.has = [](const Registry& r, EntityId e) { return r.has<T>(e); };
     t.get = [](Registry& r, EntityId e) -> void* { return r.get<T>(e); };
     const TypeInfo& info = reflect::add(std::move(t));
@@ -139,3 +140,6 @@ std::string describe(const TypeInfo& type, const void* obj);
     ::dangine::reflectType<T>(#T, [] { using Self = T; return std::vector<::dangine::FieldInfo>{__VA_ARGS__}; }())
 #define DANGINE_REFLECT_COMPONENT(T, ...) \
     ::dangine::reflectComponent<T>(#T, [] { using Self = T; return std::vector<::dangine::FieldInfo>{__VA_ARGS__}; }())
+// A component of run-time state (an agent's intent, its brain's state): shown live and read only.
+#define DANGINE_REFLECT_LIVE(T, ...) \
+    ::dangine::reflectComponent<T>(#T, [] { using Self = T; return std::vector<::dangine::FieldInfo>{__VA_ARGS__}; }(), true)

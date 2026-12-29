@@ -18,7 +18,7 @@ struct CameraLens {
     bool followFov = false; // fovY follows the r_fov cvar
     bool ortho = false;
     float orthoHeight = 20.0f; // world units shown top to bottom, when ortho
-    float nearPlane = 0.05f;
+    float nearPlane = 0.05f; // ortho: the view's near plane is -farPlane (behind the eye: cameraFrom)
     float farPlane = 200.0f;
 };
 

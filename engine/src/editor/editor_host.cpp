@@ -1,5 +1,6 @@
 // The level editor as the engine's tool over a running game (editor_host.h).
 #include <dangine/editor/editor_host.h>
+#include <dangine/editor/audio_player.h>
 
 #include <dangine/bindings.h>
 #include <dangine/camera/active_camera.h>
@@ -14,6 +15,8 @@
 #include <dangine/levels.h>
 #include <dangine/log.h>
 #include <dangine/player.h>
+#include <dangine/profiler.h>
+#include <dangine/render/dev_stages.h>
 
 #include <dangine/editor/editor_look.h>
 #include <dangine/editor/profiler_window.h>
@@ -158,13 +161,26 @@ public:
     }
 
     void imgui() override {
-        const LookScope look(editorLook()); // the editor's own look (editor_look.h), not the engine's
+        std::optional<LookScope> look;
+        {
+            DANGINE_ZONE("editor look");
+            look.emplace(editorLook()); // the editor's own look (editor_look.h), not the engine's
+        }
         if (!(editor_->active() && editor_->studio())) { // Quick Edit and play: panels dock to the window's edges too
             // Its own id (not the studio's dockspace); the middle stays the scene: clicks pass, nothing docks over it.
             ImGui::DockSpaceOverViewport(ImGui::GetID("quick_dock"), ImGui::GetMainViewport(),
                                          ImGuiDockNodeFlags_PassthruCentralNode | ImGuiDockNodeFlags_NoDockingOverCentralNode);
         }
-        profilerWindow(); // the Profiler, in play too
+        {
+            DANGINE_ZONE(render::stage::kDevToolsUi); // C3
+            DANGINE_ZONE("profiler window");
+            profilerWindow(); // the Profiler, in play too
+        }
+        {
+            DANGINE_ZONE("audio player");
+            audioPlayerUpdate(); // the editor's audio player: its playlist goes on, in play too
+        }
+        DANGINE_ZONE(render::stage::kEditorUi); // D2
         editor_->imgui();
         if (!editor_->active() && quickTablesInPlay() && editor_->quickShown("quick_tables")) { // Quick tables ticked "Show in play"
             bool open = true;
@@ -180,6 +196,9 @@ public:
         return editor_->viewCamera();
     }
     ScreenRect sceneArea() const override { return editor_->sceneArea(); }
+    bool viewportShown() const override { // the studio on another tab (Assets, Tables, UI...): no 3D view
+        return !(editor_->active() && editor_->studio() && editor_->studioTab() != Editor::StudioTab::Level);
+    }
     bool showsFrame() const override { return editor_->showsFrame(); }
     bool wantsMouseCapture() const override { return false; } // the editor captures the mouse itself
     bool pixelView() const override {

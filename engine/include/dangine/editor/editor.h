@@ -25,6 +25,7 @@
 #include <dangine/components.h>
 #include <dangine/editor/entity_props.h>
 #include <dangine/scene.h>
+#include <dangine/scene_tree.h>
 #include <dangine/editor/level_files.h>
 #include <dangine/environment.h>
 #include <dangine/vector_canvas.h>
@@ -176,7 +177,10 @@ public:
     void imgui();                          // windows and overlay lines (window pixels)
     // The level design tool (dangine-editor): menu bar, tool, scene tree and property panels around
     // the views. Off: Quick Edit (the game's QuickEdit says what it shows).
-    void setStudio(bool on) { studio_ = on; }
+    void setStudio(bool on); // and the audio player's music (audio_player.h: the studio has its own), and its free rotation
+    // The iso view's free rotation, one for Quick Edit (off at first) and one for the studio (on at
+    // first), kept in editor_settings.json ("quick_edit"); the view takes the current mode's.
+    void setFreeRotation(bool on);
     void setQuickEdit(QuickEdit quick) { quick_ = std::move(quick); }
     // The game's studio-only panels, after the editor's own (Lighting).
     void setStudioPanels(std::vector<StudioPanel> panels);
@@ -197,8 +201,10 @@ public:
     void loadQuickEdit();       // the ticks and the view controls' values (editor_settings.json); after Game::init
     void saveQuickEdit() const; // (not in scripted runs)
     // Panel contents a game's panels may use: its view controls (addEditorViewControl; a change is
-    // saved) and its tool controls (addEditorToolControl, EditorHooks::tools).
+    // saved), its tool controls (addEditorToolControl, EditorHooks::tools) and the iso camera's free
+    // rotation (nothing for another camera).
     void viewControls();
+    void cameraControls();
     void gameToolControls();
     void setFromStudio(bool on) { fromStudio_ = on; } // the in-game mode inside the studio's Play (Esc goes back)
     void setSimState(SimState state) { sim_ = state; } // the host's (editor_host.cpp)
@@ -254,9 +260,19 @@ public:
     const nlohmann::ordered_json* selectedEntry() { return item(); } // the selection's level entry, or null
     float selectionScale() { const auto* it = item(); return it && !blockSel_ ? it->value("scale", 1.0f) : 0.0f; } // x, y, z and yaw of the selected entry (zeros: none)
     void setThumbnails(const Thumbnails* thumbs) { thumbs_ = thumbs; } // the Place palette's pictures
+    // The Place panels (editor_place.cpp): a filter and a thumbnail palette of the engine's prefabs
+    // (`engine`: lights, primitives; the editor's Place panel) or the game's (the rest; a game's own
+    // place panel calls it), in their folders. A click picks the prefab and the Place tool; a click in
+    // the view then places it (snapped: the game's entity grid, else Snap).
+    void placePalette(bool engine);
+    // A value copied into every entity placed from now on whose prefab reads that param ("team" =
+    // "1"), so a run of buildings goes down for one side; "" clears it. Not saved.
+    void setPlacePreset(const std::string& param, const std::string& value);
+    std::string placePreset(const std::string& param) const;
     ScreenRect sceneArea() const; // where the 3D view goes (empty: the whole window; always in Quick Edit)
     float paintMs() const { return lastPaintMs_; } // Blend2D drawing last frame
     int paints() const { return lastPaints_; }
+    std::uint64_t treeBuilds() const { return treeBuilds_; } // the scene tree's rebuilds so far (it keeps its rows until the scene changes)
     // The studio's 3D view has the keyboard (clicked into): WASD flies. Always in game.
     // WASD fly the camera: in game always, in the studio while right click is held in the 3D view
     // (not while nudging or dragging a handle).
@@ -292,6 +308,7 @@ public:
     std::string toolsText() const;         // the console's ed_tools: tools, keys, actions
     unsigned underCursor(std::string* label = nullptr) const; // edtool::Target under the 3D cursor / crosshair
     bool select(int index);      // an entry of the document's "entities" (-1: none)
+    bool selectEntity(EntityId e); // any live entity: a level one as its entry, a spawned one in the scene tree (ed_select)
     bool selectBlock(int index); // an entry of "blocks"
     bool blockSelected() const { return blockSel_ && selected_ >= 0; }
     int blockCount() const;
@@ -328,7 +345,12 @@ public:
     // What the view ray hits: a floor or terrain point, or a grid wall (its tile).
     using Hit = EditorHit;
     std::optional<Hit> castRay(const glm::vec3& origin, const glm::vec3& dir, float maxDist = 80.0f) const;
-    int pickEntity(const glm::vec3& origin, const glm::vec3& dir) const; // document index, -1 none
+    // The picker: the first entity along the ray (probe.h pickEntity: one box per root entity, its
+    // children with it), not past the level's surface. Any entity, placed or spawned.
+    EntityId pickAny(const glm::vec3& origin, const glm::vec3& dir) const;
+    int pickEntity(const glm::vec3& origin, const glm::vec3& dir) const; // pickAny's document index, -1 none (or a spawned entity)
+    std::string pickTip(EntityId e) const; // what the picker found: its name, kind, id, level entry or spawned, components, box
+    EntityId hoverEntity() const { return hoverEntity_; } // what the cursor is on in the 3D view (Select), else none
     int pickBlock(const glm::vec3& origin, const glm::vec3& dir, float* distance = nullptr, glm::vec3* normal = nullptr) const;
 
 private:
@@ -381,7 +403,7 @@ private:
     void drawGizmo(Renderer& r);
     glm::vec3 chipTarget(const Panel& p, glm::vec2 mouse);
     void drawChipGhost(Renderer& r);
-    void view3D(ImVec2 min, ImVec2 size, bool hovered, ImDrawList* dl);
+    void view3D(ImVec2 min, ImVec2 size, bool hovered);
     void orthoView(OrthoView& v);
     void paintOrtho(OrthoView& v, int w, int h, float pixelScale); // the drawing (editor_ortho.cpp)
     // The ortho views' 2D gizmo on the selection (editor_ortho.cpp): move arrows, the yaw ring (Top)
@@ -452,6 +474,42 @@ private:
     void saveAsPopup();
     static bool writeLevel(const std::string& name, const nlohmann::ordered_json& doc); // both asset trees
     std::string hoverText() const;
+    // The status lines' ray casts, kept while the ray, the level and the tool stay as they were
+    // (and for a few frames at most: things move): two casts every frame cost milliseconds in debug.
+    struct RayLineCache {
+        glm::vec3 o{0.0f}, d{0.0f};
+        std::uint64_t revision = 0;
+        int tool = -1, frame = -1000;
+        std::string text;
+        bool fresh(const glm::vec3& o2, const glm::vec3& d2, std::uint64_t rev, int tl, int now) const {
+            return o == o2 && d == d2 && revision == rev && tool == tl && now - frame < 15;
+        }
+    };
+    mutable RayLineCache hoverCache_, mouseCache_;
+    // The cursor's ray, worked out once in the UI pass (the 3D view's hover, the status and hint lines
+    // ask about the same ray): castRay's and pickBlock's answers per ray and level revision (again after
+    // 15 frames: the level can change under a still cursor), pickAny's per ray and frame (things move).
+    // Outside the UI pass (tools, console commands, tests) nothing is kept.
+    struct RayKey {
+        glm::vec3 o{0.0f}, d{0.0f};
+        float reach = 0.0f;
+        std::uint64_t revision = 0;
+        int frame = -1000;
+        bool same(const RayKey& k, int maxAge) const {
+            return o == k.o && d == k.d && reach == k.reach && revision == k.revision && k.frame - frame < maxAge;
+        }
+    };
+    RayKey rayKey(const glm::vec3& o, const glm::vec3& d, float reach = 0.0f) const;
+    mutable struct { RayKey key; std::optional<Hit> hit; bool set = false; } castMemo_;
+    mutable struct { RayKey key; int block = -1; float t = 1e9f; glm::vec3 normal{0.0f}; bool set = false; } blockMemo_;
+    mutable struct { RayKey key; EntityId entity = kNoEntity; bool set = false; } pickMemo_;
+    int uiFrame_ = 0;     // counts UI passes (imgui)
+    bool inUi_ = false;   // inside imgui: the ray memos are used
+    // The document's blocks as raycastBlocks reads them, converted once per revision (not per cast).
+    mutable nlohmann::json blocksJson_;
+    mutable std::uint64_t blocksFor_ = 0;
+    const nlohmann::json& blocksJson() const;
+    std::optional<Hit> castRayUncached(const glm::vec3& origin, const glm::vec3& dir, float maxDist) const;
     void act(const glm::vec3& origin, const glm::vec3& dir); // the tool, along a ray
     void actAt(glm::vec3 point);                           // the tool, at a point of the Top view
     void setBlockY(float y);
@@ -500,6 +558,7 @@ private:
     std::string hover_, hoverShown_; // world coordinates under the cursor in an ortho view (this frame, last frame)
     char saveName_[64] = {};
     bool studio_ = false;
+    bool freeRotationIn_[2] = {false, true}; // Quick Edit's, the studio's
     unsigned modules_ = edmod::All;
     bool layoutBuilt_ = false;
     bool layoutChecked_ = false; // first studio frame: a layout from editor_layout.ini counts as built
@@ -513,10 +572,18 @@ private:
     bool frameViews_ = false;  // centre the ortho views on the selection this frame
     ScreenRect area_; // the 3D window's content (framebuffer pixels)
     char prefabFilter_[32] = {};
+    char placeFilter_[2][32] = {}; // the Place panels' filters: [0] the game's, [1] the engine's
+    std::map<std::string, std::string> placePresets_; // setPlacePreset
     char treeFilter_[32] = {};
     std::pair<int, bool> treeShown_{-1, false}; // the selection the scene tree last drew (opens its folders when it changes)
     EntityId treeShownEntity_ = kNoEntity;
+    std::vector<SceneTreeNode> treeNodes_; // the scene tree's rows, rebuilt when the registry's structure moves (or an eye is clicked)
+    std::uint64_t treeNodesStructure_ = 0;
+    const Scene* treeNodesScene_ = nullptr;
+    bool treeNodesStale_ = true;
+    std::uint64_t treeBuilds_ = 0;
     EntityId treeEntity_ = kNoEntity; // a spawned entity picked in the scene tree (it has no document entry)
+    EntityId hoverEntity_ = kNoEntity; // the picker's find under the cursor (Select)
     struct PendingTweak {
         EntityId e = kNoEntity;
         std::string component, field;
@@ -541,19 +608,6 @@ private:
     glm::vec3 blockSize_{2.0f, 1.0f, 2.0f};
     mutable glm::ivec2 target_{0};
     mutable Renderer* renderer_ = nullptr; // from the last draw, for the canvases
-    VectorCanvas overlay_; // the 3D view's selection, handles and crosshair (transparent)
-    struct OverlayStamp {
-        int w = 0, h = 0;
-        glm::vec3 cam{0.0f};
-        float yaw = 0.0f, pitch = 0.0f;
-        std::uint64_t revision = 0;
-        int selected = -1;
-        bool blockSel = false;
-        int hover = -1;
-        bool aiming = false, select = false;
-        int gizmo = 0, kick = 0, tool = 0;
-        bool operator==(const OverlayStamp&) const = default;
-    } overlayLast_;
     std::uint64_t revision_ = 1;  // counts changes to the document (the ortho views redraw)
     std::uint64_t reloads_ = 1, geometryFor_ = 0;
     std::vector<CadSegment> geometry_; // walls and terrain as lines, for the level as last built
@@ -581,7 +635,6 @@ private:
     void quickWindow(const std::string& id, const std::string& title, ImVec2 at, ImVec2 size, bool game, const std::function<void()>& body);
     void quickTools();     // the Tools panel: the tools, the current one's options, the mouse hint
     void quickSelection(); // the Selection panel: what the cursor is on, the selection and its actions, undo / redo
-    void quickCamera();    // the Camera panel: free rotation
     QuickEdit quick_;
     // The studio-only panels: the editor's (Lighting; kEditorStudioPanels of them), then the game's.
     static constexpr std::size_t kEditorStudioPanels = 1;
@@ -651,7 +704,6 @@ private:
     float chipYaw_ = 0.0f;
     float blockDistance_ = 6.0f; // how far ahead a dragged block lands
     int blockTex_ = 0;
-    int overlayKick_ = 0;        // forces an overlay redraw while something is dragged
     float paintMs_ = 0.0f, lastPaintMs_ = 0.0f;
     int paints_ = 0, lastPaints_ = 0;
     bool looking_ = false;      // the right button captured the mouse to look around

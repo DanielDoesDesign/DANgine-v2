@@ -18,7 +18,7 @@ const glm::vec4 kLogColor{0.55f, 1.0f, 0.55f, 1.0f};   // phosphor green
 const glm::vec4 kStatusColor{1.0f, 0.75f, 0.3f, 1.0f}; // amber
 const glm::vec4 kDim{0.6f, 0.6f, 0.65f, 1.0f};
 
-void shadowText(dangine::Renderer& r, float x, float y, std::string_view text, glm::vec4 color) {
+void shadowText(const dangine::Canvas2D& r, float x, float y, std::string_view text, glm::vec4 color) {
     r.drawText(x + 1, y + 1, text, {0.0f, 0.0f, 0.0f, color.a * 0.8f});
     r.drawText(x, y, text, color);
 }
@@ -61,9 +61,9 @@ void Hud::observe(const dangine::Player& p, double time) {
     lastGoal_ = goal;
 }
 
-void Hud::draw(dangine::Renderer& r, const dangine::Player& p, double time, float hp, bool hurt) {
-    const float w = std::floor(r.uiSize().x);
-    const float h = std::floor(r.uiSize().y);
+void Hud::draw(const dangine::Canvas2D& r, const dangine::Player& p, double time, float hp, bool hurt) {
+    const float w = std::floor(r.size().x);
+    const float h = std::floor(r.size().y);
     if (hurt) r.drawRect(0, 0, w, h, {0.8f, 0.0f, 0.0f, 0.25f}); // pain flash
 
     // Health, top right: a bar of blocks and the number.

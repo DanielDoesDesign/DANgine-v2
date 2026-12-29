@@ -89,7 +89,7 @@ void Interaction::use(Scene& scene) {
     focus_ = kNoEntity;
 }
 
-void Interaction::drawPrompt(Renderer& r, Scene& scene, const pixelcam::PixelCamera& camera) const {
+void Interaction::drawPrompt(const Canvas2D& r, Scene& scene, const pixelcam::PixelCamera& camera) const {
     if (focus_ == kNoEntity) return;
     Registry& reg = scene.registry;
     const Interactable* i = reg.get<Interactable>(focus_);

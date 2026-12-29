@@ -2,6 +2,7 @@
 #include <dangine/grid_map.h>
 #include <dangine/heightfield.h>
 #include <dangine/log.h>
+#include <dangine/profiler.h>
 
 #include <Jolt/Jolt.h>
 
@@ -754,6 +755,8 @@ private:
 
 bool CollisionWorld::raycast(const glm::vec3& origin, const glm::vec3& dir, float maxDist, RayHit& hit, bool boundaries) const {
     if (!jolt_ || maxDist <= 0.0f) return false;
+    DANGINE_ZONE("raycast");
+    DANGINE_ZONE("collision ray"); // which ray, under the "raycast" all ray queries share
     const JPH::RRayCast ray{JPH::RVec3(origin.x, origin.y, origin.z), toJolt(dir * maxDist)};
     JPH::RayCastSettings settings;
     settings.SetBackFaceMode(JPH::EBackFaceMode::IgnoreBackFaces); // leaving a solid (or the ground from below) is no hit

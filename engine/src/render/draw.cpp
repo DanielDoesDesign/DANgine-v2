@@ -2,8 +2,6 @@
 #include <dangine/draw.h>
 #include <dangine/profiler.h>
 
-#include <dangine/cvar.h>
-
 #include <glm/geometric.hpp>
 #include <glm/gtc/constants.hpp>
 
@@ -15,8 +13,7 @@ namespace {
 
 struct State {
     std::vector<Line> lines;
-    Backend* backend = nullptr;     // setBackend; nullptr: the cvar's
-    const CVar* choice = nullptr;   // draw_backend
+    Backend* backend = nullptr; // setBackend; nullptr: the renderer's
 };
 
 State& state() {
@@ -157,28 +154,24 @@ std::size_t flush(Renderer& r) {
     return n;
 }
 
-void screenRect(Renderer& r, float x, float y, float w, float h, const glm::vec4& colour) { backend().rect(r, x, y, w, h, colour); }
+void screenRect(const Canvas2D& c, float x, float y, float w, float h, const glm::vec4& colour) { backend().rect(c, x, y, w, h, colour); }
 
-void screenFrame(Renderer& r, float x, float y, float w, float h, const glm::vec4& colour, float t) {
-    screenRect(r, x, y, w, t, colour);                     // top
-    screenRect(r, x, y + h - t, w, t, colour);             // bottom
-    screenRect(r, x, y + t, t, h - 2 * t, colour);         // left
-    screenRect(r, x + w - t, y + t, t, h - 2 * t, colour); // right
+void screenFrame(const Canvas2D& c, float x, float y, float w, float h, const glm::vec4& colour, float t) {
+    screenRect(c, x, y, w, t, colour);                     // top
+    screenRect(c, x, y + h - t, w, t, colour);             // bottom
+    screenRect(c, x, y + t, t, h - 2 * t, colour);         // left
+    screenRect(c, x + w - t, y + t, t, h - 2 * t, colour); // right
 }
 
-void screenText(Renderer& r, float x, float y, std::string_view text, const glm::vec4& colour) { backend().text(r, x, y, text, colour); }
+void screenText(const Canvas2D& c, float x, float y, std::string_view text, const glm::vec4& colour, float scale) {
+    backend().text(c, x, y, text, colour, scale);
+}
 
 void setBackend(Backend* b) { state().backend = b; }
 
 Backend& backend() {
     const State& s = state();
-    if (s.backend) return *s.backend;
-    if (s.choice && s.choice->value == "blend2d") return blend2dBackend();
-    return rendererBackend();
-}
-
-void registerDraw() {
-    state().choice = cvars().add("draw_backend", "gl", "what draws draw.h's shapes: gl (the renderer's overlay lines and 2D canvas) or blend2d (anti-aliased, on a Blend2D canvas)");
+    return s.backend ? *s.backend : rendererBackend();
 }
 
 } // namespace dangine::draw

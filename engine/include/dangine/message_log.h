@@ -12,7 +12,7 @@ class MessageLog {
 public:
     void add(std::string text);  // the oldest goes past 5 lines
     void tick(double time);      // stamps lines added since the last tick (call every update)
-    void draw(Renderer& r, double time) const;
+    void draw(const Canvas2D& r, double time) const; // a 2D stage's canvas (Renderer::pixel2d / hud)
 
 private:
     struct Line {

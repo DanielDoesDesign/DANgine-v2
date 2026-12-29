@@ -23,7 +23,7 @@ const glm::vec4 kTitle(1.0f, 0.86f, 0.35f, 1.0f);
 bool inside(glm::vec2 p, float x, float y, float w, float h) { return p.x >= x && p.y >= y && p.x < x + w && p.y < y + h; }
 } // namespace
 
-bool PreGameScreen::draw(Renderer& r, glm::vec2 canvas, const Match& match, const std::string& mapName) {
+bool PreGameScreen::draw(const Canvas2D& r, glm::vec2 canvas, const Match& match, const std::string& mapName) {
     pointerOver_ = false;
     if (match.state() != MatchState::PreGame && match.state() != MatchState::Countdown) return false; // _on_match_started: hide()
     const float s = canvas.y / kSourceHeight;

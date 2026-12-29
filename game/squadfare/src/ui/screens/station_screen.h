@@ -31,7 +31,7 @@ public:
     void open(); // interacting with a station
     bool isOpen() const { return open_; }
     // While open, on the screen layer. Purchases go to the player (its Inventory and `guns`).
-    void draw(dangine::Renderer& r, glm::vec2 canvas, dangine::Scene& scene, GunController& guns);
+    void draw(const dangine::Canvas2D& r, glm::vec2 canvas, dangine::Scene& scene, GunController& guns);
     // Escape: the picker closes first, then the screen. False when not open.
     bool escape();
     bool pointerOver() const { return pointerOver_; }

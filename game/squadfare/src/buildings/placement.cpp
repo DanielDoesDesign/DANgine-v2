@@ -161,7 +161,7 @@ void Placement::draw(Renderer& r) const {
     if (!model) return;
     const glm::mat4 m = glm::scale(glm::translate(glm::mat4(1.0f), at_), buildingSize(kind_));
     const glm::vec4 tint = ok_ ? glm::vec4(0.35f, 1.4f, 0.45f, 1.0f) : glm::vec4(1.5f, 0.3f, 0.25f, 1.0f);
-    for (std::size_t i = 0; i < model->meshes.size(); ++i) r.drawMeshDithered(model->meshes[i], model->textures[i], m, tint, kCoverage);
+    for (std::size_t i = 0; i < model->meshes.size(); ++i) r.world().drawMeshDithered(model->meshes[i], model->textures[i], m, tint, kCoverage);
     drawPreview();
 }
 

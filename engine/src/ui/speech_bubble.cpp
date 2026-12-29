@@ -156,7 +156,7 @@ glm::vec4 faded(glm::vec4 c, float alpha) { return {c.r, c.g, c.b, c.a * alpha};
 
 // The box outline shape (cut corners optional) without overlapping rects, so translucent
 // colours stay even.
-void silhouette(Renderer& r, float x, float y, float w, float h, bool cut, const glm::vec4& c) {
+void silhouette(const Canvas2D& r, float x, float y, float w, float h, bool cut, const glm::vec4& c) {
     if (!cut) {
         r.drawRect(x, y, w, h, c);
         return;
@@ -167,7 +167,7 @@ void silhouette(Renderer& r, float x, float y, float w, float h, bool cut, const
 }
 } // namespace
 
-void drawSpeechBubble(Renderer& r, const BubbleLayout& L, const BubbleStyle& style, std::size_t visibleChars, float alpha) {
+void drawSpeechBubble(const Canvas2D& r, const BubbleLayout& L, const BubbleStyle& style, std::size_t visibleChars, float alpha) {
     if (alpha <= 0.0f) return;
     const float x = L.boxPos.x, y = L.boxPos.y, w = L.boxSize.x, h = L.boxSize.y;
     const glm::vec4 border = faded(style.border, alpha), fill = faded(style.fill, alpha);

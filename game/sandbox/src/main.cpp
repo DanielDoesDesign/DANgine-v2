@@ -428,18 +428,19 @@ public:
         dangine::drawChunkView(ctx_.scene, r, chunks_);          // r_show_chunks: the overworld's chunks
         if (editor_.active()) thumbs_.update(ctx_.scene, r); // the Place palette (a few per frame, then nothing)
         if (!menu_.isOpen() && !editor_.active() && !scene) drawViewModel(ctx_, r, time_);
-        if (!menu_.isOpen() && !editor_.active()) bubbles_ = dangine::drawDialogue(ctx_.scene, r, cam);
+        const dangine::Canvas2D ui = r.pixel2d(); // the sandbox's 2D: the low-res frame's pixels
+        if (!menu_.isOpen() && !editor_.active()) bubbles_ = dangine::drawDialogue(ctx_.scene, ui, cam);
         if (menu_.isOpen()) {
-            menu_.draw(r, time_);
+            menu_.draw(ui, time_);
         } else if (scene) {
-            dangine::drawCutscene(r);
+            dangine::drawCutscene(ui);
         } else if (editor_.active()) {
             editor_.draw(r);
         } else if (showHud_->asBool()) {
             const Health* h = ctx_.scene.registry.get<Health>(ctx_.scene.playerEntity);
             hud_.setShowFps(showFps_->asBool());
-            hud_.draw(r, player_, time_, h ? h->hp : 0.0f, h && h->hurtFlash > 0.0f);
-            dangine::drawConversation(ctx_.scene, r);
+            hud_.draw(ui, player_, time_, h ? h->hp : 0.0f, h && h->hurtFlash > 0.0f);
+            dangine::drawConversation(ctx_.scene, ui);
         }
         thumbs_.finishFrame(ctx_.scene, r); // thumbs_test
     }

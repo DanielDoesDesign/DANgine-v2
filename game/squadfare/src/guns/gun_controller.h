@@ -66,6 +66,9 @@ public:
     // removed, the bought ones in slots 1..n, the first equipped). Empty ids are empty slots. Until
     // then the player holds all eight in their own slots, as the source's PlayerAgent.
     void setLoadout(const std::vector<std::string>& gunIds);
+    // A gun picked up (gun_pickup.h): into the player's first empty slot (already held: no new slot)
+    // and in hand. Holding all eight (no loadout yet), it is only equipped. False for an unknown id.
+    bool give(const std::string& gunId);
     const std::vector<GunSpec>& guns() const { return gunSpecs(); } // guns.csv, kept in step with the table
     const GunSpec* active() const;
     const GunSpec* inSlot(int slot) const; // the player's: null when none there

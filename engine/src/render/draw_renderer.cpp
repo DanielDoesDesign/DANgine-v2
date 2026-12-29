@@ -1,6 +1,7 @@
-// draw.h's default backend: world lines on the renderer's full-res overlay (one line mesh a frame, coloured per vertex,
-// freed the frame after), screen shapes on its 2D canvas.
+// draw.h's default backend: world lines into the renderer's debug target (C1, drawDebugWire: one line mesh a frame,
+// coloured per vertex, freed the frame after), screen shapes on the canvas given.
 #include <dangine/draw.h>
+#include "render/debug_target.h"
 
 #include <dangine/renderer.h>
 
@@ -35,12 +36,14 @@ public:
             md.indices.push_back(first + 1);
         }
         if (const MeshHandle m = r.createMesh(md)) {
-            r.drawOverlayWire(m, glm::mat4(1.0f), glm::vec4(1.0f), m);
+            DebugTarget::wire(r, m, glm::mat4(1.0f), glm::vec4(1.0f), m); // C1 world debug
             meshes_.push_back(m);
         }
     }
-    void rect(Renderer& r, float x, float y, float w, float h, const glm::vec4& colour) override { r.drawRect(x, y, w, h, colour); }
-    void text(Renderer& r, float x, float y, std::string_view t, const glm::vec4& colour) override { r.drawText(x, y, t, colour); }
+    void rect(const Canvas2D& c, float x, float y, float w, float h, const glm::vec4& colour) override { c.drawRect(x, y, w, h, colour); }
+    void text(const Canvas2D& c, float x, float y, std::string_view t, const glm::vec4& colour, float scale) override {
+        c.drawText(x, y, t, colour, scale);
+    }
 
 private:
     std::vector<MeshHandle> meshes_;

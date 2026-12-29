@@ -11,7 +11,7 @@ class MainMenu {
 public:
     enum class Choice { None, Start, Options, Quit };
     // Draws on the screen layer (`canvas` its size) and reads the clicks and keys of this frame.
-    Choice draw(dangine::Renderer& r, glm::vec2 canvas, const ScreenPointer& p);
+    Choice draw(const dangine::Canvas2D& r, glm::vec2 canvas, const ScreenPointer& p);
     void reset() { focus_ = 0; }
 
 private:

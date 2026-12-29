@@ -5,7 +5,7 @@
 //     reads) and the models (OBJ with their MTL textures, MagicaVoxel .vox) under assets/, a filter,
 //     thumbnails for the 2D ones.
 //   - View: a 2D asset at a zoom over a checkerboard, its pixel grid, a sheet's cells, a clip played
-//     with its pivot; a model rendered offscreen (Renderer::beginOffscreen) with its textures, orbited
+//     with its pivot; a model rendered offscreen (a sub-viewport: Renderer::beginSubViewport) with its textures, orbited
 //     by dragging, the wheel zooming, a wireframe toggle and a turntable.
 //   - Info: what the file is (size, cells and clips, parts, bounds, textures).
 #include <string>

@@ -35,7 +35,9 @@ describe(*typeOf<MobArchetype>(), &archetype); // "speed_factor = 1.5" per line
 - **Types:** bool, int (and enums the size of an int), float, `glm::vec2` / `vec3` / `vec4`
   (`DANGINE_COLOUR` marks a colour), `std::string`. Anything else does not compile.
 - **Components** (`DANGINE_REFLECT_COMPONENT`) also get `has` / `get` on an entity, and are listed by
-  `reflectedComponents()`. Plain structs (`DANGINE_REFLECT`) are found with `typeOf<T>()` or
+  `reflectedComponents()`. `DANGINE_REFLECT_LIVE` reflects a component of run-time state (`live`):
+  tools show it read only and never make a tweak of it (the agent's Intent, Controller, Movement,
+  BodyState, Brain and Visual, `core_reflection.cpp`). Plain structs (`DANGINE_REFLECT`) are found with `typeOf<T>()` or
   `findType(name)`.
 - **Values:** `fieldToJson` / `fieldFromJson` (vectors as arrays), `fieldToText` / `fieldFromText`
   (a data table cell; vectors as `1;0.5;0`). An empty cell leaves the field as it is, so the C++

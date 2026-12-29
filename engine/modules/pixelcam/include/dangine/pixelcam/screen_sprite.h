@@ -32,9 +32,9 @@ struct ScreenSprite {
     bool visible = true;
 };
 
-// Every visible ScreenSprite, onto the screen layer: call between PixelCamera::beginScreenUI and
-// endScreenUI, after this frame's view(). Returns how many were drawn.
-int drawScreenSprites(Scene& scene, const PixelCamera& camera, Renderer& renderer);
+// Every visible ScreenSprite, onto the hud (`hud`: Renderer::hud()), after this frame's view().
+// Returns how many were drawn.
+int drawScreenSprites(Scene& scene, const PixelCamera& camera, const Canvas2D& hud);
 
 // The world point a ScreenSprite on `e` is drawn at this frame. Snapping, it is the parent's drawn
 // point on the texel grid (PixelCamera::snapPoint, as its sprite is drawn) plus the offset rounded to

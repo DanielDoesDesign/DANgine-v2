@@ -474,7 +474,7 @@ void conversationSystem(Scene& scene, float dt) {
     if (!step(scene, self, *c)) finish(scene, self);
 }
 
-void drawConversation(const Scene& scene, Renderer& r) {
+void drawConversation(const Scene& scene, const Canvas2D& r) {
     const EntityId self = findActive(scene);
     const Conversation* c = self ? scene.registry.get<Conversation>(self) : nullptr;
     if (!c || c->choices.empty()) return;
@@ -485,7 +485,7 @@ void drawConversation(const Scene& scene, Renderer& r) {
         rows.push_back(std::format("{}  {}", i + 1, node.choices[static_cast<std::size_t>(c->choices[i])].text));
         width = std::max(width, textWidth(rows.back()));
     }
-    const float w = std::floor(r.uiSize().x), h = std::floor(r.uiSize().y);
+    const float w = std::floor(r.size().x), h = std::floor(r.size().y);
     const float bw = width + 14.0f, bh = kLineHeight * static_cast<float>(rows.size()) + 6.0f;
     const float x = std::floor((w - bw) / 2), y = std::floor(h - 64.0f - bh);
     r.drawRect(x, y, bw, bh, {0.03f, 0.03f, 0.05f, 0.85f});

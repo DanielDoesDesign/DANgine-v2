@@ -2,6 +2,8 @@
 // designer tunes: handles, pointers and run-time state stay out.
 #include <dangine/reflect.h>
 
+#include <dangine/agent.h>
+#include <dangine/ai/brain.h>
 #include <dangine/components.h>
 #include <dangine/console.h>
 
@@ -69,6 +71,27 @@ void registerCoreReflection() {
     DANGINE_REFLECT_COMPONENT(Squash, DANGINE_FIELD(amount, "Amount", 0.0f, 1.0f));
     DANGINE_REFLECT_COMPONENT(Npc, DANGINE_FIELD(id), DANGINE_FIELD(name));
     DANGINE_REFLECT_COMPONENT(UiPanel, DANGINE_FIELD(name, "Panel"));
+    // An agent's slots (agent.h): run-time state, shown live in the inspector, never tweaked.
+    DANGINE_REFLECT_LIVE(Intent,
+                         DANGINE_FIELD(move, "Move"),
+                         DANGINE_FIELD(yaw, "Yaw (rad)"),
+                         DANGINE_FIELD(run, "Run"),
+                         DANGINE_FIELD(jump, "Jump"),
+                         DANGINE_FIELD(thrust, "Thrust"),
+                         DANGINE_FIELD(lift, "Lift"),
+                         DANGINE_FIELD(aim, "Aim at"),
+                         DANGINE_FIELD(hasAim, "Aiming"));
+    DANGINE_REFLECT_LIVE(Controller, DANGINE_FIELD(kind, "Kind"));
+    DANGINE_REFLECT_LIVE(Movement, DANGINE_FIELD(rules, "Rules"));
+    DANGINE_REFLECT_LIVE(BodyState,
+                         DANGINE_FIELD(velocity, "Velocity"),
+                         DANGINE_FIELD(onGround, "On the ground"),
+                         DANGINE_FIELD(knockedBack, "Knocked back"));
+    DANGINE_REFLECT_LIVE(Brain,
+                         DANGINE_FIELD(type, "Type"),
+                         DANGINE_FIELD(state, "State"),
+                         DANGINE_FIELD(stateTime, "Seconds in state"));
+    DANGINE_REFLECT_LIVE(Visual, DANGINE_FIELD(id, "Id"));
 }
 
 } // namespace dangine

@@ -24,7 +24,7 @@ time, gold and both Commands' health.
 | `buildings/spawner.*` | waves from `assets/data/spawner_difficulty.csv`; mobs flow to the allied Command |
 | `buildings/turret.*` | the small turret (the player's `carried_building`, `small_turret.tscn`): shoots the nearest enemy agent within 10 m every 0.5 s, its head (a pivot child) turned to the target. The big `turret` of the maps is a plain building, as in the source |
 | `buildings/economy.*` | gold per team; coins a team's member picks up add to it; `sf_start_gold` (10) each level |
-| `buildings/placement.*` | B, the ghost (the engine's `drawMeshDithered`), the checks, the build |
+| `buildings/placement.*` | B, the ghost (the engine's `r.world().drawMeshDithered`), the checks, the build |
 | `match/match.*` | free play, pre-game, countdown, running, won, lost; spawners run only in free play or a running match |
 
 A small turret may go on a 1 m tile:

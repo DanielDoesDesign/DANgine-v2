@@ -1,5 +1,5 @@
 // Quick Edit (F4 in the game, editor.h QuickEdit): floating panels over the scene and the bar. The
-// bar's Settings opens its settings window, whose View page ticks which panels show: the editor's (Tools, Selection, Camera, Scene tree) and the game's
+// bar's Settings opens its settings window, whose View page ticks which panels show: the editor's (Tools, Selection, Scene tree) and the game's
 // (QuickEdit::panels, in the game colour). The ticks and the game's view controls' values are kept
 // in editor_settings.json ("quick_edit").
 #include <dangine/editor/editor.h>
@@ -25,7 +25,7 @@ struct CorePanel {
     const char* id;
     const char* title;
 };
-constexpr CorePanel kCorePanels[] = {{"tools", "Tools"},           {"selection", "Selection"},       {"camera", "Camera"},
+constexpr CorePanel kCorePanels[] = {{"tools", "Tools"},           {"selection", "Selection"},  {"place", "Place: engine"},
                                      {"scene_tree", "Scene tree"}, {"quick_tables", "Quick tables"}, {"audio", "Audio player"}};
 // Shown only once ticked (the others start shown).
 bool hiddenAtFirst(const std::string& id) { return id == "quick_tables" || id == "audio"; }
@@ -77,6 +77,10 @@ void Editor::loadQuickEdit() {
     }
     const json j = editorSettingsEntry("quick_edit");
     if (!j.is_object()) return;
+    if (const auto it = j.find("free_rotation"); it != j.end() && it->is_array() && it->size() == 2) // Quick Edit's, the studio's
+        for (int i = 0; i < 2; ++i)
+            if ((*it)[i].is_boolean()) freeRotationIn_[i] = (*it)[i].get<bool>();
+    view_.setFreeRotation(freeRotationIn_[studio_ ? 1 : 0]);
     if (const auto it = j.find("shown"); it != j.end() && it->is_object())
         for (const auto& [id, on] : it->items())
             if (on.is_boolean()) quickShown_[id] = on.get<bool>();
@@ -95,7 +99,8 @@ void Editor::saveQuickEdit() const {
     for (const auto& [id, on] : studioShown_) studio[id] = on;
     for (const EditorSetting& o : editorViewControls())
         if (const CVar* v = cvars().find(o.cvar)) values[o.cvar] = v->value;
-    setEditorSettingsEntry("quick_edit", {{"shown", shown}, {"studio", studio}, {"values", values}});
+    setEditorSettingsEntry("quick_edit", {{"shown", shown}, {"studio", studio}, {"values", values},
+                                          {"free_rotation", json::array({freeRotationIn_[0], freeRotationIn_[1]})}});
 }
 
 void Editor::viewControls() {
@@ -116,13 +121,13 @@ void Editor::quickEditUi() {
     const float em = ImGui::GetFontSize(), top = ImGui::GetFrameHeight() * 2.5f; // under the menu bars
     const float left = em, right = io.DisplaySize.x - em * 21.0f;
     quickWindow("tools", "Tools", {left, top}, {em * 18.0f, io.DisplaySize.y * 0.4f}, false, [this] { quickTools(); });
-    quickWindow("camera", "Camera", {left, top + io.DisplaySize.y * 0.4f + em}, {em * 18.0f, em * 4.0f}, false, [this] { quickCamera(); });
     quickWindow("selection", "Selection", {right, top}, {em * 20.0f, io.DisplaySize.y * 0.4f}, false, [this] { quickSelection(); });
     quickWindow("quick_tables", "Quick tables", {io.DisplaySize.x * 0.3f, io.DisplaySize.y * 0.62f}, {io.DisplaySize.x * 0.4f, io.DisplaySize.y * 0.3f}, false,
                 [] { dataTablesQuickPanel(); }); // the rows pinned in the studio's Tables tab
     quickWindow("audio", "Audio player", {io.DisplaySize.x * 0.35f, top}, {em * 20.0f, em * 14.0f}, false,
                 [] { audioPlayerPanel(true); }); // the studio's Audio tab, compact (audio_player.h)
-    quickWindow("scene_tree", "Scene tree", {left, top + io.DisplaySize.y * 0.4f + em * 6.0f}, {em * 18.0f, io.DisplaySize.y * 0.35f}, false, [this] { sceneTreeUi(); });
+    quickWindow("scene_tree", "Scene tree", {left, top + io.DisplaySize.y * 0.4f + em}, {em * 18.0f, io.DisplaySize.y * 0.35f}, false, [this] { sceneTreeUi(); });
+    quickWindow("place", "Place: engine",{left + em * 19.0f, top}, {em * 16.0f, io.DisplaySize.y * 0.4f}, false, [this] { placePalette(true); }); // the engine's prefabs
     float y = top + io.DisplaySize.y * 0.4f + em; // the game's down the right
     for (const QuickEditPanel& p : quick_.panels) {
         quickWindow(p.id, p.title, {right, y}, {em * 20.0f, em * 9.0f}, true, [this, &p] { p.draw(*this); });
@@ -162,10 +167,20 @@ void Editor::quickSelection() {
     if (ImGui::Button("Redo")) redo();
 }
 
-void Editor::quickCamera() {
-    if (!view_.isoView(*scene_)) return ImGui::TextDisabled("Nothing to set for this camera.");
+void Editor::cameraControls() {
+    // Screen helpers (also the studio's Debug layer and F12 > Settings > Helpers).
+    const auto helper = [](const char* cvar, const char* label, const char* tip) {
+        if (const CVar* v = cvars().find(cvar)) {
+            bool on = v->asBool();
+            if (ImGui::Checkbox(label, &on)) cvars().set(cvar, on ? "1" : "0");
+            ImGui::SetItemTooltip("%s", tip);
+        }
+    };
+    helper("dbg_pick", "Pick boxes", "The box the mouse picker tests for each entity; the hovered one brighter.");
+    helper("dbg_ai", "AI", "Over each agent: the game's state squares (movement, brain), its brain and state, its move.");
+    if (!view_.isoView(*scene_)) return;
     bool rotate = view_.freeRotation(); // the game camera's own (the source's)
-    if (ImGui::Checkbox("Free rotation", &rotate)) view_.setFreeRotation(rotate);
+    if (ImGui::Checkbox("Free rotation", &rotate)) setFreeRotation(rotate);
     ImGui::SetItemTooltip("Middle drag turns the camera round its point; right drag pans.");
 }
 

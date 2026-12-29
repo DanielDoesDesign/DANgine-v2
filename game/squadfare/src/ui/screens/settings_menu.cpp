@@ -28,7 +28,7 @@ constexpr std::array<const char*, 2> kMusic{"300x400", "BLAH"};
 bool inside(glm::vec2 p, float x, float y, float w, float h) { return p.x >= x && p.y >= y && p.x < x + w && p.y < y + h; }
 int wrapIndex(int i, int n) { return (i % n + n) % n; }
 // A bus volume cvar (snd_*, 0..1) shown 0..100; a change is saved at once to the settings file.
-void volumeRow(Renderer& r, const ScreenPointer& p, float x, float y, float w, float h, const char* cvar) {
+void volumeRow(const Canvas2D& r, const ScreenPointer& p, float x, float y, float w, float h, const char* cvar) {
     const CVar* v = cvars().find(cvar);
     if (!v) return;
     float percent = v->asFloat() * 100.0f;
@@ -39,7 +39,7 @@ void volumeRow(Renderer& r, const ScreenPointer& p, float x, float y, float w, f
 }
 } // namespace
 
-bool SettingsMenu::draw(Renderer& r, glm::vec2 canvas, const ScreenPointer& p) {
+bool SettingsMenu::draw(const Canvas2D& r, glm::vec2 canvas, const ScreenPointer& p) {
     const float s = canvas.y / kSourceHeight;
     // A point given in the source's pixels from the screen's centre (the SettingsMenu's anchor).
     const auto at = [&](float x, float y) { return canvas * 0.5f + (glm::vec2(x, y) + kRootOffset) * s; };

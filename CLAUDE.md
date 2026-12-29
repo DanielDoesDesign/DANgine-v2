@@ -12,6 +12,7 @@ simple graphics, but craftly made. Old school vibes.
 - `docs/DEVTOOLS.md`: how to drive and test the running engine over MCP (tools, scenarios).
 - `docs/COMMANDS.md`: keys, console commands and cvars (generated: `doc_commands docs/COMMANDS.md`).
 - `docs/PERF_NOTES.md`: fps drops and slow spots seen during MCP checks, noted and left for the user to prompt.
+- `docs/diagrams/`: Mermaid diagrams (UML class, flow, state) of how parts fit, starting with agents; how I explain structure to the user (view: `Ctrl+Shift+V` in VS Code with `bierner.markdown-mermaid`).
 - `docs/HISTORY.md`: what each milestone built, how it was proven, and the decisions that still hold.
 - `docs/design/`: plans still being built, each with a status per step:
   - `SQUADFARE.md`: the port of the Godot game Squadfare (`game/squadfare/`, branch `port`); decisions in `port/DECISIONS.md`.
@@ -23,6 +24,7 @@ simple graphics, but craftly made. Old school vibes.
   - `SCENE_STACK.md`: the menu as its own scene (like DANgine v1's state stack), levels behind a loading screen; before the UI plan.
   - `UI.md`: the game's panels on swappable UI libraries (a mediator per open panel, backends picked per scene, themes); why the current buttons miss clicks.
   - `UI_INPUT.md` (later): who gets the mouse when panels sit over play: input modes per panel (modal, blocking, passthrough), RmlUi's `pointer-events`, the UI processed before the game update, input consumption.
+  - `RENDER_PIPELINE.md`: the frame as four groups: A sub-viewports and B the viewport (the game, open to new stages), C debug and D editor (each its own target, locked); steps to typed stage handles and guardrails.
   - `SCENE_TREE.md`: RmlUi as the game UI standard (a folder per panel), studio workspaces (saved layouts, the UI viewer), the editor's scene tree (layers and entities, visibility, inspector; panel owners highlighted).
   - `STUDIO.md`: the studio's tabs (Level, Tables, UI) as workspaces, opt-in C++ reflection for a Unity-like component inspector, tweaks (every edit a tweak until baked; ignored in release).
   - `SPRITE_PIPELINE.md`: characters as sprites rendered from one template `.blend` (the player rig); the player first, then normal maps for lighting and indexed team-colour bands; originals kept in `tools/player_sprites/reference/`.
@@ -36,6 +38,12 @@ simple graphics, but craftly made. Old school vibes.
 - The engine provides the mechanism and the game registers the meaning through hooks (`docs/engine/scene.md`). The engine never includes a game header; the build checks this.
 - **Quick Edit and the studio must not drift.** They are different interfaces and concepts, but every editor feature belongs in both. When you add a feature (menu item, panel, setting, toggle) to one, **ask me** how it should be implemented in the other before building that side (`docs/editor/editor.md`). Big edits (level files and metadata, bindings, data tables) are the exception: studio-only modals in its existing menus, with no Quick Edit side and no asking.
 
+## The render pipeline
+
+- The game draws only into **A** (sub-viewports) and **B** (the viewport: what a release build shows). Debug draws into **C**, the editor into **D**, each its own target over B (`docs/design/RENDER_PIPELINE.md`).
+- A and B stages may be added through the API. **Always ask me before** adding a stage to C or D, adding a new drawing path, or drawing anything over the picture with ImGui (its background or foreground lists). Nothing that belongs to the picture is drawn by ImGui at `sceneRect`.
+- The code guards it too: a broken rule is a `guard` assert (an error in the log; debug builds stop). Guards 1–2 are in `render/stages.cpp`, 3–4 in `engine/src/render/pipeline_guards.h`, the closed C and D lists in `dangine/render/dev_stages.h`. Never silence a guard, or grow `dev_stages.h`, to make something fit: fix the cause or ask me. The guards' checks are the regression suite (`ctest --preset regression`, release build), run now and then, not while developing.
+
 ## Stack at a glance
 
 C++20, Clang, CMake + vcpkg, SDL3, OpenGL 4.6 / GLSL, Dear ImGui, GLM, doctest. Details: `docs/STACK.md`.
@@ -46,6 +54,10 @@ C++20, Clang, CMake + vcpkg, SDL3, OpenGL 4.6 / GLSL, Dear ImGui, GLM, doctest. 
 - Ask before adding a new library, package or tool, and say why it is needed.
 - Do not commit, push or publish unless I ask.
 - Use library helpers before making anything custom: the engine's math helpers (`dangine/math.h`) and drawing helpers (`dangine/draw.h`: lines, shapes, text), then GLM and the other libraries in `docs/STACK.md`. A missing helper goes into the library, not into one file.
+
+- Two modes, switched on my command:
+  - **Present** (the default while I'm chatting): build it, make sure it compiles, then hand it to me with a short list of what to try. No MCP check runs or new tests unless I ask. It's fine if something breaks; I'll report it.
+  - **Away** (I say I'm stepping away): verify over MCP as much as needed.
 
 No sub agents that burn tokens.  Rules will get added as we go.  Verify work over the engine's MCP server (`docs/DEVTOOLS.md`) rather than with screenshots.
 

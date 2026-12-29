@@ -24,9 +24,9 @@
     { "name": "release", "configurePreset": "release" }
   ],
   "testPresets": [
-    { "name": "debug",   "displayName": "Everything for a debug build (playthrough excluded: it runs on release)",
+    { "name": "debug",   "displayName": "Everything for a debug build (the playthrough and the regression suite excluded: they run on release)",
       "configurePreset": "debug", "output": { "outputOnFailure": true }, "execution": { "jobs": 4 },
-      "filter": { "exclude": { "label": "release" } } },
+      "filter": { "exclude": { "label": "release|regression" } } },
     { "name": "engine",  "displayName": "Engine tests: the engine and its editor (after engine changes)",
       "configurePreset": "debug", "output": { "outputOnFailure": true }, "execution": { "jobs": 4 },
       "filter": { "include": { "label": "engine" } } },
@@ -40,6 +40,9 @@
       "configurePreset": "release", "output": { "outputOnFailure": true }, "execution": { "jobs": 4 } },
     { "name": "playthrough", "displayName": "Only the level 1-5 playthrough, on a release build",
       "configurePreset": "release", "output": { "outputOnFailure": true },
-      "filter": { "include": { "label": "release" } } }
+      "filter": { "include": { "label": "release" } } },
+    { "name": "regression", "displayName": "The regression suite: guardrails and contracts (the render pipeline's), on a release build; now and then, before a release or by an agent, never while developing",
+      "configurePreset": "release", "output": { "outputOnFailure": true }, "execution": { "jobs": 4 },
+      "filter": { "include": { "label": "regression" } } }
   ]
 }

@@ -64,6 +64,9 @@ void registerHitchWatches(EngineState& e) {
                              std::this_thread::sleep_for(std::chrono::milliseconds(ms));
                              out += std::format("slept {} ms\n", ms);
                          });
+    watch("fps", [&e] { return static_cast<double>(e.stats.fps()); },
+          "the frame rate: 1000 / the average of the last 120 frames (wall-clock). The one number every counter shows (r_fps, the studio's status bar, the Profiler)");
+    watch("frame_ms", [&e] { return static_cast<double>(e.stats.average()); }, "the average frame (wall-clock ms) of the last 120");
     watch("frame_ms_max", [&e] { return static_cast<double>(e.stats.worstMs); },
           "longest frame (wall-clock ms) since hitch_reset");
     watch("hitches", [&e] { return static_cast<double>(e.stats.overBudget); },

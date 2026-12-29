@@ -80,7 +80,7 @@ struct SpriteVisual {
     // A second layer drawn over the first on the same quad (a torso over the legs): 0 for none.
     TextureHandle overlay = 0;
     glm::vec4 overlayUv{0.0f, 0.0f, 1.0f, 1.0f};
-    bool actorLayer = false; // on the actor layer: smooth while moving, on the texels at rest (SpriteStyle::actorLayer)
+    bool smooth = false; // on the smooth sprites stage: smooth while moving, on the texels at rest (SpriteStyle::smooth)
 };
 
 // Drawn white for `time` more seconds (the hit flash; flashSystem counts it down, flash() starts it).
@@ -93,6 +93,13 @@ struct Flash {
 struct BlobShadow {
     float radius = 0.3f;
     float drop = 4.0f;
+};
+
+// An entity's own hitbox for picking (the editor's Select, probeRay, entityBounds), local to it (its
+// world transform applies: yaw, tilt, scale), in place of the box of what it draws. Agents get one
+// from their body; anything whose look cannot be measured (a sprite sheet, a probed mob) carries one.
+struct PickBox {
+    glm::vec3 min{-0.3f, 0.0f, -0.3f}, max{0.3f, 1.0f, 0.3f};
 };
 
 // A model drawn at the transform. Static models get per-instance baked lighting; moving ones

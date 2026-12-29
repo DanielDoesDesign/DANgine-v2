@@ -4,6 +4,8 @@
 #include <dangine/assets.h>
 #include <dangine/camera.h>
 #include <dangine/console.h>
+#include <dangine/cvar.h>
+#include <dangine/editor/editor.h>
 #include <dangine/files.h>
 #include <dangine/renderer.h>
 #include <dangine/scene.h>
@@ -60,6 +62,8 @@ struct State {
     int show = 0; // 0 all, 1 2D, 2 3D, 3 animated sheets
     // 2D
     float zoom = 0.0f; // texels to pixels (0: fit on the next frame)
+    ImVec2 pan{0.0f, 0.0f}; // the picture moved from the centre (middle drag), in pixels
+    bool panning = false;
     bool grid = true, cells = true, playing = true, loop = true, allClips = false;
     float speed = 1.0f; // the clip player's rate
     int clipView = 0; // a sheet: 0 the whole image, 1 a clip
@@ -121,7 +125,19 @@ bool readSheet(const std::string& name, Sheet& out) {
     return out.cellW > 0 && out.cellH > 0;
 }
 
+// Loop is one setting for every sheet (not the action's own), kept in editor_settings.json.
+void setLoop(bool on) {
+    st().loop = on;
+    if (const CVar* sc = cvars().find("script_active"); sc && sc->asBool()) return; // scenarios leave the file alone
+    setEditorSettingsEntry("asset_viewer", {{"loop", on}});
+}
+
 void scan() {
+    static bool loaded = false;
+    if (!loaded) {
+        loaded = true;
+        if (const nlohmann::json j = editorSettingsEntry("asset_viewer"); j.is_object()) st().loop = j.value("loop", true);
+    }
     State& s = st();
     s.entries.clear();
     for (const char* root : kRoots) {
@@ -155,14 +171,13 @@ void pick(const std::string& name) {
     if (!s.scanned) scan();
     s.picked = name;
     if (!pickedEntry()) s.picked = "assets/" + name; // a name under assets/ may leave the root out
-    s.zoom = 0.0f, s.distance = 0.0f, s.action = s.clip = s.frame = 0, s.clock = 0.0f, s.clipView = 0, s.playing = true;
+    s.zoom = 0.0f, s.pan = {0.0f, 0.0f}, s.distance = 0.0f, s.action = s.clip = s.frame = 0, s.clock = 0.0f, s.clipView = 0, s.playing = true;
     s.sheetOf.clear();
     s.imageW = s.imageH = 0;
     const Entry* e = pickedEntry();
     if (!e) return;
     if (e->kind == Kind::Sheet && readSheet(e->name, s.sheet)) {
         s.sheetOf = e->name, s.clipView = s.sheet.actions.empty() ? 0 : 1;
-        s.loop = s.sheet.actions.empty() || s.sheet.actions.front().loop;
     }
     const std::string image = e->kind == Kind::Sheet ? s.sheet.image : e->name;
     if (e->kind != Kind::Model) pngSize(baseDir() / image, s.imageW, s.imageH);
@@ -195,10 +210,11 @@ void view2D(Scene* scene, Renderer* r, const Entry& e) {
     ImGui::SetNextItemWidth(ImGui::GetFontSize() * 8.0f);
     float zoom = s.zoom > 0.0f ? s.zoom : 1.0f;
     if (ImGui::SliderFloat("##zoom", &zoom, 0.25f, 48.0f, "%.2gx", ImGuiSliderFlags_Logarithmic)) s.zoom = zoom;
+    ImGui::SetItemTooltip("Zoom (the mouse wheel over the picture; a middle drag pans, a middle double click centres)");
     ImGui::SameLine();
-    if (ImGui::Button("Fit")) s.zoom = 0.0f;
+    if (ImGui::Button("Fit")) s.zoom = 0.0f, s.pan = {0.0f, 0.0f};
     ImGui::SameLine();
-    if (ImGui::Button("1:1")) s.zoom = 1.0f;
+    if (ImGui::Button("1:1")) s.zoom = 1.0f, s.pan = {0.0f, 0.0f};
     ImGui::SameLine();
     ImGui::Checkbox("Pixel grid", &s.grid);
     if (sheet && !s.clipView) {
@@ -220,7 +236,7 @@ void view2D(Scene* scene, Renderer* r, const Entry& e) {
         if (ImGui::BeginCombo("Action", act.name.c_str())) {
             for (int i = 0; i < static_cast<int>(s.sheet.actions.size()); ++i)
                 if (ImGui::Selectable(s.sheet.actions[static_cast<std::size_t>(i)].name.c_str(), i == s.action))
-                    s.action = i, s.clip = s.frame = 0, s.loop = s.sheet.actions[static_cast<std::size_t>(i)].loop, s.playing = true;
+                    s.action = i, s.clip = s.frame = 0, s.playing = true;
             ImGui::EndCombo();
         }
         if (act.clips.empty()) return ImGui::TextDisabled("No clips");
@@ -254,7 +270,8 @@ void view2D(Scene* scene, Renderer* r, const Entry& e) {
         ImGui::SetNextItemWidth(ImGui::GetFontSize() * 6.0f);
         ImGui::SliderFloat("Speed", &s.speed, 0.1f, 4.0f, "%.2gx", ImGuiSliderFlags_Logarithmic);
         ImGui::SameLine();
-        ImGui::Checkbox("Loop", &s.loop);
+        if (bool loop = s.loop; ImGui::Checkbox("Loop", &loop)) setLoop(loop);
+        ImGui::SetItemTooltip("Every sheet's clips loop (one setting for all, kept in editor_settings.json)");
         ImGui::SameLine();
         ImGui::TextDisabled("%.0f fps%s, row %d", act.fps, act.loop ? "" : " (one-shot)", c.row);
         if (s.playing) {
@@ -280,13 +297,35 @@ void view2D(Scene* scene, Renderer* r, const Entry& e) {
     const float gap = n > 1 ? ImGui::GetFontSize() : 0.0f, labelH = labels ? ImGui::GetFontSize() * 1.4f : 0.0f;
     const ImVec2 avail = ImGui::GetContentRegionAvail();
     if (s.zoom <= 0.0f)
-        s.zoom = std::max(0.25f, std::floor(std::min((avail.x - gap * (n - 1)) / (uw * n), (avail.y - labelH) / vh) * 0.9f * 4.0f) / 4.0f);
-    ImGui::BeginChild("##canvas2d", ImVec2(0, 0), ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar);
+        s.pan = {0.0f, 0.0f}, s.zoom = std::max(0.25f, std::floor(std::min((avail.x - gap * (n - 1)) / (uw * n), (avail.y - labelH) / vh) * 0.9f * 4.0f) / 4.0f);
+    ImGui::BeginChild("##canvas2d", ImVec2(0, 0), ImGuiChildFlags_None, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+    const ImVec2 corner = ImGui::GetCursorScreenPos(), room = ImGui::GetContentRegionAvail();
+    // Centred, then moved by the pan. The wheel zooms about the cursor; a middle drag pans.
+    const auto originAt = [&](float zoomNow) {
+        const ImVec2 t(uw * zoomNow * n + gap * (n - 1), vh * zoomNow + labelH);
+        return ImVec2(corner.x + (room.x - t.x) * 0.5f + s.pan.x, corner.y + (room.y - t.y) * 0.5f + s.pan.y);
+    };
+    if (ImGui::IsWindowHovered()) {
+        const ImGuiIO& io = ImGui::GetIO();
+        if (io.MouseWheel != 0.0f) {
+            const ImVec2 m = io.MousePos, before = originAt(s.zoom);
+            const float z = std::clamp(s.zoom * std::pow(1.25f, io.MouseWheel), 0.25f, 48.0f);
+            const ImVec2 after = originAt(z);
+            // The texel under the cursor stays there: the origin moves by the zoom's change about the cursor.
+            s.pan.x += (m.x - (m.x - before.x) * z / s.zoom) - after.x;
+            s.pan.y += (m.y - (m.y - before.y) * z / s.zoom) - after.y;
+            s.zoom = z;
+        }
+        if (ImGui::IsMouseClicked(ImGuiMouseButton_Middle)) s.panning = true;
+        if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Middle)) s.pan = {0.0f, 0.0f};
+    }
+    if (s.panning) {
+        if (ImGui::IsMouseDown(ImGuiMouseButton_Middle)) s.pan.x += ImGui::GetIO().MouseDelta.x, s.pan.y += ImGui::GetIO().MouseDelta.y;
+        else s.panning = false;
+    }
     const ImVec2 size(uw * s.zoom, vh * s.zoom);
     const ImVec2 total(size.x * n + gap * (n - 1), size.y + labelH);
-    const ImVec2 room = ImGui::GetContentRegionAvail();
-    const ImVec2 origin(ImGui::GetCursorScreenPos().x + std::max(0.0f, (room.x - total.x) * 0.5f),
-                        ImGui::GetCursorScreenPos().y + std::max(0.0f, (room.y - total.y) * 0.5f));
+    const ImVec2 origin = originAt(s.zoom);
     ImDrawList* dl = ImGui::GetWindowDrawList();
     for (int i = 0; i < n; ++i) {
         const Panel& pn = panels[static_cast<std::size_t>(i)];
@@ -294,7 +333,9 @@ void view2D(Scene* scene, Renderer* r, const Entry& e) {
         checkerboard(dl, at, {at.x + size.x, at.y + size.y}, std::max(8.0f, s.zoom * 4.0f));
         const ImVec2 uvA(static_cast<float>(pn.u0) / s.imageW, static_cast<float>(pn.v0) / s.imageH);
         const ImVec2 uvB(static_cast<float>(pn.u0 + uw) / s.imageW, static_cast<float>(pn.v0 + vh) / s.imageH);
+        if (r) r->imguiNearest(dl, true); // pixel art: nearest at any zoom, no mipmaps
         dl->AddImage(id, at, {at.x + size.x, at.y + size.y}, uvA, uvB);
+        if (r) r->imguiNearest(dl, false);
         if (s.grid && s.zoom >= 6.0f) { // a line between texels
             for (int x = 1; x < uw; ++x) dl->AddLine({at.x + x * s.zoom, at.y}, {at.x + x * s.zoom, at.y + size.y}, IM_COL32(0, 0, 0, 50));
             for (int y = 1; y < vh; ++y) dl->AddLine({at.x, at.y + y * s.zoom}, {at.x + size.x, at.y + y * s.zoom}, IM_COL32(0, 0, 0, 50));
@@ -329,7 +370,6 @@ void view2D(Scene* scene, Renderer* r, const Entry& e) {
             if (!pn.label.empty()) tip = pn.label + ": " + tip;
             ImGui::SetTooltip("%s", tip.c_str());
         }
-        if (ImGui::GetIO().MouseWheel != 0.0f && ImGui::GetIO().KeyCtrl) s.zoom = std::clamp(s.zoom * std::pow(1.25f, ImGui::GetIO().MouseWheel), 0.25f, 48.0f);
     }
     ImGui::EndChild();
 }
@@ -456,8 +496,11 @@ void assetBrowserPanel(Scene* scene, Renderer* r) {
                 if (e.name == s.sheetOf) image = s.sheet.image;
                 else if (readSheet(e.name, sh)) image = sh.image;
             }
-            if (const TextureHandle tex = scene->assets.texture(*r, image))
+            if (const TextureHandle tex = scene->assets.texture(*r, image)) {
+                r->imguiNearest(dl, true); // pixel art: nearest, shrunk too
                 dl->AddImage(static_cast<ImTextureID>(r->imguiTexture(tex)), at, box);
+                r->imguiNearest(dl, false);
+            }
         }
         dl->AddText({box.x + 8, at.y + (thumb - ImGui::GetFontSize()) * 0.5f}, ImGui::GetColorU32(ImGuiCol_Text), e.name.c_str());
         ImGui::PopID();
@@ -514,7 +557,7 @@ void assetViewerRender(Scene& scene, Renderer& r) {
     const glm::ivec2 size(static_cast<int>(s.viewSize.x), static_cast<int>(s.viewSize.y));
     if (size != s.targetSize || !s.target) {
         if (s.target) r.destroyTexture(s.target);
-        s.target = r.createRenderTexture(size.x, size.y), s.targetSize = size;
+        s.target = r.createSubViewport(size.x, size.y), s.targetSize = size;
     }
     const glm::vec3 lo = model->obj.boundsMin, hi = model->obj.boundsMax;
     const glm::vec3 centre = (lo + hi) * 0.5f;
@@ -532,13 +575,13 @@ void assetViewerRender(Scene& scene, Renderer& r) {
     s.modelJson = {{"parts", model->meshes.size()}, {"textured", textured}, {"objects", model->obj.objects.size()},
                    {"bounds", {std::round((hi.x - lo.x) * 100.0) / 100.0, std::round((hi.y - lo.y) * 100.0) / 100.0, std::round((hi.z - lo.z) * 100.0) / 100.0}}};
     if (!shownAs.empty()) s.modelJson["shown_as"] = shownAs;
-    if (!s.target || !r.beginOffscreen(s.target, {0.16f, 0.17f, 0.2f, 1.0f})) return;
+    if (!s.target || !r.beginSubViewport(s.target, {0.16f, 0.17f, 0.2f, 1.0f})) return;
     r.setCamera(cam);
     r.setFog({});
     r.setWireframe(s.wire);
-    for (std::size_t i = 0; i < model->meshes.size(); ++i) r.drawMesh(model->meshes[i], model->textures[i], glm::mat4(1.0f), glm::vec4(1.0f));
+    for (std::size_t i = 0; i < model->meshes.size(); ++i) r.world().drawMesh(model->meshes[i], model->textures[i], glm::mat4(1.0f), glm::vec4(1.0f));
     r.setWireframe(false);
-    r.endOffscreen();
+    r.endSubViewport();
     ++s.renders;
     if (s.probe) { // a readback (slow): the pixels that are not the background
         s.probe = false;
@@ -575,15 +618,14 @@ void registerAssetViewerCommands() {
                                  else if (a[i] == "one") s.allClips = false;
                                  else if (a[i] == "play") s.playing = true;
                                  else if (a[i] == "pause") s.playing = false;
-                                 else if (a[i] == "loop") s.loop = true;
-                                 else if (a[i] == "once") s.loop = false;
+                                 else if (a[i] == "loop") setLoop(true);
+                                 else if (a[i] == "once") setLoop(false);
                                  else if (a[i].starts_with("speed=")) s.speed = std::clamp(std::strtof(a[i].c_str() + 6, nullptr), 0.1f, 4.0f);
                                  else if (a[i].starts_with("action=") && s.sheetOf == s.picked) {
                                      bool found = false;
                                      for (int k = 0; k < static_cast<int>(s.sheet.actions.size()); ++k)
                                          if (s.sheet.actions[static_cast<std::size_t>(k)].name == a[i].substr(7))
-                                             found = true, s.clipView = 1, s.action = k, s.clip = s.frame = 0, s.playing = true,
-                                             s.loop = s.sheet.actions[static_cast<std::size_t>(k)].loop;
+                                             found = true, s.clipView = 1, s.action = k, s.clip = s.frame = 0, s.playing = true;
                                      if (!found) out += std::format("no action '{}'\n", a[i].substr(7));
                                  }
                              }

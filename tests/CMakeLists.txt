@@ -2,9 +2,11 @@ find_package(doctest CONFIG REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(SDL3 CONFIG REQUIRED)
 
-# Unit tests, in two executables by what they test (labels for ctest -L):
-#   engine_tests  the engine and its editor: links only dangine + dangine_editor   (label engine)
-#   game_tests    the sandbox game's logic and content                              (label game)
+# Unit tests, in executables by what they test (labels for ctest -L):
+#   engine_tests      the engine and its editor: links only dangine + dangine_editor   (label engine)
+#   game_tests        the sandbox game's logic and content                              (label game)
+#   regression_tests  guardrails and contracts, run now and then on a release build, before a release
+#                     or by an agent (label regression: ctest --preset regression); no debug preset runs it
 # ctest gets one entry per test file (engine.<file> / game.<file>, a system each); a failure names
 # the failing case. Run one file's cases directly: engine_tests -sf=*test_physics.cpp
 set(engine_test_files
@@ -30,6 +32,8 @@ set(engine_test_files
 set(game_test_files
     test_doors.cpp test_conversation.cpp test_sleep.cpp test_area_entities.cpp test_entity_props.cpp
     test_terrain_shape.cpp test_bb_models.cpp test_chunk_entities.cpp)
+set(regression_test_files
+    regression/test_render_pipeline.cpp) # the render pipeline's guardrails (docs/design/RENDER_PIPELINE.md)
 
 function(dangine_unit_tests exe label)
     add_executable(${exe} test_main.cpp ${ARGN})
@@ -39,14 +43,16 @@ function(dangine_unit_tests exe label)
     target_link_libraries(${exe} PRIVATE DANgine::engine DANgine::editor DANgine::pixelcam DANgine::flowfield DANgine::ui doctest::doctest nlohmann_json::nlohmann_json SDL3::SDL3)
     foreach(file IN LISTS ARGN)
         get_filename_component(stem ${file} NAME_WE)
+        get_filename_component(name ${file} NAME) # a file in a subfolder: matched by its name alone
         string(REGEX REPLACE "^test_" "" stem ${stem})
-        add_test(NAME ${label}.${stem} COMMAND ${exe} -sf=*${file})
+        add_test(NAME ${label}.${stem} COMMAND ${exe} -sf=*${name})
         set_tests_properties(${label}.${stem} PROPERTIES LABELS ${label})
     endforeach()
 endfunction()
 
 dangine_unit_tests(engine_tests engine ${engine_test_files})
 target_link_libraries(engine_tests PRIVATE DANgine::sprites8 DANgine::tiles DANgine::occupancy DANgine::combat DANgine::loot DANgine::particles) # engine modules' tests
+dangine_unit_tests(regression_tests regression ${regression_test_files})
 if(TARGET sandbox_game)
     dangine_unit_tests(game_tests game ${game_test_files})
     target_include_directories(game_tests PRIVATE ${PROJECT_SOURCE_DIR}/game/sandbox/src)

@@ -37,7 +37,7 @@ public:
     // Once a tick, the player's detector and the key.
     void update(dangine::Scene& scene, bool keyAllowed);
     // The focused one's prompt, on the screen layer.
-    void drawPrompt(dangine::Renderer& r, dangine::Scene& scene, const dangine::pixelcam::PixelCamera& camera) const;
+    void drawPrompt(const dangine::Canvas2D& r, dangine::Scene& scene, const dangine::pixelcam::PixelCamera& camera) const;
 
     // What an action does (the game sets "station").
     std::function<void(dangine::Scene&, dangine::EntityId what, const std::string& action)> onAction;

@@ -54,6 +54,7 @@ void poseHeldGun(Scene& scene, EntityId owner, HeldGun& held, const GunSpec* act
     // As a child of the agent: local = inverse(the agent's world) x the hand's world.
     Transform& local = *reg.get<Transform>(held.hand);
     local = poseFromMatrix(glm::inverse(worldTransform(scene, owner)) * modelMatrix(world));
+    local.scale = glm::vec3(active ? active->scale : 1.0f); // guns.csv's scale: the floor pickup's too (gun_pickup.h)
 }
 
 void GunVisual::update(Scene& scene, const GunSpec* active, float pitchDeg) {

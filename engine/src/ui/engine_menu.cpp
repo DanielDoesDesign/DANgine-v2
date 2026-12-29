@@ -113,8 +113,6 @@ void addCorePages() {
              }
          }},
         {"Rendering", [] {
-             settingsChoice("draw_backend", "Draw backend", {"gl", "blend2d"},
-                            "What draws the debug shapes (lines, boxes, arrows): the GL overlay, or Blend2D on the screen layer.");
              settingsToggle("r_wireframe", "Wireframe", "The low-res world drawn as lines.");
          }},
         {"Audio", [] {
@@ -150,7 +148,7 @@ void addCorePages() {
     });
     registerIntroCvar(); // before the saved settings load
     registerEngineBindings();
-    for (const char* cvar : {"r_fullscreen", "r_vsync", "r_fps", "draw_backend", "r_wireframe", "r_show_collision", "intro",
+    for (const char* cvar : {"r_fullscreen", "r_vsync", "r_fps", "r_wireframe", "r_show_collision", "intro",
                              "snd_backend"}) persistEngineSetting(cvar); // the volumes are the game's (its settings.json)
     for (const BindingDef& d : engineBindings()) persistEngineSetting(d.cvar);
 }

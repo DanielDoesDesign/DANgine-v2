@@ -529,5 +529,5 @@ void drawViewModel(GameContext& ctx, dangine::Renderer& r, double time) {
     // Lit like the world where the player stands, never pitch black.
     const glm::vec3 light = glm::clamp(
         dangine::sampleGridLight(ctx.scene.world.map, ctx.scene.world.lighting, ctx.scene.player->camera().position), glm::vec3(0.35f), glm::vec3(1.0f));
-    for (std::size_t i = 0; i < model->meshes.size(); ++i) r.drawMesh(model->meshes[i], model->textures[i], world, glm::vec4(light, 1.0f));
+    for (std::size_t i = 0; i < model->meshes.size(); ++i) r.world().drawMesh(model->meshes[i], model->textures[i], world, glm::vec4(light, 1.0f));
 }

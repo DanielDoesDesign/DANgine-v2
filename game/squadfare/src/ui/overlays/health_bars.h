@@ -33,6 +33,6 @@ std::optional<HealthBarStyle> healthBarStyle(std::string_view name);
 // Every living, shown HealthBar with a combat Health, onto the screen layer (between the pixel
 // camera's beginScreenUI and endScreenUI), under the HUD; those off the canvas are skipped. Watch sf_health_bars: how many drew.
 void registerHealthBars();
-void drawHealthBars(dangine::Renderer& r, dangine::Scene& scene, const dangine::pixelcam::PixelCamera& camera);
+void drawHealthBars(const dangine::Canvas2D& r, dangine::Scene& scene, const dangine::pixelcam::PixelCamera& camera);
 
 } // namespace squadfare

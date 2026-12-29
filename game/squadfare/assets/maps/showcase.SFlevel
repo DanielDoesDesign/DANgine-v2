@@ -1,0 +1,422 @@
+{
+  "name": "showcase",
+  "title": "Showcase",
+  "description": "Every game asset in a compact grid: weapons to pick up, mobs on display, buildings, props, foliage and lights. For demoing assets and testing the editor's picking.",
+  "modes": [
+    "free"
+  ],
+  "entities": [
+    {
+      "type": "player_start",
+      "pos": [
+        10,
+        0.0,
+        30
+      ],
+      "yaw": 0.0,
+      "name": "SpawnPoint",
+      "groups": [
+        "spawn_any",
+        "spawn_freeroam"
+      ]
+    },
+    {
+      "type": "gun_pickup",
+      "pos": [
+        3,
+        0.0,
+        26
+      ],
+      "yaw": 0.0,
+      "name": "Gun_machine_gun",
+      "gun": "machine_gun"
+    },
+    {
+      "type": "gun_pickup",
+      "pos": [
+        5,
+        0.0,
+        26
+      ],
+      "yaw": 0.0,
+      "name": "Gun_grenade_launcher",
+      "gun": "grenade_launcher"
+    },
+    {
+      "type": "gun_pickup",
+      "pos": [
+        7,
+        0.0,
+        26
+      ],
+      "yaw": 0.0,
+      "name": "Gun_disc_launcher",
+      "gun": "disc_launcher"
+    },
+    {
+      "type": "gun_pickup",
+      "pos": [
+        9,
+        0.0,
+        26
+      ],
+      "yaw": 0.0,
+      "name": "Gun_shotgun",
+      "gun": "shotgun"
+    },
+    {
+      "type": "gun_pickup",
+      "pos": [
+        11,
+        0.0,
+        26
+      ],
+      "yaw": 0.0,
+      "name": "Gun_laser_rifle",
+      "gun": "laser_rifle"
+    },
+    {
+      "type": "gun_pickup",
+      "pos": [
+        13,
+        0.0,
+        26
+      ],
+      "yaw": 0.0,
+      "name": "Gun_repair_gun",
+      "gun": "repair_gun"
+    },
+    {
+      "type": "gun_pickup",
+      "pos": [
+        15,
+        0.0,
+        26
+      ],
+      "yaw": 0.0,
+      "name": "Gun_plasma_launcher",
+      "gun": "plasma_launcher"
+    },
+    {
+      "type": "gun_pickup",
+      "pos": [
+        17,
+        0.0,
+        26
+      ],
+      "yaw": 0.0,
+      "name": "Gun_mortar_gun",
+      "gun": "mortar_gun"
+    },
+    {
+      "type": "showcase_mob",
+      "pos": [
+        8,
+        0.0,
+        23
+      ],
+      "yaw": 0.0,
+      "name": "Mob_zombie_grunt",
+      "archetype": "zombie_grunt"
+    },
+    {
+      "type": "showcase_mob",
+      "pos": [
+        10,
+        0.0,
+        23
+      ],
+      "yaw": 0.0,
+      "name": "Mob_zombie_scout",
+      "archetype": "zombie_scout"
+    },
+    {
+      "type": "showcase_mob",
+      "pos": [
+        12,
+        0.0,
+        23
+      ],
+      "yaw": 0.0,
+      "name": "Mob_zombie_brute",
+      "archetype": "zombie_brute"
+    },
+    {
+      "type": "flag",
+      "pos": [
+        6,
+        0.0,
+        20
+      ],
+      "yaw": 0.0,
+      "name": "Flag",
+      "team": 1
+    },
+    {
+      "type": "flag_stand",
+      "pos": [
+        8,
+        0.0,
+        20
+      ],
+      "yaw": 0.0,
+      "name": "FlagStand",
+      "team": 1
+    },
+    {
+      "type": "bike",
+      "pos": [
+        11,
+        0.0,
+        20
+      ],
+      "yaw": 0.0,
+      "name": "Bike",
+      "team": 1
+    },
+    {
+      "type": "resource_node",
+      "pos": [
+        14,
+        0.0,
+        20
+      ],
+      "yaw": 0.0,
+      "name": "ResourceNode",
+      "team": 1,
+      "props": {
+        "team_id": 1
+      }
+    },
+    {
+      "type": "turret",
+      "pos": [
+        5,
+        0.0,
+        16
+      ],
+      "yaw": 0.0,
+      "name": "Turret",
+      "team": 1,
+      "props": {
+        "team_id": 1,
+        "building_name": "turret"
+      }
+    },
+    {
+      "type": "small_turret",
+      "pos": [
+        8,
+        0.0,
+        16
+      ],
+      "yaw": 0.0,
+      "name": "SmallTurret",
+      "team": 1,
+      "props": {
+        "team_id": 1,
+        "building_name": "small_turret"
+      }
+    },
+    {
+      "type": "generator",
+      "pos": [
+        11,
+        0.0,
+        16
+      ],
+      "yaw": 0.0,
+      "name": "Generator",
+      "team": 1,
+      "props": {
+        "team_id": 1,
+        "building_name": "generator"
+      }
+    },
+    {
+      "type": "inventory_station",
+      "pos": [
+        14,
+        0.0,
+        16
+      ],
+      "yaw": 0.0,
+      "name": "InventoryStation",
+      "team": 1,
+      "props": {
+        "team_id": 1,
+        "building_name": "inventory_station"
+      }
+    },
+    {
+      "type": "command",
+      "pos": [
+        4,
+        0.0,
+        9
+      ],
+      "yaw": 0.0,
+      "name": "Command",
+      "team": 1,
+      "props": {
+        "building_name": "AlliedCommand",
+        "team_id": 1
+      }
+    },
+    {
+      "type": "spawner",
+      "pos": [
+        10,
+        0.0,
+        9
+      ],
+      "yaw": 0.0,
+      "name": "Spawner",
+      "team": 1,
+      "props": {
+        "spawn_on_start": false,
+        "building_name": "Spawner",
+        "team_id": 1
+      }
+    },
+    {
+      "type": "tower",
+      "pos": [
+        16,
+        0.0,
+        9
+      ],
+      "yaw": 0.0,
+      "name": "Tower"
+    },
+    {
+      "type": "sprite",
+      "pos": [
+        3.0,
+        0.0,
+        3
+      ],
+      "yaw": 0.0,
+      "name": "Sprite_bush01",
+      "texture": "res://Assets/sprites/foliage/bush01.png",
+      "offset": [
+        0,
+        40
+      ]
+    },
+    {
+      "type": "sprite",
+      "pos": [
+        5.8,
+        0.0,
+        3
+      ],
+      "yaw": 0.0,
+      "name": "Sprite_bigtree01",
+      "texture": "res://Assets/sprites/foliage/bigtree01.png",
+      "offset": [
+        0,
+        40
+      ]
+    },
+    {
+      "type": "sprite",
+      "pos": [
+        8.6,
+        0.0,
+        3
+      ],
+      "yaw": 0.0,
+      "name": "Sprite_cactus01",
+      "texture": "res://Assets/sprites/foliage/cactus01.png",
+      "offset": [
+        0,
+        40
+      ]
+    },
+    {
+      "type": "sprite",
+      "pos": [
+        11.399999999999999,
+        0.0,
+        3
+      ],
+      "yaw": 0.0,
+      "name": "Sprite_bamboo01",
+      "texture": "res://Assets/sprites/foliage/bamboo01.png",
+      "offset": [
+        0,
+        40
+      ]
+    },
+    {
+      "type": "sprite",
+      "pos": [
+        14.2,
+        0.0,
+        3
+      ],
+      "yaw": 0.0,
+      "name": "Sprite_pine-full08",
+      "texture": "res://Assets/sprites/foliage/pine-full08.png",
+      "offset": [
+        0,
+        40
+      ]
+    },
+    {
+      "type": "sprite",
+      "pos": [
+        17.0,
+        0.0,
+        3
+      ],
+      "yaw": 0.0,
+      "name": "Sprite_tropical05",
+      "texture": "res://Assets/sprites/foliage/tropical05.png",
+      "offset": [
+        0,
+        40
+      ]
+    },
+    {
+      "type": "point_light",
+      "pos": [
+        6,
+        0.0,
+        0
+      ],
+      "yaw": 0.0,
+      "name": "PointLight",
+      "color": [
+        1.6,
+        0.5,
+        0.3
+      ],
+      "radius": 5,
+      "intensity": 1.5,
+      "height": 1.5
+    },
+    {
+      "type": "spot_light",
+      "pos": [
+        13,
+        0.0,
+        0
+      ],
+      "yaw": 0.0,
+      "name": "SpotLight",
+      "color": [
+        1.0,
+        0.97,
+        0.9
+      ],
+      "radius": 6,
+      "intensity": 2.0,
+      "height": 4,
+      "pitch": 90,
+      "cone": 25,
+      "softness": 0.3
+    }
+  ]
+}

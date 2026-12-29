@@ -27,6 +27,7 @@ void registerEditorCommands(Editor& editor) {
     };
     watch("ed_paint_ms", [ed] { return static_cast<double>(ed->paintMs()); }, "ms the editor spent drawing its Blend2D views last frame");
     watch("ed_paints", [ed] { return static_cast<double>(ed->paints()); }, "Blend2D views redrawn last frame");
+    watch("ed_tree_builds", [ed] { return static_cast<double>(ed->treeBuilds()); }, "scene tree rebuilds so far (only when entities, components or parents change)");
     watch("ed_active", [ed] { return ed->active() ? 1.0 : 0.0; }, "1 while the level editor is on");
     watch("ed_profile", [] { return editorLookDockedLaptop(); }, "editor: the bar's look profile switch, 0 Docked, 1 Laptop (-1: no profiles of those names)");
     watch("ed_light", [] { return editorLookLight() ? 1.0 : 0.0; }, "editor: 1 while its look is light (the bar's Light / Dark switch, or a light theme)");
@@ -40,6 +41,12 @@ void registerEditorCommands(Editor& editor) {
                              }
                              static const char* kNames[] = {"level", "tables", "ui", "effects", "audio", "assets"};
                              out += std::format("tab {}\n", kNames[static_cast<int>(ed->studioTab())]);
+                         });
+    console().addCommand("ed_select", "ed_select <entity>: select an entity as a click in the view would (a level one as its entry, a spawned one in the scene tree)",
+                         [ed](const Console::Args& a, std::string& out) {
+                             if (a.size() < 2) return void(out += "usage: ed_select <entity>\n");
+                             const EntityId e = static_cast<EntityId>(std::strtoul(a[1].c_str(), nullptr, 10));
+                             out += ed->selectEntity(e) ? std::format("selected {}\n", e) : std::format("no entity {}\n", e);
                          });
     console().addCommand("ed_effects", "ed_effects: the studio's Effects tab: the effect open, its emitters, the preview",
                          [](const Console::Args&, std::string& out) {

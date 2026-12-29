@@ -22,9 +22,8 @@ void PausedState::exit(Scene& scene) {
 }
 
 void PausedState::render(Scene&, SceneFrame& f) {
-    Renderer& r = f.frame.renderer;
-    r.setUILayer(UILayer::Screen); // the canvas the level's pixel camera set this frame
-    const glm::vec2 canvas = r.screenCanvas();
+    const Canvas2D r = f.frame.renderer.hud(); // stage B7: the canvas the level's pixel camera set this frame
+    const glm::vec2 canvas = f.frame.renderer.screenCanvas();
     switch (menu_.draw(r, canvas, screenPointer(r, canvas))) {
     case PauseMenu::Choice::Resume: machine_.go("level"); break;
     case PauseMenu::Choice::Load: // SceneRouter.go_to_gameplay(meta, mode): the level loads the pick
@@ -38,7 +37,6 @@ void PausedState::render(Scene&, SceneFrame& f) {
     case PauseMenu::Choice::MainMenu: machine_.go("menu"); break; // the level is freed; a hard exit is the window's
     case PauseMenu::Choice::None: break;
     }
-    r.setUILayer(UILayer::Frame);
 }
 
 bool PausedState::onEscape(Scene&) { return machine_.go("level"); } // _resume

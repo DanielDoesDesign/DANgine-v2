@@ -1,11 +1,13 @@
 #pragma once
 // Game-facing renderer interface. Backend-neutral: no GL types here.
 // Everything is drawn into a low-resolution target that the engine scales up
-// with nearest-neighbour filtering for the chunky retro look (or as setBlit says).
+// with nearest-neighbour filtering for the chunky retro look (or as setMainSubViewport says). The
+// frame is the main sub-viewport, the viewport shows it: docs/design/RENDER_PIPELINE.md.
 #include <dangine/camera.h>
 
 #include <glm/glm.hpp>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <span>
 #include <string_view>
@@ -23,7 +25,7 @@ struct Vertex {
 struct MeshData {
     std::vector<Vertex> vertices;
     std::vector<std::uint32_t> indices; // triangle list (or, with `lines`, pairs: a line list)
-    bool lines = false;                 // a line list (featureEdges): for drawOverlayWire's `edges` only
+    bool lines = false;                 // a line list (featureEdges): for a wire's `edges` (EditorOverlay::wire, drawDebugWire) only
     // The renderer lights it with the world light (setWorldLight: ambient plus the sun on its normals),
     // over its vertex colours; false: its vertex colours are its light (baked by the level kind).
     bool lit = false;
@@ -76,21 +78,20 @@ struct ScatterLight {
 };
 inline constexpr int kMaxScatterLights = 16;
 
-// One piece of text drawn by drawText (kept per frame for devtools: MCP `ui_text`).
+// One piece of text drawn by Canvas2D::drawText (kept per frame for devtools: MCP `ui_text`).
 struct UITextItem {
     float x = 0.0f, y = 0.0f;
     std::string text;
-    bool screen = false; // drawn on the screen layer (UILayer::Screen), in its canvas's pixels
+    bool screen = false; // drawn on the hud (Renderer::hud), in its canvas's pixels
 };
 
-// How endFrame filters the frame as it scales it up to the window.
-enum class BlitFilter {
+// How the picture stage (B1) filters the main sub-viewport as it scales it up to the window.
+enum class Upscale {
     Nearest,     // hard square pixels (the default)
     SmoothPixel, // hard pixels whose edges blend over one screen pixel (t3ssel8r): no uneven pixel
                  // widths at fractional scales, and sub-pixel shifts move the picture smoothly
 };
 
-// How endFrame shows the low-res frame (setBlit). The default shows the whole frame, nearest.
 // A vertex of Renderer::drawTriangles: UI pixels, straight colour, texture coordinates.
 struct Vertex2D {
     glm::vec2 pos{0.0f};
@@ -98,18 +99,81 @@ struct Vertex2D {
     glm::vec2 uv{0.0f};
 };
 
-struct BlitSettings {
+// The main sub-viewport (the frame, A) as the viewport (B) shows it: the part shown and the upscale.
+// The camera that owns the frame sets it each frame (dangine_pixelcam: its zoom by sub-rectangle and the
+// sub-texel shift that hides its snap); its size comes from the frame-size hook (setFrameSizeHook) and
+// its storage from reserveTarget. Renderer::setMainSubViewport; beginFrame resets it to the default:
+// the whole frame, nearest.
+struct MainSubViewport {
     // The part of the frame shown: x, y (from the top, like the UI), w, h in frame pixels. Fractions
     // shift the picture by part of a pixel. w or h <= 0: the whole frame.
-    glm::vec4 source{0.0f};
-    BlitFilter filter = BlitFilter::Nearest;
+    glm::vec4 shown{0.0f};
+    Upscale upscale = Upscale::Nearest;
 };
 
-// Where drawRect, drawText and drawImage go (setUILayer).
-enum class UILayer {
-    Frame,  // the low-res frame's 2D canvas (uiSize), scaled up with the picture
-    Screen, // drawn after the upscale over the shown picture, on a canvas of its own (setScreenCanvas):
-            // crisp, and it ignores what the blit does (zoom, sub-pixel shifts)
+// The 2D stages (docs/design/RENDER_PIPELINE.md), where a Canvas2D draws.
+enum class Canvas2DStage : std::uint8_t {
+    Pixel2D,     // A4: the sub-viewport's 2D canvas (uiSize), in its pixels, scaled up with the picture (pixel-art menus)
+    Hud,         // B7: the viewport's crisp 2D, drawn after the upscale on a canvas of its own (setScreenCanvas);
+                 // it ignores what the blit does (zoom, sub-pixel shifts)
+    ScreenDebug, // C2: the debug target's 2D (engine only: handed to the setScreenDebug hook, never to a game)
+};
+
+class Renderer;
+class EditorOverlay; // dangine/editor/overlay.h (the editor library only)
+class DebugTarget;   // engine/src/render/debug_target.h (the engine only)
+class SkyStage;
+class WorldStage;
+class SpriteStage;
+
+// A 2D stage's canvas: Renderer::pixel2d() (A4) or Renderer::hud() (B7). Every 2D draw names its stage
+// by the canvas it is given; there is no global switch. In UI pixels, origin top-left. Text is ASCII
+// (stb_easy_font), about 6 px per character and 12 px per line; a newline starts a new line. Draws
+// are layered in call order. Cheap to copy; valid while its renderer lives.
+class Canvas2D {
+public:
+    void drawRect(float x, float y, float w, float h, const glm::vec4& color) const;
+    // `scale`: each of the text's pixels as a square of that many canvas pixels (whole numbers keep it crisp).
+    void drawText(float x, float y, std::string_view text, const glm::vec4& color, float scale = 1.0f) const;
+    // A textured quad (held weapons, item icons): alpha is a cut-out, `tint` multiplies.
+    void drawImage(TextureHandle texture, float x, float y, float w, float h,
+                   const glm::vec4& uvRect = {0.0f, 0.0f, 1.0f, 1.0f}, const glm::vec4& tint = glm::vec4(1.0f)) const;
+    // drawImage with the texture's alpha blended (straight alpha) instead of cut out: anti-aliased
+    // pictures such as a Blend2D canvas.
+    void drawImageBlended(TextureHandle texture, float x, float y, float w, float h,
+                          const glm::vec4& uvRect = {0.0f, 0.0f, 1.0f, 1.0f}, const glm::vec4& tint = glm::vec4(1.0f)) const;
+    // Free-form triangles (a UI library's geometry): three `indices` into `vertices` per triangle, moved
+    // by `offset`. Textured when `texture` is set, its alpha blended; colours straight (not premultiplied).
+    void drawTriangles(TextureHandle texture, std::span<const Vertex2D> vertices, std::span<const int> indices,
+                       glm::vec2 offset = {}) const;
+    // Clips the draws that follow on this canvas to a rectangle in its pixels (x, y, w, h; w or h <= 0:
+    // no clip). Each canvas starts a frame unclipped.
+    void setClip(const glm::vec4& rect) const;
+    // The canvas in its own pixels: pixel 2d: uiSize(); hud: screenCanvas(), or when none is set the
+    // window pixels it was last drawn over.
+    glm::vec2 size() const;
+    Canvas2DStage stage() const { return stage_; }
+    Renderer& renderer() const { return *renderer_; }
+
+private:
+    friend class Renderer;
+    Canvas2D(Renderer& renderer, Canvas2DStage stage) : renderer_(&renderer), stage_(stage) {}
+    Renderer* renderer_;
+    Canvas2DStage stage_;
+};
+
+// What Renderer::setScreenDebug's hook draws on (C2): the debug target's canvas (Canvas2DStage::
+// ScreenDebug: the engine's 2D batch, rectangles and its own text, as the hud's) at the target's full
+// resolution, `size` its pixels (window pixels, or the studio view's; origin top-left), and where the
+// whole frame lies in them (`frame`: x, y from the top, w, h, fractional: the zoom's sub-rectangle and
+// the sub-pixel shift included), so a clip-space point of the frame (viewProjection() * world) maps to
+// x = frame.x + (ndc.x / 2 + 0.5) * frame.z, y = frame.y + (0.5 - ndc.y / 2) * frame.w. `textScale`:
+// the drawText scale that reads on this screen (a whole number: 2 x the window's pixel density).
+struct ScreenDebugFrame {
+    Canvas2D canvas;
+    glm::vec2 size{0.0f};
+    glm::vec4 frame{0.0f};
+    float textScale = 1.0f;
 };
 
 // Procedural sky (see drawSky). Colours are linear 0..1.
@@ -135,14 +199,20 @@ struct RenderStats {
     std::uint32_t drawCalls = 0;
     std::uint32_t triangles = 0;
     std::uint32_t flashedSprites = 0; // sprites drawn with SpriteStyle::flash > 0
-    // The actor layer (SpriteStyle::actorLayer): sprites drawn on it; the window pixels the tracked
+    // Sprites drawn by the sprites stage (A3, every sub-viewport); smooth sprites (B2) count in smoothSprites.
+    std::uint32_t sprites = 0;
+    // The 2D stages' vertices this frame: pixel2d() (A4) and hud() (B7).
+    std::uint32_t pixel2dVertices = 0, hudVertices = 0;
+    std::uint32_t subViewports = 0; // sub-viewports rendered this frame besides the main one (beginSubViewport)
+    std::uint32_t debugItems = 0;   // wires drawn into the debug target (C1, drawDebugWire) this frame
+    // The smooth sprites stage (B2, SpriteStyle::smooth): sprites drawn on it; the window pixels the tracked
     // ones (SpriteStyle::tracked) covered, counted by the GPU a frame or two late (behind the world:
     // fewer); where the first tracked sprite's point and the world's origin landed, picture pixels
     // from its bottom-left (fractional).
-    std::uint32_t actorSprites = 0;
+    std::uint32_t smoothSprites = 0;
     std::uint32_t trackedPixels = 0;
     glm::vec2 trackedAt{0.0f}, worldOriginAt{0.0f};
-    glm::ivec2 actorLayerSize{0}; // its target, window pixels
+    glm::ivec2 smoothLayerSize{0}; // its target, window pixels
     // Probe (debugging the depth test): the tracked sprite's point, its depth as the layer computes it
     // and the world frame's depth at that texel (0..1), and the texel.
     float trackedDepth = 0.0f, sceneDepthAtTracked = 0.0f;
@@ -169,11 +239,12 @@ struct SpriteStyle {
     float lift = 0.0f;
     float flash = 0.0f;           // 0..1: the colour blends to white (the hit flash), fog still applies
     glm::vec3 up{0.0f, 1.0f, 0.0f}; // Ground only: the surface normal it lies across
-    // Drawn on the actor layer (RenderLayer::Actors), not into the frame: its own pass at the window's
+    // Drawn by the smooth sprites stage (B2), not into the frame: its own pass at the window's
     // resolution after the upscale, at the point given (renderSystem snaps it to the texels only at
     // rest), its art still at the world's texel size, hidden pixel by pixel where the world frame's
-    // depth is nearer, drawn far to near. Without an upscale (no blit) it is drawn with the other sprites.
-    bool actorLayer = false;
+    // depth is nearer, drawn far to near. Without an upscale (no picture) it is drawn with the other
+    // sprites (A3). Pixelcam's games put their moving agents here.
+    bool smooth = false;
     bool tracked = false; // the renderer reports where it landed and its pixels (RenderStats): the player
 };
 
@@ -184,38 +255,20 @@ struct ResourceStats {
     std::uint64_t meshBytes = 0, textureBytes = 0;
 };
 
-// The passes a frame is drawn in, as the scene tree shows them (docs/engine/scene_tree.md): each can
-// be hidden for the editor's view (the backend skips its draw calls). Debug lines and labels are
-// r_debug_draw's.
-enum class RenderLayer : unsigned {
-    Sky,      // drawSky
-    World,    // drawMesh, drawMeshDithered: level geometry, tiles, models, primitives
-    Sprites,  // drawSprite: billboards
-    Frame2D,  // the 2D calls on UILayer::Frame: the low-res canvas (menus drawn there)
-    Screen2D, // the 2D calls on UILayer::Screen: the HUD over the upscaled picture
-    Overlay,  // drawOverlayMesh / drawOverlayWire: gizmos, wireframes
-    Actors,   // drawSprite with SpriteStyle::actorLayer: the moving agents, their own pass at window resolution
-    Count
-};
-
 class Renderer {
 public:
     virtual ~Renderer() = default;
 
-    // A pass hidden or shown (all shown at start).
-    void setLayerShown(RenderLayer layer, bool shown) {
-        const unsigned bit = 1u << static_cast<unsigned>(layer);
-        layersHidden_ = shown ? layersHidden_ & ~bit : layersHidden_ | bit;
-    }
-    bool layerShown(RenderLayer layer) const { return (layersHidden_ & (1u << static_cast<unsigned>(layer))) == 0u; }
-
     virtual void clear(const glm::vec4& color) = 0;
     // Animated diagnostic pattern (palette bands, checker, moving disc, 1px border).
     virtual void drawTestPattern(float timeSeconds) = 0;
-    // Fills the background with the sky as seen from the current camera. Call after
-    // setCamera and before any geometry (it does not write depth). Perspective cameras only:
-    // it draws nothing for an orthographic one (use clearViewport).
-    virtual void drawSky(const SkySettings& sky) = 0;
+
+    // The stages a game draws 3D into, as handles (docs/design/RENDER_PIPELINE.md, typed stage handles):
+    // the only way in. The 2D stages are Canvas2Ds: pixel2d() (A4) and hud() (B7), below.
+    //   r.sky().draw(sky);  r.world().drawMesh(mesh, tex, model);  r.sprites().drawSprite(tex, at, size);
+    SkyStage sky();         // A1
+    WorldStage world();     // A2
+    SpriteStage sprites();  // A3
 
     // Resources. Safe to call during onInit or any frame.
     virtual MeshHandle createMesh(const MeshData& mesh) = 0;
@@ -243,7 +296,7 @@ public:
     // Brightness of the 3D scene (world, sprites, sky; not the UI): a gamma curve, 1 = as authored,
     // above 1 lifts the shadows.
     virtual void setBrightness(float /*gamma*/) {}
-    // Contrast of the shown picture (the world frame as it is upscaled, and the actor layer; not the UI
+    // Contrast of the shown picture (the world frame as it is upscaled, and the smooth sprites stage; not the UI
     // or the debug overlay): colours pushed away from mid-grey by this factor, 1 = as made.
     virtual void setContrast(float /*factor*/) {}
     // The clock of the renderer's own effects (the haze lights' flame flicker), in seconds. Until
@@ -276,15 +329,17 @@ public:
     virtual glm::ivec2 targetCapacity() const { return {targetWidth(), targetHeight()}; }
     virtual std::uint32_t targetAllocations() const { return 0; }
 
-    // How this frame is shown (see BlitSettings); beginFrame resets it to the default. blit() is the
-    // current setting (between frames: the frame on screen).
-    virtual void setBlit(const BlitSettings& /*settings*/) {}
-    virtual BlitSettings blit() const { return {}; }
+    // How this frame is shown (see MainSubViewport); beginFrame resets it to the default.
+    // mainSubViewport() is the current setting (between frames: the frame on screen).
+    virtual void setMainSubViewport(const MainSubViewport& /*settings*/) {}
+    virtual MainSubViewport mainSubViewport() const { return {}; }
 
-    // Which canvas the 2D calls draw on; beginFrame resets it to UILayer::Frame.
-    virtual void setUILayer(UILayer /*layer*/) {}
-    // The screen layer's canvas size in its own pixels, mapped onto the shown picture (keep its aspect
-    // that of the picture). 0 x 0: the picture's size in window pixels. Kept across frames.
+    // The 2D stages' canvases (Canvas2D): pixel2d() is A4, in the sub-viewport's pixels; hud() is B7,
+    // the viewport's crisp 2D over the upscaled picture. Pick the one the drawing belongs to.
+    Canvas2D pixel2d() { return Canvas2D(*this, Canvas2DStage::Pixel2D); }
+    Canvas2D hud() { return Canvas2D(*this, Canvas2DStage::Hud); }
+    // The hud's canvas size in its own pixels, mapped onto the shown picture (keep its aspect that of
+    // the picture). 0 x 0: the picture's size in window pixels. Kept across frames.
     virtual void setScreenCanvas(glm::vec2 /*size*/) {}
     virtual glm::vec2 screenCanvas() const { return {0.0f, 0.0f}; }
 
@@ -294,22 +349,28 @@ public:
     virtual void requestWindowRead() {}
     virtual bool takeWindowRead(int& /*w*/, int& /*h*/, std::vector<std::uint8_t>& /*rgba*/) { return false; }
 
-    // Any texture (createTexture or createRenderTexture) as an ImGui texture id. 0 if unknown.
+    // Any texture (createTexture or createSubViewport) as an ImGui texture id. 0 if unknown.
     virtual std::uintptr_t imguiTexture(TextureHandle /*texture*/) const { return 0; }
+    // ImGui images added to `drawList` (an ImDrawList*) after `on` are sampled nearest, no mipmaps
+    // (pixel art at any size: shrunk too), until `off`.
+    virtual void imguiNearest(void* /*drawList*/, bool /*on*/) {}
 
-    // Offscreen rendering (thumbnails, previews). A render texture is an ordinary texture
-    // (drawImage, imguiTexture, destroyTexture) that 3D draws can go into. Its rows are bottom-up
-    // like frameTexture: show it with uv0 (0, 1), uv1 (1, 0) in ImGui, or uvRect (0, 1, 1, 0).
-    virtual TextureHandle createRenderTexture(int /*width*/, int /*height*/) { return 0; }
-    // Between beginOffscreen and endOffscreen, the 3D calls (setCamera, setFog, setLightLevels,
-    // setScatterLights, clearViewport, drawSky, drawMesh, drawSprite) draw into `target`, which
+    // Sub-viewports (A in docs/design/RENDER_PIPELINE.md): a camera's picture at its own resolution, in
+    // a colour texture of its own (with depth), drawn with the stages sky, world and sprites. The frame
+    // (beginFrame) is the main one; a game makes others for a minimap, a mirror or a portrait and draws
+    // their texture on the hud; the editor's thumbnails and asset viewer are sub-viewports. Its texture
+    // is an ordinary texture (Canvas2D::drawImage, imguiTexture; destroyTexture frees it), rows
+    // bottom-up like frameTexture: show it with uv0 (0, 1), uv1 (1, 0) in ImGui, or uvRect (0, 1, 1, 0).
+    virtual TextureHandle createSubViewport(int /*width*/, int /*height*/) { return 0; }
+    // Between beginSubViewport and endSubViewport, the 3D calls (setCamera, setFog, setLightLevels,
+    // setScatterLights, clearViewport, drawSky, drawMesh, drawSprite) draw into `subViewport`, which
     // is cleared to `clearColor` (depth too) with the viewport covering it and wireframe off.
-    // The 2D overlay (drawRect, drawText, drawImage) still goes to the frame. Call during the
-    // game's onRender, before or after the scene: the frame's camera, fog, light levels, scatter
-    // lights, viewport, wireframe and queued sprites are kept and restored by endOffscreen.
-    // No nesting. Returns false (and draws nothing offscreen) if `target` is not a render texture.
-    virtual bool beginOffscreen(TextureHandle /*target*/, const glm::vec4& /*clearColor*/) { return false; }
-    virtual void endOffscreen() {}
+    // The 2D canvases (pixel2d, hud) and overlay meshes still go to the frame. Call during the game's
+    // onRender, before or after the scene: the frame's camera, fog, light levels, scatter lights,
+    // viewport, wireframe and queued sprites are kept and restored by endSubViewport. No nesting.
+    // Returns false (and draws nothing into it) if `subViewport` is not one; misuse trips a guard.
+    virtual bool beginSubViewport(TextureHandle /*subViewport*/, const glm::vec4& /*clearColor*/) { return false; }
+    virtual void endSubViewport() {}
     // Reads a texture back as RGBA8, top row first (render textures are flipped for you). Slow:
     // tools and tests only.
     virtual bool readTexture(TextureHandle /*texture*/, int& /*width*/, int& /*height*/,
@@ -319,7 +380,7 @@ public:
     virtual void setWireframe(bool /*on*/) {}
     // Debug: count the tracked sprites' pixels (GPU queries) and read the world's depth under the
     // tracked point back each frame (RenderStats' tracked fields). Off: the readback stalls the frame.
-    virtual void setActorProbe(bool /*on*/) {}
+    virtual void setSmoothProbe(bool /*on*/) {}
 
     // Sub-rectangle of the low-res target for the 3D draws that follow (sky, meshes, sprites), in
     // target pixels with the origin top-left (like the UI, but target pixels, not UI pixels);
@@ -332,96 +393,166 @@ public:
     virtual void resetViewport() = 0;
     // Clears colour and depth inside the current viewport only (clear() clears the whole target).
     virtual void clearViewport(const glm::vec4& color) = 0;
-    // `tint` multiplies the mesh's vertex colours: use it to light moving objects
-    // (e.g. with sampleGridLight at their position).
-    virtual void drawMesh(MeshHandle mesh, TextureHandle texture, const glm::mat4& model,
-                          const glm::vec4& tint = glm::vec4(1.0f)) = 0;
-    // drawMesh with only `coverage` (0..1) of its pixels drawn, in a fixed 4x4 ordered-dither
-    // pattern on the screen: see-through without blending or sorting (placement ghosts, fading
-    // props). 1 is drawMesh.
-    virtual void drawMeshDithered(MeshHandle mesh, TextureHandle texture, const glm::mat4& model,
-                                  const glm::vec4& tint, float coverage) {
-        if (coverage > 0.0f) drawMesh(mesh, texture, model, tint);
-    }
-    // drawMeshDithered lit by the world light and the scene lights whatever the mesh's own `lit`
-    // (moving models on a level lit by its environment: the sun on their faces, as the tiles').
-    virtual void drawMeshLit(MeshHandle mesh, TextureHandle texture, const glm::mat4& model,
-                             const glm::vec4& tint = glm::vec4(1.0f), float coverage = 1.0f) {
-        drawMeshDithered(mesh, texture, model, tint, coverage);
-    }
 
-    // Overlay meshes (editor gizmos: arrows, rings, handles, translucent boxes): drawn after the
-    // frame at the window's full resolution over the frame's area, so they stay crisp however
-    // low-res the frame is. Each uses the camera current when queued (setCamera) with the frame's
-    // aspect and the current viewport's place in the frame, so it lines up with the world. Depth
-    // tested only among themselves (always on top of the world); colour x vertex colour x (ambient
-    // + a light fixed to the viewer); alpha-blended: opaque ones (color.a >= 1) first, then
-    // translucent ones far to near without writing depth. Queue during onRender; cleared each
-    // frame. Ignored between beginOffscreen and endOffscreen. Not counted in lastFrameStats.
-    virtual void drawOverlayMesh(MeshHandle /*mesh*/, const glm::mat4& /*model*/, const glm::vec4& /*color*/) {}
-    // A mesh's triangle edges as thin full-resolution lines in a flat colour (editor wireframe over
-    // the level), drawn before the overlay meshes. Edges hidden behind other queued wire meshes
-    // stay hidden (they are depth tested against all of them); overlay meshes draw on top.
-    // `edges` (a line mesh, MeshData::lines): drawn instead of the triangle edges. color.a == 0:
-    // no lines, the surface only hides what is behind it.
-    virtual void drawOverlayWire(MeshHandle /*mesh*/, const glm::mat4& /*model*/, const glm::vec4& /*color*/,
-                                 MeshHandle /*edges*/ = 0) {}
-    // When the app shows the frame itself (App::showsFrame: an ImGui window), the frame as the window
-    // would show it: the blit (setBlit: the shown part, nearest or smooth pixel, a pixel camera's
-    // sub-texel shift), the screen layer and the overlay, at the scene area's size in window pixels.
-    // Rows bottom-up (ImGui uv0 (0, 1), uv1 (1, 0)). The id stays the same across resizes.
-    virtual std::uintptr_t shownTexture() const { return 0; }
+    // The viewport (B in docs/design/RENDER_PIPELINE.md): the picture as the game shows it, at the scene
+    // area's size in window pixels: the picture (the main sub-viewport as setMainSubViewport shows it:
+    // the shown part, nearest or smooth pixel, a pixel camera's sub-texel shift), smooth sprites and the
+    // hud (B1, B2, B7). Every frame with a viewport renders into it; the engine copies it into the
+    // window with the debug target (C) and the editor target (D) over it; neither is ever drawn into it.
+    // Rows bottom-up (ImGui uv0 (0, 1), uv1 (1, 0)). The id
+    // stays the same across resizes.
+    virtual std::uintptr_t viewportTexture() const { return 0; }
+    // The viewport as shown, for an app that shows it itself (App::showsFrame: the studio's 3D view):
+    // viewportTexture with the debug target (C) and the editor target (D) over it on frames that draw
+    // either; viewportTexture itself otherwise (no copy). Take the id each frame. Rows bottom-up, like viewportTexture.
+    virtual std::uintptr_t displayTexture() const { return viewportTexture(); }
 
-    // Billboard sprite: by default (Doom-style) an upright quad standing on `position` (bottom
-    // centre), turned about the vertical axis to face the camera; `style` picks another facing, a
-    // depth offset and a white flash (SpriteStyle). Uses the texture's alpha as a cut-out and gets
-    // the same fog and light bands as the world. `uvRect` = (u0, v0, u1, v1) selects a frame of a
-    // sprite sheet (see spriteFrame). Drawn at the end of the frame, or of the view (when the
-    // viewport, camera or wireframe changes).
-    virtual void drawSprite(TextureHandle texture, const glm::vec3& position, glm::vec2 size,
-                            const glm::vec4& uvRect = {0.0f, 0.0f, 1.0f, 1.0f},
-                            const glm::vec4& tint = glm::vec4(1.0f), const SpriteStyle& style = {}) = 0;
-
-    // 2D overlay in UI pixels, origin top-left: a virtual canvas of uiSize() (about 400 lines,
-    // scaled up by a whole number), so text stays chunky whatever the render resolution. On the
-    // screen layer (setUILayer) the canvas is screenCanvas() instead. Text is ASCII (stb_easy_font),
-    // about 6 px per character and 12 px per line; a newline starts a new line.
-    virtual void drawRect(float x, float y, float w, float h, const glm::vec4& color) = 0;
-    virtual void drawText(float x, float y, std::string_view text, const glm::vec4& color) = 0;
-    // A textured quad in UI pixels (held weapons, item icons): alpha is a cut-out, `tint` multiplies.
-    // Layered in call order with rects and text.
-    virtual void drawImage(TextureHandle texture, float x, float y, float w, float h,
-                           const glm::vec4& uvRect = {0.0f, 0.0f, 1.0f, 1.0f},
-                           const glm::vec4& tint = glm::vec4(1.0f)) = 0;
-    // drawImage with the texture's alpha blended (straight alpha) instead of cut out: anti-aliased
-    // pictures such as a Blend2D canvas (draw.h's Blend2D backend).
-    virtual void drawImageBlended(TextureHandle texture, float x, float y, float w, float h,
-                                  const glm::vec4& uvRect = {0.0f, 0.0f, 1.0f, 1.0f}, const glm::vec4& tint = glm::vec4(1.0f)) {
-        drawImage(texture, x, y, w, h, uvRect, tint);
-    }
-
-    // Free-form 2D triangles on the current UI layer, in its pixels (a UI library's geometry): three
-    // `indices` into `vertices` per triangle, moved by `offset`. Textured when `texture` is set, its
-    // alpha blended; colours straight (not premultiplied). Layered in call order with the rest.
-    virtual void drawTriangles(TextureHandle /*texture*/, std::span<const Vertex2D> /*vertices*/, std::span<const int> /*indices*/,
-                               glm::vec2 /*offset*/ = {}) {}
-    // Clips the 2D draws that follow on the current UI layer to a rectangle in its pixels (x, y, w, h;
-    // w or h <= 0: no clip). Each layer starts a frame unclipped.
-    virtual void setUIClip(const glm::vec4& /*rect*/) {}
 
     virtual RenderStats lastFrameStats() const = 0;
     virtual ResourceStats resourceStats() const = 0;
     virtual int targetWidth() const = 0;
     virtual int targetHeight() const = 0;
-    virtual glm::vec2 uiSize() const = 0; // 2D overlay canvas size in UI pixels
-    // The window pixels the screen layer (setScreenCanvas) was last drawn over; 0 before it was drawn.
+    virtual glm::vec2 uiSize() const = 0; // pixel2d()'s canvas size in UI pixels (about 400 lines, scaled up by a whole number)
+    // The window pixels the hud (setScreenCanvas) was last drawn over; 0 before it was drawn.
     // Its canvas pixel is screenLayerPixels() / screenCanvas() window pixels.
     virtual glm::vec2 screenLayerPixels() const { return glm::vec2(0.0f); }
     virtual std::string apiInfo() const = 0; // e.g. "OpenGL 4.6 ... / Adreno ..."
 
 private:
-    unsigned layersHidden_ = 0; // setLayerShown
+    // The game's 3D stages' draws, reached through their handles only (SkyStage, WorldStage, SpriteStage:
+    // their calls are documented there).
+    friend class SkyStage;
+    friend class WorldStage;
+    friend class SpriteStage;
+    virtual void drawSky(const SkySettings& sky) = 0;
+    virtual void drawMesh(MeshHandle mesh, TextureHandle texture, const glm::mat4& model, const glm::vec4& tint) = 0;
+    virtual void drawMeshDithered(MeshHandle mesh, TextureHandle texture, const glm::mat4& model, const glm::vec4& tint, float coverage) {
+        if (coverage > 0.0f) drawMesh(mesh, texture, model, tint);
+    }
+    virtual void drawMeshLit(MeshHandle mesh, TextureHandle texture, const glm::mat4& model, const glm::vec4& tint, float coverage) {
+        drawMeshDithered(mesh, texture, model, tint, coverage);
+    }
+    virtual void drawSprite(TextureHandle texture, const glm::vec3& position, glm::vec2 size, const glm::vec4& uvRect,
+                            const glm::vec4& tint, const SpriteStyle& style) = 0;
+    // The debug target (C), reached through DebugTarget only (engine/src/render/debug_target.h: the
+    // engine's debug drawing; a game draws debug with debug:: and draw::).
+    friend class DebugTarget;
+    virtual void drawDebugWire(MeshHandle /*mesh*/, const glm::mat4& /*model*/, const glm::vec4& /*color*/, MeshHandle /*edges*/) {}
+    virtual void setScreenDebug(std::function<void(const ScreenDebugFrame&)> /*draw*/) {}
+
+    // The editor overlay (D1), reached through EditorOverlay only (dangine/editor/overlay.h, which only
+    // the editor library exports): a game cannot draw into the editor target.
+    friend class EditorOverlay;
+    virtual void editorMesh(MeshHandle /*mesh*/, const glm::mat4& /*model*/, const glm::vec4& /*color*/) {}
+    virtual void editorWire(MeshHandle /*mesh*/, const glm::mat4& /*model*/, const glm::vec4& /*color*/, MeshHandle /*edges*/) {}
+
+protected:
+    // The 2D stages' draws, reached through Canvas2D only.
+    friend class Canvas2D;
+    virtual void drawRect2D(Canvas2DStage stage, float x, float y, float w, float h, const glm::vec4& color) = 0;
+    virtual void drawText2D(Canvas2DStage stage, float x, float y, std::string_view text, const glm::vec4& color, float scale) = 0;
+    virtual void drawImage2D(Canvas2DStage stage, TextureHandle texture, float x, float y, float w, float h, const glm::vec4& uvRect,
+                             const glm::vec4& tint, bool blended) = 0;
+    virtual void drawTriangles2D(Canvas2DStage /*stage*/, TextureHandle /*texture*/, std::span<const Vertex2D> /*vertices*/,
+                                 std::span<const int> /*indices*/, glm::vec2 /*offset*/) {}
+    virtual void setClip2D(Canvas2DStage /*stage*/, const glm::vec4& /*rect*/) {}
+    // For a backend: a stage's canvas (the C2 one it hands the screen debug hook), and that canvas's
+    // size while the hook runs (Canvas2D::size).
+    Canvas2D canvas2D(Canvas2DStage stage) { return Canvas2D(*this, stage); }
+    glm::vec2 screenDebugCanvas_{0.0f};
 };
+
+// A1, the sky stage: r.sky().
+class SkyStage {
+public:
+    // Fills the background with the sky as seen from the current camera. Call after setCamera and
+    // before any geometry (it does not write depth). Perspective cameras only: it draws nothing for an
+    // orthographic one (use clearViewport).
+    void draw(const SkySettings& sky) const { r_->drawSky(sky); }
+
+private:
+    friend class Renderer;
+    explicit SkyStage(Renderer& r) : r_(&r) {}
+    Renderer* r_;
+};
+
+// A2, the world stage: r.world(). Meshes in the current camera and viewport.
+class WorldStage {
+public:
+    // `tint` multiplies the mesh's vertex colours: use it to light moving objects (e.g. with
+    // sampleGridLight at their position).
+    void drawMesh(MeshHandle mesh, TextureHandle texture, const glm::mat4& model, const glm::vec4& tint = glm::vec4(1.0f)) const {
+        r_->drawMesh(mesh, texture, model, tint);
+    }
+    // drawMesh with only `coverage` (0..1) of its pixels drawn, in a fixed 4x4 ordered-dither pattern
+    // on the screen: see-through without blending or sorting (placement ghosts, fading props). 1 is
+    // drawMesh.
+    void drawMeshDithered(MeshHandle mesh, TextureHandle texture, const glm::mat4& model, const glm::vec4& tint, float coverage) const {
+        r_->drawMeshDithered(mesh, texture, model, tint, coverage);
+    }
+    // drawMeshDithered lit by the world light and the scene lights whatever the mesh's own `lit`
+    // (moving models on a level lit by its environment: the sun on their faces, as the tiles').
+    void drawMeshLit(MeshHandle mesh, TextureHandle texture, const glm::mat4& model, const glm::vec4& tint = glm::vec4(1.0f),
+                     float coverage = 1.0f) const {
+        r_->drawMeshLit(mesh, texture, model, tint, coverage);
+    }
+
+private:
+    friend class Renderer;
+    explicit WorldStage(Renderer& r) : r_(&r) {}
+    Renderer* r_;
+};
+
+// A3, the sprites stage: r.sprites(). (A sprite with SpriteStyle::smooth goes to B6, the smooth
+// sprites stage, when the game has one: pixelcam's.)
+class SpriteStage {
+public:
+    // Billboard sprite: by default (Doom-style) an upright quad standing on `position` (bottom centre),
+    // turned about the vertical axis to face the camera; `style` picks another facing, a depth offset
+    // and a white flash (SpriteStyle). Uses the texture's alpha as a cut-out and gets the same fog and
+    // light bands as the world. `uvRect` = (u0, v0, u1, v1) selects a frame of a sprite sheet (see
+    // spriteFrame). Drawn at the end of the frame, or of the view (when the viewport, camera or
+    // wireframe changes).
+    void drawSprite(TextureHandle texture, const glm::vec3& position, glm::vec2 size, const glm::vec4& uvRect = {0.0f, 0.0f, 1.0f, 1.0f},
+                    const glm::vec4& tint = glm::vec4(1.0f), const SpriteStyle& style = {}) const {
+        r_->drawSprite(texture, position, size, uvRect, tint, style);
+    }
+
+private:
+    friend class Renderer;
+    explicit SpriteStage(Renderer& r) : r_(&r) {}
+    Renderer* r_;
+};
+
+inline SkyStage Renderer::sky() { return SkyStage(*this); }
+inline WorldStage Renderer::world() { return WorldStage(*this); }
+inline SpriteStage Renderer::sprites() { return SpriteStage(*this); }
+
+inline void Canvas2D::drawRect(float x, float y, float w, float h, const glm::vec4& color) const {
+    renderer_->drawRect2D(stage_, x, y, w, h, color);
+}
+inline void Canvas2D::drawText(float x, float y, std::string_view text, const glm::vec4& color, float scale) const {
+    renderer_->drawText2D(stage_, x, y, text, color, scale);
+}
+inline void Canvas2D::drawImage(TextureHandle texture, float x, float y, float w, float h, const glm::vec4& uvRect,
+                                const glm::vec4& tint) const {
+    renderer_->drawImage2D(stage_, texture, x, y, w, h, uvRect, tint, false);
+}
+inline void Canvas2D::drawImageBlended(TextureHandle texture, float x, float y, float w, float h, const glm::vec4& uvRect,
+                                       const glm::vec4& tint) const {
+    renderer_->drawImage2D(stage_, texture, x, y, w, h, uvRect, tint, true);
+}
+inline void Canvas2D::drawTriangles(TextureHandle texture, std::span<const Vertex2D> vertices, std::span<const int> indices,
+                                    glm::vec2 offset) const {
+    renderer_->drawTriangles2D(stage_, texture, vertices, indices, offset);
+}
+inline void Canvas2D::setClip(const glm::vec4& rect) const { renderer_->setClip2D(stage_, rect); }
+inline glm::vec2 Canvas2D::size() const {
+    if (stage_ == Canvas2DStage::Pixel2D) return renderer_->uiSize();
+    if (stage_ == Canvas2DStage::ScreenDebug) return renderer_->screenDebugCanvas_;
+    const glm::vec2 c = renderer_->screenCanvas();
+    return c.x > 0.0f && c.y > 0.0f ? c : renderer_->screenLayerPixels();
+}
 
 // uvRect of frame `index` in a sheet of `columns` x `rows` equal frames (row-major, top-left first).
 inline glm::vec4 spriteFrame(int index, int columns, int rows = 1) {

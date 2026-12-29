@@ -1,6 +1,7 @@
 #include "editor/squadfare_editor.h"
 #include <dangine/particles/effects_editor.h>
 #include "editor/spawner_panel.h"
+#include "editor/place_panel.h"
 #include "editor/tile_editor.h"
 #include "editor/tile_view.h"
 #include "editor/zoom_settings.h"
@@ -36,16 +37,18 @@ dangine::EditorLayer editorLayer() {
     addTileView(layer); // View > Tile mesh, Chunk outlines; the hovered tile (editor/tile_view.h)
     addTileEditor(layer); // painting tiles: presets, heights, textures, colours (editor/tile_editor.h)
     // Quick Edit (F4): the game camera on the editor's rig and the cursor's tools, and two panels of
-    // its own (the studio's too): View (the zoom and the play camera's settings, then the view controls
+    // its own (the studio's too): View (free rotation, the zoom and the play camera's settings, then the view controls
     // above and editor/tile_view.h's, which hold in play) and Tile (the tile under the cursor).
     layer.quickEdit.camera = true;
     layer.quickEdit.picking = true;
     layer.quickEdit.panels = {{"game_view", "View", [](dangine::Editor& ed) {
+                                    ed.cameraControls(); // free rotation (the engine's, for the game's camera)
                                     zoomSettingsUi(ed);
                                     ed.viewControls();
                                 }},
                               {"game_tile", "Tile", [](dangine::Editor& ed) { ed.gameToolControls(); }}};
     addSpawnerPanel(layer); // a spawner's settings under its params; Quick Edit's Spawner panel beside it
+    addPlacePanel(layer);   // the game's prefabs as thumbnails, with the team preset (editor/place_panel.h)
     return layer;
 }
 

@@ -62,7 +62,7 @@ void dialogueSystem(Scene& scene, float dt);
 // Draws the bubbles for `camera` on the UI canvas: after the 3D scene, before the HUD. Speakers
 // out of range or hidden behind level geometry are not drawn; the nearest is drawn last (on top)
 // and overlapping bubbles are nudged upward. Returns how many bubbles were drawn.
-int drawDialogue(Scene& scene, Renderer& renderer, const Camera& camera);
+int drawDialogue(Scene& scene, const Canvas2D& canvas, const Camera& camera); // canvas: a 2D stage's (Renderer::pixel2d / hud)
 
 // The entity a console argument names: "player", an entity number, or the nearest entity whose
 // dangine::Npc id or prefab kind matches. kNoEntity if none.

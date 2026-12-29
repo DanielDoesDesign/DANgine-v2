@@ -74,6 +74,9 @@ public:
     virtual void renderInPlay(Renderer&) {}       // after the game drew the world, while not active (views the tool left on)
     virtual void imgui() = 0;                     // every frame (a tool may show a window in play)
     virtual ScreenRect sceneArea() const { return {}; }
+    // False while the tool shows no viewport (the studio on a tab without a 3D view): the host then
+    // draws neither the world nor the screen helpers, and the engine renders no picture (App::viewportShown).
+    virtual bool viewportShown() const { return true; }
     // The camera the game draws through while the tool is active (GameView::Tool); none: the game's
     // own view (GameView::Edit: the tool moves the game's camera, the game does not run).
     virtual std::optional<Camera> viewCamera() const { return std::nullopt; }

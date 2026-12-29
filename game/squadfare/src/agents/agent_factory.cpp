@@ -162,7 +162,7 @@ EntityId spawnMob(Scene& scene, Occupancy& occ, const MobArchetype& m, glm::vec2
     applyMoveRules(rules, body);
     reg.add<ProbedBody>(e, body);
     reg.add<Mover>(e, {rules});
-    // Its mind: the brain, its tuning, the way to the player.
+    reg.add<PickBox>(e, {}); // its hitbox for the editor's picking: the drawn sprite's column (0.6 x 1 m), not the 0.4 m body
     reg.add<Brain>(e, {.type = m.brain, .rng = nextSeed()});
     reg.add<MeleeEnemyTuning>(e, {.aggroRadius = m.aggroRadius, .attackRange = m.attackRange, .forwardWeight = m.forwardWeight,
                                   .strafeWeight = m.strafeWeight, .preferredRange = m.preferredRange,

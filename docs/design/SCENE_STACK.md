@@ -121,6 +121,20 @@ v1's StateStack. **The states and their scenes live in the game.**
 - `scene_go level` from a level rebuilds it from scratch (the old scene freed): checked, the game and
   Quick Edit run on the new one.
 
+**To fix after the render pipeline plan (user, 2026-12-29): loading a level from the console or MCP.**
+- **What happened:** in a hidden Squadfare at the menu (`squadfare.exe --hidden`, the default
+  `sf_menu 1`), `level showcase` failed with "level: 'showcase' is not a level of this game (no registered
+  kind matches it)" (`levels.cpp`, `onlyRegisteredKinds`).
+- **The workaround used:** a launch straight into the level (`+sf_menu 0 +sf_start_level showcase`).
+- **The user's view:** showcase is a level, and MCP must be able to load any level of the game, from any
+  state.
+- **The fix:**
+  - find why the kind is not matched from the menu scene: is the tile kind registered only by the level
+    state's enter, or does the name resolve to another file?
+  - make `level <name>` start the game's level state behind the loading screen (as PLAY does) when no
+    level is running;
+  - add the check to the regression suite.
+
 Then the UI (`UI.md`): RmlUi behind the Bridge, first in the menu scene.
 
 Much later: engine tech demo scenes in `dangine.exe` (their own plan).

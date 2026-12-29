@@ -19,8 +19,8 @@ std::vector<PanelManager*>& liveManagers();
 void ensureRmlUi();
 // RmlUi was shut down (at exit): a panel manager still alive then leaves its context alone.
 bool rmlShutDown();
-// The renderer RmlUi draws on during a context's Render (set around it).
-void setRenderTarget(Renderer* renderer);
+// The canvas RmlUi draws on during a context's Render (set around it; nullptr after).
+void setRenderTarget(const Canvas2D* canvas);
 // RmlUi's pixels to the UI layer's during a context's Render (1: the same; a high-resolution panel's
 // 1 / density).
 void setRenderScale(float scale);

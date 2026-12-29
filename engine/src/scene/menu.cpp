@@ -34,7 +34,7 @@ const char* glyph(char c) {
     }
 }
 
-void blockTitle(Renderer& r, const std::string& text, float cx, float y, float px, double time) {
+void blockTitle(const Canvas2D& r, const std::string& text, float cx, float y, float px, double time) {
     const float w = static_cast<float>(text.size()) * 6.0f * px - px;
     float x = std::floor(cx - w / 2);
     for (std::size_t i = 0; i < text.size(); ++i) {
@@ -53,7 +53,7 @@ void blockTitle(Renderer& r, const std::string& text, float cx, float y, float p
     }
 }
 
-void shadowText(Renderer& r, float x, float y, const std::string& t, const glm::vec4& c) {
+void shadowText(const Canvas2D& r, float x, float y, const std::string& t, const glm::vec4& c) {
     r.drawText(x + 1, y + 1, t, {0, 0, 0, 0.8f});
     r.drawText(x, y, t, c);
 }
@@ -224,9 +224,9 @@ Menu::Action Menu::update(const Input& in) {
     return Action::None;
 }
 
-void Menu::draw(Renderer& r, double time) {
+void Menu::draw(const Canvas2D& r, double time) {
     if (!isOpen()) return;
-    const glm::vec2 ui = r.uiSize();
+    const glm::vec2 ui = r.size();
     const float w = ui.x, h = ui.y;
     r.drawRect(0, 0, w, h, {0.02f, 0.02f, 0.03f, inGame_ ? 0.72f : 0.55f});
     boxes_.clear();

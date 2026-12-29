@@ -7,6 +7,7 @@
 
 #include <glm/vec3.hpp>
 
+#include <algorithm>
 #include <functional>
 #include <string>
 #include <unordered_map>
@@ -64,7 +65,11 @@ struct PrefabRegistry {
     // Optional, for the editor's thumbnails: a new, empty scene with the same recipes, kept alive by
     // the pointer, that prefabs are spawned into one at a time.
     std::function<std::shared_ptr<Scene>()> scratch;
+    // The engine's own prefabs (lights, primitives): the editor's Place panel lists these, a game's
+    // place panel the rest (Editor::placePalette).
+    std::vector<std::string_view> engineOwned;
 
+    bool isEngine(std::string_view kind) const { return std::ranges::find(engineOwned, kind) != engineOwned.end(); }
     std::span<const ParamSpec> paramsOf(std::string_view kind) const { return params ? params(kind) : std::span<const ParamSpec>(); }
     std::string_view groupOf(std::string_view kind) const {
         const std::string_view g = group ? group(kind) : std::string_view();

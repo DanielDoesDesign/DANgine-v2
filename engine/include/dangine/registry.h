@@ -12,6 +12,7 @@
 // the first listed type's store and skips entities missing any of the others. Removing a
 // component or destroying an entity during each() is safe: it is applied after the loop.
 #include <algorithm>
+#include <atomic>
 #include <cassert>
 #include <cstdint>
 #include <functional>
@@ -26,6 +27,19 @@ namespace dangine {
 // An entity is just an id; 0 is never a live entity.
 using EntityId = std::uint32_t;
 inline constexpr EntityId kNoEntity = 0;
+
+namespace detail {
+// A small number per component type, given the first time the type is used: the registry finds a
+// type's store by it (an index), not by hashing typeid (on Windows that hashes the type's name).
+inline std::size_t nextComponentTypeId() {
+    static std::atomic<std::size_t> next{0};
+    return next++;
+}
+template <class T> std::size_t componentTypeId() {
+    static const std::size_t id = nextComponentTypeId();
+    return id;
+}
+} // namespace detail
 
 // An entity's place in the scene graph (DANgine v1's SceneNode, on entities; the functions are in
 // scene_node.h). The parent owns its children: destroying it destroys them. Its Transform is local
@@ -43,8 +57,16 @@ public:
     EntityId create() {
         const EntityId e = nextId_++;
         alive_.push_back(e);
+        ++structure_;
         return e;
     }
+
+    // Counts changes to what exists: entities created or destroyed, components added or removed,
+    // parents changed (scene_node.h calls touch). A tool keeps its view of the scene (the editor's
+    // scene tree) until this moves, instead of rebuilding it every frame. Edits to a component's
+    // fields do not count.
+    std::uint64_t structure() const { return structure_; }
+    void touch() { ++structure_; }
 
     // Linear in the entity count: for checks and tools, not inner loops.
     bool alive(EntityId e) const { return std::find(alive_.begin(), alive_.end(), e) != alive_.end(); }
@@ -67,10 +89,14 @@ public:
         }
         for (auto& [type, store] : stores_) store->remove(e);
         std::erase(alive_, e);
+        ++structure_;
     }
 
     // Adds (or replaces) component T on e and returns it.
-    template <class T> T& add(EntityId e, T component = {}) { return store<T>().add(e, std::move(component)); }
+    template <class T> T& add(EntityId e, T component = {}) {
+        ++structure_;
+        return store<T>().add(e, std::move(component));
+    }
     // True if e has a T.
     template <class T> bool has(EntityId e) const {
         const Store<T>* s = findStore<T>();
@@ -92,10 +118,11 @@ public:
     // Removes component T from e (applied after the loop during each()).
     template <class T> void remove(EntityId e) {
         if (iterating_ > 0) {
-            pendingRemove_.push_back([this, e] { store<T>().remove(e); });
+            pendingRemove_.push_back([this, e] { store<T>().remove(e); ++structure_; });
             return;
         }
         store<T>().remove(e);
+        ++structure_;
     }
     // How many entities have a T.
     template <class T> std::size_t count() const {
@@ -121,16 +148,29 @@ public:
         if (--iterating_ == 0) flushPending();
     }
 
+    // The C++ type of each component e has (typeid(T).name(): "struct squadfare::Mover"), in no
+    // particular order. Every component, the game's too, with nothing to register: for tools (the
+    // editor's inspector, scene_tree.h's componentTypes). Linear in the number of component types.
+    std::vector<const char*> componentTypeNames(EntityId e) const {
+        std::vector<const char*> out;
+        for (const auto& [type, store] : stores_)
+            if (store->contains(e)) out.push_back(type.name());
+        return out;
+    }
+
     // Drops every entity and component (a level unload).
     void clear() {
+        byId_.clear();
         stores_.clear();
         alive_.clear();
+        ++structure_;
     }
 
 private:
     struct StoreBase {
         virtual ~StoreBase() = default; // type erasure for the store map only
         virtual void remove(EntityId e) = 0;
+        virtual bool contains(EntityId e) const = 0;
     };
     template <class T> struct Store final : StoreBase {
         std::vector<T> items;
@@ -144,6 +184,7 @@ private:
             owners.push_back(e);
             return items.back();
         }
+        bool contains(EntityId e) const override { return index.contains(e); }
         void remove(EntityId e) override { // swap-and-pop keeps the store dense
             auto it = index.find(e);
             if (it == index.end()) return;
@@ -160,17 +201,21 @@ private:
     };
 
     template <class T> Store<T>& store() {
+        if (Store<T>* s = findStoreMut<T>()) return *s;
         auto& slot = stores_[std::type_index(typeid(T))];
         if (!slot) slot = std::make_unique<Store<T>>();
+        const std::size_t id = detail::componentTypeId<T>();
+        if (id >= byId_.size()) byId_.resize(id + 1, nullptr);
+        byId_[id] = slot.get();
         return static_cast<Store<T>&>(*slot);
     }
     template <class T> const Store<T>* findStore() const {
-        auto it = stores_.find(std::type_index(typeid(T)));
-        return it == stores_.end() ? nullptr : static_cast<const Store<T>*>(it->second.get());
+        const std::size_t id = detail::componentTypeId<T>();
+        return id < byId_.size() ? static_cast<const Store<T>*>(byId_[id]) : nullptr;
     }
     template <class T> Store<T>* findStoreMut() {
-        auto it = stores_.find(std::type_index(typeid(T)));
-        return it == stores_.end() ? nullptr : static_cast<Store<T>*>(it->second.get());
+        const std::size_t id = detail::componentTypeId<T>();
+        return id < byId_.size() ? static_cast<Store<T>*>(byId_[id]) : nullptr;
     }
     void flushPending() {
         auto removes = std::move(pendingRemove_);
@@ -179,11 +224,13 @@ private:
         for (EntityId e : destroys) destroy(e);
     }
 
-    std::unordered_map<std::type_index, std::unique_ptr<StoreBase>> stores_;
+    std::unordered_map<std::type_index, std::unique_ptr<StoreBase>> stores_; // owns them (and names them, componentTypeNames)
+    std::vector<StoreBase*> byId_; // detail::componentTypeId -> its store in stores_, or null
     std::vector<EntityId> alive_;
     std::vector<EntityId> pendingDestroy_;
     std::vector<std::function<void()>> pendingRemove_;
     EntityId nextId_ = 1;
+    std::uint64_t structure_ = 1; // structure()
     int iterating_ = 0;
 };
 

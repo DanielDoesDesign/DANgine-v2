@@ -265,7 +265,7 @@ void Editor::studioPanelList(bool menu) {
         return ImGui::Checkbox(label.c_str(), &on);
     };
     section("Engine");
-    for (const auto& [id, title] : {std::pair{"tools", "Tools"}, std::pair{"scene_tree", "Scene tree"}, std::pair{"properties", "Properties"}})
+    for (const auto& [id, title] : {std::pair{"tools", "Tools"}, std::pair{"place", "Place: engine"}, std::pair{"scene_tree", "Scene tree"}, std::pair{"properties", "Properties"}})
         if (tick(title, studioShown(id))) setStudioShown(id, !studioShown(id));
     for (std::size_t i = 0; i < kEditorStudioPanels && i < studioPanels_.size(); ++i) // the editor's floating ones (Lighting)
         if (const StudioPanel& p = studioPanels_[i]; tick(std::format("{}##{}", p.title, p.id), floatingShown(p.id))) setStudioShown(p.id, !floatingShown(p.id));

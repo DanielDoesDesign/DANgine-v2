@@ -1,0 +1,28 @@
+/* The HUD log's own styles, after the theme's. The source's box sits in the top-right corner, its lines
+   5 px in, 2 px apart; here at the weapon HUD's scale, in Inter, its height following the lines. Sizes in
+   dp (canvas pixels). The colours are G_Logger's: grey, green, yellow, red. */
+
+body {
+    display: block;
+    font-family: Inter;
+    font-size: 5dp;
+    line-height: 6dp;
+    pointer-events: none;
+}
+
+#log {
+    position: absolute;
+    right: 0dp;
+    top: 0dp;
+    width: 150dp;
+    padding: 2.5dp;
+    background-color: rgba(0, 0, 0, 110);
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+.line { height: 6dp; overflow: hidden; }
+.debug { color: rgba(190, 190, 190, 255); }
+.info { color: rgba(0, 255, 0, 255); }
+.warning { color: rgba(255, 255, 0, 255); }
+.error { color: rgba(255, 0, 0, 255); }

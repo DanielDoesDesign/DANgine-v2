@@ -11,6 +11,9 @@
 namespace dangine {
 
 namespace {
+bool g_suspended = false;
+MusicState g_held; // the music when the players were suspended (their place, should it change at once)
+
 std::string assetName(const std::string& file) {
     const AudioAsset* a = findAudioAsset(file);
     return a ? a->name : file;
@@ -38,8 +41,27 @@ bool start(MusicPlayer& mp, const SoundEvent& ev, float fade) {
 }
 } // namespace
 
+void suspendMusicPlayers(bool on) {
+    if (on && !g_suspended) g_held = audio().music();
+    g_suspended = on;
+}
+bool musicPlayersSuspended() { return g_suspended; }
+
 void musicPlayerSystem(Scene& scene) {
     DANGINE_ZONE("music players");
+    if (g_suspended) { // the owner keeps its place and lets go (the music is someone else's now)
+        AudioService& a = audio();
+        scene.registry.each<MusicPlayer>([&](EntityId, MusicPlayer& mp) {
+            if (!mp.owns) return;
+            mp.owns = false;
+            const SoundEvent* ev = findSoundEvent(mp.event);
+            if (!ev || mp.track < 0 || mp.track >= static_cast<int>(ev->files.size())) return;
+            const std::string mine = assetName(ev->files[static_cast<std::size_t>(mp.track)]);
+            if (const MusicState m = a.music(); m.track == mine) mp.resumeAt = m.position;
+            else if (g_held.track == mine) mp.resumeAt = g_held.position;
+        });
+        return;
+    }
     EntityId best = kNoEntity;
     int top = INT_MIN;
     scene.registry.each<MusicPlayer>([&](EntityId e, MusicPlayer& mp) {

@@ -89,7 +89,7 @@ point.
 | Name | What |
 |---|---|
 | `ui_click <id>` | clicks the element with that id in the open panels, top first: its sounds and its mediator's event at once (a disabled one: none) |
-| `ui_panels` | each open panel (its density when high resolution), its focused and hovered element, and every element with an id: its text and its box in canvas pixels |
+| `ui_panels` | each open panel (its density when high resolution), its focused and hovered element, and every element with an id: its text and its box in canvas pixels, `(hidden)` when it or a parent is `display: none` |
 | `ui_theme` | cvar: the theme by name; switching reloads the open panels |
 | `ui_themes` | the themes offered (`*` the current one) |
 | `ui_reload` | reads the open panels' `.rml` / `.rcss` files again. The game's assets are copied into the build at build time: rebuild (or edit the build's copy) for an edit to show |
@@ -110,8 +110,9 @@ window's draw list instead of the renderer's UI layer. Each panel gets a mediato
 
 ## Under it
 
-- RmlUi's render interface draws through `Renderer::drawTriangles` (textured triangles on the UI
-  batch, `Vertex2D`) and clips with `Renderer::setUIClip` (a scissor per batch range); its textures
+- RmlUi's render interface draws on the canvas `PanelManager::frame` is given (`Renderer::hud()` or
+  `pixel2d()`): `Canvas2D::drawTriangles` (textured triangles on that stage's batch, `Vertex2D`),
+  clipped with `Canvas2D::setClip` (a scissor per batch range); its textures
   are un-premultiplied to the UI shader's straight alpha. Its system interface is the engine's clock
   and log. `Rml::Shutdown` runs at exit.
 - The UI root must be relative to the working folder (RmlUi reads `C:/` as a URL protocol and drops a

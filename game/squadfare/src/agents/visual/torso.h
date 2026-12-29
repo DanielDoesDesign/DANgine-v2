@@ -58,10 +58,10 @@ void torsoFacingSystem(dangine::Scene& scene);
 // Each torso's cell, size and lift from its agent's legs, after the sprites picked their frames.
 void torsoDrawSystem(dangine::Scene& scene, const dangine::Camera& camera);
 
-// sf_actor_layer: the agents on the engine's actor layer (SpriteVisual::actorLayer).
-bool actorLayerOn();
+// sf_smooth_sprites: the agents on the engine's smooth sprites stage (SpriteVisual::smooth).
+bool smoothSpritesOn();
 
-// The sf_torso_* watches (and sf_actor_layer).
+// The sf_torso_* watches (and sf_smooth_sprites).
 void registerTorso(dangine::Scene& scene);
 
 } // namespace squadfare

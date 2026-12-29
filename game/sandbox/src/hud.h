@@ -45,7 +45,7 @@ public:
     // Watches the player for events worth a log line (jumps, landings, arrivals, mode changes).
     void observe(const dangine::Player& player, double time);
     // Draws everything over the frame; hp and hurt drive the health bar and the damage flash.
-    void draw(dangine::Renderer& r, const dangine::Player& player, double time, float hp, bool hurt);
+    void draw(const dangine::Canvas2D& r, const dangine::Player& player, double time, float hp, bool hurt);
 
 private:
     dangine::MessageLog log_;

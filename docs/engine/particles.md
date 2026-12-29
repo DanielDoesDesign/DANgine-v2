@@ -102,9 +102,16 @@ tab (`studio_workspace.h`), which has three panels:
 
 - **Effects:** the list, and New, Duplicate, Save and Reload. An unsaved effect is marked `*`.
 - **Preview:** the effect on a dummy (a white ring, its heading a line) that stands, circles or flies,
-  seen from the side, from above or as the iso camera sees it, at a zoom (the wheel) and speed.
-  It is drawn from `ParticleSystem::sprites`, the same particles and trail dots the game draws, with
-  dither levels shown as alpha.
+  seen from the side, from above or as the iso camera sees it, at a zoom (the wheel) and speed; a
+  middle drag pans it (a middle double click centres it again).
+  The particles are drawn exactly as the game draws them: `ParticleSystem::draw` into a sub-viewport
+  (`Renderer::beginSubViewport`, @ref rendering) at the panel's size, through the sprites stage with
+  the real dither, under an orthographic camera that sees the world as the panel's ground grid does.
+  The sub-viewport is cleared see-through, so the grid shows under the particles and the dummy is drawn
+  over them. It renders only while the tab shows (the studio's `StudioEffects::render` hook).
+- **Performance:** the frame rate and frame times (`frameGraph`, `editor/frame_graph.h`, as the
+  engine's F1 overlay), the preview's own CPU time (step and draw, with a peak to reset) and its
+  particle counts, for benchmarking heavy effects.
 - **Effect:** the duration, the emitters (add, duplicate, remove) and the selected emitter's fields.
   The size curve is an ImPlot plot: drag a key, double-click to add one, right-click one to remove it.
   The colour gradient is a bar with its keys.
@@ -115,8 +122,11 @@ the file to the source tree and next to the executable.
 Commands for MCP:
 
 - `ed_tab effects` opens the tab.
-- `ed_effect <name> [standing|circling|flying] [side|top|iso]` opens an effect and sets its preview.
-- `ed_effects` describes the open effect, its emitters and the preview's counts.
+- `ed_effect [<name>] [standing|circling|flying] [side|top|iso] [probe]` opens an effect and sets its
+  preview. Without a name, the open effect plays on. `probe` reads the preview back on the next frame
+  and reports the pixels its particles covered.
+- `ed_effects` describes the open effect, its emitters, the preview's counts and its sub-viewport (size,
+  renders, sprites drawn).
 
 ## Watches and commands
 

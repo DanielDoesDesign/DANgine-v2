@@ -28,7 +28,7 @@ public:
     // The menu opens: the first button takes the keyboard (_notification), the maps are read once
     // (the level select's _ready).
     void open();
-    Choice draw(dangine::Renderer& r, glm::vec2 canvas, const ScreenPointer& p);
+    Choice draw(const dangine::Canvas2D& r, glm::vec2 canvas, const ScreenPointer& p);
 
     // LOAD's pick.
     const LevelEntry* level() const;

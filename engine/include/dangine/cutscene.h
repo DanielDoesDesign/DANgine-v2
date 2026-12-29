@@ -36,7 +36,7 @@
 namespace dangine {
 
 class Input;
-class Renderer;
+class Canvas2D;
 struct Camera;
 
 // Loads and starts a scene (ends the one playing). False with a reason in `error`.
@@ -49,7 +49,7 @@ void cutsceneSystem(Scene& scene, float dt, bool skip);
 // The scene's camera (only while one plays).
 const Camera& cutsceneCamera();
 // Letterbox bars, the fade and the title, over the frame (UI canvas).
-void drawCutscene(Renderer& r);
+void drawCutscene(const Canvas2D& canvas); // a 2D stage's canvas (Renderer::pixel2d / hud)
 // Name, step and step count of the scene playing (tools, watches).
 std::string cutsceneName();
 int cutsceneStep();

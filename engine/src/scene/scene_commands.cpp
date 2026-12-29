@@ -83,7 +83,7 @@ void levelCommands(const SceneSource& src) {
                  [src](const Console::Args&, std::string& out) { Scene* s = src(); if (!s) return void(out += "no scene is running\n"); out += printSceneGraph(*s); });
     c.addCommand("scene_tree", "scene_tree: the frame's layers (-name: hidden), then the entities by parent: id, kind, [level n] or [spawned], panel=, hidden, eye-off",
                  [src](const Console::Args&, std::string& out) { Scene* s = src(); if (!s) return void(out += "no scene is running\n"); out += printSceneTree(*s); });
-    c.addCommand("scene_layer", "scene_layer <sky|world|sprites|frame2d|screen|overlay|debug> 0|1: hide or show a layer of the frame (a view setting, not saved)",
+    c.addCommand("scene_layer", "scene_layer <layer> 0|1: hide or show a stage of the frame (sky, world, sprites, pixel_2d, picture, smooth_sprites, hud, a game's own; debug = C, editor = D). A view setting, not saved",
                  [src](const Console::Args& a, std::string& out) { Scene* s = src(); if (!s) return void(out += "no scene is running\n");
                      if (a.size() < 3) return void(out += "usage: scene_layer <layer> 0|1\n");
                      out += setSceneLayerShown(*s, a[1], a[2] != "0") ? "ok\n" : std::format("no layer {}\n", a[1]);
@@ -362,17 +362,18 @@ void viewCommands(const SceneSource& src) {
     const auto stat = [src](auto pick) {
         return [src, pick]() -> double { Scene* s = src(); return s && s->renderer ? static_cast<double>(pick(s->renderer->lastFrameStats())) : 0.0; };
     };
-    watch("r_actor_sprites", stat([](const RenderStats& r) { return r.actorSprites; }), "sprites drawn on the actor layer last frame (agents and their shadows)");
-    watch("r_player_x", stat([](const RenderStats& r) { return r.trackedAt.x; }), "the player on the actor layer, picture pixels from the left (fractional: smooth while moving, on the texels at rest)");
-    watch("r_player_y", stat([](const RenderStats& r) { return r.trackedAt.y; }), "the player on the actor layer, picture pixels from the bottom");
-    watch("r_player_pixels", stat([](const RenderStats& r) { return r.trackedPixels; }), "window pixels the player (legs, torso, shadow) covered on the actor layer, a few frames late: drops when the world hides it");
-    watch("r_actor_layer_w", stat([](const RenderStats& r) { return r.actorLayerSize.x; }), "the actor layer's target width, window pixels");
-    watch("r_actor_layer_h", stat([](const RenderStats& r) { return r.actorLayerSize.y; }), "the actor layer's target height, window pixels");
-    watch("r_probe_depth", stat([](const RenderStats& r) { return r.trackedDepth; }), "probe: the player's point's depth as the actor layer computes it (0..1)");
+    watch("r_sprites", stat([](const RenderStats& r) { return r.sprites; }), "sprites drawn by the sprites stage last frame (A3: trees, props, anything not on the smooth sprites stage)");
+    watch("r_smooth_sprites", stat([](const RenderStats& r) { return r.smoothSprites; }), "sprites drawn on the smooth sprites stage last frame (agents and their shadows)");
+    watch("r_player_x", stat([](const RenderStats& r) { return r.trackedAt.x; }), "the player on the smooth sprites stage, picture pixels from the left (fractional: smooth while moving, on the texels at rest)");
+    watch("r_player_y", stat([](const RenderStats& r) { return r.trackedAt.y; }), "the player on the smooth sprites stage, picture pixels from the bottom");
+    watch("r_player_pixels", stat([](const RenderStats& r) { return r.trackedPixels; }), "window pixels the player (legs, torso, shadow) covered on the smooth sprites stage, a few frames late: drops when the world hides it");
+    watch("r_smooth_layer_w", stat([](const RenderStats& r) { return r.smoothLayerSize.x; }), "the smooth sprites stage's target width, window pixels");
+    watch("r_smooth_layer_h", stat([](const RenderStats& r) { return r.smoothLayerSize.y; }), "the smooth sprites stage's target height, window pixels");
+    watch("r_probe_depth", stat([](const RenderStats& r) { return r.trackedDepth; }), "probe: the player's point's depth as the smooth sprites stage computes it (0..1)");
     watch("r_probe_scene", stat([](const RenderStats& r) { return r.sceneDepthAtTracked; }), "probe: the world frame's depth at the player's point's texel (0..1)");
     watch("r_probe_tx", stat([](const RenderStats& r) { return r.trackedTexel.x; }), "probe: that texel, x");
     watch("r_probe_ty", stat([](const RenderStats& r) { return r.trackedTexel.y; }), "probe: that texel, y (from the bottom)");
-    watch("r_world_x", stat([](const RenderStats& r) { return r.worldOriginAt.x; }), "the world's origin on the picture with the actor layer's mapping, pixels from the left");
+    watch("r_world_x", stat([](const RenderStats& r) { return r.worldOriginAt.x; }), "the world's origin on the picture with the smooth sprites stage's mapping, pixels from the left");
     watch("r_world_y", stat([](const RenderStats& r) { return r.worldOriginAt.y; }), "the world's origin on the picture, pixels from the bottom");
     c.addCommand("wireframe", "toggle drawing the world as lines (F12 > View > Wireframe)", [](const Console::Args&, std::string& out) {
         CVar* v = cvars().find("r_wireframe");

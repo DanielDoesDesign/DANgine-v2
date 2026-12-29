@@ -10,10 +10,13 @@
 //   draw::line(a, b, {.colour = {1, 0, 0, 1}});
 //   draw::box(min, max, {.colour = green, .dashed = true});
 //
-// Screen shapes (UI pixels, origin top-left) draw at once on the renderer's 2D canvas, in call order:
+// Screen shapes (UI pixels, origin top-left) draw at once on the 2D canvas they are given (a stage's:
+// Renderer::pixel2d() or hud()), in call order:
 //
-//   draw::screenFrame(r, 10, 10, 120, 40, {1, 1, 1, 1});
-//   draw::screenText(r, 16, 16, "hp 30", {1, 1, 1, 1});
+//   draw::screenFrame(r.hud(), 10, 10, 120, 40, {1, 1, 1, 1});
+//   draw::screenText(r.hud(), 16, 16, "hp 30", {1, 1, 1, 1});
+#include <dangine/renderer.h>
+
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 #include <glm/vec4.hpp>
@@ -22,10 +25,6 @@
 #include <span>
 #include <string_view>
 #include <vector>
-
-namespace dangine {
-class Renderer;
-}
 
 namespace dangine::draw {
 
@@ -63,28 +62,22 @@ void clear();                     // drops this frame's queue
 // Engine, after the app's onRender: the queue to the backend, then cleared. Returns how many lines.
 std::size_t flush(Renderer& r);
 
-// ---- screen shapes (UI pixels, origin top-left; the renderer's current UI layer) ----
-void screenRect(Renderer& r, float x, float y, float w, float h, const glm::vec4& colour);  // filled
-void screenFrame(Renderer& r, float x, float y, float w, float h, const glm::vec4& colour, float thickness = 1.0f); // outline
-void screenText(Renderer& r, float x, float y, std::string_view text, const glm::vec4& colour);
+// ---- screen shapes (UI pixels, origin top-left; on the canvas given) ----
+void screenRect(const Canvas2D& c, float x, float y, float w, float h, const glm::vec4& colour);  // filled
+void screenFrame(const Canvas2D& c, float x, float y, float w, float h, const glm::vec4& colour, float thickness = 1.0f); // outline
+void screenText(const Canvas2D& c, float x, float y, std::string_view text, const glm::vec4& colour, float scale = 1.0f); // scale: Canvas2D::drawText
 
 // ---- backend: what draws the shapes; swap it to draw them another way ----
 class Backend {
 public:
     virtual ~Backend() = default;
     virtual void lines(Renderer& r, std::span<const Line> lines) = 0; // a frame's world lines, once a frame
-    virtual void rect(Renderer& r, float x, float y, float w, float h, const glm::vec4& colour) = 0;
-    virtual void text(Renderer& r, float x, float y, std::string_view text, const glm::vec4& colour) = 0;
+    virtual void rect(const Canvas2D& c, float x, float y, float w, float h, const glm::vec4& colour) = 0;
+    virtual void text(const Canvas2D& c, float x, float y, std::string_view text, const glm::vec4& colour, float scale) = 0;
 };
-Backend& rendererBackend(); // draw_renderer.cpp: the renderer's overlay lines and 2D canvas (the default)
-// draw_blend2d.cpp: anti-aliased lines, rects and text on a Blend2D canvas the size of the shown
-// picture, put on the screen layer once a frame at the flush (so its screen shapes use the screen
-// canvas's units and go over everything else on that layer).
-Backend& blend2dBackend();
-// The cvar draw_backend picks one: gl (the renderer) or blend2d. setBackend puts your own in its
-// place; nullptr goes back to the cvar's.
+Backend& rendererBackend(); // draw_renderer.cpp: the renderer's full-res lines and the canvas's 2D calls (the default)
+// setBackend puts your own in its place; nullptr goes back to the renderer's.
 void setBackend(Backend* backend);
 Backend& backend();
-void registerDraw(); // engine: the cvar draw_backend
 
 } // namespace dangine::draw

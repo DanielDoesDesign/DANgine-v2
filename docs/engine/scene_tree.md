@@ -15,18 +15,25 @@ setViewHidden(scene, id, true);                       // the eye: this entity an
 
 ## Layers
 
+The layers are the frame's stages, read from the stage registry (`render/stages.h`,
+[rendering.md](rendering.md)): every A and B stage, a game's own included, then one switch each for
+C and D. A stage's id is its name with spaces as underscores.
+
 | Id | What it holds | Hidden by |
 |---|---|---|
-| `sky` | the sky pass | `Renderer::setLayerShown(RenderLayer::Sky)` |
-| `world` | level and model meshes | `RenderLayer::World` |
-| `sprites` | billboards and flat sprites | `RenderLayer::Sprites` |
-| `frame2d` | 2D drawn on the low-res frame | `RenderLayer::Frame2D` |
-| `screen` | the screen layer: HUD and game UI (RmlUi) | `RenderLayer::Screen2D` |
-| `overlay` | the full-res overlay meshes | `RenderLayer::Overlay` |
-| `debug` | debug drawing and helpers | the `r_debug_draw` cvar |
+| `sky` | A: the sky pass | `render::setStageShown` |
+| `world` | A: level and model meshes | the same |
+| `sprites` | A: billboards and flat sprites | the same |
+| `pixel_2d` | A: 2D in the sub-viewport's pixels | the same |
+| `picture` | B: the main sub-viewport, upscaled (hidden: black under the rest) | the same |
+| `smooth_sprites` | B: agents on the smooth sprites stage | the same |
+| `hud` | B: the HUD and game UI (RmlUi) | the same |
+| (a game's stage) | what the game draws there; the game checks `render::stageShown` | the same |
+| `debug` | C: debug drawing and helpers | the `r_debug_draw` cvar |
+| `editor` | D: the editor overlay (gizmos, wireframes, outlines) | its `editor overlay` stage |
 
-The renderer's mask is a view setting: it is never saved, and offscreen renders (thumbnails,
-captures of a model) ignore it.
+It is a view setting: never saved, and offscreen renders (thumbnails, captures of a model) ignore it.
+`r_stages` marks a hidden stage.
 
 ## Entities
 

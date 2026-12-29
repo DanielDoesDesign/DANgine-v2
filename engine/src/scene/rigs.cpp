@@ -79,7 +79,7 @@ void drawRig(Renderer& r, const RigAsset& asset, const Animator* animator, const
     for (std::size_t i = 0; i < rig.parts.size(); ++i) {
         const RigPart& part = rig.parts[i];
         const TextureHandle tex = part.texture >= 0 ? asset.textures[static_cast<std::size_t>(part.texture)] : 0;
-        r.drawMesh(asset.meshes[i], tex, world * partMatrix(pose, part), tint);
+        r.world().drawMesh(asset.meshes[i], tex, world * partMatrix(pose, part), tint);
     }
 }
 

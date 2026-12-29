@@ -46,6 +46,12 @@ void unwatch(std::string_view name) {
     if (auto it = registry().find(name); it != registry().end()) registry().erase(it);
 }
 
+std::optional<double> readWatch(std::string_view name) {
+    const auto it = registry().find(name);
+    if (it == registry().end() || !it->second.getter) return std::nullopt;
+    return it->second.getter();
+}
+
 namespace watches {
 
 nlohmann::json statusSections() {

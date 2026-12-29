@@ -34,6 +34,7 @@ bool attachChild(Scene& scene, EntityId parent, EntityId child) {
     p.children.push_back(child); // before the child's node is added: that may move p in the store
     SceneNode& c = reg.has<SceneNode>(child) ? *reg.get<SceneNode>(child) : reg.add<SceneNode>(child);
     c.parent = parent;
+    reg.touch(); // the tree changed shape
     return true;
 }
 
@@ -44,6 +45,7 @@ EntityId detachChild(Scene& scene, EntityId parent, EntityId child) {
     if (!c || !p || c->parent != parent) return kNoEntity;
     std::erase(p->children, child);
     c->parent = kNoEntity;
+    reg.touch();
     return child;
 }
 

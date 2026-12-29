@@ -31,7 +31,6 @@ colour; the colour, not a name, says a panel is the game's.
 |---|---|---|
 | `tools` | editor | Tools: the tools, the current one's options, the mouse hint |
 | `selection` | editor | Selection: what the cursor is on, the selection and its actions, undo / redo |
-| `camera` | editor | Camera: free rotation (over an iso camera) |
 | `game_<id>` | game | the game's own (`QuickEdit::panels`); `Editor::viewControls` (its `addEditorViewControl`s) and `gameToolControls` (its `addEditorToolControl`s and `EditorHooks::tools`) fill them |
 
 The ticks and the view controls' values are kept in `editor_settings.json` (`quick_edit`; not in
@@ -40,7 +39,7 @@ scripted runs) and loaded after `Game::init`. The values hold in play: a game dr
 Panels float where they first open and dock to each other or to the window's edges: in Quick Edit
 and in play the editor host puts a dockspace over the window (its own, not the studio's) whose
 middle stays the scene (clicks pass through, nothing docks over it). ImGui keeps where they are
-(`game_layout.ini`); floating windows are kept as fractions of the game window, so they stay in
+(`imgui_layout.ini`, one file for the game and the studio executables, Quick Edit's and the studio's panels both); floating windows are kept as fractions of the game window, so they stay in
 place and in proportion when it changes size (`docs/engine/app_loop.md`).
 
 The game sets `EditorLayer::quickEdit` (`QuickEdit`, `editor.h`):
@@ -131,15 +130,45 @@ panel where the Outliner was; in Quick Edit, a panel ticked on Settings > View. 
 - **Panel owners:** an entity that opens a game UI panel (`UiPanel`) is drawn in the highlight colour,
   with `[ui: name]` after it.
 
+**The Place panels.** Two thumbnail palettes of prefabs, like the tile painter, in their folders
+(`Editor::placePalette`, `editor_place.cpp`):
+
+- **Place: engine** (the editor's, in Quick Edit and the studio, a tab beside Tools): the engine's own prefabs,
+  `PrefabRegistry::engineOwned`: Lights (`point_light`, `spot_light`) and Primitives (`box`, `sphere`,
+  `cylinder`, `ramp`, `primitive_prefabs.h`).
+- **A game's place panel** (in its colour; Squadfare's is **Place: game**) calls `placePalette(false)` for its prefabs, and can put
+  presets above them: `Editor::setPlacePreset(param, value)` copies a value into every entity placed
+  from then on whose prefab reads that param (Squadfare's Team). Not saved.
+
+A click in a palette picks the prefab and the Place tool; a click in the view places it, snapped to
+the game's entity grid (a tile game's cell centre) or else Snap. A filter above each palette narrows
+it. Thumbnails show models, sprites, rigs, primitives (`Draw3D`) and lights (a ball in their colour).
+
+**The picker (the mouse in the 3D view).** It looks for entities only, placed or spawned: every root
+entity is one world box with its children (`pickBox`, `probe.h`), and the nearest one the ray meets,
+before the level's surface, is the hit. The box comes from what it shows (a model, a sprite, a solid,
+a light's short column), or from a `PickBox` component when it has one (agents get one from their
+body, Squadfare's mobs a default). A level entity that shows nothing gets a half-metre marker.
+Hovering highlights it and a tooltip says what it found: its kind and id, its level entry (or
+"spawned"), its components and its box size. A click selects it: a level entity as its entry, a spawned
+one in the scene tree. **Pick boxes** (cvar `dbg_pick`, off by default) draws those boxes, the hovered one
+brighter: a checkbox in Quick Edit's View panel and in the studio's Debug layer settings (and
+F12 > Settings > Helpers).
+
 A click selects a row, and Properties inspects it. Properties is in sections that fold: Transform,
 Parent and Components start folded, and the main section (a prefab's Parameters, a block's Shape, a
 layer's Settings) starts open. The studio's Properties and Quick Edit's Selection panel are the same
 code.
 
 - **A placed entity or a block** is selected as the views select it. Its properties are as before,
-  plus a Components header: a folding section per reflected component it carries (`docs/engine/reflect.md`),
-  with a control per field (checkbox, drag, colour picker, text), then the names of the components that
-  are not reflected. Edits apply live, and when the control is let go each becomes a tweak
+  plus a Components header, Unity style: a folding section per component it carries, the game's too
+  (`componentTypes`, `scene_tree.h`, read from the registry, so any game's components show with
+  nothing to register). An **agent** lists its slots first under "Agent slots" (Intent, Controller,
+  Movement, its body, Body state, Brain, Visual; an empty slot is named, greyed), then the rest under
+  "Components"; hovering a section gives its C++ name and what the slot is for. A reflected component
+  (`docs/engine/reflect.md`) shows a control per field (checkbox, drag, colour picker, text); run-time
+  state (`DANGINE_REFLECT_LIVE`: the agent's slots) is shown live and read only; any other says it has
+  no reflected fields. Edits apply live, and when the control is let go each becomes a tweak
   (`docs/engine/tweaks.md`), kept across restarts until baked or reverted:
   - **Scope:** "Edits kept for: This entity / All <kind>" above the sections picks it for new tweaks;
     a field already tweaked keeps its tweak's scope. An entity with no kind and no level entry is
@@ -160,16 +189,16 @@ Watch `ed_tree_entity`. Console `scene_entity <id>` prints what the inspector sh
 ## The studio's tabs (workspaces)
 
 Tabs run along the top of the studio, under the menu bar. Each tab is a workspace with its own dock
-space, so each keeps its own layout in `editor_layout.ini`:
+space, so each keeps its own layout in `imgui_layout.ini` (the same file whichever executable started):
 
 | Tab | What it holds |
 |---|---|
 | **Level** | the level editor: tools, the scene tree, Properties, the 3D and ortho views, the game's panels |
 | **Tables** | the data tables full screen (`dataTablesContents`), and at the right the selected row as a form (`dataTablesRowPanel`: a field per column with its description, Save, Revert, Undo). The first column's tick **pins** a row |
-| **UI** | the game's panels at the left; the one picked drawn as the game draws it, through RmlUi into the window (no controls yet). The game's UI module provides it (`ui_preview.h`, filled by `ui::start`), so the editor links no UI library. Console `ed_ui [panel]` |
+| **UI** | the game's panels at the left; the one picked drawn as the game draws it, through RmlUi into the window (no controls yet), nearest (no filtering or mipmaps); the wheel zooms about the cursor, a middle drag pans, a middle double click resets. The game's UI module provides it (`ui_preview.h`, filled by `ui::start`), so the editor links no UI library. Console `ed_ui [panel]` |
 | **Effects** | particle effects: the list, a preview on a dummy, the effect's and emitters' fields with ImPlot curves (`docs/engine/particles.md`). The particles module's editor library fills it (`studio_workspace.h`); without it the tab says so. Studio-only |
-| **Audio** | the music and sound player (`audio_player.h`) over the audio service (`docs/engine/audio.md`): **Library** (every file under `assets/sounds` and `assets/music`, a filter, sounds / music; a double click plays), **Player** (play / pause, stop, a seek bar for music, loop, fade, volume, pitch, bus), **Mixer** (the bus volumes, which are the `snd_*` cvars, mutes, the backend), **Playing** (the music and the voices, each with a stop). Console `ed_audio [file]` picks a file |
-| **Assets** | the asset viewer (`asset_viewer.h`), studio-only. **Assets**: every image, sprite sheet (a `.json` naming its image and cell size) and model (OBJ with its MTL textures, `.vox`) under `assets/` and the dev-only `assets_dev/` (the agents' sheets), a filter, All / 2D / 3D / Anims (sheets with actions), thumbnails of the 2D ones. **View**: a 2D asset over a checkerboard at a zoom (Fit, 1:1, Ctrl+wheel), its pixel grid, a sheet's cells, or the animation player: an action's clip with its pivot, or **All directions** side by side on one clock; Play/Pause, frame step (< >), Frame, Speed (0.1–4x) and Loop (a one-shot action such as `death` holds its last frame); hovering gives the texel and cell. A model is rendered offscreen with its textures, orbited by dragging, zoomed by the wheel, with Wireframe and Turntable; an untextured model (a stray export without its `.mtl`) shows its textured namesake when there is one. **Info**: sizes, cells and clips, parts, bounds, textures. Console `ed_asset [name] [clip\|sheet] [action=<a>] [all\|one] [play\|pause] [loop\|once] [speed=<x>] [wire\|solid] [spin] [probe]` (names keep their root, `assets/` may be left out; `probe`: the share of the view the model covers) |
+| **Audio** | the music and sound player (`audio_player.h`) over the audio service (`docs/engine/audio.md`): **Library** (every file under `assets/sounds` and `assets/music`, a filter, sounds / music; a double click plays), **Player** (previous / play / pause / stop / next, shuffle, loop off / all / one, a seek bar for music, fade, volume, pitch, bus), **Mixer** (the bus volumes, which are the `snd_*` cvars, mutes, the backend), **Playing** (the music and the voices, each with a stop). Console `ed_audio [file]` picks a file |
+| **Assets** | the asset viewer (`asset_viewer.h`), studio-only. **Assets**: every image, sprite sheet (a `.json` naming its image and cell size) and model (OBJ with its MTL textures, `.vox`) under `assets/` and the dev-only `assets_dev/` (the agents' sheets), a filter, All / 2D / 3D / Anims (sheets with actions), thumbnails of the 2D ones. **View**: a 2D asset over a checkerboard at a zoom (Fit, 1:1, the wheel about the cursor; a middle drag pans, a middle double click centres), its pixel grid, a sheet's cells, or the animation player: an action's clip with its pivot, or **All directions** side by side on one clock; Play/Pause, frame step (< >), Frame, Speed (0.1–4x) and Loop (one setting for every sheet, kept in `editor_settings.json`; off, a one-shot action such as `death` holds its last frame); images are drawn nearest (no filtering or mipmaps, shrunk too: `Renderer::imguiNearest`); hovering gives the texel and cell. A model is rendered offscreen with its textures, orbited by dragging, zoomed by the wheel, with Wireframe and Turntable; an untextured model (a stray export without its `.mtl`) shows its textured namesake when there is one. **Info**: sizes, cells and clips, parts, bounds, textures. Console `ed_asset [name] [clip\|sheet] [action=<a>] [all\|one] [play\|pause] [loop\|once] [speed=<x>] [wire\|solid] [spin] [probe]` (names keep their root, `assets/` may be left out; `probe`: the share of the view the model covers) |
 
 The tabs and the Tables and UI workspaces are the engine's, the same for every game. Only the Level
 tab's contents come from the game. File > Data tables opens the Tables tab. The last tab is kept
@@ -187,6 +216,16 @@ Tweaked cells are amber, with the old value in the tooltip (`docs/engine/tweaks.
 **Audio player (Quick Edit).** The Audio tab's player, compact: a file picked from a list, play /
 pause, stop, the position, loop, volume, pitch (sounds) or fade (music), and the bus volumes. Ticked
 on Quick Edit's Settings > View page (`audio`); it starts hidden.
+
+**Whose music.** The studio has its own music: its track, whether it plays and where, kept with
+shuffle and the loop mode in `editor_settings.json` (`audio_player`). Entering the studio plays it
+only if it was playing when the studio was left; the game's music players (`suspendMusicPlayers`,
+`sound.h`) wait meanwhile and go on where they were once the studio is left. In play and Quick Edit
+the music is the game's and the player shows what plays. Using the player there changes the game's
+music, and it holds in play (Stop stays stopped, a picked track plays on, the playlist goes on) while
+the game's music players wait; its **Game's music** button hands the music back to them, from where
+they were. Loop all plays
+the music library's next track at a track's end, loop off stops after the last, loop one repeats.
 
 **Data tables are core.** The engine's table store (`data_tables.h`) finds every
 `assets/data/*.csv` by itself. The editor host gives it to the tables window when the game
@@ -209,7 +248,7 @@ Tweaks panel, by decision (`docs/design/STUDIO.md`).
 Saved custom layouts come later (`docs/design/STUDIO.md`). The code that saves and switches them is
 kept (`workspaces.h`, console `ed_workspace [<name>|save <name>|delete <name>]`); the bar's
 Workspace menu is gone. Quick Edit has no tabs: it is one layout that keeps itself per game
-(`game_layout.ini`).
+(`imgui_layout.ini`).
 
 ## The editor host: how a game gets the editor
 
@@ -234,8 +273,9 @@ the loop, the `Scene` and the `Player`. The editor attaches to that host as its 
   studio resumes it), or with `ed_studio_return` 1 (Settings) the game stopped (the first time as if
   launched, the level from its file; after that, the studio's document and camera). A small square
   shows the game's simulation in the studio's menu bar and Quick Edit's bar: green running,
-  yellow paused, red stopped (watch `ed_sim`: 2, 1, 0). Quick Edit's Camera panel holds free rotation
-  (over an iso view); a game's panel its live controls (`addEditorViewControl`; Squadfare: the
+  yellow paused, red stopped (watch `ed_sim`: 2, 1, 0). Free rotation (over an iso view) is in the View
+  menu and a game's panel (`Editor::cameraControls`; Squadfare's View), one setting for Quick Edit (off
+  at first) and one for the studio (on at first), kept in `editor_settings.json`; a game's panel holds its live controls (`addEditorViewControl`; Squadfare: the
   pixel camera's zoom and density).
 - **Pixel view:** a game whose `EditorLayer::pixelView` is true (Squadfare) draws the studio's ortho
   iso viewport through its pixel camera too (`GameView::PixelTool`; docs/engine/pixelcam.md). The
@@ -322,8 +362,9 @@ scale, duplicate, delete...). A new tool or action is one more entry in `Editor:
 
 ## Views and gizmos
 
-- The 3D view is the game frame. The editor draws overlay meshes (selection, grid, ghost) and
-  wireframes (`Renderer::drawOverlayWire`).
+- The 3D view is the game frame (B), with the debug target (C) and the editor target (D) over it. The
+  editor draws its overlay meshes (gizmos, ghost) and wireframes into D with `EditorOverlay::mesh` and
+  `EditorOverlay::wire` (`dangine/editor/overlay.h`), never into the picture.
 - The ortho views are 2D wireframe drawings made from the level data with `VectorCanvas`
   (`vector_canvas.h`, on Blend2D) and `cad_geometry.h` (snapping, picking, feature edges of the real
   meshes, so slopes show as true lines).

@@ -86,5 +86,6 @@ Hit applyHit(Scene& scene, const HitRequest& request) {
 
 void onHit(HitFn fn) { detail::state().hit.push_back(std::move(fn)); }
 void onDeath(HitFn fn) { detail::state().death.push_back(std::move(fn)); }
+void clearSubscribers() { detail::state().hit.clear(), detail::state().death.clear(); }
 
 } // namespace dangine::combat

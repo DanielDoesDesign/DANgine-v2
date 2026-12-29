@@ -11,7 +11,7 @@ class PostGameScreen {
 public:
     enum class Choice { None, Return, PlayAgain };
     // While the match is won or lost.
-    Choice draw(dangine::Renderer& r, glm::vec2 canvas, const Match& match);
+    Choice draw(const dangine::Canvas2D& r, glm::vec2 canvas, const Match& match);
 };
 
 } // namespace squadfare

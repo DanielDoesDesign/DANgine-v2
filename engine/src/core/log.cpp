@@ -17,6 +17,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
+#include <ctime>
 #include <deque>
 #include <filesystem>
 #include <map>
@@ -28,6 +29,18 @@ namespace {
 
 constexpr std::size_t kMaxLines = 4000;
 constexpr std::string_view kGeneral = "general";
+
+// The local time of day, in seconds since midnight (G_Logger stamps its lines with the system clock).
+std::uint32_t clockNow() {
+    const std::time_t now = std::time(nullptr);
+    std::tm local{};
+#ifdef _WIN32
+    localtime_s(&local, &now);
+#else
+    localtime_r(&now, &local);
+#endif
+    return static_cast<std::uint32_t>(local.tm_hour * 3600 + local.tm_min * 60 + local.tm_sec);
+}
 
 struct OutputState {
     bool enabled = true;
@@ -190,7 +203,7 @@ void write(Level level, std::string_view category, std::string_view message, std
     if (const auto it = s.seen.find(category); it == s.seen.end()) s.seen.emplace(std::string(category), true);
     if (!keptLocked(s, level, category)) return;
     ++s.counts[static_cast<std::size_t>(level)];
-    Entry e{++s.seq, t, level, std::string(category), std::string(message), 1, entity};
+    Entry e{++s.seq, t, level, std::string(category), std::string(message), 1, entity, clockNow()};
     // The same line among the last few: folded into it, moved to the end with a new seq (a reader's
     // `since` cursor still sees it). Stdout and the file print the first, then x10, x100, ...
     bool folded = false;
@@ -261,6 +274,12 @@ std::vector<Entry> hudEntries() {
     State& s = state();
     std::lock_guard lock(s.mutex);
     return {s.hud.begin(), s.hud.end()};
+}
+
+std::uint64_t hudSeq() {
+    State& s = state();
+    std::lock_guard lock(s.mutex);
+    return s.hud.empty() ? 0 : s.hud.back().seq;
 }
 
 void clearHud() {

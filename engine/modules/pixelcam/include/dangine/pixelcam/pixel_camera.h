@@ -5,7 +5,7 @@
 //  - snaps to whole texels in its own plane, so static things never shimmer, and gives the part of
 //    a texel back as a sub-pixel shift of the blit (with a 1-texel border), so motion stays smooth;
 //  - scales the frame up with the smooth-pixel filter (pc_upscale);
-//  - sets the screen layer's canvas (UILayer::Screen, pc_ui_height lines) for a HUD that keeps its
+//  - sets the hud's canvas (Renderer::hud, stage B7, pc_ui_height lines) for a HUD that keeps its
 //    size and place whatever the zoom, and projects world points onto it (toScreen) for health
 //    bars and damage numbers that follow the unsnapped camera.
 //
@@ -13,7 +13,7 @@
 //   init:   pixelCamera_.attach(ctx.renderer);            // cvars, watches, the frame-size hook
 //   update: pixelCamera_.update(dt);                      // the zoom moves toward pc_zoom
 //   render: const Camera cam = pixelCamera_.view(target, yaw, pitch); // in play; draw the world with cam
-//           pixelCamera_.beginScreenUI(); ... drawText(...) ...; pixelCamera_.endScreenUI();
+//           const Canvas2D hud = r.hud(); hud.drawText(...);  // in screenCanvas() pixels
 // An editor viewport drawn the pixel way calls viewFrom(its camera) instead: the same snap and blit,
 // framed by that camera's own ortho height (its zoom), not pc_zoom, at the game's zoom-0 lines.
 // A frame without view() or viewFrom() is drawn as the engine sizes it, nearest, unshifted.
@@ -64,10 +64,7 @@ public:
     // frame is sized first): as chunky as the game whatever the viewport's zoom.
     Camera viewFrom(const Camera& camera);
 
-    // Between these, drawRect / drawText / drawImage go to the screen layer (screenCanvas() pixels).
-    void beginScreenUI();
-    void endScreenUI();
-    // The screen layer's canvas this frame (pc_ui_height lines, the shown picture's aspect).
+    // The hud's canvas this frame (Renderer::hud: pc_ui_height lines, the shown picture's aspect).
     glm::vec2 screenCanvas() const { return canvas_; }
     // A world point on the screen canvas, through the unsnapped camera of the last view(). True when
     // in front of the camera (it may still be off the canvas).

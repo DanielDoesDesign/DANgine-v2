@@ -142,7 +142,7 @@ int conversationChoices(const Scene& scene);
 // walked off. Call once per game update, before dialogueSystem.
 void conversationSystem(Scene& scene, float dt);
 // The choice list, small and near the bottom of the screen (on the UI canvas, after the HUD).
-void drawConversation(const Scene& scene, Renderer& renderer);
+void drawConversation(const Scene& scene, const Canvas2D& canvas); // canvas: a 2D stage's (Renderer::pixel2d / hud)
 // Console command `convo` and watches sb_convo_node (node index, -1 none) and sb_convo_choices.
 void registerConversationCommands(Scene& scene);
 

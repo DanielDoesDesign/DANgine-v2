@@ -5,6 +5,8 @@
 #include <dangine/scene.h>
 #include <dangine/scene_node.h>
 
+#include <algorithm>
+
 namespace dangine {
 
 Camera cameraFrom(const Transform& world, const CameraLens& lens) {
@@ -17,8 +19,10 @@ Camera cameraFrom(const Transform& world, const CameraLens& lens) {
         if (const CVar* fov = cvars().find("r_fov")) c.fovY = glm::radians(fov->asFloat());
     c.ortho = lens.ortho;
     c.orthoHeight = lens.orthoHeight;
-    c.nearPlane = lens.nearPlane;
     c.farPlane = lens.farPlane;
+    // An orthographic view does not change with the eye's distance, so it sees behind the eye as far
+    // as in front: a level larger than the camera's distance is not cut off by the near plane.
+    c.nearPlane = lens.ortho ? std::min(lens.nearPlane, -lens.farPlane) : lens.nearPlane;
     return c;
 }
 

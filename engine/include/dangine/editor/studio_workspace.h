@@ -23,6 +23,9 @@ ImGuiID studioDock(ImGuiViewport* vp, const char* id, bool& checked, const std::
 
 struct StudioEffects {
     std::function<void(ImGuiViewport* vp, Renderer* renderer)> workspace; // the tab's panels, each frame it shows
+    // The tab's sub-viewports (its preview), each frame it shows: called during the frame's render, before the
+    // panels (ImGui), so a panel shows what this drew (Renderer::beginSubViewport).
+    std::function<void(Renderer& renderer)> render;
     std::string hint;                                                    // the studio's hint bar on the tab
     std::function<std::string()> describe;                               // its state, for MCP (ed_effects)
 };

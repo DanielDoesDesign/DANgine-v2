@@ -17,7 +17,7 @@ one `"environment"` object (`dangine/environment.h`, `engine/src/scene/environme
   their light into vertex colours (the sandbox's grid, terrain, scene levels) keep it. The tile kind
   makes its meshes lit and sets `LevelView::environmentLit`, so the entities follow the environment
   too: models draw their plain-colour copies (`ModelAsset::litMeshes`) and `Draw3D` shapes their white
-  copies (`Draw3D::litMesh`) through `Renderer::drawMeshLit` (lit by the sun on their normals, plus
+  copies (`Draw3D::litMesh`) through `r.world().drawMeshLit` (lit by the sun on their normals, plus
   the scene's lights), and `lightingSystem` does not bake them. Every such level has a sun, whether
   or not the day and night cycle runs (it is off unless the level turns it on, as `lights_test` does).
 - **Fog** with `inOrtho` (`FogSettings`): under an orthographic camera it is measured along the view

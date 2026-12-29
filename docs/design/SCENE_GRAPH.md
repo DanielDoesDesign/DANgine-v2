@@ -58,7 +58,7 @@ edit mode vs the studio", "Cameras as a class hierarchy", "F10 opens the studio 
   `pc_res_scale`), not keys; the wheel read once a frame and the zoom closing fast.
 - ~~Sim state~~ done: the green / yellow / red square, `ed_studio_return` (pause by default).
 - ~~The pixel camera per viewport~~ done: `PixelCamera::viewFrom`, `GameView::PixelTool`,
-  `EditorLayer::pixelView`, `ed_pixel_view`; the editor's 3D window shows `shownTexture()`.
+  `EditorLayer::pixelView`, `ed_pixel_view`; the editor's 3D window shows `shownTexture()` (now `viewportTexture()`, RENDER_PIPELINE.md step 2).
 - ~~Game settings out of the core~~ done: the sandbox's `r_fov`, `ed_freeze_world`, `ed_animate`,
   `r_height`, `ed_level` move to its editor layer (the sandbox not rebuilt: it is parked).
 - ~~Free rotation and the editor's rig~~ done: in F4 and the studio the iso camera hangs on a

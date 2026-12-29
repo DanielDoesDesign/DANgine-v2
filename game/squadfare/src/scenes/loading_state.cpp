@@ -70,9 +70,9 @@ void LoadingState::update(Scene& scene, float) {
 }
 
 void LoadingState::render(Scene&, SceneFrame& f) {
-    Renderer& r = f.frame.renderer;
-    r.clear({0.04f, 0.05f, 0.06f, 1.0f});
-    const glm::vec2 ui = r.uiSize();
+    f.frame.renderer.clear({0.04f, 0.05f, 0.06f, 1.0f});
+    const Canvas2D r = f.frame.renderer.pixel2d(); // the loading screen, in the frame's pixels
+    const glm::vec2 ui = r.size();
     const std::string title = "LOADING " + load_.level;
     const float w = std::floor(std::min(ui.x * 0.6f, 240.0f)), h = 6.0f;
     const float x = std::floor((ui.x - w) * 0.5f), y = std::floor(ui.y * 0.5f);

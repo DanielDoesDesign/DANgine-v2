@@ -6,6 +6,7 @@
 #include <dangine/editor/editor.h>
 
 #include <dangine/cvar.h>
+#include <dangine/profiler.h>
 #include <dangine/scene.h>
 #include <dangine/scene_node.h>
 #include <dangine/scene_tree.h>
@@ -62,9 +63,19 @@ void Editor::sceneTreeUi() {
     }
 
     // The entities: what is selected, and its ancestors (opened when the selection moved elsewhere).
-    const std::vector<SceneTreeNode> nodes = sceneTreeNodes(*scene_);
     const EntityId selEntity = blockSel_ ? kNoEntity : (selected_ >= 0 ? entityFor(selected_) : treeEntity_);
     const bool selectionMoved = selected_ != treeShown_.first || blockSel_ != treeShown_.second || treeEntity_ != treeShownEntity_;
+    // The rows: rebuilt only when the scene's structure changed (Registry::structure: an entity or a
+    // component came or went, a parent changed), another scene, or an eye was clicked.
+    const std::uint64_t structure = scene_->registry.structure();
+    if (treeNodesStale_ || structure != treeNodesStructure_ || scene_ != treeNodesScene_) {
+        treeNodes_ = sceneTreeNodes(*scene_);
+        treeNodesStructure_ = structure;
+        treeNodesScene_ = scene_;
+        treeNodesStale_ = false;
+        ++treeBuilds_;
+    }
+    const std::vector<SceneTreeNode>& nodes = treeNodes_;
     treeShown_ = {selected_, blockSel_};
     treeShownEntity_ = treeEntity_;
     std::set<EntityId> openPath;
@@ -107,7 +118,7 @@ void Editor::sceneTreeUi() {
         if (!matches(label)) return next;
         ImGui::PushID(static_cast<int>(n.id));
         bool shown = !n.viewHidden;
-        if (eye(std::to_string(n.id), shown)) setViewHidden(*scene_, n.id, !shown);
+        if (eye(std::to_string(n.id), shown)) setViewHidden(*scene_, n.id, !shown), treeNodesStale_ = true;
         const bool isSel = n.id == selEntity;
         const bool leaf = n.children == 0 || !filter.empty();
         if (!leaf && selectionMoved && openPath.count(n.id) && n.id != selEntity) ImGui::SetNextItemOpen(true);
@@ -119,9 +130,9 @@ void Editor::sceneTreeUi() {
         ImGui::PopStyleColor(colours);
         const bool rowClicked = ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen();
         const bool rowHovered = ImGui::IsItemHovered();
-        if (n.actorLayer) { // on the actor layer: its own pass at window resolution, not in the frame
+        if (n.smooth) { // on the smooth sprites stage: its own pass at window resolution, not in the frame
             ImGui::SameLine();
-            ImGui::TextColored(ImVec4(0.45f, 0.75f, 1.0f, 1.0f), "[actor layer]");
+            ImGui::TextColored(ImVec4(0.45f, 0.75f, 1.0f, 1.0f), "[smooth sprites]");
         }
         if (rowClicked) {
             if (n.levelIndex >= 0) select(n.levelIndex);
@@ -171,10 +182,7 @@ void Editor::sceneTreeUi() {
 void Editor::spawnedUi() {
     Registry& reg = scene_->registry;
     const EntityId e = treeEntity_;
-    const SceneTreeNode* n = nullptr;
-    const std::vector<SceneTreeNode> nodes = sceneTreeNodes(*scene_);
-    for (const SceneTreeNode& m : nodes)
-        if (m.id == e) n = &m;
+    const std::optional<SceneTreeNode> n = sceneTreeNode(*scene_, e); // this one only, not the whole tree
     if (!n) return ImGui::TextDisabled("Nothing selected");
     ImGui::Text("%s  (entity %u)", n->kind.c_str(), static_cast<unsigned>(e));
     ImGui::TextDisabled("Spawned by the game: not in the level file");
@@ -203,16 +211,26 @@ void Editor::spawnedUi() {
     if (ImGui::CollapsingHeader("Components", ImGuiTreeNodeFlags_DefaultOpen)) componentsUi(e);
 }
 
-// The entity's components, Unity style: a folding section per reflected component (the engine's and
-// the game's, reflect.h) with a control per field, edited live; the others named below them. An edit
-// becomes a tweak (tweaks.h) when its control is let go: for this placed entity or its whole kind.
+// The entity's components, Unity style: a folding section per component it carries, the game's too
+// (componentTypes). An agent's slots come first under "Agent slots" (agentSlots: Intent, Controller,
+// Movement, its body, BodyState, Brain, Visual), the empty ones named; then the rest. A reflected
+// component (reflect.h) shows its fields: edited live, each edit a tweak (tweaks.h) when its control
+// is let go, for this placed entity or its whole kind; run-time state (DANGINE_REFLECT_LIVE) is shown
+// read only. The others say they have no reflected fields.
 void Editor::componentsUi(EntityId e) {
+    DANGINE_ZONE("components");
     commitTweak();
     Registry& reg = scene_->registry;
-    std::vector<const TypeInfo*> shown;
-    for (const TypeInfo* t : reflectedComponents())
-        if (t->has(reg, e)) shown.push_back(t);
-    if (!shown.empty() && kTweaksEnabled) {
+    const std::vector<ComponentType> comps = componentTypes(*scene_, e);
+    const std::vector<const TypeInfo*> types = reflectedComponents(); // a copy: once, not per component
+    const auto reflected = [&](const std::string& name) -> const TypeInfo* {
+        for (const TypeInfo* t : types)
+            if (t->name == name && t->has(reg, e)) return t;
+        return nullptr;
+    };
+    const auto carries = [&](std::string_view name) { return std::ranges::any_of(comps, [&](const ComponentType& c) { return c.name == name; }); };
+    const bool tweakable = std::ranges::any_of(comps, [&](const ComponentType& c) { const TypeInfo* t = reflected(c.name); return t && !t->live; });
+    if (tweakable && kTweaksEnabled) {
         const Name* name = reg.get<Name>(e);
         const LevelRef* ref = reg.get<LevelRef>(e);
         const bool kind = name && !name->kind.empty(), placed = ref && ref->index >= 0;
@@ -231,22 +249,45 @@ void Editor::componentsUi(EntityId e) {
             ImGui::EndDisabled();
         }
     }
-    for (const TypeInfo* t : shown) {
-        ImGui::PushID(t->name.c_str());
-        if (ImGui::TreeNodeEx(t->name.c_str(), ImGuiTreeNodeFlags_SpanAvailWidth | ImGuiTreeNodeFlags_FramePadding)) {
-            componentFieldsUi(e, *t);
+    const auto section = [&](const ComponentType& c, const char* slot, const char* help) {
+        const TypeInfo* t = reflected(c.name);
+        ImGui::PushID(c.full.c_str());
+        const std::string title = slot && c.name != slot ? std::format("{}   {}", slot, c.name) : c.name;
+        const bool open = ImGui::TreeNodeEx(title.c_str(), ImGuiTreeNodeFlags_SpanAvailWidth | ImGuiTreeNodeFlags_FramePadding);
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("%s%s%s%s", c.full.c_str(), help ? "\n" : "", help ? help : "", t && t->live ? "\nlive: read only" : "");
+        if (open) {
+            if (!t) ImGui::TextDisabled("No fields shown: not reflected (reflect.h)");
+            else if (t->live) {
+                ImGui::BeginDisabled();
+                componentFieldsUi(e, *t);
+                ImGui::EndDisabled();
+            } else componentFieldsUi(e, *t);
             ImGui::TreePop();
         }
         ImGui::PopID();
+    };
+    if (comps.empty()) return ImGui::TextDisabled("No components");
+    const bool agent = carries("Intent") && carries("Controller") && carries("BodyState");
+    if (agent) {
+        ImGui::SeparatorText("Agent slots");
+        const bool anyBody = carries("AgentBody") || carries("ProbedBody");
+        for (const AgentSlot& slot : agentSlots()) {
+            const auto it = std::ranges::find(comps, std::string_view(slot.component), &ComponentType::name);
+            if (it != comps.end()) {
+                section(*it, slot.slot, slot.help);
+                continue;
+            }
+            const std::string_view name = slot.component;
+            if ((name == "AgentBody" || name == "ProbedBody") && (anyBody || name == "ProbedBody")) continue; // one body, or "Body: none" once
+            ImGui::TextDisabled("   %s: %s", name == "AgentBody" ? "Body" : slot.slot, "empty");
+            ImGui::SetItemTooltip("%s", slot.help);
+        }
+        ImGui::SeparatorText("Components");
     }
-    std::string line;
-    for (const std::string& c : componentsOf(*scene_, e))
-        if (std::ranges::none_of(shown, [&](const TypeInfo* t) { return t->name == c; })) line += (line.empty() ? "" : ", ") + c;
-    if (shown.empty() && line.empty()) return ImGui::TextDisabled("None of the engine's (the game's own are not reflected yet)");
-    if (!line.empty()) {
-        ImGui::PushTextWrapPos(0.0f);
-        ImGui::TextDisabled("Also: %s", line.c_str());
-        ImGui::PopTextWrapPos();
+    for (const ComponentType& c : comps) {
+        if (agent && std::ranges::any_of(agentSlots(), [&](const AgentSlot& s) { return c.name == s.component; })) continue;
+        section(c, nullptr, nullptr);
     }
 }
 
@@ -347,13 +388,15 @@ void Editor::layerUi() {
         {"world", {"r_show_collision", "Collision shapes", K::Toggle}},
         {"world", {"r_light_bands", "Light bands", K::Int, 0.0f, 16.0f, "%.0f", "0 = smooth"}},
         {"world", {"r_brightness", "Brightness", K::Float, 0.5f, 2.0f}},
-        {"screen", {"ui_scale", "UI pixel size", K::Int, 0.0f, 8.0f, "%.0f", "0 = auto"}},
-        {"screen", {"r_fps", "Frame rate", K::Toggle}},
+        {"hud", {"ui_scale", "UI pixel size", K::Int, 0.0f, 8.0f, "%.0f", "0 = auto"}},
+        {"hud", {"r_fps", "Frame rate", K::Toggle}},
         {"debug", {"dbg_parents", "Parent lines", K::Toggle}},
         {"debug", {"dbg_origins", "Origins", K::Toggle}},
         {"debug", {"dbg_bounds", "Bounds", K::Toggle}},
         {"debug", {"dbg_names", "Names", K::Toggle}},
         {"debug", {"dbg_cameras", "Cameras", K::Toggle}},
+        {"debug", {"dbg_pick", "Pick boxes", K::Toggle}},
+        {"debug", {"dbg_ai", "AI", K::Toggle}},
     };
     bool any = false;
     for (const auto& [layer, setting] : kSettings) {

@@ -48,7 +48,7 @@ public:
     // Picks a main-menu item by its label (console / tests): "continue", "new game", "gallery", ...
     Action choose(const std::string& label);
     // Draws the open screen into the UI canvas.
-    void draw(Renderer& r, double time);
+    void draw(const Canvas2D& r, double time); // a 2D stage's canvas (Renderer::pixel2d / hud)
 
 private:
     std::vector<std::string> mainItems() const;

@@ -36,7 +36,7 @@ bool inside(glm::vec2 p, float x, float y, float w, float h) { return p.x >= x &
 int wrapIndex(int i, int n) { return n > 0 ? (i % n + n) % n : 0; }
 
 // A RichTextLabel: each paragraph wrapped to the width.
-void paragraphs(Renderer& r, float x, float y, float w, std::string_view text) {
+void paragraphs(const Canvas2D& r, float x, float y, float w, std::string_view text) {
     const int maxChars = std::max(8, static_cast<int>(w / kCharW));
     std::size_t start = 0;
     while (start <= text.size()) {
@@ -49,7 +49,7 @@ void paragraphs(Renderer& r, float x, float y, float w, std::string_view text) {
 }
 
 // A toggle button: lit while pressed.
-bool toggleButton(Renderer& r, const ScreenPointer& p, float x, float y, float w, float h, std::string_view label, bool pressed, bool focused) {
+bool toggleButton(const Canvas2D& r, const ScreenPointer& p, float x, float y, float w, float h, std::string_view label, bool pressed, bool focused) {
     return screenButton(r, p, x, y, w, h, label, pressed || focused);
 }
 } // namespace
@@ -80,7 +80,7 @@ const char* PauseMenu::mode() const {
     return "free";
 }
 
-PauseMenu::Choice PauseMenu::draw(Renderer& r, glm::vec2 canvas, const ScreenPointer& p) {
+PauseMenu::Choice PauseMenu::draw(const Canvas2D& r, glm::vec2 canvas, const ScreenPointer& p) {
     const float s = canvas.y / kSourceHeight;
     const glm::vec2 off = kRootOffset * s;
     Input& in = input();

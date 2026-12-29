@@ -1,10 +1,11 @@
 #pragma once
 // Prefab thumbnails for the editor's Place palette: each prefab spawned alone into a scratch
-// scene (PrefabRegistry::scratch) and rendered offscreen from a 3/4 view fitted to its bounds (Renderer::beginOffscreen).
+// scene (PrefabRegistry::scratch) and rendered offscreen from a 3/4 view fitted to its bounds (a sub-viewport: Renderer::beginSubViewport).
 // Built lazily, a few milliseconds per frame, so the editor never hitches.
 #include <dangine/renderer.h>
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -13,6 +14,7 @@
 namespace dangine {
 
 struct Scene;
+struct PrefabRegistry;
 
 // The thumbnail cache. Create one in the editor; call update every frame until ready().
 class Thumbnails {
@@ -65,6 +67,10 @@ private:
 // null or "" shows all). `selected` is an index into thumbs.names(); a click sets it and returns
 // true. Thumbnails still building show as blank buttons.
 bool prefabPalette(const Thumbnails& thumbs, int& selected, const char* filter = nullptr, float cell = 64.0f);
+// The same in the prefabs' folders (PrefabRegistry::groupOf, a heading each), only the prefabs `show`
+// accepts (null: all): the editor's Place panels.
+bool prefabPalette(const Thumbnails& thumbs, const PrefabRegistry& prefabs, int& selected, const std::function<bool(std::string_view)>& show,
+                   const char* filter = nullptr, float cell = 64.0f);
 
 // The thumbs_test console command on `thumbs` (requestContactSheet).
 void registerThumbnailCommands(Thumbnails& thumbs);

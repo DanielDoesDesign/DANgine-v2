@@ -36,7 +36,7 @@ keeps the view (the source's `t_up` / `t_down`): below 1 the same picture in chu
 (the snap space: the camera's frame when its rotation last changed, so the grid stays fixed to the
 world while the camera moves, and restarts when it turns). Static things then land on the same texels
 every frame and never shimmer. The snap moved the camera by part of a texel (`texelError`, within
-±0.5 texels); the blit gives it back by showing the frame shifted by that much (`BlitSettings::source`),
+±0.5 texels); the blit gives it back by showing the frame shifted by that much (`MainSubViewport::shown`),
 the margin round the shown part hiding the edge. The picture moves smoothly, by fractions of a
 texel, though everything in it was drawn on whole texels. It snaps while zooming too (the texels
 keep their size); `pc_snap 0` turns it off.
@@ -55,8 +55,8 @@ with graphics: drawn on the screen layer (never upscaled or in the low-res frame
 from the world through the camera on its texel grid, and grown or shrunk with the zoom like the world's pixel art at
 their own resolution. Game code does no conversion: an entity with a `ScreenSprite` and a
 `Transform` (`dangine/pixelcam/screen_sprite.h`), parented to what it follows (its Transform the
-offset, scene_node.h), is drawn by `drawScreenSprites(scene, camera, renderer)` inside
-`beginScreenUI` / `endScreenUI`, at its shown (blended) pose. `density` is its pixels per world
+offset, scene_node.h), is drawn by `drawScreenSprites(scene, camera, r.hud())` on the hud, at its
+shown (blended) pose. `density` is its pixels per world
 texel (2: twice the world's resolution); `scaleWithZoom` off keeps its zoom-0 size; `pivot` is the
 point of it on the anchor; `visible` hides it. With `snap` (on by default) its point is its
 parent's snapped point plus the offset rounded to whole texels (`screenSpriteAnchor`), so it steps
@@ -73,14 +73,13 @@ picture's own size, each item's projection mapped from its place in the frame to
 exactly, sub-pixel offsets included, so it stays on the world underneath as the view zooms and shifts.
 
 **Smooth-pixel upscale.** `pc_upscale 1` (the module's default) scales the frame up with
-`BlitFilter::SmoothPixel`, after t3ssel8r: texels stay hard, but each texel edge is blended over one
+`Upscale::SmoothPixel`, after t3ssel8r: texels stay hard, but each texel edge is blended over one
 screen pixel. At fractional scales no texel comes out a pixel wider than its neighbour, and the
 sub-pixel shift above is visible as smooth motion instead of a jump. `pc_upscale 0` is nearest.
 
-**The screen layer (Q10).** Between `beginScreenUI` and `endScreenUI`, `drawRect` / `drawText` /
-`drawImage` go to `UILayer::Screen`: drawn after the upscale over the whole scene area (not the
-picture: it never depends on the blit), on a canvas `pc_ui_height` lines tall (360) at the area's
-aspect (`screenCanvas()`). A HUD there keeps its size and place at every zoom level and does not
+**The hud (Q10).** What is drawn on `Renderer::hud()` (the viewport's HUD stage, B7) goes after the
+upscale over the whole scene area (not the picture: it never depends on the blit), on a canvas
+`pc_ui_height` lines tall (360) at the area's aspect (`screenCanvas()`), which the pixel camera sets. A HUD there keeps its size and place at every zoom level and does not
 slide with the snap. The low-res UI canvas still
 works as before (it zooms and shifts with the picture).
 
@@ -94,23 +93,23 @@ texel of it. The cursor ray and the
 editor's picking use `windowCamera()`: the unsnapped camera framing only the shown part, so window
 pixels map to the world exactly at every zoom.
 
-**The actor layer (engine core, branch `port-smooth-player`).** Sprites with `SpriteVisual::actorLayer`
-(`SpriteStyle::actorLayer`) skip the low-res frame: after the upscale they are drawn into a target of
+**Smooth sprites (engine core, the viewport's stage B2).** Sprites with `SpriteVisual::smooth`
+(`SpriteStyle::smooth`) skip the low-res frame: after the upscale they are drawn into a target of
 their own at the picture's size (1080p, whatever the zoom), through the frame camera mapped onto the
 picture. Their art is sampled as hard texels, so it keeps the world's texel size while its position
 is tracked per screen pixel. While an actor moves (its blended pose differs from its tick pose) it is
 not texel-snapped; when it stops, it snaps for the frame it lands on. A pixel is dropped where the
-world frame's depth at its texel is nearer, with a slack of 0.4 m (`kActorDepthSlack`) so feet and
-blob shadows on the ground do not flicker out: buildings and terrain hide actors as before. Squadfare
-puts every agent on it (`sf_actor_layer`, 1). The scene tree shows the layer (`[actor layer]`,
-`layer=actors`).
+world frame's depth at its texel is nearer, with a slack of 0.4 m (`kSmoothDepthSlack`) so feet and
+blob shadows on the ground do not flicker out: buildings and terrain hide agents as before. Squadfare
+puts every agent on it (`sf_smooth_sprites`, 1). The scene tree shows the layer (`[smooth sprites]`,
+`layer=smooth`). It was called the actor layer until step 6 of `docs/design/RENDER_PIPELINE.md`.
 
 | Watch | What |
 |---|---|
-| `r_actor_sprites` | sprites drawn on the layer last frame |
-| `r_actor_layer_w`, `r_actor_layer_h` | the layer's size (the picture's) |
+| `r_smooth_sprites` | sprites drawn on the layer last frame (the sprites stage's are `r_sprites`) |
+| `r_smooth_layer_w`, `r_smooth_layer_h` | the layer's size (the picture's) |
 | `r_player_x`, `r_player_y` | the player's point on the layer (pixels, bottom-left) |
-| `r_actor_probe` | cvar, 0: with 1 the two rows below are measured (a GPU readback each frame: costs ~10 ms, debug only) |
+| `r_smooth_probe` | cvar, 0: with 1 the two rows below are measured (a GPU readback each frame: costs ~10 ms, debug only) |
 | `r_player_pixels` | the player's pixels that passed the depth test (GPU count, a few frames late): ~4000 in the open, 0 behind a building |
 | `r_probe_depth`, `r_probe_scene`, `r_probe_tx`, `r_probe_ty` | the player's depth at its feet, the world frame's depth at that texel, and the texel |
 
@@ -124,12 +123,11 @@ pixelCamera_.attach(ctx.renderer);
 // update (per tick)
 pixelCamera_.update(dt);
 // render, in play
-const Camera cam = pixelCamera_.view(target, yaw, pitch); // sets the blit and the screen canvas
+const Camera cam = pixelCamera_.view(target, yaw, pitch); // configures the main sub-viewport and the hud's canvas
 drawLevel(scene, r, cam, ...);
-pixelCamera_.beginScreenUI();
-r.drawText(6, 6, "HUD", white);
-if (glm::vec2 p; pixelCamera_.toScreen(enemyHead, p)) drawHealthBar(r, p);
-pixelCamera_.endScreenUI();
+const Canvas2D hud = r.hud();
+hud.drawText(6, 6, "HUD", white);
+if (glm::vec2 p; pixelCamera_.toScreen(enemyHead, p)) drawHealthBar(hud, p);
 ```
 
 The module sizes the frame through `setFrameSizeHook` (`app.h`), but only after a frame that called
@@ -180,9 +178,9 @@ middle of the picture: numbers from pixels, no image).
 ## What the engine core provides
 
 The module drives generic renderer mechanisms (`renderer.h`, @ref rendering), each usable without it:
-`reserveTarget` / `targetCapacity` / `targetAllocations` / `frameTextureExtent`, `setBlit`
-(`BlitSettings`: a source rectangle with fractions, `BlitFilter`), `setUILayer` / `setScreenCanvas`
-(the screen layer), `requestWindowRead` / `takeWindowRead` (the presented window as numbers, for
+`reserveTarget` / `targetCapacity` / `targetAllocations` / `frameTextureExtent`, `setMainSubViewport`
+(`MainSubViewport`: the part shown, a rectangle with fractions, and the `Upscale`), `hud()` / `setScreenCanvas`
+(the HUD stage), `requestWindowRead` / `takeWindowRead` (the presented window as numbers, for
 probes), and `setFrameSizeHook` (`app.h`). The debug-draw overlay and the free cursor follow
 the blit's source, so they stay lined up with the world.
 

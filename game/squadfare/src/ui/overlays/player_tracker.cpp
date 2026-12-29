@@ -96,7 +96,7 @@ void updatePlayerTracker(Scene&) {
     if (ScreenSprite* s = sprite()) s->visible = g_on->asBool();
 }
 
-void drawPlayerTrackerHud(Renderer& renderer, float x, float y) {
+void drawPlayerTrackerHud(const Canvas2D& renderer, float x, float y) {
     const bool on = g_on && g_on->asBool();
     renderer.drawText(x, y, on ? "tracker on (sf_tracker)" : "tracker off (sf_tracker)", on ? glm::vec4(0.98f, 0.92f, 0.77f, 1.0f) : glm::vec4(0.55f, 0.55f, 0.6f, 1.0f));
 }

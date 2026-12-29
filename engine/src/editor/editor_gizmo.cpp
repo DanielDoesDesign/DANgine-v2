@@ -4,6 +4,7 @@
 // geometry (gizmo3d meshes) drawn by the renderer's full-resolution overlay pass, on top of the
 // world; it is picked and dragged with rays, from the studio's cursor or the in-game crosshair.
 #include <dangine/editor/editor.h>
+#include <dangine/editor/overlay.h>
 
 #include <dangine/editor/editor_math.h>
 #include <dangine/editor/gizmo3d.h>
@@ -239,18 +240,18 @@ void Editor::drawGizmo(Renderer& r) {
         for (int i = 0; i < 3; ++i) {
             if (!gizmoRingOn(i)) continue;
             const glm::vec3 axis = gizmo3d::ringIndex(gizmoDrag_) == i ? gizmoDir_ : gizmoRingAxis(i);
-            r.drawOverlayMesh(gizmoMeshes_[2], gizmo3d::axisTransform(o, axis, len), // the radius they are picked at
+            EditorOverlay::mesh(r, gizmoMeshes_[2], gizmo3d::axisTransform(o, axis, len), // the radius they are picked at
                               lit == gizmo3d::ringHandle(i) ? hot : ringColor[i]);
         }
         const float yaw = glm::radians(item()->value("yaw", 0.0f)); // where it faces now: local +x
-        r.drawOverlayMesh(gizmoMeshes_[0], gizmo3d::axisTransform(o, {std::cos(yaw), 0.0f, -std::sin(yaw)}, len * 0.85f),
+        EditorOverlay::mesh(r, gizmoMeshes_[0], gizmo3d::axisTransform(o, {std::cos(yaw), 0.0f, -std::sin(yaw)}, len * 0.85f),
                           glm::vec4(1.0f, 0.8f, 0.3f, 0.6f));
     } else {
         const MeshHandle handle = gizmo_ == Gizmo::Scale ? gizmoMeshes_[1] : gizmoMeshes_[0];
         for (int a = 0; a < 3; ++a) {
             if (!gizmoAxisOn(a)) continue;
             const glm::vec3 axis = gizmoDrag_ == a ? gizmoDir_ : gizmoAxis(a);
-            r.drawOverlayMesh(handle, gizmo3d::axisTransform(o, axis, len), lit == a ? hot : axisColor[a]);
+            EditorOverlay::mesh(r, handle, gizmo3d::axisTransform(o, axis, len), lit == a ? hot : axisColor[a]);
         }
         if (gizmo_ == Gizmo::Move) { // the squares between two arrows: drag across that plane
             gizmo3d::Handles h;
@@ -262,11 +263,11 @@ void Editor::drawGizmo(Renderer& r) {
                 gizmo3d::planeAxes(n, a, b);
                 if (!gizmoAxisOn(a) || !gizmoAxisOn(b)) continue;
                 const glm::vec4 c = lit == kPlane + n ? glm::vec4(hot.r, hot.g, hot.b, 0.85f) : glm::vec4(glm::vec3(axisColor[n]), 0.55f);
-                r.drawOverlayMesh(gizmoMeshes_[3], gizmo3d::planeTransform(h, n), c);
+                EditorOverlay::mesh(r, gizmoMeshes_[3], gizmo3d::planeTransform(h, n), c);
             }
         }
     }
-    r.drawOverlayMesh(gizmoMeshes_[3], glm::scale(glm::translate(glm::mat4(1.0f), o), glm::vec3(0.1f * len)), glm::vec4(1.0f));
+    EditorOverlay::mesh(r, gizmoMeshes_[3], glm::scale(glm::translate(glm::mat4(1.0f), o), glm::vec3(0.1f * len)), glm::vec4(1.0f));
 }
 
 // Where a dragged block would land: `blockDistance_` along the ray under the cursor, snapped; the
@@ -290,9 +291,9 @@ void Editor::drawPlayerStart(Renderer& r) {
     const glm::vec3 eye = viewCamera().position; // standing on it: it would fill the view
     if (glm::length(glm::vec2(eye.x - s->position.x, eye.z - s->position.z)) < 1.0f) return;
     const glm::vec4 green(0.35f, 0.95f, 0.45f, 0.85f);
-    r.drawOverlayMesh(gizmoMeshes_[3], glm::scale(glm::translate(glm::mat4(1.0f), s->position + glm::vec3(0.0f, 0.9f, 0.0f)), glm::vec3(0.12f, 1.8f, 0.12f)), green);
+    EditorOverlay::mesh(r, gizmoMeshes_[3], glm::scale(glm::translate(glm::mat4(1.0f), s->position + glm::vec3(0.0f, 0.9f, 0.0f)), glm::vec3(0.12f, 1.8f, 0.12f)), green);
     const float yaw = glm::radians(s->yawDeg); // facing: forward is (-sin, -cos) in X / Z
-    r.drawOverlayMesh(gizmoMeshes_[0], gizmo3d::axisTransform(s->position + glm::vec3(0.0f, 1.6f, 0.0f), {-std::sin(yaw), 0.0f, -std::cos(yaw)}, 0.8f), green);
+    EditorOverlay::mesh(r, gizmoMeshes_[0], gizmo3d::axisTransform(s->position + glm::vec3(0.0f, 1.6f, 0.0f), {-std::sin(yaw), 0.0f, -std::cos(yaw)}, 0.8f), green);
 }
 
 // The chip's ghost: a translucent box where the block would land.
@@ -301,7 +302,7 @@ void Editor::drawChipGhost(Renderer& r) {
     const glm::vec3 size = glm::max(blockSize_, glm::vec3(0.05f));
     glm::mat4 m = glm::translate(glm::mat4(1.0f), chipBase_ + glm::vec3(0.0f, size.y * 0.5f, 0.0f));
     m = glm::rotate(m, glm::radians(chipYaw_), glm::vec3(0.0f, 1.0f, 0.0f)); // + yaw: local +x towards -Z
-    r.drawOverlayMesh(gizmoMeshes_[3], glm::scale(m, size), glm::vec4(0.35f, 0.86f, 0.9f, 0.4f));
+    EditorOverlay::mesh(r, gizmoMeshes_[3], glm::scale(m, size), glm::vec4(0.35f, 0.86f, 0.9f, 0.4f));
 }
 
 // The Block tool's panel: what the next block is, the chip to drag, and the gizmo's mode.

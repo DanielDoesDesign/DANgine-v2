@@ -44,6 +44,17 @@ struct Stat {
     float calls = 0.0f; // per frame, on average
 };
 
+// One zone name's figures summed over every place it runs (a "raycast" under the hover pick, the hint
+// line and the tile pick, together): per frame, its time and calls. A zone inside one of the same
+// name is part of it, not counted again.
+struct Total {
+    std::string name;
+    bool game = false;
+    float avgMs = 0.0f, maxMs = 0.0f;
+    float calls = 0.0f; // per frame, on average
+    int paths = 0;      // the places (zone paths) it runs under
+};
+
 bool on();
 // The engine loop's frame: begin at its top, end at its bottom (only while on()).
 void beginFrame(std::uint64_t index);
@@ -54,6 +65,8 @@ int count();
 const Frame& frame(int i);
 // Each zone's figures over the last `frames` frames, in tree order.
 std::vector<Stat> stats(int frames);
+// The names that run under two or more paths, summed (Total), slowest first.
+std::vector<Total> totals(int frames);
 // The frame with the longest time among the last `frames`, or -1.
 int worstFrame(int frames);
 void reset(); // forget the kept frames

@@ -1,6 +1,7 @@
 #include <dangine/scene_helpers.h>
 
 #include <dangine/agent.h>
+#include <dangine/ai/brain.h>
 #include <dangine/camera/iso_camera.h>
 #include <dangine/components.h>
 #include <dangine/core_systems.h>
@@ -12,11 +13,13 @@
 #include <dangine/settings_dialog.h>
 #include <dangine/math.h>
 #include <dangine/player.h>
+#include <dangine/probe.h>
 #include <dangine/scene.h>
 #include <dangine/scene_node.h>
 
 #include <glm/trigonometric.hpp>
 
+#include <format>
 #include <utility>
 #include <vector>
 
@@ -27,6 +30,7 @@ struct Helper {
     const char* cvar;
     const char* label;
     const char* help;
+    const char* fallback = "1";
 };
 constexpr Helper kHelpers[] = {
     {"dbg_parents", "Parent lines", "screen helper: a line from each child entity to its parent"},
@@ -34,10 +38,29 @@ constexpr Helper kHelpers[] = {
     {"dbg_bounds", "Bounding boxes", "screen helper: boxes round solids, character bodies and sprite quads"},
     {"dbg_names", "Names", "screen helper: each entity's name above it"},
     {"dbg_cameras", "Cameras", "screen helper: camera entities, an iso camera's focus and a line to it"},
+    {"dbg_pick", "Pick boxes", "screen helper: the box the editor's picker tests for each entity (the hovered one brighter)", "0"},
+    {"dbg_ai", "AI", "screen helper: over each agent, its brain and state as small text, after the game's coloured state squares"},
 };
 int g_drawn = 0;
 int g_hookBoxes = 0; // boxes the bounds hooks gave last frame
 std::vector<BoundsHook> g_boundsHooks;
+std::vector<AiBadgeHook> g_aiHooks;
+
+// dbg_ai: the agent's badge, above its box.
+void drawAiBadge(const Scene& scene, EntityId e, const Transform& shown) {
+    const Registry& reg = scene.registry;
+    AiBadge badge;
+    if (const Brain* b = reg.get<Brain>(e))
+        badge.text = b->state.empty() ? b->type : std::format("{}: {} {:.1f}s", b->type, b->state, b->stateTime);
+    else if (const Controller* c = reg.get<Controller>(e))
+        badge.text = c->kind;
+    for (const AiBadgeHook& hook : g_aiHooks) hook(scene, e, badge);
+    // Its height from its body or pick box: cheap (not its children's bounds, each frame).
+    float height = 1.8f;
+    if (const AgentBody* a = reg.get<AgentBody>(e); a && a->body) height = a->body->settings().height;
+    else if (const PickBox* p = reg.get<PickBox>(e)) height = p->max.y;
+    debug::badge({shown.position.x, shown.position.y + height + 0.15f, shown.position.z}, badge.swatches, badge.text);
+}
 
 bool on(const char* cvar) {
     const CVar* v = cvars().find(cvar);
@@ -49,6 +72,8 @@ const glm::vec4 kOrigin{1.0f, 1.0f, 1.0f, 0.8f};
 const glm::vec4 kBounds{0.4f, 1.0f, 0.4f, 0.9f};
 const glm::vec4 kSolid{1.0f, 0.55f, 0.2f, 0.9f};
 const glm::vec4 kCamera{1.0f, 0.3f, 1.0f, 1.0f};
+const glm::vec4 kPick{1.0f, 0.9f, 0.2f, 0.45f};
+const glm::vec4 kPickHover{1.0f, 1.0f, 0.4f, 1.0f};
 
 // Its box: a solid's own, a character's (width and height at its feet), a sprite's quad.
 void drawBounds(const Registry& reg, EntityId e, const Transform& shown) {
@@ -72,7 +97,7 @@ void drawBounds(const Registry& reg, EntityId e, const Transform& shown) {
 
 void registerSceneHelpers() {
     for (const Helper& h : kHelpers) {
-        cvars().add(h.cvar, "1", h.help);
+        cvars().add(h.cvar, h.fallback, h.help);
         persistEngineSetting(h.cvar); // kept between runs
     }
     addEngineSettingsPage({"Helpers", [] { // F12 > Settings > Helpers
@@ -83,12 +108,13 @@ void registerSceneHelpers() {
 }
 
 void addBoundsHook(BoundsHook hook) { g_boundsHooks.push_back(std::move(hook)); }
+void addAiBadgeHook(AiBadgeHook hook) { g_aiHooks.push_back(std::move(hook)); }
 
 void drawSceneHelpers(const Scene& scene) {
     const bool parents = on("dbg_parents"), origins = on("dbg_origins"), bounds = on("dbg_bounds"), names = on("dbg_names"),
-               cameras = on("dbg_cameras");
+               cameras = on("dbg_cameras"), pick = on("dbg_pick"), ai = on("dbg_ai");
     g_drawn = g_hookBoxes = 0;
-    if (!parents && !origins && !bounds && !names && !cameras) return;
+    if (!parents && !origins && !bounds && !names && !cameras && !pick && !ai) return;
     const Registry& reg = scene.registry;
     Registry& mut = const_cast<Registry&>(reg);
     mut.each<Transform>([&](EntityId e, Transform& t) {
@@ -104,6 +130,9 @@ void drawSceneHelpers(const Scene& scene) {
             draw::line(shown.position, shown.position + math::viewDir(glm::radians(shown.yawDeg)) * 0.5f, {kOrigin});
         }
         if (bounds) drawBounds(reg, e, shown);
+        if (AABB box; pick && pickBox(const_cast<Scene&>(scene), e, box))
+            draw::box(box.min, box.max, {e == scene.highlight ? kPickHover : kPick});
+        if (ai && reg.has<Intent>(e) && reg.has<BodyState>(e)) drawAiBadge(scene, e, shown);
         if (names)
             if (const Name* n = reg.get<Name>(e); n && !n->kind.empty() && !camera) debug::text(shown.position + glm::vec3(0.0f, 2.1f, 0.0f), n->kind);
         if (cameras && camera) {

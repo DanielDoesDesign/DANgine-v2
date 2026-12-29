@@ -78,6 +78,8 @@ bool flag(const nlohmann::json& entry, const char* key) {
 void addLightPrefabs(Scene& scene) {
     Scene* s = &scene;
     PrefabRegistry& p = scene.prefabs;
+    p.engineOwned.push_back(kPoint);
+    p.engineOwned.push_back(kSpot);
     p.names = [prev = std::move(p.names)]() -> const std::vector<std::string_view>& {
         static std::vector<std::string_view> all;
         all = prev ? prev() : std::vector<std::string_view>();

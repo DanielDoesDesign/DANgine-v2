@@ -33,3 +33,9 @@ against the bounds of an entity and all its child nodes, so a building made of p
 is selected by clicking any of its shapes.
 
 Upload a shape once and copy the `Draw3D` for each node that shows it; `draw3D` does not cache.
+
+## Primitive prefabs
+
+`primitive_prefabs.h`: `addPrimitivePrefabs(scene)` registers `box`, `sphere`, `cylinder` and `ramp`
+as engine prefabs (folder Primitives, the editor's Place panel). Params `size` ("x y z" metres) and
+`colour` ("r g b"); each stands on its position. A shape of one size is uploaded once and shared.

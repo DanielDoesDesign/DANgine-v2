@@ -284,9 +284,9 @@ void cutsceneSystem(Scene& scene, float dt, bool skip) {
 
 const Camera& cutsceneCamera() { return g.camera; }
 
-void drawCutscene(Renderer& r) {
+void drawCutscene(const Canvas2D& r) {
     if (!g.active) return;
-    const glm::vec2 ui = r.uiSize();
+    const glm::vec2 ui = r.size();
     if (g.letterbox) {
         const float bar = std::floor(ui.y * 0.1f);
         r.drawRect(0, 0, ui.x, bar, {0, 0, 0, 1});

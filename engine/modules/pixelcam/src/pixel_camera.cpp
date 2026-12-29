@@ -75,7 +75,7 @@ void PixelCamera::attach(Renderer& renderer, const ZoomConfig& config) {
     watch("pc_texel_err_peak", pc([](PixelCamera& c) { return c.errPeak_; }), "largest |texel error| since pc_peak_reset");
     watch("pc_snap", pc([](PixelCamera& c) { return c.snapping_ ? 1 : 0; }), "the pixel camera snapped this frame (zooming too; off with pc_snap 0)");
     watch("pc_shift", pc([](PixelCamera& c) { return c.shifting_ ? 1 : 0; }), "the blit was shifted by the snap's remainder this frame (pc_shift)");
-    watch("pc_upscale", pc([](PixelCamera& c) { return c.renderer_->blit().filter == BlitFilter::SmoothPixel ? 1 : 0; }),
+    watch("pc_upscale", pc([](PixelCamera& c) { return c.renderer_->mainSubViewport().upscale == Upscale::SmoothPixel ? 1 : 0; }),
           "the filter the frame on screen was upscaled with: 0 nearest, 1 smooth pixel (pc_upscale, in play)");
     watch("pc_capacity_w", pc([](PixelCamera& c) { return c.renderer_->targetCapacity().x; }), "low-res target storage width");
     watch("pc_capacity_h", pc([](PixelCamera& c) { return c.renderer_->targetCapacity().y; }), "low-res target storage height");
@@ -134,12 +134,10 @@ void PixelCamera::attach(Renderer& renderer, const ZoomConfig& config) {
         const glm::ivec2 cap = zoomCapacity(aspect, config_);
         if (allocBase_ < 0) allocBase_ = static_cast<long long>(renderer_->targetAllocations());
         renderer_->reserveTarget(cap.x, cap.y); // allocated once, at the largest zoom-out
-        hookInternal_ = glm::ivec2(-1);
-        if (sizedBy_ > 0.0f) { // a viewport's own camera: the game's zoom-0 lines over its ortho height, low-res at any size
-            const float lines = std::clamp(config_.baseHeight * std::max(resScale_->asFloat(), 0.01f), config_.minHeight, config_.maxHeight);
-            return glm::ivec2(std::max(1, static_cast<int>(lines * aspect)), static_cast<int>(lines));
-        }
-        const ZoomSize zs = zoomSize(zoom_, aspect, config_, resScale_->asFloat());
+        // A viewport's own camera (the studio's iso view): the zoom level its ortho height would be in
+        // the game, so its texels are the game's (texelsPerMetre, then the resolution cap).
+        const float zoom = sizedBy_ > 0.0f ? std::log2(sizedBy_ * config_.texelsPerMetre / std::max(config_.baseHeight, 1.0f)) : zoom_;
+        const ZoomSize zs = zoomSize(zoom, aspect, config_, resScale_->asFloat());
         hookInternal_ = zs.internal;
         hookShown_ = zs.shown;
         hookTexelsPerMetre_ = zs.texelsPerMetre;
@@ -150,7 +148,7 @@ void PixelCamera::attach(Renderer& renderer, const ZoomConfig& config) {
 void PixelCamera::detach() {
     if (!renderer_) return;
     setFrameSizeHook({});
-    renderer_->setBlit({});              // the next state (a 2D menu) shows its whole frame
+    renderer_->setMainSubViewport({}); // the next state (a 2D menu) shows its whole frame
     renderer_->setScreenCanvas({0.0f, 0.0f});
     for (const char* name : kWatches) unwatch(name);
     if (g_attached == this) g_attached = nullptr;
@@ -182,8 +180,8 @@ Camera PixelCamera::view(const glm::vec3& target, float yaw, float pitch, float 
     cam.orthoHeight = static_cast<float>(internal_.y) / texelsPerMetre; // the whole frame: every texel 1/64 m (below the cap)
     cam.yaw = yaw;
     cam.pitch = pitch;
-    cam.nearPlane = 0.1f;
     cam.farPlane = distance * 2.0f + 100.0f;
+    cam.nearPlane = -cam.farPlane; // ortho: behind the eye too (a level wider than the distance is not cut)
     cam.position = target - cam.forward() * distance;
     return finish(cam, target);
 }
@@ -194,8 +192,14 @@ Camera PixelCamera::viewFrom(const Camera& camera) {
     internal_ = {renderer_->targetWidth(), renderer_->targetHeight()};
     Camera cam = camera;
     cam.ortho = true;
-    orthoHeight_ = sizedBy_ = std::max(cam.orthoHeight, 0.01f);
-    shown_ = glm::vec2(internal_ - 2 * kBorder);
+    sizedBy_ = std::max(cam.orthoHeight, 0.01f); // the frame-size hook sizes the next frame by it
+    if (internal_ == hookInternal_) { // sized for it: the game's texels, the camera's height shown
+        shown_ = hookShown_;
+        cam.orthoHeight = static_cast<float>(internal_.y) / hookTexelsPerMetre_;
+    } else {
+        shown_ = glm::vec2(internal_ - 2 * kBorder);
+    }
+    orthoHeight_ = cam.orthoHeight * shown_.y / static_cast<float>(std::max(internal_.y, 1));
     return finish(cam, cam.position + cam.forward() * 40.0f);
 }
 
@@ -212,11 +216,12 @@ Camera PixelCamera::finish(const Camera& cam, const glm::vec3& target) {
     target_ = target;
     takeProbe();
 
-    BlitSettings blit;
+    // The main sub-viewport's settings: the zoom's sub-rectangle, shifted by the snap's remainder, and the upscale.
+    MainSubViewport main;
     shifting_ = snapping_ && shiftOn_->asBool();
-    blit.source = source_ = blitSource(internal_, shown_, shifting_ ? snap_.texelError : glm::vec2(0.0f));
-    blit.filter = upscale_->asInt() == 1 ? BlitFilter::SmoothPixel : BlitFilter::Nearest;
-    renderer_->setBlit(blit);
+    main.shown = source_ = blitSource(internal_, shown_, shifting_ ? snap_.texelError : glm::vec2(0.0f));
+    main.upscale = upscale_->asInt() == 1 ? Upscale::SmoothPixel : Upscale::Nearest;
+    renderer_->setMainSubViewport(main);
     canvas_ = screenCanvasFor(shown_, std::max(uiHeight_->asFloat(), 1.0f));
     renderer_->setScreenCanvas(canvas_);
 
@@ -246,13 +251,6 @@ void PixelCamera::takeProbe() {
     }
     probeColours_ = static_cast<double>(colours.size());
     probeHash_ = static_cast<double>(hash);
-}
-
-void PixelCamera::beginScreenUI() {
-    if (renderer_) renderer_->setUILayer(UILayer::Screen);
-}
-void PixelCamera::endScreenUI() {
-    if (renderer_) renderer_->setUILayer(UILayer::Frame);
 }
 
 bool PixelCamera::toScreen(const glm::vec3& world, glm::vec2& out) const {

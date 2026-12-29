@@ -88,6 +88,7 @@ public:
         return static_cast<Rml::TextureHandle>(renderer->createTexture(size.x, size.y, rgba.data()));
     }
     void ReleaseTexture(Rml::TextureHandle texture) override {
+        if (rmlShutDown()) return; // at exit: the renderer (and its GL context) is gone already
         if (renderer && texture) renderer->destroyTexture(static_cast<TextureHandle>(texture));
     }
 
@@ -130,9 +131,11 @@ struct Preview {
     std::string shown; // the panel open in it
 };
 
+// Kept for the whole run (never destroyed), as the module's own interfaces: RmlUi still refers to
+// its render interface until Rml::Shutdown, which runs at exit after function statics are gone.
 Preview& preview() {
-    static Preview p;
-    return p;
+    static Preview* p = new Preview;
+    return *p;
 }
 
 std::vector<std::string> panelNames() {
@@ -144,7 +147,7 @@ std::vector<std::string> panelNames() {
     return out;
 }
 
-bool drawPanel(std::string_view name, Renderer& r, glm::vec2 size) {
+bool drawPanel(std::string_view name, Renderer& r, glm::vec2 size, float zoom, glm::vec2 pan) {
     Preview& p = preview();
     p.render.renderer = &r;
     if (!p.manager) p.manager = std::make_unique<PanelManager>(&p.render);
@@ -157,12 +160,20 @@ bool drawPanel(std::string_view name, Renderer& r, glm::vec2 size) {
     // The canvas the game's UI is laid out for (about 400 lines), scaled to fill the room.
     const float scale = std::max(1.0f, std::floor(size.y / 400.0f));
     const glm::vec2 canvas = size / scale;
-    p.render.list = ImGui::GetWindowDrawList();
-    p.render.origin = ImGui::GetCursorScreenPos();
-    p.render.scale = scale;
-    p.manager->frame(r, canvas, FrameInput{});
+    // Zoomed about the area's centre, then panned; the panel's own clips nest inside the area's.
+    const ImVec2 corner = ImGui::GetCursorScreenPos();
+    zoom = std::max(zoom, 0.05f);
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    dl->PushClipRect(corner, {corner.x + size.x, corner.y + size.y}, true);
+    r.imguiNearest(dl, true); // pixel art and pixel fonts: nearest, no mipmaps
+    p.render.list = dl;
+    p.render.origin = {corner.x + size.x * 0.5f * (1.0f - zoom) + pan.x, corner.y + size.y * 0.5f * (1.0f - zoom) + pan.y};
+    p.render.scale = scale * zoom;
+    p.manager->frame(r.pixel2d(), canvas, FrameInput{}); // drawn by PreviewRender into the window, not on this canvas
     p.render.endFrame();
     p.render.list = nullptr;
+    r.imguiNearest(dl, false);
+    dl->PopClipRect();
     ImGui::Dummy({size.x, size.y});
     return true;
 }

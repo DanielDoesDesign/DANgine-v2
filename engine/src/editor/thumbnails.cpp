@@ -2,6 +2,8 @@
 
 #include <dangine/components.h>
 #include <dangine/dangine.h>
+#include <dangine/primitives.h>
+#include <dangine/scene_node.h>
 #include <dangine/rigs.h>
 #include <dangine/scene.h>
 
@@ -105,6 +107,15 @@ void Thumbnails::build(Scene& scene, Renderer& r, std::size_t index) {
         glm::vec3 a, b;
         if (v.rig) rigBounds(*v.rig, a, b), grow(lo, hi, placed(t, 0.0f), a, b);
     });
+    sc.registry.each<Draw3D, Transform>([&](EntityId e, Draw3D& d, Transform&) { // primitives, a building's parts (through their parents)
+        if (d.mesh) grow(lo, hi, worldTransform(sc.registry, e), d.boundsMin, d.boundsMax);
+    });
+    // A light shows nothing: a small ball in its colour where it shines from.
+    static const Draw3D lamp = prim::draw3D(r, prim::sphere(0.25f, 0.5f));
+    const auto lampAt = [](const Transform& t, const LightSource& l) {
+        return glm::translate(glm::mat4(1.0f), t.position + glm::vec3(0.0f, l.height, 0.0f));
+    };
+    sc.registry.each<LightSource, Transform>([&](EntityId, LightSource& l, Transform& t) { grow(lo, hi, lampAt(t, l), lamp.boundsMin, lamp.boundsMax); });
     if (lo.x > hi.x) lo = glm::vec3(-0.5f), hi = glm::vec3(0.5f); // nothing to see
 
     // 3/4 view from the front right, orthographic, fitted to the bounds.
@@ -130,8 +141,8 @@ void Thumbnails::build(Scene& scene, Renderer& r, std::size_t index) {
     cam.orthoHeight = std::max(vhi.x - vlo.x, vhi.y - vlo.y) * 1.08f;
 
     TextureHandle& tex = textures_[index];
-    tex = r.createRenderTexture(size_, size_);
-    if (tex && r.beginOffscreen(tex, kBackground)) {
+    tex = r.createSubViewport(size_, size_);
+    if (tex && r.beginSubViewport(tex, kBackground)) {
         r.setCamera(cam);
         r.setFog({});
         sc.registry.each<ModelVisual, Transform>([&](EntityId e, ModelVisual& m, Transform& t) {
@@ -140,18 +151,24 @@ void Thumbnails::build(Scene& scene, Renderer& r, std::size_t index) {
             if (const Tint* t2 = sc.registry.get<Tint>(e)) tint *= t2->color;
             const glm::mat4 mm = placed(t, m.lift);
             for (std::size_t i = 0; i < m.model->meshes.size(); ++i) {
-                r.drawMesh(m.model->meshes[i], m.model->textures[i], mm, glm::vec4(tint, 1.0f));
+                r.world().drawMesh(m.model->meshes[i], m.model->textures[i], mm, glm::vec4(tint, 1.0f));
             }
         });
         sc.registry.each<RigVisual, Transform>([&](EntityId, RigVisual& v, Transform& t) {
             if (v.rig) drawRig(r, *v.rig, nullptr, placed(t, 0.0f), glm::vec4(v.tint, 1.0f)); // rest pose
         });
+        sc.registry.each<Draw3D, Transform>([&](EntityId e, Draw3D& d, Transform&) {
+            if (d.mesh) r.world().drawMesh(d.mesh, 0, worldTransform(sc.registry, e), glm::vec4(d.colour, 1.0f));
+        });
+        sc.registry.each<LightSource, Transform>([&](EntityId, LightSource& l, Transform& t) {
+            r.world().drawMesh(lamp.mesh, 0, lampAt(t, l), glm::vec4(glm::min(l.color, glm::vec3(1.0f)), 1.0f));
+        });
         sc.registry.each<SpriteVisual, Transform>([&](EntityId e, SpriteVisual& s, Transform& t) {
             const Tint* t2 = sc.registry.get<Tint>(e);
-            r.drawSprite(s.texture, t.position + glm::vec3(0.0f, s.lift, 0.0f), s.size, spriteFrame(0, s.frames),
+            r.sprites().drawSprite(s.texture, t.position + glm::vec3(0.0f, s.lift, 0.0f), s.size, spriteFrame(0, s.frames),
                          glm::vec4(t2 ? t2->color : glm::vec3(1.0f), 1.0f));
         });
-        r.endOffscreen();
+        r.endSubViewport();
     }
     imguiIds_[index] = r.imguiTexture(tex);
     ++built_;
@@ -206,44 +223,73 @@ bool Thumbnails::saveContactSheet(Renderer& r, const std::string& path, int colu
     return savePng(path, w, h, sheet.data());
 }
 
-bool prefabPalette(const Thumbnails& thumbs, int& selected, const char* filter, float cell) {
-    const std::vector<std::string_view>& names = thumbs.names();
+namespace {
+// One palette cell: the thumbnail (a blank button while it builds) and its caption; true when clicked.
+bool paletteCell(const Thumbnails& thumbs, int i, std::string_view name, bool isSelected, float cell) {
     const ImGuiStyle& style = ImGui::GetStyle();
     const float item = cell + style.FramePadding.x * 2.0f;
-    const int columns = std::max(1, static_cast<int>((ImGui::GetContentRegionAvail().x + style.ItemSpacing.x) /
-                                                     (item + style.ItemSpacing.x)));
+    ImGui::PushID(i);
+    ImGui::BeginGroup();
+    if (isSelected) ImGui::PushStyleColor(ImGuiCol_Button, style.Colors[ImGuiCol_ButtonActive]);
+    const std::uintptr_t tex = thumbs.texture(name);
+    const bool hit = tex ? ImGui::ImageButton("##thumb", static_cast<ImTextureID>(tex), ImVec2(cell, cell), ImVec2(0, 1),
+                                              ImVec2(1, 0))
+                         : ImGui::Button("...", ImVec2(item, item));
+    if (isSelected) ImGui::PopStyleColor();
+    // Caption, clipped to the cell.
+    const ImVec2 at = ImGui::GetCursorScreenPos();
+    const float lineH = ImGui::GetTextLineHeight();
+    const std::string label(name);
+    const float tw = ImGui::CalcTextSize(label.c_str()).x;
+    ImGui::Dummy(ImVec2(item, lineH));
+    ImGui::GetWindowDrawList()->PushClipRect(at, ImVec2(at.x + item, at.y + lineH), true);
+    ImGui::GetWindowDrawList()->AddText(ImVec2(at.x + std::max(0.0f, (item - tw) * 0.5f), at.y),
+                                        ImGui::GetColorU32(isSelected ? ImGuiCol_Text : ImGuiCol_TextDisabled), label.c_str());
+    ImGui::GetWindowDrawList()->PopClipRect();
+    ImGui::EndGroup();
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", label.c_str());
+    ImGui::PopID();
+    return hit;
+}
+
+int paletteColumns(float cell) {
+    const ImGuiStyle& style = ImGui::GetStyle();
+    const float item = cell + style.FramePadding.x * 2.0f;
+    return std::max(1, static_cast<int>((ImGui::GetContentRegionAvail().x + style.ItemSpacing.x) / (item + style.ItemSpacing.x)));
+}
+} // namespace
+
+bool prefabPalette(const Thumbnails& thumbs, int& selected, const char* filter, float cell) {
+    const std::vector<std::string_view>& names = thumbs.names();
+    const int columns = paletteColumns(cell);
     bool clicked = false;
     int shown = 0;
     for (int i = 0; i < static_cast<int>(names.size()); ++i) {
         const std::string_view name = names[static_cast<std::size_t>(i)];
         if (!containsNoCase(name, filter)) continue;
         if (shown++ % columns) ImGui::SameLine();
-        ImGui::PushID(i);
-        ImGui::BeginGroup();
-        const bool isSelected = i == selected;
-        if (isSelected) ImGui::PushStyleColor(ImGuiCol_Button, style.Colors[ImGuiCol_ButtonActive]);
-        const std::uintptr_t tex = thumbs.texture(name);
-        const bool hit = tex ? ImGui::ImageButton("##thumb", static_cast<ImTextureID>(tex), ImVec2(cell, cell), ImVec2(0, 1),
-                                                  ImVec2(1, 0))
-                             : ImGui::Button("...", ImVec2(item, item));
-        if (isSelected) ImGui::PopStyleColor();
-        // Caption, clipped to the cell.
-        const ImVec2 at = ImGui::GetCursorScreenPos();
-        const float lineH = ImGui::GetTextLineHeight();
-        const std::string label(name);
-        const float tw = ImGui::CalcTextSize(label.c_str()).x;
-        ImGui::Dummy(ImVec2(item, lineH));
-        ImGui::GetWindowDrawList()->PushClipRect(at, ImVec2(at.x + item, at.y + lineH), true);
-        ImGui::GetWindowDrawList()->AddText(ImVec2(at.x + std::max(0.0f, (item - tw) * 0.5f), at.y),
-                                            ImGui::GetColorU32(isSelected ? ImGuiCol_Text : ImGuiCol_TextDisabled),
-                                            label.c_str());
-        ImGui::GetWindowDrawList()->PopClipRect();
-        ImGui::EndGroup();
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", label.c_str());
-        ImGui::PopID();
-        if (hit) {
-            selected = i;
-            clicked = true;
+        if (paletteCell(thumbs, i, name, i == selected, cell)) selected = i, clicked = true;
+    }
+    return clicked;
+}
+
+bool prefabPalette(const Thumbnails& thumbs, const PrefabRegistry& prefabs, int& selected, const std::function<bool(std::string_view)>& show,
+                   const char* filter, float cell) {
+    const std::vector<std::string_view>& names = thumbs.names();
+    // The folders in the registry's order, then the others as they come.
+    std::vector<std::string_view> folders(prefabs.groups.begin(), prefabs.groups.end());
+    for (std::string_view n : names)
+        if (const std::string_view g = prefabs.groupOf(n); std::ranges::find(folders, g) == folders.end()) folders.push_back(g);
+    const int columns = paletteColumns(cell);
+    bool clicked = false;
+    for (std::string_view folder : folders) {
+        int shown = 0;
+        for (int i = 0; i < static_cast<int>(names.size()); ++i) {
+            const std::string_view name = names[static_cast<std::size_t>(i)];
+            if (prefabs.groupOf(name) != folder || (show && !show(name)) || !containsNoCase(name, filter)) continue;
+            if (shown == 0) ImGui::SeparatorText(std::string(folder).c_str());
+            if (shown++ % columns) ImGui::SameLine();
+            if (paletteCell(thumbs, i, name, i == selected, cell)) selected = i, clicked = true;
         }
     }
     return clicked;

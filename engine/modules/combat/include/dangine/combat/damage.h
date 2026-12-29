@@ -75,9 +75,11 @@ Hit applyHit(Scene& scene, const HitRequest& request);
 
 // Subscribers (a game's; called in the order added). onHit: every hit that landed (also knockback
 // only). onDeath: right after the hit that took Health to 0. Both run inside applyHit, after the
-// combat systems' loops, so they may create and destroy entities.
+// combat systems' loops, so they may create and destroy entities. The lists live for the process:
+// a game that registers them per level (holding the level's own objects) calls clearSubscribers first.
 using HitFn = std::function<void(Scene&, const Hit&)>;
 void onHit(HitFn fn);
 void onDeath(HitFn fn);
+void clearSubscribers(); // drops every onHit and onDeath subscriber
 
 } // namespace dangine::combat

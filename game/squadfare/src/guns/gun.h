@@ -43,6 +43,7 @@ struct GunSpec {
     float latch = 2.0f;     //   from the aim, metres
     std::string ammo;       // an ammo.csv id the gun uses up (the scene's ammo_type); empty: free
     std::string model;      // the gun in hand (gun_visual.h): an OBJ, from the source's gun scene
+    float scale = 1.0f;     // its size: the tweak on the model's own (baked into the model later); the hand's and the floor pickup's
     // The inventory station's catalog (items/resources/gun_catalog.tres, GunEntry):
     int cost = 0;                     // coins
     int baseAmmo = 0;                 // base_ammo_count: ammo granted per stack bought

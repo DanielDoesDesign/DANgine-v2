@@ -7,6 +7,7 @@
 // Tools: game-specific MCP tools (e.g. "player_goto"). Arguments arrive as JSON text;
 // handlers run on the main thread between frames. Register them in App::onInit.
 #include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -18,6 +19,8 @@ namespace dangine {
 void watch(std::string_view name, std::function<double()> getter, std::string_view description = {});
 // Removes a watch (call before whatever the getter reads goes away).
 void unwatch(std::string_view name);
+// A watch's value now; none when no watch has that name.
+std::optional<double> readWatch(std::string_view name);
 
 // What a tool handler returns: text for the MCP client, and whether it counts as an error.
 struct ToolReply {

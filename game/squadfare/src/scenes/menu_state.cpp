@@ -45,10 +45,9 @@ void MenuState::goTo(Page page) {
 }
 
 void MenuState::render(Scene&, SceneFrame& f) {
-    Renderer& r = f.frame.renderer;
-    r.setUILayer(UILayer::Frame);
-    r.clear({0.0f, 0.0f, 0.0f, 1.0f});
-    const glm::vec2 canvas = r.uiSize();
+    f.frame.renderer.clear({0.0f, 0.0f, 0.0f, 1.0f});
+    const Canvas2D r = f.frame.renderer.pixel2d(); // the menu, in the frame's pixels (stage A4)
+    const glm::vec2 canvas = r.size();
     // The backdrop: TextureRect, stretch_mode 5 (keep aspect, centred), modulate 0.17.
     if (backdrop_ && backdropSize_.x > 0.0f && backdropSize_.y > 0.0f) {
         const float scale = std::min(canvas.x / backdropSize_.x, canvas.y / backdropSize_.y);

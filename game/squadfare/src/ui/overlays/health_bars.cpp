@@ -36,14 +36,14 @@ bool hiddenChain(const Registry& reg, EntityId e) {
 }
 
 // The label: white with a black outline (theme_override_constants/outline_size), centred in a box.
-void label(Renderer& r, float cx, float cy, const std::string& text) {
+void label(const Canvas2D& r, float cx, float cy, const std::string& text) {
     const float x = cx - static_cast<float>(text.size()) * kCharW * 0.5f, y = cy - kLineH * 0.5f + 2.0f;
     for (const glm::vec2 d : {glm::vec2(-1, 0), glm::vec2(1, 0), glm::vec2(0, -1), glm::vec2(0, 1)}) draw::screenText(r, x + d.x, y + d.y, text, kOutline);
     draw::screenText(r, x, y, text, kText);
 }
 
 // A ProgressBar from (x0, y0) to (x1, y1) in texels from the anchor.
-void bar(Renderer& r, const pixelcam::ScreenAnchor& a, float x0, float y0, float x1, float y1, float t, const glm::vec4& back, const glm::vec4& fill) {
+void bar(const Canvas2D& r, const pixelcam::ScreenAnchor& a, float x0, float y0, float x1, float y1, float t, const glm::vec4& back, const glm::vec4& fill) {
     const float s = a.scale, x = a.at.x + x0 * s, y = a.at.y + y0 * s, w = (x1 - x0) * s, h = std::max((y1 - y0) * s, 1.0f);
     draw::screenRect(r, x, y, w, h, back);
     if (t > 0.0f) draw::screenRect(r, x, y, w * std::clamp(t, 0.0f, 1.0f), h, fill);
@@ -61,7 +61,7 @@ void registerHealthBars() {
     watch("sf_health_bars", [] { return g_drawn; }, "Squadfare: health bars drawn last frame (ui/overlays/health_bars.h)");
 }
 
-void drawHealthBars(Renderer& r, Scene& scene, const pixelcam::PixelCamera& camera) {
+void drawHealthBars(const Canvas2D& r, Scene& scene, const pixelcam::PixelCamera& camera) {
     Registry& reg = scene.registry;
     int drawn = 0;
     const glm::vec2 canvas = camera.screenCanvas();

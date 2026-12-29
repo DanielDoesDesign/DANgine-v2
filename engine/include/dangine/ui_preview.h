@@ -4,7 +4,7 @@
 // ui::start), the editor asks for them here.
 //
 //   if (const UiPreview* p = uiPreview()) for (const std::string& name : p->panels()) ...
-//   p->draw("title", renderer, {w, h}); // into the current ImGui window, at the cursor
+//   p->draw("title", renderer, {w, h}, 1.0f, {0, 0}); // into the current ImGui window, at the cursor
 #include <glm/vec2.hpp>
 
 #include <functional>
@@ -19,8 +19,9 @@ class Renderer;
 struct UiPreview {
     std::function<std::vector<std::string>()> panels; // the panel names (assets/ui/panels/<name>.rml)
     // Draws the panel, as the game would on a canvas `size` / scale, into `size` ImGui pixels at the
-    // cursor. False when it cannot be loaded.
-    std::function<bool(std::string_view panel, Renderer& r, glm::vec2 size)> draw;
+    // cursor, magnified `zoom` times and moved `pan` pixels (the canvas stays the same: only the
+    // picture), clipped to the area, its images nearest. False when it cannot be loaded.
+    std::function<bool(std::string_view panel, Renderer& r, glm::vec2 size, float zoom, glm::vec2 pan)> draw;
     std::function<std::string()> describe; // the previewed panel's elements, for MCP (as ui_panels)
 };
 

@@ -45,7 +45,7 @@ const GameType& LevelSelect::gameType() const { return gameTypes()[type_]; }
 
 int LevelSelect::team() const { return kTeams[team_].id; }
 
-LevelSelect::Choice LevelSelect::draw(Renderer& r, glm::vec2 canvas, const ScreenPointer& p) {
+LevelSelect::Choice LevelSelect::draw(const Canvas2D& r, glm::vec2 canvas, const ScreenPointer& p) {
     Input& in = input();
     draw::screenRect(r, 0.0f, 0.0f, canvas.x, canvas.y, {0.02f, 0.02f, 0.04f, 0.6f});
     const float cx = canvas.x * 0.5f;

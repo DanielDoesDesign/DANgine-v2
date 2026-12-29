@@ -22,6 +22,8 @@ add_library(squadfare_game STATIC
     src/common/hurtbox.cpp
     src/gameplay_elements/flag.cpp
     src/gameplay_elements/foliage.cpp
+    src/gameplay_elements/gun_pickup.cpp
+    src/gameplay_elements/showcase_mob.cpp
     src/gameplay_elements/props.cpp
     src/common/logging.cpp
     src/gameplay_elements/training_target.cpp
@@ -71,6 +73,7 @@ add_library(squadfare_game STATIC
     src/ui/screens/widgets.cpp
     src/ui/panels/title/title_panel.cpp
     src/ui/panels/hud/hud_panel.cpp
+    src/ui/panels/log/log_panel.cpp
     src/agents/agent_factory.cpp
     src/agents/respawn/respawn.cpp
     src/camera/observer.cpp
@@ -123,6 +126,7 @@ if(DANGINE_EDITOR)
         src/editor/tile_brush_panel.cpp
         src/editor/tile_view.cpp
         src/editor/spawner_panel.cpp
+        src/editor/place_panel.cpp
         src/editor/zoom_settings.cpp
     )
     # The editor saves levels to the source tree too, so edits survive the next build's asset copy.

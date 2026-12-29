@@ -1,0 +1,14 @@
+<!-- The HUD log (Game/Globals/LogTester/LogTesterWithHUD.tscn on hud_layer.tscn: G_Logger's HUD output):
+     the newest log_hud_lines lines of the categories the game shows (src/common/logging.cpp), as
+     "[HH:MM:SS] [CATEGORY] text" in their level's colour, at the top right. Its own panel in the
+     high-resolution manager, so its small Inter text is sharp; the mouse passes through it (the source's
+     mouse_filter IGNORE). Its mediator: src/ui/panels/log/log_panel.cpp. Styled by the theme, then log.rcss. -->
+<rml>
+<head>
+    <title>log</title>
+    <link type="text/rcss" href="log.rcss"/>
+</head>
+<body>
+    <div id="log"></div>
+</body>
+</rml>

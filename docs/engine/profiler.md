@@ -28,6 +28,13 @@ The engine's zones: `events`, `tick` (`editor update`, `game update`, `helpers`)
 The last 300 frames are kept while `prof_on` is 1 (watches `prof_frame_ms`, `prof_frame_max_ms`,
 `prof_frames`). `prof_reset` empties them, `prof_dump [frames]` logs the averages.
 
+**Totals.** A zone name that runs under two or more paths is also summed over all of them
+(`prof::totals`): its time and calls per frame, and how many paths. A zone inside one of the same name
+counts once. Every ray query opens `raycast`, and inside it a zone naming the query (`level ray`,
+`block ray`, `entity ray`, `collision ray`, `probe ray`, Squadfare's `tile ray`), so the totals give
+all ray work in a frame. They show in the window ("Summed by name", above the tree; hover a row for its places), at the end of
+`prof_dump` and as `totals` over MCP.
+
 ## The window
 
 `prof_window 1` (the console, or `+prof_window 1` on the command line; the studio's View menu,
@@ -43,15 +50,18 @@ turns it off.
 - The table: the average of the last 120 frames (or the held frame's zones) as a tree. Each zone has
   its own colour, the same everywhere; the game's zones are **bold**, the engine's plain. Times are
   green / amber / red (2 and 4 ms for a zone); the share of the frame has a bar in the zone's colour.
-  The headers sort: zone is the tree (the default); avg, %, max or calls a flat list, slowest first
-  (a second click flips it), each zone with its parents dim before it.
+  It is always a tree: each zone sits indented under the one it ran in, so a parent's time is the
+  rows under it (plus its own work); an arrow folds a branch. The headers sort inside each parent:
+  zone keeps the order they ran (the default); avg, %, max or calls put the slowest first (a second
+  click flips it). The held frame's table is the same tree.
 
 Bold is the editor font's bold copy (Settings > Look, `docs/editor/editor.md`).
 
 ## Over MCP
 
 `profile {on, reset, frames}`: `frame_ms {avg, p95, max}`, the zones' averages with
-`"side": "game" | "engine"`, and the worst frame's zones of 0.1 ms or more.
+`"side": "game" | "engine"`, the worst frame's zones of 0.1 ms or more, and `totals` (a name summed
+over its paths: `zone`, `paths`, `avg_ms`, `max_ms`, `calls`).
 
 ## Crashes
 

@@ -14,11 +14,13 @@
 #include <dangine/console.h>
 #include <dangine/cvar.h>
 #include <dangine/devtools.h>
+#include <dangine/files.h>
 #include <dangine/levels.h>
 #include <dangine/scene_machine.h>
 #include <dangine/settings.h>
 #include <dangine/ui/ui.h>
 
+#include <filesystem>
 #include <memory>
 
 namespace squadfare {
@@ -97,11 +99,19 @@ GameRun gameRun(bool studio) {
     GameRun run;
     run.app.title = studio ? "Squadfare Editor" : "Squadfare";
     if (!studio) { // designed for a 1080p window: the resolution cap (sf_res_cap 540) is half its lines, and the
-                   // actor layer tracks the player at its pixels (F11 / --fullscreen: borderless, exactly 1080p here)
+                   // smooth sprites stage tracks the player at its pixels (F11 / --fullscreen: borderless, exactly 1080p here)
         run.app.windowWidth = 1920;
         run.app.windowHeight = 1080;
     }
-    run.app.imguiLayoutFile = studio ? "editor_layout.ini" : "game_layout.ini"; // docked panels, their sizes
+    // One ImGui layout for both executables (Quick Edit's and the studio's panels, docked, their sizes):
+    // the game and the studio exe used to keep one each and drifted apart. The first run seeds it
+    // from the game's old file.
+    run.app.imguiLayoutFile = "imgui_layout.ini";
+    const std::filesystem::path dir = dangine::executableDir();
+    std::error_code ec;
+    if (!std::filesystem::exists(dir / run.app.imguiLayoutFile, ec))
+        for (const char* old : {"game_layout.ini", "editor_layout.ini"})
+            if (std::filesystem::copy_file(dir / old, dir / run.app.imguiLayoutFile, ec)) break;
     return run;
 }
 

@@ -23,7 +23,7 @@ glm::vec3 screenSpriteAnchor(const Scene& scene, const PixelCamera& camera, Enti
     return camera.snapPoint(camera.snapPoint(base) + (world - base));
 }
 
-int drawScreenSprites(Scene& scene, const PixelCamera& camera, Renderer& renderer) {
+int drawScreenSprites(Scene& scene, const PixelCamera& camera, const Canvas2D& renderer) {
     int drawn = 0;
     Registry& reg = scene.registry;
     reg.each<ScreenSprite, Transform>([&](EntityId e, ScreenSprite& s, Transform&) {

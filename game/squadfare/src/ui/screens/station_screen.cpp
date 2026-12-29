@@ -26,7 +26,7 @@ bool inside(glm::vec2 p, float x, float y, float w, float h) { return p.x >= x &
 float textW(std::string_view s) { return static_cast<float>(s.size()) * kCharW; }
 
 // A button that can be greyed (disabled: no click).
-bool button(Renderer& r, const ScreenPointer& p, float x, float y, float w, float h, std::string_view label, bool enabled = true, bool lit = false) {
+bool button(const Canvas2D& r, const ScreenPointer& p, float x, float y, float w, float h, std::string_view label, bool enabled = true, bool lit = false) {
     if (enabled) return screenButton(r, p, x, y, w, h, label, lit);
     draw::screenRect(r, x, y, w, h, {0.12f, 0.12f, 0.12f, 0.8f});
     draw::screenFrame(r, x, y, w, h, {0.3f, 0.3f, 0.3f, 1.0f});
@@ -108,7 +108,7 @@ void StationScreen::purchase(Scene& scene, GunController& guns) {
     open_ = false;
 }
 
-void StationScreen::draw(Renderer& r, glm::vec2 canvas, Scene& scene, GunController& guns) {
+void StationScreen::draw(const Canvas2D& r, glm::vec2 canvas, Scene& scene, GunController& guns) {
     pointerOver_ = false;
     if (!open_) return;
     const float s = canvas.y / kSourceHeight;

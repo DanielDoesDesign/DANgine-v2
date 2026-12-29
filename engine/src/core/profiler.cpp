@@ -163,6 +163,41 @@ std::vector<Stat> stats(int frames) {
     return ordered;
 }
 
+std::vector<Total> totals(int frames) {
+    std::vector<Total> out;
+    std::unordered_map<std::string, int> paths; // name -> the paths it runs under
+    for (const Stat& st : stats(frames)) ++paths[st.name];
+    std::unordered_map<std::string, std::size_t> at;
+    for (const auto& [name, n] : paths)
+        if (n >= 2) at.emplace(name, out.size()), out.push_back({name, false, 0.0f, 0.0f, 0.0f, n});
+    const int n = count(), first = std::max(0, n - frames), used = n - first;
+    if (out.empty() || used <= 0) return {};
+    std::vector<float> ms(out.size()), calls(out.size());
+    for (int i = first; i < n; ++i) {
+        const Frame& f = frame(i);
+        std::fill(ms.begin(), ms.end(), 0.0f);
+        std::fill(calls.begin(), calls.end(), 0.0f);
+        for (const Zone& z : f.zones) {
+            const auto it = at.find(z.name);
+            if (it == at.end()) continue;
+            bool inside = false; // under a zone of the same name: already counted there
+            for (int p = z.parent; p >= 0 && !inside; p = f.zones[static_cast<std::size_t>(p)].parent)
+                inside = std::strcmp(f.zones[static_cast<std::size_t>(p)].name, z.name) == 0;
+            if (inside) continue;
+            ms[it->second] += z.ms, calls[it->second] += 1.0f;
+            out[it->second].game = out[it->second].game || z.game;
+        }
+        for (std::size_t j = 0; j < out.size(); ++j) {
+            out[j].avgMs += ms[j];
+            out[j].maxMs = std::max(out[j].maxMs, ms[j]);
+            out[j].calls += calls[j];
+        }
+    }
+    for (Total& t : out) t.avgMs /= static_cast<float>(used), t.calls /= static_cast<float>(used);
+    std::sort(out.begin(), out.end(), [](const Total& a, const Total& b) { return a.avgMs > b.avgMs; });
+    return out;
+}
+
 Scope::Scope(const char* name, Kind kind, std::source_location where) {
     if (!on()) return;
     State& s = state();
@@ -236,11 +271,15 @@ void registerProfiler() {
                              for (const Stat& st : stats(frames))
                                  out += std::format("{:<48} {:>8.3f} {:>8.3f} {:>6.1f}\n", std::string(static_cast<std::size_t>(st.depth) * 2, ' ') + st.path.substr(st.path.rfind('/') + 1),
                                                     st.avgMs, st.maxMs, st.calls);
+                             const std::vector<Total> sums = totals(frames);
+                             if (!sums.empty()) out += "summed by name (not more zones: all the rows above of that name, added up)\n";
+                             for (const Total& t : sums)
+                                 out += std::format("{:<48} {:>8.3f} {:>8.3f} {:>6.1f}\n", std::format("  all {} (in {} places)", t.name, t.paths), t.avgMs, t.maxMs, t.calls);
                          });
     addTool(ToolSpec{
         "profile",
-        "The profiler: each zone's average and longest ms over the last frames, the frame times and the worst "
-        "frame's zones. {\"on\": true} starts it (prof_on), {\"reset\": true} forgets the kept frames first, "
+        "The profiler: each zone's average and longest ms over the last frames, the frame times, the worst "
+        "frame's zones, and totals: a zone name that runs under several paths (\"raycast\"), summed. {\"on\": true} starts it (prof_on), {\"reset\": true} forgets the kept frames first, "
         "\"frames\" how many to read (300 at most). Performance runs: a visible window, on request.",
         R"json({"type":"object","properties":{"on":{"type":"boolean"},"reset":{"type":"boolean"},"frames":{"type":"integer"}}})json",
         false,
@@ -266,6 +305,9 @@ void registerProfiler() {
             nlohmann::json zones = nlohmann::json::array();
             for (const Stat& st : stats(frames)) zones.push_back({{"zone", st.path}, {"side", st.game ? "game" : "engine"}, {"wait", st.wait}, {"avg_ms", r(st.avgMs)}, {"max_ms", r(st.maxMs)}, {"calls", r(st.calls)}});
             out["zones"] = zones;
+            nlohmann::json sums = nlohmann::json::array();
+            for (const Total& t : totals(frames)) sums.push_back({{"zone", t.name}, {"side", t.game ? "game" : "engine"}, {"paths", t.paths}, {"avg_ms", r(t.avgMs)}, {"max_ms", r(t.maxMs)}, {"calls", r(t.calls)}});
+            out["totals"] = sums;
             if (const int w = worstFrame(frames); w >= 0) {
                 const Frame& f = frame(w);
                 nlohmann::json wz = nlohmann::json::array();

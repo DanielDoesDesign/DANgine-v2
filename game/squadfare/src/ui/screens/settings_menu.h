@@ -23,7 +23,7 @@ inline constexpr const char* kSettingsFile = "settings.json";
 class SettingsMenu {
 public:
     // Over the pause menu while open. False once APPLY or CLOSE hid it.
-    bool draw(dangine::Renderer& r, glm::vec2 canvas, const ScreenPointer& p);
+    bool draw(const dangine::Canvas2D& r, glm::vec2 canvas, const ScreenPointer& p);
 
 private:
     int tab_ = 1;          // current_tab = 1: Display

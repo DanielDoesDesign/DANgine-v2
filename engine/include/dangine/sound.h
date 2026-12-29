@@ -87,6 +87,10 @@ struct MusicPlayer {
 
 // Starts, follows and hands over the music between the scene's MusicPlayers (the host, every frame).
 void musicPlayerSystem(Scene& scene);
+// Suspended, the scene's MusicPlayers let the music go (someone else has it: the studio's audio
+// player) and keep their place; released, the top one starts again where it was.
+void suspendMusicPlayers(bool on);
+bool musicPlayersSuspended();
 
 // The sound commands (snd_events, snd_event) and the watch snd_emitters. The engine calls it.
 void registerSoundEvents();

@@ -17,7 +17,7 @@ public:
     enum class Choice { None, Back, Play };
     // Scans the maps again (the screen opens).
     void open();
-    Choice draw(dangine::Renderer& r, glm::vec2 canvas, const ScreenPointer& p);
+    Choice draw(const dangine::Canvas2D& r, glm::vec2 canvas, const ScreenPointer& p);
 
     // The pick, for PLAY.
     const LevelEntry* level() const;

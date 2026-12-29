@@ -149,7 +149,11 @@ void EditorView::pan(Scene& scene, glm::vec2 pixels, float viewportHeight) {
     IsoCamera* c = isoView(scene);
     Transform* r = rig(scene);
     if (!c || !r || viewportHeight <= 0.0f || !onRig(scene)) return;
-    const float perPixel = c->viewMetres() / viewportHeight;
+    // The ground the picture spans: the game's camera as the game drew it (a game may zoom past its
+    // lens: Squadfare's pixel camera keeps the lens and sizes the picture itself), else the lens's.
+    const Camera& drawn = scene.drawnCamera;
+    const float metres = mode_ == EditorViewMode::Game && drawn.ortho && drawn.orthoHeight > 0.0f ? drawn.orthoHeight : c->viewMetres();
+    const float perPixel = metres / viewportHeight;
     const float slant = std::max(0.2f, std::abs(std::sin(glm::radians(c->transform().pitchDeg)))); // a slant view: more ground per pixel
     const glm::vec2 m(-pixels.x * perPixel, pixels.y * perPixel / slant); // drag right: the ground follows the mouse
     const float y = glm::radians(r->yawDeg);

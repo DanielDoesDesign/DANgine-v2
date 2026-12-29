@@ -19,7 +19,7 @@ public:
     void clear() { numbers_.clear(); }
     std::size_t count() const { return numbers_.size(); }
     // Inside the pixel camera's screen UI (beginScreenUI .. endScreenUI).
-    void draw(const dangine::pixelcam::PixelCamera& camera, dangine::Renderer& r) const;
+    void draw(const dangine::pixelcam::PixelCamera& camera, const dangine::Canvas2D& r) const;
 
 private:
     struct Number {

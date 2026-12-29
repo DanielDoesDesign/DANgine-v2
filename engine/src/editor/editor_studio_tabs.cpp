@@ -13,6 +13,8 @@
 #include <imgui.h>
 #include <imgui_internal.h> // DockBuilder, BeginViewportSideBar
 
+#include <algorithm>
+#include <cmath>
 #include <functional>
 #include <optional>
 
@@ -135,8 +137,28 @@ void Editor::uiWorkspace(ImGuiViewport* vp) {
     dockedPanel("Panel###ui_view", [&] {
         if (!preview) return;
         if (uiPanel_.empty()) return ImGui::TextDisabled("Pick a panel at the left.");
-        const ImVec2 avail = ImGui::GetContentRegionAvail();
-        if (!renderer_ || !preview->draw(uiPanel_, *renderer_, {avail.x, avail.y}))
+        // The wheel zooms about the cursor, a middle drag pans, a middle double click resets both.
+        static float zoom = 1.0f;
+        static glm::vec2 pan{0.0f};
+        static bool panning = false;
+        const ImVec2 corner = ImGui::GetCursorScreenPos(), avail = ImGui::GetContentRegionAvail();
+        if (ImGui::IsWindowHovered()) {
+            const ImGuiIO& io = ImGui::GetIO();
+            if (io.MouseWheel != 0.0f) {
+                const float z = std::clamp(zoom * std::pow(1.25f, io.MouseWheel), 0.25f, 16.0f);
+                // The point under the cursor stays: relative to the area's centre, it scales by z / zoom.
+                const glm::vec2 m(io.MousePos.x - corner.x - avail.x * 0.5f, io.MousePos.y - corner.y - avail.y * 0.5f);
+                pan = m - (m - pan) * (z / zoom);
+                zoom = z;
+            }
+            if (ImGui::IsMouseClicked(ImGuiMouseButton_Middle)) panning = true;
+            if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Middle)) zoom = 1.0f, pan = glm::vec2(0.0f);
+        }
+        if (panning) {
+            if (ImGui::IsMouseDown(ImGuiMouseButton_Middle)) pan += glm::vec2(ImGui::GetIO().MouseDelta.x, ImGui::GetIO().MouseDelta.y);
+            else panning = false;
+        }
+        if (!renderer_ || !preview->draw(uiPanel_, *renderer_, {avail.x, avail.y}, zoom, pan))
             ImGui::TextDisabled("Cannot load %s.rml", uiPanel_.c_str());
     }, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
 }

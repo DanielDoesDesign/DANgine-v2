@@ -17,6 +17,6 @@ void spawnPlayerTracker(dangine::Scene& scene, dangine::Renderer& renderer);
 // H shows or hides it; once a frame.
 void updatePlayerTracker(dangine::Scene& scene);
 // Its line on the HUD (screen layer, canvas units).
-void drawPlayerTrackerHud(dangine::Renderer& renderer, float x, float y);
+void drawPlayerTrackerHud(const dangine::Canvas2D& hud, float x, float y);
 
 } // namespace squadfare

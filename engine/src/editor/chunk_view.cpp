@@ -1,4 +1,5 @@
 #include <dangine/editor/chunk_view.h>
+#include <dangine/editor/overlay.h>
 
 #include <dangine/scene.h>
 
@@ -105,7 +106,7 @@ void drawChunkView(const Scene& scene, Renderer& r, const ChunkStreamer& streame
         m.age = 0;
     }
     for (const auto& [colour, mesh] : m.meshes) {
-        r.drawOverlayWire(mesh, glm::mat4(1.0f), glm::vec4(glm::vec3(chunkPalette()[static_cast<std::size_t>(colour)]), 0.9f), mesh);
+        EditorOverlay::wire(r, mesh, glm::mat4(1.0f), glm::vec4(glm::vec3(chunkPalette()[static_cast<std::size_t>(colour)]), 0.9f), mesh);
     }
 }
 

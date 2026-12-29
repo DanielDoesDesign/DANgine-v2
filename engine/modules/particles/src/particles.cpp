@@ -227,7 +227,7 @@ void ParticleSystem::draw(Renderer& r, float alpha) {
     drawn_ = 0, trailDots_ = 0;
     sprites(alpha, [&](const Sprite& sp) {
         style.lift = -sp.size * 0.5f; // centred on its point
-        r.drawSprite(textures_[sp.level], sp.at, glm::vec2(sp.size), {0.0f, 0.0f, 1.0f, 1.0f}, sp.colour, style);
+        r.sprites().drawSprite(textures_[sp.level], sp.at, glm::vec2(sp.size), {0.0f, 0.0f, 1.0f, 1.0f}, sp.colour, style);
         ++(sp.trail ? trailDots_ : drawn_);
     });
 }

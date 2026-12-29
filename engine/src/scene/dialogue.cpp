@@ -158,8 +158,8 @@ void dialogueSystem(Scene& scene, float dt) {
     for (EntityId e : done) scene.registry.remove<Speech>(e);
 }
 
-int drawDialogue(Scene& scene, Renderer& r, const Camera& camera) {
-    const glm::vec2 canvas = glm::floor(r.uiSize());
+int drawDialogue(Scene& scene, const Canvas2D& r, const Camera& camera) {
+    const glm::vec2 canvas = glm::floor(r.size());
     const glm::vec4 rect{0.0f, 0.0f, canvas.x, canvas.y};
     struct Item {
         const Speech* speech;

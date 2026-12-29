@@ -181,12 +181,19 @@ The tests are split by side, like the code (user, 2026-12-26):
 | `game/sandbox/` (parked: configure with `-DDANGINE_BUILD_SANDBOX=ON`) | `ctest --preset game` | `game_tests` and the scenarios | about 25 s |
 | `tools/Blender/` | `ctest --preset debug -L blender` | the Blender pipeline | about 5 s |
 | both sides, or a step that needs everything | `ctest --preset debug` | all of the above | about 30 s |
-| a release build | `ctest --preset release` | everything, the `playthrough` included | |
+| a release build | `ctest --preset release` | everything, the `playthrough` and the regression suite included | |
+| now and then: before a release, or an agent checking the guardrails | `ctest --preset regression` | `regression_tests`: the guardrails and contracts (the render pipeline's) | about 1 s |
 
 `scenario.playthrough` plays the whole game, level 1 to 5, with the errand bot. The game changes
 too often for it to be worth the time while debugging, so it has the label `release` and runs only on
 a release build: `ctest --preset release`, or alone with `ctest --preset playthrough` (build the
 release preset first). Every debug preset leaves it out.
+
+**The regression suite** (`tests/regression/`, label `regression`, user 2026-12-29) checks that the
+in-code guardrails (`dangine/guard.h`; docs/design/RENDER_PIPELINE.md) still exist and still trip. The
+guards themselves speak in the log while you work, so the suite is not part of developing: no debug
+preset runs it. Run it now and then on a release build (`ctest --preset regression`, after building the
+release preset), before a release, or as an agent after touching a guarded part.
 
 A ctest entry is one test file, so one system (`engine.physics`, `engine.areas`, `game.doors`); a
 failure names the case. Run one file's cases directly with `engine_tests -sf=*test_physics.cpp`.

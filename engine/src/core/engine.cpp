@@ -2,6 +2,8 @@
 #include "core/engine_state.h"
 #include "audio/audio_backends.h"
 #include <dangine/sound.h>
+#include "render/debug_target.h"
+#include "render/pipeline_guards.h"
 #include <dangine/services.h>
 #include "core/frame_timing.h"
 #include "core/input_impl.h"
@@ -18,7 +20,6 @@
 #include "render/render_util.h"
 #include "ui/relative_windows.h"
 #include "ui/console_view.h"
-#include "ui/log_hud.h"
 #include "ui/control_indicator.h"
 #include "ui/engine_menu_view.h"
 #include "ui/overlay.h"
@@ -38,6 +39,7 @@
 #include <dangine/files.h>
 #include <dangine/imgui_look.h>
 #include <dangine/log.h>
+#include <dangine/render/stages.h>
 
 #include <SDL3/SDL.h>
 #include <algorithm>
@@ -300,9 +302,46 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
     cvars().add("con_height", "0.9", "the console's height, a share of the window");
     cvars().add("con_opacity", "0.9", "the console's background opacity");
     registerHitchWatches(e);
-    draw::registerDraw();
     prof::registerProfiler(); // prof_on, the profile tool
     debug::registerDebugDraw();
+    render::registerStageCommands(); // r_stages (render/stages.h)
+    watch("r_pixel2d_verts", [&e] { return e.renderer ? static_cast<double>(e.renderer->lastFrameStats().pixel2dVertices) : 0.0; },
+          "the pixel 2d stage's vertices last frame (A4: 2D in the frame's pixels, Renderer::pixel2d)");
+    watch("r_hud_verts", [&e] { return e.renderer ? static_cast<double>(e.renderer->lastFrameStats().hudVertices) : 0.0; },
+          "the hud stage's vertices last frame (B7: crisp 2D over the picture, Renderer::hud)");
+    watch("r_subviewports", [&e] { return e.renderer ? static_cast<double>(e.renderer->lastFrameStats().subViewports) : 0.0; },
+          "sub-viewports rendered last frame besides the main one (A: thumbnails, the asset viewer, a game's minimap)");
+    watch("r_debug_items", [&e] { return e.renderer ? static_cast<double>(e.renderer->lastFrameStats().debugItems) : 0.0; },
+          "wires drawn into the debug target last frame (C1: draw.h's lines in one, the collision view's two)");
+    console().addCommand("r_layers", "r_layers: the viewport (B), the debug target (C) and the editor target (D) as last drawn: B's size and hash, C's and D's drawn pixels (they are shown over B, never drawn into it)",
+                         [&e](const Console::Args&, std::string& out) {
+                             if (!e.renderer) return void(out += "no renderer\n");
+                             const auto fnv = [](const std::vector<std::uint8_t>& bytes) {
+                                 std::uint64_t h = 1469598103934665603ull;
+                                 for (const std::uint8_t b : bytes) h = (h ^ b) * 1099511628211ull;
+                                 return h;
+                             };
+                             CapturedImage b, c, d;
+                             if (e.renderer->captureViewport(b)) out += std::format("B {} x {}, hash {:016x}\n", b.width, b.height, fnv(b.rgba));
+                             else out += "B: no viewport rendered\n";
+                             const auto drawn = [&](const char* name, bool got, const CapturedImage& t) {
+                                 if (!got) return void(out += std::format("{}: nothing drawn last frame\n", name));
+                                 std::size_t n = 0;
+                                 for (std::size_t i = 3; i < t.rgba.size(); i += 4) n += t.rgba[i] > 0;
+                                 out += std::format("{} {} x {}, {} pixels drawn\n", name, t.width, t.height, n);
+                             };
+                             drawn("C", e.renderer->captureDebug(c), c);
+                             drawn("D", e.renderer->captureEditor(d), d);
+                             // The display the app shows (the studio's 3D view): B with C and D over it, or B itself.
+                             if (CapturedImage s; e.renderer->captureDisplay(s) && s.width == b.width && s.height == b.height) {
+                                 std::size_t differ = 0;
+                                 for (std::size_t i = 0; i + 3 < s.rgba.size(); i += 4)
+                                     differ += s.rgba[i] != b.rgba[i] || s.rgba[i + 1] != b.rgba[i + 1] || s.rgba[i + 2] != b.rgba[i + 2];
+                                 out += std::format("display: B + C + D, {} pixels differ from B\n", differ);
+                             } else {
+                                 out += "display: B itself (the window composites C and D straight over it)\n";
+                             }
+                         });
     watch("eng_ticks", [&e] { return static_cast<double>(e.ticksLastFrame); }, "game updates (ticks of 1/60 s) the last frame ran");
     watch("eng_alpha", [&e] { return static_cast<double>(e.alpha); }, "how far the last frame was between ticks (0..1; 1 paused)");
     const CommandLine cmdLine = parseCommandLine(argc, argv);
@@ -312,11 +351,11 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         cvars().set("snd_backend", AudioService::kDefaultBackend);
     }
     cvars().add("r_wireframe", "0", "draw the world as lines (debug)");
-    cvars().add("r_actor_probe", "0", "debug: the actor layer counts the player's pixels and reads the world's depth under it (r_player_pixels, r_probe_*); costs a GPU stall per frame");
+    cvars().add("r_smooth_probe", "0", "debug: the smooth sprites stage counts the player's pixels and reads the world's depth under it (r_player_pixels, r_probe_*); costs a GPU stall per frame");
     cvars().add("r_show_collision", "0", "debug: draw the collision shapes near the camera as lines (orange solids, green terrain)");
     const CVar* lightBands = cvars().add("r_light_bands", "8", "light and fog bands (0 = smooth)");
     const CVar* brightness = cvars().add("r_brightness", "1.0", "brightness of the 3D scene (gamma; 1 = as made, higher lifts the shadows)");
-    const CVar* contrast = cvars().add("r_contrast", "1.0", "contrast of the shown picture (world and actor layer, not the UI): 1 = as made, higher pushes colours from mid-grey");
+    const CVar* contrast = cvars().add("r_contrast", "1.0", "contrast of the shown picture (world and smooth sprites, not the UI): 1 = as made, higher pushes colours from mid-grey");
     cvars().add("r_haze", "1", "0 = no height haze or light scattering (distance fog stays)");
     cvars().add("r_cull", "1", "skip level meshes (terrain chunks, dungeon parts, blocks) outside the view; 0 draws them all");
     cvars().add("r_fov", "75", "vertical field of view in degrees");
@@ -327,8 +366,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
     cvars().add("con_font_size", "20", "console text size in pixels");
     cvars().add("script_active", cmdLine.scriptPath.empty() ? "0" : "1",
                 "1 when started with --script (games skip their title menu)", CVAR_READONLY);
-    const CVar* showFps = cvars().add("r_fps", "1", "the frame rate as a number at the bottom right of the frame");
-    const CVar* perfMinFps = cvars().add("perf_min_fps", "30", "report when a second of play runs slower than this (0 = off)");
+    const CVar* showFps = cvars().add("r_fps", "1", "the frame rate as a number at the bottom right of the frame");    const CVar* perfMinFps = cvars().add("perf_min_fps", "30", "report when a second of play runs slower than this (0 = off)");
     const CVar* perfInterval = cvars().add("perf_interval", "60", "seconds between low-frame-rate reports, at least");
     PerfWatch perfWatch;
     int exitCode = 0;
@@ -360,6 +398,10 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         return 1;
     }
     e.renderer->setVsync(cv.vsync->asBool());
+    DebugTarget::setScreenHook(*e.renderer, [&e, showFps](const ScreenDebugFrame& f) { // C2 screen debug, into the debug target
+        debug::drawScreen(f.canvas, f.frame, f.textScale); // the labels and AI badges
+        if (showFps->asBool()) drawFpsCounter(e, f.canvas, f.size, f.textScale);
+    });
     const CVar* aniso = cvars().add("r_aniso", "1", "anisotropic filtering samples (1 = off; blurs everything on some drivers)");
     const CVar* lodBias = cvars().add("r_lod_bias", "-1", "mipmap bias: negative keeps distant textures crisp (0 = smoothest)");
     e.renderer->setAnisotropy(aniso->asFloat());
@@ -510,7 +552,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
                                                     : std::max(1, static_cast<int>(std::lround(targetH / 400.0)));
         e.renderer->beginFrame(targetW, targetH, uiScale);
         e.renderer->setWireframe(cvars().find("r_wireframe")->asBool());
-        e.renderer->setActorProbe(cvars().find("r_actor_probe")->asBool());
+        e.renderer->setSmoothProbe(cvars().find("r_smooth_probe")->asBool());
         e.renderer->setLightLevels(std::max(lightBands->asInt(), 0));
         e.renderer->setBrightness(brightness->asFloat());
         e.renderer->setContrast(contrast->asFloat());
@@ -521,7 +563,7 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         }
         e.renderer->resetViewport();
         {
-            DANGINE_ZONE("debug draw");
+            DANGINE_ZONE(render::stage::kWorldDebug); // C1: queued now, drawn into the debug target by endFrame
             debug::flush(*e.renderer, e.renderer->viewProjection()); // debug_draw.h: over the frame, full res
         }
 
@@ -544,25 +586,37 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
         ImGui_ImplSDL3_NewFrame();
         inputImpl().feedImGui(); // injected window pointer (MCP)
         ImGui::NewFrame();
-        if (cv.overlay->asBool() && app.devOverlayAllowed()) {
-            drawDebugOverlay(e);
+        render::imgui_lists::beginFrame(); // guard 4: only C3 and D2 may draw on ImGui's background and foreground lists
+        {
+            DANGINE_ZONE(render::stage::kDevToolsUi); // C3
+            render::ImGuiListsAllowed devTools;
+            if (cv.overlay->asBool() && app.devOverlayAllowed()) {
+                drawDebugOverlay(e);
+            }
+            drawEngineMenu(e); // before the app's windows: a menu bar of the app's (the editor studio's) goes below it
         }
-        drawEngineMenu(e); // before the app's windows: a menu bar of the app's (the editor studio's) goes below it
         {
             DANGINE_ZONE("ui");
             app.onImGui();
         }
-        debug::drawLabels(); // the debug-draw texts, crisp over the frame
-        if (showFps->asBool()) drawFpsCounter(e);
-        drawControlIndicator(e); // always visible, even with the overlay hidden
-        drawLogHud(); // the log's HUD output (log.h)
-        consoleView().draw(static_cast<float>(realDt));
+        // C2 screen debug (the labels, AI badges, the frame rate) is the renderer's hook, drawn into the
+        // debug target in endFrame (setScreenDebug above): nothing of it on ImGui's lists. The log's HUD
+        // output is data (log::hudEntries) the game draws on its own HUD.
+        {
+            DANGINE_ZONE(render::stage::kDevToolsUi); // C3
+            render::ImGuiListsAllowed devTools;
+            drawControlIndicator(e); // always visible, even with the overlay hidden
+            consoleView().draw(static_cast<float>(realDt));
+        }
+        render::imgui_lists::check(); // guard 4: nothing else drew over the window with ImGui
         ImGui::Render();
         {
             int ww = 0, wh = 0;
             SDL_GetWindowSizeInPixels(e.window, &ww, &wh);
             const ScreenRect a = sceneArea();
-            const Viewport area{static_cast<int>(a.x), wh - static_cast<int>(a.y + a.h), static_cast<int>(a.w), static_cast<int>(a.h)};
+            // The viewport (B) at the scene area's size; none when no viewport is on screen (a tool's page without one).
+            const Viewport area = app.viewportShown() ? Viewport{static_cast<int>(a.x), wh - static_cast<int>(a.y + a.h), static_cast<int>(a.w), static_cast<int>(a.h)}
+                                                      : Viewport{};
             DANGINE_ZONE("present");
             e.renderer->endFrame(ImGui::GetDrawData(), cv.integerScale->asBool(), area, !app.showsFrame());
             CapturedImage shot;
@@ -653,8 +707,8 @@ int run(App& app, const AppConfig& config, int argc, char** argv) {
             const float density = SDL_GetWindowPixelDensity(e.window);
             const int tw = e.renderer->targetWidth(), th = e.renderer->targetHeight();
             const ScreenRect a = sceneArea();
-            // As the last frame was shown: the blit may show only part of the frame (setBlit).
-            const BlitPlacement place = placeBlit(tw, th, e.renderer->blit().source, static_cast<int>(a.w),
+            // As the last frame was shown: the blit may show only part of the frame (setMainSubViewport).
+            const BlitPlacement place = placeBlit(tw, th, e.renderer->mainSubViewport().shown, static_cast<int>(a.w),
                                                   static_cast<int>(a.h), cv.integerScale->asBool());
             const Viewport& vp = place.picture;
             const glm::vec4& f = place.frame; // the whole frame (the UI canvas), mapped the same way

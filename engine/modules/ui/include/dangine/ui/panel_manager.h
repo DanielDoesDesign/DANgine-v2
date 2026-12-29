@@ -12,11 +12,12 @@
 //
 //   class TitleMediator : public Mediator { void onEvent(const Event& e) override { if (e.id == "quit") ... } };
 //   manager.define("title", [] { return std::make_unique<TitleMediator>(); }); // panels/title.rml
-//   manager.open("title");  ...each frame, in the state's render:  manager.frame(r, canvas);
+//   manager.open("title");  ...each frame, in the state's render:  manager.frame(r.hud(), canvas);
 #include <RmlUi/Core/ElementDocument.h>
 #include <RmlUi/Core/EventListener.h>
 #include <RmlUi/Core/RenderInterface.h>
 
+#include <dangine/renderer.h>
 #include <dangine/ui/ui_sounds.h>
 
 #include <glm/vec2.hpp>
@@ -106,11 +107,11 @@ public:
     // Reads every open panel's files again (and the theme): an edited .rml shows at once.
     void reload();
 
-    // The frame, from a state's render: reads dangine::input() onto `canvas` (the current UI layer's
+    // The frame, from a state's render: reads dangine::input() onto `canvas` (the target canvas's
     // size), hands the input to RmlUi (keys to the top panel), the events to the mediators, then draws
-    // the open panels in order on the renderer's current UI layer.
-    void frame(Renderer& r, glm::vec2 canvas);
-    void frame(Renderer& r, glm::vec2 canvas, const FrameInput& input);
+    // the open panels in order on `target` (a 2D stage's canvas: Renderer::hud() or pixel2d()).
+    void frame(const Canvas2D& target, glm::vec2 canvas);
+    void frame(const Canvas2D& target, glm::vec2 canvas, const FrameInput& input);
     // Without drawing (tests): input, then the events.
     void update(glm::vec2 canvas, const FrameInput& input);
     // Hands the queued events to their mediators (frame does; tests that click elements directly).

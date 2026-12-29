@@ -31,12 +31,16 @@
 #include "gameplay_elements/flag.h"
 #include "gameplay_elements/props.h"
 #include "gameplay_elements/foliage.h"
+#include "gameplay_elements/gun_pickup.h"
+#include "gameplay_elements/showcase_mob.h"
 #include "agents/respawn/respawn.h"
 #include "items/inventory.h"
 #include "ui/overlays/health_bars.h"
 #include "ui/overlays/player_tracker.h"
+#include "ui/panels/log/log_panel.h"
 #include "vehicles/bike.h"
 
+#include <dangine/combat/damage.h>
 #include <dangine/agent.h>
 #include <dangine/camera/active_camera.h>
 #include <dangine/camera/iso_camera.h>
@@ -46,6 +50,7 @@
 #include <dangine/console.h>
 #include <dangine/levels.h>
 #include <dangine/light_prefabs.h>
+#include <dangine/primitive_prefabs.h>
 #include <dangine/data_tables.h>
 #include <dangine/vehicles/vehicle.h>
 #include <dangine/profiler.h>
@@ -83,14 +88,18 @@ glm::vec3 groundLookPoint(const Camera& camera, float height) {
 
 void LevelState::enter(Scene& scene) {
     scene_ = &scene;
+    dangine::combat::clearSubscribers(); // the hit and death hooks below hold this state's objects; a previous run's are gone
     GameContext& ctx = *ctx_;
     pixelCamera_.attach(ctx.renderer);
     if (!hudPanels_.isOpen("hud")) {
         hudPanels_.define("hud", [this] { return hudMediator(hudSource_); }); // assets/ui/panels/hud.rml
         hudPanels_.open("hud");
-        weaponPanels_.setHighResolution(true);
-        weaponPanels_.define("weapons", [this] { return hudMediator(hudSource_); }); // assets/ui/panels/weapons.rml
-        weaponPanels_.open("weapons");
+        sharpPanels_.setHighResolution(true);
+        sharpPanels_.define("weapons", [this] { return hudMediator(hudSource_); }); // assets/ui/panels/weapons.rml
+        sharpPanels_.define("log", [] { return logMediator(); });                   // assets/ui/panels/log.rml
+        sharpPanels_.open("log");
+        sharpPanels_.open("weapons");
+        log::write(log::Level::Info, "hud", "HUD Log display registered"); // HUDSetup.gd's _ready
     }
     registerHealthBars();
     registerPlayerTracker(scene, pixelCamera_); // the screen-layer test sprite over the player (H)
@@ -120,7 +129,7 @@ void LevelState::enter(Scene& scene) {
     if (!loadMoveRules("player", playerRules_, error)) log::warn("{}", error);
     if (const DataTable* t = dataTable("movement")) movementVersion_ = t->version();
     registerMovementDebug(scene);
-    registerDebugBoxes();
+    registerDebugBoxes(); // the state squares in the engine's AI helper (dbg_ai)
     registerMoverRules(); // "squadfare" (the player's), "squadfare_mob"
     // The player is an agent (agent.h): Squadfare's controller and movement rules, possessed.
     registerController("squadfare_player", [this](Agent& a, float) {
@@ -183,6 +192,9 @@ void LevelState::enter(Scene& scene) {
     registerEconomy(scene);         // team gold (buildings/economy.h)
     vehicles::registerVehicles(scene); // the engine's vehicles: riding, throttle and steering (dangine_vehicles)
     registerBikes(scene);           // the "bike" prefab (vehicles/bike.h)
+    registerGunPickups(scene);      // guns on the floor, walked onto (gameplay_elements/gun_pickup.h)
+    registerShowcaseMobs(scene);    // mobs on display, held in place (gameplay_elements/showcase_mob.h)
+    registerShowcaseBrain();
     interaction_.init(scene);
     interaction_.onAction = [this](Scene&, EntityId what, const std::string& action) {
         if (action == "station") station_.open(); // interactable_UI: the Station_UI screen
@@ -201,6 +213,7 @@ void LevelState::enter(Scene& scene) {
     registerRespawn(scene);         // the player and AI agents die and come back
     registerSpawnPoints(scene);     // after the buildings' prefabs: spawn_point, the maps' spawn groups
     addLightPrefabs(scene);         // the engine's point_light and spot_light (light_prefabs.h)
+    addPrimitivePrefabs(scene);     // the engine's box, sphere, cylinder and ramp (primitive_prefabs.h)
     teamGame_.init(scene, playerRules_); // War: the teams (game_types/team_game.h)
     combat_.init(scene); // guns, projectiles, explosions, loot, particles (combat/combat.h)
     defineJetPlume(combat_.particles());
@@ -297,17 +310,19 @@ void LevelState::update(Scene&, float dt) {
             vehicles::dismount(scene, scene.playerEntity);
         interaction_.update(scene, !playerDown && !riding);
         carry_.update(scene, cursor, dt, !playerDown && !riding);
+        if (!playerDown && !riding) gunPickupSystem(scene, combat_.guns()); // a gun stepped on
     });
-    timed("combat", [&] { combat_.update(scene, dt, cursor, !placement_.active() && !playerDown && !hudPanels_.pointerOverPanel() && !weaponPanels_.pointerOverPanel() && !preGame_.pointerOver() && !station_.pointerOver()); }); // projectiles, explosions, loot, particles
+    timed("combat", [&] { combat_.update(scene, dt, cursor, !placement_.active() && !playerDown && !hudPanels_.pointerOverPanel() && !sharpPanels_.pointerOverPanel() && !preGame_.pointerOver() && !station_.pointerOver()); }); // projectiles, explosions, loot, particles
     timed("melee", [&] { meleeAttackSystem(scene, dt); });
     if (match_.spawnersOn()) timed("spawners", [&] { spawnerSystem(scene, occ_, dt); }); // the waves wait for the match
     timed("turrets", [&] { turretSystem(scene, dt); });
     buildingVisualSystem(scene); // a model per damage state
-    debugBoxesSystem(scene);     // the state boxes over the agents
+    buildingPreloadSystem(scene, dt); // the damaged states, loaded slowly after the level
     meleeDebugDraw(scene);       // the open melee hitboxes
     timed("agent visuals", [&] { agentVisualSystem(scene, dt, activeCamera(scene)); });
     timed("sleep", [&] { sleepSystem(scene, wakeRadius_->asFloat()); });
     timed("probed bodies", [&] { probedBodySystem(scene, occ_, dt); }); // the mobs' bodies, by their intents (agentSystem ran in updateView)
+    showcaseMobSystem(scene, occ_); // the showcase level's mobs: made, and kept on their markers
     timed("navigation", [&] { nav_.tick(scene, dt); });
     timed("flow fields", [&] { flow_.tick(); flowDemo_.tick(dt); });
     tickMs_ = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
@@ -394,8 +409,8 @@ void LevelState::render(Scene&, SceneFrame& f) {
     }
 }
 
-void LevelState::drawHud(Renderer& r) {
-    pixelCamera_.beginScreenUI();
+void LevelState::drawHud(Renderer& renderer) {
+    const Canvas2D r = renderer.hud(); // stage B7, in the pixel camera's screen canvas
     const glm::vec2 canvas = pixelCamera_.screenCanvas();
     drawHealthBars(r, *scene_, pixelCamera_); // the overlays (OverlayManager), under the HUD
     interaction_.drawPrompt(r, *scene_, pixelCamera_); // PromptOverlay
@@ -403,7 +418,7 @@ void LevelState::drawHud(Renderer& r) {
     const glm::vec4 grey(0.75f, 0.75f, 0.8f, 1.0f);
     hudSource_ = {scene_, &combat_.guns(), &match_};
     hudPanels_.frame(r, canvas); // the HUD panel (hudUI.gd): currency and Commands, status, timer
-    weaponPanels_.frame(r, canvas); // its WeaponHUD: slots 1..3
+    sharpPanels_.frame(r, canvas); // its WeaponHUD (slots 1..3) and the HUD log
     if (placement_.active()) r.drawText(canvas.x - 106.0f, canvas.y - 26.0f, "placing (Mouse 4)", grey);
     drawPlayerTrackerHud(r, canvas.x - 94.0f, 26.0f);
     const glm::ivec2 size = pixelCamera_.internalSize();
@@ -412,7 +427,6 @@ void LevelState::drawHud(Renderer& r) {
     if (const auto c = postGame_.draw(r, canvas, match_); c != PostGameScreen::Choice::None) pendingPost_ = c;
     combat_.drawNumbers(pixelCamera_, r);
     station_.draw(r, canvas, *scene_, combat_.guns()); // over the HUD
-    pixelCamera_.endScreenUI();
 }
 
 

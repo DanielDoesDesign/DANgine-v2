@@ -6,6 +6,8 @@
 //   setSceneLayerShown(scene, "sprites", false);               // hide every sprite
 #include <dangine/registry.h>
 
+#include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -14,8 +16,9 @@ namespace dangine {
 
 struct Scene;
 
-// One layer of the frame: "sky", "world", "sprites", "frame2d", "screen", "overlay" (the renderer's
-// RenderLayer mask) and "debug" (the r_debug_draw cvar).
+// One layer of the frame: each A and B stage (render/stages.h: "sky", "world", "sprites", "pixel_2d",
+// "picture", "smooth_sprites", "hud", and any a game adds; spaces become underscores), then "debug"
+// (C, the r_debug_draw cvar) and "editor" (D, its editor overlay stage).
 struct SceneTreeLayer {
     std::string id;    // what setSceneLayerShown and scene_layer take
     std::string label; // what a tool shows
@@ -24,7 +27,7 @@ struct SceneTreeLayer {
 };
 
 std::vector<SceneTreeLayer> sceneLayers(const Scene& scene);
-// False for an unknown layer, or a renderer layer without a renderer.
+// False for an unknown layer.
 bool setSceneLayerShown(Scene& scene, std::string_view id, bool shown);
 
 struct SceneTreeNode {
@@ -35,14 +38,33 @@ struct SceneTreeNode {
     std::string panel;      // UiPanel.name, empty without one
     bool hidden = false;    // the game's Hidden
     bool viewHidden = false; // the tree's eye (ViewHidden)
-    bool actorLayer = false; // drawn on the actor layer (SpriteVisual::actorLayer), not in the frame
+    bool smooth = false; // drawn on the smooth sprites stage (SpriteVisual::smooth), not in the frame
     int children = 0;
 };
 
 // Every entity but the editor's own (ToolOnly), parents before their children.
 std::vector<SceneTreeNode> sceneTreeNodes(const Scene& scene);
-// The engine components an entity carries, by name ("Transform", "SpriteVisual", ...), for an inspector.
+// One entity's node, without building the tree (an inspector, every frame); none if it is gone or ToolOnly.
+std::optional<SceneTreeNode> sceneTreeNode(const Scene& scene, EntityId e);
+// One component on an entity: its short name ("Health") and its C++ name ("dangine::combat::Health").
+struct ComponentType {
+    std::string name;
+    std::string full;
+};
+// Every component an entity carries, the game's too (Registry::componentTypeNames): an agent's slots
+// first in agentSlots() order, then the rest by name. For inspectors.
+std::vector<ComponentType> componentTypes(const Scene& scene, EntityId e);
+// The same, short names only.
 std::vector<std::string> componentsOf(const Scene& scene, EntityId e);
+
+// An agent's slots (agent.h), as the inspector groups them: the component's short name, the slot's
+// label, what it is for.
+struct AgentSlot {
+    const char* component;
+    const char* slot;
+    const char* help;
+};
+std::span<const AgentSlot> agentSlots();
 // The eye: ViewHidden on or off (its children are hidden with it, as Hidden does).
 void setViewHidden(Scene& scene, EntityId e, bool hidden);
 // The layers, then the tree, one line each (the scene_tree command).

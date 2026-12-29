@@ -46,7 +46,7 @@ counts every line by level, repeats included.
 | `console` | on, debug | the console window (its own level combo and text filter narrow it further) |
 | `stdout` | on, debug | the terminal, through spdlog's colour sinks (warnings and errors to stderr) |
 | `file` | off, debug | `logs/game.log` beside the executable (spdlog's rotating file: 5 MB, 3 files) |
-| `hud` | on, info, every category **off** | a small panel at the top right of the game's frame (`log_hud_lines`, 5), as Squadfare's HUDLog |
+| `hud` | on, info, every category **off** | data for the game's HUD: `log::hudEntries` (the newest 64; `log::hudSeq` changes with a new one). Squadfare shows `log_hud_lines` (5) of them in its log panel, as the source's HUDLog |
 
 A category not set for an output is on, except on the HUD, where a game turns on the ones it
 wants. Squadfare's table is `game/squadfare/src/common/logging.cpp`: `occupancy`, `ai`,

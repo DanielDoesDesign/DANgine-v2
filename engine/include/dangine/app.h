@@ -73,9 +73,12 @@ public:
     // whole window. The frame keeps its aspect inside (r_fit matches it), and the free cursor maps
     // through it. Read after onImGui, so a layout made there applies to the same frame.
     virtual ScreenRect sceneArea() const { return {}; }
-    // True when the game shows the frame itself (an ImGui window with Renderer::frameTexture):
-    // the engine then skips its blit. sceneArea still shapes the frame and maps the cursor.
+    // True when the game shows the viewport itself (an ImGui window with Renderer::viewportTexture):
+    // the engine then does not copy it into the window. sceneArea still shapes the frame and maps the cursor.
     virtual bool showsFrame() const { return false; }
+    // False when no viewport is on screen this frame (a tool's page without a view: the studio's Assets
+    // or Tables tab): the engine then renders no picture at all (docs/design/RENDER_PIPELINE.md).
+    virtual bool viewportShown() const { return true; }
     // The developer overlay (dev_overlay): false hides it now. devOverlayKey: whether F1 toggles it
     // (false: the game offers it in a tool of its own, and F1 is the game's).
     virtual bool devOverlayAllowed() const { return true; }

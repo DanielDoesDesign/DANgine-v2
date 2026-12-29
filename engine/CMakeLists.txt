@@ -15,6 +15,7 @@ find_path(MINIAUDIO_INCLUDE_DIR miniaudio.h REQUIRED) # header-only: the audio s
 
 add_library(dangine STATIC
     src/core/log.cpp
+    src/core/guard.cpp
     src/core/cvar.cpp
     src/core/console.cpp
     src/core/engine.cpp
@@ -33,11 +34,12 @@ add_library(dangine STATIC
     src/core/parallel_task.cpp
     src/core/profiler.cpp
     src/render/camera.cpp
+    src/render/stages.cpp
+    src/render/pipeline_guards.cpp
     src/render/debug_draw.cpp
     src/render/draw.cpp
     src/render/primitives.cpp
     src/render/draw_renderer.cpp
-    src/render/draw_blend2d.cpp
     src/render/vector_canvas.cpp
     src/render/portal_math.cpp
     src/render/texture_loader.cpp
@@ -63,7 +65,6 @@ add_library(dangine STATIC
     src/ui/overlay.cpp
     src/ui/console_view.cpp
     src/ui/boxed_art.cpp
-    src/ui/log_hud.cpp
     src/ui/engine_menu.cpp
     src/ui/settings_dialog.cpp
     src/ui/rich_text.cpp
@@ -111,6 +112,7 @@ add_library(dangine STATIC
     src/scene/levels.cpp
     src/scene/environment.cpp
     src/scene/light_prefabs.cpp
+    src/scene/primitive_prefabs.cpp
     src/scene/area_entities.cpp
     src/scene/area_stream.cpp
     src/scene/chunk_entities.cpp
@@ -197,9 +199,11 @@ add_library(dangine_editor STATIC
     src/editor/editor_gizmo.cpp
     src/editor/editor_parents.cpp
     src/editor/editor_tools.cpp
+    src/editor/editor_place.cpp
     src/editor/quick_edit.cpp
     src/editor/profiler_window.cpp
     src/editor/editor_look.cpp
+    src/editor/frame_graph.cpp
     src/editor/workspaces.cpp
     src/editor/editor_workspaces.cpp
     src/editor/editor_view.cpp
@@ -215,7 +219,10 @@ add_library(dangine_editor STATIC
     src/editor/gizmo3d.cpp
 )
 add_library(DANgine::editor ALIAS dangine_editor)
-target_include_directories(dangine_editor PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_include_directories(dangine_editor PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src
+    # D1, the editor overlay's API (dangine/editor/overlay.h): exported by the editor library alone, so a
+    # game's editor layer reaches it and a game does not (docs/design/RENDER_PIPELINE.md).
+    PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/editor/overlay/include)
 target_link_libraries(dangine_editor PUBLIC dangine)
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
     # Tool and option tables leave fields at their defaults on purpose (designated initializers).

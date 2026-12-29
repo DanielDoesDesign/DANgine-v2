@@ -1,4 +1,5 @@
 #include <dangine/editor/area_view.h>
+#include <dangine/editor/overlay.h>
 #include <dangine/area_stream.h>
 
 #include <dangine/scene.h>
@@ -174,7 +175,7 @@ void drawAreaView(Scene& scene, Renderer& r, bool editing) {
     }
     for (const auto& [colour, mesh] : m.meshes) {
         const glm::vec4 c = colour < 0 ? glm::vec4(1.0f) : areaPalette()[static_cast<std::size_t>(colour)];
-        r.drawOverlayWire(mesh, glm::mat4(1.0f), glm::vec4(glm::vec3(c), 0.9f), mesh);
+        EditorOverlay::wire(r, mesh, glm::mat4(1.0f), glm::vec4(glm::vec3(c), 0.9f), mesh);
     }
 }
 

@@ -1,6 +1,8 @@
 // The engine's host for a game (game.h): owns the player and the scene state machine (the engine's
 // intro, then the game's states, each on its own scene), and switches to the tool (the editor) on the
 // edit key. The tool follows the current state's scene.
+#include "render/pipeline_guards.h"
+
 #include <dangine/scene_helpers.h>
 #include <dangine/profiler.h>
 #include <dangine/bindings.h>
@@ -8,6 +10,7 @@
 #include <dangine/camera/active_camera.h>
 #include <dangine/camera/view_ray.h>
 #include <dangine/core_systems.h>
+#include <dangine/debug_draw.h>
 #include <dangine/sound.h>
 #include <dangine/dangine.h>
 #include <dangine/game.h>
@@ -104,6 +107,14 @@ public:
     void onRender(FrameContext& frame) override {
         // A loading screen covering the level it builds: no helpers nor editor marks on a half-built scene.
         Scene* scene = scenes_.drawsScene() ? scenes_.currentScene() : nullptr;
+        if (scene && !viewportShown()) { // the studio on a tab with no 3D view: the world is not rendered at all
+            debug::clear(); // whatever the update queued for the debug layer: no viewport to draw it in
+            if (toolStarted_ && ctx_->scene()) {
+                DANGINE_ZONE("editor render");
+                tool_->render(frame.renderer); // its own previews
+            }
+            return;
+        }
         const bool editing = editing_() && scene;
         const std::optional<Camera> tool = editing ? tool_->viewCamera() : std::nullopt;
         SceneFrame f{frame, Camera{}, !editing ? GameView::Play : !tool ? GameView::Edit : tool_->pixelView() ? GameView::PixelTool : GameView::Tool};
@@ -129,7 +140,10 @@ public:
     }
 
     void onImGui() override {
-        if (tool_ && toolStarted_) tool_->imgui();
+        if (tool_ && toolStarted_) {
+            render::ImGuiListsAllowed editorUi; // the editor's ImGui (D2, and the Profiler, C3): guard 4 allows it
+            tool_->imgui();
+        }
         if (!editing_()) {
             game_.imgui();
             scenes_.imgui();
@@ -143,6 +157,7 @@ public:
     bool wantsMouseCapture() const override { return editing_() ? tool_->wantsMouseCapture() : stateWantsMouse(); }
     ScreenRect sceneArea() const override { return tool_ && toolStarted_ ? tool_->sceneArea() : ScreenRect{}; }
     bool showsFrame() const override { return tool_ && toolStarted_ && tool_->showsFrame(); }
+    bool viewportShown() const override { return !tool_ || !toolStarted_ || tool_->viewportShown(); }
     float idleWaitSeconds() const override { return tool_ && toolStarted_ ? tool_->idleWaitSeconds() : 0.0f; }
     bool devOverlayKey() const override { return !tool_ || tool_->devOverlayKey(); }
     std::string perfContext() const override { return game_.perfContext(); }

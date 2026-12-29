@@ -156,6 +156,20 @@ void GunController::setLoadout(const std::vector<std::string>& gunIds) {
     slot_ = 1;
 }
 
+bool GunController::give(const std::string& gunId) {
+    const GunSpec* gun = nullptr;
+    for (const GunSpec& g : gunSpecs())
+        if (g.id == gunId) gun = &g;
+    if (!gun) return false;
+    if (loadout_.empty()) return select(gun->slot), true; // all eight already: just in hand
+    auto at = std::find(loadout_.begin(), loadout_.end(), gunId);
+    if (at == loadout_.end()) at = std::find(loadout_.begin(), loadout_.end(), std::string());
+    if (at == loadout_.end()) at = loadout_.insert(loadout_.end(), std::string());
+    *at = gunId;
+    select(static_cast<int>(at - loadout_.begin()) + 1);
+    return true;
+}
+
 float GunController::pitchDegrees() const {
     if (manualPitch_) return kPitchDegrees[static_cast<std::size_t>(std::clamp(pitch_, 0, kGunPitchLevels - 1))];
     return std::clamp(trackedDeg_ + recoilDeg_, -85.0f, 85.0f);
