@@ -11,6 +11,7 @@ simple graphics, but craftly made. Old school vibes.
 - `docs/engine/`, `docs/editor/`, `docs/squadfare/`, `docs/sandbox/` (parked): one guide per part, grouped by build target.
 - `docs/DEVTOOLS.md`: how to drive and test the running engine over MCP (tools, scenarios).
 - `docs/COMMANDS.md`: keys, console commands and cvars (generated: `doc_commands docs/COMMANDS.md`).
+- `docs/PERF_NOTES.md`: fps drops and slow spots seen during MCP checks, noted and left for the user to prompt.
 - `docs/HISTORY.md`: what each milestone built, how it was proven, and the decisions that still hold.
 - `docs/design/`: plans still being built, each with a status per step:
   - `SQUADFARE.md`: the port of the Godot game Squadfare (`game/squadfare/`, branch `port`); decisions in `port/DECISIONS.md`.
