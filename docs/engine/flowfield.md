@@ -47,6 +47,15 @@ with weight 1, and weight 0 ignores a layer. After editing a layer, `rebuild()`.
 continuously, and falls back to `vectorAt` where they cancel. Both are flat unit vectors, zero at a
 target, on an unreached tile or off the map. A mover near its target steers to the target point itself.
 
+**Tile stepping.** `stepAt(name, step, pos)` moves a mover tile to tile, as the source's
+navigation_flowfield.gd: a `TileStep { current, next }` per mover (a component) holds the tile it is
+on and the neighbour it heads for. Reaching the next tile (inside it, padded by 0.1 of a tile) makes it
+the current one; the next is picked from the sign of the tile's heading, trying the neighbours in the
+order forward, forward-left, forward-right, left, back-left, back, back-right, right, and taking the
+first open one. It returns the flat unit direction to the next tile's centre, zero on the target tile.
+Straying more than 2.5 tiles from the next tile starts the step again from the nearest open tile.
+The mover's path follows the tiles, which keeps it cheap: one lookup per tile, not a search.
+
 ## Threads
 
 `FlowFields` builds on the engine's job system (`jobs.h`): `setTerrain` hands the terrain to a worker
@@ -75,7 +84,7 @@ flow.drawDebug(playerFeet);        // the ff_debug view
 
 | | |
 |---|---|
-| cvars | `ff_debug` (0 off, 1 arrows: green near the target, red far, yellow circles at targets, red crosses on closed tiles, grey on unreached; 2 adds the effort as text), `ff_debug_field` (empty: the first built), `ff_debug_radius` (tiles around the player, 12), `ff_demo_speed` (3 m/s) |
+| cvars | `ff_debug` (0 off, 1 flat arrows lying on the tiles (`draw::flatArrow`): green near the target, red far, a yellow square on targets, red flat crosses on closed tiles, grey on unreached; 2 adds the effort as text), `ff_debug_field` (empty: the first built), `ff_debug_radius` (tiles around the player, 12), `ff_demo_speed` (3 m/s) |
 | commands | `ff_target name x z [climb_limit]`, `ff_remove name`, `ff_rebuild`, `ff_list`, `ff_probe x z [name]`, `ff_demo [size]` |
 | watches | `ff_fields`, `ff_building`, `ff_builds`, `ff_build_ms`, `ff_build_ms_max`, `ff_build_ticks` (ticks the main thread ran while the last search was in flight), `ff_commit_ms`, `ff_commit_ms_max`, `ff_submit_ms_max`, `ff_map_w`, `ff_map_h`, `ff_map_ms`, `ff_reached`, `ff_probe_x`, `ff_probe_z`, `ff_probe_effort` (−1 unreached), `ff_debug_arrows` |
 | demo watches | `ff_mover_x`, `ff_mover_y`, `ff_mover_z`, `ff_mover_dist`, `ff_mover_arrived`, `ff_mover_ticks`, `ff_mover_blocked`, `ff_mover_bad_moves` |

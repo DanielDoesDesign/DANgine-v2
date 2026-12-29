@@ -10,6 +10,7 @@
 #include <glm/geometric.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <chrono>
 #include <exception>
 #include <format>
@@ -209,6 +210,56 @@ glm::vec3 FlowFields::smoothAt(const std::string& name, const glm::vec3& pos) co
     return f ? f->smoothAt(pos.x, pos.z) : glm::vec3(0.0f);
 }
 
+glm::vec3 FlowFields::stepAt(const std::string& name, TileStep& step, const glm::vec3& pos) const {
+    const Field* f = field(name);
+    if (!f || !map_ || f->width != map_->width || f->height != map_->height) return glm::vec3(0.0f);
+    const CostMap& m = *map_;
+    const auto open = [&](glm::ivec2 t) {
+        return m.inside(t.x, t.y) && m.passable(m.index(t.x, t.y)) && f->effort[static_cast<size_t>(m.index(t.x, t.y))] < kUnreached;
+    };
+    const auto centreOf = [&](glm::ivec2 t) { return m.centre(m.index(t.x, t.y)); };
+    constexpr float kPad = 0.1f; // navigation_flowfield.gd's PAD
+    if (step.next.x >= 0) {
+        const glm::vec3 c = centreOf(step.next);
+        const float inner = (0.5f - kPad) * m.tileSize, dx = std::abs(pos.x - c.x), dz = std::abs(pos.z - c.z);
+        if (dx <= inner && dz <= inner) step.current = step.next, step.next = glm::ivec2(-1); // reached
+        else if (std::max(dx, dz) > 2.5f * m.tileSize) step = {};                           // strayed (a chase): find the field again
+    }
+    if (step.next.x < 0 && (step.current.x < 0 || !open(step.current))) { // _seek_free_tile: the nearest open tile
+        step.current = glm::ivec2(-1);
+        const glm::ivec2 at = m.tileAt(pos.x, pos.z);
+        float best = 1e30f;
+        for (int r = 0; r <= 4 && best == 1e30f; ++r)
+            for (int z = at.y - r; z <= at.y + r; ++z)
+                for (int x = at.x - r; x <= at.x + r; ++x) {
+                    if (std::max(std::abs(x - at.x), std::abs(z - at.y)) != r || !open({x, z})) continue;
+                    const glm::vec3 c = centreOf({x, z});
+                    const float d = (c.x - pos.x) * (c.x - pos.x) + (c.z - pos.z) * (c.z - pos.z);
+                    if (d < best) best = d, step.next = {x, z};
+                }
+    }
+    if (step.next.x < 0 && step.current.x >= 0) { // _decide_next_tile
+        const int i = m.index(step.current.x, step.current.y);
+        if (f->effort[static_cast<size_t>(i)] == 0.0f) return glm::vec3(0.0f); // on the target
+        const glm::vec2 d = f->dir[static_cast<size_t>(i)];
+        const glm::ivec2 fwd(d.x > 1e-3f ? 1 : d.x < -1e-3f ? -1 : 0, d.y > 1e-3f ? 1 : d.y < -1e-3f ? -1 : 0);
+        if (fwd == glm::ivec2(0)) return glm::vec3(0.0f);
+        const glm::ivec2 l(-fwd.y, fwd.x), r(fwd.y, -fwd.x), b = -fwd;
+        for (const glm::ivec2 o : {fwd, fwd + l, fwd + r, l, b + l, b, b + r, r}) {
+            const glm::ivec2 o1(std::clamp(o.x, -1, 1), std::clamp(o.y, -1, 1));
+            if (open(step.current + o1)) {
+                step.next = step.current + o1;
+                break;
+            }
+        }
+    }
+    if (step.next.x < 0) return glm::vec3(0.0f);
+    glm::vec3 to = centreOf(step.next) - pos;
+    to.y = 0.0f;
+    const float len = glm::length(to);
+    return len > 1e-4f ? to / len : glm::vec3(0.0f);
+}
+
 bool FlowFields::building() const {
     if (mapJob_ && !mapJob_.finished()) return true;
     for (const auto& [name, e] : fields_)
@@ -244,21 +295,21 @@ void FlowFields::drawDebug(const glm::vec3& around) const {
             const int i = m.index(x, z);
             const glm::vec3 p = m.centre(i) + glm::vec3(0.0f, 0.05f, 0.0f);
             if (!m.passable(i)) {
-                draw::cross(p, 0.15f * m.tileSize, {closed});
+                draw::flatCross(p, 0.15f * m.tileSize, {closed});
                 continue;
             }
             if (!f || f->width != m.width || f->height != m.height) continue;
             const float e = f->effort[static_cast<size_t>(i)];
             if (e == 0.0f) {
-                draw::circle(p, 0.3f * m.tileSize, {target});
+                draw::rect(p, glm::vec2(0.3f * m.tileSize), {target});
             } else if (e == kUnreached) {
-                draw::cross(p, 0.08f * m.tileSize, {unreached});
+                draw::flatCross(p, 0.08f * m.tileSize, {unreached});
             } else {
                 const float t = f->highestEffort > 0.0f ? glm::clamp(e / f->highestEffort, 0.0f, 1.0f) : 0.0f;
                 const glm::vec4 col(t, 1.0f - t, 0.2f, 1.0f); // green near the target, red far
                 const glm::vec2 d = f->dir[static_cast<size_t>(i)];
                 const glm::vec3 half = glm::vec3(d.x, 0.0f, d.y) * (0.35f * m.tileSize);
-                draw::arrow(p - half, p + half, {col});
+                draw::flatArrow(p - half, p + half, {col}); // flat on the tile: 3 lines
                 ++debugArrows_;
             }
             if (text && e < kUnreached) debug::text(p + glm::vec3(0.0f, 0.25f, 0.0f), std::format("{:.1f}", e), glm::vec4(1.0f));

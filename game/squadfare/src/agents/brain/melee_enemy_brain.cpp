@@ -4,6 +4,7 @@
 #include "agents/movement/move_actions.h"
 #include "agents/perception/perception.h"
 #include "buildings/building.h"
+#include "navigation/tile_navigation.h"
 
 #include <dangine/ai/brain.h>
 #include <dangine/ai/navigation.h>
@@ -18,7 +19,7 @@ using namespace dangine;
 namespace cb = dangine::combat;
 
 namespace {
-constexpr float kLeaveAggro = 1.5f; // times the aggro radius: beyond it, back to following the field
+constexpr float kDetectRadius = 7.0f; // mob_perception.tscn's DetectOthers sphere: enemy agents are seen within it
 const Occupancy* g_occ = nullptr;
 
 // The move with the perception's say: separation added (a rush mob's at 30%), then round a held cell.
@@ -42,23 +43,40 @@ bool alive(const Scene& scene, EntityId e) {
     return scene.registry.has<Transform>(e) && (!h || !h->dead);
 }
 
-// What it goes for: the target it has while within the leave radius, else the nearest enemy (the
-// player, an enemy building) within the aggro radius; kNoEntity when nothing is near. Its distance
-// (a building's: to its face) in `dist`.
-EntityId pickTarget(Scene& scene, const glm::vec3& from, int team, float radius, EntityId current, float& dist) {
-    const auto teamOf = [&](EntityId e) {
+float flatDistance(const glm::vec3& a, const glm::vec3& b) { return glm::length(glm::vec2(a.x - b.x, a.z - b.z)); }
+
+// What it goes for, as the source's aggro (brain_base.gd, perception_system.gd, melee_enemy_brain.gd):
+// - an enemy agent (the player, an AI agent; not another mob) that came within the detect radius,
+//   kept until it leaves that radius (DetectOthers' body_exited) or dies;
+// - else its field's target (the allied Command), once within the aggro radius of it, kept while it
+//   stands (_tick_flow's set_agro(target_node));
+// kNoEntity when neither: it follows its field again. A new agent does not take over a held target.
+// The target's distance (a building's: to its face) in `dist`.
+EntityId pickTarget(Scene& scene, const glm::vec3& from, int team, float aggroRadius, const std::string& field, EntityId current, float& dist) {
+    const auto enemy = [&](EntityId e) {
         const cb::Team* t = scene.registry.get<cb::Team>(e);
-        return t ? t->id : cb::kNoTeam;
+        return alive(scene, e) && cb::isEnemy(t ? t->id : cb::kNoTeam, team);
     };
-    if (current != kNoEntity && alive(scene, current) && (dist = targetDistance(scene, current, from)) <= radius * kLeaveAggro) return current;
+    const auto at = [&](EntityId e) { return scene.registry.get<Transform>(e)->position; };
+    if (current != kNoEntity && enemy(current)) {
+        const bool building = scene.registry.has<Building>(current);
+        if (building || flatDistance(at(current), from) <= kDetectRadius) return dist = targetDistance(scene, current, from), current;
+    }
     EntityId best = kNoEntity;
-    dist = radius;
+    float bestD = kDetectRadius;
     const auto consider = [&](EntityId e) {
-        if (!alive(scene, e) || !cb::isEnemy(teamOf(e), team)) return;
-        if (const float d = targetDistance(scene, e, from); d <= dist) best = e, dist = d;
+        if (!enemy(e)) return;
+        if (const float d = flatDistance(at(e), from); d <= bestD) best = e, bestD = d;
     };
     consider(scene.playerEntity);
-    scene.registry.each<Building>([&](EntityId e, Building&) { consider(e); });
+    scene.registry.each<Brain>([&](EntityId e, Brain&) { // AI agents: an agent with a brain that is not a mob
+        if (e != scene.playerEntity && !scene.registry.has<MeleeEnemyTuning>(e)) consider(e);
+    });
+    if (best == kNoEntity) {
+        const EntityId goal = flowFieldTarget(scene, field);
+        if (goal != kNoEntity && enemy(goal) && flatDistance(at(goal), from) <= aggroRadius) best = goal;
+    }
+    if (best != kNoEntity) dist = targetDistance(scene, best, from);
     return best;
 }
 
@@ -105,9 +123,10 @@ void registerMeleeEnemyBrain(Occupancy& occ) {
         const glm::vec3 from = a.transform().position;
         const cb::Team* team = a.get<cb::Team>();
         float dist = 0.0f;
-        b.board.target = pickTarget(scene, from, team ? team->id : cb::kNoTeam, t->aggroRadius, b.board.target, dist);
+        const Navigation* nav = a.get<Navigation>();
+        b.board.target = pickTarget(scene, from, team ? team->id : cb::kNoTeam, t->aggroRadius, nav ? nav->target : std::string(), b.board.target, dist);
         const Transform* target = scene.registry.get<Transform>(b.board.target);
-        if (!target) { // nothing near: along its flow field (the player's, or the Command's for a wave)
+        if (!target) { // no target: along its flow field, tile by tile (back to it after a chase)
             setBrainState(b, "flow");
             b.board.hasGoal = false;
             const glm::vec3 nav = navigate(a);

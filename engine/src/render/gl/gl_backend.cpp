@@ -1004,7 +1004,9 @@ private:
             for (auto i = overlay_.begin(); i != wireEnd; ++i) {
                 if (i->color.a <= 0.0f) continue; // only hides what is behind it
                 const GLMesh* lines = i->edges ? meshes_.get(i->edges) : meshes_.get(i->mesh); // its edges, or every triangle's
-                if (lines) place(*i), draw(*i, *lines);
+                if (!lines) continue;
+                glProgramUniform1i(overlayProgram_, 4, lines->mode == GL_LINES ? 2 : 1); // a line list's vertex colours count (draw.h's batch)
+                place(*i), draw(*i, *lines);
             }
             glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
             glProgramUniform1i(overlayProgram_, 4, 0);

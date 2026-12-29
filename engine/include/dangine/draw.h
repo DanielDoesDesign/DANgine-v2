@@ -41,6 +41,8 @@ struct Style {
 void line(const glm::vec3& a, const glm::vec3& b, const Style& s = {});
 void polyline(std::span<const glm::vec3> points, const Style& s = {}, bool closed = false);
 void arrow(const glm::vec3& from, const glm::vec3& to, const Style& s = {});        // a head at `to`
+void flatArrow(const glm::vec3& from, const glm::vec3& to, const Style& s = {});    // 3 lines: its head flat on the ground plane (many at once: a field's vectors)
+void flatCross(const glm::vec3& at, float size = 0.25f, const Style& s = {});       // an X on the ground plane (2 lines)
 void cross(const glm::vec3& at, float size = 0.25f, const Style& s = {});           // three axis lines
 void box(const glm::vec3& min, const glm::vec3& max, const Style& s = {});           // axis-aligned
 void circle(const glm::vec3& centre, float radius, const Style& s = {}, int sides = 24); // flat, on the ground plane

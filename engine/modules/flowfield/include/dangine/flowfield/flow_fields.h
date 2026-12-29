@@ -29,6 +29,13 @@
 
 namespace dangine::flowfield {
 
+// A mover's place on a field's tiles (FlowFields::stepAt), kept by the mover (a component): the tile it
+// last reached and the neighbour it heads for. (-1, -1): none yet.
+struct TileStep {
+    glm::ivec2 current{-1};
+    glm::ivec2 next{-1};
+};
+
 class FlowFields {
 public:
     explicit FlowFields(JobSystem& jobs = dangine::jobs());
@@ -62,6 +69,13 @@ public:
     std::vector<std::string> names() const;
     glm::vec3 vectorAt(const std::string& name, const glm::vec3& pos) const; // zero if no such field yet
     glm::vec3 smoothAt(const std::string& name, const glm::vec3& pos) const;
+    // Tile by tile (Squadfare's NavigationFlowField): the way from `pos` to the centre of the next tile,
+    // so a mover keeps to the tiles. Once inside the tile it heads for (0.1 of a tile in from its edge),
+    // that becomes its tile and the next is the first open neighbour along the field's direction, in the
+    // order forward, forward-left, forward-right, left, back-left, back, back-right, right. Off the
+    // field (no tile yet, or strayed over two tiles from its next, as after a chase) it heads for the
+    // nearest open tile and carries on from there. Zero on the target's tile or with no field yet.
+    glm::vec3 stepAt(const std::string& name, TileStep& step, const glm::vec3& pos) const;
 
     bool building() const; // a map or field build is in flight
     // Once per fixed tick: counts ticks, so a build's stats say how many the main thread ran meanwhile.

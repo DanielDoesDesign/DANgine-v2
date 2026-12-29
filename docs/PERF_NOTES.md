@@ -6,6 +6,11 @@ and what else was going on.
 
 ## 2026-12-29: Squadfare at about 43 fps in small_test_arena (hidden window)
 
+**Cause found (the user):** the flow-field overlay (`ff_debug`). Its gradient arrows made one line mesh
+per colour, about 600 draws a frame. Fixed: one batched line mesh with vertex colours, flat arrows. On
+flatland war, hidden, with `ff_debug 1` (625 arrows, 2145 lines): 183 fps against 186 off, frame 5.8 ms,
+`debug views` 0.5 ms; the draw flush no longer shows in the profile.
+
 - Debug build, `squadfare.exe --hidden +sf_menu 0 +sf_start_level small_test_arena`, port 7791.
 - Earlier the same day the same run showed about 220 fps (`status engine`). After a rebuild (the HUD
   panels, `screenLayerPixels`) it held at 38–47 fps.

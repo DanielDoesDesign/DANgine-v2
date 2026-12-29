@@ -56,6 +56,24 @@ void arrow(const glm::vec3& from, const glm::vec3& to, const Style& s) {
     for (const glm::vec3& side : {s1, -s1, s2, -s2}) push(to, base + side * (head * 0.45f), s.colour);
 }
 
+void flatArrow(const glm::vec3& from, const glm::vec3& to, const Style& s) {
+    line(from, to, s);
+    const glm::vec2 d(to.x - from.x, to.z - from.z);
+    const float len = glm::length(d);
+    if (len < 1e-5f) return;
+    const glm::vec2 dir = d / len, side(-dir.y, dir.x);
+    const float head = std::min(0.25f, len * 0.35f);
+    for (const float k : {1.0f, -1.0f}) {
+        const glm::vec2 b = glm::vec2(to.x, to.z) - dir * head + side * (head * 0.6f * k);
+        push(to, glm::vec3(b.x, to.y, b.y), s.colour);
+    }
+}
+
+void flatCross(const glm::vec3& at, float size, const Style& s) {
+    line(at + glm::vec3(-size, 0, -size), at + glm::vec3(size, 0, size), s);
+    line(at + glm::vec3(-size, 0, size), at + glm::vec3(size, 0, -size), s);
+}
+
 void grid(const glm::vec2& mn, const glm::vec2& mx, float step, float y, const Style& s) {
     if (step <= 0.0f) return;
     const auto lines = [&](float from, float to, auto&& at) {

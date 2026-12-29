@@ -17,12 +17,12 @@ melee_enemy_brain.gd, mob_movement.gd, melee_attack.gd). Each mob is an engine a
 | `agents/visual/agent_visual.*` | `SpriteManager.gd` | the sheet of every agent's `Visual`, its facing and action |
 | `agents/visual/proto_mesh.*` | `visual_system.gd` (`use_proto_mesh`) | a placeholder model in place of the sheet, turned in 45° steps with the movement |
 | `agents/debug/mob_commands.*` | | console commands and watches |
-| `navigation/tile_navigation.*` | `navigation_flowfield.gd` | the tile map feeds the occupancy grid and the flow fields; the field `player` |
+| `navigation/tile_navigation.*` | `navigation_flowfield.gd` | the tile map feeds the occupancy grid and the flow fields; the field `command` (each spawner's field) |
 
 ## A mob
 
 A probed body (occupancy module: no physics shape, one 0.5 m cell each, so they never stack), the
-controller `brain` running `melee_enemy`, the rules `squadfare_mob`, `Navigation { "player" }`, a
+controller `brain` running `melee_enemy`, the rules `squadfare_mob`, `Navigation { "command" }` (its spawner's field), a
 `MeleeAttack`, `Health`, a `Hurtbox`, the enemy team, its loot table, and its look: a `Visual`
 tinted red, or a `ProtoMesh` when its row has a `proto_mesh`.
 
@@ -45,14 +45,17 @@ All swing for 10 damage every 3 s within 0.8 m, knockback 10 m/s.
 
 | State | Does | Leaves |
 |---|---|---|
-| flow | follows the flow field towards the player; straight at the player where there is none (grid levels) | aggro, within 15 m |
-| aggro | closes in, mixing forward (0.8) and a strafe (0.3) whose side flips every 2.5 s; near the preferred range (1.5 m) it circles more | attack within 0.8 m; flow beyond 22.5 m |
+| flow | steps tile to tile along its field (`FlowFields::stepAt`), as navigation_flowfield.gd; straight at the field's target where there is no field (grid levels) | aggro: an enemy agent within 7 m, or the field's target within 15 m |
+| aggro | closes in, mixing forward (0.8) and a strafe (0.3) whose side flips every 2.5 s; near the preferred range (1.5 m) it circles more | attack within 0.8 m; flow when an agent target leaves 7 m (or dies), back onto the field where it is |
 | attack | stands, faces the player, holds melee | aggro out of reach |
 
-The flow field `player` is rebuilt on a worker when the player has moved a metre, at most twice a
-second. Differences from the source: separation from other mobs is the occupancy grid's (no
-`compute_separation`); the target is always the player; no 0.1 s hitbox delay; knockback does not move
-mobs yet (probed bodies have none).
+Each spawner sends its mobs along its own field (`MobSpawn::field`, the source's `selected_field`;
+`command` by default, the only FlowTarget in the source: the allied Command). The field is built once
+per level, never towards the player. Perception follows mob_perception.tscn: enemy agents (the player,
+AI agents) are seen within 7 m and held until they leave it; the field's target (a building) is
+aggroed within the archetype's `aggro_radius` (15 m). Losing the target puts the mob back on the
+field from the tile it stands on. Differences from the source: a step never skips a tile (the source
+could aim two tiles ahead); knockback does not move mobs yet (probed bodies have none).
 
 ## Console and watches
 

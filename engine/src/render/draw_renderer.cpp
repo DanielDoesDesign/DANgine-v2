@@ -1,11 +1,10 @@
-// draw.h's default backend: world lines on the renderer's full-res overlay (one line mesh per colour,
+// draw.h's default backend: world lines on the renderer's full-res overlay (one line mesh a frame, coloured per vertex,
 // freed the frame after), screen shapes on its 2D canvas.
 #include <dangine/draw.h>
 
 #include <dangine/renderer.h>
 
 #include <algorithm>
-#include <tuple>
 
 namespace dangine::draw {
 namespace {
@@ -17,29 +16,27 @@ public:
             for (const MeshHandle m : meshes_) r.destroyMesh(m); // drawn last frame, done with now
         meshes_.clear();
         owner_ = &r;
-        // One line mesh per colour (the overlay's wire lines are one flat colour each).
-        std::vector<Line> sorted(in.begin(), in.end());
-        std::stable_sort(sorted.begin(), sorted.end(), [](const Line& a, const Line& b) {
-            return std::tie(a.colour.r, a.colour.g, a.colour.b, a.colour.a) < std::tie(b.colour.r, b.colour.g, b.colour.b, b.colour.a);
-        });
-        for (std::size_t i = 0; i < sorted.size();) {
-            MeshData md;
-            md.lines = true;
-            const glm::vec4 colour = sorted[i].colour;
-            for (; i < sorted.size() && sorted[i].colour == colour; ++i) {
-                const auto first = static_cast<std::uint32_t>(md.vertices.size());
-                Vertex v{};
-                v.position = sorted[i].a;
-                md.vertices.push_back(v);
-                v.position = sorted[i].b;
-                md.vertices.push_back(v);
-                md.indices.push_back(first);
-                md.indices.push_back(first + 1);
-            }
-            if (const MeshHandle m = r.createMesh(md)) {
-                r.drawOverlayWire(m, glm::mat4(1.0f), colour, m);
-                meshes_.push_back(m);
-            }
+        if (in.empty()) return;
+        // The whole frame's lines in one line mesh, each vertex carrying its line's colour (the overlay's
+        // wire lines are the draw's colour times the vertex's): one mesh and one draw, however many colours.
+        MeshData md;
+        md.lines = true;
+        md.vertices.reserve(in.size() * 2);
+        md.indices.reserve(in.size() * 2);
+        for (const Line& l : in) {
+            const auto first = static_cast<std::uint32_t>(md.vertices.size());
+            Vertex v{};
+            v.color = l.colour;
+            v.position = l.a;
+            md.vertices.push_back(v);
+            v.position = l.b;
+            md.vertices.push_back(v);
+            md.indices.push_back(first);
+            md.indices.push_back(first + 1);
+        }
+        if (const MeshHandle m = r.createMesh(md)) {
+            r.drawOverlayWire(m, glm::mat4(1.0f), glm::vec4(1.0f), m);
+            meshes_.push_back(m);
         }
     }
     void rect(Renderer& r, float x, float y, float w, float h, const glm::vec4& colour) override { r.drawRect(x, y, w, h, colour); }

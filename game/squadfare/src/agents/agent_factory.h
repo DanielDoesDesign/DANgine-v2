@@ -28,11 +28,11 @@ dangine::EntityId spawnAiAgent(dangine::Scene& scene, const MoveRules& rules, co
 void applyPlayerArchetype(dangine::Scene& scene, dangine::EntityId e, const PlayerArchetype& archetype);
 
 // A mob of `archetype` standing on the ground at (x, z), on the nearest free occupancy cell: a
-// probed body (cheap, no physics shape), its brain, Navigation along `field` (the player's flow field,
-// or a spawner's: the allied Command's), its melee weapon, health, the enemy team and its loot; a
+// probed body (cheap, no physics shape), its brain, Navigation along `field` (a flow field: the allied
+// Command's unless a spawner picks another), its melee weapon, health, the enemy team and its loot; a
 // wave's mob stays awake far from the player. kNoEntity when the grid is full.
 struct MobSpawn {
-    std::string field = "player"; // the flow field it follows when nothing is in reach
+    std::string field = "command"; // the flow field it follows when nothing is in reach (spawner.h's kCommandField)
     bool stayAwake = false;
 };
 dangine::EntityId spawnMob(dangine::Scene& scene, dangine::Occupancy& occ, const MobArchetype& archetype, glm::vec2 at,

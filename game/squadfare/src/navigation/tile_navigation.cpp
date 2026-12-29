@@ -23,13 +23,15 @@ dangine::flowfield::FlowFields* g_flow = nullptr; // the attached navigation's f
 
 std::vector<std::string> flowFieldNames() { return g_flow ? g_flow->names() : std::vector<std::string>{}; }
 
+dangine::EntityId flowFieldTarget(const dangine::Scene& scene, const std::string& field) {
+    return field == kCommandField ? findBuilding(scene, "command", kPlayerTeam) : dangine::kNoEntity;
+}
+
 using namespace dangine;
 namespace ff = dangine::flowfield;
 namespace tl = dangine::tiles;
 
 namespace {
-constexpr float kRebuildEvery = 0.5f; // seconds at least between "player" field rebuilds
-constexpr float kRebuildMoved = 1.0f; // metres the player must have moved
 constexpr float kMaxStepUp = 0.3f;    // a probed body's highest step (a tile level is 0.5 m)
 
 // The tile map's tops as the flow fields read them (copied before a build: FlowFields does it).
@@ -70,13 +72,16 @@ void TileNavigation::attach(Scene& scene, ff::FlowFields& flow, Occupancy& occ) 
     scene.levelHooks.finish = [this, prev = std::move(scene.levelHooks.finish)](Scene& s, const nlohmann::json& level) {
         if (prev) prev(s, level);
         flow_->clear();
-        hasTarget_ = false;
         buildings_ = -1;
         const tl::TileMap* map = tl::currentTileMap();
         tiles_ = map != nullptr;
         if (map) flow_->setTerrain(TileTerrain(*map), tl::kTileSize);
     };
-    setNavigator([this](Scene&, const std::string& target, const glm::vec3& at) { return flow_->smoothAt(target, at); });
+    // Each mob keeps its place on the tiles (navigation_flowfield.gd's current and target node).
+    setNavigator([this](Scene& s, EntityId who, const std::string& target, const glm::vec3& at) {
+        ff::TileStep* step = s.registry.get<ff::TileStep>(who);
+        return flow_->stepAt(target, step ? *step : s.registry.add<ff::TileStep>(who), at);
+    });
 }
 
 void TileNavigation::tick(Scene& scene, float dt) {
@@ -87,16 +92,10 @@ void TileNavigation::tick(Scene& scene, float dt) {
         buildings_ = standing;
         learnBuildings(scene);
     }
-    sinceRebuild_ += dt;
-    const Transform* player = scene.registry.get<Transform>(scene.playerEntity);
-    if (!player) return;
-    const bool moved = !hasTarget_ || glm::distance(player->position, lastTarget_) >= kRebuildMoved;
-    if (moved && sinceRebuild_ >= kRebuildEvery) targetPlayer(player->position);
 }
 
 void TileNavigation::ensureField(Scene& scene) {
-    if (!tiles_ || !flow_ || hasTarget_) return;
-    if (const Transform* player = scene.registry.get<Transform>(scene.playerEntity)) targetPlayer(player->position);
+    if (tiles_ && flow_ && buildings_ < 0) tick(scene, 0.0f);
 }
 
 void TileNavigation::learnBuildings(Scene& scene) {
@@ -125,13 +124,6 @@ void TileNavigation::learnBuildings(Scene& scene) {
         flow_->setTargets(kCommandField, std::move(ring));
     }
     flow_->rebuild();
-}
-
-void TileNavigation::targetPlayer(const glm::vec3& at) {
-    flow_->setTarget(kPlayerField, at);
-    lastTarget_ = at;
-    hasTarget_ = true;
-    sinceRebuild_ = 0.0f;
 }
 
 } // namespace squadfare

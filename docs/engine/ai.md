@@ -27,7 +27,9 @@ scene.registry.add<Brain>(e, {.type = "wander"});
 
 `Navigation { target }` names where an agent wants to go; `navigate(agent)` returns the way there
 (horizontal, unit length, or zero). The engine asks one navigator, which the game sets with
-`setNavigator(fn)`: Squadfare answers from its flow fields (`dangine_flowfield`).
+`setNavigator(fn)`, a `NavigatorFn(Scene&, EntityId who, const std::string& target, const glm::vec3& at)`:
+the agent's id lets the navigator keep per-agent state (Squadfare keeps a `flowfield::TileStep` on
+each mob and answers with `FlowFields::stepAt`, `dangine_flowfield`).
 
 ## Squadfare's brains
 

@@ -15,7 +15,9 @@ lines over the frame at the window's full resolution.
 | `line(a, b, style)` | one line |
 | `polyline(points, style, closed)` | lines through points |
 | `arrow(from, to, style)` | a shaft with a four-line head at `to` |
+| `flatArrow(from, to, style)` | three lines flat in the xz plane (a shaft and a two-line head), for marks lying on the ground: cheaper than `arrow` |
 | `cross(at, size, style)` | three axis lines |
+| `flatCross(at, size, style)` | two diagonal lines flat in the xz plane |
 | `box(min, max, style)` | axis-aligned box |
 | `circle(centre, radius, style, sides)` | flat, on the ground plane |
 | `sphere(centre, radius, style, sides)` | three great circles (xz, xy, yz) |
@@ -45,7 +47,7 @@ The cvar `draw_backend` picks one of the two that come with the engine:
 
 | `draw_backend` | Backend | What you get |
 |---|---|---|
-| `gl` (default) | `rendererBackend()` | world lines as the renderer's overlay wire lines (1 px, one line mesh per colour, depth tested among themselves, over the world); rects and text through `drawRect` / `drawText` |
+| `gl` (default) | `rendererBackend()` | world lines as the renderer's overlay wire lines (1 px, all of a frame's lines in one mesh with a colour per vertex, so a gradient costs one draw; depth tested among themselves, over the world); rects and text through `drawRect` / `drawText` |
 | `blend2d` | `blend2dBackend()` | anti-aliased lines, rects and text on a Blend2D canvas (`vector_canvas.h`) the size of the shown picture, put on the screen layer once a frame with `drawImageBlended` |
 
 With `blend2d`:
