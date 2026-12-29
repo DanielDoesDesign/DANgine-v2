@@ -1,6 +1,7 @@
 #include <dangine/editor/profiler_window.h>
 
 #include <dangine/cvar.h>
+#include <dangine/editor/frames.h>
 #include <dangine/devtools.h>
 #include <dangine/profiler.h>
 #include <dangine/rich_text.h>
@@ -341,6 +342,7 @@ void profilerWindow() {
     ImGui::SetNextWindowPos(ImVec2(ImGui::GetIO().DisplaySize.x - em * 36.0f, em * 3.0f), ImGuiCond_FirstUseEver);
     bool keep = true;
     if (ImGui::Begin("Profiler", &keep)) {
+        editor::keepFramesComing(); // it measures frames: the studio does not idle while it shows
         refresh();
         richText(std::format("{{b}}{}{{/b}} {{dim}}frames{{/}}   {{dim}}avg{{/}} ", g_shown.frames) + msColour(g_shown.avg, kBudgetMs) +
                  std::format("{{b}}{:.2f}{{/b}} ms{{/}}", g_shown.avg) + "   {dim}worst{/} " + msColour(g_shown.worst, kBudgetMs) +

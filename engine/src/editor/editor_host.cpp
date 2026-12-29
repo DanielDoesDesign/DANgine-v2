@@ -1,5 +1,6 @@
 // The level editor as the engine's tool over a running game (editor_host.h).
 #include <dangine/editor/editor_host.h>
+#include <dangine/editor/frames.h>
 #include <dangine/editor/audio_player.h>
 
 #include <dangine/bindings.h>
@@ -219,7 +220,8 @@ public:
     }
 
     float idleWaitSeconds() const override {
-        return editor_->active() && editor_->paused() && (!thumbs_ || thumbs_->ready()) && !scripted_ ? 0.1f : 0.0f;
+        // Idle (wait for input) while the studio is paused, unless a panel animates (editor/frames.h).
+        return editor_->active() && editor_->paused() && (!thumbs_ || thumbs_->ready()) && !scripted_ && !editor::framesWanted() ? 0.1f : 0.0f;
     }
     bool devOverlayKey() const override { return !editor_->active(); } // while editing F1 is the help
 

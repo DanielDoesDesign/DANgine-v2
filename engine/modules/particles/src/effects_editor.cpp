@@ -9,6 +9,7 @@
 #include <dangine/camera.h>
 #include <dangine/console.h>
 #include <dangine/editor/frame_graph.h>
+#include <dangine/editor/frames.h>
 #include <dangine/editor/studio_workspace.h>
 #include <dangine/math.h>
 #include <dangine/renderer.h>
@@ -219,6 +220,7 @@ void previewPanel() {
     ImGui::SameLine();
     ImGui::TextDisabled("%zu particles, %zu trail dots", s.ps.count(), s.trailDots);
 
+    if (!s.paused) editor::keepFramesComing(); // the preview simulates without input
     const auto t0 = std::chrono::steady_clock::now();
     stepPreview(ImGui::GetIO().DeltaTime);
     s.previewMs = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - t0).count() + s.drawMs;

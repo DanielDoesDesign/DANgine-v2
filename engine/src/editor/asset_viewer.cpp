@@ -6,6 +6,7 @@
 #include <dangine/console.h>
 #include <dangine/cvar.h>
 #include <dangine/editor/editor.h>
+#include <dangine/editor/frames.h>
 #include <dangine/files.h>
 #include <dangine/renderer.h>
 #include <dangine/scene.h>
@@ -275,6 +276,7 @@ void view2D(Scene* scene, Renderer* r, const Entry& e) {
         ImGui::SameLine();
         ImGui::TextDisabled("%.0f fps%s, row %d", act.fps, act.loop ? "" : " (one-shot)", c.row);
         if (s.playing) {
+            editor::keepFramesComing(); // the clip plays without input
             const float step = 1.0f / (act.fps * std::max(0.01f, s.speed));
             s.clock += ImGui::GetIO().DeltaTime;
             while (s.clock >= step) {
@@ -392,7 +394,7 @@ void view3D(Renderer* r, const Entry& e) {
         s.pitch = std::clamp(s.pitch - ImGui::GetIO().MouseDelta.y * 0.01f, -1.5f, 1.5f);
     }
     if (ImGui::IsItemHovered() && ImGui::GetIO().MouseWheel != 0.0f) s.distance *= std::pow(0.88f, ImGui::GetIO().MouseWheel);
-    if (s.spin) s.yaw += ImGui::GetIO().DeltaTime * 0.6f;
+    if (s.spin) s.yaw += ImGui::GetIO().DeltaTime * 0.6f, editor::keepFramesComing();
     if (r && s.target && s.renders > 0)
         ImGui::GetWindowDrawList()->AddImage(static_cast<ImTextureID>(r->imguiTexture(s.target)), at,
                                              {at.x + static_cast<float>(s.targetSize.x), at.y + static_cast<float>(s.targetSize.y)}, {0, 1}, {1, 0});
