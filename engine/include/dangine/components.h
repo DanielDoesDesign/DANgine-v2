@@ -9,6 +9,7 @@
 #include <dangine/player_controller.h>
 #include <dangine/renderer.h>
 
+#include <array>
 #include <memory>
 #include <optional>
 #include <string>
@@ -114,12 +115,30 @@ struct Draw3D {
     float coverage = 1.0f; // below 1: see-through by dithering (Renderer::drawMeshDithered)
 };
 
+// A model's baked stand-in (ModelVisual::smooth): an 8-direction sheet (render_vehicle_sheet.py, the
+// characters' sheet format) shown instead of the model while it stands upright and the camera looks
+// down at the angle the sheet was rendered at. Filled by whoever loads the sheet (vehicles::setStandIn).
+struct ModelStandIn {
+    TextureHandle texture = 0;
+    std::array<glm::vec4, 8> uv{}; // a cell per direction, clockwise from up (its back to the camera), as sprites8::Dir
+    glm::vec2 size{0.0f};          // a cell in metres
+    float lift = 0.0f;             // metres from the origin (the pivot) to the cell's bottom edge (negative: below)
+    float cameraPitchDeg = -30.0f; // the camera's pitch it was rendered at
+};
+
 struct ModelVisual {
     const ModelAsset* model = nullptr;
     std::vector<MeshHandle> baked; // static only: one lit mesh per part
     float lift = 0.0f, bob = 0.0f; // metres off the ground, and up-down sway (pickups)
     float spin = 0.0f;             // degrees per second about the vertical (pickups)
     glm::vec3 tint{1.0f};          // multiplies the lit colour (> 1 glows: lamps)
+    // Drawn on the smooth sprites stage (B2) as a sprite, gliding while it moves and on the texels at rest
+    // (engine/src/scene/model_standin.h): its stand-in sheet's frame while upright (pitch and roll within
+    // r_standin_tilt degrees, the camera at the sheet's pitch), else the model rendered live each frame into
+    // a small picture of its own at the world's texel size. Fast things (vehicles) are drawn so; without a
+    // picture to upscale (no smooth stage) the model is drawn as usual. r_standin_debug tags each SHEET or LIVE.
+    bool smooth = false;
+    ModelStandIn standIn;
 };
 
 // Light at the entity (static, sampled once after the lighting bake).

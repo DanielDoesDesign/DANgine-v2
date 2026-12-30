@@ -142,6 +142,7 @@ add_library(dangine STATIC
     src/scene/scene_tree.cpp
     src/scene/core_reflection.cpp
     src/scene/core_systems.cpp
+    src/scene/model_standin.cpp
     src/scene/message_log.cpp
     src/scene/scene_helpers.cpp
     src/scene/scene_tools.cpp

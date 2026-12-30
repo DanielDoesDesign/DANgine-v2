@@ -1,5 +1,6 @@
 #include <dangine/core_systems.h>
 #include "render/debug_target.h"
+#include "scene/model_standin.h"
 #include <dangine/profiler.h>
 #include <dangine/render/stages.h>
 
@@ -311,6 +312,7 @@ void renderSystem(Scene& scene, Renderer& r, double time, const AreaCull* cull) 
         }
     });
     drawBlobShadowsImpl(scene, r, culled);
+    beginModelStandIns(r, time);
     reg.each<ModelVisual, Transform>([&](EntityId e, ModelVisual& m, Transform& now) {
         if (!m.model || culled(e)) return;
         const Transform t = shownTransform(reg, e, now);
@@ -320,24 +322,26 @@ void renderSystem(Scene& scene, Renderer& r, double time, const AreaCull* cull) 
             shown.position.y += m.lift + m.bob * static_cast<float>(std::sin(at * 3.0));
             shown.yawDeg += static_cast<float>(std::fmod(at * m.spin, 360.0));
         }
-        const glm::mat4 mm = modelMatrix(shown);
-        if (!m.baked.empty()) {
-            const glm::vec4 tint(mark(e, m.tint), 1.0f);
-            for (std::size_t i = 0; i < m.baked.size(); ++i) r.world().drawMesh(m.baked[i], m.model->textures[i], mm, tint);
-            return;
-        }
-        if (envLit && m.model->litMeshes.size() == m.model->meshes.size()) { // the renderer lights it: sun, ambient, lamps
-            const glm::vec4 tint(mark(e, hurt(e, m.tint)), 1.0f);
-            for (std::size_t i = 0; i < m.model->litMeshes.size(); ++i) r.world().drawMeshLit(m.model->litMeshes[i], m.model->textures[i], mm, tint);
-            return;
-        }
         // Moving model: light sampled where it stands now.
         const glm::vec3 light =
             sampleGridLight(scene.world.map, scene.world.lighting, t.position + glm::vec3(0, 0.5f, 0));
         const glm::vec4 tint(mark(e, hurt(e, light) * m.tint), 1.0f);
-        for (std::size_t i = 0; i < m.model->meshes.size(); ++i) {
-            r.world().drawMesh(m.model->meshes[i], m.model->textures[i], mm, tint);
-        }
+        const auto drawModel = [&](const glm::mat4& mm) {
+            if (!m.baked.empty()) {
+                const glm::vec4 bakedTint(mark(e, m.tint), 1.0f);
+                for (std::size_t i = 0; i < m.baked.size(); ++i) r.world().drawMesh(m.baked[i], m.model->textures[i], mm, bakedTint);
+                return;
+            }
+            if (envLit && m.model->litMeshes.size() == m.model->meshes.size()) { // the renderer lights it: sun, ambient, lamps
+                const glm::vec4 litTint(mark(e, hurt(e, m.tint)), 1.0f);
+                for (std::size_t i = 0; i < m.model->litMeshes.size(); ++i) r.world().drawMeshLit(m.model->litMeshes[i], m.model->textures[i], mm, litTint);
+                return;
+            }
+            for (std::size_t i = 0; i < m.model->meshes.size(); ++i) r.world().drawMesh(m.model->meshes[i], m.model->textures[i], mm, tint);
+        };
+        // A smooth model (vehicles): a sprite on the smooth sprites stage, its baked sheet or a live picture.
+        if (m.smooth && drawModelSmooth(scene, r, e, m, shown, tint, movingNow(reg, e), drawModel)) return;
+        drawModel(modelMatrix(shown));
     });
     // Draw3D (primitives.h): one flat colour on a white texel, lit like moving models.
     static Renderer* whiteFor = nullptr;

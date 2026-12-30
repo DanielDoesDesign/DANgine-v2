@@ -18,6 +18,7 @@ using namespace dangine;
 namespace {
 constexpr std::string_view kBike = "bike";
 constexpr const char* kModel = "assets/models/vehicles/bike/bike.obj";
+constexpr const char* kSheet = "assets/sprites/vehicles/bike.json"; // 8 directions, rendered from kModel
 } // namespace
 
 void registerBikes(Scene& scene) {
@@ -38,7 +39,10 @@ void registerBikes(Scene& scene) {
         Registry& reg = s->registry;
         reg.add<Name>(bike.id(), {"Bike"});
         if (s->renderer)
-            if (const ModelAsset* m = s->assets.model(*s->renderer, kModel)) reg.add<ModelVisual>(bike.id(), {.model = m});
+            if (const ModelAsset* m = s->assets.model(*s->renderer, kModel)) {
+                reg.add<ModelVisual>(bike.id(), {.model = m});
+                vehicles::setStandIn(*s, bike.id(), kSheet); // its baked look while upright (tools/vehicles/render_vehicle_sheet.py)
+            }
         // The Interact area: a 1.782 m sphere 0.329 m over the origin (its node at 1.346, the shape 1.017 below).
         reg.add<Interactable>(bike.id(), {.prompt = "Ride Bike", .radius = 1.782f, .height = 3.564f, .centre = 0.329f,
                                           .promptLift = 1.346f, .action = "ride"});

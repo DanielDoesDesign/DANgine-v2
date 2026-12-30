@@ -4,3 +4,4 @@
 dangine_module(vehicles
     src/vehicle.cpp
 )
+target_link_libraries(dangine_vehicles PUBLIC DANgine::combat DANgine::sprites8) # running over (combat); the baked sheets (sprites8)

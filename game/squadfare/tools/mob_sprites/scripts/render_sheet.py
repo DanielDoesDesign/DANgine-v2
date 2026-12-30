@@ -32,6 +32,9 @@ import numpy as np
 from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Vector
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from kit import frame_ok  # noqa: E402  the frame check, shared with the vehicles' sheets
+
 CELL_W = 64
 BELOW = 16                   # extra pixels under the feet: room for a body lying toward the camera
 CELL_H = CELL_W + BELOW
@@ -63,22 +66,6 @@ def sheet_name(action, mob):
         n = n[len(mob) + 1:]
     n = n.lower().replace("diagonal", "diag")
     return re.sub(r"[^a-z0-9_]", "_", n)
-
-
-def frame_ok(path):
-    """A good frame: a transparent background round some body, every pixel either clear or solid (the
-    palette is flat, unfiltered). Bad: missing, empty, mostly solid (a black or smeared frame), or soft."""
-    if not os.path.exists(path):
-        return False
-    try:
-        im = bpy.data.images.load(path)
-        a = np.array(im.pixels[:], dtype=np.float32)[3::4]
-        bpy.data.images.remove(im)
-    except RuntimeError:
-        return False
-    solid = int((a > 0.5).sum())
-    soft = int(((a > 0.02) & (a < 0.98)).sum())
-    return 0 < solid < a.size // 2 and soft < a.size // 20
 
 
 def setup_camera(scene):

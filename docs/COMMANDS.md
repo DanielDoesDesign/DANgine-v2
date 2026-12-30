@@ -267,6 +267,8 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `r_mipmaps` | `1` | texture filtering: 1 = mipmaps (calm at a distance), 0 = raw pixels (shimmer) |
 | `r_show_collision` | `0` | debug: draw the collision shapes near the camera as lines (orange solids, green terrain) |
 | `r_vsync` | `1` | wait for vertical sync |
+| `r_standin_debug` | `0` | 1: a tag over each smooth model: green SHEET (its baked sheet), orange LIVE (rendered live); white just after it switched |
+| `r_standin_tilt` | `10` | smooth models (ModelVisual::smooth): degrees of pitch or roll past which the baked sheet gives way to the live picture |
 | `r_width` | `320` | internal (low-res) render width (ignored while r_fit is 1) |
 | `r_wireframe` | `0` | draw the world as lines (debug) |
 | `snd_backend` | `miniaudio` | audio: the backend making the sound (snd_backends: miniaudio, simulated, null); hidden and scripted runs use simulated |
@@ -277,6 +279,7 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `ui_high_res` | `1` | 0: high-resolution panels (PanelManager::setHighResolution) draw at the canvas's pixels like the rest |
 | `ui_scale` | `0` | 2D overlay pixel size (0 = auto: about 400 UI lines, never below 1 pixel) |
 | `ui_theme` | `` | the game's UI theme by name (assets/ui/themes/<name>.rcss; ui_themes); empty: the first |
+| `veh_ram` | `1` | vehicles: 1 a moving vehicle runs agents over (VehicleRam: damage and knockback), 0 off |
 
 # Squadfare
 

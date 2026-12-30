@@ -1,0 +1,53 @@
+{
+ "image": "bike.png",
+ "cell": [
+  140,
+  116
+ ],
+ "pivot": [
+  70,
+  80
+ ],
+ "pixelsPerMetre": 64.0,
+ "cameraPitch": -30.0,
+ "actions": {
+  "idle": {
+   "fps": 8.0,
+   "loop": true,
+   "clips": {
+    "left": {
+     "row": 0,
+     "frames": 1
+    },
+    "up_left": {
+     "row": 1,
+     "frames": 1
+    },
+    "up": {
+     "row": 2,
+     "frames": 1
+    },
+    "up_right": {
+     "row": 3,
+     "frames": 1
+    },
+    "right": {
+     "row": 4,
+     "frames": 1
+    },
+    "down_right": {
+     "row": 5,
+     "frames": 1
+    },
+    "down": {
+     "row": 6,
+     "frames": 1
+    },
+    "down_left": {
+     "row": 7,
+     "frames": 1
+    }
+   }
+  }
+ }
+}

@@ -8,6 +8,7 @@ The library's rule for every piece (Parts.blend):
 - every face UV'd inside one cell of the palette, the material the palette (flat colours, no lighting).
 """
 import math
+import os
 import bmesh
 from mathutils import Vector
 
@@ -225,3 +226,23 @@ def off_palette_faces(me):
         if (cx * CELL_W, cy * CELL_H) not in CELLS.values():
             bad += 1
     return bad
+
+
+# ---- The frame check (render_sheet.py, tools/vehicles/render_vehicle_sheet.py) ----
+
+def frame_ok(path):
+    """A good frame: a transparent background round some body, every pixel either clear or solid (the
+    palette is flat, unfiltered). Bad: missing, empty, mostly solid (a black or smeared frame), or soft."""
+    if not os.path.exists(path):
+        return False
+    try:
+        import bpy
+        import numpy as np
+        im = bpy.data.images.load(path)
+        a = np.array(im.pixels[:], dtype=np.float32)[3::4]
+        bpy.data.images.remove(im)
+    except RuntimeError:
+        return False
+    solid = int((a > 0.5).sum())
+    soft = int(((a > 0.02) & (a < 0.98)).sum())
+    return 0 < solid < a.size // 2 and soft < a.size // 20
