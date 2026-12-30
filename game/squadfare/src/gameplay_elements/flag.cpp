@@ -63,6 +63,16 @@ void registerFlags(Scene& scene) {
         if (isFlag(kind)) return spawnFlag(*s, kind, at, yawDeg);
         return prev ? prev(kind, at, yawDeg) : kNoEntity;
     };
+    p.look = [prev = std::move(p.look)](std::string_view kind) { // spawnFlag's parts, the stand untinted by team
+        if (!isFlag(kind)) return prev ? prev(kind) : PrefabLook{};
+        const auto box = [](glm::vec3 base, glm::vec3 size, glm::vec3 colour) {
+            return PrefabLook::Part{.kind = PrefabLook::Kind::Model, .path = "assets/models/box.obj", .size = size, .offset = base, .colour = colour};
+        };
+        if (kind == "flag")
+            return PrefabLook{{box({0.0f, 1.4642081f - 1.5f, 0.0f}, {0.2f, 3.0f, 0.2f}, glm::vec3(1.0f)),
+                               box({0.0f, 2.4839666f - 0.4875f, 0.6006756f}, {0.1f, 0.975f, 1.145f}, glm::vec3(1.0f))}};
+        return PrefabLook{{box({0.0f, -0.05f, 0.0f}, {0.6f, 0.1f, 0.6f}, buildingTint(0))}};
+    };
     p.group = [prev = std::move(p.group)](std::string_view kind) {
         if (isFlag(kind)) return std::string_view("Buildings");
         return prev ? prev(kind) : std::string_view();

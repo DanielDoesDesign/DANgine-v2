@@ -8,6 +8,7 @@
 #include <dangine/files.h>
 #include <dangine/frustum.h>
 #include <dangine/jobs.h>
+#include <dangine/level_pos.h>
 #include <dangine/levels.h>
 #include <dangine/log.h>
 #include <dangine/mesh_edges.h>
@@ -60,7 +61,7 @@ struct TileLevelState {
     TextureHandle white = 0;      // the coloured statics' texture
     std::shared_ptr<const TileMaterials> materials; // the level's, for meshing again (tileEdges)
     std::shared_ptr<const TileLook> look;
-    CachedLines edgeLines, gridLines; // tileEdges, tileGrid: made on first ask
+    CachedLines edgeLines, gridLines, chunkLines; // tileEdges, tileGrid, tileChunkLines: made on first ask
 };
 
 constexpr int kChunkTagBase = 0x7A000000; // a chunk's collision tag: base + its index
@@ -284,7 +285,7 @@ bool loadTiles(Scene& scene, const json& level) {
         const float x = pos.size() >= 2 ? pos[0].get<float>() : 0.0f, z = pos.size() >= 2 ? pos[xyz ? 2 : 1].get<float>() : 0.0f;
         ent.position = {x, tileHeightAt(*map, x, z), z};
         ent.yawDeg = e.value("yaw", 0.0f);
-        ent.scale = e.value("scale", 1.0f);
+        ent.scale = entryScale(e);
         grid.entities.push_back(std::move(ent));
     }
     for (std::size_t i = 0; i < grid.entities.size(); ++i) {
@@ -469,8 +470,41 @@ MeshHandle tileGrid(Renderer& r) {
     });
 }
 
+MeshHandle tileChunkLines(Renderer& r) {
+    return cachedLines(state().chunkLines, r, "chunk lines", [](const TileLevelState& s) {
+        const TileMap& map = *s.map;
+        MeshData out;
+        out.lines = true;
+        LongLine line{out};
+        for (int z = 0; z <= map.height; z += kChunkTiles, line.end()) // the borders every kChunkTiles, and the map's far edges
+            for (int x = 0; x < map.width; ++x) {
+                const auto [p, q] = tileEdge(map, x, z, true);
+                line.add(p, q);
+            }
+        if (map.height % kChunkTiles != 0)
+            for (int x = 0; x < map.width; ++x, x == map.width ? line.end() : void()) {
+                const auto [p, q] = tileEdge(map, x, map.height, true);
+                line.add(p, q);
+            }
+        for (int x = 0; x <= map.width; x += kChunkTiles, line.end())
+            for (int z = 0; z < map.height; ++z) {
+                const auto [p, q] = tileEdge(map, x, z, false);
+                line.add(p, q);
+            }
+        if (map.width % kChunkTiles != 0)
+            for (int z = 0; z < map.height; ++z, z == map.height ? line.end() : void()) {
+                const auto [p, q] = tileEdge(map, map.width, z, false);
+                line.add(p, q);
+            }
+        return out;
+    });
+}
+
+void registerTileGrid(); // tile_grid.cpp
+
 void registerTileLevels(Scene& scene, TileLevelSettings settings) {
     state().settings = std::move(settings);
+    registerTileGrid(); // tl_grid
     LevelLoader kind;
     kind.name = "tiles";
     kind.matches = [](const json& level) {

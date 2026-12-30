@@ -73,6 +73,11 @@ public:
     virtual void render(Renderer& r) = 0;         // after the states drew the world, while active
     virtual void renderInPlay(Renderer&) {}       // after the game drew the world, while not active (views the tool left on)
     virtual void imgui() = 0;                     // every frame (a tool may show a window in play)
+    // Before start(), for a tool that starts in charge (startsActive): its frame while the game's first
+    // level loads (the studio's shell, the loading screen in its 3D view). updateShell before the
+    // frame's ImGui (a game update), imguiShell in it; every frame until start.
+    virtual void updateShell() {}
+    virtual void imguiShell() {}
     virtual ScreenRect sceneArea() const { return {}; }
     // False while the tool shows no viewport (the studio on a tab without a 3D view): the host then
     // draws neither the world nor the screen helpers, and the engine renders no picture (App::viewportShown).

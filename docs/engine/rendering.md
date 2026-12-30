@@ -13,6 +13,7 @@ the abstract `Renderer` (`renderer.h`); the only implementation is the OpenGL 4.
 | world meshes (A2) | `createMesh(MeshData)`, `r.world().drawMesh(mesh, texture, model, ...)` | per-vertex colour is baked light; fog and quantised light bands in the shader |
 | lit meshes (A2) | `r.world().drawMeshLit(mesh, texture, model, tint, coverage)` | `drawMeshDithered` lit by the world light on its normals, whatever the mesh's `lit` flag (models and shapes on an `environmentLit` level) |
 | see-through meshes (A2) | `r.world().drawMeshDithered(mesh, texture, model, tint, coverage)` | `drawMesh` with only `coverage` (0..1) of its pixels drawn, in a 4×4 ordered dither on the screen: no blending or sorting (placement ghosts) |
+| blended meshes (A2) | `r.world().drawMeshBlended(mesh, texture, model, tint, opacity, lit)` | truly see-through: queued, then drawn after the view's solid meshes and sprites, farthest first, alpha blended at `opacity` without writing depth (water, glass). `Draw3D::opacity` below 1 draws through it |
 | sprites (A3) | `r.sprites().drawSprite` (billboards, batched in `sprite_batch.cpp`) | torches, items, slimes, trees; watch `r_sprites` (smooth sprites count in `r_smooth_sprites` instead) |
 | pixel 2d (A4) | `r.pixel2d()`: a `Canvas2D` with `drawRect`, `drawText`, `drawImage`, `drawTriangles`, `setClip` | chunky pixels in the frame, `uiSize()` is the canvas, `textWidth` measures; watch `r_pixel2d_verts` |
 | hud (B7) | `r.hud()`: the same calls | drawn after the upscale over the picture, on `setScreenCanvas`'s canvas: a HUD that ignores zoom and blit shifts; watch `r_hud_verts` |
@@ -42,7 +43,11 @@ The frame is made of named **stages** in four groups (`dangine/render/stages.h`;
 | Group | Stages | |
 |---|---|---|
 | A sub-viewport | sky, world, sprites, pixel 2d | the game; open |
-| B viewport | picture, smooth sprites, hud | the game, what a release build shows; open |
+| B viewport | picture, smooth sprites, overlays, hud | the game, what a release build shows; open |
+
+**Overlays** (B, order 28) is the 2D stage for what is anchored to the world: health bars, prompts,
+damage numbers, speech bubbles. `r.overlays()` hands out a canvas on the hud's canvas (the same units,
+`setScreenCanvas`), drawn after the upscale and just under the hud, so the true HUD always covers it.
 | C debug | world debug, screen debug, dev tools ui | development; fixed (`dev_stages.h`) |
 | D editor | editor overlay, editor ui | development; fixed (`dev_stages.h`) |
 
@@ -76,7 +81,7 @@ pipeline's four guards are asserts:
 
 A draw names its stage; the `Renderer`'s draw calls are private behind them, so drawing into the wrong
 place does not compile:
-- **A (the game's 3D):** `r.sky().draw(...)` (A1), `r.world().drawMesh / drawMeshDithered / drawMeshLit`
+- **A (the game's 3D):** `r.sky().draw(...)` (A1), `r.world().drawMesh / drawMeshDithered / drawMeshLit / drawMeshBlended`
   (A2), `r.sprites().drawSprite(...)` (A3);
 - **the 2D stages:** `r.pixel2d()` (A4) and `r.hud()` (B7), each a `Canvas2D`;
 - **C (debug):** `DebugTarget` (`engine/src/render/debug_target.h`), engine-only: a game draws debug

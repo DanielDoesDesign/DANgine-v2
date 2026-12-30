@@ -1,4 +1,5 @@
 #include <dangine/editor/level_files.h>
+#include <dangine/level_pos.h>
 #include <dangine/levels.h>
 
 #include <algorithm>
@@ -373,6 +374,8 @@ bool levelInfoDialog(bool& open, nlohmann::ordered_json& doc) {
     bool result = false;
     const std::string level = doc.value("_level", doc.value("name", std::string()));
     ImGui::TextDisabled("%s", levelFileName(level).c_str());
+    const LevelMeta meta = readLevelMeta(nlohmann::json::parse(doc.dump()), level);
+    ImGui::TextDisabled("Format %d: %s", meta.format, meta.format >= kLevelFormat ? "entities at their x, y, z" : "entities stand on the floor (older)");
     metaFieldsUi(values, titleFromName(level), false);
     ImGui::Separator();
     if (ImGui::Button("OK", ImVec2(100, 0))) {

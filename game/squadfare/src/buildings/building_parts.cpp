@@ -7,6 +7,7 @@
 
 #include <format>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -26,7 +27,7 @@ struct Part {
     float yawDeg = 0.0f, pitchDeg = 0.0f;
     glm::vec3 colour{1.0f};
     bool team = false;      // no colour in the source (Godot's white): the team's colour
-    float coverage = 1.0f;  // see-through parts (the station's glass)
+    float opacity = 1.0f;   // see-through parts, alpha blended (the station's glass)
     bool pivot = false;     // on the scene's Pivot node (`at` still in the scene): turns with it
 };
 
@@ -67,9 +68,15 @@ const std::map<std::string, Look, std::less<>>& looks() {
             {Shape::Sphere, {0.2f, 0.4f, 0}, {0.0f, 1.1539515f, 0.0f}, 0, 0, {1, 1, 1}, true, 1.0f, true},
             {Shape::Capsule, {0.05f, 0.6f, 0}, {0.0f, 1.1539515f, -0.36346525f}, 0, 90, {0.3f, 0.3f, 0.3f}, false, 1.0f, true},
         }, {0.0f, 1.1539515f, 0.0f}}},
+        // The resource building (not in the source): a team-coloured plinth and a gold crystal on it.
+        {"resource", {1.0f, {
+            {Shape::Box, {0.5f, 0.25f, 0.5f}, {0.0f, 0.125f, 0.0f}, 0, 0, {1, 1, 1}, true},
+            {Shape::Sphere, {0.16f, 0.4f, 0}, {0.0f, 0.45f, 0.0f}, 45, 0, {1.0f, 0.78f, 0.2f}},
+        }}},
         {"inventory_station", {1.5f, {
-            {Shape::Cylinder, {0.095f, 0.25f, 0.05f}, {0.0f, 0.056973577f, 0.0f}, 0, 0, {1, 1, 1}, false, 0.5f},
-            {Shape::Cylinder, {0.25f, 0.25f, 1.0f}, {0.0f, 0.52533853f, 0.0f}, 0, 0, {0.38039216f, 1.0f, 1.0f}, false, 0.4f},
+            {Shape::Cylinder, {0.095f, 0.25f, 0.05f}, {0.0f, 0.056973577f, 0.0f}, 0, 0, {1, 1, 1}},
+            // Glow: StandardMaterial3D transparency 1 (alpha), albedo alpha 0.3019608.
+            {Shape::Cylinder, {0.25f, 0.25f, 1.0f}, {0.0f, 0.52533853f, 0.0f}, 0, 0, {0.38039216f, 1.0f, 1.0f}, false, 0.3019608f},
         }}},
     };
     return table;
@@ -113,7 +120,7 @@ bool addBuildingParts(Scene& scene, EntityId building, std::string_view kind, co
         if (m == meshes.end()) m = meshes.emplace(key, prim::draw3D(*scene.renderer, meshOf(p), p.colour)).first;
         Draw3D d = m->second;
         d.colour = p.team ? teamColour : p.colour;
-        d.coverage = p.coverage;
+        d.opacity = p.opacity;
         const EntityId e = reg.create();
         const glm::vec3 local = p.pivot ? p.at - look.pivotAt : p.at;
         reg.add<Transform>(e, {.position = local * look.scale, .yawDeg = p.yawDeg, .scale = glm::vec3(look.scale), .pitchDeg = p.pitchDeg});
@@ -122,6 +129,23 @@ bool addBuildingParts(Scene& scene, EntityId building, std::string_view kind, co
         attachChild(scene, p.pivot ? pivot : building, e);
     }
     return true;
+}
+
+PrefabLook buildingPartsLook(std::string_view kind, const glm::vec3& teamColour) {
+    const auto it = looks().find(kind);
+    if (it == looks().end()) return {};
+    static std::map<std::string, std::shared_ptr<const MeshData>> meshes; // kept alive: the engine uploads each once
+    const Look& look = it->second;
+    PrefabLook out;
+    for (std::size_t i = 0; i < look.parts.size(); ++i) {
+        const Part& p = look.parts[i];
+        std::shared_ptr<const MeshData>& mesh = meshes[std::format("{}/{}", kind, i)];
+        if (!mesh) mesh = std::make_shared<const MeshData>(meshOf(p));
+        // A pivot's parts sit where the scene has them while it is unturned: at * scale either way.
+        out.parts.push_back({.kind = PrefabLook::Kind::Mesh, .mesh = mesh, .size = glm::vec3(look.scale), .offset = p.at * look.scale,
+                             .yawDeg = p.yawDeg, .pitchDeg = p.pitchDeg, .colour = p.team ? teamColour : p.colour});
+    }
+    return out;
 }
 
 EntityId buildingPivot(const Scene& scene, EntityId building) {

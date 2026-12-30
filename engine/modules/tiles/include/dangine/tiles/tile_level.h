@@ -72,5 +72,15 @@ MeshHandle tileEdges(Renderer& r);
 // joined into long lines that break only where the ground bends, so a flat or evenly sloped stretch
 // is one line however many tiles it crosses. On a wall between two heights it follows the top.
 MeshHandle tileGrid(Renderer& r);
+// The chunks' borders on the loaded level's surface (a line mesh, kept like tileGrid): the grid's lines
+// every kChunkTiles tiles, and the map's edges.
+MeshHandle tileChunkLines(Renderer& r);
+
+// The tile grid as part of the world: tileGrid and, brighter, tileEdges, drawn in the world stage
+// (WorldStage::drawMeshBlended, see-through) while the cvar tl_grid is on, in play and editing. Call
+// after the level is drawn, in the frame's view: whatever stands on the tiles (buildings, sprites,
+// actors) draws over it and hills hide it; low-res, with the picture. Nothing off a tile level. Watch
+// tl_grid_draws: frames it was drawn. The cvar tl_chunks adds tileChunkLines the same way (solid orange).
+void drawTileGrid(Renderer& r);
 
 } // namespace dangine::tiles

@@ -20,6 +20,24 @@ Any level can also carry `"blocks"` (blockout boxes and ramps, `blocks.h`) and `
 (`{"type": prefab, "pos": [...], "yaw", ...params}`, spawned through the prefab registry). Each
 entity remembers its index in the list (`LevelRef`), so the editor can edit it.
 
+## Entity positions (format 2)
+
+A level with `"format": 2` keeps every entity's `"pos"` as `[x, y, z]`, read as written: the entity
+sits where it was put, anywhere in space (`level_pos.h`). Its angles are `"yaw"`, `"pitch"` and `"roll"`
+(degrees), and `"scale"` is one number (even) or `[x, y, z]` along its own axes (`entryScale`); the
+editor's Transform section shows them as Unity does, Position / Rotation / Scale, each X, Y, Z. The format is level metadata: `readLevelMeta`
+reads it with the title, description and modes, `loadLevel` keeps it in `World::format`, the studio's
+Level info shows it, and New level writes 2. Older files (no `"format"`) hold `[x, z]`, or
+`[x, y, z]` from the Godot export whose y is not read, plus an optional `"lift"`; those stand on the floor
+under them (the terrain, the tiles, a storey, a scene's floor), `"lift"` metres above it. Generators
+(the sandbox's dungeons and gallery) still write that older form.
+
+The editor turns an older file into format 2 when it opens it: each entity's `pos` becomes the
+`[x, y, z]` it spawned at (`World::entryHeights`), plus a prefab's own raise (a light's `"height"`,
+`PrefabRegistry::liftParam`), `"lift"` goes, and the next save writes it. Floors
+never move a format 2 entity: sculpting the terrain or painting tiles leaves it where it is. Snapping to
+a floor is the placing tool's job (the editor's Place tool puts it where the cursor's ray hits).
+
 ## Load flow
 
 ```
@@ -58,8 +76,8 @@ step 18). Blender owns the rock, the areas, the portals and the collision; the f
   Its `AreaGraph::locate` is `sceneAreaAt`: a ray straight down onto the collision names the area (a point
   over an area's top, say a camera flying above the cave, is in none). Portal culling (`area_cull.h`) and
   area streaming (`beginAreaStream(scene, graph, builder)`) work on it unchanged.
-- **Entities:** `"pos": [x, z]` lands on the highest floor there; `[x, y, z]` on the floor under that point,
-  for passages above each other. Without a `player_start` the player starts in the first area's middle.
+- **Entities:** in an older file, `"pos": [x, z]` lands on the highest floor there; `[x, y, z]` on the floor
+  under that point, for passages above each other. Format 2: where it is written. Without a `player_start` the player starts in the first area's middle.
 - **Light:** `"ambient"` plus the placed lights, baked into the vertex colours (times the material's base
   colour and the file's vertex colours). Light is blocked by the collision: `GridLighting::lineOfSight` is a
   raycast here instead of the grid's line of sight. The export's images become nearest-filtered textures

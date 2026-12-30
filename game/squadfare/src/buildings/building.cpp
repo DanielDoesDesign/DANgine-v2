@@ -6,6 +6,7 @@
 #include "interaction/carry.h"
 #include "buildings/spawner/spawner.h"
 #include "buildings/building_visual.h"
+#include "buildings/income.h"
 #include "buildings/turret.h"
 #include "interaction/interaction.h"
 #include "ui/overlays/health_bars.h"
@@ -115,6 +116,7 @@ EntityId spawnBuilding(Scene& scene, const BuildingKind& k, const glm::vec3& at,
     reg.add<Building>(e, {.kind = k.name, .size = k.size, .colliderTag = tag});
     if (const auto style = healthBarStyle(k.healthBar)) reg.add<HealthBar>(e, {*style, k.healthBarLift});
     if (k.name == "spawner") reg.add<Spawner>(e); // its props from the level entry (spawner.h)
+    if (k.income > 0 && k.incomeEvery > 0.0f) reg.add<Income>(e, {.amount = k.income, .every = k.incomeEvery}); // pays its team (income.h)
     // small_turret.tscn: the Muzzle 0.0108 m over the Pivot (1.154 m up) and 0.652 m out (turret.h).
     if (k.name == "small_turret") reg.add<TurretGun>(e, {.muzzleHeight = 1.1647737f, .muzzleReach = 0.65152586f});
     if (k.name == "inventory_station") // intStation.tscn's UI_Interact: a cylinder, the prompt at PromptOverlayPosition
@@ -143,6 +145,14 @@ void registerBuildings(Scene& scene, Occupancy& occ) {
     scene.prefabs.spawn = [s](std::string_view kind, const glm::vec3& at, float yawDeg) {
         const BuildingKind* k = kindOf(kind);
         return k ? spawnBuilding(*s, *k, at, yawDeg) : kNoEntity;
+    };
+    // The editor's ghost and thumbnails: what spawnBuilding draws, untinted by team.
+    scene.prefabs.look = [prev = std::move(scene.prefabs.look)](std::string_view kind) {
+        const BuildingKind* k = kindOf(kind);
+        if (!k) return prev ? prev(kind) : PrefabLook{};
+        if (modelled(*k)) return PrefabLook{{{.kind = PrefabLook::Kind::Model, .path = k->models[0], .size = glm::vec3(k->modelScale), .lift = k->modelLift}}};
+        if (PrefabLook parts = buildingPartsLook(kind, teamTint(0)); !parts.parts.empty()) return parts;
+        return PrefabLook{{{.kind = PrefabLook::Kind::Model, .path = "assets/models/box.obj", .size = k->size, .colour = teamTint(0)}}};
     };
     scene.prefabs.group = [](std::string_view kind) { return kindOf(kind) ? std::string_view("Buildings") : std::string_view(); };
     scene.prefabs.params = [prev = std::move(scene.prefabs.params)](std::string_view kind) -> std::span<const ParamSpec> {

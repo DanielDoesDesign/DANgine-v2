@@ -22,6 +22,7 @@ time, gold and both Commands' health.
 |---|---|
 | `buildings/building.*` | the kinds (command, spawner, turret, small_turret, generator): box size, health, cost; `placeBuilding`. A building loads every damage state's model when it spawns (the level load), so a hit swaps the model with no load |
 | `buildings/spawner.*` | waves from `assets/data/spawner_difficulty.csv`; mobs flow to the allied Command |
+| `buildings/income.*` | buildings that pay their team gold over time (`buildings.csv` `income`, `income_every`): the `resource` building, 0.5 x 0.5 m (a team-coloured plinth and a gold crystal), pays 5 gold every 5 s while it stands; team 0 pays no one. Not in the source. Watches `sf_income_buildings`, `sf_income_paid` |
 | `buildings/turret.*` | the small turret (the player's `carried_building`, `small_turret.tscn`): shoots the nearest enemy agent within 10 m every 0.5 s, its head (a pivot child) turned to the target. The big `turret` of the maps is a plain building, as in the source |
 | `buildings/economy.*` | gold per team; coins a team's member picks up add to it; `sf_start_gold` (10) each level |
 | `buildings/placement.*` | B, the ghost (the engine's `r.world().drawMeshDithered`), the checks, the build |

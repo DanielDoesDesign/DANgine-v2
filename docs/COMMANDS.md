@@ -56,11 +56,13 @@ rebindable in F12 > Settings > Bindings (kept in engine_settings.json); the othe
 | `echo` | print the arguments |
 | `ed_asset` | ed_asset [name] [clip\|sheet] [action=<a>] [all\|one] [play\|pause] [loop\|once] [speed=<x>] [wire\|solid] [spin] [probe] [--json]: pick an asset in the studio's Assets tab (2D, 3D and sheet animations), and describe the view |
 | `ed_audio` | ed_audio [file]: pick a file in the editor's audio player (the studio's Audio tab, Quick Edit's Audio player), and its state |
-| `ed_effect` | ed_effect <name> [standing\|circling\|flying] [side\|top\|iso]: open an effect in the studio's Effects tab, and set its preview |
+| `ed_cursor` | ed_cursor: the 3D view's cursor ray (origin, direction), what it hits, the editor's state and its ghost |
+| `ed_effect` | ed_effect [<name>] [standing\|circling\|flying] [side\|top\|iso] [probe]: open an effect in the studio's Effects tab (without a name: the one open plays on), and set its preview (probe: read it back next frame, the pixels covered) |
 | `ed_effects` | ed_effects: the studio's Effects tab: the effect open, its emitters, the preview |
 | `ed_env` | ed_env: the open level's environment (the Lighting panel): its own or the game's, and what the scene shows |
 | `ed_levels` | ed_levels: the level files the studio's Open level dialog lists (name, title, kind, size) |
 | `ed_new_level` | ed_new_level <name> [title] [w h]: File > New level: write a level of the game's format and open it (w h: its size fields, as the world size; an existing file is kept) |
+| `ed_place` | ed_place <prefab>: pick a prefab as a click in a Place panel does (the ghost follows the cursor; a click places it) |
 | `ed_quick` | ed_quick [<id> 0\|1]: Quick Edit's panels (the bar's Panels), * shown; or show / hide one |
 | `ed_select` | ed_select <entity>: select an entity as a click in the view would (a level one as its entry, a spawned one in the scene tree) |
 | `ed_tab` | ed_tab [level\|tables\|ui\|effects\|audio\|assets]: show or switch the studio's tab |
@@ -111,6 +113,7 @@ rebindable in F12 > Settings > Bindings (kept in engine_settings.json); the othe
 | `pt_stop` | pt_stop <id\|all>: stop a playing effect (its particles live out) |
 | `quests` | show the quest journal |
 | `quit` | exit the engine |
+| `r_layers` | r_layers: the viewport (B), the debug target (C) and the editor target (D) as last drawn: B's size and hash, C's and D's drawn pixels (they are shown over B, never drawn into it) |
 | `r_stages` | list the frame's stages, bottom to top: A sub-viewport and B viewport (the game, open), C debug and D editor (development, fixed) |
 | `r_window_size` | r_window_size <w> <h>: size the window in pixels (leaves fullscreen) |
 | `reflect_types` | reflect_types [type]: the reflected types (components marked *), or one type's fields |
@@ -123,7 +126,7 @@ rebindable in F12 > Settings > Bindings (kept in engine_settings.json); the othe
 | `scene_go` | scene_go <state>: ask the scene state machine for a transition |
 | `scene_graph` | scene_graph: the entities as a tree (children under their parent): id, kind, category, local position |
 | `scene_hide` | scene_hide <entity> 0\|1: the scene tree's eye: hide an entity (and its children) in the view, gameplay unchanged |
-| `scene_layer` | scene_layer <sky\|world\|sprites\|frame2d\|screen\|overlay\|debug> 0\|1: hide or show a layer of the frame (a view setting, not saved) |
+| `scene_layer` | scene_layer <layer> 0\|1: hide or show a stage of the frame (sky, world, sprites, pixel_2d, picture, smooth_sprites, hud, a game's own; debug = C, editor = D). A view setting, not saved |
 | `scene_tree` | scene_tree: the frame's layers (-name: hidden), then the entities by parent: id, kind, [level n] or [spawned], panel=, hidden, eye-off |
 | `scenes` | scenes: the scene state machine's running states (bottom first) and any request |
 | `services` | services: the engine's services (services.h): each one's backend, the backends it has, its state |
@@ -179,7 +182,6 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `bind_fly_up` | `Space` | key (editor): Fly up (noclip, the fly camera) |
 | `bind_forward` | `W` | key: Move forward |
 | `bind_forward_pad` | `Pad LS Up` | controller button: Move forward |
-| `bind_gizmo_full` | `Left Ctrl` | key (editor): Hold for the full gizmo (up / down, pitch and roll rings) |
 | `bind_gizmo_move` | `T` | key (editor): Gizmo: move |
 | `bind_gizmo_rotate` | `Y` | key (editor): Gizmo: rotate |
 | `bind_gizmo_scale` | `U` | key (editor): Gizmo: scale |
@@ -192,6 +194,7 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `bind_overlay` | `F1` | key (engine): Debug overlay |
 | `bind_right` | `D` | key: Strafe right |
 | `bind_right_pad` | `Pad LS Right` | controller button: Strafe right |
+| `bind_rotate_left` | `R` | key (editor): Rotate left: what is being placed (the ghost, the tile brush), else the selection |
 | `bind_run` | `Left Shift` | key: Run |
 | `bind_run_pad` | `Pad L3` | controller button: Run |
 | `bind_studio` | `F10` | key (engine): Open the studio: the game stops, the level opens as from its file |
@@ -211,10 +214,10 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `dev_font_size` | `16` | the engine's ImGui tooling: text size in pixels (10..32) |
 | `dev_overlay` | `0` | show the developer overlay (F1); for this run only, never saved |
 | `dev_theme` | `Retro` | the engine's ImGui tooling (F12 menu, console, overlay): theme preset (Retro, Dark, Light, Classic, Slate) |
-| `draw_backend` | `gl` | what draws draw.h's shapes: gl (the renderer's overlay lines and 2D canvas) or blend2d (anti-aliased, on a Blend2D canvas) |
 | `ed_areas` | `0` | editor: outline the dungeon's areas (a colour each) and portals in the 3D and ortho views |
 | `ed_gizmo_size` | `0.14` | editor: gizmo handle length as a part of the view height |
 | `ed_pixel_view` | `0` | editor: the 3D view's iso camera drawn the game's pixel way (Editor settings > Display) |
+| `ed_place_step` | `90` | editor: degrees Rotate left (bind_rotate_left) turns the Place ghost and the selection (a game's grid placing: always 90) |
 | `ed_right_click` | `0` | editor in game: right click 0 toggles the cursor (free / captured), 1 hold to look (the cursor is free otherwise) |
 | `ed_studio_return` | `0` | editor: F10 from the game opens the studio with the game 0 paused (F4 resumes it), 1 stopped |
 | `ed_wire` | `0` | editor: white full-resolution wireframe over the level geometry |
@@ -249,10 +252,9 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `prof_on` | `0` | profiler: time the frame's zones (DANGINE_ZONE); the Profiler window (prof_window) turns it on |
 | `prof_refresh` | `0.5` | the Profiler window: seconds between its numbers' updates (it measures every frame) |
 | `prof_window` | `0` | the Profiler window (frame times, zones), in play too; showing it turns the profiler on (prof_on) |
-| `r_actor_probe` | `0` | debug: the actor layer counts the player's pixels and reads the world's depth under it (r_player_pixels, r_probe_*); costs a GPU stall per frame |
 | `r_aniso` | `1` | anisotropic filtering samples (1 = off; blurs everything on some drivers) |
 | `r_brightness` | `1.0` | brightness of the 3D scene (gamma; 1 = as made, higher lifts the shadows) |
-| `r_contrast` | `1.0` | contrast of the shown picture (world and actor layer, not the UI): 1 = as made, higher pushes colours from mid-grey |
+| `r_contrast` | `1.0` | contrast of the shown picture (world and smooth sprites, not the UI): 1 = as made, higher pushes colours from mid-grey |
 | `r_cull` | `1` | skip level meshes (terrain chunks, dungeon parts, blocks) outside the view; 0 draws them all |
 | `r_debug_draw` | `1` | debug drawing (lines, boxes, arrows, floating text) over the frame; 0 hides it |
 | `r_fit` | `1` | internal width follows the window aspect so the image fills the screen |
@@ -266,6 +268,7 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `r_lod_bias` | `-1` | mipmap bias: negative keeps distant textures crisp (0 = smoothest) |
 | `r_mipmaps` | `1` | texture filtering: 1 = mipmaps (calm at a distance), 0 = raw pixels (shimmer) |
 | `r_show_collision` | `0` | debug: draw the collision shapes near the camera as lines (orange solids, green terrain) |
+| `r_smooth_probe` | `0` | debug: the smooth sprites stage counts the player's pixels and reads the world's depth under it (r_player_pixels, r_probe_*); costs a GPU stall per frame |
 | `r_vsync` | `1` | wait for vertical sync |
 | `r_width` | `320` | internal (low-res) render width (ignored while r_fit is 1) |
 | `r_wireframe` | `0` | draw the world as lines (debug) |
@@ -323,7 +326,6 @@ Change with `set <name> <value>`, read with `get <name>`.
 
 | Name | Default | What it does |
 |---|---|---|
-| `sf_actor_layer` | `1` | Squadfare: every agent (and its shadow) on the actor layer: its own pass at window resolution, smooth while moving, on the texels at rest; 0 in the world frame, snapped to its texels |
 | `sf_aim_arc_frames` | `3` | Squadfare aim: while the shot keeps changing, the projectile arc is run again at most every this many frames (it also refreshes every 6 for moving hurtboxes) |
 | `sf_aim_debug` | `1` | Squadfare aim: draw the aim gizmo, the iso compensation (the corrected plane's circle and directions, the aim line, the target) |
 | `sf_aim_max_height` | `12` | Squadfare aim: above the aimed point by more than this (metres), a lobbing gun aims by the formula (no simulated flights) and its arc is not drawn; 0: never |
@@ -371,6 +373,7 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `sf_lowhp_texels` | `1` | Squadfare (experimental): below sf_lowhp_start health the world's lines fall, on a curve, to sf_lowhp_lines at 0% |
 | `sf_menu` | `1` | start in the menu state (the title screen); 0 starts straight in the level (sf_start_level): the studio, the scenarios |
 | `sf_res_cap` | `540` | game setting: the pixel camera's resolution cap (lines; the source's max_internal_resolution): past it the view grows, its texels with it |
+| `sf_smooth_sprites` | `1` | Squadfare: every agent (and its shadow) on the engine's smooth sprites stage (B2): its own pass at window resolution, smooth while moving, on the texels at rest; 0 in the world frame's sprites (A3), snapped to its texels |
 | `sf_start_gold` | `10` | Squadfare: gold each team starts a level with |
 | `sf_start_level` | `riverlands` | the level Squadfare opens at start, and the one the level select picked last (assets/maps/<name>.SFlevel) |
 | `sf_team` | `1` | the team the level select picked last (1 blue, 2 red); the player stays on team 1 for now |

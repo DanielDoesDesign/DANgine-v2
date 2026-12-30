@@ -3,6 +3,7 @@
 // of them in editor_settings.json (next to the executable), loaded after the game's settings.json,
 // so the editor's look speed or frame height never change the game's.
 #include <dangine/editor/editor.h>
+#include "editor/legacy/legacy.h"
 #include <dangine/editor/editor_look.h>
 
 #include <dangine/bindings.h>
@@ -36,6 +37,7 @@ std::vector<Category>& categories() {
     static std::vector<Category> list = {
         {"Editor",
          {
+             {"ed_place_step", "Rotate step", K::Float, 1.0f, 180.0f, "%.0f deg", "How far Rotate left (R) turns the Place tool's ghost and the selection. A game's grid placing (its footprints) always turns 90."},
              {"ed_gizmo_size", "Gizmo size", K::Float, 0.06f, 0.3f, "%.2f", "Gizmo handle length, as a part of the view's height."},
              {"in_mouse_sens", "Look speed", K::Float, 0.001f, 0.012f, "%.4f", "Mouse look in the 3D view (the editor's own; the game keeps its)."},
              {"ed_studio_return", "F10 from the game", K::Choice, 0, 1, "", "What the game does when F10 opens the studio: paused (F4 in the studio resumes it where it was), or stopped (the studio's level from its document; F4 launches it from the player start).", "Pause the game\0Stop the game\0\0"},
@@ -62,6 +64,7 @@ std::filesystem::path settingsFile() { return std::filesystem::path(executableDi
 void registerEditorSettings() {
     auto& c = cvars();
     c.add("ed_right_click", "0", "editor in game: right click 0 toggles the cursor (free / captured), 1 hold to look (the cursor is free otherwise)");
+    c.add("ed_place_step", "90", "editor: degrees Rotate left (bind_rotate_left) turns the Place ghost and the selection (a game's grid placing: always 90)");
     c.add("ed_gizmo_size", "0.14", "editor: gizmo handle length as a part of the view height");
     c.add("ed_wire", "0", "editor: white full-resolution wireframe over the level geometry");
     c.add("ed_wire_alpha", "0.2", "editor: wireframe overlay opacity");
@@ -265,8 +268,13 @@ void Editor::studioPanelList(bool menu) {
         return ImGui::Checkbox(label.c_str(), &on);
     };
     section("Engine");
-    for (const auto& [id, title] : {std::pair{"tools", "Tools"}, std::pair{"place", "Place: engine"}, std::pair{"scene_tree", "Scene tree"}, std::pair{"properties", "Properties"}})
-        if (tick(title, studioShown(id))) setStudioShown(id, !studioShown(id));
+    for (const auto& [id, title] : {std::pair{"tools", "Tools"}, std::pair{"place", "Place: engine"}, std::pair{"scene_tree", "Scene tree"}, std::pair{"properties", "Properties"}}) {
+        const bool legacy = !kLegacyTools && std::string_view(id) == "tools";
+        ImGui::BeginDisabled(legacy);
+        if (tick(title, !legacy && studioShown(id))) setStudioShown(id, !studioShown(id));
+        ImGui::EndDisabled();
+        if (legacy) ImGui::SetItemTooltip("Legacy (another kind of game's tools): off for now");
+    }
     for (std::size_t i = 0; i < kEditorStudioPanels && i < studioPanels_.size(); ++i) // the editor's floating ones (Lighting)
         if (const StudioPanel& p = studioPanels_[i]; tick(std::format("{}##{}", p.title, p.id), floatingShown(p.id))) setStudioShown(p.id, !floatingShown(p.id));
     if (const CVar* prof = cvars().find("prof_window")) // its own window, in play too

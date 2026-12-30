@@ -19,12 +19,19 @@ dangine::EditorLayer editorLayer() {
     // The 3D viewport looks as the game does: the locked iso camera (pan, zoom); the fly key flies.
     layer.studioView = dangine::EditorViewMode::Iso;
     layer.pixelView = true; // the studio's iso view drawn through the pixel camera, as in play
+    layer.modules |= dangine::edmod::Thumbnails; // pictures in the Place panels (else a list of names)
     layer.addSettings = [] {
         // The View panel: under the zoom section (editor/zoom_settings.h), the pixel density (the
         // source's t_up / t_down: the same picture in chunkier or finer texels).
         using K = dangine::EditorSetting::Kind;
         dangine::addEditorViewControl({"pc_res_scale", "Pixel density", K::Float, 0.25f, 2.0f, "%.2f",
                                        "The internal resolution over the same view: below 1 chunkier texels, above 1 finer."});
+        dangine::addEditorViewControl({"sf_overlay_zoom", "Overlays scale with zoom", K::Toggle, 0.0f, 1.0f, "%.0f",
+                                       "Health bars, prompts, damage numbers and the tracker's bubble grow and shrink with the zoom, text too; off: their zoom-0 size."});
+        dangine::addEditorViewControl({"sf_overlay_fade_full", "Overlays fade from", K::Float, 0.0f, 1.5f, "%.2f",
+                                       "Zooming out, the overlays start fading once the view's scale drops below this share of zoom 0's."});
+        dangine::addEditorViewControl({"sf_overlay_fade_gone", "Overlays gone at", K::Float, 0.0f, 1.5f, "%.2f",
+                                       "Zoomed out to this share of zoom 0's scale, the overlays are gone."});
         // The mobs' flow field (ff_debug): arrows round the view's centre, closed tiles, targets.
         // The aim's two gizmos (agents/weapon/aim_controller.h).
         dangine::addEditorViewControl({"sf_aim_debug", "Aim gizmo (iso)", K::Toggle, 0.0f, 1.0f, "%.0f",

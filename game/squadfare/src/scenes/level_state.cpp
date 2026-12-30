@@ -3,6 +3,7 @@
 #include "buildings/building.h"
 #include "buildings/building_visual.h"
 #include "buildings/economy.h"
+#include "buildings/income.h"
 #include "buildings/spawner/spawner.h"
 #include "buildings/turret.h"
 #include "agents/input/game_keys.h"
@@ -36,6 +37,7 @@
 #include "agents/respawn/respawn.h"
 #include "items/inventory.h"
 #include "ui/overlays/health_bars.h"
+#include "ui/overlays/overlay_zoom.h"
 #include "ui/overlays/player_tracker.h"
 #include "ui/panels/log/log_panel.h"
 #include "vehicles/bike.h"
@@ -51,6 +53,7 @@
 #include <dangine/levels.h>
 #include <dangine/light_prefabs.h>
 #include <dangine/primitive_prefabs.h>
+#include <dangine/water_prefabs.h>
 #include <dangine/data_tables.h>
 #include <dangine/vehicles/vehicle.h>
 #include <dangine/profiler.h>
@@ -102,6 +105,7 @@ void LevelState::enter(Scene& scene) {
         log::write(log::Level::Info, "hud", "HUD Log display registered"); // HUDSetup.gd's _ready
     }
     registerHealthBars();
+    registerOverlayZoom(); // sf_overlay_zoom (ui/overlays/overlay_zoom.h)
     registerPlayerTracker(scene, pixelCamera_); // the screen-layer test sprite over the player (H)
     // Sprites and blob shadows drawn on the pixel camera's texel grid: they step a texel at a time, with the ground.
     scene.drawSnap = [this](const glm::vec3& p) { return pixelCamera_.snapPoint(p); };
@@ -190,6 +194,7 @@ void LevelState::enter(Scene& scene) {
     registerSpawners(scene, occ_);  // their waves (buildings/spawner/spawner.h)
     registerTurrets(scene);         // buildings/turret.h
     registerEconomy(scene);         // team gold (buildings/economy.h)
+    registerIncome();               // buildings paying their team over time (buildings/income.h)
     vehicles::registerVehicles(scene); // the engine's vehicles: riding, throttle and steering (dangine_vehicles)
     registerBikes(scene);           // the "bike" prefab (vehicles/bike.h)
     registerGunPickups(scene);      // guns on the floor, walked onto (gameplay_elements/gun_pickup.h)
@@ -214,6 +219,7 @@ void LevelState::enter(Scene& scene) {
     registerSpawnPoints(scene);     // after the buildings' prefabs: spawn_point, the maps' spawn groups
     addLightPrefabs(scene);         // the engine's point_light and spot_light (light_prefabs.h)
     addPrimitivePrefabs(scene);     // the engine's box, sphere, cylinder and ramp (primitive_prefabs.h)
+    addWaterPrefabs(scene);         // the engine's water (water_prefabs.h): Riverlands' river, BasicLevel's floor
     teamGame_.init(scene, playerRules_); // War: the teams (game_types/team_game.h)
     combat_.init(scene); // guns, projectiles, explosions, loot, particles (combat/combat.h)
     defineJetPlume(combat_.particles());
@@ -316,6 +322,7 @@ void LevelState::update(Scene&, float dt) {
     timed("melee", [&] { meleeAttackSystem(scene, dt); });
     if (match_.spawnersOn()) timed("spawners", [&] { spawnerSystem(scene, occ_, dt); }); // the waves wait for the match
     timed("turrets", [&] { turretSystem(scene, dt); });
+    incomeSystem(scene, dt); // the resource buildings pay their teams
     buildingVisualSystem(scene); // a model per damage state
     buildingPreloadSystem(scene, dt); // the damaged states, loaded slowly after the level
     meleeDebugDraw(scene);       // the open melee hitboxes
@@ -341,6 +348,7 @@ void LevelState::render(Scene&, SceneFrame& f) {
         const Camera view = pixelCamera_.viewFrom(camera);
         scene_->drawnCamera = pixelCamera_.windowCamera(); // the editor picks with it
         drawLevel(*scene_, r, view, time_, cull_, true);
+        tiles::drawTileGrid(r); // tl_grid, tl_chunks: in the studio's views too
         drawOccupancy(occ_);
         nav_.ensureField(*scene_);
         flow_.drawDebug(groundLookPoint(camera, playerFeet().y));
@@ -349,6 +357,7 @@ void LevelState::render(Scene&, SceneFrame& f) {
     }
     if (mode == GameView::Tool) { // a tool's camera, as the engine sizes the frame
         drawLevel(*scene_, r, camera, time_, cull_, true);
+        tiles::drawTileGrid(r); // tl_grid, tl_chunks
         drawOccupancy(occ_); // occ_draw 1
         // ff_debug 1: the flow field's arrows on the debug layer, around where the camera looks.
         nav_.ensureField(*scene_);
@@ -390,6 +399,7 @@ void LevelState::render(Scene&, SceneFrame& f) {
     scene_->drawnCamera = pixelCamera_.windowCamera(); // the editor picks with it
     const bool editing = mode == GameView::Edit;
     drawLevel(*scene_, r, view, time_, cull_, editing); // its own zone, "draw level"
+    tiles::drawTileGrid(r); // tl_grid: on the tiles, under what stands on them (the tiles module)
     {
         DANGINE_ZONE("debug views");
         drawOccupancy(occ_); // occ_draw 1
@@ -411,10 +421,12 @@ void LevelState::render(Scene&, SceneFrame& f) {
 
 void LevelState::drawHud(Renderer& renderer) {
     const Canvas2D r = renderer.hud(); // stage B7, in the pixel camera's screen canvas
+    // What is anchored to the world goes on the overlays stage, under the HUD (the same canvas).
+    const Canvas2D world = renderer.overlays();
     const glm::vec2 canvas = pixelCamera_.screenCanvas();
-    drawHealthBars(r, *scene_, pixelCamera_); // the overlays (OverlayManager), under the HUD
-    interaction_.drawPrompt(r, *scene_, pixelCamera_); // PromptOverlay
-    pixelcam::drawScreenSprites(*scene_, pixelCamera_, r); // world-anchored, under the HUD
+    drawHealthBars(world, *scene_, pixelCamera_); // the overlays (OverlayManager)
+    interaction_.drawPrompt(world, *scene_, pixelCamera_); // PromptOverlay
+    pixelcam::drawScreenSprites(*scene_, pixelCamera_, world); // the tracker's bubble
     const glm::vec4 grey(0.75f, 0.75f, 0.8f, 1.0f);
     hudSource_ = {scene_, &combat_.guns(), &match_};
     hudPanels_.frame(r, canvas); // the HUD panel (hudUI.gd): currency and Commands, status, timer
@@ -425,7 +437,7 @@ void LevelState::drawHud(Renderer& renderer) {
     r.drawText(6.0f, canvas.y - 14.0f, std::format("zoom {:+.2f}  {}x{}", pixelCamera_.zoom(), size.x, size.y), grey);
     if (preGame_.draw(r, canvas, match_, scene_->world.title)) pendingReady_ = true;
     if (const auto c = postGame_.draw(r, canvas, match_); c != PostGameScreen::Choice::None) pendingPost_ = c;
-    combat_.drawNumbers(pixelCamera_, r);
+    combat_.drawNumbers(pixelCamera_, world); // damage numbers, on the overlays stage
     station_.draw(r, canvas, *scene_, combat_.guns()); // over the HUD
 }
 

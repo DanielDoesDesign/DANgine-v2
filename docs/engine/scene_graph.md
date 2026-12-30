@@ -33,7 +33,7 @@ pivot.destroy();                // destroys its children too
 ## In level files
 
 An entry of a level's `"entities"` can name another entry as its parent: `"parent": <index>`. Its
-`"pos"` (`[x, z]` with `"lift"` as the height, or `[x, y, z]`) and angles are then local to the
+`"pos"` (`[x, y, z]`; an older file's `[x, z]` with `"lift"` as the height) and angles are then local to the
 parent. Every loader calls `linkLevelParents` (`levels.h`) after spawning; area streaming links the
 ones whose parent is loaded too. Entities with a physics body are not hung (Jolt owns their poses):
 parent visuals, lights and markers. In the editor, the scene tree nests children under their parent,

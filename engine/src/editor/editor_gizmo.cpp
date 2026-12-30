@@ -8,6 +8,7 @@
 
 #include <dangine/editor/editor_math.h>
 #include <dangine/editor/gizmo3d.h>
+#include <dangine/level_pos.h>
 #include <dangine/player.h>
 
 #include <glm/gtc/matrix_transform.hpp>
@@ -38,28 +39,25 @@ glm::vec3 Editor::gizmoAnchor() {
     return focus() + glm::vec3(0.0f, 0.5f, 0.0f);
 }
 
-// The handle's direction: world axes, except a block's scale handles follow its yaw.
+// The handle's direction: world axes, except the scale handles follow the selection's yaw (its own x and z).
 glm::vec3 Editor::gizmoAxis(int a) {
-    json* b = blockSel_ ? item() : nullptr;
-    if (gizmo_ != Gizmo::Scale || !b || a == 1) return worldAxis(a);
-    const float yaw = glm::radians(b->value("yaw", 0.0f)), c = std::cos(yaw), s = std::sin(yaw);
-    return a == 0 ? glm::vec3(c, 0.0f, -s) : glm::vec3(s, 0.0f, c); // blockEdges' local x and z
+    json* it = item();
+    if (gizmo_ != Gizmo::Scale || !it || a == 1) return worldAxis(a);
+    const float yaw = glm::radians(it->value("yaw", 0.0f)), c = std::cos(yaw), s = std::sin(yaw);
+    return a == 0 ? glm::vec3(c, 0.0f, -s) : glm::vec3(s, 0.0f, c); // blockEdges' (and a Transform's) local x and z
 }
 
 glm::vec4 Editor::selectionPos() {
     const json* it = item();
     if (!it) return glm::vec4(0.0f);
     const glm::vec2 xz = entryPos(*it);
-    const float y = blockSel_ ? (*it)["pos"][1].get<float>() : it->value("lift", 0.0f);
+    const float y = blockSel_ ? (*it)["pos"][1].get<float>() : entryHeight(selected_);
     return {xz.x, y, xz.y, it->value("yaw", 0.0f)};
 }
 
 bool Editor::gizmoShown() { return item() && (tool_ == Tool::Select || tool_ == Tool::Block); }
 
-bool Editor::gizmoAxisOn(int a) {
-    if (gizmo_ == Gizmo::Scale && !blockSel_) return a == 1; // entities: one handle, uniform scale
-    return a != 1 || blockSel_ || gizmoFull_;                // entities stand on the ground, unless lifted with the full gizmo
-}
+bool Editor::gizmoAxisOn(int) { return true; } // X, Y and Z for everything: things go anywhere in space (level_pos.h)
 
 // Gimbal rings, in the order the angles apply (yaw, then pitch about the turned x, then roll
 // about the turned and tilted z): dragging one changes exactly its own angle.
@@ -71,31 +69,98 @@ glm::vec3 Editor::gizmoRingAxis(int ring) {
     return {std::cos(pitch) * std::sin(yaw), -std::sin(pitch), std::cos(pitch) * std::cos(yaw)};
 }
 
-// An entity's height above the ground: the level's "lift", and its transform now.
-void Editor::setLift(float lift) {
+// An entity's world y: its "pos" y (local to a parent; level_pos.h), and its transform now.
+
+// The floor below `top` at `xz`: rays straight down that pass through the entity's own colliders (a
+// building's boxes) and stop on the first other surface (the terrain, a tile, a block, a storey); a
+// dungeon's storey floor or the terrain when nothing is hit (the start was underground).
+float Editor::groundUnder(EntityId e, glm::vec2 xz, float top) const {
+    AABB own{glm::vec3(1e9f), glm::vec3(-1e9f)};
+    if (std::array<glm::vec3, 8> box; e != kNoEntity && entityBox(e, box))
+        for (const glm::vec3& c : box) own.min = glm::min(own.min, c), own.max = glm::max(own.max, c);
+    const auto mine = [&](std::uint32_t id) {
+        if (id == 0) return false; // the terrain
+        for (const ColliderInfo& c : scene_->world.collision.colliders())
+            if (c.id == id) return glm::all(glm::greaterThanEqual(c.bounds.min, own.min - 0.05f)) && glm::all(glm::lessThanEqual(c.bounds.max, own.max + 0.05f));
+        return false;
+    };
+    glm::vec3 from(xz.x, top + 0.5f, xz.y);
+    for (int i = 0; i < 16; ++i) {
+        RayHit hit;
+        if (!scene_->world.collision.raycast(from, {0.0f, -1.0f, 0.0f}, 1000.0f, hit)) break;
+        if (!mine(hit.collider)) return hit.point.y;
+        from = hit.point - glm::vec3(0.0f, 0.01f, 0.0f);
+    }
+    if (doc_.contains("grid")) return gridFloorHeightIn(scene_->world.map, xz.x, xz.y, storey_);
+    return scene_->world.terrain ? scene_->world.terrain->heightAt(xz.x, xz.y) : 0.0f;
+}
+
+// The entity's bottom (its box's lowest point, else its position) onto the floor under it.
+void Editor::moveToGround() {
     json* it = blockSel_ ? nullptr : item();
     if (!it) return;
-    lift = round2(lift);
-    const float was = it->value("lift", 0.0f);
-    if (std::abs(lift - was) < 1e-4f) return;
+    const EntityId e = entityFor(selected_);
+    const float y = entryHeight(selected_);
+    float bottom = y, top = y;
+    if (std::array<glm::vec3, 8> box; e != kNoEntity && entityBox(e, box)) {
+        bottom = top = box[0].y;
+        for (const glm::vec3& c : box) bottom = std::min(bottom, c.y), top = std::max(top, c.y);
+    }
+    const float ground = groundUnder(e, entryPos(*it), top);
+    dragRecorded_ = false; // one undo step
+    const glm::vec2 xz = entryPos(*it);
+    moveTo({xz.x, y + ground - bottom, xz.y});
+    status_ = std::format("On the ground at {:.2f} m", ground);
+}
+
+// x and z to the nearest multiple of `step` (a recentring: 0.5 m, 1 m).
+void Editor::snapXZ(float step) {
+    json* it = blockSel_ ? nullptr : item();
+    if (!it) return;
+    const glm::vec2 xz = entryPos(*it), to = glm::round(xz / step) * step;
+    if (glm::length(to - xz) < 1e-4f) return;
+    edit(false);
+    setPos({to.x, entryHeight(selected_), to.y});
+    status_ = std::format("Snapped to {:.2f}, {:.2f}", to.x, to.y);
+}
+
+glm::vec3 Editor::entryScaleOf(const json& e) { return entryScale(e); }
+
+// An entity's scale (per axis, its own; level_pos.h), and its transform now; one undo step per drag.
+void Editor::setScale(glm::vec3 s) {
+    json* it = blockSel_ ? nullptr : item();
+    if (!it) return;
+    s = glm::max(s, glm::vec3(0.01f));
+    const glm::vec3 was = entryScale(*it);
+    if (glm::all(glm::lessThan(glm::abs(s - was), glm::vec3(1e-4f)))) return;
     if (!dragRecorded_) edit(false), dragRecorded_ = true;
-    if (std::abs(lift) < 1e-4f) it->erase("lift");
-    else (*it)["lift"] = lift;
-    if (Transform* t = scene_->registry.get<Transform>(entityFor(selected_))) t->position.y += lift - was; // on screen now
+    setEntryScale(*it, s);
+    if (Transform* t = scene_->registry.get<Transform>(entityFor(selected_))) t->scale *= entryScale(*it) / was; // on screen now
     changed();
 }
 
-// An entity's uniform scale from the drag (1 m out doubles it); one undo step per drag.
-void Editor::scaleEntityBy(float metres, bool fine) {
-    json* it = blockSel_ ? nullptr : item();
+// An entity's scale from a handle's drag (1 m out doubles it): along its own `axis`, or all (-1).
+void Editor::scaleEntityBy(int axis, float metres, bool fine) {
+    const auto grown = [&](float start) { return std::max(0.1f, snapTo(start * (1.0f + metres), fine ? 0.01f : 0.05f)); };
+    glm::vec3 s = scaleStart_;
+    if (axis < 0) s = glm::vec3(grown(scaleStart_.x)) * (scaleStart_ / scaleStart_.x);
+    else s[axis] = grown(scaleStart_[axis]);
+    setScale(s);
+}
+
+// One of the selection's angles (degrees): its entry ("pitch" and "roll" kept only when tilted) and its
+// transform now; one undo step per drag.
+void Editor::setAngle(const char* key, float degrees) {
+    json* it = item();
     if (!it) return;
-    const float s = std::max(0.1f, snapTo(scaleStart_ * (1.0f + metres), fine ? 0.01f : 0.05f));
-    const float was = it->value("scale", 1.0f);
-    if (std::abs(s - was) < 1e-4f) return;
+    const std::string k = key;
+    degrees = std::round(degrees * 10.0f) / 10.0f;
+    if (std::abs(it->value(k, 0.0f) - degrees) < 1e-3f && (k == "yaw" || it->contains(k) || degrees == 0.0f)) return;
     if (!dragRecorded_) edit(false), dragRecorded_ = true;
-    if (std::abs(s - 1.0f) < 1e-4f) it->erase("scale");
-    else (*it)["scale"] = round2(s);
-    if (Transform* t = scene_->registry.get<Transform>(entityFor(selected_))) t->scale *= s / was; // on screen now
+    if (k != "yaw" && std::abs(degrees) < 1e-3f) it->erase(k);
+    else (*it)[k] = degrees;
+    if (Transform* t = blockSel_ ? nullptr : scene_->registry.get<Transform>(entityFor(selected_)))
+        (k == "yaw" ? t->yawDeg : k == "pitch" ? t->pitchDeg : t->rollDeg) = degrees;
     changed();
 }
 
@@ -131,13 +196,13 @@ void Editor::gizmoBegin(const glm::vec3& origin, const glm::vec3& dir, int handl
     gizmoStartYaw_ = it->value("yaw", 0.0f);
     gizmoStartPitch_ = it->value("pitch", 0.0f);
     gizmoStartRoll_ = it->value("roll", 0.0f);
-    scaleStart_ = it->value("scale", 1.0f);
+    scaleStart_ = entryScale(*it);
     if (blockSel_) {
         gizmoStartPos_ = vec3Of((*it)["pos"]);
         gizmoStartSize_ = vec3Of((*it)["size"]);
     } else {
         const glm::vec2 xz = entryPos(*it);
-        gizmoStartPos_ = {xz.x, it->value("lift", 0.0f), xz.y};
+        gizmoStartPos_ = {xz.x, entryHeight(selected_), xz.y};
     }
     const std::optional<float> at = ring >= 0 ? gizmo3d::ringAngleAbout(gizmoAnchor_, gizmoDir_, origin, dir)
                                               : gizmo3d::axisParam(gizmoAnchor_, gizmoDir_, origin, dir);
@@ -181,11 +246,7 @@ void Editor::gizmoUpdate(const glm::vec3& origin, const glm::vec3& dir) {
         const int n = gizmoDrag_ - kPlane;
         glm::vec3 pos(snapTo(to.x, step), snapTo(to.y, step), snapTo(to.z, step));
         pos[n] = gizmoStartPos_[n]; // exactly where it was across the plane (no snapping drift)
-        if (!blockSel_) {
-            moveTo({pos.x, pos.z});
-            setLift(pos.y);
-            return;
-        }
+        if (!blockSel_) return moveTo(pos);
         if (glm::all(glm::lessThan(glm::abs(pos - vec3Of((*it)["pos"])), glm::vec3(1e-4f)))) return;
         record();
         (*it)["pos"] = {round2(pos.x), round2(pos.y), round2(pos.z)};
@@ -205,15 +266,16 @@ void Editor::gizmoUpdate(const glm::vec3& origin, const glm::vec3& dir) {
         changed();
         return;
     }
-    if (gizmo_ == Gizmo::Scale) { // an entity: uniform
-        scaleEntityBy(m, fine);
+    if (gizmo_ == Gizmo::Scale) { // an entity: along its own axis
+        scaleEntityBy(gizmoDrag_, m, fine);
         return;
     }
     const glm::vec3 to = gizmoStartPos_ + gizmoDir_ * m;
-    if (!blockSel_) { // entities: the floor plane (their height follows the ground), or up / down (the full gizmo's lift)
-        if (gizmoDrag_ == 1) setLift(snapTo(to.y, step));
-        else moveTo({snapTo(to.x, step), snapTo(to.z, step)});
-        return;
+    if (!blockSel_) { // entities: along the handle, X, Y and Z alike (snapped along it, the rest kept)
+        glm::vec3 pos = gizmoStartPos_;
+        for (int k = 0; k < 3; ++k)
+            if (std::abs(gizmoDir_[k]) > 1e-4f) pos[k] = snapTo(to[k], step);
+        return moveTo(pos);
     }
     const glm::vec3 pos(snapTo(to.x, step), snapTo(to.y, step), snapTo(to.z, step));
     if (glm::all(glm::lessThan(glm::abs(pos - vec3Of((*it)["pos"])), glm::vec3(1e-4f)))) return;

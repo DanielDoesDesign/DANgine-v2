@@ -109,6 +109,7 @@ void apply() {
     g_look.size = p.size;
     g_look.font = loadUiFont(p.font, p.hinting, false);
     g_look.bold = loadUiFont(p.font, p.hinting, true);
+    g_look.italic = loadUiFont(p.font, p.hinting, false, true);
 }
 
 json colour(const ImVec4& c) { return json::array({c.x, c.y, c.z, c.w}); }

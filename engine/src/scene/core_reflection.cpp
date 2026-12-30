@@ -44,7 +44,8 @@ void registerCoreReflection() {
                               DANGINE_FIELD(drop, "Drop", 0.0f, 20.0f));
     DANGINE_REFLECT_COMPONENT(Draw3D,
                               DANGINE_COLOUR(colour, "Colour"),
-                              DANGINE_FIELD(coverage, "Coverage", 0.0f, 1.0f));
+                              DANGINE_FIELD(coverage, "Coverage", 0.0f, 1.0f),
+                              DANGINE_FIELD(opacity, "Opacity", 0.0f, 1.0f));
     DANGINE_REFLECT_COMPONENT(ModelVisual,
                               DANGINE_FIELD(lift, "Lift", -5.0f, 20.0f),
                               DANGINE_FIELD(bob, "Bob", 0.0f, 2.0f),

@@ -1,6 +1,7 @@
 #pragma once
-// Prefab thumbnails for the editor's Place palette: each prefab spawned alone into a scratch
-// scene (PrefabRegistry::scratch) and rendered offscreen from a 3/4 view fitted to its bounds (a sub-viewport: Renderer::beginSubViewport).
+// Prefab thumbnails for the editor's Place palette: each prefab's look as the place ghost draws it
+// (prefab_look.h prefabMeshes: nothing spawned), rendered offscreen from a 3/4 view fitted to its
+// bounds (a sub-viewport: Renderer::beginSubViewport).
 // Built lazily, a few milliseconds per frame, so the editor never hitches.
 #include <dangine/renderer.h>
 
@@ -59,8 +60,6 @@ private:
     std::size_t built_ = 0;
     bool loaded_ = false;
     std::string pendingSheet_; // requestContactSheet
-    struct Scratch;
-    std::unique_ptr<Scratch> scratch_; // the throwaway world prefabs are spawned into
 };
 
 // An ImGui grid of prefab thumbnails with captions (names containing `filter`, case ignored;
@@ -69,8 +68,9 @@ private:
 bool prefabPalette(const Thumbnails& thumbs, int& selected, const char* filter = nullptr, float cell = 64.0f);
 // The same in the prefabs' folders (PrefabRegistry::groupOf, a heading each), only the prefabs `show`
 // accepts (null: all): the editor's Place panels.
+// `dragged` (optional): the cell being dragged out this frame, else left as it was.
 bool prefabPalette(const Thumbnails& thumbs, const PrefabRegistry& prefabs, int& selected, const std::function<bool(std::string_view)>& show,
-                   const char* filter = nullptr, float cell = 64.0f);
+                   const char* filter = nullptr, float cell = 64.0f, int* dragged = nullptr);
 
 // The thumbs_test console command on `thumbs` (requestContactSheet).
 void registerThumbnailCommands(Thumbnails& thumbs);

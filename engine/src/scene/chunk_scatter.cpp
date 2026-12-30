@@ -1,5 +1,6 @@
 #include <dangine/chunk_scatter.h>
 #include <dangine/components.h>
+#include <dangine/level_pos.h>
 
 #include <dangine/scene.h>
 
@@ -163,7 +164,7 @@ ScatterRules scatterRules(const json& level, const BiomeMap& biomes, const std::
     rules.snowLine = t.value("snowLine", 1e9f);
     rules.paths = levelPaths(level);
     for (const json& f : level.value("flatten", json::array())) rules.plots.emplace_back(f["pos"][0].get<float>(), f["pos"][1].get<float>());
-    for (const json& e : level.value("entities", json::array())) rules.placed.emplace_back(e["pos"][0].get<float>(), e["pos"][1].get<float>());
+    for (const json& e : level.value("entities", json::array())) rules.placed.push_back(entryXZ(e));
     const float wallInset = level.value("border", json::object()).value("wall", 0.0f);
     const float margin = std::max(6.0f, wallInset + 3.0f), size = rules.size;
     for (const json& sc : level.value("scatter", json::array())) {

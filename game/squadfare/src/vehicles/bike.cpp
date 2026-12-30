@@ -34,6 +34,11 @@ void registerBikes(Scene& scene) {
         vehicles::VehicleSpec spec; // the Vehicle defaults are the source's (Vehicle.gd's exports)
         spec.halfWidth = 1.1680298f * 0.5f; // CollisionShape3D's box: 1.168 x 0.979 x 1.745
         spec.height = 0.9790039f;
+        // Eight directions, as the sprites move; its four wheels (bike_as_physics.tscn's cylinders: radius
+        // 0.3, hubs 0.302 up) tilt it on ramps and tip it over (dangine_vehicles' physics).
+        spec.vehicle.steering = vehicles::Steering::EightWay;
+        spec.vehicle.wheels = {{{-0.4730731f, 0.3021237f, -0.5834454f}, 0.3f}, {{0.4821345f, 0.3021237f, -0.5834454f}, 0.3f},
+                               {{-0.4730731f, 0.3021237f, 0.6037872f}, 0.3f}, {{0.4821345f, 0.3021237f, 0.6037872f}, 0.3f}};
         const Agent bike = vehicles::spawnVehicle(*s, at, yawDeg, spec);
         Registry& reg = s->registry;
         reg.add<Name>(bike.id(), {"Bike"});
@@ -43,6 +48,10 @@ void registerBikes(Scene& scene) {
         reg.add<Interactable>(bike.id(), {.prompt = "Ride Bike", .radius = 1.782f, .height = 3.564f, .centre = 0.329f,
                                           .promptLift = 1.346f, .action = "ride"});
         return bike.id();
+    };
+    p.look = [prev = std::move(p.look)](std::string_view kind) {
+        if (kind != kBike) return prev ? prev(kind) : PrefabLook{};
+        return PrefabLook{{{.kind = PrefabLook::Kind::Model, .path = kModel}}};
     };
     p.group = [prev = std::move(p.group)](std::string_view kind) {
         if (kind == kBike) return std::string_view("Vehicles");

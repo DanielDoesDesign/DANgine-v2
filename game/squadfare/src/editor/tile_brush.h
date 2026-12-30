@@ -12,6 +12,7 @@
 
 namespace dangine {
 struct Scene;
+class Editor;
 class Renderer;
 }
 
@@ -72,7 +73,9 @@ std::string save(); // "" or why not
 void everyTile(dangine::Scene& scene, void (*fn)(tl::Tile&, const Brush&));
 
 // The panel (tile_brush_panel.cpp): big buttons, shape icons, texture thumbnails, the preview.
-void brushPanel(dangine::Scene& scene);
+void brushPanel(dangine::Editor& ed);
+// The tile painter's editor mode (EditorHooks::modes): Paint tiles on is the editor in this mode.
+inline constexpr const char* kPaintMode = "sf_paint_tiles";
 // The ghost: the tiles a dab at `centre` would leave, drawn over the level (and the brush's outline).
 void drawGhost(const tl::TileMap& map, glm::ivec2 centre);
 

@@ -6,11 +6,13 @@
 #include <dangine/registry.h>
 
 #include <glm/vec3.hpp>
+#include <nlohmann/json_fwd.hpp>
 
 #include <algorithm>
 #include <functional>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <memory>
 #include <span>
 #include <string_view>
@@ -19,6 +21,7 @@
 namespace dangine {
 
 struct Scene;
+struct MeshData;
 
 // What a level-file param of a prefab holds (the editor offers suggestions by kind).
 enum class ParamKind {
@@ -52,6 +55,26 @@ inline std::vector<std::string> paramChoices(std::string_view list) {
     return it == paramChoiceLists().end() ? std::vector<std::string>{} : it->second();
 }
 
+// What a prefab looks like, as plain data (the prototype): the editor's ghost and thumbnails draw it
+// with nothing of the game spawned (no colliders, no team, no brain). Parts stand on the prefab's
+// feet, in its own space (yaw 0); previewScene (prefab_look.h) builds them.
+struct PrefabLook {
+    enum class Kind { Model, Shape, Mesh, Sprite, Lamp };
+    struct Part {
+        Kind kind = Kind::Shape;
+        std::string path;          // Model: the model file; Sprite: its texture
+        std::string shape = "box"; // Shape: box, sphere, cylinder or ramp (primitives.h), standing on y 0
+        std::shared_ptr<const MeshData> mesh; // Mesh: a mesh of the game's (primitives.h, centred), uploaded once
+        glm::vec3 size{1.0f};      // Shape: metres; Model, Mesh: its scale; Sprite: width, height (x, y)
+        glm::vec3 offset{0.0f};    // from the feet
+        float yawDeg = 0.0f, pitchDeg = 0.0f; // Model, Shape, Mesh: turned, then tilted (Transform's)
+        float lift = 0.0f;         // Model, Sprite: metres up (ModelVisual::lift, SpriteVisual::lift)
+        bool ground = false;       // Model: its lowest point on the feet (lift from its bounds)
+        glm::vec3 colour{1.0f};
+    };
+    std::vector<Part> parts;
+};
+
 struct PrefabRegistry {
     // Every prefab name, in the game's order (the editor's palette).
     std::function<const std::vector<std::string_view>&()> names;
@@ -62,12 +85,17 @@ struct PrefabRegistry {
     std::function<std::span<const ParamSpec>(std::string_view kind)> params;
     std::function<std::string_view(std::string_view kind)> group;
     std::vector<std::string_view> groups; // the folders in order (others follow them; "Level" last unless listed)
-    // Optional, for the editor's thumbnails: a new, empty scene with the same recipes, kept alive by
-    // the pointer, that prefabs are spawned into one at a time.
-    std::function<std::shared_ptr<Scene>()> scratch;
+    // Optional, for the editor's ghost and thumbnails: what `kind` looks like (no parts: it does not
+    // say, and a small box stands in). Chained like the rest: answer your
+    // own kinds, pass the others to the previous one.
+    std::function<PrefabLook(std::string_view kind)> look;
     // The engine's own prefabs (lights, primitives): the editor's Place panel lists these, a game's
     // place panel the rest (Editor::placePalette).
     std::vector<std::string_view> engineOwned;
+    // Optional, for older level files (level_pos.h): a param of `kind`'s entry that raised its own point
+    // above its position (a light's "height") and how far, for this entry. The editor's upgrade to
+    // format 2 adds that to "pos" y and drops the param. {"", 0}: none.
+    std::function<std::pair<std::string, float>(std::string_view kind, const nlohmann::json& entry)> liftParam;
 
     bool isEngine(std::string_view kind) const { return std::ranges::find(engineOwned, kind) != engineOwned.end(); }
     std::span<const ParamSpec> paramsOf(std::string_view kind) const { return params ? params(kind) : std::span<const ParamSpec>(); }

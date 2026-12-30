@@ -83,6 +83,14 @@ Agent controlledAgent(Scene& scene) {
 void agentSystem(Scene& scene, float dt) {
     std::vector<EntityId> agents;
     scene.registry.each<Controller>([&](EntityId e, Controller&) { agents.push_back(e); });
+    for (const EntityId e : agents) { // bodies moved or turned by someone else since the last tick follow
+        AgentBody* held = scene.registry.get<AgentBody>(e);
+        const Transform* t = scene.registry.get<Transform>(e);
+        if (!held || !held->body || !held->placed || !t) continue;
+        if (glm::distance(t->position, *held->placed) > 1e-4f) held->body->teleport(t->position);
+        if (std::abs(t->yawDeg - held->placedYaw) > 1e-3f) held->body->setFacing(glm::radians(t->yawDeg));
+        held->placed = t->position, held->placedYaw = t->yawDeg;
+    }
     for (const EntityId e : agents) { // controllers
         Agent a(scene, e);
         if (!a.isAgent() || a.has<Asleep>()) continue;
@@ -105,6 +113,7 @@ void agentSystem(Scene& scene, float dt) {
         Agent a(scene, e);
         PlayerBody* body = a.isAgent() ? a.character() : nullptr;
         if (!body) continue;
+        AgentBody* held = scene.registry.get<AgentBody>(e);
         if (a.possessed() && scene.player) {
             scene.player->updatePossessed(dt, a.intent()); // the Player's view follows the body
         } else {
@@ -119,6 +128,7 @@ void agentSystem(Scene& scene, float dt) {
         Transform& t = a.transform();
         t.position = c.position;
         t.yawDeg = glm::degrees(body->facing());
+        if (held) held->placed = t.position, held->placedYaw = t.yawDeg;
     }
 }
 

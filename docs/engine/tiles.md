@@ -27,15 +27,23 @@ Each rotation moves the bottom-left height to the top-left, top-left to top-righ
 (`get_rotated`): a slope rises south at 0, west at 1, north at 2, east at 3. In code the heights are
 kept in half steps (`presetCorners`) so the 0.5-step centres are integers.
 
-The map lives in a **sidecar** next to the level JSON, `<name>.tiles` (little-endian):
+The map lives in a **sidecar** next to the level JSON, `<name>.tiles`: text, so a damaged file shows where
+and can be mended by hand (or written by an LLM). Version 2 is JSON with one line per row of tiles in each
+layer, z down and x across, the values right-aligned so the columns line up (`tile_sidecar.cpp`):
 
-```
-char[4] "DGTL"; u32 version = 1; u32 width; u32 height;      tiles, x across, z down
-i16 level[w*h]; u8 preset[w*h]; u8 rotation[w*h]; u8 material[w*h]; u8 color[w*h*3]
+```json
+{"version": 2, "width": 100, "height": 200,
+ "level":    [" 4  4  3  2 ...", ...],   base height in 0.5 m steps
+ "shape":    ["00 00 32 22 ...", ...],   preset digit, then rotation digit (21: a slope at rotation 1)
+ "material": ["2 2 2 2 ...", ...],       material id; 0 = vertex colour
+ "color":    ["4dcc4d 4dcc4d ...", ...]} vertex colour, rrggbb hex
 ```
 
-Arrays are row-major (z, then x); tile (x, z) covers world [x, x+1) × [z, z+1). `decodeTileSidecar` checks
-the magic, the version and the exact size. Squadfare's maps are written by `tools/squadfare/export_maps.py`.
+Tile (x, z) is column x of line z in every layer and covers world [x, x+1) × [z, z+1). `decodeTileSidecar`
+checks every row's count and value, and a bad file's error names the layer, row and column. Version 1, the
+binary form (`"DGTL"`, u32 version, width, height, then i16 level, u8 preset, rotation, material and 3 × u8
+colour arrays, little-endian), still reads, and `encodeTileSidecarBinary` still writes it. The tile editor
+saves version 2. Squadfare's maps were first written by `tools/squadfare/export_maps.py` (binary).
 
 ## The level file
 

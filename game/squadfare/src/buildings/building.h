@@ -29,6 +29,8 @@ struct BuildingKind {
     float healthBarLift = 0.0f; // its HealthOverlayPosition (the generator's PromptOverlayPosition), metres
     bool requiresFlat = true;   // PlaceableObject.requires_flat: placement wants level ground under it
     int footprint = 0;          // PlaceableObject.footprint_size: occupancy cells across (0: its box)
+    int income = 0;             // gold it pays its team every incomeEvery seconds while it stands (0: none; income.h)
+    float incomeEvery = 0.0f;
 };
 // The kinds, in the table's order.
 const std::vector<BuildingKind>& buildingKinds();

@@ -2,6 +2,7 @@
 
 #include <dangine/components.h>
 #include <dangine/draw.h>
+#include <dangine/level_pos.h>
 #include <dangine/math.h>
 #include <dangine/prefabs.h>
 #include <dangine/scene.h>
@@ -23,18 +24,21 @@ namespace {
 
 constexpr std::string_view kPoint = "point_light", kSpot = "spot_light";
 
-constexpr std::array<ParamSpec, 5> kPointParams{{
+// A light shines from its own position (x, y, z). Older level files (level_pos.h) stood it on the
+// floor and raised it by a "height" param, 1.4 m (point) or 3 m (spot) without one: still read there,
+// and folded into "pos" y when the editor upgrades the file (liftParam).
+constexpr float kOldPointHeight = 1.4f, kOldSpotHeight = 3.0f;
+
+constexpr std::array<ParamSpec, 4> kPointParams{{
     {"color", ParamKind::Text, "1.4 0.85 0.4", "the light's colour: r g b (above 1 is brighter)"},
     {"radius", ParamKind::Text, "8", "metres to where it fades to nothing"},
     {"intensity", ParamKind::Text, "1", "how strong"},
-    {"height", ParamKind::Text, "1.4", "metres above its position"},
     {"night", ParamKind::Text, "false", "true: only as the day/night cycle's daylight goes"},
 }};
-constexpr std::array<ParamSpec, 8> kSpotParams{{
+constexpr std::array<ParamSpec, 7> kSpotParams{{
     {"color", ParamKind::Text, "1 0.95 0.8", "the light's colour: r g b (above 1 is brighter)"},
     {"radius", ParamKind::Text, "12", "metres to where it fades to nothing"},
     {"intensity", ParamKind::Text, "1.5", "how strong"},
-    {"height", ParamKind::Text, "3", "metres above its position"},
     {"pitch", ParamKind::Text, "60", "degrees below the horizontal it points (90 straight down); its yaw turns it"},
     {"cone", ParamKind::Text, "25", "the cone's half angle, degrees"},
     {"softness", ParamKind::Text, "0.4", "the share of the cone's edge that fades"},
@@ -93,9 +97,14 @@ void addLightPrefabs(Scene& scene) {
         s->registry.add<Name>(e, {std::string(kind)});
         s->registry.add<Transform>(e, {.position = at, .yawDeg = yawDeg});
         LightSource l;
-        if (kind == kSpot) l = {.color = {1.0f, 0.95f, 0.8f}, .radius = 12.0f, .height = 3.0f, .kind = LightKind::Spot, .intensity = 1.5f, .pitchDeg = 60.0f, .coneDeg = 25.0f, .softness = 0.4f};
+        l.height = 0.0f; // it shines from where it is
+        if (kind == kSpot) l = {.color = {1.0f, 0.95f, 0.8f}, .radius = 12.0f, .height = 0.0f, .kind = LightKind::Spot, .intensity = 1.5f, .pitchDeg = 60.0f, .coneDeg = 25.0f, .softness = 0.4f};
         s->registry.add<LightSource>(e, l);
         return e;
+    };
+    p.look = [prev = std::move(p.look)](std::string_view kind) {
+        if (!isLight(kind)) return prev ? prev(kind) : PrefabLook{};
+        return PrefabLook{{{.kind = PrefabLook::Kind::Lamp, .colour = kind == kSpot ? glm::vec3(1.0f, 0.95f, 0.8f) : glm::vec3(1.4f, 0.85f, 0.4f)}}};
     };
     p.group = [prev = std::move(p.group)](std::string_view kind) {
         if (isLight(kind)) return std::string_view("Lights");
@@ -106,6 +115,10 @@ void addLightPrefabs(Scene& scene) {
         if (kind == kSpot) return kSpotParams;
         return prev ? prev(kind) : std::span<const ParamSpec>();
     };
+    p.liftParam = [prev = std::move(p.liftParam)](std::string_view kind, const nlohmann::json& entry) -> std::pair<std::string, float> {
+        if (!isLight(kind)) return prev ? prev(kind, entry) : std::pair<std::string, float>{};
+        return {"height", number(entry, "height", kind == kSpot ? kOldSpotHeight : kOldPointHeight)};
+    };
     // The light's settings from its level entry.
     scene.levelHooks.entityParams = [prev = std::move(scene.levelHooks.entityParams)](Scene& sc, EntityId e, const nlohmann::json& entry, int index) {
         if (prev) prev(sc, e, entry, index);
@@ -114,7 +127,8 @@ void addLightPrefabs(Scene& scene) {
         l->color = colour(entry, l->color);
         l->radius = number(entry, "radius", l->radius);
         l->intensity = number(entry, "intensity", l->intensity);
-        l->height = number(entry, "height", l->height);
+        if (sc.world.format < kLevelFormat) // an older file: raised above the floor (see kOldPointHeight)
+            l->height = number(entry, "height", l->kind == LightKind::Spot ? kOldSpotHeight : kOldPointHeight);
         l->pitchDeg = number(entry, "pitch", l->pitchDeg);
         l->coneDeg = number(entry, "cone", l->coneDeg);
         l->softness = number(entry, "softness", l->softness);

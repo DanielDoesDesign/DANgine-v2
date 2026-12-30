@@ -57,7 +57,7 @@ void tables() {
     DANGINE_REFLECT(SpawnerDifficulty, DANGINE_FIELD_AS(level, "id"), DANGINE_FIELD(spawnDelay), DANGINE_FIELD(quantity));
     DANGINE_REFLECT(BuildingKind, DANGINE_FIELD_AS(name, "id"), DANGINE_FIELD(health), DANGINE_FIELD(cost), DANGINE_FIELD(modelScale),
                     DANGINE_FIELD(modelLift), DANGINE_FIELD(healthBar), DANGINE_FIELD(healthBarLift), DANGINE_FIELD(requiresFlat),
-                    DANGINE_FIELD(footprint));
+                    DANGINE_FIELD(footprint), DANGINE_FIELD(income), DANGINE_FIELD_AS(incomeEvery, "income_every"));
     // The combat module's specs, as Squadfare's tables name their columns.
     DANGINE_REFLECT(cb::ExplosionSpec, DANGINE_FIELD_AS(name, "id"), DANGINE_FIELD(radius), DANGINE_FIELD_AS(expandTime, "expand"),
                     DANGINE_FIELD_AS(maxDamage, "damage"), DANGINE_FIELD(knockback), DANGINE_FIELD(damagePower),

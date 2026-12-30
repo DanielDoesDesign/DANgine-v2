@@ -38,9 +38,10 @@ glm::vec3 triple(const nlohmann::json& entry, const char* key, glm::vec3 fallbac
     return fallback;
 }
 
-// The shape's mesh at `size`, standing on y 0 (primitives.h centres them), uploaded once per shape
-// and size (the colour is per entity).
-Draw3D shape(Renderer& r, std::string_view kind, glm::vec3 size) {
+} // namespace
+
+// primitives.h centres them: lifted to stand on y 0.
+Draw3D primitiveShape(Renderer& r, std::string_view kind, glm::vec3 size) {
     static std::map<std::string, Draw3D> cache;
     size = glm::max(size, glm::vec3(0.01f));
     const std::string key = std::format("{} {:.3f} {:.3f} {:.3f}", kind, size.x, size.y, size.z);
@@ -53,9 +54,11 @@ Draw3D shape(Renderer& r, std::string_view kind, glm::vec3 size) {
     return cache[key] = prim::draw3D(r, mesh);
 }
 
+namespace {
+
 void dress(Scene& s, EntityId e, std::string_view kind, glm::vec3 size, glm::vec3 colour) {
     if (!s.renderer) return;
-    Draw3D d = shape(*s.renderer, kind, size);
+    Draw3D d = primitiveShape(*s.renderer, kind, size);
     d.colour = colour;
     s.registry.add<Draw3D>(e, d);
 }
@@ -79,6 +82,10 @@ void addPrimitivePrefabs(Scene& scene) {
         s->registry.add<Transform>(e, {.position = at, .yawDeg = yawDeg});
         dress(*s, e, kind, glm::vec3(1.0f), glm::vec3(0.8f));
         return e;
+    };
+    p.look = [prev = std::move(p.look)](std::string_view kind) {
+        if (!isPrimitive(kind)) return prev ? prev(kind) : PrefabLook{};
+        return PrefabLook{{{.kind = PrefabLook::Kind::Shape, .shape = std::string(kind), .colour = glm::vec3(0.8f)}}};
     };
     p.group = [prev = std::move(p.group)](std::string_view kind) {
         if (isPrimitive(kind)) return std::string_view("Primitives");

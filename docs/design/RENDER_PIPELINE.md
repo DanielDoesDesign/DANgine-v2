@@ -194,7 +194,7 @@ not moved into a folder of their own: debug_target.h is its one door, and draw.h
    loaded (1 on the loading screen). Not yet exercised: `capture_frame viewport`.
 3. **Stages are named, with profiler zones; the guard helpers.** ✅ 2026-12-29.
    - **`dangine/render/stages.h`:**
-     - the built-in stages: A sky, world, sprites, pixel 2d; B picture, smooth sprites, hud;
+     - the built-in stages: A sky, world, sprites, pixel 2d; B picture, smooth sprites, overlays, hud;
      - `addStage` and `removeStage` for A and B, which log what they do;
      - `stages()` and `stageName(id)`.
    - **`dangine/render/dev_stages.h`:** C's and D's fixed lists, each checked by a `static_assert`.

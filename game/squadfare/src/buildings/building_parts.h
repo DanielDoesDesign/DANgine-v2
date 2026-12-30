@@ -10,6 +10,7 @@
 //   small_turret       small_turret.tscn: the base box, and on its Pivot (which turns to the target:
 //                      a BuildingPivot child, turret.h) the head sphere and the barrel
 //   inventory_station  intStation.tscn: the base and the glowing glass column (instanced at x1.5)
+#include <dangine/prefabs.h>
 #include <dangine/registry.h>
 
 #include <glm/vec3.hpp>
@@ -29,6 +30,9 @@ dangine::EntityId buildingPivot(const dangine::Scene& scene, dangine::EntityId b
 
 // Adds the kind's parts under `building` (its Transform at scale 1). False: no parts for that kind.
 bool addBuildingParts(dangine::Scene& scene, dangine::EntityId building, std::string_view kind, const glm::vec3& teamColour);
+// The kind's parts as a prefab look (the editor's ghost and thumbnails; no parts: none), the parts
+// that take the team's colour in `teamColour`.
+dangine::PrefabLook buildingPartsLook(std::string_view kind, const glm::vec3& teamColour);
 // The team's colour on the parts that take it.
 void tintBuildingParts(dangine::Scene& scene, dangine::EntityId building, const glm::vec3& teamColour);
 

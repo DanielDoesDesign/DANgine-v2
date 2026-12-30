@@ -120,6 +120,8 @@ add_library(dangine STATIC
     src/scene/environment.cpp
     src/scene/light_prefabs.cpp
     src/scene/primitive_prefabs.cpp
+    src/scene/prefab_look.cpp
+    src/scene/water_prefabs.cpp
     src/scene/area_entities.cpp
     src/scene/area_stream.cpp
     src/scene/chunk_entities.cpp
@@ -207,6 +209,10 @@ add_library(dangine_editor STATIC
     src/editor/editor_parents.cpp
     src/editor/editor_tools.cpp
     src/editor/editor_place.cpp
+    src/editor/editor_ghost.cpp
+    src/editor/editor_state.cpp
+    src/editor/editor_unsaved.cpp
+    src/editor/legacy/tools_panel.cpp
     src/editor/quick_edit.cpp
     src/editor/profiler_window.cpp
     src/editor/frames.cpp

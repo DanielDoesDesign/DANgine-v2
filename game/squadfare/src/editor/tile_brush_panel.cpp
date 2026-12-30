@@ -3,7 +3,10 @@
 // same result drawn over the level under the cursor.
 #include "editor/tile_brush.h"
 
+#include <dangine/bindings.h>
 #include <dangine/draw.h>
+#include <dangine/editor/editor.h>
+#include <dangine/input.h>
 #include <dangine/log.h>
 #include <dangine/renderer.h>
 #include <dangine/scene.h>
@@ -171,12 +174,10 @@ void tilesetControls() {
         if (p % n) ImGui::SameLine();
         if (shapeButton(std::format("##preset{}", p).c_str(), p, b.rotation, b.preset == p, cell, kPresetNames[p])) b.preset = p;
     }
-    ImGui::SeparatorText("Rotation (A / D)");
-    static const char* kTurns[] = {"0", "90", "180", "270"};
-    for (int r = 0; r < 4; ++r) {
-        if (r % n) ImGui::SameLine();
-        if (shapeButton(std::format("##rot{}", r).c_str(), b.preset, r, b.rotation == r, cell, kTurns[r])) b.rotation = r;
-    }
+    ImGui::SeparatorText("Rotation");
+    const std::string key = keyName(boundKey(Act::RotateLeft)); // bind_rotate_left: Editor controls
+    if (ImGui::Button(std::format("Rotate left ({})##rotl", key).c_str(), rowCell(1, em * 2.0f))) b.rotation = (b.rotation + 3) % 4;
+    ImGui::SetItemTooltip("A quarter turn anticlockwise (Shift+%s the other way); now %d degrees", key.c_str(), b.rotation * 90);
     ImGui::SeparatorText("Level (W / S)");
     // The value gets its own row when the three would not fit; then - and + share the next.
     const int n3 = across(3, 4.0f) < 3 ? 2 : 3;
@@ -278,7 +279,8 @@ void heightControls() {
 
 } // namespace
 
-void brushPanel(Scene& scene) {
+void brushPanel(Editor& ed) {
+    Scene& scene = ed.scene();
     State& g = state();
     const tl::TileMap* map = tl::currentTileMap();
     if (!map) return ImGui::TextDisabled("Tile editor: not a tile level.");
@@ -288,7 +290,8 @@ void brushPanel(Scene& scene) {
     // On / off: the biggest button there is.
     ImGui::PushStyleColor(ImGuiCol_Button, g.on ? IM_COL32(40, 150, 80, 255) : IM_COL32(70, 70, 76, 255));
     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, g.on ? IM_COL32(50, 175, 95, 255) : IM_COL32(90, 90, 98, 255));
-    if (ImGui::Button(g.on ? "PAINTING: click the level to paint (Shift: click through)" : "Paint tiles (off)", rowCell(1, em * 2.8f))) g.on = !g.on;
+    if (ImGui::Button(g.on ? "PAINTING: click the level to paint (Shift: click through; Esc: off)" : "Paint tiles (off)", rowCell(1, em * 2.8f)))
+        ed.toggleMode(kPaintMode); // the editor's state machine: g.on follows (enter / exit)
     ImGui::PopStyleColor(2);
 
     static const char* kModes[] = {"Shape", "Texture", "Colour", "Height"};

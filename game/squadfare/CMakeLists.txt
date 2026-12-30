@@ -44,6 +44,7 @@ add_library(squadfare_game STATIC
     src/buildings/building_parts.cpp
     src/buildings/building_visual.cpp
     src/buildings/economy.cpp
+    src/buildings/income.cpp
     src/buildings/placement.cpp
     src/buildings/spawner/spawner.cpp
     src/buildings/spawner/spawner_difficulty.cpp
@@ -55,6 +56,7 @@ add_library(squadfare_game STATIC
     src/navigation/tile_navigation.cpp
     src/match/match.cpp
     src/ui/overlays/health_bars.cpp
+    src/ui/overlays/overlay_zoom.cpp
     src/ui/overlays/player_tracker.cpp
     src/interaction/carry.cpp
     src/interaction/interaction.cpp

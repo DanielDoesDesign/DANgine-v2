@@ -3,7 +3,9 @@
 #include "editor/tile_brush.h"
 #include "editor/tile_view.h"
 
+#include <dangine/bindings.h>
 #include <dangine/console.h>
+#include <dangine/input.h>
 #include <dangine/devtools.h>
 #include <dangine/draw.h>
 #include <dangine/editor/editor.h>
@@ -228,8 +230,8 @@ void keys() { // plugin.gd _forward_3d_gui_input
     Brush& b = state().brush;
     if (ImGui::IsKeyPressed(ImGuiKey_W, false)) ++b.level;
     if (ImGui::IsKeyPressed(ImGuiKey_S, false)) --b.level;
-    if (ImGui::IsKeyPressed(ImGuiKey_D, false)) b.rotation = (b.rotation + 1) % 4;
-    if (ImGui::IsKeyPressed(ImGuiKey_A, false)) b.rotation = (b.rotation + 3) % 4;
+    if (dangine::hit(dangine::input(), dangine::Act::RotateLeft)) // Rotate left (bind_rotate_left, R): a quarter turn anticlockwise; Shift the other way
+        b.rotation = (b.rotation + (ImGui::GetIO().KeyShift ? 1 : 3)) % 4;
     if (ImGui::IsKeyPressed(ImGuiKey_E, false)) b.preset = (b.preset + 1) % tl::kPresetCount;
     if (ImGui::IsKeyPressed(ImGuiKey_Q, false)) b.preset = (b.preset + tl::kPresetCount - 1) % tl::kPresetCount;
 }
@@ -280,11 +282,17 @@ void addTileEditor(EditorLayer& layer) {
     State& g = state();
     EditorHooks& h = layer.hooks;
     h.pointer = [&g, prev = std::move(h.pointer)](Scene& s, const EditorHooks::Ray* ray) {
-        if (prev) prev(s, ray); // tile_view's pick first: editorHoveredTile is this frame's
+        if (prev) prev(s, ray); // tile_view's pick: editorHoveredTile is this frame's (before the mode's pointer)
         g.scene = &s;
+        if (!ImGui::IsMouseDown(ImGuiMouseButton_Left)) g.stroke = false; // the stroke ends
+    };
+    // Paint tiles: a mode of the editor's state machine. It has the mouse while it is the state.
+    EditorHooks::Mode paintMode{.id = kPaintMode, .label = "Paint tiles"};
+    paintMode.enter = [&g] { g.on = true; };
+    paintMode.exit = [&g] { g.on = false, g.stroke = false; };
+    paintMode.pointer = [&g](Scene& s, const EditorHooks::Ray* ray) {
         const bool down = ImGui::IsMouseDown(ImGuiMouseButton_Left);
-        if (!down && g.stroke) g.stroke = false; // the stroke ends
-        if (!g.on || !ray || !tl::currentTileMap()) return;
+        if (!ray || !tl::currentTileMap()) return;
         keys();
         const auto tile = editorHoveredTile();
         if (!down || !tile || ImGui::GetIO().KeyShift) return;
@@ -297,22 +305,25 @@ void addTileEditor(EditorLayer& layer) {
         g.cooldown = kPaintCooldown;
         paint(s, *tile);
     };
+    paintMode.draw = [&g](Scene&, Renderer&) {
+        const tl::TileMap* map = tl::currentTileMap();
+        if (!map) return;
+        if (const auto t = editorHoveredTile()) drawGhost(*map, *t);
+    };
+    h.modes.push_back(std::move(paintMode));
     h.overlay = [&g, prev = std::move(h.overlay)](Scene& s, Renderer& r) { // in play too: the console commands' scene
         if (prev) prev(s, r);
         g.scene = &s;
     };
     h.draw = [&g, prev = std::move(h.draw)](Scene& s, Renderer& r) {
         if (prev) prev(s, r);
-        g.ghostTiles = 0;
-        const tl::TileMap* map = tl::currentTileMap();
-        if (!g.on || !map) return;
-        if (const auto t = editorHoveredTile()) drawGhost(*map, *t);
+        g.ghostTiles = 0; // before the mode's ghost (Editor::draw: the hooks, then the mode)
     };
-    h.tools = [&g, prev = std::move(h.tools)](Scene& s) {
-        if (prev) prev(s);
-        g.scene = &s;
+    h.tools = [&g, prev = std::move(h.tools)](Editor& ed) {
+        if (prev) prev(ed);
+        g.scene = &ed.scene();
         ImGui::SeparatorText("Tile editor");
-        brushPanel(s);
+        brushPanel(ed);
     };
 }
 

@@ -1,4 +1,6 @@
 #include "interaction/interaction.h"
+
+#include "ui/overlays/overlay_zoom.h"
 #include "common/logging.h"
 
 #include "agents/movement/move_actions.h"
@@ -96,13 +98,15 @@ void Interaction::drawPrompt(const Canvas2D& r, Scene& scene, const pixelcam::Pi
     const Transform* t = reg.get<Transform>(focus_);
     if (!i || !t) return;
     const glm::vec3 at = shownTransform(reg, focus_, *t).position + glm::vec3(0.0f, i->promptLift, 0.0f);
-    const pixelcam::ScreenAnchor a = camera.anchor(at, 1.0f, true);
+    const pixelcam::ScreenAnchor a = overlayAnchor(camera, at); // sf_overlay_zoom
     if (!a.inFront) return;
+    const float ts = overlayTextScale(camera, a), o = std::max(ts, 1.0f), fade = overlayFade(camera); // zoomed far out
+    if (fade <= 0.0f) return;
     // PromptOverlay.tscn: a Label of 58 x 36 centred on the anchor, white, font 14.
-    const float x = a.at.x - static_cast<float>(i->prompt.size()) * kCharW * 0.5f, y = a.at.y - kLineH * 0.5f + 2.0f;
+    const float x = a.at.x - static_cast<float>(i->prompt.size()) * kCharW * ts * 0.5f, y = a.at.y - (kLineH * 0.5f - 2.0f) * ts;
     for (const glm::vec2 d : {glm::vec2(-1, 0), glm::vec2(1, 0), glm::vec2(0, -1), glm::vec2(0, 1)})
-        draw::screenText(r, x + d.x, y + d.y, i->prompt, {0.0f, 0.0f, 0.0f, 1.0f});
-    draw::screenText(r, x, y, i->prompt, {1.0f, 1.0f, 1.0f, 1.0f});
+        draw::screenText(r, x + d.x * o, y + d.y * o, i->prompt, {0.0f, 0.0f, 0.0f, fade}, ts);
+    draw::screenText(r, x, y, i->prompt, {1.0f, 1.0f, 1.0f, fade}, ts);
 }
 
 } // namespace squadfare

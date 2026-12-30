@@ -21,12 +21,15 @@
 namespace dangine {
 
 // A level's metadata, from its JSON: "title" (shown on the HUD; the "name" field without one, else the
-// file name), "description" and "modes" (the game modes it supports, the game's own names). Every kind of
-// level may carry them; loadLevel copies them into World (title, description, modes).
+// file name), "description", "modes" (the game modes it supports, the game's own names) and "format"
+// (how its entities are placed, level_pos.h: 2 keeps "pos" as [x, y, z]; 1, an older file without the
+// key, stands them on the floor). Every kind of level may carry them; loadLevel copies them into World
+// (title, description, modes, format).
 struct LevelMeta {
     std::string title;
     std::string description;
     std::vector<std::string> modes;
+    int format = 1;
 };
 // Reads the metadata from a parsed level; `fileName` is the title of last resort. Missing or mistyped
 // fields stay empty.
@@ -107,6 +110,10 @@ EntityId spawnOutdoorEntity(Scene& scene, const nlohmann::json& entry, int index
 // (the level file's "entities"): scale, LevelRef, rig params, the game's params, tilt. Loading does this for
 // every entry; area streaming (area_entities.h) for one area's. kNoEntity for an unknown type.
 EntityId spawnMapEntity(Scene& scene, std::size_t index, const nlohmann::json& entries);
+// An entry's params onto its live entity again, as spawning applies them (tilt, rig params, the panel's,
+// the game's levelHooks.entityParams: a building's team), without a respawn: the editor's Properties.
+// Its position, yaw and scale are not touched (the editor sets those live itself).
+void applyEntryParams(Scene& scene, EntityId e, const nlohmann::json& entry, int index);
 // Parents in level files: an entry with "parent": <index of another entry> hangs under that entity
 // (scene_node.h), its "pos" ([x, z] with "lift" as y, or [x, y, z]) and angles local to the parent.
 // Loaders call it after spawning; a parent not spawned (another area) leaves the child where it is.

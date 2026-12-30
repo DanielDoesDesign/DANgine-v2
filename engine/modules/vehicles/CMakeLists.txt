@@ -3,4 +3,5 @@
 # keys are throttle and steering. Games give it a look and a way in (an interactable).
 dangine_module(vehicles
     src/vehicle.cpp
+    src/vehicle_physics.cpp
 )

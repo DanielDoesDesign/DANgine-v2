@@ -140,9 +140,40 @@ panel where the Outliner was; in Quick Edit, a panel ticked on Settings > View. 
   presets above them: `Editor::setPlacePreset(param, value)` copies a value into every entity placed
   from then on whose prefab reads that param (Squadfare's Team). Not saved.
 
-A click in a palette picks the prefab and the Place tool; a click in the view places it, snapped to
-the game's entity grid (a tile game's cell centre) or else Snap. A filter above each palette narrows
-it. Thumbnails show models, sprites, rigs, primitives (`Draw3D`) and lights (a ball in their colour).
+**The state machine** (`editor_state.cpp`): the editor is in one state at a time, and Escape always
+goes back to Select.
+- **Select**: the resting state; the cursor picks, the gizmo moves the selection.
+- **Place**: a prefab clicked in a Place panel; a click in the view places one.
+- **Drag**: a prefab pulled out of a Place panel with the button held; letting go over the view
+  places one, anywhere else drops it.
+- **Mode**: a tool switched on until switched off (`EditorHooks::modes`; Squadfare's Paint tiles).
+  While it is the state it alone gets the mouse (nothing is picked or placed) and draws its ghost.
+
+Place and Drag go back to Select with nothing selected. Watch `ed_state` (0 Select, 1 Place, 2 Drag,
+3 Mode); console `ed_cursor` prints the cursor's ray, what it hits, the state and the ghost.
+The old Tools panel and the tools it switched between are legacy (`engine/src/editor/legacy/`), off
+for now: its View tick is greyed out.
+
+**The ghost** (`editor_ghost.cpp`, the editor overlay, textured) shows the prefab under the cursor as it
+will stand, green where it may go and red where not. It faces the world (yaw 0) until **Rotate left** (`bind_rotate_left`, R;
+Shift+R back) turns it by the **Rotate step** (Editor settings, `ed_place_step`, 90 at first); other
+angles come from the gizmo after. With the Select tool the same key turns the selection.
+
+What the ghost draws is the prefab's **look** (`PrefabRegistry::look`, `prefab_look.h`): plain data
+saying what it draws (a model at a scale and lift, primitive shapes, the game's own meshes, a sprite
+card, a lamp ball), with nothing spawned and no team colour. `prefabMeshes` turns a look into meshes
+and matrices; the ghost draws that list, and the Place palette's thumbnails render the same list, so
+a thumbnail is always the ghost's picture. A prefab that answers no look shows a small box in both.
+The engine's lights and primitives answer; Squadfare's buildings (their models or source shapes),
+props, bike, flags and gun pickups do. `ed_cursor` says which.
+
+A game's prefabs can go on its placement grid: `EditorHooks::entityGrid` (the cell size) and
+`EditorHooks::footprint` (cells across each prefab's square, and whether it needs flat ground). Those
+snap their pivot to a cell's centre, show their N x N cells with three dimmer rings round them, turn
+90 a press, and are red where another placed entity's footprint is or the ground under a flat one is
+not level. The engine's prefabs (lights, primitives) and prefabs without a footprint go anywhere, at
+Snap. Squadfare: 0.5 m cells, buildings their `buildings.csv` footprint, anything else one cell; its tile brush turns
+on the same key. A filter above each palette narrows it.
 
 **The picker (the mouse in the 3D view).** It looks for entities only, placed or spawned: every root
 entity is one world box with its children (`pickBox`, `probe.h`), and the nearest one the ray meets,
@@ -259,6 +290,12 @@ Workspace menu is gone. Quick Edit has no tabs: it is one layout that keeps itse
 
 ## The editor host: how a game gets the editor
 
+**The studio opens first, then its level.** The studio executable draws the studio's shell (its bars,
+the panels in their saved places saying "Loading the level...", the menus greyed out) from the first
+frame, and the game's loading screen draws into the 3D view as the level builds
+(`GameTool::updateShell` / `imguiShell`, `Editor::setShell`). When the level is loaded the studio
+begins on it (`GameTool::start`). Watch `ed_shell_frames`: the frames the shell drew.
+
 The engine runs a game as a **game layer** (`Game`, `game.h`) on its host (`runGame`): the host owns
 the loop, the `Scene` and the `Player`. The editor attaches to that host as its **tool**
 (`GameTool`), so the game itself never holds or calls an `Editor`:
@@ -325,8 +362,8 @@ field (`EditorTool`, `EditorAction`).
 The editor knows nothing about any game. It gets everything through the Scene and a few hooks:
 
 - **Prefabs** (`scene.prefabs`, see @ref scene): the Place palette, the scene tree's folders
-  (`groups`, `group`), each prefab's editable params (`params`, as `ParamSpec`s), and a scratch
-  scene for thumbnails.
+  (`groups`, `group`), each prefab's editable params (`params`, as `ParamSpec`s), and its look
+  (`look`: the place ghost and the thumbnails).
 - **`EditorHooks`** (`editor.h`), in the game's `EditorLayer` (a game on the host) or passed to the
   `Editor` constructor (the sandbox): how the ortho views mark an
   entity (plain, monster, pickup), and an extra properties panel with the keys it owns (the
@@ -354,9 +391,20 @@ The smallest example is `tests/engine_only/main.cpp`: two prefabs, no game, and 
 ## Document and undo
 
 The level JSON is the document. Each edit calls `Editor::edit()`, which records the JSON for undo
-(Ctrl+Z / Ctrl+Y, 200 steps; a drag is one step) and marks the level for rebuild. Moved entities
-follow on screen at once, and the full rebuild runs when edits pause. Block edits rebuild only the
-blocks, and terrain sculpting only the terrain (`sculptTerrain`). Ctrl+S writes
+(Ctrl+Z / Ctrl+Y, 200 steps; a drag is one step). Entity edits never reload the level: placing or
+duplicating spawns only the new entity (`spawnEntry`), deleting destroys only it (`removeLive`),
+reparenting attaches it live, and a Properties change applies to the live entity (`reapplyEntry`:
+rig, panel, the game's `entityParams`, pose) with nothing respawned. Block edits rebuild only the
+blocks, and terrain sculpting only the terrain (`sculptTerrain`).
+
+**Unsaved entities** (`editor_unsaved.cpp`). The document lives in the scene but not in the file
+until a save. Each entry has an `_id` (editor only, stripped on save by `fileDoc`), and the editor
+diffs the document against the last saved copy (`snapshotSaved`) by id: added, changed, and the
+saved ones removed. An unsaved entity is in italics with a `*` in the scene tree (the look's font
+slanted by FreeType, `ImGuiLook::italic`; dimmer text where there is no font), and has a yellow `*`
+above it on the debug layer (C). Save merges it into the file; File > Revert level drops every
+unsaved change and reloads the file (a removed saved entity comes back). Watches:
+`ed_unsaved_added`, `ed_unsaved_changed`, `ed_unsaved_removed`. Ctrl+S writes
 `assets/maps/<name>` plus the game's level extension (`levelFileName`: Squadfare `.SFlevel`, the sandbox `.json`), to the copy next to the game and, in development, to the source tree.
 
 ## Tools

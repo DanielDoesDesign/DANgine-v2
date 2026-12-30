@@ -19,6 +19,7 @@
 #include <dangine/devtools.h>
 #include <dangine/files.h>
 #include <dangine/gltf_model.h>
+#include <dangine/level_pos.h>
 #include <dangine/reflect.h>
 #include <dangine/rigs.h>
 #include <dangine/scene_level.h>
@@ -34,6 +35,7 @@
 #include <chrono>
 #include <cmath>
 #include <filesystem>
+#include <limits>
 
 namespace dangine {
 
@@ -124,18 +126,21 @@ void clearLevel(Scene& scene) {
     scene.world.sceneStamp = 0;
 }
 
-// A placed entity's "scale": its model, collision box and light height grow about its base.
-void scaleEntity(Scene& scene, EntityId e, float s) {
-    if (std::abs(s - 1.0f) < 1e-4f || s <= 0.0f) return;
+// A placed entity's "scale" (per axis, level_pos.h): its model, collision box and light height grow
+// about its base. The box grows along the world axes its own x and z are nearest (it stays axis aligned).
+void scaleEntity(Scene& scene, EntityId e, glm::vec3 s) {
+    if (glm::all(glm::lessThan(glm::abs(s - glm::vec3(1.0f)), glm::vec3(1e-4f))) || glm::any(glm::lessThanEqual(s, glm::vec3(0.0f)))) return;
     Transform* t = scene.registry.get<Transform>(e);
     if (!t) return;
     t->scale *= s;
-    if (Solid* solid = scene.registry.get<Solid>(e)) solid->box = {t->position + (solid->box.min - t->position) * s, t->position + (solid->box.max - t->position) * s};
-    if (LightSource* l = scene.registry.get<LightSource>(e)) l->height *= s;
+    const bool turned = std::abs(std::remainder(t->yawDeg, 180.0f)) > 45.0f; // a quarter turn swaps x and z
+    const glm::vec3 w = turned ? glm::vec3(s.z, s.y, s.x) : s;
+    if (Solid* solid = scene.registry.get<Solid>(e)) solid->box = {t->position + (solid->box.min - t->position) * w, t->position + (solid->box.max - t->position) * w};
+    if (LightSource* l = scene.registry.get<LightSource>(e)) l->height *= s.y;
 }
 
-// A placed entity's tilt (params "pitch" / "roll", degrees; the editor's full gizmo). Its "lift"
-// (metres above the ground) goes into the spawn position, so its colliders and lights rise too.
+// A placed entity's tilt (params "pitch" / "roll", degrees). Its height goes into the spawn position
+// (placedY), so its colliders and lights stand there too.
 void applyPose(Scene& scene, EntityId e, const json& entry) {
     if (!entry.is_object()) return;
     if (Transform* t = scene.registry.get<Transform>(e)) {
@@ -143,7 +148,16 @@ void applyPose(Scene& scene, EntityId e, const json& entry) {
         t->rollDeg = entry.value("roll", 0.0f);
     }
 }
-float entryLift(const json& entry) { return entry.is_object() ? entry.value("lift", 0.0f) : 0.0f; }
+
+// A placed entity's y (level_pos.h): as written in a format 2 level, else the floor under it plus
+// its "lift". Kept per entry for the editor's upgrade to format 2.
+float placedY(Scene& scene, const json& entry, int index, float floor) {
+    const std::optional<float> written = scene.world.format >= kLevelFormat ? entryY(entry) : std::nullopt;
+    const float y = written ? *written : floor + entryLift(entry);
+    std::vector<float>& heights = scene.world.entryHeights;
+    if (index >= 0 && index < static_cast<int>(heights.size())) heights[static_cast<std::size_t>(index)] = y;
+    return y;
+}
 
 // The start comes from the level's spawn point object (a "player_start" entity): its position, and
 // its front (+z at yaw 0) as the facing; the player's yaw 0 looks along -z, hence + 180.
@@ -279,7 +293,7 @@ bool loadScene(Scene& scene, const json& j) {
         ent.position = {pos.at(0).get<float>(), high ? pos.at(1).get<float>() : top, pos.at(high ? 2 : 1).get<float>()};
         ent.position.y = sceneFloor(collision, ent.position);
         ent.yawDeg = e.value("yaw", 0.0f);
-        ent.scale = e.value("scale", 1.0f);
+        ent.scale = entryScale(e);
         map.entities.push_back(std::move(ent));
     }
     scene.loadStats.mark("parse");
@@ -380,9 +394,9 @@ bool loadOutdoors(Scene& scene, const json& j) {
     // Start point: the player_start entity (the world's middle without one).
     glm::vec2 start(ground.width() * 0.5f);
     for (const json& e : j.value("entities", json::array())) {
-        if (e.value("type", "") == "player_start") start = {e["pos"][0].get<float>(), e["pos"][1].get<float>()};
+        if (e.value("type", "") == "player_start") start = entryXZ(e);
     }
-    map.spawn = {start.x, ground.heightAt(start.x, start.y), start.y};
+    map.spawn = {start.x, ground.heightAt(start.x, start.y), start.y}; // applyPlayerStart moves it to the entity, below
 
     // Props: placed entities (with their options), then scattered ones (deterministic), avoiding
     // plots, the path and each other.
@@ -507,6 +521,7 @@ LevelMeta readLevelMeta(const json& level, const std::string& fileName) {
     if (meta.title.empty()) meta.title = text("name");
     if (meta.title.empty()) meta.title = fileName;
     meta.description = text("description");
+    if (const auto it = level.find("format"); it != level.end() && it->is_number_integer()) meta.format = it->get<int>();
     if (const auto it = level.find("modes"); it != level.end() && it->is_array()) {
         for (const json& m : *it) {
             if (m.is_string()) meta.modes.push_back(m.get<std::string>());
@@ -534,12 +549,18 @@ const LevelFiles& levelFiles() { return levelFilesState(); }
 std::string levelFileName(const std::string& name) { return name + levelFilesState().extension; }
 
 nlohmann::ordered_json newLevelDocument(const std::string& name, const nlohmann::ordered_json& meta) {
-    if (levelFilesState().create) return levelFilesState().create(name, meta);
     nlohmann::ordered_json doc;
-    doc["name"] = name;
-    for (const auto& [key, value] : meta.items()) doc[key] = value;
-    doc["entities"] = nlohmann::ordered_json::array();
-    return doc;
+    if (levelFilesState().create) {
+        doc = levelFilesState().create(name, meta);
+    } else {
+        doc["name"] = name;
+        for (const auto& [key, value] : meta.items()) doc[key] = value;
+        doc["entities"] = nlohmann::ordered_json::array();
+    }
+    if (doc.contains("format")) return doc;
+    nlohmann::ordered_json out = {{"format", kLevelFormat}}; // a new level places its entities in x, y, z (level_pos.h)
+    for (const auto& [key, value] : doc.items()) out[key] = value;
+    return out;
 }
 
 std::string levelKindOf(const json& level) { return levelFilesState().kind ? levelFilesState().kind(level) : std::string("level"); }
@@ -565,15 +586,15 @@ static void applyEntryLayers(Scene& scene, EntityId e, const json* entry) {
 }
 
 EntityId spawnOutdoorEntity(Scene& scene, const json& e, int index) {
-    const glm::vec2 p(e["pos"][0].get<float>(), e["pos"][1].get<float>());
+    const glm::vec2 p = entryXZ(e);
     const float ground = scene.world.terrain ? scene.world.terrain->heightAt(p.x, p.y) : 0.0f;
-    const EntityId spawned = createLevelEntity(scene, e["type"].get<std::string>(), {p.x, ground + entryLift(e), p.y}, e.value("yaw", 0.0f));
+    const EntityId spawned = createLevelEntity(scene, e["type"].get<std::string>(), {p.x, placedY(scene, e, index, ground), p.y}, e.value("yaw", 0.0f));
     if (spawned == kNoEntity) {
         ++spawnTally().unknown[e["type"].get<std::string>()];
         return spawned;
     }
     ++spawnTally().spawned[e["type"].get<std::string>()];
-    applyPose(scene, spawned, e), scaleEntity(scene, spawned, e.value("scale", 1.0f)), scene.registry.add<LevelRef>(spawned, {index});
+    applyPose(scene, spawned, e), scaleEntity(scene, spawned, entryScale(e)), scene.registry.add<LevelRef>(spawned, {index});
     applyRigParams(scene, spawned, e);
     applyPanelParam(scene, spawned, e);
     if (scene.levelHooks.entityParams) scene.levelHooks.entityParams(scene, spawned, e, index);
@@ -581,11 +602,19 @@ EntityId spawnOutdoorEntity(Scene& scene, const json& e, int index) {
     return spawned;
 }
 
+void applyEntryParams(Scene& scene, EntityId e, const json& entry, int index) {
+    if (!scene.registry.alive(e) || !entry.is_object()) return;
+    applyRigParams(scene, e, entry);
+    applyPanelParam(scene, e, entry);
+    if (scene.levelHooks.entityParams) scene.levelHooks.entityParams(scene, e, entry, index);
+    applyPose(scene, e, entry);
+}
+
 EntityId spawnMapEntity(Scene& scene, std::size_t i, const json& entries) {
     const MapEntity& me = scene.world.map.entities[i];
     glm::vec3 p = me.position;
     if (scene.world.terrain) p.y = scene.world.terrain->heightAt(p.x, p.z);
-    if (i < entries.size()) p.y += entryLift(entries[i]);
+    if (i < entries.size()) p.y = placedY(scene, entries[i], static_cast<int>(i), p.y);
     const EntityId e = createLevelEntity(scene, me.type, p, me.yawDeg);
     if (e == kNoEntity) {
         ++spawnTally().unknown[me.type];
@@ -672,6 +701,9 @@ bool loadLevel(Scene& scene, const std::string& name, const std::string& spawn) 
     try {
         const bool built = scene.levelHooks.build && scene.levelHooks.build(scene, j);
         scene.world.source = built ? j.dump() : file;
+        scene.world.format = readLevelMeta(j, name).format; // how placed entities stand (level_pos.h)
+        const json& placed = j.value("entities", json::array());
+        scene.world.entryHeights.assign(placed.is_array() ? placed.size() : 0, std::numeric_limits<float>::quiet_NaN());
         scene.loadStats.mark("generate");
         const LevelLoader* kind = findLevelLoader(j);
         {
@@ -790,6 +822,7 @@ void sculptTerrain(Scene& scene, glm::vec2 centre, float radius, float height) {
     const float reach = radius + 2.0f;
     scene.registry.each<Transform>([&](EntityId e, Transform& t) {
         if (e == scene.playerEntity || glm::length(glm::vec2(t.position.x, t.position.z) - centre) > reach) return;
+        if (scene.world.format >= kLevelFormat && scene.registry.has<LevelRef>(e)) return; // placed where its file says (level_pos.h)
         const float was = before.heightAt(t.position.x, t.position.z), now = ground.heightAt(t.position.x, t.position.z);
         if (std::abs(t.position.y - was) > 0.05f || std::abs(now - was) < 1e-5f) return; // not standing on it
         const float dy = now - was;

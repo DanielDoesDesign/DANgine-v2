@@ -3,6 +3,11 @@
 // entities in the world, so positions go through the parent chain here; the Parent field reparents
 // keeping the entity's place.
 #include <dangine/editor/editor.h>
+#include <dangine/scene_node.h>
+
+#include <dangine/grid_map.h>
+#include <dangine/level_pos.h>
+#include <dangine/scene.h>
 
 #include <imgui.h>
 
@@ -20,12 +25,52 @@ glm::vec2 turned(glm::vec2 v, float yawDeg) { // as the Transform's yaw turns (x
     return {v.x * c + v.y * s, -v.x * s + v.y * c};
 }
 
-glm::vec2 rawPos(const ojson& e) {
-    if (e.contains("pos") && e["pos"].size() == 3) return {e["pos"][0].get<float>(), e["pos"][2].get<float>()};
-    if (e.contains("pos")) return {e["pos"][0].get<float>(), e["pos"][1].get<float>()};
-    return glm::vec2(0.0f);
-}
+glm::vec2 rawPos(const ojson& e) { return entryXZ(e); }
+float rawY(const ojson& e) { return entryY(e).value_or(entryLift(e)); } // format 2: always the written y
+
+double round3(float v) { return posValue(v); }
 } // namespace
+
+// Every entity's "pos" to [x, y, z], y the height it spawned at (a child's: its local y, as
+// linkLevelParents reads it); "lift" goes. The level then loads with the same heights.
+void Editor::upgradeFormat(ojson& doc) const {
+    if (absoluteLevel(doc)) return;
+    if (doc.contains("entities") && doc["entities"].is_array()) {
+        const std::vector<float>& spawned = scene_->world.entryHeights;
+        ojson& list = doc["entities"];
+        for (std::size_t i = 0; i < list.size(); ++i) {
+            ojson& e = list[i];
+            if (!e.is_object() || !e.contains("pos")) continue;
+            const glm::vec2 xz = entryXZ(e);
+            const bool child = e.contains("parent") && e["parent"].is_number_integer();
+            float y = rawY(e);
+            if (!child) {
+                if (i < spawned.size() && !std::isnan(spawned[i])) y = spawned[i];
+                else y = floorAt(xz) + entryLift(e); // not spawned (a chunk or area not streamed in)
+            }
+            if (const PrefabRegistry& prefabs = scene_->prefabs; prefabs.liftParam) { // its own point above that (a light's "height")
+                const auto [key, by] = prefabs.liftParam(e.value("type", std::string()), nlohmann::json::parse(e.dump()));
+                if (!key.empty()) y += by, e.erase(key);
+            }
+            e["pos"] = {round3(xz.x), round3(y), round3(xz.y)};
+            e.erase("lift");
+        }
+    }
+    // "format" with the level's settings, before its entities.
+    ojson next = ojson::object();
+    next["format"] = kLevelFormat;
+    for (const auto& [k, v] : doc.items()) next[k] = v;
+    doc = std::move(next);
+}
+
+float Editor::floorAt(glm::vec2 xz) const {
+    if (doc_.contains("grid")) return gridFloorHeightIn(scene_->world.map, xz.x, xz.y, storey_); // a dungeon: the storey's floor, not its ceiling
+    RayHit hit;
+    if (scene_->world.collision.raycast({xz.x, 1000.0f, xz.y}, {0.0f, -1.0f, 0.0f}, 2000.0f, hit)) return hit.point.y;
+    return scene_->world.terrain ? scene_->world.terrain->heightAt(xz.x, xz.y) : 0.0f;
+}
+
+float Editor::entryHeight(int index) const { return docPose(index).y; }
 
 int Editor::indexOf(const ojson& e) const {
     if (!doc_.is_object() || !doc_.contains("entities")) return -1;
@@ -51,11 +96,11 @@ bool Editor::descends(int index, int ancestor) const {
 Editor::DocPose Editor::docPose(int index, int depth) const {
     const ojson* e = const_cast<Editor*>(this)->entry(index);
     if (!e) return {};
-    const DocPose local{rawPos(*e), e->value("yaw", 0.0f)};
+    const DocPose local{rawPos(*e), e->value("yaw", 0.0f), rawY(*e)};
     const int p = parentIndex(index);
     if (p < 0 || depth >= kMaxDepth) return local;
     const DocPose up = docPose(p, depth + 1);
-    return {up.xz + turned(local.xz, up.yawDeg), up.yawDeg + local.yawDeg};
+    return {up.xz + turned(local.xz, up.yawDeg), up.yawDeg + local.yawDeg, up.y + local.y};
 }
 
 glm::vec2 Editor::entryPos(const ojson& e) const {
@@ -71,14 +116,23 @@ void Editor::setParent(int index, int parent) {
     DocPose local = world;
     if (parent >= 0) {
         const DocPose up = docPose(parent);
-        local = {turned(world.xz - up.xz, -up.yawDeg), world.yawDeg - up.yawDeg};
+        local = {turned(world.xz - up.xz, -up.yawDeg), world.yawDeg - up.yawDeg, world.y - up.y};
         (*e)["parent"] = parent;
     } else {
         e->erase("parent");
     }
-    (*e)["pos"] = {std::round(local.xz.x * 1000.0f) / 1000.0f, std::round(local.xz.y * 1000.0f) / 1000.0f};
+    (*e)["pos"] = {round3(local.xz.x), round3(local.y), round3(local.xz.y)};
     (*e)["yaw"] = std::round(local.yawDeg * 10.0f) / 10.0f;
-    rebuildIn_ = 0.0f;
+    // Live, as the document now says: no reload (editor_unsaved.cpp).
+    if (const EntityId me = entityFor(index); me != kNoEntity) {
+        if (const EntityId old = parentOf(*scene_, me); old != kNoEntity) detachChild(*scene_, old, me);
+        if (const EntityId up = parent >= 0 ? entityFor(parent) : kNoEntity; up != kNoEntity) attachChild(*scene_, up, me);
+        if (Transform* t = scene_->registry.get<Transform>(me)) {
+            t->position = {local.xz.x, local.y, local.xz.y};
+            t->yawDeg = local.yawDeg;
+        }
+    }
+    ++revision_;
 }
 
 void Editor::parentField() {
@@ -103,7 +157,7 @@ void Editor::unparentRemoved(int removed) {
             ojson& e = *entry(i);
             const DocPose world = docPose(i);
             e.erase("parent");
-            e["pos"] = {world.xz.x, world.xz.y};
+            e["pos"] = {round3(world.xz.x), round3(world.y), round3(world.xz.y)};
             e["yaw"] = world.yawDeg;
         }
     for (ojson& e : doc_["entities"])

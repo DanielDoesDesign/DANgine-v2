@@ -8,6 +8,7 @@
 #include <dangine/camera/camera_lens.h>
 #include <dangine/scene_node.h>
 #include <dangine/cvar.h>
+#include <dangine/devtools.h>
 #include <dangine/engine_menu.h>
 #include <dangine/editor/data_tables_window.h>
 #include <dangine/editor/editor_commands.h>
@@ -53,6 +54,7 @@ public:
         if (layer_.addSettings) layer_.addSettings();
         registerEditorCommands(*editor_);
         registerEditorTools(*editor_); // ed_tools, ed_tool_<id>, ed_action_<id>
+        watch("ed_shell_frames", [this] { return static_cast<double>(shellFrames_); }, "editor: frames the studio's shell drew while its first level loaded");
         scripted_ = cvars().find("script_active") && cvars().find("script_active")->asBool();
         if (studio_) cvars().set("dev_overlay", "0"); // off at start (the studio's saved settings may turn it on)
         if (!scripted_) loadEditorSettings(!studio_); // the studio: all its settings; in game: the ed_* keys
@@ -65,10 +67,24 @@ public:
 
     // The studio executable is the game flagged to start in the studio; from there both run alike.
     void start() override {
-        if (!scripted_) editor_->loadQuickEdit(); // the game's view controls exist now (Game::init)
+        editor_->setShell(false); // the level is here: the studio proper
+        if (!scripted_ && !quickLoaded_) editor_->loadQuickEdit(); // the game's view controls exist now (Game::init)
         if (!dataTablesRegistered()) registerDataTablesCommands(); // the engine's table store: every assets/data/*.csv (the standard)
         if (studio_) enterStudio();
         showSim();
+    }
+
+    // The studio executable before its level: the shell (its bars and panels), the loading screen in the 3D view.
+    void updateShell() override { applyPendingEditorLook(); }
+    void imguiShell() override {
+        if (!editor_->shell()) {
+            if (!scripted_) editor_->loadQuickEdit(), quickLoaded_ = true; // the last tab and the panels shown
+            editor_->setShell(true, &ctx_->renderer);
+        }
+        ++shellFrames_;
+        const LookScope look(editorLook());
+        DANGINE_ZONE(render::stage::kEditorUi); // D2
+        editor_->imgui();
     }
 
     bool active() const override { return editor_ && editor_->active(); }
@@ -162,6 +178,7 @@ public:
     }
 
     void imgui() override {
+        editor_->applyPendingViewValues(); // saved view controls whose cvar came with the level
         std::optional<LookScope> look;
         {
             DANGINE_ZONE("editor look");
@@ -213,6 +230,7 @@ public:
             editor_->cancelKeyCapture();
             return true;
         }
+        if (editor_->active() && editor_->cancelState()) return true; // placing or a mode: back to Select
         if (editor_->active() && input().mouseCaptured()) {
             input().setMouseCaptured(false); // the cursor, for the editor's window
             return true;
@@ -321,6 +339,8 @@ private:
     std::unique_ptr<Editor> editor_;
     std::unique_ptr<Thumbnails> thumbs_;
     bool scripted_ = false;
+    bool quickLoaded_ = false; // loadQuickEdit ran for the shell
+    int shellFrames_ = 0;      // frames the shell drew (watch ed_shell_frames)
     std::optional<Spot> resume_;       // where the player was when the quick edit mode took over
     std::optional<Spot> studioCamera_; // the studio's camera when it played the level
     std::string studioLevel_;          // the studio's level (empty: the studio was never open)

@@ -30,7 +30,7 @@ const BindingDef kEngine[] = {
     {"bind_gizmo_move", "Gizmo: move", "T", true},
     {"bind_gizmo_rotate", "Gizmo: rotate", "Y", true},
     {"bind_gizmo_scale", "Gizmo: scale", "U", true},
-    {"bind_gizmo_full", "Hold for the full gizmo (up / down, pitch and roll rings)", "Left Ctrl", true},
+    {"bind_rotate_left", "Rotate left: what is being placed (the ghost, the tile brush), else the selection", "R", true},
     {"bind_fly", "Editor 3D view: fly, and back to its home camera (the game's view or iso)", "F5", true},
     {"bind_studio", "Open the studio: the game stops, the level opens as from its file", "F10", false, true},
     {"bind_overlay", "Debug overlay", "F1", false, true},

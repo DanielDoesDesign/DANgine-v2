@@ -3,6 +3,7 @@
 // (QuickEdit::panels, in the game colour). The ticks and the game's view controls' values are kept
 // in editor_settings.json ("quick_edit").
 #include <dangine/editor/editor.h>
+#include "editor/legacy/legacy.h"
 #include <dangine/editor/audio_player.h>
 #include <dangine/editor/data_tables_window.h>
 #include <dangine/editor/editor_look.h>
@@ -88,8 +89,16 @@ void Editor::loadQuickEdit() {
         for (const auto& [id, on] : it->items())
             if (on.is_boolean()) studioShown_[id] = on.get<bool>();
     if (const auto it = j.find("values"); it != j.end() && it->is_object())
-        for (const EditorSetting& o : editorViewControls())
-            if (const auto v = it->find(o.cvar); v != it->end() && v->is_string()) cvars().set(o.cvar, v->get<std::string>());
+        for (const auto& [cvar, v] : it->items()) { // every saved value: its cvar may come later, with the level
+            if (!v.is_string()) continue;
+            if (cvars().set(cvar, v.get<std::string>()) == CVarRegistry::SetResult::Unknown) pendingView_[cvar] = v.get<std::string>();
+            else pendingView_.erase(cvar);
+        }
+}
+
+void Editor::applyPendingViewValues() {
+    for (auto it = pendingView_.begin(); it != pendingView_.end();)
+        it = cvars().set(it->first, it->second) == CVarRegistry::SetResult::Unknown ? std::next(it) : pendingView_.erase(it);
 }
 
 void Editor::saveQuickEdit() const {
@@ -97,6 +106,7 @@ void Editor::saveQuickEdit() const {
     json shown = json::object(), studio = json::object(), values = json::object();
     for (const auto& [id, on] : quickShown_) shown[id] = on;
     for (const auto& [id, on] : studioShown_) studio[id] = on;
+    for (const auto& [cvar, value] : pendingView_) values[cvar] = value; // not applied yet: kept as saved
     for (const EditorSetting& o : editorViewControls())
         if (const CVar* v = cvars().find(o.cvar)) values[o.cvar] = v->value;
     setEditorSettingsEntry("quick_edit", {{"shown", shown}, {"studio", studio}, {"values", values},
@@ -111,7 +121,7 @@ void Editor::viewControls() {
 
 void Editor::gameToolControls() {
     for (const EditorSetting& o : editorToolControls()) editorSettingWidget(o);
-    if (hooks_.tools) hooks_.tools(*scene_);
+    if (hooks_.tools) hooks_.tools(*this);
 }
 
 void Editor::quickEditUi() {
@@ -120,7 +130,7 @@ void Editor::quickEditUi() {
     const ImGuiIO& io = ImGui::GetIO();
     const float em = ImGui::GetFontSize(), top = ImGui::GetFrameHeight() * 2.5f; // under the menu bars
     const float left = em, right = io.DisplaySize.x - em * 21.0f;
-    quickWindow("tools", "Tools", {left, top}, {em * 18.0f, io.DisplaySize.y * 0.4f}, false, [this] { quickTools(); });
+    if (kLegacyTools) quickWindow("tools", "Tools", {left, top}, {em * 18.0f, io.DisplaySize.y * 0.4f}, false, [this] { quickTools(); }); // legacy: off
     quickWindow("selection", "Selection", {right, top}, {em * 20.0f, io.DisplaySize.y * 0.4f}, false, [this] { quickSelection(); });
     quickWindow("quick_tables", "Quick tables", {io.DisplaySize.x * 0.3f, io.DisplaySize.y * 0.62f}, {io.DisplaySize.x * 0.4f, io.DisplaySize.y * 0.3f}, false,
                 [] { dataTablesQuickPanel(); }); // the rows pinned in the studio's Tables tab
@@ -147,14 +157,6 @@ void Editor::quickWindow(const std::string& id, const std::string& title, ImVec2
     if (shown) body();
     ImGui::End();
     if (!open) setQuickShown(id, false);
-}
-
-void Editor::quickTools() {
-    toolListUi();
-    ImGui::Separator();
-    ImGui::PushTextWrapPos(0.0f);
-    ImGui::TextUnformatted(mouseLine().c_str());
-    ImGui::PopTextWrapPos();
 }
 
 void Editor::quickSelection() {
@@ -192,8 +194,12 @@ void Editor::quickSettingsUi() {
         settingsSection("Engine");
         for (const CorePanel& c : kCorePanels) {
             settingsCell();
-            bool on = quickShown(c.id);
+            const bool legacy = !kLegacyTools && std::string_view(c.id) == "tools";
+            bool on = !legacy && quickShown(c.id);
+            ImGui::BeginDisabled(legacy);
             if (ImGui::Checkbox(c.title, &on)) setQuickShown(c.id, on);
+            ImGui::EndDisabled();
+            if (legacy) ImGui::SetItemTooltip("Legacy (another kind of game's tools): off for now");
         }
         if (const CVar* prof = cvars().find("prof_window")) { // its own window, in play too
             settingsCell();
@@ -236,6 +242,8 @@ void Editor::quickEditBar() {
             if (savedAs_.empty()) openSaveAs_ = true;
             else save("", status_);
         }
+        if (ImGui::MenuItem("Revert level", nullptr, false, unsaved().any() || dirty_)) revertLevel();
+        ImGui::SetItemTooltip("Back to the level as its file has it: unsaved entities dropped, deleted ones back");
         ImGui::Separator();
         if (ImGui::MenuItem("Exit", "F4")) playRequested_ = true; // the host ends it, as F4
         ImGui::EndMenu();
