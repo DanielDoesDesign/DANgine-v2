@@ -92,7 +92,7 @@ The studio's **Tile** panel (in the same dock as View) edits the loaded map. Eve
   - Cyan (or the paint colour): their new tops and creases.
   - Vertical lines: where a tile's level would change.
 - **Undo, Save tiles, Reset flat:** at the bottom. Save writes the `.tiles` sidecar next to the executable and into the source tree.
-- **Keys** (while painting): W / S change the level, A / D the rotation, Q / E the shape.
+- **Keys** (while painting): W / S change the level, Rotate left (R, the editor binding; Shift+R back) a quarter turn, Q / E the shape.
 
 Over MCP:
 

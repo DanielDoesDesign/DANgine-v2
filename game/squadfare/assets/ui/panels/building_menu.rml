@@ -1,0 +1,19 @@
+<!-- A building's quick menu: hovers over the building while the player is close (its radius in
+     building_menus.csv), on the overlays stage under the HUD. The template for every building kind: a
+     title and one button per building_menus.csv row of its kind, filled by its mediator
+     (src/ui/panels/building_menu/building_menu.cpp), which also places it over the building each frame,
+     scales it with the world and fades it as the health bars. Navigated with the menu keys (Game
+     controls: Menu up / Menu down), pressed with Interact (E), or clicked. Styled by the theme, then
+     building_menu.rcss. -->
+<rml>
+<head>
+    <title>building_menu</title>
+    <link type="text/rcss" href="building_menu.rcss"/>
+</head>
+<body>
+    <div id="menu">
+        <div id="title">Building</div>
+        <div id="buttons"></div>
+    </div>
+</body>
+</rml>

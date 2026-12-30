@@ -12,14 +12,14 @@
     {"expect": "ed_quick_shown", "eq": 4},
     {"exec": "ed_quick tools 1"},
     {"expect": "ed_quick_shown", "eq": 5},
-    {"exec": "sf_ed_tile_mesh 1", "note": "View > Tile mesh"},
+    {"exec": "tl_grid 1", "note": "View > Tile mesh"},
     {"step": 3},
-    {"expect": "sf_ed_grid_draws", "gt": 0},
-    {"expect": "sf_ed_grid_draws", "lt": 10},
+    {"expect": "tl_grid_draws", "gt": 0},
+    {"expect": "tl_grid_draws", "lt": 10},
     {"hold": ["F4"], "frames": 1},
     {"step": 3},
     {"expect": "ed_active", "eq": 0},
     {"step": 30},
-    {"expect": "sf_ed_grid_draws", "gt": 30, "note": "still drawn in play"}
+    {"expect": "tl_grid_draws", "gt": 30, "note": "still drawn in play"}
   ]
 }

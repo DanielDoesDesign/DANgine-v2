@@ -12,6 +12,7 @@
 //
 //   EditorOverlay::mesh(r, handleMesh, model, {1, 0.8f, 0.2f, 1});   // a gizmo handle
 //   EditorOverlay::wire(r, levelMesh, glm::mat4(1.0f), white, edges); // the level's outline
+//   EditorOverlay::textured(r, part, texture, model, {0.4f, 1, 0.5f, 0.6f}); // a ghost of a model (allowed 2026-12-30)
 #include <dangine/renderer.h>
 
 namespace dangine {
@@ -26,6 +27,11 @@ public:
     // each frame. Ignored inside a sub-viewport.
     static void mesh(Renderer& r, MeshHandle mesh, const glm::mat4& model, const glm::vec4& color) {
         r.editorMesh(mesh, model, color);
+    }
+    // `mesh` with its texture (a model's part as it looks: the Place tool's ghost), lit and sorted as mesh;
+    // colour x texture x vertex colour.
+    static void textured(Renderer& r, MeshHandle mesh, TextureHandle texture, const glm::mat4& model, const glm::vec4& color) {
+        r.editorMeshTextured(mesh, texture, model, color);
     }
     // A mesh's triangle edges as thin full-resolution lines in a flat colour, drawn before the meshes.
     // Edges behind other queued wire meshes stay hidden (depth tested against all of them). `edges` (a

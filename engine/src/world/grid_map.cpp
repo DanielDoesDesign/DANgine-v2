@@ -1,4 +1,5 @@
 #include <dangine/grid_map.h>
+#include <dangine/level_pos.h>
 
 #include "render/render_util.h"
 
@@ -456,10 +457,11 @@ bool parseGridMap(const std::string& text, GridMap& out, std::string& error) {
                 error = "entity '" + ent.type + "' needs \"pos\"";
                 return false;
             }
-            ent.position = {ej["pos"].at(0).get<float>(), 0.0f, ej["pos"].at(1).get<float>()};
+            const glm::vec2 xz = entryXZ(ej);
+            ent.position = {xz.x, 0.0f, xz.y};
             ent.position.y = gridFloorHeightIn(map, ent.position.x, ent.position.z, ent.storey);
             ent.yawDeg = ej.value("yaw", 0.0f);
-            ent.scale = ej.value("scale", 1.0f);
+            ent.scale = entryScale(ej);
             map.entities.push_back(std::move(ent));
         }
         out = std::move(map);

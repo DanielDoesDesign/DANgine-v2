@@ -156,6 +156,10 @@ struct World {
     std::map<std::string, SpawnPoint> spawns; // named arrival points ("start", "crypt_door", ...)
     SurfaceTextures surfaces;                 // grid levels
     bool sleeps = true;                       // false: nothing sleeps here (the level's "sleep": false; sleep.h)
+    // The level's "format" (LevelMeta, level_pos.h; 2: placed entities' "pos" y read as written), and the
+    // y each entity entry spawned at (NaN: not spawned), which the editor keeps when it upgrades a file.
+    int format = 1;
+    std::vector<float> entryHeights;
     // Scene levels (a Blender export, levels.h): the .glb (relative to the executable), its last write
     // time when loaded (hot reload), and the textures uploaded from its images (destroyed with the level).
     std::string scene;

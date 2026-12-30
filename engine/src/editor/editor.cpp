@@ -1,4 +1,5 @@
 #include <dangine/editor/editor.h>
+#include "editor/legacy/legacy.h"
 #include <dangine/editor/overlay.h>
 #include <dangine/editor/editor_look.h>
 #include <dangine/profiler.h>
@@ -18,6 +19,7 @@
 #include <dangine/components.h>
 #include <dangine/files.h>
 #include <dangine/devtools.h>
+#include <dangine/level_pos.h>
 #include <dangine/levels.h>
 #include <dangine/math.h>
 #include <dangine/player.h>
@@ -160,6 +162,8 @@ bool Editor::begin(std::string& why) {
         }
         doc["_level"] = scene_->world.name;
         doc_ = std::move(doc);
+        upgradeFormat(doc_); // [x, y, z] from here on (level_pos.h); the next save writes it
+        snapshotSaved();     // the level as its file has it: nothing unsaved yet (editor_unsaved.cpp)
         selected_ = -1;
     }
     for (OrthoView& v : views_) v.touched = false, v.fitSize = glm::vec2(0.0f); // fit the new level
@@ -239,8 +243,7 @@ void Editor::reload() {
     Player& p = *scene_->player;
     const glm::vec3 feet = p.body().position;
     const float yaw = glm::degrees(p.camera().yaw), pitch = glm::degrees(p.camera().pitch);
-    json doc = doc_;
-    doc.erase("_level");
+    const json doc = fileDoc();
     scene_->levelOverride = doc.dump();
     if (!loadLevel(*scene_, scene_->world.name, "start")) status_ = "Rebuild failed: see the log";
     p.teleport(feet);
@@ -302,7 +305,7 @@ bool Editor::setPlayerStart(const glm::vec3& at, float yawDeg) {
         if (e.value("type", "") == "player_start") start = &e;
     }
     if (!start) start = &doc_["entities"].emplace_back(json{{"type", "player_start"}});
-    (*start)["pos"] = {std::round(at.x * 100.0f) / 100.0f, std::round(at.z * 100.0f) / 100.0f};
+    (*start)["pos"] = {posValue(at.x), posValue(at.y), posValue(at.z)};
     (*start)["yaw"] = std::fmod(std::round(yawDeg) + 540.0f, 360.0f) - 180.0f;
     changed();
     flush(); // the spawn moves with the rebuilt level
@@ -351,14 +354,14 @@ json* Editor::item() {
 void Editor::changed() {
     ++revision_;
     if (blockSel_) rebuildBlocks(*scene_, nlohmann::json::parse(doc_.value("blocks", json::array()).dump())); // cheap: just the blocks
-    else rebuildIn_ = std::max(rebuildIn_, 0.0f) > 0.0f ? rebuildIn_ : 0.3f;
+    else reapplyEntry(selected_); // its params onto the live entity: nothing respawns, nothing reloads
 }
 
 void Editor::nudge(glm::vec2 d) {
     json* e = item();
     if (!e) return;
     edit(false);
-    setPos(entryPos(*e) + d);
+    setPos(selectionAt() + glm::vec3(d.x, 0.0f, d.y));
 }
 
 void Editor::raise(float dy) {
@@ -383,10 +386,10 @@ void Editor::rotate(float degrees) {
 void Editor::remove() {
     if (!item()) return;
     edit(false);
-    if (!blockSel_) unparentRemoved(selected_);
+    if (!blockSel_) removeLive(selected_), unparentRemoved(selected_); // gone from the scene now; the file keeps it until a save
     doc_[blockSel_ ? "blocks" : "entities"].erase(static_cast<std::size_t>(selected_));
     if (blockSel_) changed();
-    else rebuildIn_ = 0.0f;
+    else ++revision_;
     selected_ = -1;
 }
 
@@ -403,10 +406,28 @@ void Editor::duplicate() {
         changed();
         return;
     }
-    copy["pos"] = {p.x, p.y};
+    if (parentIndex(selected_) >= 0) copy["pos"][0] = posValue(copy["pos"][0].get<float>() + 1.0f); // beside it, under the same parent
+    else copy["pos"] = {posValue(p.x), posValue(entryHeight(selected_)), posValue(p.y)};
     doc_["entities"].push_back(copy);
     selected_ = entityCount() - 1;
-    rebuildIn_ = 0.0f;
+    spawnEntry(selected_);
+}
+
+// One new entry of the document (placed, duplicated) spawned on its own, as loading spawns each
+// entry: its prefab, pose, scale, params (team...) and LevelRef. Never a level reload.
+void Editor::spawnEntry(int index) {
+    const json* e = entry(index);
+    if (!e) return;
+    syncIds(); // its own id (a copy's is another's)
+    e = entry(index);
+    const nlohmann::json plain = *e;
+    const EntityId id = spawnOutdoorEntity(*scene_, plain, index);
+    if (id == kNoEntity) return void(status_ = std::format("Could not spawn '{}' (see the log)", plain.value("type", std::string())));
+    Transform* t = scene_->registry.get<Transform>(id);
+    if (t) t->position.y = entryY(plain).value_or(t->position.y); // as written (level_pos.h), whatever the file's format
+    if (const int parent = parentIndex(index); parent >= 0) // under its parent: its pose is local to it
+        if (const EntityId up = entityFor(parent); up != kNoEntity) attachChild(*scene_, up, id);
+    ++revision_;
 }
 
 void Editor::placeBlock(glm::vec3 base, float yawDeg) {
@@ -444,21 +465,22 @@ int Editor::pickBlock(const glm::vec3& origin, const glm::vec3& dir, float* dist
     return best;
 }
 
-bool Editor::place(const std::string& prefab, glm::vec2 xz, float yawDeg) {
+bool Editor::place(const std::string& prefab, glm::vec3 point, float yawDeg) {
+    const glm::vec2 xz(point.x, point.z);
     const auto& names = scene_->prefabs.list();
     if (std::find(names.begin(), names.end(), prefab) == names.end()) {
         status_ = "No prefab '" + prefab + "'";
         return false;
     }
-    edit();
+    edit(false); // no level reload: the new entity spawns on its own (spawnEntry)
     if (!doc_.contains("entities")) doc_["entities"] = json::array();
-    const glm::vec2 at = hooks_.entityGrid > 0.0f ? entityOnGrid(xz) : glm::vec2(snapTo(xz.x, snap_), snapTo(xz.y, snap_));
-    json entry = {{"type", prefab}, {"pos", {at.x, at.y}}, {"yaw", yawDeg}};
+    const glm::vec2 at = footprintOf(prefab).cells > 0 ? entityOnGrid(xz) : glm::vec2(snapTo(xz.x, snap_), snapTo(xz.y, snap_)); // a game's grid: its footprints
+    json entry = {{"type", prefab}, {"pos", {posValue(at.x), posValue(point.y), posValue(at.y)}}, {"yaw", yawDeg}};
     for (const ParamSpec& p : scene_->prefabs.paramsOf(prefab)) // the Place panels' presets (team...), where it reads one
         if (const auto it = placePresets_.find(p.key); it != placePresets_.end()) entry[p.key] = it->second;
     doc_["entities"].push_back(std::move(entry));
     selected_ = entityCount() - 1;
-    rebuildIn_ = 0.0f;
+    spawnEntry(selected_);
     status_ = std::format("Placed {} at {:.2f}, {:.2f}", prefab, xz.x, xz.y);
     return true;
 }
@@ -602,8 +624,7 @@ bool Editor::save(const std::string& name, std::string& message) {
         return false;
     }
     flush();
-    json doc = doc_;
-    doc.erase("_level");
+    const json doc = fileDoc(); // the unsaved entities merge into the file here
     if (!writeLevel(target, doc)) {
         message = "Could not write " + levelFileName(target);
         return false;
@@ -614,6 +635,7 @@ bool Editor::save(const std::string& name, std::string& message) {
     }
     savedAs_ = target;
     dirty_ = false;
+    snapshotSaved(); // nothing unsaved now
     message = "Saved assets/maps/" + levelFileName(target);
     return true;
 }
@@ -682,30 +704,36 @@ glm::vec3 Editor::focus() const {
     return scene_->player->body().position;
 }
 
-void Editor::setPos(glm::vec2 p) {
+glm::vec3 Editor::selectionAt() const {
+    json* e = const_cast<Editor*>(this)->item();
+    if (!e) return glm::vec3(0.0f);
+    if (blockSel_) return {(*e)["pos"][0].get<float>(), (*e)["pos"][1].get<float>(), (*e)["pos"][2].get<float>()};
+    const glm::vec2 xz = entryPos(*e);
+    return {xz.x, entryHeight(selected_), xz.y};
+}
+
+void Editor::setPos(glm::vec3 p) {
     ++revision_;
     json* e = item();
     if (!e) return;
     if (blockSel_) {
-        (*e)["pos"][0] = std::round(p.x * 1000.0f) / 1000.0f;
-        (*e)["pos"][2] = std::round(p.y * 1000.0f) / 1000.0f;
+        (*e)["pos"] = {std::round(p.x * 1000.0f) / 1000.0f, std::round(p.y * 1000.0f) / 1000.0f, std::round(p.z * 1000.0f) / 1000.0f};
         changed();
         return;
     }
-    if (parentIndex(selected_) < 0) p = entityOnGrid(p); // a tile game's cell centre
-    if (const int parent = parentIndex(selected_); parent >= 0) { // a child: the place local to its parent
+    glm::vec3 local = p; // a child's place is local to its parent
+    if (const int parent = parentIndex(selected_); parent >= 0) {
         const DocPose up = docPose(parent);
         const float c = std::cos(glm::radians(up.yawDeg)), s = std::sin(glm::radians(up.yawDeg));
-        const glm::vec2 d = p - up.xz, local(d.x * c - d.y * s, d.x * s + d.y * c);
-        (*e)["pos"] = {std::round(local.x * 1000.0f) / 1000.0f, std::round(local.y * 1000.0f) / 1000.0f};
-        if (Transform* t = scene_->registry.get<Transform>(entityFor(selected_))) t->position.x = local.x, t->position.z = local.y;
-        return;
+        const glm::vec2 d = glm::vec2(p.x, p.z) - up.xz;
+        local = {d.x * c - d.y * s, p.y - entryHeight(parent), d.x * s + d.y * c};
     }
-    (*e)["pos"] = {std::round(p.x * 1000.0f) / 1000.0f, std::round(p.y * 1000.0f) / 1000.0f};
-    if (Transform* t = scene_->registry.get<Transform>(entityFor(selected_))) { // on screen now, rebuilt soon
-        t->position.x = p.x;
-        t->position.z = p.y;
-        if (scene_->world.terrain) t->position.y = scene_->world.terrain->heightAt(p.x, p.y) + e->value("lift", 0.0f);
+    const float wasY = entryY(*e).value_or(0.0f);
+    (*e)["pos"] = {posValue(local.x), posValue(local.y), posValue(local.z)};
+    if (Transform* t = scene_->registry.get<Transform>(entityFor(selected_))) { // on screen now
+        t->position.x = local.x;
+        t->position.z = local.z;
+        t->position.y += local.y - wasY;
     }
 }
 
@@ -716,10 +744,10 @@ glm::vec2 Editor::entityOnGrid(glm::vec2 xz) const {
     return o + (glm::floor((xz - o) / g) + 0.5f) * g; // the centre of the cell it is in
 }
 
-void Editor::moveTo(glm::vec2 xz) {
-    if (!item() || glm::length(entryPos(*item()) - xz) < 1e-4f) return; // pressed, not yet moved
+void Editor::moveTo(glm::vec3 p) {
+    if (!item() || glm::length(selectionAt() - p) < 1e-4f) return; // pressed, not yet moved
     if (!dragRecorded_) edit(false), dragRecorded_ = true; // the whole drag undoes as one step
-    setPos(xz);
+    setPos(p);
 }
 
 void Editor::update(const Input& in, float dt) {
@@ -727,7 +755,8 @@ void Editor::update(const Input& in, float dt) {
         end();
         return;
     }
-    if (rebuildIn_ >= 0.0f && (rebuildIn_ -= dt) <= 0.0f) reload();
+    syncIds(); // an id for every entry, whoever added it (editor_unsaved.cpp)
+    if (rebuildIn_ >= 0.0f && gizmoDrag_ < 0 && (rebuildIn_ -= dt) <= 0.0f) reload(); // never mid-drag: the level reloads after it
     if (aim3D_ && !input().mouseCaptured()) aim3D_ = false, focus3D_ = false; // Esc let the mouse go
     scene_->selectedEntity = !blockSel_ && selected_ >= 0 ? entityFor(selected_) : kNoEntity; // drawn gold by the game
     scene_->selectedBlock = blockSel_ ? selected_ : -1;
@@ -751,11 +780,7 @@ void Editor::update(const Input& in, float dt) {
     if (in.pressed(Key::F1)) helpOpen_ = !helpOpen_;
     const bool ctrl = in.down(Key::LCtrl) || in.down(Key::RCtrl);
     const bool shift = in.down(Key::LShift) || in.down(Key::RShift);
-    // The full gizmo while its key is held; a handle only it shows stays until the drag ends.
-    const bool fullHandle = gizmoDrag_ == gizmo3d::kRingPitch || gizmoDrag_ == gizmo3d::kRingRoll ||
-                            (!blockSel_ && gizmo_ == Gizmo::Move && (gizmoDrag_ == 1 || gizmoDrag_ == gizmo3d::kPlane + 0 || gizmoDrag_ == gizmo3d::kPlane + 2));
-    gizmoFull_ = held(in, Act::GizmoFull) || fullHandle;
-    // Ctrl+key is never also a tool or a move; Ctrl held alone still aims and drags (the full gizmo's key).
+    // Ctrl+key is never also a tool or a move.
     const bool keys = !ctrl;
     if (ctrl) {
         if (in.pressed(Key::Z)) undo();
@@ -768,7 +793,7 @@ void Editor::update(const Input& in, float dt) {
         }
     }
     const std::vector<int> keyed = visibleTools(); // 1-9: the tools in the panel's order
-    for (int i = 0; keys && i < std::min(9, static_cast<int>(keyed.size())); ++i) {
+    for (int i = 0; kLegacyTools && keys && i < std::min(9, static_cast<int>(keyed.size())); ++i) { // legacy: off
         if (!in.pressed(static_cast<Key>(static_cast<int>(Key::Num1) + i))) continue;
         if (toolUsable(keyed[static_cast<std::size_t>(i)])) tool_ = static_cast<Tool>(keyed[static_cast<std::size_t>(i)]);
         else status_ = std::format("{}: select something it works on first", toolTable()[static_cast<std::size_t>(keyed[static_cast<std::size_t>(i)])].label);
@@ -800,9 +825,7 @@ void Editor::update(const Input& in, float dt) {
         if (go) {
             nudgeRepeat_ = fresh ? 0.35f : 0.07f; // a pause, then a steady run
             if (!nudgeRecorded_) edit(false), nudgeRecorded_ = true;
-            json* e = item();
-            setPos(entryPos(*e) + glm::vec2(d.x, d.z) * step);
-            if (blockSel_ && d.y != 0.0f) (*e)["pos"][1] = std::round(((*e)["pos"][1].get<float>() + d.y * step) * 1000.0f) / 1000.0f, changed();
+            setPos(selectionAt() + d * step); // blocks also up and down
         }
     }
     if (hit(in, Act::Fly) && view_.home() != EditorViewMode::Fly) { // the viewport's other camera mode
@@ -820,7 +843,7 @@ void Editor::update(const Input& in, float dt) {
         if (in.pressed(Key::Down)) nudge(-fwd * step);
         if (in.pressed(Key::Right)) nudge(right * step);
         if (in.pressed(Key::Left)) nudge(-right * step);
-        if (in.pressed(Key::R)) rotate(blockSel_ ? (shift ? -90.0f : 90.0f) : (shift ? -15.0f : 15.0f));
+        if (hit(in, Act::RotateLeft)) rotateLeft(shift); // the Place ghost, else the selection (Shift: the other way)
         if (in.pressed(Key::PageUp)) raise(step);
         if (in.pressed(Key::PageDown)) raise(-step);
         if (in.pressed(Key::Delete) || in.pressed(Key::Backspace)) remove();
@@ -856,7 +879,7 @@ void Editor::update(const Input& in, float dt) {
 }
 
 void Editor::act(const glm::vec3& origin, const glm::vec3& dir) {
-    const float yaw = snapTo(glm::degrees(viewCamera().yaw), 15.0f); // placed things face the camera
+    if (state_ == EditState::Mode) return; // the mode has the mouse (its pointer)
     const std::optional<Hit> hit = castRay(origin, dir);
     switch (tool_) {
     case Tool::Select: // an entity (placed: its entry; spawned: as the scene tree picks it), else a block
@@ -871,7 +894,7 @@ void Editor::act(const glm::vec3& origin, const glm::vec3& dir) {
         if (hit && !hit->wall) placeBlock(hit->point, shape_ == 1 ? snapTo(glm::degrees(viewCamera().yaw), 90.0f) : 0.0f);
         break;
     case Tool::Place:
-        if (hit && !hit->wall) place(prefabName(), {hit->point.x, hit->point.z}, yaw);
+        if (hit && !hit->wall) placeAtSpot(hit->point); // the ghost's spot, world aligned (Rotate left turns it)
         break;
     case Tool::Wall: // upper storeys: whatever tile the crosshair is over
         if (hit && (!hit->wall || storey_ > 0)) paint(hit->tile, true);
@@ -892,7 +915,7 @@ void Editor::act(const glm::vec3& origin, const glm::vec3& dir) {
 void Editor::actAt(glm::vec3 point) {
     const glm::vec2 xz(point.x, point.z);
     switch (tool_) {
-    case Tool::Place: place(prefabName(), xz, 0.0f); break;
+    case Tool::Place: placeAtSpot({xz.x, floorAt(xz), xz.y}); break; // the Top view's point is at y 0
     case Tool::Wall:
     case Tool::Floor:
         paint(gridTileAt(scene_->world.map, point), tool_ == Tool::Wall);
@@ -936,10 +959,13 @@ void Editor::draw(Renderer& r) {
     }
     if (hooks_.overlay) hooks_.overlay(*scene_, r); // the game's views, as in play
     if (hooks_.draw) hooks_.draw(*scene_, r);       // the game's (its editor layer)
+    drawUnsavedMarks();                             // a * over each unsaved entity (the debug layer)
+    if (const EditorHooks::Mode* m = currentMode(); m && m->draw) m->draw(*scene_, r); // the mode's ghost
     if (!picks()) return;
     drawPlayerStart(r);
     drawGizmo(r);
     drawChipGhost(r);
+    drawPlaceGhost(r);
 }
 
 bool Editor::paused() const {
@@ -948,7 +974,7 @@ bool Editor::paused() const {
 }
 
 ScreenRect Editor::sceneArea() const {
-    return active_ && studio_ ? area_ : ScreenRect{}; // the studio's 3D window; Quick Edit keeps the whole window
+    return (active_ && studio_) || shell_ ? area_ : ScreenRect{}; // the studio's 3D window; Quick Edit keeps the whole window
 }
 
 // The 3D view in a rectangle of the screen (ImGui coordinates): what the cursor is on (the hover pick,
@@ -970,7 +996,7 @@ void Editor::view3D(ImVec2 min, ImVec2 size, bool hovered) {
     cursorRay_ = hovered, cursorO_ = rayO, cursorD_ = rayD;
     cursorHit_ = hovered ? castRay(rayO, rayD) : std::nullopt;
     int hover = -1, hoverBlock = -1;
-    if (tool_ == Tool::Select && (aiming || hovered)) {
+    if (state_ == EditState::Select && gizmoDrag_ < 0 && (aiming || hovered)) { // not while a handle is held
         DANGINE_ZONE("hover pick");
         const glm::vec3 o = aiming ? p.camera.position : rayO, d = aiming ? p.camera.forward() : rayD;
         hoverEntity_ = aiming ? pickAny(o, d) : pickAlong(o, d, cursorHit_);
@@ -980,14 +1006,16 @@ void Editor::view3D(ImVec2 min, ImVec2 size, bool hovered) {
         if ((hover >= 0 && hover == selected_ && !blockSel_) || (hoverEntity_ != kNoEntity && hoverEntity_ == treeEntity_)) hover = -1, hoverEntity_ = kNoEntity;
         if (hoverBlock == selected_ && blockSel_) hoverBlock = -1;
     }
-    if (!(tool_ == Tool::Select && (aiming || hovered))) hoverEntity_ = kNoEntity;
+    if (!(state_ == EditState::Select && gizmoDrag_ < 0 && (aiming || hovered))) hoverEntity_ = kNoEntity;
     scene_->highlight = hoverEntity_; // drawn brighter by the game (placed or spawned)
     scene_->highlightBlock = hoverBlock;
-    if (hooks_.pointer) { // the game's editor tools: the same ray and what it hit
+    { // the game's editor tools: the same ray and what it hit; then the mode's, while it is the state
         DANGINE_ZONE("game pointer");
         EditorHooks::Ray ray{rayO, rayD, std::nullopt};
         if (cursorHit_) ray.hit = cursorHit_->point;
-        hooks_.pointer(*scene_, hovered && !aiming ? &ray : nullptr);
+        const EditorHooks::Ray* shown = hovered && !aiming ? &ray : nullptr;
+        if (hooks_.pointer) hooks_.pointer(*scene_, shown);
+        if (const EditorHooks::Mode* m = currentMode(); m && m->pointer) m->pointer(*scene_, shown);
     }
     viewHeight_ = size.y;
     if (hovered && !aiming && isoView() && ImGui::IsMouseDown(ImGuiMouseButton_Right)) // the iso view: a right drag pans
@@ -1146,7 +1174,7 @@ void Editor::orthoView(OrthoView& v) {
         }
         const glm::vec3 delta = v.u * ((io.MousePos.x - dragFrom_.x) / v.scale) + v.v * ((io.MousePos.y - dragFrom_.y) / v.scale);
         const glm::vec3 to = dragBase_ + delta;
-        moveTo({snapTo(to.x, snap_), snapTo(to.z, snap_)});
+        moveTo({snapTo(to.x, snap_), selectionAt().y, snapTo(to.z, snap_)});
         if (blockSel_ && std::abs(v.v.y) > 0.5f) setBlockY(std::round(to.y / snap_) * snap_); // front / side lift blocks
         return;
     }
@@ -1248,7 +1276,13 @@ void Editor::simBadge() const {
     }
 }
 
+void Editor::setShell(bool on, Renderer* r) {
+    shell_ = on;
+    if (r) renderer_ = r;
+}
+
 void Editor::imgui() {
+    if (shell_ && !active_) return studioUi(); // the level still loading: the shell only
     if (!active_) return;
     hoverShown_ =std::exchange(hover_, std::string()); // last frame's, for the status bar
     if (!hover3D_ && !looking_ && (ImGui::IsMouseClicked(ImGuiMouseButton_Left) || ImGui::IsMouseClicked(ImGuiMouseButton_Right) ||
@@ -1267,9 +1301,11 @@ void Editor::imgui() {
         }
         quickEditUi();
         saveAsPopup();
+        endPlaceDrag();
         return;
     }
     studioUi();
+    endPlaceDrag(); // after the views: where the cursor let go
     frameViews_ = false;
 }
 
@@ -1325,6 +1361,8 @@ void Editor::studioMenuBar() {
             else save("", status_);
         }
         if (ImGui::MenuItem("Save as...")) openSaveAs_ = true;
+        if (ImGui::MenuItem("Revert level", nullptr, false, unsaved().any() || dirty_)) revertLevel();
+        ImGui::SetItemTooltip("Back to the level as its file has it: unsaved entities (* in the scene tree) dropped, deleted ones back");
         ImGui::Separator();
         if (ImGui::MenuItem("New level...")) newDialog_ = true;
         if (ImGui::MenuItem("Open level...", "Ctrl+O")) openDialog_ = true;
@@ -1436,7 +1474,6 @@ void Editor::studioStatusBar() {
 }
 
 void Editor::studioUi() {
-    const ImGuiIO& io = ImGui::GetIO();
     // The bars are side bars of the height measured inside one (barHeight_): ImGui's own
     // GetFrameHeight() outside a window does not include the font's scale, so the bars would
     // reserve less than they draw and cover the docked panels' edges.
@@ -1447,36 +1484,48 @@ void Editor::studioUi() {
     DANGINE_ZONE("studio bars");
     if (ImGui::BeginViewportSideBar("##MainMenuBar", vp, ImGuiDir_Up, bar, kBar) && ImGui::BeginMenuBar()) {
         barHeight_ = ImGui::GetCurrentWindow()->MenuBarHeight;
-        studioMenuBar();
+        if (shell_) { // the menus there, not open yet
+            for (const char* m : {"File", "Edit", "View", "Play"})
+                if (ImGui::BeginMenu(m, false)) ImGui::EndMenu();
+        } else {
+            studioMenuBar();
+        }
         ImGui::EndMenuBar();
     }
     ImGui::End();
     if (ImGui::BeginViewportSideBar("##status", vp, ImGuiDir_Down, bar, kBar)) {
         if (ImGui::BeginMenuBar()) {
-            studioStatusBar();
+            if (shell_) ImGui::TextDisabled("Loading the level...");
+            else studioStatusBar();
             ImGui::EndMenuBar();
         }
     }
     ImGui::End();
     if (ImGui::BeginViewportSideBar("##hint", vp, ImGuiDir_Down, bar, kBar)) {
         if (ImGui::BeginMenuBar()) { // the tool's hint: what the mouse will do, and what the cursor is on
-            ImGui::TextUnformatted(studioTab_ == StudioTab::Tables ? "Tables: edits apply live in the game; Save writes the CSV (Ctrl+S)"
+            ImGui::TextUnformatted(shell_ ? "The level loads in the 3D view; the studio opens on it"
+                                   : studioTab_ == StudioTab::Tables ? "Tables: edits apply live in the game; Save writes the CSV (Ctrl+S)"
                                    : studioTab_ == StudioTab::Ui  ? "UI: the game's panels as RmlUi draws them"
                                    : studioTab_ == StudioTab::Effects ? (studioEffects() ? studioEffects()->hint.c_str() : "Effects")
                                    : studioTab_ == StudioTab::Assets  ? "Assets: 2D: Ctrl+wheel zooms, hover for texels and cells; 3D: drag to orbit, the wheel zooms"
+                                   : studioTab_ == StudioTab::Brain   ? "Brain: pick an agent; Run lets the paused game think; click a node to switch it off or move it"
                                                                   : mouseLine().c_str());
             ImGui::EndMenuBar();
         }
     }
     ImGui::End();
+    if (shell_) ImGui::BeginDisabled();
     studioTabBar(vp, bar); // under the menu bar: Level, Tables, UI (editor_studio_tabs.cpp)
+    if (shell_) ImGui::EndDisabled();
     }
+    if (shell_) return levelWorkspace(vp); // the level's panels, waiting for it
     {
         DANGINE_ZONE("workspace");
         if (studioTab_ == StudioTab::Tables) tablesWorkspace(vp);
         else if (studioTab_ == StudioTab::Ui) uiWorkspace(vp);
         else if (studioTab_ == StudioTab::Effects) effectsWorkspace(vp);
         else if (studioTab_ == StudioTab::Assets) assetsWorkspace(vp);
+        else if (studioTab_ == StudioTab::Brain) brainWorkspace(vp);
         else levelWorkspace(vp);
     }
     DANGINE_ZONE("studio dialogs");
@@ -1557,18 +1606,19 @@ void Editor::levelWorkspace(ImGuiViewport* vp) {
         if (game) ImGui::PushStyleColor(ImGuiCol_Text, editorGameColour());
         const bool drawn = ImGui::Begin(name.c_str(), &open);
         if (game) ImGui::PopStyleColor();
-        if (drawn) body();
+        if (drawn && shell_) ImGui::TextDisabled("Loading the level...");
+        else if (drawn) body();
         ImGui::End();
         if (!open) setStudioShown(id, false);
     };
-    panel("tools", "Tools", false, [this] { DANGINE_ZONE("tools panel"); toolsUi(); });
+    if (kLegacyTools) panel("tools", "Tools", false, [this] { DANGINE_ZONE("tools panel"); toolsUi(); }); // legacy: off
     panel("place", "Place: engine", false, [this] { DANGINE_ZONE("place panel"); placePalette(true); }); // the engine's prefabs; the game's in its own panel
     panel("scene_tree", "Scene tree", false, [this] { DANGINE_ZONE("scene tree panel"); sceneTreeUi(); });
     panel("properties", "Properties", false, [this] { DANGINE_ZONE("properties panel"); selectionUi(); });
     for (const QuickEditPanel& p : quick_.panels) // the game's, as in Quick Edit
         panel(p.id.c_str(), std::format("{}###studio_{}", p.title, p.id), true, [this, &p] { DANGINE_ZONE("game panels"); p.draw(*this); });
     for (const StudioPanel& p : studioPanels_) { // floating at first (dockable), once ticked
-        if (!floatingShown(p.id)) continue;
+        if (shell_ || !floatingShown(p.id)) continue;
         bool open = true;
         ImGui::SetNextWindowSize(ImVec2(320.0f, 0.0f), ImGuiCond_FirstUseEver);
         ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_FirstUseEver, ImVec2(0.5f, 0.5f));
@@ -1589,7 +1639,7 @@ void Editor::levelWorkspace(ImGuiViewport* vp) {
             if (ImGui::Begin(v.name, nullptr, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
                 viewTitleBar(v.name);
                 DANGINE_ZONE("ortho view");
-                orthoView(v);
+                if (!shell_) orthoView(v);
             }
             ImGui::End();
         }
@@ -1606,7 +1656,7 @@ void Editor::levelWorkspace(ImGuiViewport* vp) {
             ImGui::Image(static_cast<ImTextureID>(shown), size, ImVec2(0, 1), ImVec2(1, 0));
             // Overlay meshes (gizmos), rendered at window resolution over the same rectangle.
             DANGINE_ZONE("view 3D");
-            view3D(min, size, ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem));
+            if (!shell_) view3D(min, size, ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem));
             if (focus3D_) ImGui::GetWindowDrawList()->AddRect(min, ImVec2(min.x + size.x, min.y + size.y), IM_COL32(90, 160, 255, 200), 0.0f, 0, 2.0f);
         }
       }
@@ -1626,19 +1676,24 @@ std::string Editor::hoverText() const {
     return text + areaHover(hit->point - d * 0.05f, false); // just short of the hit: a wall's face counts for the tile in front
 }
 
-// Pitch and roll (after the yaw: about the local x, then z), as the full gizmo's rings turn them.
-void Editor::tiltFields(json& it) {
-    for (const char* key : {"pitch", "roll"}) {
-        float v = it.value(key, 0.0f);
-        const bool moved = ImGui::DragFloat(key[0] == 'p' ? "Pitch" : "Roll", &v, 1.0f, -180.0f, 180.0f, "%.0f");
-        if (ImGui::IsItemActivated()) edit(false); // one undo step per drag
-        if (!moved) continue;
-        v = std::round(std::clamp(v, -180.0f, 180.0f));
-        if (v == 0.0f) it.erase(key);
-        else it[key] = v;
-        if (Transform* t = blockSel_ ? nullptr : scene_->registry.get<Transform>(entityFor(selected_))) (key[0] == 'p' ? t->pitchDeg : t->rollDeg) = v;
-        changed();
+// Rotation as Unity shows it: X pitch, Y yaw, Z roll (degrees; the yaw first, then pitch about the
+// local x, then roll about the local z, as the gizmo's rings turn them). One undo step per drag.
+void Editor::rotationField(json& it) {
+    float v[3] = {it.value("pitch", 0.0f), it.value("yaw", 0.0f), it.value("roll", 0.0f)};
+    const float was[3] = {v[0], v[1], v[2]};
+    const bool moved = ImGui::DragFloat3("Rotation", v, 1.0f, -360.0f, 360.0f, "%.1f");
+    if (ImGui::IsItemActivated()) dragRecorded_ = false;
+    ImGui::SetItemTooltip("X pitch, Y yaw, Z roll (degrees)");
+    static const char* kKeys[3] = {"pitch", "yaw", "roll"};
+    ImGui::SameLine();
+    if (ImGui::SmallButton("Reset##rotation")) { // one undo step
+        dragRecorded_ = false;
+        for (const char* k : kKeys) setAngle(k, 0.0f);
+        return;
     }
+    if (!moved) return;
+    for (int i = 0; i < 3; ++i)
+        if (v[i] != was[i]) setAngle(kKeys[i], v[i]);
 }
 
 void Editor::selectionUi() {
@@ -1656,11 +1711,7 @@ void Editor::selectionUi() {
         if (ImGui::CollapsingHeader("Transform")) { // folded by default, as every section but the main one
             field("Position", "pos");
             field("Size##block", "size");
-            float yaw = b->value("yaw", 0.0f);
-            const bool turned = ImGui::DragFloat("Yaw", &yaw, 1.0f, -360.0f, 360.0f, "%.0f");
-            if (ImGui::IsItemActivated()) edit(false);
-            if (turned) (*b)["yaw"] = yaw, changed();
-            tiltFields(*b);
+            rotationField(*b);
         }
         if (!ImGui::CollapsingHeader("Shape", ImGuiTreeNodeFlags_DefaultOpen)) goto actions;
         int ramp = b->value("shape", std::string("box")) == "ramp" ? 1 : 0;
@@ -1680,26 +1731,30 @@ void Editor::selectionUi() {
         }
     } else if (json* e = entry(selected_)) {
         ImGui::Text("#%d  %s", selected_, e->value("type", "?").c_str());
-        if (ImGui::CollapsingHeader("Transform")) { // folded by default
-            glm::vec2 p = entryPos(*e);
-            const glm::vec2 before = p;
-            if (ImGui::DragFloat2("Position", &p.x, 0.05f, 0.0f, 0.0f, "%.2f")) nudge(p - before);
-            float yaw = e->value("yaw", 0.0f);
-            const float yawBefore = yaw;
-            if (ImGui::DragFloat("Yaw", &yaw, 1.0f, -360.0f, 360.0f, "%.0f")) rotate(yaw - yawBefore);
-            float lift = e->value("lift", 0.0f);
-            const bool lifted = ImGui::DragFloat("Height", &lift, 0.02f, -50.0f, 200.0f, "%.2f m");
+        if (ImGui::CollapsingHeader("Transform", ImGuiTreeNodeFlags_DefaultOpen)) { // as Unity's: position, rotation, scale
+            const glm::vec2 xz = entryPos(*e);
+            float p[3] = {xz.x, entryHeight(selected_), xz.y};
+            const bool moved = ImGui::DragFloat3("Position", p, 0.05f, 0.0f, 0.0f, "%.3f");
             if (ImGui::IsItemActivated()) dragRecorded_ = false; // one undo step per drag
-            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Above the ground (the full gizmo's up / down arrow: hold %s)", keyName(boundKey(Act::GizmoFull)).c_str());
-            if (lifted) setLift(lift);
-            tiltFields(*e);
-            float scale = e->value("scale", 1.0f);
-            const bool scaled = ImGui::DragFloat("Scale", &scale, 0.01f, 0.1f, 20.0f, "%.2f");
+            ImGui::SetItemTooltip("World X, Y, Z (metres)");
+            if (moved) moveTo({p[0], p[1], p[2]});
+            if (ImGui::SmallButton("Move to ground")) moveToGround();
+            ImGui::SetItemTooltip("Its bottom onto the floor under it (the terrain, a tile, a block)");
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Snap X/Z 0.5 m")) snapXZ(0.5f);
+            ImGui::SetItemTooltip("X and Z to the nearest 0.5 m");
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Snap X/Z 1 m")) snapXZ(1.0f);
+            ImGui::SetItemTooltip("X and Z to the nearest 1 m");
+            if (!(e = entry(selected_))) return;
+            rotationField(*e);
+            glm::vec3 s = entryScale(*e);
+            const bool scaled = ImGui::DragFloat3("Scale", &s.x, 0.01f, 0.01f, 100.0f, "%.2f");
             if (ImGui::IsItemActivated()) dragRecorded_ = false; // one undo step per drag
-            if (scaled) {
-                scaleStart_ = e->value("scale", 1.0f);
-                scaleEntityBy(std::max(scale, 0.1f) / scaleStart_ - 1.0f, true);
-            }
+            ImGui::SetItemTooltip("Along its own X, Y, Z");
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Reset##scale")) dragRecorded_ = false, setScale(glm::vec3(1.0f));
+            else if (scaled) setScale(s);
         }
         if (ImGui::CollapsingHeader("Parent")) {
             parentField();
@@ -1710,7 +1765,7 @@ void Editor::selectionUi() {
             props_.mapsDir = levelsDir();
             props_.levels = levelNames(props_.mapsDir);
             props_.flags = listFlags(props_.mapsDir);
-            props_.onBeforeChange = [this] { edit(); };
+            props_.onBeforeChange = [this] { edit(false); }; // applied live (changed: reapplyEntry)
             props_.specs = [this](std::string_view type) { return scene_->prefabs.paramsOf(type); };
             props_.ownKeys = hooks_.propertyKeys; // the game's own panel, below
         }

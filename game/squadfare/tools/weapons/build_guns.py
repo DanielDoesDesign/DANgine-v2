@@ -40,7 +40,29 @@ def rotate(p, deg):
     return x, y, z
 
 
-def build(gid, gun, assets=ASSETS, bb_dir=HERE, credit="game/squadfare/tools/weapons/build_guns.py from the source's gun scene"):
+SIDES = 16  # a round part's sides (round=True)
+
+
+def cylinder(p):
+    """A CylinderMesh part as a SIDES-sided prism along its local y: (corners, faces). Corners are world
+    points; faces are lists of corner indices, counter-clockwise from outside (sides, then the caps)."""
+    rx, hy, rz = p["size"][0] / 2, p["size"][1] / 2, p["size"][2] / 2
+    corners = []
+    for y in (-hy, hy):
+        for i in range(SIDES):
+            a = 2 * math.pi * i / SIDES
+            r = rotate((rx * math.cos(a), y, -rz * math.sin(a)), p["rotation"])
+            corners.append([r[k] + p["centre"][k] for k in range(3)])
+    faces = [[i, (i + 1) % SIDES, SIDES + (i + 1) % SIDES, SIDES + i] for i in range(SIDES)]
+    faces.append(list(range(SIDES - 1, -1, -1)))        # the bottom cap, seen from below
+    faces.append([SIDES + i for i in range(SIDES)])      # the top cap
+    return corners, faces
+
+
+def build(gid, gun, assets=ASSETS, bb_dir=HERE, credit="game/squadfare/tools/weapons/build_guns.py from the source's gun scene",
+          round_parts=False):
+    """round_parts: CylinderMesh parts as round prisms (SIDES sides; Blockbench mesh elements) instead
+    of square blocks."""
     colours = []
     for p in gun["parts"]:
         if p["colour"] not in colours:
@@ -68,6 +90,25 @@ def build(gid, gun, assets=ASSETS, bb_dir=HERE, credit="game/squadfare/tools/wea
     base = 0
     elements = []
     for p in gun["parts"]:
+        cx, cy = cell(colours.index(p["colour"]))
+        t = colours.index(p["colour"]) + 1
+        if round_parts and p.get("shape") == "CylinderMesh":
+            corners, faces = cylinder(p)
+            lines += [f"v {x:.5f} {y:.5f} {z:.5f}" for x, y, z in corners]
+            for face in faces:
+                lines.append("f " + " ".join(f"{base + q + 1}/{t}" for q in face))
+            base += len(corners)
+            c = [v * BB_UNITS for v in p["centre"]]
+            keys = [f"v{i}" for i in range(len(corners))]
+            uv = [cx + 2, cy + 2]
+            elements.append({
+                "name": p["name"].lower(), "type": "mesh", "uuid": str(uuid.uuid4()),
+                "origin": c, "rotation": [0, 0, 0], "color": 0,
+                "vertices": {k: [corners[i][a] * BB_UNITS - c[a] for a in range(3)] for i, k in enumerate(keys)},
+                "faces": {f"f{n}": {"vertices": [keys[q] for q in face], "uv": {keys[q]: uv for q in face}, "texture": 0}
+                          for n, face in enumerate(faces)},
+            })
+            continue
         half = [s / 2 for s in p["size"]]
         corners = []
         for bits in range(8):
@@ -75,11 +116,9 @@ def build(gid, gun, assets=ASSETS, bb_dir=HERE, credit="game/squadfare/tools/wea
             r = rotate(local, p["rotation"])
             corners.append([r[k] + p["centre"][k] for k in range(3)])
         lines += [f"v {x:.5f} {y:.5f} {z:.5f}" for x, y, z in corners]
-        t = colours.index(p["colour"]) + 1
         for quad in FACES.values():
             lines.append("f " + " ".join(f"{base + q + 1}/{t}" for q in quad))
         base += 8
-        cx, cy = cell(colours.index(p["colour"]))
         c = [v * BB_UNITS for v in p["centre"]]
         s = [v * BB_UNITS for v in p["size"]]
         elements.append({

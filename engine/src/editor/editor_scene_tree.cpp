@@ -4,6 +4,7 @@
 // block as the views do, a spawned one for Properties). Entities that own a game UI panel (UiPanel)
 // are drawn in the highlight colour with their panel's name.
 #include <dangine/editor/editor.h>
+#include <dangine/editor/editor_look.h>
 
 #include <dangine/cvar.h>
 #include <dangine/profiler.h>
@@ -14,6 +15,8 @@
 #include <dangine/tweaks.h>
 
 #include <imgui.h>
+
+#include <map>
 
 #include <algorithm>
 #include <format>
@@ -90,14 +93,19 @@ void Editor::sceneTreeUi() {
         return folders.size() - 1;
     };
     std::vector<std::vector<std::size_t>> rootsIn; // node indices of each folder's roots
+    // The game's sections (PrefabRegistry::section: a team, say), in name order, each with its own folders.
+    std::map<std::string, std::vector<std::vector<std::size_t>>> sectioned;
     for (std::size_t i = 0; i < nodes.size(); ++i) {
         if (nodes[i].depth != 0 && filter.empty()) continue;
         const std::size_t f = folderOf(scene_->prefabs.groupOf(nodes[i].kind));
-        if (rootsIn.size() <= f) rootsIn.resize(f + 1);
-        rootsIn[f].push_back(i);
+        const std::string section = scene_->prefabs.section ? scene_->prefabs.section(scene_->registry, nodes[i].id) : std::string();
+        std::vector<std::vector<std::size_t>>& in = section.empty() ? rootsIn : sectioned[section];
+        if (in.size() <= f) in.resize(f + 1);
+        in[f].push_back(i);
     }
     const std::size_t level = folderOf("Level");
     rootsIn.resize(folders.size());
+    for (auto& [name, in] : sectioned) in.resize(folders.size());
     std::vector<std::size_t> order;
     const bool levelPlaced = std::ranges::find(scene_->prefabs.groups, std::string_view("Level")) != scene_->prefabs.groups.end();
     for (std::size_t f = 0; f < folders.size(); ++f)
@@ -114,7 +122,8 @@ void Editor::sceneTreeUi() {
         const SceneTreeNode& n = nodes[i];
         std::size_t next = i + 1; // the node after its subtree
         while (next < nodes.size() && nodes[next].depth > n.depth) ++next;
-        const std::string label = labelOf(n);
+        const bool unsavedRow = n.levelIndex >= 0 && entryUnsaved(n.levelIndex); // not in the file yet
+        const std::string label = labelOf(n) + (unsavedRow ? " *" : "");
         if (!matches(label)) return next;
         ImGui::PushID(static_cast<int>(n.id));
         bool shown = !n.viewHidden;
@@ -125,9 +134,19 @@ void Editor::sceneTreeUi() {
         int colours = 0;
         if (!n.panel.empty()) ImGui::PushStyleColor(ImGuiCol_Text, panelColour()), ++colours;
         else if (n.hidden || n.viewHidden) ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled)), ++colours;
+        // Unsaved: italic (the look's slanted font), or dimmer where there is none; the * either way.
+        ImFont* const italic = unsavedRow ? editorLook().italic : nullptr;
+        if (italic) ImGui::PushFont(italic, 0.0f);
+        else if (unsavedRow && colours == 0) {
+            ImVec4 c = ImGui::GetStyleColorVec4(ImGuiCol_Text);
+            c.w *= 0.7f;
+            ImGui::PushStyleColor(ImGuiCol_Text, c), ++colours;
+        }
         const bool open = ImGui::TreeNodeEx(std::format("{}###node", label).c_str(),
                                             kRow | (isSel ? ImGuiTreeNodeFlags_Selected : 0) | (leaf ? ImGuiTreeNodeFlags_Leaf : 0));
+        if (italic) ImGui::PopFont();
         ImGui::PopStyleColor(colours);
+        if (unsavedRow && ImGui::IsItemHovered()) ImGui::SetTooltip("Unsaved: not in the level file until File > Save (Revert level drops it)");
         const bool rowClicked = ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen();
         const bool rowHovered = ImGui::IsItemHovered();
         if (n.smooth) { // on the smooth sprites stage: its own pass at window resolution, not in the frame
@@ -151,6 +170,26 @@ void Editor::sceneTreeUi() {
         return next;
     };
 
+    // A section: its folders (no Level blocks), each holding its rows.
+    const auto holds = [&](const std::vector<std::size_t>& roots) { return std::ranges::any_of(roots, [&](std::size_t i) { return openPath.count(nodes[i].id) > 0; }); };
+    for (const auto& [name, in] : sectioned) {
+        std::size_t count = 0;
+        bool holdsSelection = false;
+        for (const std::vector<std::size_t>& roots : in) count += roots.size(), holdsSelection = holdsSelection || holds(roots);
+        if (count == 0) continue;
+        if (!filter.empty() || (selectionMoved && holdsSelection)) ImGui::SetNextItemOpen(true);
+        if (!ImGui::TreeNodeEx(std::format("{} ({})###section_{}", name, count, name).c_str(), ImGuiTreeNodeFlags_SpanAvailWidth)) continue;
+        for (const std::size_t f : order) {
+            const std::vector<std::size_t>& roots = in[f];
+            if (roots.empty()) continue;
+            if (!filter.empty() || (selectionMoved && holds(roots))) ImGui::SetNextItemOpen(true);
+            if (!ImGui::TreeNodeEx(std::format("{} ({})###{}/{}", folders[f], roots.size(), name, folders[f]).c_str(), ImGuiTreeNodeFlags_SpanAvailWidth)) continue;
+            for (const std::size_t i : roots) row(i, row);
+            ImGui::TreePop();
+        }
+        ImGui::TreePop();
+    }
+
     const json blocks = doc_.is_object() ? doc_.value("blocks", json::array()) : json::array();
     for (const std::size_t f : order) {
         const bool levelFolder = f == level;
@@ -159,7 +198,8 @@ void Editor::sceneTreeUi() {
         const bool holdsSelection = std::ranges::any_of(rootsIn[f], [&](std::size_t i) { return openPath.count(nodes[i].id) > 0; }) ||
                                     (levelFolder && blockSel_ && selected_ >= 0);
         if (!filter.empty() || (selectionMoved && holdsSelection)) ImGui::SetNextItemOpen(true);
-        if (!ImGui::TreeNodeEx(std::format("{} ({})###{}", folders[f], count, folders[f]).c_str(), ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_SpanAvailWidth)) continue;
+        // Collapsed by default; opened by a filter or to show a new selection.
+        if (!ImGui::TreeNodeEx(std::format("{} ({})###{}", folders[f], count, folders[f]).c_str(), ImGuiTreeNodeFlags_SpanAvailWidth)) continue;
         for (const std::size_t i : rootsIn[f]) row(i, row);
         if (levelFolder) {
             for (int b = 0; b < static_cast<int>(blocks.size()); ++b) {

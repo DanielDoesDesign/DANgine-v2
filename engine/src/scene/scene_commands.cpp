@@ -1,5 +1,6 @@
 #include <dangine/scene_commands.h>
 
+#include <dangine/ai/brain_trace.h>
 #include <dangine/camera/active_camera.h>
 #include <dangine/area_entities.h>
 #include <dangine/command_doc.h>
@@ -457,6 +458,7 @@ void registerSceneCommands(SceneSource source, std::string_view gameDocIntro) {
     viewCommands(source);
     rigCommands(source);
     tweakCommands(source);
+    registerBrainTraceCommands(source); // brain_track, brain_trace, brain_tree, brain_node
     console().addCommand("doc_commands", "doc_commands [file]: write every command and setting to a Markdown file",
                          [intro = std::string(gameDocIntro)](const Console::Args& a, std::string& out) {
                              const std::string path = a.size() > 1 ? a[1] : "COMMANDS.md";

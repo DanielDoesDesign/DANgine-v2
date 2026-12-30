@@ -43,7 +43,6 @@ const std::vector<EditorTool>& Editor::toolTable() {
                      .summary = "Pick an entity or block, then move, turn or scale it",
                      .hint = "Click an entity or block to select it; drag the gizmo handles to move it.",
                      .controls = "Left click: select\nLeft drag on a handle: move / rotate / scale\nT / Y / U: move / rotate / scale gizmo\n"
-                                 "Hold Left Ctrl: the full gizmo (up / down arrow, pitch and roll rings)\n"
                                  "Arrows: nudge   R: rotate   Del: delete   Ctrl+D: duplicate",
                      .acts = edtool::EntityId | Block,
                      .options = [](Editor& ed) { ImGui::SliderFloat("Snap", &ed.snap_, 0.05f, 2.0f, "%.2f m"); }});
@@ -126,11 +125,11 @@ const std::vector<EditorAction>& Editor::actionTable() {
                          .run = [g](Editor& ed) { ed.gizmo_ = g; },
                          .on = [g](const Editor& ed) { return ed.gizmo_ == g; }});
         };
-        mode("move", "Move", "T", Gizmo::Move, "Gizmo: arrows drag it along an axis, squares across a plane (hold Left Ctrl: up / down too)");
-        mode("rotate", "Rotate", "Y", Gizmo::Rotate, "Gizmo: the ring turns it about its base (hold Left Ctrl: pitch and roll rings too)");
-        mode("scale", "Scale", "U", Gizmo::Scale, "Gizmo: entities grow evenly, blocks along each axis");
-        a.push_back({.id = "turn", .label = "Turn", .key = "R", .tip = "Turn it: entities 15 degrees, blocks 90 (Shift+R back)",
-                     .run = [](Editor& ed) { ed.rotate(ed.blockSel_ ? 90.0f : 15.0f); }});
+        mode("move", "Move", "T", Gizmo::Move, "Gizmo: arrows drag it along X, Y or Z, squares across a plane");
+        mode("rotate", "Rotate", "Y", Gizmo::Rotate, "Gizmo: the rings turn it: yaw, pitch and roll");
+        mode("scale", "Scale", "U", Gizmo::Scale, "Gizmo: grows it along its own X, Y or Z");
+        a.push_back({.id = "turn", .label = "Rotate left", .key = "R", .tip = "Turn it left: entities by the Rotate step (Editor settings, 90 at first), blocks 90 (Shift+R back; rebind it in Editor controls)",
+                     .run = [](Editor& ed) { ed.rotate(ed.blockSel_ ? 90.0f : ed.rotateStep()); }});
         a.push_back({.id = "lift", .label = "Lift", .key = "PgUp", .tip = "Raise the block one snap step",
                      .selection = Block, .run = [](Editor& ed) { ed.raise(ed.snap_); }});
         a.push_back({.id = "drop", .label = "Lower", .key = "PgDn", .tip = "Lower the block one snap step",
@@ -262,9 +261,6 @@ unsigned Editor::underCursor(std::string* label) const {
 
 std::string Editor::mouseLine() const {
     const EditorTool& t = currentTool();
-    const Camera& cam = viewCamera();
-    const bool crosshair = input().mouseCaptured() && !looking_;
-    const glm::vec3 o = crosshair ? cam.position : (cursorRay_ ? cursorO_ : glm::vec3(0.0f)), d = crosshair ? cam.forward() : (cursorRay_ ? cursorD_ : glm::vec3(0.0f));
     std::string under;
     DANGINE_ZONE("cursor line");
     const unsigned kind = underCursor(&under);
@@ -294,85 +290,6 @@ void Editor::wheelBrush(float notches) {
     if (notches == 0.0f || (tool_ != Tool::Raise && tool_ != Tool::Lower)) return;
     brush_ = std::clamp(brush_ * std::pow(1.15f, notches), 1.0f, 16.0f);
     status_ = std::format("Brush {:.1f} m", brush_);
-}
-
-void Editor::terrainBrushUi() {
-    ImGui::SliderFloat("Brush", &brush_, 1.0f, 16.0f, "%.1f m");
-    ImGui::SetItemTooltip("Radius of the bump each stroke makes (wheel over the 3D view)");
-    ImGui::SliderFloat("Strength", &strength_, 0.1f, 4.0f, "%.2f m");
-    ImGui::SetItemTooltip("How far each stroke moves the ground; a drag adds strokes along the way");
-}
-
-void Editor::placeUi() {
-    ImGui::InputTextWithHint("##filter", "filter prefabs", prefabFilter_, sizeof(prefabFilter_));
-    if (thumbs_) {
-        if (ImGui::BeginChild("##palette", ImVec2(-1, 320))) prefabPalette(*thumbs_, prefab_, prefabFilter_, 56.0f);
-        ImGui::EndChild();
-    } else if (ImGui::BeginListBox("##prefabs", ImVec2(-1, 220))) {
-        const auto& names = scene_->prefabs.list();
-        for (int i = 0; i < static_cast<int>(names.size()); ++i) {
-            const std::string n(names[static_cast<std::size_t>(i)]);
-            if (prefabFilter_[0] && n.find(prefabFilter_) == std::string::npos) continue;
-            if (ImGui::Selectable(n.c_str(), i == prefab_)) prefab_ = i;
-        }
-        ImGui::EndListBox();
-    }
-}
-
-// The panel: the tools that apply, grouped, each with its key; the current tool's options (the
-// mode bar); then the actions for the selection.
-void Editor::toolsUi() {
-    toolListUi();
-    if (quick_.panels.empty()) gameToolsUi(); // else in the game's panels, docked under Tools
-    selectionActionsUi();
-}
-
-void Editor::toolListUi() {
-    const auto& table = toolTable();
-    const auto shown = visibleTools();
-    const float em = ImGui::GetFontSize();
-    int group = -1;
-    for (std::size_t k = 0; k < shown.size(); ++k) {
-        const int i = shown[k];
-        const EditorTool& t = table[static_cast<std::size_t>(i)];
-        if (static_cast<int>(t.group) != group) {
-            group = static_cast<int>(t.group);
-            ImGui::SeparatorText(toolGroupName(t.group));
-        }
-        const bool usable = toolUsable(i);
-        ImGui::PushID(i);
-        ImGui::BeginDisabled(!usable);
-        const ImVec2 at = ImGui::GetCursorScreenPos();
-        if (ImGui::Selectable("##tool", tool_ == static_cast<Tool>(i), 0, ImVec2(0, em * 1.4f))) tool_ = static_cast<Tool>(i);
-        ImGui::EndDisabled();
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-            ImGui::SetTooltip("%s\n%s", t.summary, usable ? t.hint : "Select something it works on first.");
-        }
-        // Key, glyph and label in columns over the selectable.
-        ImDrawList* dl = ImGui::GetWindowDrawList();
-        const float y = at.y + em * 0.2f;
-        const ImU32 dim = ImGui::GetColorU32(ImGuiCol_TextDisabled), text = ImGui::GetColorU32(usable ? ImGuiCol_Text : ImGuiCol_TextDisabled);
-        if (k < 9) dl->AddText(ImVec2(at.x + em * 0.3f, y), dim, std::format("{}", k + 1).c_str());
-        dl->AddText(ImVec2(at.x + em * 1.5f, y), text, t.glyph);
-        dl->AddText(ImVec2(at.x + em * 3.5f, y), text, t.label);
-        ImGui::PopID();
-    }
-    const EditorTool& cur = currentTool();
-    ImGui::SeparatorText(std::format("{} options", cur.label).c_str());
-    ImGui::PushTextWrapPos(0.0f);
-    ImGui::TextDisabled("%s", cur.hint);
-    ImGui::PopTextWrapPos();
-    if (cur.options) cur.options(*this);
-    if (cur.levels == edtool::Grid) storeyUi(); // painting and shaping: which storey
-}
-
-void Editor::gameToolsUi() {
-    if (editorToolControls().empty() && !hooks_.tools) return;
-    ImGui::PushStyleColor(ImGuiCol_Text, editorGameColour()); // the game's own, in its colour
-    ImGui::SeparatorText("Game tools");
-    ImGui::PopStyleColor();
-    for (const EditorSetting& o : editorToolControls()) editorSettingWidget(o);
-    if (hooks_.tools) hooks_.tools(*scene_);
 }
 
 void Editor::selectionActionsUi() {
@@ -410,6 +327,12 @@ void Editor::selectionActionsUi() {
 void registerEditorTools(Editor& editor) {
 
     Editor* ed = &editor;
+    watch("ed_state", [ed] { return !ed->hasScene() ? 0.0 : static_cast<double>(static_cast<int>(ed->editState())); },
+          "editor: its state (editor_state.cpp): 0 Select, 1 Place (clicked: a click places), 2 Drag (held: letting go places), 3 Mode (a tool switched on)");
+    watch("ed_ghost", [ed] { return !ed->hasScene() ? 0.0 : static_cast<double>(ed->ghostDrawn()); }, "editor: the Place ghost last frame: 0 none, 1 may go there (green), 2 refused (red)");
+    watch("ed_unsaved_added", [ed] { return !ed->hasScene() ? 0.0 : static_cast<double>(ed->unsaved().added.size()); }, "editor: entities placed since the last save (not in the file)");
+    watch("ed_unsaved_changed", [ed] { return !ed->hasScene() ? 0.0 : static_cast<double>(ed->unsaved().changed.size()); }, "editor: saved entities edited since the last save");
+    watch("ed_unsaved_removed", [ed] { return !ed->hasScene() ? 0.0 : static_cast<double>(ed->unsaved().removed.size()); }, "editor: saved entities deleted since the last save");
     watch("ed_tool", [ed] { return !ed->hasScene() ? 0.0 : static_cast<double>(static_cast<int>(ed->tool())); }, "editor: the current tool (index in the tool table)");
     watch("ed_tools_shown", [ed] { return !ed->hasScene() ? 0.0 : static_cast<double>(ed->visibleTools().size()); }, "editor: tools shown for this level");
     for (int i = 0; i < static_cast<int>(Editor::toolTable().size()); ++i) {

@@ -110,6 +110,7 @@ add_library(dangine STATIC
     src/scene/player.cpp
     src/scene/agent.cpp
     src/ai/brain.cpp
+    src/ai/brain_trace.cpp
     src/camera/active_camera.cpp
     src/camera/base_camera.cpp
     src/camera/camera_lens.cpp
@@ -121,6 +122,8 @@ add_library(dangine STATIC
     src/scene/environment.cpp
     src/scene/light_prefabs.cpp
     src/scene/primitive_prefabs.cpp
+    src/scene/prefab_look.cpp
+    src/scene/water_prefabs.cpp
     src/scene/area_entities.cpp
     src/scene/area_stream.cpp
     src/scene/chunk_entities.cpp
@@ -203,12 +206,17 @@ add_library(dangine_editor STATIC
     src/editor/editor_settings.cpp
     src/editor/editor_scene_tree.cpp
     src/editor/editor_studio_tabs.cpp
+    src/editor/brain_view.cpp
     src/editor/reflect_widgets.cpp
     src/editor/editor_tweaks.cpp
     src/editor/editor_gizmo.cpp
     src/editor/editor_parents.cpp
     src/editor/editor_tools.cpp
     src/editor/editor_place.cpp
+    src/editor/editor_ghost.cpp
+    src/editor/editor_state.cpp
+    src/editor/editor_unsaved.cpp
+    src/editor/legacy/tools_panel.cpp
     src/editor/quick_edit.cpp
     src/editor/profiler_window.cpp
     src/editor/frames.cpp

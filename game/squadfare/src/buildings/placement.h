@@ -1,9 +1,12 @@
 #pragma once
 // Building placement (G_PlacementService.gd): sf_key_place (Mouse 4, place_mode) toggles it, a ghost of a turret follows the cursor,
 // snapped to the tile under it, green where it may go and red where not; a left click there spends the
-// gold and builds it for the player's team. It may go on a tile inside the level, on flat ground, clear
-// of buildings and bodies, within reach of the player, when the team has the gold.
+// team gems and builds it for the player's team. It may go on a tile inside the level, on flat ground, clear
+// of buildings and bodies, within reach of the player, when the team has the gems.
+// The kind comes from the build menu (ui/panels/build_menu: the kinds with a cost; Menu up / Menu down
+// cycle it while placing), and a red ghost says why not above it (drawReason). docs/design/ECONOMY.md.
 #include <dangine/occupancy/occupancy.h>
+#include <dangine/pixelcam/pixel_camera.h>
 #include <dangine/renderer.h>
 #include <dangine/scene.h>
 
@@ -17,10 +20,18 @@ class Placement {
 public:
     // Console sf_place (toggle) and sf_place_at; watches sf_placing, sf_ghost_ok, sf_ghost_x, sf_ghost_z.
     void init(dangine::Scene& scene, dangine::Occupancy& occ);
-    // The fixed tick: B, the ghost under `cursor` (null: none), a click builds. `feet`: the player's.
-    void update(const glm::vec3* cursor, const glm::vec3& feet);
+    // The fixed tick: B, the ghost under `cursor` (null: none), a click builds (not while `clickFree` is
+    // false: the pointer is over a panel, the build menu say). Menu up / down cycle the kind. `feet`: the player's.
+    void update(const glm::vec3* cursor, const glm::vec3& feet, bool clickFree = true);
     // The ghost, dithered, after the level with its camera.
     void draw(dangine::Renderer& r) const;
+    // Why the ghost may not build where it is, in red over it (the overlays canvas, as the prompts).
+    void drawReason(const dangine::Canvas2D& r, const dangine::pixelcam::PixelCamera& camera) const;
+    // The build menu: the kind being placed, and picking one (a buildable kind; not while carrying).
+    const std::string& kind() const { return kind_; }
+    bool choose(const std::string& kind);
+    // Placing from the build menu (not carrying a building).
+    bool building() const { return on_ && !carrying_; }
     // Placing: the left click builds instead of firing.
     bool active() const { return on_; }
     // Builds at the tile holding (x, z) when it may; "" on success, else why not.
@@ -44,6 +55,7 @@ private:
     dangine::Occupancy* occ_ = nullptr;
     std::string kind_ = "small_turret"; // the player's carried_building
     bool on_ = false, shown_ = false, ok_ = false;
+    std::string why_; // why the ghost may not build where it is ("" when it may)
     bool carrying_ = false, placed_ = false;
     glm::vec3 at_{0.0f};
     glm::vec3 feet_{0.0f};

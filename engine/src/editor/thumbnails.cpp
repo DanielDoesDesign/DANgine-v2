@@ -2,6 +2,7 @@
 
 #include <dangine/components.h>
 #include <dangine/dangine.h>
+#include <dangine/prefab_look.h>
 #include <dangine/primitives.h>
 #include <dangine/scene_node.h>
 #include <dangine/rigs.h>
@@ -21,11 +22,6 @@ namespace {
 
 constexpr glm::vec4 kBackground{0.10f, 0.10f, 0.12f, 1.0f};
 
-glm::mat4 placed(const Transform& t, float lift) {
-    return glm::scale(glm::rotate(glm::translate(glm::mat4(1.0f), t.position + glm::vec3(0.0f, lift, 0.0f)),
-                                  glm::radians(t.yawDeg), {0, 1, 0}),
-                      t.scale);
-}
 
 void grow(glm::vec3& lo, glm::vec3& hi, const glm::mat4& m, const glm::vec3& bmin, const glm::vec3& bmax) {
     for (int i = 0; i < 8; ++i) {
@@ -46,11 +42,6 @@ bool containsNoCase(std::string_view text, const char* filter) {
 
 } // namespace
 
-// The prefabs' own scene: spawning runs the real recipes (colliders, sub-prefabs and all) without
-// touching the level. Shares the game's asset caches so nothing loads twice.
-struct Thumbnails::Scratch {
-    std::shared_ptr<Scene> scene;
-};
 
 Thumbnails::Thumbnails(int size) : size_(std::clamp(size, 8, 512)) {}
 
@@ -66,7 +57,6 @@ Thumbnails::~Thumbnails() = default; // textures go with the renderer
 
 bool Thumbnails::update(Scene& scene, Renderer& r, float budgetMs) {
     load(scene);
-    if (!scene.prefabs.scratch) return ready(); // no scratch scene: no pictures
     const auto start = std::chrono::steady_clock::now();
     for (std::size_t i = 0; i < textures_.size(); ++i) {
         if (textures_[i]) continue;
@@ -77,45 +67,10 @@ bool Thumbnails::update(Scene& scene, Renderer& r, float budgetMs) {
 }
 
 void Thumbnails::build(Scene& scene, Renderer& r, std::size_t index) {
-    if (!scratch_) {
-        if (!scene.prefabs.scratch) return;
-        scratch_ = std::make_unique<Scratch>();
-        scratch_->scene = scene.prefabs.scratch(); // the game copies its asset handles in
-        if (!scratch_->scene) return;
-    }
-    Scene& sc = *scratch_->scene;
-    sc.renderer = &r;
-    // Share caches both ways (map inserts keep pointers valid; ModelAsset is plain handles).
-    sc.assets.textures.insert(scene.assets.textures.begin(), scene.assets.textures.end());
-    sc.assets.models.insert(scene.assets.models.begin(), scene.assets.models.end());
-    sc.assets.rigs.insert(scene.assets.rigs.begin(), scene.assets.rigs.end());
-    sc.prefabs.create(prefabNames_[index], glm::vec3(0.0f), 0.0f);
-    scene.assets.textures.insert(sc.assets.textures.begin(), sc.assets.textures.end());
-    scene.assets.models.insert(sc.assets.models.begin(), sc.assets.models.end());
-    scene.assets.rigs.insert(sc.assets.rigs.begin(), sc.assets.rigs.end());
-
-    // Bounds of everything it made.
+    // The ghost's meshes (prefab_look.h): the thumbnail is the picture of what placing it shows.
+    const std::vector<LookMesh> parts = prefabMeshes(r, scene.assets, scene.prefabs, prefabNames_[index]);
     glm::vec3 lo(1e30f), hi(-1e30f);
-    sc.registry.each<ModelVisual, Transform>([&](EntityId, ModelVisual& m, Transform& t) {
-        if (m.model) grow(lo, hi, placed(t, m.lift), m.model->obj.boundsMin, m.model->obj.boundsMax);
-    });
-    sc.registry.each<SpriteVisual, Transform>([&](EntityId, SpriteVisual& s, Transform& t) {
-        const float hw = s.size.x * 0.5f;
-        grow(lo, hi, placed(t, s.lift), {-hw, 0.0f, -hw}, {hw, s.size.y, hw});
-    });
-    sc.registry.each<RigVisual, Transform>([&](EntityId, RigVisual& v, Transform& t) {
-        glm::vec3 a, b;
-        if (v.rig) rigBounds(*v.rig, a, b), grow(lo, hi, placed(t, 0.0f), a, b);
-    });
-    sc.registry.each<Draw3D, Transform>([&](EntityId e, Draw3D& d, Transform&) { // primitives, a building's parts (through their parents)
-        if (d.mesh) grow(lo, hi, worldTransform(sc.registry, e), d.boundsMin, d.boundsMax);
-    });
-    // A light shows nothing: a small ball in its colour where it shines from.
-    static const Draw3D lamp = prim::draw3D(r, prim::sphere(0.25f, 0.5f));
-    const auto lampAt = [](const Transform& t, const LightSource& l) {
-        return glm::translate(glm::mat4(1.0f), t.position + glm::vec3(0.0f, l.height, 0.0f));
-    };
-    sc.registry.each<LightSource, Transform>([&](EntityId, LightSource& l, Transform& t) { grow(lo, hi, lampAt(t, l), lamp.boundsMin, lamp.boundsMax); });
+    for (const LookMesh& p : parts) grow(lo, hi, p.local, p.boundsMin, p.boundsMax);
     if (lo.x > hi.x) lo = glm::vec3(-0.5f), hi = glm::vec3(0.5f); // nothing to see
 
     // 3/4 view from the front right, orthographic, fitted to the bounds.
@@ -145,38 +100,11 @@ void Thumbnails::build(Scene& scene, Renderer& r, std::size_t index) {
     if (tex && r.beginSubViewport(tex, kBackground)) {
         r.setCamera(cam);
         r.setFog({});
-        sc.registry.each<ModelVisual, Transform>([&](EntityId e, ModelVisual& m, Transform& t) {
-            if (!m.model) return;
-            glm::vec3 tint = m.tint;
-            if (const Tint* t2 = sc.registry.get<Tint>(e)) tint *= t2->color;
-            const glm::mat4 mm = placed(t, m.lift);
-            for (std::size_t i = 0; i < m.model->meshes.size(); ++i) {
-                r.world().drawMesh(m.model->meshes[i], m.model->textures[i], mm, glm::vec4(tint, 1.0f));
-            }
-        });
-        sc.registry.each<RigVisual, Transform>([&](EntityId, RigVisual& v, Transform& t) {
-            if (v.rig) drawRig(r, *v.rig, nullptr, placed(t, 0.0f), glm::vec4(v.tint, 1.0f)); // rest pose
-        });
-        sc.registry.each<Draw3D, Transform>([&](EntityId e, Draw3D& d, Transform&) {
-            if (d.mesh) r.world().drawMesh(d.mesh, 0, worldTransform(sc.registry, e), glm::vec4(d.colour, 1.0f));
-        });
-        sc.registry.each<LightSource, Transform>([&](EntityId, LightSource& l, Transform& t) {
-            r.world().drawMesh(lamp.mesh, 0, lampAt(t, l), glm::vec4(glm::min(l.color, glm::vec3(1.0f)), 1.0f));
-        });
-        sc.registry.each<SpriteVisual, Transform>([&](EntityId e, SpriteVisual& s, Transform& t) {
-            const Tint* t2 = sc.registry.get<Tint>(e);
-            r.sprites().drawSprite(s.texture, t.position + glm::vec3(0.0f, s.lift, 0.0f), s.size, spriteFrame(0, s.frames),
-                         glm::vec4(t2 ? t2->color : glm::vec3(1.0f), 1.0f));
-        });
+        for (const LookMesh& p : parts) r.world().drawMesh(p.mesh, p.texture, p.local, glm::vec4(p.colour, 1.0f));
         r.endSubViewport();
     }
     imguiIds_[index] = r.imguiTexture(tex);
     ++built_;
-
-    const std::vector<EntityId> made = sc.registry.entities();
-    for (EntityId e : made) sc.registry.destroy(e);
-    sc.world.collision.clear();
-    sc.world.spawns.clear();
 }
 
 TextureHandle Thumbnails::ensure(Scene& scene, Renderer& r, std::string_view prefab) {
@@ -225,7 +153,7 @@ bool Thumbnails::saveContactSheet(Renderer& r, const std::string& path, int colu
 
 namespace {
 // One palette cell: the thumbnail (a blank button while it builds) and its caption; true when clicked.
-bool paletteCell(const Thumbnails& thumbs, int i, std::string_view name, bool isSelected, float cell) {
+bool paletteCell(const Thumbnails& thumbs, int i, std::string_view name, bool isSelected, float cell, bool* dragging = nullptr) {
     const ImGuiStyle& style = ImGui::GetStyle();
     const float item = cell + style.FramePadding.x * 2.0f;
     ImGui::PushID(i);
@@ -235,6 +163,7 @@ bool paletteCell(const Thumbnails& thumbs, int i, std::string_view name, bool is
     const bool hit = tex ? ImGui::ImageButton("##thumb", static_cast<ImTextureID>(tex), ImVec2(cell, cell), ImVec2(0, 1),
                                               ImVec2(1, 0))
                          : ImGui::Button("...", ImVec2(item, item));
+    if (dragging) *dragging = ImGui::IsItemActive() && ImGui::IsMouseDragging(ImGuiMouseButton_Left, 4.0f); // pulled out of the cell
     if (isSelected) ImGui::PopStyleColor();
     // Caption, clipped to the cell.
     const ImVec2 at = ImGui::GetCursorScreenPos();
@@ -274,7 +203,7 @@ bool prefabPalette(const Thumbnails& thumbs, int& selected, const char* filter, 
 }
 
 bool prefabPalette(const Thumbnails& thumbs, const PrefabRegistry& prefabs, int& selected, const std::function<bool(std::string_view)>& show,
-                   const char* filter, float cell) {
+                   const char* filter, float cell, int* dragged) {
     const std::vector<std::string_view>& names = thumbs.names();
     // The folders in the registry's order, then the others as they come.
     std::vector<std::string_view> folders(prefabs.groups.begin(), prefabs.groups.end());
@@ -289,7 +218,9 @@ bool prefabPalette(const Thumbnails& thumbs, const PrefabRegistry& prefabs, int&
             if (prefabs.groupOf(name) != folder || (show && !show(name)) || !containsNoCase(name, filter)) continue;
             if (shown == 0) ImGui::SeparatorText(std::string(folder).c_str());
             if (shown++ % columns) ImGui::SameLine();
-            if (paletteCell(thumbs, i, name, i == selected, cell)) selected = i, clicked = true;
+            bool dragging = false;
+            if (paletteCell(thumbs, i, name, i == selected, cell, &dragging)) selected = i, clicked = true;
+            if (dragging && dragged) *dragged = i;
         }
     }
     return clicked;

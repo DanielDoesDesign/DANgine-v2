@@ -19,17 +19,18 @@ void Editor::placePalette(bool engine) {
     char* filter = placeFilter_[engine ? 1 : 0];
     ImGui::SetNextItemWidth(-1.0f);
     ImGui::InputTextWithHint("##placefilter", "filter", filter, sizeof(placeFilter_[0]));
-    const bool placing = tool_ == Tool::Place;
+    const bool placing = this->placing();
     const std::string current = prefabName();
     if (placing && show(current))
-        ImGui::TextDisabled("Placing %s: click in the view", current.c_str());
+        ImGui::TextDisabled("Placing %s: click in the view (Esc: cancel)", current.c_str());
     else
-        ImGui::TextDisabled("Pick one, then click in the view");
+        ImGui::TextDisabled("Click one then the view, or drag one into the view");
     int picked = placing ? prefab_ : -1;
     bool clicked = false;
     if (ImGui::BeginChild("##placepalette", ImVec2(-1.0f, 0.0f))) {
+        int dragged = -1;
         if (thumbs_) {
-            clicked = prefabPalette(*thumbs_, prefabs, picked, show, filter, 56.0f);
+            clicked = prefabPalette(*thumbs_, prefabs, picked, show, filter, 56.0f, &dragged);
         } else { // no thumbnails (a game without them): a list in the folders
             const auto& names = prefabs.list();
             std::string_view folder;
@@ -38,15 +39,13 @@ void Editor::placePalette(bool engine) {
                 if (!show(n) || (filter[0] && n.find(filter) == std::string_view::npos)) continue;
                 if (prefabs.groupOf(n) != folder) ImGui::SeparatorText(std::string(folder = prefabs.groupOf(n)).c_str());
                 if (ImGui::Selectable(std::string(n).c_str(), i == picked)) picked = i, clicked = true;
+                if (ImGui::IsItemActive() && ImGui::IsMouseDragging(ImGuiMouseButton_Left, 4.0f)) dragged = i;
             }
         }
+        if (dragged >= 0 && state_ != EditState::Drag) toPlace(dragged, true); // pulled into the view: the ghost follows, letting go places it
     }
     ImGui::EndChild();
-    if (clicked) {
-        prefab_ = picked;
-        setTool(Tool::Place);
-        status_ = std::format("Place {}: click in the view", prefabName());
-    }
+    if (clicked && state_ != EditState::Drag) toPlace(picked, false); // then a click in the view
 }
 
 void Editor::setPlacePreset(const std::string& param, const std::string& value) {

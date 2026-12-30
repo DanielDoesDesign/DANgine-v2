@@ -70,6 +70,7 @@ public:
             started_ = true;
             scenes_.go(introWanted() && !(tool_ && tool_->startsActive()) ? "intro" : game_.firstState());
         }
+        if (tool_ && !toolStarted_ && tool_->startsActive()) tool_->updateShell(); // before the load below draws its frames
         scenes_.apply();
         Scene* scene = scenes_.currentScene();
         // The editor works on a level only: not on a menu's scene, nor a level still being built.
@@ -95,7 +96,7 @@ public:
         if (wasEditing_ != editing || lastState_ != scenes_.current()) in.setMouseCaptured(editing ? tool_->wantsMouseCapture() : stateWantsMouse());
         wasEditing_ = editing;
         lastState_ = scenes_.current();
-        if (!editing) {
+        if (!editing || tool_->simulates()) { // the tool may let the game run under it (the Brain tab's Run)
             if (scene) poseSnapshotSystem(*scene); // where movers stood, for drawing between ticks
             DANGINE_ZONE("game update");
             scenes_.update(dt);
@@ -143,6 +144,9 @@ public:
         if (tool_ && toolStarted_) {
             render::ImGuiListsAllowed editorUi; // the editor's ImGui (D2, and the Profiler, C3): guard 4 allows it
             tool_->imgui();
+        } else if (tool_ && tool_->startsActive()) { // the studio's shell while the first level loads
+            render::ImGuiListsAllowed editorUi;
+            tool_->imguiShell();
         }
         if (!editing_()) {
             game_.imgui();
@@ -155,8 +159,8 @@ public:
         return !editing_() && scenes_.onEscape();
     }
     bool wantsMouseCapture() const override { return editing_() ? tool_->wantsMouseCapture() : stateWantsMouse(); }
-    ScreenRect sceneArea() const override { return tool_ && toolStarted_ ? tool_->sceneArea() : ScreenRect{}; }
-    bool showsFrame() const override { return tool_ && toolStarted_ && tool_->showsFrame(); }
+    ScreenRect sceneArea() const override { return shellOrStarted() ? tool_->sceneArea() : ScreenRect{}; }
+    bool showsFrame() const override { return shellOrStarted() && tool_->showsFrame(); }
     bool viewportShown() const override { return !tool_ || !toolStarted_ || tool_->viewportShown(); }
     float idleWaitSeconds() const override { return tool_ && toolStarted_ ? tool_->idleWaitSeconds() : 0.0f; }
     bool devOverlayKey() const override { return !tool_ || tool_->devOverlayKey(); }
@@ -165,6 +169,8 @@ public:
 
 private:
     bool editing_() const { return tool_ && toolStarted_ && tool_->active(); }
+    // The tool's frame counts: started, or its shell up before the first level (startsActive).
+    bool shellOrStarted() const { return tool_ && (toolStarted_ || tool_->startsActive()); }
     bool stateWantsMouse() const {
         const SceneState* top = scenes_.currentState();
         return top && top->wantsMouseCapture();

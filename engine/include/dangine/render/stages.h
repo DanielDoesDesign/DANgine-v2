@@ -3,7 +3,7 @@
 // are development only.
 //
 //   A  sub-viewport  open    sky, world, sprites, pixel 2d     the low-res (or full-res) picture
-//   B  viewport      open    picture, smooth sprites, hud      what a release build shows
+//   B  viewport      open    picture, smooth sprites, overlays, hud     what a release build shows
 //   C  debug         fixed   world debug, screen debug, dev tools ui      (dev_stages.h)
 //   D  editor        fixed   editor overlay, editor ui                    (dev_stages.h)
 //
@@ -41,6 +41,7 @@ inline constexpr const char* kSprites = "sprites";
 inline constexpr const char* kPixel2d = "pixel 2d";
 inline constexpr const char* kPicture = "picture";
 inline constexpr const char* kSmoothSprites = "smooth sprites"; // pixelcam's trick for smooth motion
+inline constexpr const char* kOverlays = "overlays"; // world-anchored 2D (health bars, prompts) under the hud
 inline constexpr const char* kHud = "hud";
 } // namespace stage
 

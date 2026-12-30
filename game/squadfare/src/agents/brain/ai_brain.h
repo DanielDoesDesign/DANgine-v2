@@ -15,6 +15,7 @@
 //   - The jet: every state holds it while the obstacle ray hits: 1 m ahead from the torso, the way the
 //     torso faces (the user's answer to PARKED 13; Godot's default pointed it straight down).
 // A Frozen agent (the countdown, team_game.gd set_frozen) wants nothing.
+#include <dangine/occupancy/occupancy.h>
 #include <dangine/scene.h>
 
 #include <glm/vec3.hpp>
@@ -41,6 +42,8 @@ void pushTask(dangine::Scene& scene, dangine::EntityId agent, const BrainTask& t
 struct Frozen {};
 
 void registerAiBrain();
+// The level's occupancy, for the war tree's building spots (LevelState; nullptr: the bots only follow orders).
+void setBotOccupancy(const dangine::Occupancy* occ);
 // The console's sf_task.
 void registerTaskCommands(dangine::Scene& scene);
 

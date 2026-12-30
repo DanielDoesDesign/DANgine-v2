@@ -67,12 +67,18 @@ public:
     // It takes charge from the start (the studio): the engine's intro is skipped.
     virtual bool startsActive() const { return false; }
     virtual bool active() const = 0;     // the game holds still while true
+    virtual bool simulates() { return false; } // while active, the game runs on anyway (the studio's Brain tab: Run)
     virtual void toggle() = 0;           // the edit key (F4): switch in, or hand the game back
     virtual void openStudio() {}         // the studio key (F10): the heavy editor, the game stopped
     virtual void update(Input& in, float dt) = 0; // instead of the states' update while active
     virtual void render(Renderer& r) = 0;         // after the states drew the world, while active
     virtual void renderInPlay(Renderer&) {}       // after the game drew the world, while not active (views the tool left on)
     virtual void imgui() = 0;                     // every frame (a tool may show a window in play)
+    // Before start(), for a tool that starts in charge (startsActive): its frame while the game's first
+    // level loads (the studio's shell, the loading screen in its 3D view). updateShell before the
+    // frame's ImGui (a game update), imguiShell in it; every frame until start.
+    virtual void updateShell() {}
+    virtual void imguiShell() {}
     virtual ScreenRect sceneArea() const { return {}; }
     // False while the tool shows no viewport (the studio on a tab without a 3D view): the host then
     // draws neither the world nor the screen helpers, and the engine renders no picture (App::viewportShown).

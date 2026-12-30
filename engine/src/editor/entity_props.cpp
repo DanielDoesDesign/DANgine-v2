@@ -187,6 +187,7 @@ bool editEntityProperties(ojson& entry, const EditContext& ctx) {
     std::string remove;
     for (auto& [key, value] : entry.items()) {
         if (std::find(std::begin(kCallerKeys), std::end(kCallerKeys), key) != std::end(kCallerKeys)) continue;
+        if (key.starts_with('_')) continue; // the editor's own (the runtime "_id"), never written
         if (std::find(ctx.ownKeys.begin(), ctx.ownKeys.end(), key) != ctx.ownKeys.end()) continue;
         const ParamSpec* spec = findParam(ctx, type, key);
         ImGui::PushID(key.c_str());

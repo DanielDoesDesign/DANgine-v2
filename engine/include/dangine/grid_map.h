@@ -110,7 +110,7 @@ struct MapEntity {
     std::string type;
     glm::vec3 position{0.0f}; // standing on the floor of its storey
     float yawDeg = 0.0f;
-    float scale = 1.0f; // uniform, about the base
+    glm::vec3 scale{1.0f}; // per axis (its own), about the base
     int storey = 0;
 };
 

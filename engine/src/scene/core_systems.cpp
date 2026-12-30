@@ -354,6 +354,13 @@ void renderSystem(Scene& scene, Renderer& r, double time, const AreaCull* cull) 
     reg.each<Draw3D, Transform>([&](EntityId e, Draw3D& d, Transform& now) {
         if (!d.mesh || culled(e)) return;
         const Transform t = shownTransform(reg, e, now);
+        if (d.opacity < 1.0f) {
+            if (d.opacity <= 0.0f) return;
+            if (envLit && d.litMesh)
+                return r.world().drawMeshBlended(d.litMesh, white, modelMatrix(t), glm::vec4(mark(e, hurt(e, d.colour)), 1.0f), d.opacity, true);
+            const glm::vec3 light = sampleGridLight(scene.world.map, scene.world.lighting, t.position + glm::vec3(0, 0.5f, 0));
+            return r.world().drawMeshBlended(d.mesh, white, modelMatrix(t), glm::vec4(mark(e, hurt(e, light * d.colour)), 1.0f), d.opacity);
+        }
         if (envLit && d.litMesh)
             return r.world().drawMeshLit(d.litMesh, white, modelMatrix(t), glm::vec4(mark(e, hurt(e, d.colour)), 1.0f), d.coverage);
         const glm::vec3 light = sampleGridLight(scene.world.map, scene.world.lighting, t.position + glm::vec3(0, 0.5f, 0));

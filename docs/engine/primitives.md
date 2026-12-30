@@ -15,6 +15,9 @@ front faces. The parameters and defaults are Godot's, so a shape in a `.tscn` re
 | `prim::cylinder(top, bottom, height, segments)` | CylinderMesh | a cone when one radius is 0 |
 | `prim::prism(size, leftToRight)` | PrismMesh | the triangle across x / y, run along z |
 
+`prim::faceted(mesh)` gives any of them flat shading (each triangle its own corners and face normal),
+so a low-segment shape reads as cut facets: `prim::faceted(prim::sphere(r, h, 6, 2))` is a crystal.
+
 ## Drawing one on a scene node
 
 `prim::draw3D(renderer, mesh, colour)` uploads the mesh, bakes a fixed light from above into its
@@ -25,7 +28,7 @@ reg.add<Draw3D>(e, prim::draw3D(renderer, prim::cylinder(0.25f, 0.25f, 1.0f), {0
 ```
 
 `Draw3D` (`components.h`) holds the mesh, its colour, its local bounds and a `coverage` (below 1:
-see-through by dithering). The render system draws it at the node's world transform, lit as moving
+see-through by dithering; `opacity` below 1: alpha blended). The render system draws it at the node's world transform, lit as moving
 models are, and the entity's `Tint` and hit flash apply.
 
 The bounds are the node's hitbox: `entityBounds` includes them, and the editor's pick tests the ray

@@ -27,8 +27,9 @@ struct UiFontChoice {
 // The fonts on offer: the bundled ones first (Inter, the default), then installed Windows ones.
 const std::vector<UiFontChoice>& availableUiFonts();
 // A font by name at any size (sizes are on demand), loaded once per (font, hinting, bold); an
-// unknown name is the first font; with no font files (a test folder) ImGui's own. Between frames.
-ImFont* loadUiFont(std::string_view name, int hinting = 1, bool bold = false);
+// unknown name is the first font; with no font files (a test folder) ImGui's own (no bold or italic:
+// null). Italic is the font slanted. Between frames.
+ImFont* loadUiFont(std::string_view name, int hinting = 1, bool bold = false, bool italic = false);
 
 // The theme presets: Retro (flat, square, the engine's old style), Dark, Light, Classic, Slate.
 const std::vector<std::string>& themePresets();
@@ -41,7 +42,8 @@ bool isLightStyle(const ImGuiStyle& style);
 struct ImGuiLook {
     ImGuiStyle style;
     ImFont* font = nullptr;
-    ImFont* bold = nullptr; // rich text's {b}
+    ImFont* bold = nullptr;   // rich text's {b}
+    ImFont* italic = nullptr; // marks (the scene tree's unsaved entities); null: none loaded
     float size = 16.0f;
 };
 

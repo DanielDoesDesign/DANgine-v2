@@ -57,8 +57,7 @@ bool Squadfare::init(GameContext& ctx) {
     // The game's UI (dangine_ui on RmlUi): panels, themes and fonts under assets/ui/.
     ui::start("assets/ui");
 
-    // What the level select picked (the source's SceneRouter meta): read by the level's game type.
-    cvars().add("sf_game_type", "free", "the game type the level select picked last (a level's modes entry: free, war, ctf, deathmatch)");
+    // The team the level select picked (the source's SceneRouter meta; sf_game_type: gameRun).
     cvars().add("sf_team", "1", "the team the level select picked last (1 blue, 2 red); the player stays on team 1 for now");
     console().addCommand("sf_screen", "sf_screen <menu|levels|pause|none>: the menu state's title screen or level select, the paused state, or the level (from the menu: sf_start_level)",
                          [m, menuPage](const Console::Args& a, std::string& out) {
@@ -95,6 +94,10 @@ GameRun gameRun(bool studio) {
     cvars().add("sf_visual", "", "the player's look: empty for its own three-piece look (torso and legs), or a one-piece id from assets/data/characters.json to compare (Male, Female, MaleNoGun, ... or random)");
     cvars().add("sf_menu", studio ? "0" : "1", "start in the menu state (the title screen); 0 starts straight in the level (sf_start_level): the studio, the scenarios");
     cvars().add("sf_start_level", "riverlands", "the level Squadfare opens at start, and the one the level select picked last (assets/maps/<name>.SFlevel)");
+    // What the level select picked (the source's SceneRouter meta): read by the level's game type. The
+    // studio opens Riverlands in war (its AI agents and both bases: the economy and AI work); the game
+    // starts at the menu, where the level select sets it.
+    cvars().add("sf_game_type", studio ? "war" : "free", "the game type the level select picked last (a level's modes entry: free, war, ctf, deathmatch)");
     registerSquadfareLogging(); // G_Logger's categories and HUD log (src/common/logging.h)
     registerLevelFormat(); // Squadfare's own level format (src/levels/level_format.h)
     registerSquadfareReflection(); // the tables' types now: the studio's Tables tab types its cells by them from its first frame

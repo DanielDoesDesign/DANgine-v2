@@ -72,6 +72,12 @@ void registerGunPickups(Scene& scene) {
         if (const GunSpec* g = specOf(kParams[0].fallback)) show(*s, e, *g);
         return e;
     };
+    p.look = [prev = std::move(p.look)](std::string_view kind) { // the default gun, as show() lays it
+        if (kind != kKind) return prev ? prev(kind) : PrefabLook{};
+        const GunSpec* g = specOf(kParams[0].fallback);
+        if (!g || g->model.empty()) return PrefabLook{};
+        return PrefabLook{{{.kind = PrefabLook::Kind::Model, .path = g->model, .size = glm::vec3(g->scale), .ground = true}}};
+    };
     p.group = [prev = std::move(p.group)](std::string_view kind) {
         if (kind == kKind) return std::string_view("Weapons");
         return prev ? prev(kind) : std::string_view();

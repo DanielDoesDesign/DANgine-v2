@@ -1,5 +1,7 @@
 #include "ui/overlays/player_tracker.h"
 
+#include "ui/overlays/overlay_zoom.h"
+
 #include <dangine/cvar.h>
 #include <dangine/input.h>
 #include <dangine/devtools.h>
@@ -61,7 +63,7 @@ ScreenSprite* sprite() { return g_scene && g_entity != kNoEntity ? g_scene->regi
 pixelcam::ScreenAnchor anchorNow() {
     const Transform* t = g_scene && g_entity != kNoEntity ? g_scene->registry.get<Transform>(g_entity) : nullptr;
     if (!t || !g_camera) return {};
-    return g_camera->anchor(pixelcam::screenSpriteAnchor(*g_scene, *g_camera, g_entity), kDensity, true);
+    return g_camera->anchor(pixelcam::screenSpriteAnchor(*g_scene, *g_camera, g_entity), kDensity, overlayZoom());
 }
 
 } // namespace
@@ -93,7 +95,11 @@ void spawnPlayerTracker(Scene& scene, Renderer& renderer) {
 
 void updatePlayerTracker(Scene&) {
     if (!g_on) return;
-    if (ScreenSprite* s = sprite()) s->visible = g_on->asBool();
+    if (ScreenSprite* s = sprite()) {
+        s->scaleWithZoom = overlayZoom(); // sf_overlay_zoom
+        s->colour.a = g_camera ? overlayFade(*g_camera) : 1.0f; // zoomed far out
+        s->visible = g_on->asBool() && s->colour.a > 0.0f;
+    }
 }
 
 void drawPlayerTrackerHud(const Canvas2D& renderer, float x, float y) {

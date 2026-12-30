@@ -53,11 +53,24 @@ camera's focus to the renderer (`Renderer::setSceneLights`, `SceneLight`); the w
 to lit meshes with a banded falloff that suits the pixel look. Watch `env_lights` counts them.
 
 A game opts in with `addLightPrefabs(scene)` (`dangine/light_prefabs.h`): the `point_light` and
-`spot_light` prefabs in the **Lights** group, with params `color`, `radius`, `intensity`, `height`,
-`pitch`, `cone`, `softness`, `night`. They show in the scene tree like any entity, are edited in
-Properties, and editing views draw a mark for each (a cross, a line to the ground, the radius or the
-spot's aim). Squadfare's test level `lights_test` shows them all, through a fast day.
+`spot_light` prefabs in the **Lights** group, with params `color`, `radius`, `intensity`, `pitch`,
+`cone`, `softness`, `night`. A light is an entity like any other: it shines from its own `pos` (x, y, z).
+An older level file (format 1, see @ref levels) stood it on the floor and raised it by a `height` param;
+the editor folds that into its y when it upgrades the file (`PrefabRegistry::liftParam`). They show in
+the scene tree, are edited in Properties, and editing views draw a mark for each (a cross, the radius
+or the spot's aim). Squadfare's test level `lights_test` shows them all, through a fast day.
 
 Sprites are not lit by point and spot lights yet; the environment's sun and ambient tint them.
 
 A game can add more on top (its own keys in the level, read by its hooks).
+
+## Water
+
+A body of water is an entity: the `water` prefab (`dangine/water_prefabs.h`, a game opts in with
+`addWaterPrefabs(scene)`), in the **Environment** group. Its `pos` is the surface's centre; params
+`size` (x z metres), `depth` (down from the surface), `colour` and `opacity`. It is drawn as a
+see-through tinted volume (a `Draw3D` alpha blended at its `opacity`: `WorldStage::drawMeshBlended`) and
+carries a `WaterVolume` (size, depth) for gameplay that asks where water is. The editor picks it by a
+small handle at its centre, so the surface never takes clicks meant for what lies in it. Squadfare's
+Riverlands has the source's river (100 x 200, just under the ground, its additive blue as a tint) and
+BasicLevel the source's blue floor plane.

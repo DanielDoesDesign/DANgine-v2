@@ -33,7 +33,7 @@ struct Transform {
     glm::vec3 position{0.0f}; // feet / base
     float yawDeg = 0.0f;
     glm::vec3 scale{1.0f};
-    // Tilt after the yaw (the editor's full gizmo; level params "pitch" / "roll"): about the local
+    // Tilt after the yaw (the editor's rotate rings; level params "pitch" / "roll"): about the local
     // x axis, then the local z. Drawn models and rigs follow; colliders stay upright.
     float pitchDeg = 0.0f, rollDeg = 0.0f;
 };
@@ -113,6 +113,7 @@ struct Draw3D {
     glm::vec3 colour{1.0f};
     glm::vec3 boundsMin{0.0f}, boundsMax{0.0f}; // the mesh's, in the entity's own space
     float coverage = 1.0f; // below 1: see-through by dithering (Renderer::drawMeshDithered)
+    float opacity = 1.0f;  // below 1: truly see-through, alpha blended (WorldStage::drawMeshBlended)
 };
 
 // A model's baked stand-in (ModelVisual::smooth): an 8-direction sheet (render_vehicle_sheet.py, the

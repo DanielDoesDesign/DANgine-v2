@@ -20,6 +20,7 @@ simple graphics, but craftly made. Old school vibes.
   - `ENGINE_SPLIT.md`: M15, the editor and every generic system move into the engine; then Jolt physics (done to step 18; 19–21 abandoned for now).
   - `BLENDER.md`: M15, the Blender cave-level pipeline.
   - `STREAMING.md`: linked portals between worlds, and authoring.
+  - `BRAIN_EDITOR.md`: the studio's Brain tab, where agent brains are watched and edited (the decision tree with the path taken, what the bot knew, a timeline of thinks; GOAP plans later); Quick Edit tracks one agent in a read-only quick view.
   - `AI.md`: backlog: GOAP decision making for allies, NPCs and enemies; recruiting companions.
   - `SCENE_STACK.md`: the menu as its own scene (like DANgine v1's state stack), levels behind a loading screen; before the UI plan.
   - `UI.md`: the game's panels on swappable UI libraries (a mediator per open panel, backends picked per scene, themes); why the current buttons miss clicks.
@@ -28,6 +29,7 @@ simple graphics, but craftly made. Old school vibes.
   - `SCENE_TREE.md`: RmlUi as the game UI standard (a folder per panel), studio workspaces (saved layouts, the UI viewer), the editor's scene tree (layers and entities, visibility, inspector; panel owners highlighted).
   - `STUDIO.md`: the studio's tabs (Level, Tables, UI) as workspaces, opt-in C++ reflection for a Unity-like component inspector, tweaks (every edit a tweak until baked; ignored in release).
   - `SPRITE_PIPELINE.md`: characters as sprites rendered from one template `.blend` (the player rig); the player first, then normal maps for lighting and indexed team-colour bands; originals kept in `tools/player_sprites/reference/`.
+  - `ECONOMY.md`: Squadfare's RTS-style team economy: personal coins, team gems from extractors at gem deposits, power as a level (generators vs use, low power stops buildings), a build menu; game side.
   - `AUDIO.md`: the audio service, its studio tools and its miniaudio backend (engine core, the default), sound events, emitters and music players (Squadfare's in `sounds.csv`).
   - `INPUT.md`: bindings (engine keys in F12 > Settings, game and editor controls in the studio's Settings), controllers (SDL3 gamepad, input mode), input actions as commands queued into agent intents; players possessing agents, teams and CPU players later.
 

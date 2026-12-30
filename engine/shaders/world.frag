@@ -32,6 +32,7 @@ layout(location = 6) uniform vec4 uFrameRect; // the whole world frame in this t
 layout(location = 7) uniform vec2 uFrameSize; // the world frame in its own texels
 layout(binding = 1) uniform sampler2D uSceneDepth; // the world frame's depth
 layout(location = 8) uniform float uDepthBias; // depth a sprite may lie behind the frame's texel and still show (its feet on the ground)
+layout(location = 9) uniform float uOpacity; // per draw: below 1 an alpha-blended mesh (drawMeshBlended); its output alpha
 
 layout(std140, binding = 5) uniform Volume {
     vec4 uCamera;  // xyz, w = time
@@ -134,5 +135,5 @@ void main() {
     }
 
     vec3 lit = max(mix(color, uFogColor.rgb, fog) + glow, vec3(0.0));
-    oColor = vec4(pow(lit, vec3(1.0 / uFogParams.w)), 1.0); // brightness
+    oColor = vec4(pow(lit, vec3(1.0 / uFogParams.w)), uOpacity); // brightness
 }

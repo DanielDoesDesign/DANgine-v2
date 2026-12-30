@@ -108,6 +108,78 @@
       "level": "riverlands",
       "value": true,
       "was": true
+    },
+    {
+      "component": "LightSource",
+      "field": "pitch_deg",
+      "index": 68,
+      "level": "riverlands",
+      "value": 31.1,
+      "was": 50.0
+    },
+    {
+      "component": "LightSource",
+      "field": "night_only",
+      "index": 68,
+      "level": "riverlands",
+      "value": false,
+      "was": false
+    },
+    {
+      "component": "LightSource",
+      "field": "cone_deg",
+      "index": 68,
+      "level": "riverlands",
+      "value": 75.4,
+      "was": 30.0
+    },
+    {
+      "component": "LightSource",
+      "field": "softness",
+      "index": 68,
+      "level": "riverlands",
+      "value": 1.0,
+      "was": 0.35
+    },
+    {
+      "component": "LightSource",
+      "field": "intensity",
+      "index": 68,
+      "level": "riverlands",
+      "value": 2.54,
+      "was": 10.0
+    },
+    {
+      "component": "LightSource",
+      "field": "height",
+      "index": 68,
+      "level": "riverlands",
+      "value": 0.0,
+      "was": 0.0
+    },
+    {
+      "component": "LightSource",
+      "field": "radius",
+      "index": 68,
+      "level": "riverlands",
+      "value": 40.0,
+      "was": 8.5
+    },
+    {
+      "component": "LightSource",
+      "field": "color",
+      "index": 68,
+      "level": "riverlands",
+      "value": [
+        0.016877651,
+        1.0,
+        0.98755527
+      ],
+      "was": [
+        1.4,
+        0.85,
+        0.4
+      ]
     }
   ]
 }

@@ -171,7 +171,7 @@ void AimController::drawPrediction(Scene& scene, const GunController& guns) cons
         }
         draw::polyline(rim, {kArc}, true);
     } else if (gun.fire == "repair") {
-        const EntityId target = repairTarget(scene, shot->muzzle, shot->aim, gun);
+        const EntityId target = repairTarget(scene, me, shot->muzzle, shot->aim, gun);
         const Transform* t = target != kNoEntity ? scene.registry.get<Transform>(target) : nullptr;
         if (const Transform* body = scene.registry.get<Transform>(me)) draw::circle(body->position, gun.reach, {kArcFaint, true}, 32);
         draw::circle(shot->aim, gun.latch, {kArcFaint, true}, 20);

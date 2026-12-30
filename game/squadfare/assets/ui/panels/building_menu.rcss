@@ -1,0 +1,45 @@
+/* The building quick menu's own styles, after the theme's (its .btn, :hover and :focus come from the
+   theme). Every size is in em of #menu's font-size, which the mediator sets each frame to 6dp times the
+   world's zoom scale: the whole menu grows and shrinks with the world like the health bars (laid out
+   at that size, so its text stays sharp). At zoom 0 1em = 6dp, a world texel 1dp.
+   The body lets the mouse through; only the menu's box takes it. */
+
+body {
+    display: block;
+    pointer-events: none;
+}
+
+#menu {
+    position: absolute;
+    left: 0dp;
+    top: 0dp;
+    font-size: 6dp;          /* the mediator's: 6dp x the zoom scale */
+    width: 10.667em;         /* 64 texels */
+    padding: 0.333em;        /* 2 */
+    background-color: rgba(10, 14, 22, 200);
+    border-width: 1dp;
+    border-color: rgba(120, 200, 255, 160);
+    pointer-events: auto;
+}
+
+#title {
+    font-size: 1.1667em;     /* 7 */
+    line-height: 1.2857em;   /* 9 */
+    text-align: center;
+    color: rgba(255, 255, 255, 255);
+}
+
+#buttons .btn {
+    display: block;
+    font-size: 1em;          /* 6 */
+    min-width: 0px;          /* the theme's .btn is 110px wide and 20px high: here they follow the em */
+    height: 1.333em;         /* 8 */
+    line-height: 1.333em;
+    margin-top: 0.1667em;    /* 1 */
+    padding: 0.1667em 0.333em;
+    nav: vertical;
+}
+
+#buttons .btn[disabled] {
+    color: rgba(150, 150, 150, 255);
+}

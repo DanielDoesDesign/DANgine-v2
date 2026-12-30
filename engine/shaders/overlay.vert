@@ -11,9 +11,11 @@ layout(location = 1) uniform mat4 uViewProj; // the camera current when the mesh
 
 layout(location = 0) out vec3 vNormal; // world space
 layout(location = 1) out vec4 vColor;
+layout(location = 2) out vec2 vUV;
 
 void main() {
     gl_Position = uViewProj * (uModel * vec4(aPosition, 1.0));
     vNormal = transpose(inverse(mat3(uModel))) * aNormal; // survives non-uniform scale
     vColor = aColor;
+    vUV = aUV;
 }

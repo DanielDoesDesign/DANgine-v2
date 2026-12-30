@@ -1,10 +1,32 @@
 {
+  "format": 2,
   "name": "basic_level",
   "title": "BasicLevel",
   "description": "Level that was meant to contain some flat playing field. Corrupted itself somehow!",
-  "modes": ["free"],
+  "modes": [
+    "free"
+  ],
   "tiles": "maps/basic_level.tiles",
   "entities": [
-    {"type": "player_start", "pos": [57.75, 0.681, 129.669], "yaw": 0.0, "name": "Node3D", "groups": ["spawn_any", "spawn_freeroam"]}
+    {
+      "type": "player_start",
+      "pos": [57.75, 0.0, 129.669],
+      "yaw": 0.0,
+      "name": "Node3D",
+      "groups": [
+        "spawn_any",
+        "spawn_freeroam"
+      ]
+    },
+    {
+      "type": "water",
+      "pos": [50.0, 0.0, 50.0],
+      "yaw": 0.0,
+      "name": "Floor",
+      "size": "100 100",
+      "depth": "1",
+      "colour": "0.123 0.283 0.56",
+      "opacity": "0.87"
+    }
   ]
 }

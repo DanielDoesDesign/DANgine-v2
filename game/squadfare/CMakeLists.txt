@@ -44,6 +44,11 @@ add_library(squadfare_game STATIC
     src/buildings/building_parts.cpp
     src/buildings/building_visual.cpp
     src/buildings/economy.cpp
+    src/buildings/income.cpp
+    src/buildings/power.cpp
+    src/buildings/actions.cpp
+    src/buildings/team_assets.cpp
+    src/buildings/upgradable.cpp
     src/buildings/placement.cpp
     src/buildings/spawner/spawner.cpp
     src/buildings/spawner/spawner_difficulty.cpp
@@ -55,6 +60,8 @@ add_library(squadfare_game STATIC
     src/navigation/tile_navigation.cpp
     src/match/match.cpp
     src/ui/overlays/health_bars.cpp
+    src/ui/overlays/overlay_zoom.cpp
+    src/ui/ui_tuning.cpp
     src/ui/overlays/player_tracker.cpp
     src/interaction/carry.cpp
     src/interaction/interaction.cpp
@@ -66,23 +73,29 @@ add_library(squadfare_game STATIC
     src/settings/game_settings.cpp
     src/ui/screens/level_select.cpp
     src/ui/screens/main_menu.cpp
-    src/ui/screens/post_game_screen.cpp
     src/ui/screens/pause_menu.cpp
-    src/ui/screens/pre_game_screen.cpp
     src/ui/screens/station_screen.cpp
     src/ui/screens/widgets.cpp
     src/ui/panels/title/title_panel.cpp
     src/ui/panels/hud/hud_panel.cpp
     src/ui/panels/log/log_panel.cpp
+    src/ui/panels/building_menu/building_menu.cpp
+    src/ui/panels/build_menu/build_menu.cpp
+    src/ui/panels/match/match_panels.cpp
     src/ui/panels/settings/settings_panel.cpp
     src/agents/agent_factory.cpp
     src/agents/respawn/respawn.cpp
     src/camera/observer.cpp
     src/agents/player_archetypes.cpp
     src/agents/brain/ai_brain.cpp
+    src/agents/brain/bot_callouts.cpp
+    src/agents/brain/bot_knowledge.cpp
+    src/agents/brain/bot_tuning.cpp
+    src/agents/brain/war_tree.cpp
     src/game_types/game_type.cpp
     src/game_types/spawn_points.cpp
     src/game_types/team_game.cpp
+    src/game_types/ctf.cpp
     src/agents/archetypes.cpp
     src/agents/brain/melee_enemy_brain.cpp
     src/agents/brain/wander_brain.cpp

@@ -53,6 +53,11 @@ EntityId spawnProp(Scene& scene, const PropKind& p, const glm::vec3& at, float y
 void registerProps(Scene& scene) {
     Scene* s = &scene;
     PrefabRegistry& reg = scene.prefabs;
+    reg.look = [prev = std::move(reg.look)](std::string_view kind) {
+        const PropKind* p = findProp(kind);
+        if (!p) return prev ? prev(kind) : PrefabLook{};
+        return PrefabLook{{{.kind = PrefabLook::Kind::Model, .path = p->model, .size = glm::vec3(p->scale)}}};
+    };
     reg.names = [prev = std::move(reg.names)]() -> const std::vector<std::string_view>& {
         static std::vector<std::string_view> all;
         all = prev ? prev() : std::vector<std::string_view>{};

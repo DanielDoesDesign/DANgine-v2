@@ -1,4 +1,5 @@
 #include "buildings/turret.h"
+#include "buildings/power.h"
 
 #include "buildings/building.h"
 #include "buildings/building_parts.h"
@@ -53,7 +54,7 @@ void turretSystem(Scene& scene, float dt) {
     reg.each<TurretGun, Building, Transform, cb::Team, cb::Health>([&](EntityId e, TurretGun& g, Building& b, Transform& t, cb::Team& team,
                                                                      cb::Health& h) {
         g.ready = std::max(0.0f, g.ready - dt);
-        if (h.dead || team.id == 0) return;
+        if (h.dead || team.id == 0 || !powered(scene, e)) return; // low power: it holds fire (buildings/power.h)
         if (!shootable(reg, g.target, team.id, t.position, g.range)) { // lost it: the nearest other
             g.target = kNoEntity;
             float best = g.range * g.range;

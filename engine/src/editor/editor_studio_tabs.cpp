@@ -6,6 +6,9 @@
 #include <dangine/editor/editor.h>
 #include <dangine/editor/asset_viewer.h>
 #include <dangine/editor/audio_player.h>
+#include <dangine/editor/brain_view.h>
+#include <dangine/editor/frames.h>
+#include <dangine/ai/brain_trace.h>
 #include <dangine/editor/data_tables_window.h>
 #include <dangine/editor/studio_workspace.h>
 #include <dangine/ui_preview.h>
@@ -28,6 +31,7 @@ const char* tabName(Editor::StudioTab tab) {
     case Editor::StudioTab::Ui: return "UI";
     case Editor::StudioTab::Effects: return "Effects";
     case Editor::StudioTab::Assets: return "Assets";
+    case Editor::StudioTab::Brain: return "Brain";
     default: return "Level";
     }
 }
@@ -85,7 +89,7 @@ void Editor::studioTabBar(ImGuiViewport* vp, float height) {
     const bool open = ImGui::BeginViewportSideBar("##studio_tabs", vp, ImGuiDir_Up, height, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings);
     ImGui::PopStyleVar();
     if (open && ImGui::BeginTabBar("##studio_tabbar", ImGuiTabBarFlags_NoTooltip)) {
-        for (StudioTab tab : {StudioTab::Level, StudioTab::Tables, StudioTab::Ui, StudioTab::Effects, StudioTab::Assets}) {
+        for (StudioTab tab : {StudioTab::Level, StudioTab::Tables, StudioTab::Ui, StudioTab::Effects, StudioTab::Assets, StudioTab::Brain}) {
             const ImGuiTabItemFlags flags = selectTab_ && tab == studioTab_ ? ImGuiTabItemFlags_SetSelected : 0;
             if (ImGui::BeginTabItem(tabName(tab), nullptr, flags)) {
                 if (!selectTab_ && tab != studioTab_) setStudioTab(tab), selectTab_ = false; // a click
@@ -190,6 +194,53 @@ void Editor::assetsWorkspace(ImGuiViewport* vp) {
         ImGui::SeparatorText("Playing");
         audioVoicesPanel();
     });
+}
+
+// The Brain tab (docs/design/BRAIN_EDITOR.md): the agents at the left, the tracked one's tree in the
+// middle with the timeline below, what it knew and its tuning at the right (brain_view.h).
+void Editor::brainWorkspace(ImGuiViewport* vp) {
+    static bool checked = false;
+    tabDock(vp, "studio_brain", checked, [](ImGuiID dock) {
+        ImGuiID centre = dock;
+        const ImGuiID left = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Left, 0.2f, nullptr, &centre);
+        ImGuiID right = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Right, 0.3f, nullptr, &centre);
+        const ImGuiID below = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Down, 0.2f, nullptr, &centre);
+        const ImGuiID tuning = ImGui::DockBuilderSplitNode(right, ImGuiDir_Down, 0.4f, nullptr, &right);
+        ImGui::DockBuilderDockWindow("Agents###brain_agents", left);
+        ImGui::DockBuilderDockWindow("Tree###brain_tree", centre);
+        ImGui::DockBuilderDockWindow("Timeline###brain_timeline", below);
+        ImGui::DockBuilderDockWindow("Knowledge###brain_knowledge", right);
+        ImGui::DockBuilderDockWindow("Tuning###brain_tuning", tuning);
+    });
+    Scene* scene = hasScene() ? &this->scene() : nullptr;
+    dockedPanel("Agents###brain_agents", [&] { brainAgentsPanel(scene); });
+    dockedPanel("Tree###brain_tree", [&] { brainTreePanel(scene, true); }, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+    dockedPanel("Knowledge###brain_knowledge", [&] { brainKnowledgePanel(scene); });
+    dockedPanel("Tuning###brain_tuning", [&] { brainTuningPanel(scene); });
+    const bool canRun = sim_ == SimState::Paused && scene;
+    if (!canRun) brainRun_ = brainStep_ = false;
+    bool step = false;
+    dockedPanel("Timeline###brain_timeline", [&] { brainTimelinePanel(brainRun_, step, canRun); }, ImGuiWindowFlags_NoScrollbar);
+    if (step) {
+        brainStep_ = true;
+        stepFrom_ = brainRecords().empty() ? 0 : brainRecords().back().index;
+        stepFrames_ = 0;
+    }
+    if (brainRun_ || brainStep_) editor::keepFramesComing(); // the game moves: no idling
+}
+
+bool Editor::brainSimulates() {
+    if (!active_ || !studio_ || studioTab_ != StudioTab::Brain || sim_ != SimState::Paused) return brainRun_ = brainStep_ = false;
+    if (brainStep_) { // until the tracked agent thinks once more (or 10 s of frames: it may never)
+        const std::uint64_t last = brainRecords().empty() ? 0 : brainRecords().back().index;
+        if (last != stepFrom_ || ++stepFrames_ > 600 || trackedBrain() == kNoEntity) brainStep_ = false;
+    }
+    return brainRun_ || brainStep_;
+}
+
+EntityId Editor::selectedLive() const {
+    if (treeEntity_ != kNoEntity) return treeEntity_;
+    return blockSel_ || selected_ < 0 ? kNoEntity : entityFor(selected_);
 }
 
 } // namespace dangine

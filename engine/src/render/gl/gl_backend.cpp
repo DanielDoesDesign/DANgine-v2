@@ -26,6 +26,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstring>
+#include <glm/gtc/matrix_transform.hpp>
 #include <glm/matrix.hpp>
 #include <format>
 #include <unordered_set>
@@ -333,20 +334,23 @@ public:
         render::StageId sky = render::findStage(render::stage::kSky), world = render::findStage(render::stage::kWorld),
                         sprites = render::findStage(render::stage::kSprites), pixel2d = render::findStage(render::stage::kPixel2d),
                         picture = render::findStage(render::stage::kPicture), smooth = render::findStage(render::stage::kSmoothSprites),
-                        hud = render::findStage(render::stage::kHud), editorOverlay = render::findStage(render::stage::kEditorOverlay),
+                        hud = render::findStage(render::stage::kHud), overlays = render::findStage(render::stage::kOverlays), editorOverlay = render::findStage(render::stage::kEditorOverlay),
                         worldDebug = render::findStage(render::stage::kWorldDebug);
     } stageIds_;
     render::PassGuard pass_; // guard 3 (pipeline_guards.h)
     // Guard 3 for a 2D draw: C2's canvas inside its hook, pixel 2d and hud within the frame.
+    render::StageId canvasStage(Canvas2DStage stage) const {
+        return stage == Canvas2DStage::Hud ? stageIds_.hud : stage == Canvas2DStage::Overlays ? stageIds_.overlays : stageIds_.pixel2d;
+    }
     void canvasPass(Canvas2DStage stage) const {
         if (stage == Canvas2DStage::ScreenDebug) pass_.screenDebugDraw();
-        else pass_.draw(stage == Canvas2DStage::Hud ? stageIds_.hud : stageIds_.pixel2d);
+        else pass_.draw(canvasStage(stage));
     }
     // A stage hidden in the view; offscreen renders (thumbnails) draw everything.
     bool passHidden(render::StageId stage) const { return !offscreen_.texture && !render::stageShown(stage); }
     bool uiHidden(Canvas2DStage stage) const {
         if (stage == Canvas2DStage::ScreenDebug) return false; // r_debug_draw and r_fps decide, not the scene tree
-        return !render::stageShown(stage == Canvas2DStage::Hud ? stageIds_.hud : stageIds_.pixel2d);
+        return !render::stageShown(canvasStage(stage));
     }
 
     void drawSky(const SkySettings& sky) override {
@@ -631,28 +635,59 @@ public:
                      float coverage) override {
         drawWorldMesh(meshHandle, textureHandle, model, tint, std::clamp(coverage, 0.0f, 1.0f), true);
     }
+    void drawMeshBlended(MeshHandle meshHandle, TextureHandle textureHandle, const glm::mat4& model, const glm::vec4& tint,
+                         float opacity, bool lit) override {
+        pass_.draw(stageIds_.world);
+        if (opacity <= 0.0f || !meshes_.get(meshHandle) || passHidden(stageIds_.world)) return;
+        if (opacity >= 1.0f) return drawWorldMesh(meshHandle, textureHandle, model, tint, 1.0f, lit);
+        const float depth = glm::dot(glm::vec3(model[3]) - camera_.position, camera_.forward());
+        blended_.push_back({meshHandle, textureHandle, model, tint, opacity, lit, depth});
+    }
+    // The queued blended meshes, farthest first, over everything solid drawn so far in this view; they
+    // test depth but do not write it, and keep the target's alpha (blending colour only).
+    void flushBlended() {
+        if (blended_.empty()) return;
+        DANGINE_ZONE(render::stage::kWorld);
+        std::stable_sort(blended_.begin(), blended_.end(), [](const BlendedItem& a, const BlendedItem& b) { return a.depth > b.depth; });
+        glBindFramebuffer(GL_FRAMEBUFFER, drawFbo_);
+        applyViewport();
+        glEnable(GL_BLEND);
+        glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
+        for (const BlendedItem& it : blended_) {
+            drawWorldMesh(it.mesh, it.texture, it.model, it.tint, 1.0f, it.lit, it.opacity);
+            ++stats_.blendedMeshes;
+        }
+        blended_.clear();
+        glDisable(GL_BLEND);
+        glDepthMask(GL_TRUE);
+        glProgramUniform1f(worldProgram_, 9, 1.0f);
+    }
     void drawWorldMesh(MeshHandle meshHandle, TextureHandle textureHandle, const glm::mat4& model,
-                       const glm::vec4& tint, float coverage, bool forceLit = false) {
+                       const glm::vec4& tint, float coverage, bool forceLit = false, float opacity = 1.0f) {
         pass_.draw(stageIds_.world);
         GLMesh* mesh = meshes_.get(meshHandle);
         if (!mesh || passHidden(stageIds_.world)) return;
         GLuint* tex = textures_.get(textureHandle);
 
-        setWorldUniforms(model, tint);
+        // A line mesh (MeshData::lines) is drawn as lines, a few centimetres toward the eye so lines lying
+        // on a surface (a grid on the ground) do not fight it for depth.
+        const bool lines = mesh->mode == GL_LINES;
+        setWorldUniforms(lines ? glm::translate(glm::mat4(1.0f), -camera_.forward() * 0.04f) * model : model, tint);
         glProgramUniform1f(worldProgram_, 3, coverage);
         glProgramUniform1f(worldProgram_, 4, mesh->lit || forceLit ? 1.0f : 0.0f);
+        glProgramUniform1f(worldProgram_, 9, opacity);
         glPolygonMode(GL_FRONT_AND_BACK, wireframe_ ? GL_LINE : GL_FILL);
         glEnable(GL_DEPTH_TEST);
         glDepthFunc(GL_LESS);
-        glDepthMask(GL_TRUE);
+        glDepthMask(opacity < 1.0f ? GL_FALSE : GL_TRUE); // a blended mesh hides nothing behind it
         glEnable(GL_CULL_FACE); // counter-clockwise front faces (GL default; grid-map winding is unit tested)
         glCullFace(GL_BACK);
         glUseProgram(worldProgram_);
         glBindTextureUnit(0, tex ? *tex : whiteTex_);
         glBindVertexArray(mesh->vao);
-        glDrawElements(GL_TRIANGLES, mesh->indexCount, GL_UNSIGNED_INT, nullptr);
+        glDrawElements(mesh->mode, mesh->indexCount, GL_UNSIGNED_INT, nullptr);
         ++stats_.drawCalls;
-        stats_.triangles += static_cast<std::uint32_t>(mesh->indexCount / 3);
+        if (!lines) stats_.triangles += static_cast<std::uint32_t>(mesh->indexCount / 3);
     }
 
     glm::mat4 viewProjection() const override { return cameraProjection(camera_, viewAspect()) * camera_.view(); }
@@ -660,7 +695,7 @@ public:
     // Queues an overlay item as the world is drawn now (the camera, the viewport's place in the frame) into
     // the debug target's list (C1) or the editor target's (D1). Ignored inside a sub-viewport
     // (documented) or for an unknown mesh.
-    void queueOverlay(bool debug, MeshHandle mesh, const glm::mat4& model, const glm::vec4& color, bool wire, MeshHandle edges) {
+    void queueOverlay(bool debug, MeshHandle mesh, const glm::mat4& model, const glm::vec4& color, bool wire, MeshHandle edges, TextureHandle texture = 0) {
         if (offscreen_.texture || !meshes_.get(mesh)) return;
         OverlayItem it;
         it.mesh = mesh;
@@ -672,12 +707,16 @@ public:
         const float fw = static_cast<float>(drawW_), fh = static_cast<float>(drawH_);
         it.rect = {vp_.x / fw, (drawH_ - vp_.y - vp_.height) / fh, vp_.width / fw, vp_.height / fh}; // GL, bottom-up
         it.depth = glm::dot(glm::vec3(model[3]) - camera_.position, camera_.forward());
-        it.wire = wire, it.edges = edges;
+        it.wire = wire, it.edges = edges, it.texture = texture;
         (debug ? debug_ : overlay_).push_back(it);
     }
     void editorMesh(MeshHandle mesh, const glm::mat4& model, const glm::vec4& color) override { // D1 (EditorOverlay::mesh)
         pass_.draw(stageIds_.editorOverlay);
         if (render::stageShown(stageIds_.editorOverlay)) queueOverlay(false, mesh, model, color, false, 0);
+    }
+    void editorMeshTextured(MeshHandle mesh, TextureHandle texture, const glm::mat4& model, const glm::vec4& color) override { // D1 (EditorOverlay::textured)
+        pass_.draw(stageIds_.editorOverlay);
+        if (render::stageShown(stageIds_.editorOverlay)) queueOverlay(false, mesh, model, color, false, 0, texture);
     }
     void editorWire(MeshHandle mesh, const glm::mat4& model, const glm::vec4& color, MeshHandle edges) override { // D1 (EditorOverlay::wire)
         pass_.draw(stageIds_.editorOverlay);
@@ -789,6 +828,7 @@ public:
         const Camera frameCamera = camera_; // the frame's (snapped) camera, for the smooth sprites stage
         flushUI(); // (back to solid polygons for the blit and ImGui)
         stats_.hudVertices = static_cast<std::uint32_t>(screenUi_.vertices().size()); // drawn after the blit
+        stats_.overlayVertices = static_cast<std::uint32_t>(overlaysUi_.vertices().size());
         stats_.debugItems = picture ? static_cast<std::uint32_t>(debug_.size()) : 0;
         lastStats_ = stats_;
         int ww = 0, wh = 0;
@@ -867,13 +907,21 @@ public:
                 composite(smoothTex_, false, contrast_);
                 glDisable(GL_BLEND);
             }
-            if (!screenUi_.vertices().empty()) { // the screen layer: the whole area at its own canvas, whatever the picture does
+            // The screen layers: the whole area at their own canvas, whatever the picture does; the world's
+            // overlays first, the hud over them.
+            const glm::vec2 screenCanvas = screenCanvas_.x > 0.0f && screenCanvas_.y > 0.0f
+                                               ? screenCanvas_ : glm::vec2(static_cast<float>(area.width), static_cast<float>(area.height));
+            if (!overlaysUi_.vertices().empty()) {
+                DANGINE_ZONE(render::stage::kOverlays);
+                glViewport(0, 0, viewW_, viewH_);
+                screenLayerPx_ = {static_cast<float>(viewW_), static_cast<float>(viewH_)};
+                drawUI(overlaysUi_, screenCanvas);
+            }
+            if (!screenUi_.vertices().empty()) {
                 DANGINE_ZONE(render::stage::kHud); // B7
                 glViewport(0, 0, viewW_, viewH_);
                 screenLayerPx_ = {static_cast<float>(viewW_), static_cast<float>(viewH_)};
-                const glm::vec2 canvas = screenCanvas_.x > 0.0f && screenCanvas_.y > 0.0f
-                                             ? screenCanvas_ : glm::vec2(static_cast<float>(area.width), static_cast<float>(area.height));
-                drawUI(screenUi_, canvas);
+                drawUI(screenUi_, screenCanvas);
             }
             // The display: B as shown, the debug target (C) over it, then the editor target (D) over both.
             // Neither lands in B, so B stays the game's picture alone (captureViewport, a release build).
@@ -913,7 +961,9 @@ public:
             displayChosen_ = false;
         }
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        for (UITextItem t : overlaysUi_.texts()) t.screen = true, lastText_.push_back(std::move(t));
         for (UITextItem t : screenUi_.texts()) t.screen = true, lastText_.push_back(std::move(t));
+        overlaysUi_.clear();
         screenUi_.clear();
         overlay_.clear();
         debug_.clear();
@@ -1082,6 +1132,7 @@ private:
         glProgramUniform1f(worldProgram_, 2, 0.0f); // no flash (sprite ranges set their own)
         glProgramUniform1f(worldProgram_, 3, 1.0f); // solid (drawMeshDithered sets its own)
         glProgramUniform1f(worldProgram_, 4, 0.0f); // not lit (drawWorldMesh sets a lit mesh's)
+        glProgramUniform1f(worldProgram_, 9, 1.0f); // opaque (flushBlended's draws set their own)
         if (volumeDirty_) {
             volumeDirty_ = false;
             VolumeUniforms v{};
@@ -1102,7 +1153,13 @@ private:
         }
     }
 
+    // The view's queued sprites, then its blended meshes over them (both drawn under the camera, lights
+    // and target they were queued under: every change of those flushes first).
     void flushSprites() {
+        drawQueuedSprites();
+        flushBlended();
+    }
+    void drawQueuedSprites() {
         if (sprites_.empty()) return;
         DANGINE_ZONE(render::stage::kSprites); // A3
         stats_.sprites += static_cast<std::uint32_t>(sprites_.size());
@@ -1176,6 +1233,9 @@ private:
             glProgramUniformMatrix4fv(overlayProgram_, 1, 1, GL_FALSE, &viewProj[0][0]);
             glProgramUniform4f(overlayProgram_, 2, it.color.r, it.color.g, it.color.b, it.color.a);
             glProgramUniform3f(overlayProgram_, 3, it.light.x, it.light.y, it.light.z);
+            const GLuint* tex = it.texture ? textures_.get(it.texture) : nullptr;
+            glProgramUniform1i(overlayProgram_, 5, tex ? 1 : 0);
+            if (tex) glBindTextureUnit(0, *tex);
             glBindVertexArray(mesh.vao);
             glDrawElements(mesh.mode, mesh.indexCount, GL_UNSIGNED_INT, nullptr);
         };
@@ -1407,7 +1467,8 @@ private:
     }
 
     UIBatch& ui(Canvas2DStage stage) {
-        return stage == Canvas2DStage::Hud ? screenUi_ : stage == Canvas2DStage::ScreenDebug ? debugUi_ : ui_;
+        return stage == Canvas2DStage::Hud ? screenUi_ : stage == Canvas2DStage::Overlays ? overlaysUi_
+             : stage == Canvas2DStage::ScreenDebug ? debugUi_ : ui_;
     }
 
     // The frame's 2D canvas into the frame.
@@ -1509,6 +1570,16 @@ private:
     GLuint testProgram_ = 0, blitProgram_ = 0, worldProgram_ = 0, uiProgram_ = 0, emptyVao_ = 0;
     GLuint uiUbo_ = 0, uiVbo_ = 0, uiVao_ = 0, spriteVbo_ = 0, spriteVao_ = 0, skyProgram_ = 0, skyUbo_ = 0;
     std::vector<SpriteItem> sprites_;
+    struct BlendedItem {
+        MeshHandle mesh;
+        TextureHandle texture;
+        glm::mat4 model;
+        glm::vec4 tint;
+        float opacity;
+        bool lit;
+        float depth; // along the camera's forward, for the far-to-near order
+    };
+    std::vector<BlendedItem> blended_; // drawMeshBlended's queue (flushBlended)
     struct OverlayItem { // drawOverlayMesh / drawDebugWire, queued for endFrame
         MeshHandle mesh = 0;
         glm::mat4 model{1.0f}, viewProj{1.0f};
@@ -1518,6 +1589,7 @@ private:
         float depth = 0.0f;                     // along the view axis, for sorting translucent ones
         bool wire = false;                      // drawOverlayWire: edges only, flat colour
         MeshHandle edges = 0;                   // drawOverlayWire: a line mesh drawn instead
+        TextureHandle texture = 0;              // EditorOverlay::textured: sampled (0: vertex colours only)
     };
     std::vector<OverlayItem> overlay_; // D1 editor overlay (EditorOverlay): into the editor target (ovResolveTex_)
     std::vector<OverlayItem> debug_;   // C1 world debug (drawDebugWire): into the debug target
@@ -1541,6 +1613,7 @@ private:
     std::vector<SpriteRange> spriteRanges_;
     UIBatch ui_;
     UIBatch screenUi_;                    // hud() (B7), drawn after the blit
+    UIBatch overlaysUi_;                  // overlays(), drawn after the blit, under the hud
     UIBatch debugUi_;                     // C2 screen debug (the hook's canvas), drawn into the debug target
     glm::vec2 screenCanvas_{0.0f};        // setScreenCanvas
     glm::vec2 screenLayerPx_{0.0f};       // screenLayerPixels: the window pixels it was last drawn over

@@ -1,4 +1,5 @@
 #include "editor/tile_view.h"
+#include "buildings/building.h"
 
 #include <dangine/editor/overlay.h>
 #include <dangine/console.h>
@@ -9,6 +10,7 @@
 #include <dangine/draw.h>
 #include <dangine/editor/editor.h>
 #include <dangine/math.h>
+#include <dangine/occupancy/grid.h>
 #include <dangine/renderer.h>
 #include <dangine/scene.h>
 #include <dangine/tiles/tile_level.h>
@@ -28,9 +30,6 @@ using namespace dangine;
 namespace tl = dangine::tiles;
 
 namespace {
-CVar* gMesh = nullptr;   // sf_ed_tile_mesh
-int gGridDraws = 0;      // sf_ed_grid_draws
-CVar* gChunks = nullptr; // sf_ed_chunks
 std::optional<glm::ivec2> gMouseTile;   // under the cursor, this frame
 std::optional<glm::ivec2> gConsoleTile; // from sf_ed_pick (kept until the mouse points at the view)
 Scene* gScene = nullptr;                // the editor's scene (sf_ed_pick's collision)
@@ -45,10 +44,9 @@ std::optional<glm::ivec2> tileAt(const tl::TileMap& map, glm::vec3 point, glm::v
     return map.contains(t.x, t.y) ? std::optional<glm::ivec2>(t) : std::nullopt;
 }
 
-void drawChunks(const tl::TileMap& map) {
+// The chunks' indices (debug text); their borders are the tiles module's, in the world (tl_chunks).
+void drawChunkLabels(const tl::TileMap& map) {
     const glm::vec4 colour(1.0f, 0.72f, 0.3f, 1.0f);
-    // Straight lines end to end at world y 0, not following the ground.
-    draw::grid({0.0f, 0.0f}, {static_cast<float>(map.width), static_cast<float>(map.height)}, static_cast<float>(tl::kChunkTiles), 0.0f, {colour});
     for (int cz = 0; cz < map.chunksZ(); ++cz)
         for (int cx = 0; cx < map.chunksX(); ++cx) {
             const int tx = std::min(cx * tl::kChunkTiles + tl::kChunkTiles / 2, map.width - 1), tz = std::min(cz * tl::kChunkTiles + tl::kChunkTiles / 2, map.height - 1);
@@ -71,8 +69,6 @@ void drawHovered(const tl::TileMap& map, glm::ivec2 t) {
 std::optional<glm::ivec2> editorHoveredTile() { return hovered(); }
 
 void addTileView(EditorLayer& layer) {
-    gMesh = cvars().add("sf_ed_tile_mesh", "0", "editor (Squadfare): the tile grid and its crease lines over the level");
-    gChunks = cvars().add("sf_ed_chunks", "0", "editor (Squadfare): the 16 x 16 chunk borders as straight grid lines at world y 0, each chunk's index");
     console().addCommand("sf_ed_pick", "sf_ed_pick <ox> <oy> <oz> <dx> <dy> <dz>: the tile a ray meets, as the editor's mouse picks it (sf_ed_tile_x / _z)",
                          [](const Console::Args& a, std::string& out) {
                              const tl::TileMap* map = tl::currentTileMap();
@@ -84,20 +80,25 @@ void addTileView(EditorLayer& layer) {
                              if (gScene->world.collision.raycast(o, d, 1.0e4f, hit, false)) gConsoleTile = tileAt(*map, hit.point, d);
                              out += gConsoleTile ? std::format("tile {} {}\n", gConsoleTile->x, gConsoleTile->y) : "no tile\n";
                          });
-    watch("sf_ed_grid_draws", [] { return static_cast<double>(gGridDraws); }, "editor (Squadfare): frames the tile grid was drawn (in play too)");
     watch("sf_ed_tile_x", [] { const auto t = hovered(); return t ? static_cast<double>(t->x) : -1.0; }, "editor (Squadfare): the hovered tile's x (-1 none)");
     watch("sf_ed_tile_z", [] { const auto t = hovered(); return t ? static_cast<double>(t->y) : -1.0; }, "editor (Squadfare): the hovered tile's z (-1 none)");
 
     layer.addSettings = [prev = std::move(layer.addSettings)] {
         if (prev) prev();
         using K = EditorSetting::Kind;
-        addEditorViewControl({"sf_ed_tile_mesh", "Tile mesh", K::Toggle, 0.0f, 1.0f, "%.0f",
-                              "The tile grid, and brighter where the ground creases (a tile's rim, slopes meeting); no diagonals inside a tile."});
-        addEditorViewControl({"sf_ed_chunks", "Chunk outlines", K::Toggle, 0.0f, 1.0f, "%.0f",
-                              "The 16 x 16 tile chunks' borders as straight grid lines at world y 0, end to end, and each chunk's index (x, z)."});
+        addEditorViewControl({"tl_grid", "Tile mesh", K::Toggle, 0.0f, 1.0f, "%.0f",
+                              "The tile grid, and brighter where the ground creases (a tile's rim, slopes meeting); no diagonals inside a tile. Part of the world (the tiles module's tl_grid): what stands on the tiles draws over it."});
+        addEditorViewControl({"tl_chunks", "Chunk outlines", K::Toggle, 0.0f, 1.0f, "%.0f",
+                              "The 16 x 16 tile chunks' borders on the ground, part of the world (the tiles module's tl_chunks), and each chunk's index (x, z)."});
     };
     EditorHooks& h = layer.hooks;
-    h.entityGrid = 1.0f; // placement is per tile: entities sit on tile centres and move a tile at a time (tiles start at 0, 0)
+    h.entityGrid = kOccCellSize; // the occupancy cells (0.5 m, from the level's corner at 0, 0): the Place ghost snaps to them
+    h.footprint = [](std::string_view prefab) -> EditorHooks::Footprint { // as the in-game placer (buildings/placement.cpp)
+        const glm::vec3 size = buildingSize(prefab);
+        if (size.x <= 0.0f) return {1, false}; // not a building (a mob, a pickup): one cell, any ground
+        const int cells = buildingFootprint(prefab); // its cells, else its box
+        return {cells > 0 ? cells : std::max(1, static_cast<int>(std::lround(std::max(size.x, size.z) / kOccCellSize))), buildingRequiresFlat(prefab)};
+    };
     h.pointer = [prev = std::move(h.pointer)](Scene& s, const EditorHooks::Ray* ray) {
         if (prev) prev(s, ray);
         gScene = &s;
@@ -111,12 +112,8 @@ void addTileView(EditorLayer& layer) {
         if (prev) prev(s, r);
         const tl::TileMap* map = tl::currentTileMap();
         if (!map) return;
-        if (gMesh->asBool()) { // the tile grid as long lines, the creases over it; no diagonals inside a tile
-            for (const LevelView::Static& st : s.world.view.statics) EditorOverlay::wire(r, st.mesh, glm::mat4(1.0f), glm::vec4(0.0f)); // hides lines behind hills
-            if (const MeshHandle grid = tl::tileGrid(r)) EditorOverlay::wire(r, grid, glm::mat4(1.0f), {0.4f, 0.9f, 1.0f, 0.3f}, grid), ++gGridDraws;
-            if (const MeshHandle edges = tl::tileEdges(r)) EditorOverlay::wire(r, edges, glm::mat4(1.0f), {0.4f, 0.9f, 1.0f, 0.7f}, edges);
-        }
-        if (gChunks->asBool()) drawChunks(*map);
+        const CVar* chunks = cvars().find("tl_chunks"); // the tiles module's; the borders draw in the world
+        if (chunks && chunks->asBool()) drawChunkLabels(*map);
     };
     h.draw = [prev = std::move(h.draw)](Scene& s, Renderer& r) { // editing: the tile under the cursor
         if (prev) prev(s, r);
@@ -124,8 +121,8 @@ void addTileView(EditorLayer& layer) {
         if (!map) return;
         if (const auto t = hovered()) drawHovered(*map, *t);
     };
-    h.tools = [prev = std::move(h.tools)](Scene& s) {
-        if (prev) prev(s);
+    h.tools = [prev = std::move(h.tools)](Editor& ed) {
+        if (prev) prev(ed);
         const tl::TileMap* map = tl::currentTileMap();
         if (!map) return ImGui::TextDisabled("Tiles: not a tile level.");
         const auto t = hovered();

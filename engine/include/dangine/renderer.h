@@ -25,7 +25,8 @@ struct Vertex {
 struct MeshData {
     std::vector<Vertex> vertices;
     std::vector<std::uint32_t> indices; // triangle list (or, with `lines`, pairs: a line list)
-    bool lines = false;                 // a line list (featureEdges): for a wire's `edges` (EditorOverlay::wire, drawDebugWire) only
+    bool lines = false;                 // a line list (featureEdges): a wire's `edges` (EditorOverlay::wire, drawDebugWire), or
+                                        // world lines (WorldStage::drawMesh / drawMeshBlended draw it as lines: a grid on the ground)
     // The renderer lights it with the world light (setWorldLight: ambient plus the sun on its normals),
     // over its vertex colours; false: its vertex colours are its light (baked by the level kind).
     bool lit = false;
@@ -114,6 +115,7 @@ struct MainSubViewport {
 // The 2D stages (docs/design/RENDER_PIPELINE.md), where a Canvas2D draws.
 enum class Canvas2DStage : std::uint8_t {
     Pixel2D,     // A4: the sub-viewport's 2D canvas (uiSize), in its pixels, scaled up with the picture (pixel-art menus)
+    Overlays,    // B6.5: things anchored to the world (health bars, prompts, bubbles) on the hud's canvas, under it
     Hud,         // B7: the viewport's crisp 2D, drawn after the upscale on a canvas of its own (setScreenCanvas);
                  // it ignores what the blit does (zoom, sub-pixel shifts)
     ScreenDebug, // C2: the debug target's 2D (engine only: handed to the setScreenDebug hook, never to a game)
@@ -201,8 +203,9 @@ struct RenderStats {
     std::uint32_t flashedSprites = 0; // sprites drawn with SpriteStyle::flash > 0
     // Sprites drawn by the sprites stage (A3, every sub-viewport); smooth sprites (B2) count in smoothSprites.
     std::uint32_t sprites = 0;
+    std::uint32_t blendedMeshes = 0; // alpha-blended meshes (WorldStage::drawMeshBlended) drawn this frame
     // The 2D stages' vertices this frame: pixel2d() (A4) and hud() (B7).
-    std::uint32_t pixel2dVertices = 0, hudVertices = 0;
+    std::uint32_t pixel2dVertices = 0, hudVertices = 0, overlayVertices = 0; // overlayVertices: overlays()
     std::uint32_t subViewports = 0; // sub-viewports rendered this frame besides the main one (beginSubViewport)
     std::uint32_t debugItems = 0;   // wires drawn into the debug target (C1, drawDebugWire) this frame
     // The smooth sprites stage (B2, SpriteStyle::smooth): sprites drawn on it; the window pixels the tracked
@@ -335,8 +338,11 @@ public:
     virtual MainSubViewport mainSubViewport() const { return {}; }
 
     // The 2D stages' canvases (Canvas2D): pixel2d() is A4, in the sub-viewport's pixels; hud() is B7,
-    // the viewport's crisp 2D over the upscaled picture. Pick the one the drawing belongs to.
+    // the viewport's crisp 2D over the upscaled picture; overlays() is the stage just under the hud, on
+    // the same canvas: what is anchored to the world (health bars, prompts, speech bubbles), so the
+    // true HUD always covers it. Pick the one the drawing belongs to.
     Canvas2D pixel2d() { return Canvas2D(*this, Canvas2DStage::Pixel2D); }
+    Canvas2D overlays() { return Canvas2D(*this, Canvas2DStage::Overlays); }
     Canvas2D hud() { return Canvas2D(*this, Canvas2DStage::Hud); }
     // The hud's canvas size in its own pixels, mapped onto the shown picture (keep its aspect that of
     // the picture). 0 x 0: the picture's size in window pixels. Kept across frames.
@@ -432,6 +438,11 @@ private:
     virtual void drawMeshLit(MeshHandle mesh, TextureHandle texture, const glm::mat4& model, const glm::vec4& tint, float coverage) {
         drawMeshDithered(mesh, texture, model, tint, coverage);
     }
+    // A backend without blending falls back to the dither.
+    virtual void drawMeshBlended(MeshHandle mesh, TextureHandle texture, const glm::mat4& model, const glm::vec4& tint, float opacity, bool lit) {
+        if (lit) drawMeshLit(mesh, texture, model, tint, opacity);
+        else drawMeshDithered(mesh, texture, model, tint, opacity);
+    }
     virtual void drawSprite(TextureHandle texture, const glm::vec3& position, glm::vec2 size, const glm::vec4& uvRect,
                             const glm::vec4& tint, const SpriteStyle& style) = 0;
     // The debug target (C), reached through DebugTarget only (engine/src/render/debug_target.h: the
@@ -444,6 +455,7 @@ private:
     // the editor library exports): a game cannot draw into the editor target.
     friend class EditorOverlay;
     virtual void editorMesh(MeshHandle /*mesh*/, const glm::mat4& /*model*/, const glm::vec4& /*color*/) {}
+    virtual void editorMeshTextured(MeshHandle mesh, TextureHandle /*texture*/, const glm::mat4& model, const glm::vec4& color) { editorMesh(mesh, model, color); }
     virtual void editorWire(MeshHandle /*mesh*/, const glm::mat4& /*model*/, const glm::vec4& /*color*/, MeshHandle /*edges*/) {}
 
 protected:
@@ -495,6 +507,13 @@ public:
     void drawMeshLit(MeshHandle mesh, TextureHandle texture, const glm::mat4& model, const glm::vec4& tint = glm::vec4(1.0f),
                      float coverage = 1.0f) const {
         r_->drawMeshLit(mesh, texture, model, tint, coverage);
+    }
+    // Truly see-through: alpha blended at `opacity` (0..1) over what lies behind it (water, glass).
+    // Queued, then drawn after this view's solid meshes and sprites, farthest first, without writing
+    // depth; casts no shadow. `lit`: as drawMeshLit.
+    void drawMeshBlended(MeshHandle mesh, TextureHandle texture, const glm::mat4& model, const glm::vec4& tint, float opacity,
+                         bool lit = false) const {
+        r_->drawMeshBlended(mesh, texture, model, tint, opacity, lit);
     }
 
 private:

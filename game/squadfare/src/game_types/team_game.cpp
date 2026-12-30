@@ -38,6 +38,11 @@ void TeamGame::init(Scene& scene, const MoveRules& rules) {
 
 void TeamGame::update(Scene& scene, MatchState state) {
     if (state == last_) return;
+    if (state == MatchState::PreGame) { // pre-game: no one moves until the countdown hits zero (the player; the teams spawn on READY)
+        allied_.clear(); // a new level: the last one's agents are gone (their ids may be reused)
+        enemy_.clear();
+        setFrozen(scene, true);
+    }
     if (last_ == MatchState::PreGame && state == MatchState::Countdown) { // _on_countdown_started
         spawnTeams(scene);
         setFrozen(scene, true);

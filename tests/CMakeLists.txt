@@ -12,7 +12,7 @@ find_package(SDL3 CONFIG REQUIRED)
 set(engine_test_files
     test_math.cpp test_cvar_console.cpp test_render_util.cpp test_mcp.cpp test_control.cpp test_input.cpp test_ui.cpp
     test_perf_watch.cpp test_jobs.cpp test_registry.cpp test_camera.cpp test_cameras.cpp test_frustum.cpp test_model.cpp test_log.cpp
-    test_mesh_edges.cpp test_speech_bubble.cpp test_anim.cpp test_sequence.cpp test_bbmodel.cpp
+    test_mesh_edges.cpp test_speech_bubble.cpp test_anim.cpp test_decision_tree.cpp test_sequence.cpp test_bbmodel.cpp
     test_data_table.cpp test_grid_map.cpp test_grid_mesh.cpp test_physics.cpp test_brushes.cpp
     test_collision_tiles.cpp test_portal_math.cpp test_areas.cpp test_area_lighting.cpp test_area_stream.cpp
     test_area_cull.cpp test_heightfield_chunks.cpp test_chunk_stream.cpp test_chunk_render.cpp

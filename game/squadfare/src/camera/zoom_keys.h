@@ -12,6 +12,8 @@ class PixelCamera;
 namespace squadfare {
 
 void registerZoomKeys();
-void zoomKeys(dangine::pixelcam::PixelCamera& camera, float dt);
+// padTaken: the controller's zoom buttons are another's this frame (a building's quick menu has the
+// D-pad); the keyboard keys still zoom.
+void zoomKeys(dangine::pixelcam::PixelCamera& camera, float dt, bool padTaken = false);
 
 } // namespace squadfare

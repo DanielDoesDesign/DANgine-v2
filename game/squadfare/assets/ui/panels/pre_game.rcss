@@ -1,0 +1,58 @@
+/* The pre-game panel's own styles, after the theme's (its .btn comes from the theme). Sized like the HUD
+   (hud.rcss: the 640 x 360 screen layer, Press Start 2P on its 8 px grid). The body lets the mouse
+   through; only the panel takes it. */
+
+body {
+    display: block;
+    font-family: "Press Start 2P";
+    font-size: 8px;
+    line-height: 10px;
+    color: rgba(242, 242, 242, 255);
+    pointer-events: none;
+}
+
+#panel {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 360px;
+    margin-left: -180px;
+    margin-top: -150px;
+    padding: 8px;
+    background-color: rgba(20, 23, 31, 235);
+    border: 1px rgba(102, 115, 140, 255);
+    pointer-events: auto;
+    text-align: center;
+}
+
+#map { color: rgba(255, 219, 89, 255); font-size: 8px; }
+#type { color: rgba(242, 242, 242, 255); }
+.rule { height: 1px; margin: 5px 0px; background-color: rgba(102, 115, 140, 255); }
+#welcome { line-height: 11px; }
+
+.section { color: rgba(170, 176, 190, 255); text-align: left; padding-left: 4px; margin-bottom: 3px; }
+.option { display: flex; flex-direction: row; align-items: center; height: 14px; }
+.option .label { flex: 1; }
+.option .step { display: block; min-width: 0px; width: 14px; height: 12px; line-height: 12px; padding: 0px; margin: 0px 2px; text-align: center; }
+.option .value { display: inline-block; width: 56px; text-align: center; color: rgba(255, 219, 89, 255); }
+
+#settings { display: flex; flex-direction: row; flex-wrap: wrap; }
+.setting { display: flex; flex-direction: row; align-items: center; width: 50%; height: 14px; }
+.label { display: inline-block; flex: 1; text-align: left; padding-left: 4px; }
+input.checkbox { width: 8px; height: 8px; margin-right: 8px; border: 1px rgba(170, 176, 190, 255); }
+input.checkbox:checked { background-color: rgba(120, 255, 170, 255); }
+
+#ready { display: block; width: 90px; margin: 8px auto 0px auto; }
+
+/* The countdown after READY: big, centred over the level, then GO. */
+#countdown {
+    position: absolute;
+    left: 0px;
+    right: 0px;
+    top: 40%;
+    text-align: center;
+    font-size: 32px;
+    line-height: 32px;
+    color: rgba(255, 219, 89, 255);
+    font-effect: outline(2px black);
+}

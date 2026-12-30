@@ -19,6 +19,7 @@
 // whole window still the scene, and whatever windows the game's QuickEdit lays out (below). In the
 // 3D view the right button held looks around (WASD flies), left uses the tool where the cursor
 // points, and the gizmo on the selection (overlay geometry; Q cycles move / rotate / scale) drags it.
+#include <dangine/prefab_look.h>
 #include <dangine/editor/cad_geometry.h>
 #include <dangine/editor/editor_tools.h>
 #include <dangine/editor/editor_view.h>
@@ -39,6 +40,8 @@ namespace dangine { class Thumbnails; struct TypeInfo; struct FieldInfo; struct 
 #include <array>
 #include <functional>
 #include <map>
+#include <memory>
+#include <set>
 #include <optional>
 #include <utility>
 #include <string>
@@ -91,12 +94,23 @@ int editorTheme(); // ed_theme: 0 dark, 1 light
 const std::vector<std::pair<std::string, std::string>>& editModeOverrides(); // (game cvar, edit cvar) pairs
 std::vector<EditorSetting> editModeSettings(); // the Edit mode category's options (the in-game window's checkboxes)
 
+class Editor;
+
 // The game's part in the editor.
 struct EditorHooks {
-    // A tile game's grid (cell size in metres, 0: none): entities snap to its cells' centres when
-    // placed or moved, and a nudge moves them one cell, whatever their size.
+    // A game's placement grid (cell size in metres, 0: none): the Place tool's ghost (editor_ghost.cpp)
+    // puts the game's prefabs with a footprint on a cell's centre, and a nudge moves one cell.
     float entityGrid = 0.0f;
     glm::vec2 entityGridOrigin{0.0f}; // a corner of a cell (the map's corner)
+    // A game prefab's footprint on that grid: cells across its square (0: placed freely, at the
+    // editor's snap, no occupancy) and whether its ground must be flat. The ghost is red where a
+    // footprint cell is taken by another placed entity's footprint, or the ground is not flat.
+    // The engine's own prefabs (lights, primitives) are always placed freely.
+    struct Footprint {
+        int cells = 0;
+        bool flat = false;
+    };
+    std::function<Footprint(std::string_view prefab)> footprint;
     // How the ortho views mark an entity (lights the editor tells apart itself).
     enum class Mark { Plain, Monster, Pickup };
     std::function<Mark(const Registry&, EntityId)> mark;
@@ -116,8 +130,18 @@ struct EditorHooks {
     // Drawing while editing and in play alike, before draw: the views Quick Edit turns on stay on
     // when the game runs (the frame's camera: the editor's while editing, the game's in play).
     std::function<void(Scene&, Renderer&)> overlay;
-    // ImGui under "Game tools" in the Tools section, after the game's tool controls.
-    std::function<void(Scene&)> tools;
+    // ImGui in the game's tool panel (Editor::gameToolControls), after the game's tool controls.
+    std::function<void(Editor&)> tools;
+    // A game's modes (editor_state.cpp): tools switched on and off, one state of the editor's state
+    // machine each (Editor::toMode). While one is the state it alone gets the mouse in the 3D view
+    // (nothing is picked or placed) and draws its ghost; Escape, another state or its own switch ends it.
+    struct Mode {
+        std::string id, label;
+        std::function<void(Scene&, const Ray*)> pointer; // the mouse while it is the state (null: off the view)
+        std::function<void(Scene&, Renderer&)> draw;     // its ghost, while it is the state
+        std::function<void()> enter, exit;               // it became the state / stopped being it
+    };
+    std::vector<Mode> modes;
 };
 
 class Editor;
@@ -154,6 +178,25 @@ public:
     // The built-in tools: their index in toolTable(). Tools added to the table later have no name
     // here (tool() is then a value past Block; find them by id).
     enum class Tool { Select, Place, Wall, Floor, Raise, Lower, Block };
+
+    // The state machine (editor_state.cpp): one state at a time; Escape always goes back to Select.
+    //   Select: the resting state; the cursor picks, the gizmo moves the selection.
+    //   Place:  a prefab clicked in a Place panel; its ghost follows the cursor until a click in the
+    //           view places one (or Escape), then Select with nothing selected.
+    //   Drag:   a prefab pulled out of a Place panel with the button held; its ghost follows the
+    //           cursor; letting go over the view places one, anywhere else drops it; then Select.
+    //   Mode:   a tool switched on (EditorHooks::modes: a game's tile painter) until switched off,
+    //           Escape or another state.
+    enum class EditState { Select, Place, Drag, Mode };
+    EditState editState() const { return state_; }
+    bool placing() const { return state_ == EditState::Place || state_ == EditState::Drag; } // a ghost follows the cursor
+    const std::string& modeId() const { return modeId_; } // "" unless in Mode
+    void toSelect();
+    void toPlace(int prefab, bool drag); // Place, or Drag (placed where the button is let go)
+    bool toPlace(std::string_view prefab); // by name (ed_place): false if there is none
+    bool toMode(std::string_view id);    // false: no such mode
+    bool inMode(std::string_view id) const { return state_ == EditState::Mode && modeId_ == id; }
+    void toggleMode(std::string_view id) { inMode(id) ? toSelect() : void(toMode(id)); }
 
     // `scene` may be null (no state runs one): the host rebinds it with setScene as the current state changes.
     explicit Editor(Scene* scene, EditorHooks hooks = {}) : scene_(scene), hooks_(std::move(hooks)) {}
@@ -201,6 +244,9 @@ public:
     void setQuickShown(const std::string& id, bool on);
     void loadQuickEdit();       // the ticks and the view controls' values (editor_settings.json); after Game::init
     void saveQuickEdit() const; // (not in scripted runs)
+    // Saved view control values whose cvar did not exist yet when loaded (a game registers some with its
+    // level): set once it does. Every frame, in play too (the host's imgui).
+    void applyPendingViewValues();
     // Panel contents a game's panels may use: its view controls (addEditorViewControl; a change is
     // saved), its tool controls (addEditorToolControl, EditorHooks::tools) and the iso camera's free
     // rotation (nothing for another camera).
@@ -252,14 +298,13 @@ public:
     bool aimsAtHandle() const { return gizmoHover_ >= 0; }
     int gizmoHover() const { return gizmoHover_; }
     int gizmoDragged() const { return gizmoDrag_; }
-    glm::vec4 selectionPos(); // x, y (a block's base, an entity's lift), z, yaw
-    bool gizmoFull() const { return gizmoFull_; }
+    glm::vec4 selectionPos(); // x, y (a block's base, an entity's world y), z, yaw
     // The studio with its 3D view not focused (no look, no drag), or the window itself in the
     // background: the world is paused and the engine idles between frames (main.cpp), so the
     // editor costs next to nothing while you work in its panels or another program.
     bool paused() const;
     const nlohmann::ordered_json* selectedEntry() { return item(); } // the selection's level entry, or null
-    float selectionScale() { const auto* it = item(); return it && !blockSel_ ? it->value("scale", 1.0f) : 0.0f; } // x, y, z and yaw of the selected entry (zeros: none)
+    float selectionScale() { const auto* it = item(); return it && !blockSel_ ? entryScaleOf(*it).x : 0.0f; } // x, y, z and yaw of the selected entry (zeros: none)
     void setThumbnails(const Thumbnails* thumbs) { thumbs_ = thumbs; } // the Place palette's pictures
     // The Place panels (editor_place.cpp): a filter and a thumbnail palette of the engine's prefabs
     // (`engine`: lights, primitives; the editor's Place panel) or the game's (the rest; a game's own
@@ -279,7 +324,12 @@ public:
     // (not while nudging or dragging a handle).
     bool cameraKeys() const { return (!studio_ || looking_ || aim3D_) && !nudging_ && !holdsCamera(); }
     void restore() { reload(); }              // rebuild from the document (after playing)
-    bool showsFrame() const { return active_ && studio_; } // the frame is shown in the 3D window, not blitted
+    bool showsFrame() const { return (active_ && studio_) || shell_; } // the frame is shown in the 3D window, not blitted
+    // The studio's shell while the game's first level loads (the studio executable): its bars, its
+    // panels in their places saying so, and the 3D view showing the frame (the loading screen there).
+    // Nothing of the level is touched. Off when the studio begins on the loaded level.
+    void setShell(bool on, Renderer* r = nullptr);
+    bool shell() const { return shell_; }
     // Requests from the menus, taken by the game: open a level, play from the camera.
     std::string takeOpenLevel() { return std::exchange(openLevel_, std::string()); }
     // File > New level: writes a level of the game's format (newLevelDocument, levels.h) with this
@@ -323,7 +373,29 @@ public:
     void rotate(float degrees);
     void remove();
     void duplicate();
-    bool place(const std::string& prefab, glm::vec2 xz, float yawDeg);
+    bool place(const std::string& prefab, glm::vec3 at, float yawDeg); // at: where it stands (x, z snapped)
+    // The Place tool's ghost (editor_ghost.cpp): where `prefab` would go for a point on the level,
+    // world aligned at placeYaw_, which only Rotate left turns.
+    struct PlaceSpot {
+        glm::vec3 at{0.0f}; // where it stands: a cell's centre on a game's grid, else the editor's snap
+        int cells = 0;      // its footprint (0: free placement)
+        bool ok = true;     // its cells free and its ground flat as needed
+        const char* why = "";
+    };
+    EditorHooks::Footprint footprintOf(std::string_view prefab) const;
+    PlaceSpot placeSpot(const std::string& prefab, glm::vec3 point) const;
+    bool placeCellFree(glm::vec2 centre) const; // no placed entity's footprint over that grid cell
+    void placeAtSpot(glm::vec3 point);           // the Place tool's click: the ghost's spot, if it may go there
+    void rotateLeft(bool back);                  // Rotate left (bind_rotate_left): the ghost, else the selection
+    float rotateStep() const;                    // ed_place_step (Editor settings), at least 1 degree
+    float placeYaw() const { return placeYaw_; }
+    int ghostDrawn() const { return ghostDrawn_; }
+    std::string cursorText() const; // ed_cursor: the 3D view's cursor ray, what it hits, the state and the ghost
+    // Placing is one at a time: a thumbnail clicked (then a click in the view) or dragged into the
+    // view (let go there) places one, and the editor is back in Select with nothing selected.
+    bool cancelState();              // Escape: back to Select; false when already there
+    void endPlaceDrag();             // each frame: a thumbnail dragged and let go over the view places it
+    float floorAt(glm::vec2 xz) const; // the floor there: a dungeon's storey, else the first collision straight down, else the terrain, else 0
     bool paint(glm::ivec2 tile, bool wall); // world tile; floor on or past the edge grows the grid
     // Enlarges the level: dungeon grids by `amount` wall tiles on every side (or one: n/s/e/w);
     // outdoor terrain by `amount` metres east and south (its heightfield starts at 0, 0).
@@ -332,8 +404,25 @@ public:
     void sculpt(glm::vec2 xz, float height);
     void undo();
     void redo();
-    // Writes the document to assets/maps/<name>.json (both trees); name "" = the current level.
+    // Writes the document to assets/maps/<name>.json (both trees); name "" = the current level. Saving
+    // merges the unsaved entities into the file (editor_unsaved.cpp).
     bool save(const std::string& name, std::string& message);
+
+    // Unsaved entities (editor_unsaved.cpp): the level's entities not as the file has them. Each entry
+    // carries a runtime id ("_id", never written), and the editor keeps the level as last opened or
+    // saved; the difference is the list. They live in the scene all along (placed, moved, edited
+    // live, nothing reloads); the scene tree shows them in italics with a *, the 3D view a * above
+    // them (the debug layer). Save merges them into the file; Revert drops them (the file's level).
+    struct Unsaved {
+        std::vector<int> added;   // entries (indices) not in the file
+        std::vector<int> changed; // entries the file has otherwise
+        std::vector<std::string> removed; // the types of the file's entries deleted since
+        bool any() const { return !added.empty() || !changed.empty() || !removed.empty(); }
+    };
+    const Unsaved& unsaved() const;
+    bool entryUnsaved(int index) const;    // added or changed
+    bool entityUnsaved(EntityId e) const;  // a placed entity whose entry is
+    void revertLevel();                    // the file's level again: the unsaved entities dropped
     bool dirty() const { return dirty_; }
     bool helpOpen() const { return helpOpen_; } // F1 help window
     int entityCount() const;
@@ -397,10 +486,13 @@ private:
     glm::vec3 gizmoAxis(int axis);
     bool gizmoShown();
     float gizmoLength(const Camera& cam);
-    bool gizmoAxisOn(int axis);                      // Move: no Y for entities (but with the full gizmo); Scale: entities only Y
+    bool gizmoAxisOn(int axis);                      // every axis, for blocks and entities alike
     glm::vec3 gizmoRingAxis(int ring);               // what ring 0 (pitch), 1 (yaw), 2 (roll) turns about: yaw, then local x, then local z
-    bool gizmoRingOn(int ring) const { return ring == 1 || gizmoFull_; }
-    void scaleEntityBy(float metres, bool fine);     // an entity's uniform scale: scaleStart_ * (1 + metres)
+    bool gizmoRingOn(int) const { return true; } // pitch, yaw and roll: every ring, always
+    void scaleEntityBy(int axis, float metres, bool fine); // an entity's scale on its own axis (-1: all): scaleStart_ * (1 + metres)
+    void setScale(glm::vec3 s);                    // an entity's scale, live; dragging: one undo step per drag
+    void setAngle(const char* key, float degrees); // "pitch", "yaw" or "roll" of the selection, live; one undo step per drag
+    static glm::vec3 entryScaleOf(const nlohmann::ordered_json& e);
     int gizmoPick(const glm::vec3& origin, const glm::vec3& dir); // the handle a ray points at (-1 none)
     void gizmoBegin(const glm::vec3& origin, const glm::vec3& dir, int handle);
     void gizmoUpdate(const glm::vec3& origin, const glm::vec3& dir);
@@ -483,19 +575,26 @@ private:
     void actAt(glm::vec3 point);                           // the tool, at a point of the Top view
     void setBlockY(float y);
     glm::vec3 focus() const;   // the selection's position (else the camera's feet)
-    void moveTo(glm::vec2 xz); // dragging: one undo step per drag
-    void tiltFields(nlohmann::ordered_json& it); // Properties: Pitch and Roll
-    void setLift(float lift);  // an entity's height above the ground ("lift"), live; dragging: one undo step per drag
-    void setPos(glm::vec2 xz); // the selection's document position, and on screen
+    void moveTo(glm::vec3 p); // setPos, recorded: one undo step per drag
+    void rotationField(nlohmann::ordered_json& it); // Properties: Rotation X / Y / Z (pitch, yaw, roll)
+    // The selection's world position, X, Y and Z alike: its document "pos" (local under a parent) and on
+    // screen at once, no level rebuild; free (a game's grid is for placing only).
+    void setPos(glm::vec3 p);
+    glm::vec3 selectionAt() const; // the selection's world position (an entity's, a block's base)
+    void moveToGround();         // an entity's bottom onto the floor under it (Properties)
+    void snapXZ(float step);     // an entity's x and z to the nearest multiple of `step` (Properties)
+    float groundUnder(EntityId e, glm::vec2 xz, float top) const; // the floor below `top`, past the entity's own colliders
+    void upgradeFormat(nlohmann::ordered_json& doc) const; // an older level file to format 2 (level_pos.h)
     void edit(bool rebuild = true); // record the document before a change (undo), and mark the rebuild
     void changed();                 // after changing the selection: blocks rebuild now, entities soon
     nlohmann::ordered_json* item(); // the selected entity or block entry
     void reload(); // rebuild the level from the document, keeping the camera
     EntityId entityFor(int index) const;
     nlohmann::ordered_json* entry(int index);
-    glm::vec2 entryPos(const nlohmann::ordered_json& e) const; // on the ground, world (a child's from its parents)
+    glm::vec2 entryPos(const nlohmann::ordered_json& e) const; // x and z, world (a child's from its parents)
+    float entryHeight(int index) const;                        // y, world (a child's from its parents)
     // Parents in the document ("parent": index; the child's pos and yaw local to it).
-    struct DocPose { glm::vec2 xz{0.0f}; float yawDeg = 0.0f; };
+    struct DocPose { glm::vec2 xz{0.0f}; float yawDeg = 0.0f; float y = 0.0f; };
     DocPose docPose(int index, int depth = 0) const; // world, from the document's parent chain
     int parentIndex(int index) const;                // -1: none
     bool descends(int index, int ancestor) const;    // index is ancestor or under it
@@ -504,6 +603,17 @@ private:
     void parentField();                // the selection's Parent combo (Properties)
     void unparentRemoved(int removed); // before entry `removed` goes: indices and orphans fixed
     std::string prefabName() const;
+    void spawnEntry(int index); // a new document entry spawned on its own (no level reload)
+    void syncIds();             // every entity entry its own "_id" (new ones, copies)
+    void snapshotSaved();       // the document as the file now has it (opened, saved)
+    nlohmann::ordered_json fileDoc() const; // the document as written: no "_level", no "_id"
+    void reapplyEntry(int index);           // the entry's params onto its live entity (no respawn)
+    void removeLive(int index);             // the entry's entity gone from the scene, the others renumbered
+    void drawUnsavedMarks();                // a * over each unsaved entity (the debug layer)
+    nlohmann::ordered_json saved_;          // snapshotSaved
+    int nextEntryId_ = 1;
+    mutable Unsaved unsaved_;
+    mutable std::uint64_t unsavedFor_ = 0;
 
     Scene* scene_ = nullptr;
     EditorHooks hooks_;
@@ -610,6 +720,7 @@ private:
     static constexpr std::size_t kEditorStudioPanels = 1;
     std::vector<StudioPanel> studioPanels_{{"lighting", "Lighting", [](Editor& e) { e.worldLightingUi(); }}};
     std::map<std::string, bool> quickShown_; // Settings > View's ticks (a panel not in it: shown)
+    std::map<std::string, std::string> pendingView_; // view control values waiting for their cvar (applyPendingViewValues)
     // The studio's panels (Settings > View): Tools, Scene tree, Properties and the game's
     // (QuickEdit::panels, docked under Tools), each closable; kept in "quick_edit" too ("studio").
     std::map<std::string, bool> studioShown_;
@@ -622,7 +733,7 @@ private:
     // layouts in the UI come later: docs/design/STUDIO.md).
 public:
     // The studio's tabs along the top, each a workspace with its own dock space (editor_studio_tabs.cpp).
-    enum class StudioTab { Level, Tables, Ui, Effects, Assets };
+    enum class StudioTab { Level, Tables, Ui, Effects, Assets, Brain };
     StudioTab studioTab() const { return studioTab_; }
     void setStudioTab(StudioTab tab); // kept in editor_settings.json; the tab bar follows next frame
     const std::string& uiPanel() const { return uiPanel_; } // the panel the UI tab shows ("" none)
@@ -647,6 +758,17 @@ private:
     void uiWorkspace(ImGuiViewport* vp);     // the game's RmlUi panels
     void effectsWorkspace(ImGuiViewport* vp); // particle effects (studio_workspace.h)
     void assetsWorkspace(ImGuiViewport* vp);  // the asset viewer, 2D and 3D (asset_viewer.h)
+    void brainWorkspace(ImGuiViewport* vp);   // watching an agent think, editing its tree (brain_view.h)
+    bool brainRun_ = false;       // the Brain tab's Run: the paused game runs under the studio
+    bool brainStep_ = false;      // its Think >: run until the tracked agent thinks once more
+    std::uint64_t stepFrom_ = 0;  // the record index the step started at
+    int stepFrames_ = 0;          // frames the step has run (it gives up after a while)
+public:
+    // The game runs under the studio: the Brain tab's Run (or a step), while the tab shows and the game
+    // waits paused under the studio (the host asks every frame; editor_host.cpp).
+    bool brainSimulates();
+    EntityId selectedLive() const; // the live entity selected: a spawned one picked in the tree, else the selected entry's
+private:
     void studioStatusBar();
     std::vector<std::string> savedOverrides_; // the game's values of the edit-mode overrides, back when editing ends
     void applyEditCheats(bool editing);
@@ -663,11 +785,24 @@ private:
     glm::vec3 gizmoAnchor_{0.0f}, gizmoDir_{0.0f}, gizmoStartPos_{0.0f}, gizmoStartSize_{1.0f};
     float gizmoLen_ = 1.0f, gizmoStartYaw_ = 0.0f, gizmoStartParam_ = 0.0f, gizmoLastParam_ = 0.0f;
     float gizmoStartPitch_ = 0.0f, gizmoStartRoll_ = 0.0f;
-    bool gizmoFull_ = false; // the full gizmo key held (or one of its handles still dragged): up / down, pitch and roll
-    float scaleStart_ = 1.0f;        // the selected entity's scale when a scale drag began
+    glm::vec3 scaleStart_{1.0f};     // the selected entity's scale when a scale drag began
     bool gizmoAim_ = false;          // the drag began at the crosshair: the camera holds still and
     glm::vec2 gizmoCursor_{0.0f};    // the mouse moves this cursor (target pixels) instead
     MeshHandle gizmoMeshes_[4] = {}; // arrow, scale handle, ring, cube (made on first draw)
+    // The Place tool's ghost (editor_ghost.cpp).
+    float placeYaw_ = 0.0f; // world aligned until Rotate left turns it
+    EditState state_ = EditState::Select;
+    bool shell_ = false; // setShell
+    std::string modeId_;
+    const EditorHooks::Mode* currentMode() const; // the Mode state's, else null
+    int ghostDrawn_ = 0;     // last frame's ghost: 0 none, 1 may go there, 2 refused (watch ed_ghost)
+    std::map<std::string, std::vector<LookMesh>> ghostParts_; // by prefab: its look's meshes (prefab_look.h)
+    std::map<std::string, std::string> ghostWhat_;            // by prefab: what its ghost is made of (ed_cursor)
+    mutable std::set<std::pair<int, int>> takenCells_; // the placed footprints' grid cells
+    mutable std::uint64_t takenFor_ = 0;                 // the document revision they were counted at
+    const std::vector<LookMesh>& ghostPartsOf(Renderer& r, const std::string& prefab);
+    std::optional<glm::vec3> ghostPoint() const; // the level point under the cursor or the crosshair
+    void drawPlaceGhost(Renderer& r);
     bool chipDrag_ = false, chipOverView_ = false; // the blockout chip being dragged (over the 3D view)
     glm::vec3 chipBase_{0.0f};
     float chipYaw_ = 0.0f;

@@ -24,6 +24,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 
 namespace dangine {
@@ -47,6 +48,11 @@ struct Visual {
 // The character body on the heap, so the Player can drive it while the Registry moves its store.
 struct AgentBody {
     std::unique_ptr<PlayerBody> body;
+    // Where the body last put the Transform, and its yaw (degrees). A Transform found elsewhere or turned
+    // was moved by someone else (the editor, a script): at the start of the next tick the body is
+    // teleported there and faces that way, so it does not pull it back.
+    std::optional<glm::vec3> placed;
+    float placedYaw = 0.0f;
 };
 
 // How the body moved last tick, whichever body it is (written by the body's system).

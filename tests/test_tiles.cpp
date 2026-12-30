@@ -230,12 +230,44 @@ TEST_CASE("tile collision: a ray down meets the surface tileHeightAt gives, and 
     CHECK(s.position.y == doctest::Approx(0.0f).epsilon(0.01));
 }
 
-TEST_CASE("tile sidecar: round trip, and bad files refused") {
+TEST_CASE("tile sidecar: text round trip, and a damaged row named") {
     TileMap m = makeTileMap(3, 2);
     m.at(2, 1) = tile(-3, TilePreset::Inner, 2, 7);
     m.at(2, 1).color = {1, 2, 3};
     m.at(0, 1).level = 300;
-    const std::string bytes = encodeTileSidecar(m);
+    const std::string text = encodeTileSidecar(m);
+    CHECK(text.find("\"version\": 2") != std::string::npos);
+    CHECK(text.find("\"  0   0   0\"") != std::string::npos); // level row 0, aligned to the widest (300, -3)
+    CHECK(text.find("\"00 00 32\"") != std::string::npos);      // shape row 1: inner at rotation 2
+    TileMap back;
+    std::string error;
+    REQUIRE(decodeTileSidecar(text, back, error));
+    CHECK(back.at(2, 1).level == -3);
+    CHECK(back.at(2, 1).preset == 3);
+    CHECK(back.at(2, 1).rotation == 2);
+    CHECK(back.at(2, 1).material == 7);
+    CHECK(back.at(2, 1).color == std::array<std::uint8_t, 3>{1, 2, 3});
+    CHECK(back.at(0, 1).level == 300);
+    CHECK(back.at(1, 0).color == std::array<std::uint8_t, 3>{77, 204, 77});
+    CHECK(encodeTileSidecar(back) == text);
+
+    std::string shortRow = text;
+    shortRow.replace(shortRow.find("\"00 00 32\""), 10, "\"00 32\"");
+    CHECK_FALSE(decodeTileSidecar(shortRow, back, error));
+    CHECK(back.tiles.empty());
+    CHECK(error.find("\"shape\" row 1 has 2 values") != std::string::npos);
+    std::string badValue = text;
+    badValue.replace(badValue.find("\"00 00 32\""), 10, "\"00 9x 32\"");
+    CHECK_FALSE(decodeTileSidecar(badValue, back, error));
+    CHECK(error.find("column 1") != std::string::npos);
+}
+
+TEST_CASE("tile sidecar: binary (version 1) round trip, and bad files refused") {
+    TileMap m = makeTileMap(3, 2);
+    m.at(2, 1) = tile(-3, TilePreset::Inner, 2, 7);
+    m.at(2, 1).color = {1, 2, 3};
+    m.at(0, 1).level = 300;
+    const std::string bytes = encodeTileSidecarBinary(m);
     CHECK(bytes.size() == 16 + 6 * 8);
     CHECK(bytes.substr(0, 4) == "DGTL");
     TileMap back;
@@ -251,7 +283,7 @@ TEST_CASE("tile sidecar: round trip, and bad files refused") {
     CHECK(back.at(0, 1).level == 300);
     CHECK(back.at(1, 0).color == std::array<std::uint8_t, 3>{77, 204, 77});
 
-    CHECK_FALSE(decodeTileSidecar("DGTX" + bytes.substr(4), back, error));
+    CHECK_FALSE(decodeTileSidecar("DGTX" + bytes.substr(4), back, error)); // neither binary nor text
     CHECK(back.tiles.empty());
     CHECK_FALSE(decodeTileSidecar(bytes.substr(0, bytes.size() - 1), back, error));
     CHECK(error.find("bytes") != std::string::npos);
@@ -285,3 +317,6 @@ TEST_CASE("level metadata and level kinds (the core loader's hooks for modules)"
     registerLevelLoader(kind);
     CHECK(findLevelLoader(json::parse(R"({"test_kind": "x"})")) == nullptr);
 }
+
+
+

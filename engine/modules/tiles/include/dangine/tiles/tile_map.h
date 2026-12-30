@@ -4,10 +4,17 @@
 // four corner heights and a centre height above its base; the top is drawn and collides as four
 // triangles fanned around the centre, and walls fill the height gaps between neighbours.
 //
-// The data lives in a sidecar file next to the level JSON (`<name>.tiles`, little-endian):
-//   char[4] "DGTL"; u32 version = 1; u32 width; u32 height;   tiles, x across, z down
-//   i16 level[w*h]; u8 preset[w*h]; u8 rotation[w*h]; u8 material[w*h]; u8 color[w*h*3]
-// Arrays are row-major (z, then x); tile (x, z) covers world [x, x+1) x [z, z+1).
+// The data lives in a sidecar file next to the level JSON (`<name>.tiles`): text, so a damaged file
+// shows where and can be mended by hand. Version 2 is JSON with one line per row of tiles (z down,
+// x across) in each layer, the values right-aligned so the columns line up:
+//   {"version": 2, "width": w, "height": h,
+//    "level":    [" 4  4  3 ...", ...],   base height in 0.5 m steps
+//    "shape":    ["00 21 32 ...", ...],   preset digit, then rotation digit
+//    "material": ["2 2 2 ...", ...],      material id; 0 = vertex colour
+//    "color":    ["4dcc4d ...", ...]}     vertex colour, rrggbb hex
+// Version 1, binary (char[4] "DGTL"; u32 version = 1; u32 width; u32 height; i16 level[w*h]; u8
+// preset[w*h]; u8 rotation[w*h]; u8 material[w*h]; u8 color[w*h*3], little-endian), still reads.
+// Tile (x, z) covers world [x, x+1) x [z, z+1).
 //
 //   TileMap map;
 //   std::string error;
@@ -75,11 +82,13 @@ glm::vec3 tileTopCentre(const TileMap& map, int x, int z);
 // matches the drawn mesh and the collision exactly. 0 outside the map (where the edge walls end).
 float tileHeightAt(const TileMap& map, float x, float z);
 
-// The sidecar format (top of this file). Decoding checks the magic, the version and the size; on a
-// bad file it returns false with `error` set and leaves `out` empty.
-inline constexpr std::uint32_t kSidecarVersion = 1;
+// The sidecar format (top of this file). Decoding reads either version and checks it whole (every row's
+// count and value); on a bad file it returns false with `error` naming the layer, row and column, and
+// leaves `out` empty. Encoding writes version 2 (text); encodeTileSidecarBinary writes version 1.
+inline constexpr int kSidecarVersion = 2;
 bool decodeTileSidecar(std::string_view bytes, TileMap& out, std::string& error);
 std::string encodeTileSidecar(const TileMap& map);
+std::string encodeTileSidecarBinary(const TileMap& map);
 // The width and height from a sidecar's header alone (a level list's size column), the file's path
 // relative to the executable ("assets/maps/x.tiles"); false if it is missing or not a sidecar this
 // engine reads.

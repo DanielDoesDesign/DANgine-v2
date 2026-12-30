@@ -46,6 +46,7 @@ struct Registry {
         builtIn(Group::SubViewport, 40, stage::kPixel2d);
         builtIn(Group::Viewport, 10, stage::kPicture);
         builtIn(Group::Viewport, 20, stage::kSmoothSprites);
+        builtIn(Group::Viewport, 28, stage::kOverlays);
         builtIn(Group::Viewport, 30, stage::kHud);
         int order = 10;
         for (const char* n : stage::kDebugStages) builtIn(Group::Debug, order, n), order += 10;

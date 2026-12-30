@@ -1,11 +1,10 @@
 #include "buildings/economy.h"
 #include "common/team.h"
+#include "items/inventory.h"
 
-#include <dangine/combat/team.h>
 #include <dangine/console.h>
 #include <dangine/cvar.h>
 #include <dangine/devtools.h>
-#include <dangine/loot/pickup.h>
 
 #include <array>
 #include <format>
@@ -14,52 +13,51 @@
 namespace squadfare {
 
 using namespace dangine;
-namespace cb = dangine::combat;
-namespace lt = dangine::loot;
 
 namespace {
-std::array<int, 3> gGold{}; // per team: 0 none, 1 allies, 2 enemies
-CVar* gStartGold = nullptr;
+std::array<int, 3> gGems{}; // per team: 0 none, 1 allies, 2 enemies
+CVar* gStartGems = nullptr;
+Scene* gScene = nullptr;
 
-void resetGold() {
-    const int start = gStartGold ? gStartGold->asInt() : 0;
-    gGold = {0, start, start};
+void resetGems() {
+    const int start = gStartGems ? gStartGems->asInt() : 0;
+    gGems = {0, start, start};
 }
-bool validTeam(int team) { return team >= 0 && team < static_cast<int>(gGold.size()); }
+bool validTeam(int team) { return team >= 0 && team < static_cast<int>(gGems.size()); }
 } // namespace
 
 void registerEconomy(Scene& scene) {
-    gStartGold = cvars().add("sf_start_gold", "10", "Squadfare: gold each team starts a level with");
-    resetGold();
+    gScene = &scene;
+    gStartGems = cvars().add("sf_start_gems", "10", "Squadfare: gems each team starts a level with");
+    resetGems();
     scene.levelHooks.clearing = [prev = std::move(scene.levelHooks.clearing)](Scene& s) {
         if (prev) prev(s);
-        resetGold();
+        resetGems();
     };
-    lt::onCollected([](Scene& s, EntityId collector, const std::string& item, int count) {
-        if (item != "coin") return;
-        const cb::Team* t = s.registry.get<cb::Team>(collector);
-        addGold(t ? t->id : kPlayerTeam, count);
-    });
-    console().addCommand("sf_gold", "sf_gold <amount> [team=1]: set a team's gold",
+    console().addCommand("sf_gems", "sf_gems <amount> [team=1]: set a team's gems",
                          [](const Console::Args& a, std::string& out) {
-                             if (a.size() < 2) return void(out += std::format("gold {} / {}\n", gGold[1], gGold[2]));
+                             if (a.size() < 2) return void(out += std::format("gems {} / {}\n", gGems[1], gGems[2]));
                              const int team = a.size() > 2 ? std::stoi(a[2]) : kPlayerTeam;
                              if (!validTeam(team)) return void(out += "no such team\n");
-                             gGold[team] = std::stoi(a[1]);
-                             out += std::format("team {} gold {}\n", team, gGold[team]);
+                             gGems[team] = std::stoi(a[1]);
+                             out += std::format("team {} gems {}\n", team, gGems[team]);
                          });
-    watch("sf_gold", [] { return static_cast<double>(gGold[kPlayerTeam]); }, "Squadfare: the player's team's gold");
+    watch("sf_gems", [] { return static_cast<double>(gGems[kPlayerTeam]); }, "Squadfare: the player's team's gems");
+    watch("sf_coins", [] {
+        const Inventory* inv = gScene ? gScene->registry.get<Inventory>(gScene->playerEntity) : nullptr;
+        return static_cast<double>(inv ? inv->get("coin") : 0);
+    }, "Squadfare: the player's own coins");
 }
 
-int teamGold(int team) { return validTeam(team) ? gGold[team] : 0; }
+int teamGems(int team) { return validTeam(team) ? gGems[team] : 0; }
 
-void addGold(int team, int amount) {
-    if (validTeam(team)) gGold[team] += amount;
+void addGems(int team, int amount) {
+    if (validTeam(team)) gGems[team] += amount;
 }
 
-bool spendGold(int team, int amount) {
-    if (!validTeam(team) || gGold[team] < amount) return false;
-    gGold[team] -= amount;
+bool spendGems(int team, int amount) {
+    if (!validTeam(team) || gGems[team] < amount) return false;
+    gGems[team] -= amount;
     return true;
 }
 

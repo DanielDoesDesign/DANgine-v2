@@ -43,7 +43,7 @@ inline constexpr int kRing = 3; // 0, 1, 2 = axes[0..2]
 inline constexpr int kPlane = 4;
 inline constexpr float kPlaneNear = 0.2f, kPlaneFar = 0.42f; // the square, as parts of the length along each axis
 // Rotate mode's rings: ringHandle(i) turns about ringAxes[i]. Ring 1 (yaw) is kRing; 0 (pitch)
-// and 2 (roll) are the full gizmo's. Handle ids: 0-2 axes, 3 yaw ring, 4-6 planes, 7 pitch, 8 roll.
+// and 2 (roll). Handle ids: 0-2 axes, 3 yaw ring, 4-6 planes, 7 pitch, 8 roll.
 inline constexpr int kRingPitch = 7, kRingRoll = 8;
 constexpr int ringHandle(int i) { return i == 1 ? kRing : i == 0 ? kRingPitch : kRingRoll; }
 constexpr int ringIndex(int handle) { return handle == kRing ? 1 : handle == kRingPitch ? 0 : handle == kRingRoll ? 2 : -1; }
@@ -55,7 +55,7 @@ struct Handles {
     float length = 1.0f; // world length of an axis handle, and the ring's radius
     Mode mode = Mode::Move;
     glm::vec3 ringAxes[3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}; // what each ring turns about (unit)
-    bool ringOn[3] = {false, true, false};                     // the yaw ring only, unless the full gizmo
+    bool ringOn[3] = {false, true, false};                     // which rings are drawn and picked (the editor: all)
 };
 
 // The two axes spanning plane handle kPlane + n: (axes[(n + 2) % 3], axes[(n + 1) % 3]), in the

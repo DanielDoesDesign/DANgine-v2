@@ -58,7 +58,7 @@ std::string lastGuardLine() {
 
 TEST_CASE("the frame's stages: A and B built in, C and D fixed") {
     CHECK(names(Group::SubViewport) == Names{"sky", "world", "sprites", "pixel 2d"});
-    CHECK(names(Group::Viewport) == Names{"picture", "smooth sprites", "hud"});
+    CHECK(names(Group::Viewport) == Names{"picture", "smooth sprites", "overlays", "hud"});
     CHECK(names(Group::Debug) == Names{"world debug", "screen debug", "dev tools ui"});
     CHECK(names(Group::Editor) == Names{"editor overlay", "editor ui"});
     CHECK(render::groupLetter(Group::SubViewport) == 'A');
@@ -80,7 +80,7 @@ TEST_CASE("A and B are open: a stage is added, listed by order and removed; clas
     REQUIRE(id != 0);
     QuietAsserts quiet;
     CHECK(std::string(render::stageName(id)) == "regression minimap");
-    CHECK(names(Group::Viewport) == Names{"picture", "smooth sprites", "regression minimap", "hud"});
+    CHECK(names(Group::Viewport) == Names{"picture", "smooth sprites", "regression minimap", "overlays", "hud"});
 
     const auto before = guard::trips();
     CHECK(render::addStage(Group::Viewport, "regression minimap", 26, "regression") == 0); // the name is taken
@@ -90,7 +90,7 @@ TEST_CASE("A and B are open: a stage is added, listed by order and removed; clas
     CHECK(guard::trips() == before + 4);
 
     CHECK(render::removeStage(id));
-    CHECK(names(Group::Viewport) == Names{"picture", "smooth sprites", "hud"});
+    CHECK(names(Group::Viewport) == Names{"picture", "smooth sprites", "overlays", "hud"});
     CHECK_FALSE(render::removeStage(idOf("sky"))); // built in
     CHECK_FALSE(render::removeStage(id));          // gone already
     CHECK(guard::trips() == before + 6);

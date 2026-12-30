@@ -1,4 +1,5 @@
 #include <dangine/chunk_entities.h>
+#include <dangine/level_pos.h>
 #include <dangine/levels.h>
 #include <dangine/dangine.h>
 #include <dangine/components.h>
@@ -168,8 +169,10 @@ ChunkEntityState& ensureState(Scene& scene, const json& level) {
         const std::string type = e.value("type", std::string());
         auto it = s.footprints.find(type);
         if (it == s.footprints.end()) it = s.footprints.emplace(type, probeFootprint(scene, type)).first;
-        const glm::vec2 at(e["pos"][0].get<float>(), e["pos"][1].get<float>());
-        const float yaw = e.value("yaw", 0.0f), scale = e.value("scale", 1.0f);
+        const glm::vec2 at = entryXZ(e);
+        const float yaw = e.value("yaw", 0.0f);
+        const glm::vec3 s = entryScale(e);
+        const glm::vec2 scale(s.x, s.z);
         glm::vec2 lo = at, hi = at;
         for (int i = 0; i < 4; ++i) {
             const glm::vec2 corner((i & 1) ? it->second.hi.x : it->second.lo.x, (i & 2) ? it->second.hi.y : it->second.lo.y);

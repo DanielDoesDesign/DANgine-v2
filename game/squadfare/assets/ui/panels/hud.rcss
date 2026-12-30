@@ -50,7 +50,30 @@ span { display: inline-block; }
     border: 1px rgba(150, 100, 20, 255);
     border-radius: 4px;
 }
+/* The team's gems (docs/design/ECONOMY.md), under your own coins: a square tile for the crystal. */
+.gems { color: rgba(120, 230, 255, 255); height: 8px; margin-top: 2px; }
+.gem {
+    width: 6px;
+    height: 6px;
+    margin: 1px 4px 0px 0px;
+    background-color: rgba(90, 210, 255, 255);
+    border: 1px rgba(30, 90, 150, 255);
+}
+/* The team's power level: used / produced (buildings/power.h); red when low. */
+.power { color: rgba(255, 240, 140, 255); height: 8px; margin-top: 2px; }
+.power.low { color: rgba(255, 90, 78, 255); }
+.bolt {
+    width: 4px;
+    height: 6px;
+    margin: 1px 5px 0px 1px;
+    background-color: rgba(255, 230, 90, 255);
+    border: 1px rgba(150, 120, 20, 255);
+}
+.power.low .bolt { background-color: rgba(255, 90, 78, 255); }
 #commands { margin-top: 5px; }
+/* CTF: the captures, ours - theirs, and the target (game_types/ctf.h). */
+.ctf { margin-top: 5px; height: 8px; color: rgba(255, 219, 89, 255); }
+.ctf .tag { width: 46px; }
 #commands .tag { width: 46px; }
 
 /* Top centre: HP, SP, JET. */

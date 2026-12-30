@@ -32,14 +32,14 @@ void registerEditorCommands(Editor& editor) {
     watch("ed_profile", [] { return editorLookDockedLaptop(); }, "editor: the bar's look profile switch, 0 Docked, 1 Laptop (-1: no profiles of those names)");
     watch("ed_light", [] { return editorLookLight() ? 1.0 : 0.0; }, "editor: 1 while its look is light (the bar's Light / Dark switch, or a light theme)");
     watch("ed_selected", [ed] { return static_cast<double>(ed->selected()); }, "editor: selected entity index (-1 none)");
-    watch("ed_tab", [ed] { return static_cast<double>(ed->studioTab()); }, "editor: the studio's tab (0 Level, 1 Tables, 2 UI, 3 Effects, 4 Assets)");
-    console().addCommand("ed_tab", "ed_tab [level|tables|ui|effects|assets]: show or switch the studio's tab (audio: the Assets tab, where the player is)",
+    watch("ed_tab", [ed] { return static_cast<double>(ed->studioTab()); }, "editor: the studio's tab (0 Level, 1 Tables, 2 UI, 3 Effects, 4 Assets, 5 Brain)");
+    console().addCommand("ed_tab", "ed_tab [level|tables|ui|effects|assets|brain]: show or switch the studio's tab (audio: the Assets tab, where the player is)",
                          [ed](const Console::Args& a, std::string& out) {
                              if (a.size() > 1) {
                                  using T = Editor::StudioTab;
-                                 ed->setStudioTab(a[1] == "tables" ? T::Tables : a[1] == "ui" ? T::Ui : a[1] == "effects" ? T::Effects : a[1] == "audio" || a[1] == "assets" ? T::Assets : T::Level);
+                                 ed->setStudioTab(a[1] == "tables" ? T::Tables : a[1] == "ui" ? T::Ui : a[1] == "effects" ? T::Effects : a[1] == "audio" || a[1] == "assets" ? T::Assets : a[1] == "brain" ? T::Brain : T::Level);
                              }
-                             static const char* kNames[] = {"level", "tables", "ui", "effects", "assets"};
+                             static const char* kNames[] = {"level", "tables", "ui", "effects", "assets", "brain"};
                              out += std::format("tab {}\n", kNames[static_cast<int>(ed->studioTab())]);
                          });
     console().addCommand("ed_select", "ed_select <entity>: select an entity as a click in the view would (a level one as its entry, a spawned one in the scene tree)",
@@ -74,6 +74,13 @@ void registerEditorCommands(Editor& editor) {
                              const LevelView& view = ed->scene().world.view;
                              out += std::format("scene: ambient {}  fog in ortho {}  backdrop {}  environment-lit {}\n", v(view.light.ambient),
                                                 view.fog.inOrtho ? 1 : 0, view.sky && view.sky->backdrop ? 1 : 0, view.environmentLit ? 1 : 0);
+                         });
+    console().addCommand("ed_cursor", "ed_cursor: the 3D view's cursor ray (origin, direction), what it hits, the editor's state and its ghost",
+                         [ed](const Console::Args&, std::string& out) { out += ed->hasScene() ? ed->cursorText() : std::string("no level\n"); });
+    console().addCommand("ed_place", "ed_place <prefab>: pick a prefab as a click in a Place panel does (the ghost follows the cursor; a click places it)",
+                         [ed](const Console::Args& a, std::string& out) {
+                             if (!ed->hasScene() || a.size() < 2) return void(out += "usage: ed_place <prefab>\n");
+                             out += ed->toPlace(a[1]) ? "placing " + a[1] + "\n" : "no prefab '" + a[1] + "'\n";
                          });
     console().addCommand("ed_levels", "ed_levels: the level files the studio's Open level dialog lists (name, title, kind, size)",
                          [](const Console::Args&, std::string& out) {
@@ -112,9 +119,8 @@ void registerEditorCommands(Editor& editor) {
     watch("ed_sel_y", [ed] { return static_cast<double>(ed->selectionPos().y); }, "editor: selected block's base y");
     watch("ed_sel_z", [ed] { return static_cast<double>(ed->selectionPos().z); }, "editor: selected entry's position z");
     watch("ed_sel_yaw", [ed] { return static_cast<double>(ed->selectionPos().w); }, "editor: selected entry's yaw (degrees)");
-    watch("ed_sel_pitch", [ed] { const auto* it = ed->selectedEntry(); return it ? static_cast<double>(it->value("pitch", 0.0f)) : 0.0; }, "editor: selected entity / block pitch (degrees; the full gizmo)");
-    watch("ed_sel_roll", [ed] { const auto* it = ed->selectedEntry(); return it ? static_cast<double>(it->value("roll", 0.0f)) : 0.0; }, "editor: selected entity / block roll (degrees; the full gizmo)");
-    watch("ed_gizmo_full", [ed] { return ed->gizmoFull() ? 1.0 : 0.0; }, "editor: the full gizmo (its key held: up / down, pitch and roll)");
+    watch("ed_sel_pitch", [ed] { const auto* it = ed->selectedEntry(); return it ? static_cast<double>(it->value("pitch", 0.0f)) : 0.0; }, "editor: selected entity / block pitch (degrees)");
+    watch("ed_sel_roll", [ed] { const auto* it = ed->selectedEntry(); return it ? static_cast<double>(it->value("roll", 0.0f)) : 0.0; }, "editor: selected entity / block roll (degrees)");
     watch("ed_paused", [ed] { return ed->active() && ed->paused() ? 1.0 : 0.0; }, "editor: the studio's 3D view is not focused, so the world is paused (and the engine idles)");
     watch("ed_aim3d", [ed] { return ed->aiming3D() ? 1.0 : 0.0; }, "editor studio: the 3D view holds the mouse");
     watch("ed_looking", [ed] { return ed->looking() ? 1.0 : 0.0; }, "editor: right click held, the mouse looks and WASD fly");
@@ -132,7 +138,7 @@ void registerEditorCommands(Editor& editor) {
     watch("ed_cam_y", [ed] { return ed->viewCamera().position.y; }, "editor: the 3D view's camera position, y");
     watch("ed_cam_z", [ed] { return ed->viewCamera().position.z; }, "editor: the 3D view's camera position, z");
     watch("ed_cam_yaw", [ed] { return glm::degrees(ed->viewCamera().yaw); }, "editor: the 3D view's camera yaw, degrees");
-    watch("ed_sel_scale", [ed] { return static_cast<double>(ed->selectionScale()); }, "editor: selected entity's scale");
+    watch("ed_sel_scale", [ed] { return static_cast<double>(ed->selectionScale()); }, "editor: selected entity's scale (x)");
     watch("ed_storey", [ed] { return static_cast<double>(ed->storey()); }, "editor: the storey Wall, Floor and the shape tools work on");
     watch("ed_storeys", [ed] { return static_cast<double>(ed->storeyCount()); }, "editor: storeys in the level");
     watch("ed_help", [ed] { return ed->helpOpen() ? 1.0 : 0.0; }, "editor: the F1 help window is open");
@@ -200,7 +206,7 @@ void registerEditorCommands(Editor& editor) {
                      else if (what == "rotate") ed->rotate(f(2));
                      else if (what == "delete") ed->remove();
                      else if (what == "dup") ed->duplicate();
-                     else if (what == "place" && a.size() > 4) ed->place(a[2], {f(3), f(4)}, f(5));
+                     else if (what == "place" && a.size() > 4) ed->place(a[2], {f(3), ed->floorAt({f(3), f(4)}), f(4)}, f(5));
                      else if (what == "paint" && a.size() > 4) ed->paint({static_cast<int>(f(3)), static_cast<int>(f(4))}, a[2] == "wall");
                      else if (what == "sculpt") ed->sculpt({f(2), f(3)}, f(4));
                      else if (what == "height" && a.size() > 4) ed->shapeCommand("height", {static_cast<int>(f(2)), static_cast<int>(f(3))}, f(4), a.size() > 5 && a[5] == "ceiling");

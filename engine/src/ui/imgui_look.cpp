@@ -31,8 +31,9 @@ constexpr FontFile kWindows[] = {{"Segoe UI", "segoeui.ttf"}, {"Calibri", "calib
 
 constexpr float kMinSize = 10.0f, kMaxSize = 32.0f;
 
-unsigned int loaderFlags(int hinting, bool bold) {
+unsigned int loaderFlags(int hinting, bool bold, bool italic) {
     unsigned int flags = hinting == 0 ? ImGuiFreeTypeLoaderFlags_NoHinting : hinting == 1 ? ImGuiFreeTypeLoaderFlags_LightHinting : 0u;
+    if (italic) flags |= ImGuiFreeTypeLoaderFlags_Oblique; // slanted by FreeType: no italic file needed
     return bold ? flags | ImGuiFreeTypeLoaderFlags_Bold : flags;
 }
 
@@ -130,21 +131,21 @@ const std::vector<UiFontChoice>& availableUiFonts() {
     return fonts;
 }
 
-ImFont* loadUiFont(std::string_view name, int hinting, bool bold) {
+ImFont* loadUiFont(std::string_view name, int hinting, bool bold, bool italic) {
     const std::vector<UiFontChoice>& fonts = availableUiFonts();
     auto it = std::find_if(fonts.begin(), fonts.end(), [&](const UiFontChoice& f) { return f.name == name; });
     if (it == fonts.end()) it = fonts.begin();
     ImGuiIO& io = ImGui::GetIO();
     if (it == fonts.end() || !std::filesystem::exists(it->path)) { // no font files (a test folder): ImGui's own
-        if (bold) return nullptr;
+        if (bold || italic) return nullptr;
         static ImFont* fallback = io.Fonts->AddFontDefaultVector();
         return fallback;
     }
-    static std::map<std::tuple<std::string, int, bool>, ImFont*> loaded;
-    ImFont*& font = loaded[{it->path, hinting, bold}];
+    static std::map<std::tuple<std::string, int, bool, bool>, ImFont*> loaded;
+    ImFont*& font = loaded[{it->path, hinting, bold, italic}];
     if (!font) {
         ImFontConfig config;
-        config.FontLoaderFlags = loaderFlags(hinting, bold);
+        config.FontLoaderFlags = loaderFlags(hinting, bold, italic);
         font = io.Fonts->AddFontFromFileTTF(it->path.c_str(), 16.0f, &config); // sizes are on demand
         if (!font) log::warn("ui look: could not load the font {}", it->path);
     }

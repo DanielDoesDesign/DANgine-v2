@@ -2,7 +2,7 @@
   "name": "flatland",
   "title": "Flatland",
   "description": "A test level to prototype gameplay elements on completly flat ground",
-  "modes": ["free", "war"],
+  "modes": ["free", "war", "ctf"],
   "tiles": "maps/flatland.tiles",
   "entities": [
     {"type": "flag", "pos": [83.984, 0.21, 93.15], "yaw": -180.0, "name": "Flag2", "team": 1},
@@ -24,6 +24,8 @@
     {"type": "spawn_point", "pos": [19.678, 0.46, 14.689], "yaw": 0.0, "name": "spawnpoint6", "team": 2, "groups": ["spawn_any", "spawn_team2"]},
     {"type": "player_start", "pos": [57.533, 0.01, 52.482], "yaw": 0.0, "name": "freespawn", "groups": ["spawn_any", "spawn_freeroam"]},
     {"type": "portal", "pos": [59.76, 0.161, 51.309], "yaw": 0.0, "name": "PortalObject"},
-    {"type": "tower", "pos": [54.145, 0.247, 54.412], "yaw": 0.0, "name": "Tower"}
+    {"type": "tower", "pos": [54.145, 0.247, 54.412], "yaw": 0.0, "name": "Tower"},
+    {"type": "generator", "pos": [32.5, 0.0, 17.5], "yaw": -90.0, "name": "EnemyGenerator", "team": 2},
+    {"type": "flag_stand", "pos": [10.056, 0.0, 9.007], "yaw": 0.0, "name": "FlagStand2", "team": 2}
   ]
 }

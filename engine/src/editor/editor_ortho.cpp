@@ -144,9 +144,8 @@ int Editor::orthoGizmoPick(const OrthoView& v, glm::vec2 mouse) {
     const glm::vec2 d = mouse - a;
     if (mode == static_cast<int>(Gizmo::Rotate)) return std::abs(glm::length(d) - kRingRadius) < kSlack ? 3 : -1;
     if (mode == static_cast<int>(Gizmo::Move) && std::abs(d.x) <= kCentre + 1.0f && std::abs(d.y) <= kCentre + 1.0f) return 2;
-    const bool up = blockSel_ || axisOf(v.v) != 1 || mode == static_cast<int>(Gizmo::Scale); // entities never move in Y
     if (segmentDistance(mouse, a + glm::vec2(kCentre, 0.0f), a + glm::vec2(kArrow + 2.0f, 0.0f)) < kSlack) return 0;
-    if (up && segmentDistance(mouse, a - glm::vec2(0.0f, kCentre), a - glm::vec2(0.0f, kArrow + 2.0f)) < kSlack) return 1;
+    if (segmentDistance(mouse, a - glm::vec2(0.0f, kCentre), a - glm::vec2(0.0f, kArrow + 2.0f)) < kSlack) return 1;
     return -1;
 }
 
@@ -163,13 +162,13 @@ bool Editor::orthoGizmo(OrthoView& v, ImVec2 mid, bool hovered) {
         dragFrom_ = mouse;
         dragRecorded_ = false;
         orthoStartYaw_ = it->value("yaw", 0.0f);
-        scaleStart_ = it->value("scale", 1.0f);
+        scaleStart_ = entryScaleOf(*it);
         if (blockSel_) {
             orthoStartPos_ = vec3Of((*it)["pos"]);
             orthoStartSize_ = vec3Of((*it)["size"]);
         } else {
             const glm::vec2 xz = entryPos(*it);
-            orthoStartPos_ = {xz.x, 0.0f, xz.y};
+            orthoStartPos_ = {xz.x, entryHeight(selected_), xz.y};
         }
         const glm::vec3 p = orthoAnchor();
         const glm::vec2 d = mouse - (glm::vec2(glm::dot(p, v.u), glm::dot(p, v.v)) - v.centre) * v.scale;
@@ -212,8 +211,8 @@ bool Editor::orthoGizmo(OrthoView& v, ImVec2 mid, bool hovered) {
         changed();
         return true;
     }
-    if (gizmo_ == Gizmo::Scale) { // an entity: uniform, either handle
-        scaleEntityBy(orthoHandle_ == 0 ? d.x : -d.y, fine);
+    if (gizmo_ == Gizmo::Scale) { // an entity: along the axis the handle points, as a block's size
+        scaleEntityBy(orthoScaleAxis(v, orthoHandle_), orthoHandle_ == 0 ? d.x : -d.y, fine);
         return true;
     }
     // Move: along the handle's world axis (the centre: both of the view's), snapped on those only.
@@ -224,8 +223,8 @@ bool Editor::orthoGizmo(OrthoView& v, ImVec2 mid, bool hovered) {
     };
     if (orthoHandle_ != 1) along(v.u, d.x);
     if (orthoHandle_ != 0) along(v.v, d.y);
-    if (!blockSel_) { // entities: the floor plane (their height follows the ground)
-        moveTo({pos.x, pos.z});
+    if (!blockSel_) { // entities: along the view's axes, Y included (Front, Side)
+        moveTo(pos);
         return true;
     }
     if (glm::all(glm::lessThan(glm::abs(pos - vec3Of((*it)["pos"])), glm::vec3(1e-4f)))) return true;
@@ -267,7 +266,6 @@ void Editor::drawOrthoGizmo(BLContext& c, const OrthoView& v, double mx, double 
     const bool scale = mode == static_cast<int>(Gizmo::Scale);
     for (int handle = 0; handle < 2; ++handle) {
         const glm::vec3 axis = handle == 0 ? v.u : v.v;
-        if (!scale && handle == 1 && !blockSel_ && axisOf(axis) == 1) continue; // entities never move in Y
         const BLRgba32 color = look(handle, axisColor(scale ? orthoScaleAxis(v, handle) : axisOf(axis)));
         const double dx = handle == 0 ? 1.0 : 0.0, dy = handle == 0 ? 0.0 : -1.0, nx = -dy, ny = dx;
         const double from = kCentre * k, to = kArrow * k;

@@ -61,9 +61,10 @@ rebindable in F12 > Settings > Bindings (kept in engine_settings.json); the othe
 | `ed_env` | ed_env: the open level's environment (the Lighting panel): its own or the game's, and what the scene shows |
 | `ed_levels` | ed_levels: the level files the studio's Open level dialog lists (name, title, kind, size) |
 | `ed_new_level` | ed_new_level <name> [title] [w h]: File > New level: write a level of the game's format and open it (w h: its size fields, as the world size; an existing file is kept) |
+| `ed_place` | ed_place <prefab>: pick a prefab as a click in a Place panel does (the ghost follows the cursor; a click places it) |
 | `ed_quick` | ed_quick [<id> 0\|1]: Quick Edit's panels (the bar's Panels), * shown; or show / hide one |
 | `ed_select` | ed_select <entity>: select an entity as a click in the view would (a level one as its entry, a spawned one in the scene tree) |
-| `ed_tab` | ed_tab [level\|tables\|ui\|effects\|audio\|assets]: show or switch the studio's tab |
+| `ed_tab` | ed_tab [level\|tables\|ui\|effects\|assets\|brain]: show or switch the studio's tab (audio: the Assets tab, where the player is) |
 | `ed_tables` | ed_tables [open\|close\|<table>]: the Data tables window (a table: its tab brought forward); lists the tables (rows, tweaked cells) |
 | `ed_tools` | the editor's tools for this level (keys, * current) and the selection's actions |
 | `ed_ui` | ed_ui [panel]: the panel the studio's UI tab shows (lists them) |
@@ -111,6 +112,7 @@ rebindable in F12 > Settings > Bindings (kept in engine_settings.json); the othe
 | `pt_stop` | pt_stop <id\|all>: stop a playing effect (its particles live out) |
 | `quests` | show the quest journal |
 | `quit` | exit the engine |
+| `r_layers` | r_layers: the viewport (B), the debug target (C) and the editor target (D) as last drawn: B's size and hash, C's and D's drawn pixels (they are shown over B, never drawn into it) |
 | `r_stages` | list the frame's stages, bottom to top: A sub-viewport and B viewport (the game, open), C debug and D editor (development, fixed) |
 | `r_window_size` | r_window_size <w> <h>: size the window in pixels (leaves fullscreen) |
 | `reflect_types` | reflect_types [type]: the reflected types (components marked *), or one type's fields |
@@ -123,7 +125,7 @@ rebindable in F12 > Settings > Bindings (kept in engine_settings.json); the othe
 | `scene_go` | scene_go <state>: ask the scene state machine for a transition |
 | `scene_graph` | scene_graph: the entities as a tree (children under their parent): id, kind, category, local position |
 | `scene_hide` | scene_hide <entity> 0\|1: the scene tree's eye: hide an entity (and its children) in the view, gameplay unchanged |
-| `scene_layer` | scene_layer <sky\|world\|sprites\|frame2d\|screen\|overlay\|debug> 0\|1: hide or show a layer of the frame (a view setting, not saved) |
+| `scene_layer` | scene_layer <layer> 0\|1: hide or show a stage of the frame (sky, world, sprites, pixel_2d, picture, smooth_sprites, hud, a game's own; debug = C, editor = D). A view setting, not saved |
 | `scene_tree` | scene_tree: the frame's layers (-name: hidden), then the entities by parent: id, kind, [level n] or [spawned], panel=, hidden, eye-off |
 | `scenes` | scenes: the scene state machine's running states (bottom first) and any request |
 | `services` | services: the engine's services (services.h): each one's backend, the backends it has, its state |
@@ -179,7 +181,6 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `bind_fly_up` | `Space` | key (editor): Fly up (noclip, the fly camera) |
 | `bind_forward` | `W` | key: Move forward |
 | `bind_forward_pad` | `Pad LS Up` | controller button: Move forward |
-| `bind_gizmo_full` | `Left Ctrl` | key (editor): Hold for the full gizmo (up / down, pitch and roll rings) |
 | `bind_gizmo_move` | `T` | key (editor): Gizmo: move |
 | `bind_gizmo_rotate` | `Y` | key (editor): Gizmo: rotate |
 | `bind_gizmo_scale` | `U` | key (editor): Gizmo: scale |
@@ -192,6 +193,7 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `bind_overlay` | `F1` | key (engine): Debug overlay |
 | `bind_right` | `D` | key: Strafe right |
 | `bind_right_pad` | `Pad LS Right` | controller button: Strafe right |
+| `bind_rotate_left` | `R` | key (editor): Rotate left: what is being placed (the ghost, the tile brush), else the selection |
 | `bind_run` | `Left Shift` | key: Run |
 | `bind_run_pad` | `Pad L3` | controller button: Run |
 | `bind_studio` | `F10` | key (engine): Open the studio: the game stops, the level opens as from its file |
@@ -211,10 +213,10 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `dev_font_size` | `16` | the engine's ImGui tooling: text size in pixels (10..32) |
 | `dev_overlay` | `0` | show the developer overlay (F1); for this run only, never saved |
 | `dev_theme` | `Retro` | the engine's ImGui tooling (F12 menu, console, overlay): theme preset (Retro, Dark, Light, Classic, Slate) |
-| `draw_backend` | `gl` | what draws draw.h's shapes: gl (the renderer's overlay lines and 2D canvas) or blend2d (anti-aliased, on a Blend2D canvas) |
 | `ed_areas` | `0` | editor: outline the dungeon's areas (a colour each) and portals in the 3D and ortho views |
 | `ed_gizmo_size` | `0.14` | editor: gizmo handle length as a part of the view height |
 | `ed_pixel_view` | `0` | editor: the 3D view's iso camera drawn the game's pixel way (Editor settings > Display) |
+| `ed_place_step` | `90` | editor: degrees Rotate left (bind_rotate_left) turns the Place ghost and the selection (a game's grid placing: always 90) |
 | `ed_right_click` | `0` | editor in game: right click 0 toggles the cursor (free / captured), 1 hold to look (the cursor is free otherwise) |
 | `ed_studio_return` | `0` | editor: F10 from the game opens the studio with the game 0 paused (F4 resumes it), 1 stopped |
 | `ed_wire` | `0` | editor: white full-resolution wireframe over the level geometry |
@@ -249,10 +251,9 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `prof_on` | `0` | profiler: time the frame's zones (DANGINE_ZONE); the Profiler window (prof_window) turns it on |
 | `prof_refresh` | `0.5` | the Profiler window: seconds between its numbers' updates (it measures every frame) |
 | `prof_window` | `0` | the Profiler window (frame times, zones), in play too; showing it turns the profiler on (prof_on) |
-| `r_actor_probe` | `0` | debug: the actor layer counts the player's pixels and reads the world's depth under it (r_player_pixels, r_probe_*); costs a GPU stall per frame |
 | `r_aniso` | `1` | anisotropic filtering samples (1 = off; blurs everything on some drivers) |
 | `r_brightness` | `1.0` | brightness of the 3D scene (gamma; 1 = as made, higher lifts the shadows) |
-| `r_contrast` | `1.0` | contrast of the shown picture (world and actor layer, not the UI): 1 = as made, higher pushes colours from mid-grey |
+| `r_contrast` | `1.0` | contrast of the shown picture (world and smooth sprites, not the UI): 1 = as made, higher pushes colours from mid-grey |
 | `r_cull` | `1` | skip level meshes (terrain chunks, dungeon parts, blocks) outside the view; 0 draws them all |
 | `r_debug_draw` | `1` | debug drawing (lines, boxes, arrows, floating text) over the frame; 0 hides it |
 | `r_fit` | `1` | internal width follows the window aspect so the image fills the screen |
@@ -266,6 +267,7 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `r_lod_bias` | `-1` | mipmap bias: negative keeps distant textures crisp (0 = smoothest) |
 | `r_mipmaps` | `1` | texture filtering: 1 = mipmaps (calm at a distance), 0 = raw pixels (shimmer) |
 | `r_show_collision` | `0` | debug: draw the collision shapes near the camera as lines (orange solids, green terrain) |
+| `r_smooth_probe` | `0` | debug: the smooth sprites stage counts the player's pixels and reads the world's depth under it (r_player_pixels, r_probe_*); costs a GPU stall per frame |
 | `r_vsync` | `1` | wait for vertical sync |
 | `r_standin_debug` | `0` | 1: a tag over each smooth model: green SHEET (its baked sheet), orange LIVE (rendered live); white just after it switched |
 | `r_standin_tilt` | `10` | smooth models (ModelVisual::smooth): degrees of pitch or roll past which the baked sheet gives way to the live picture |
@@ -276,6 +278,8 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `snd_music` | `1` | audio: the music bus's volume (0..1) |
 | `snd_sfx` | `1` | audio: the sound effects bus's volume (0..1) |
 | `snd_ui` | `1` | audio: the UI bus's volume (0..1) |
+| `tl_chunks` | `0` | tile map: the chunks' borders on the level (every 16 tiles), part of the world |
+| `tl_grid` | `0` | tile map: the tile grid and its crease lines on the level, part of the world (under what stands on it) |
 | `ui_high_res` | `1` | 0: high-resolution panels (PanelManager::setHighResolution) draw at the canvas's pixels like the rest |
 | `ui_scale` | `0` | 2D overlay pixel size (0 = auto: about 400 UI lines, never below 1 pixel) |
 | `ui_theme` | `` | the game's UI theme by name (assets/ui/themes/<name>.rcss; ui_themes); empty: the first |
@@ -286,8 +290,13 @@ Change with `set <name> <value>`, read with `get <name>`.
 ## Commands
 | Command | What it does |
 |---|---|
-| `sf_building` | sf_building <kind> <x> <z> [team] [health]: a building on the ground (command, spawner, turret, small_turret, generator) |
+| `sf_assets` | sf_assets [team=1]: a team's gems, power and buildings (standing, down, damaged) |
+| `sf_bmenu_press` | sf_bmenu_press <i>: presses button i of the open building menu, as Interact on it |
+| `sf_bot` | sf_bot <agent>: what that bot knows (itself, its base, its team, its teammates' claims; docs/design/AI.md) |
+| `sf_build` | sf_build <agent\|player> <kind> <x> <z>: the agent builds there as it would by hand (its reach, its team's gems) |
+| `sf_building` | sf_building <kind> <x> <z> [team] [health]: a building on the ground (command, spawner, turret, small_turret, generator, gem_deposit, ...: buildings.csv) |
 | `sf_carry` | sf_carry: pick up the carryable under the cursor at once (as holding E) |
+| `sf_ctf` | sf_ctf [score <team> <n>]: the CTF score, or set a team's |
 | `sf_data_dump` | sf_data_dump [file]: every data table's rows as the game holds them, field by field (to the file, else here) |
 | `sf_ed_brush` | sf_ed_brush <tileset\|texture\|colour\|height> [size or radius] [preset or material or delta] [rotation] [level]: the tile editor's brush |
 | `sf_ed_paint` | sf_ed_paint <x> <z>: one dab of the tile editor's brush at that tile (its mode, size, preset...) |
@@ -295,8 +304,8 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `sf_ed_tiles_save` | sf_ed_tiles_save: write the level's tile sidecar (next to the executable and in the source tree) |
 | `sf_ed_tiles_undo` | sf_ed_tiles_undo: undo the tile editor's last stroke |
 | `sf_fire` | sf_fire [projectile] [x z]: launch a projectile (projectiles.csv) from the player, towards (x, z) or along the view |
+| `sf_gems` | sf_gems <amount> [team=1]: set a team's gems |
 | `sf_give` | sf_give <item> <n>: add to the player's inventory (coin, bullets, grenades, discs) |
-| `sf_gold` | sf_gold <amount> [team=1]: set a team's gold |
 | `sf_hp` | sf_hp <percent>: set the player's health (to try the experimental low-health texels) |
 | `sf_interact` | sf_interact: use the interactable in focus, as the interact key (E) |
 | `sf_knockback` | sf_knockback fx fy fz [damp=5]: shove the player (m/s at mass 1, divided by its mass) |
@@ -307,8 +316,9 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `sf_mobs_near` | sf_mobs_near x z r: the mobs within r of (x, z): position, brain state, target, flow vector |
 | `sf_move_reload` | reload assets/data/movement.csv and apply the player row to the player |
 | `sf_pitch` | sf_pitch [0..6\|auto]: hold the arm at a pitch level (3 flat, 6 the highest: +30 degrees), or follow the cursor again (auto, the default) |
-| `sf_place` | sf_place: toggle building placement (the B key) |
-| `sf_place_at` | sf_place_at <x> <z>: build a small turret at that tile for the player's team, as a click would |
+| `sf_place` | sf_place [kind]: toggle building placement (sf_key_place); with a kind (buildings.csv: small_turret, gem_extractor...), place that kind from now on |
+| `sf_place_at` | sf_place_at <x> <z>: build the kind being placed (sf_place; a small turret at first) at that tile for the player's team, as a click would |
+| `sf_power` | sf_power [team=1]: a team's power level (used / produced; low when used is above produced) |
 | `sf_reload_data` | sf_reload_data: reads every data table's CSV again (the game's copies follow at once) |
 | `sf_screen` | sf_screen <menu\|levels\|pause\|none>: the menu state's title screen or level select, the paused state, or the level (from the menu: sf_start_level) |
 | `sf_spawn` | sf_spawn <archetype> x z [n]: n mobs of an archetype (assets/data/mobs.csv) around (x, z) |
@@ -316,6 +326,7 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `sf_target` | sf_target <x> <z> [health=100] [team=2] [loot=basic_enemy]: a training target on the floor (loot '-' for none) |
 | `sf_task` | sf_task <agent> wander [seconds] \| move <x> <z> \| attack <entity\|player> \| retreat <entity\|player> [safe m] \| repair \| upgrade_self \| upgrade_building \| gather  [priority=]: push a brain task (ai_brain.gd push_task) |
 | `sf_team_spawn` | sf_team_spawn: spawn both teams now (team_game.gd _spawn_teams), unfrozen |
+| `sf_use` | sf_use <agent\|player> <building> <action>: the agent uses a building's quick-menu action (upgrade, repair) as it would by hand |
 | `sf_visual_set` | sf_visual_set <id\|none>: the player's look now (none: its own three-piece look; else a characters.json id or random) |
 | `sf_wave` | sf_wave [archetype n]: every working spawner queues a wave now (or n mobs of an archetype) |
 | `sf_weapon` | sf_weapon [slot\|id]: the gun in hand (1..8, or a guns.csv id) |
@@ -326,7 +337,6 @@ Change with `set <name> <value>`, read with `get <name>`.
 
 | Name | Default | What it does |
 |---|---|---|
-| `sf_actor_layer` | `1` | Squadfare: every agent (and its shadow) on the actor layer: its own pass at window resolution, smooth while moving, on the texels at rest; 0 in the world frame, snapped to its texels |
 | `sf_aim_arc_frames` | `3` | Squadfare aim: while the shot keeps changing, the projectile arc is run again at most every this many frames (it also refreshes every 6 for moving hurtboxes) |
 | `sf_aim_debug` | `1` | Squadfare aim: draw the aim gizmo, the iso compensation (the corrected plane's circle and directions, the aim line, the target) |
 | `sf_aim_max_height` | `12` | Squadfare aim: above the aimed point by more than this (metres), a lobbing gun aims by the formula (no simulated flights) and its arc is not drawn; 0: never |
@@ -334,11 +344,12 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `sf_aim_radius` | `20` | Squadfare aim: the farthest the aim target goes from the body, metres |
 | `sf_aim_solve_ticks` | `6` | Squadfare aim: while the shot keeps changing, a lobbing gun's launch angle is solved again at most every this many ticks (6: 10 a second) |
 | `sf_aim_tilt` | `0.3` | Squadfare aim: the corrected plane's tilt toward the camera, a fraction of the camera's angle from straight down (0: flat at the body; the source's gamepad 0.3) |
+| `sf_building_menu_sharp` | `0` | Squadfare: the building quick menus' text at the window's resolution (0: at world texels) |
 | `sf_building_preload_delay` | `5` | seconds after a building spawns before its damaged-state models load |
 | `sf_building_preload_gap` | `0.5` | seconds between two damaged-state model loads, over all buildings |
 | `sf_cam_follow` | `2` | Squadfare: the camera's follow rate toward the player, 1/s (the source's 2: eased; 0: locked on the player) |
-| `sf_ed_chunks` | `0` | editor (Squadfare): the 16 x 16 chunk borders as straight grid lines at world y 0, each chunk's index |
-| `sf_ed_tile_mesh` | `0` | editor (Squadfare): the tile grid and its crease lines over the level |
+| `sf_ctf_captures` | `3` | Squadfare CTF: captures to win |
+| `sf_ctf_return` | `15` | Squadfare CTF: seconds a dropped flag lies before it goes home |
 | `sf_game_type` | `free` | the game type the level select picked last (a level's modes entry: free, war, ctf, deathmatch) |
 | `sf_key_camera_rotate` | `Q` | key: Hold to turn the camera (then left / right) |
 | `sf_key_camera_rotate_pad` | `Pad R3` | controller button: Hold to turn the camera (then left / right) |
@@ -352,6 +363,10 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `sf_key_jet_pad` | `Pad LT` | controller button: Jetpack (held) |
 | `sf_key_melee` | `F` | key: Melee lunge |
 | `sf_key_melee_pad` | `Pad West` | controller button: Melee lunge |
+| `sf_key_menu_down` | `X` | key: Building menu: down |
+| `sf_key_menu_down_pad` | `Pad Down` | controller button: Building menu: down |
+| `sf_key_menu_up` | `Z` | key: Building menu: up |
+| `sf_key_menu_up_pad` | `Pad Up` | controller button: Building menu: up |
 | `sf_key_next_gun` | `=` | key: Next gun |
 | `sf_key_next_gun_pad` | `Pad RB` | controller button: Next gun |
 | `sf_key_place` | `Mouse 4` | key: Placement mode |
@@ -372,9 +387,12 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `sf_lowhp_lines` | `20` | Squadfare (experimental): the world's shown lines at 0% health |
 | `sf_lowhp_start` | `0.6` | Squadfare (experimental): the health fraction the low-health texels start at |
 | `sf_lowhp_texels` | `1` | Squadfare (experimental): below sf_lowhp_start health the world's lines fall, on a curve, to sf_lowhp_lines at 0% |
+| `sf_match_length` | `900` | Squadfare: a match's length in seconds (15 min); at zero the Command with more health wins, equal is a draw |
 | `sf_menu` | `1` | start in the menu state (the title screen); 0 starts straight in the level (sf_start_level): the studio, the scenarios |
+| `sf_overlay_zoom` | `1` | Squadfare: the world's overlays (health bars, prompts, damage numbers, the tracker) scale with the camera's zoom, text too; 0 keeps their zoom-0 size |
 | `sf_res_cap` | `540` | game setting: the pixel camera's resolution cap (lines; the source's max_internal_resolution): past it the view grows, its texels with it |
-| `sf_start_gold` | `10` | Squadfare: gold each team starts a level with |
+| `sf_smooth_sprites` | `1` | Squadfare: every agent (and its shadow) on the engine's smooth sprites stage (B2): its own pass at window resolution, smooth while moving, on the texels at rest; 0 in the world frame's sprites (A3), snapped to its texels |
+| `sf_start_gems` | `10` | Squadfare: gems each team starts a level with |
 | `sf_start_level` | `riverlands` | the level Squadfare opens at start, and the one the level select picked last (assets/maps/<name>.SFlevel) |
 | `sf_team` | `1` | the team the level select picked last (1 blue, 2 red); the player stays on team 1 for now |
 | `sf_tracker` | `1` | Squadfare: the test picture over the player's head on the screen layer (H is the source's t_down: no key) |
