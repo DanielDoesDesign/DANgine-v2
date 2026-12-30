@@ -7,7 +7,7 @@
 //   - View: a 2D asset at a zoom over a checkerboard, its pixel grid, a sheet's cells, a clip played
 //     with its pivot; a model rendered offscreen (a sub-viewport: Renderer::beginSubViewport) with its textures, orbited
 //     by dragging, the wheel zooming, a wireframe toggle and a turntable.
-//   - Info: what the file is (size, cells and clips, parts, bounds, textures).
+//   - Mixer: the audio mixer with what is playing under it (audio_player.h).
 #include <string>
 
 namespace dangine {
@@ -17,7 +17,6 @@ class Renderer;
 
 void assetBrowserPanel(Scene* scene, Renderer* r);
 void assetViewPanel(Scene* scene, Renderer* r);
-void assetInfoPanel();
 // The 3D view's offscreen render, during the frame's render (Editor::draw) while the tab shows.
 void assetViewerRender(Scene& scene, Renderer& r);
 // ed_asset [name]: pick an asset (MCP) and describe the view.

@@ -1,12 +1,11 @@
 #pragma once
 // The editor's music and sound player (docs/editor/editor.md, "Audio"): panels over the audio
-// service (audio.h), shared by the studio's Audio tab (library, player, mixer, voices) and Quick Edit's
+// service (audio.h), shared by the studio's Assets tab (player, mixer, voices) and Quick Edit's
 // compact Audio player panel (the player and the bus volumes).
 #include <string>
 
 namespace dangine {
 
-void audioLibraryPanel();            // the files under assets/sounds and assets/music: filter, pick, double click plays
 void audioPlayerPanel(bool compact); // the picked file: previous / play / pause / stop / next, shuffle, loop mode, seek (music), volume, pitch, bus
 void audioMixerPanel(bool compact);  // the bus volumes and mutes of the face's own mix (compact: Quick Edit's); the backend (not compact)
 void audioVoicesPanel();             // the music and the sounds playing, each with a stop button
@@ -27,6 +26,7 @@ void useEditorMix(bool editing, bool studio);
 
 const std::string& audioPicked();    // the file the player has ("" none)
 void pickAudio(const std::string& name);
+void playAudio(const std::string& name); // picks it and plays it (a double click elsewhere: the Assets tab)
 // ed_audio [name]: pick a file in the player (MCP), and the player's state.
 void registerAudioPlayerCommands();
 

@@ -25,8 +25,7 @@ enum LoopMode { kLoopOff, kLoopAll, kLoopOne };
 const char* kLoopLabels[] = {"Loop: off", "Loop: all", "Loop: one"};
 
 struct PlayerState {
-    std::string picked, filter;
-    int show = 0;          // the library: 0 all, 1 sounds, 2 music
+    std::string picked;
     VoiceId voice = 0;     // the picked sound's last voice
     float volume = 1.0f, pitch = 1.0f, fade = 0.0f;
     int loop = kLoopAll;   // music: at a track's end the next (all), the same (one) or nothing (off, after the last)
@@ -191,39 +190,9 @@ void pickAudio(const std::string& name) {
     }
 }
 
-void audioLibraryPanel() {
-    PlayerState& s = ps();
-    if (ImGui::Button("Refresh")) refreshAudioAssets();
-    ImGui::SameLine();
-    ImGui::SetNextItemWidth(-1);
-    ImGui::InputTextWithHint("##filter", "filter", &s.filter);
-    ImGui::RadioButton("All", &s.show, 0);
-    ImGui::SameLine();
-    ImGui::RadioButton("Sounds", &s.show, 1);
-    ImGui::SameLine();
-    ImGui::RadioButton("Music", &s.show, 2);
-    ImGui::Separator();
-    if (!ImGui::BeginTable("##library", 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY | ImGuiTableFlags_Resizable)) return;
-    ImGui::TableSetupScrollFreeze(0, 1);
-    ImGui::TableSetupColumn("File", ImGuiTableColumnFlags_WidthStretch);
-    ImGui::TableSetupColumn("Length", ImGuiTableColumnFlags_WidthFixed, ImGui::GetFontSize() * 3.5f);
-    ImGui::TableSetupColumn("Kind", ImGuiTableColumnFlags_WidthFixed, ImGui::GetFontSize() * 3.0f);
-    ImGui::TableHeadersRow();
-    for (const AudioAsset& a : audioAssets()) {
-        if ((s.show == 1 && a.music) || (s.show == 2 && !a.music)) continue;
-        if (!s.filter.empty() && a.name.find(s.filter) == std::string::npos) continue;
-        ImGui::TableNextRow();
-        ImGui::TableNextColumn();
-        if (ImGui::Selectable(a.name.c_str(), a.name == s.picked, ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick)) {
-            pickAudio(a.name);
-            if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) play(a);
-        }
-        ImGui::TableNextColumn();
-        ImGui::TextDisabled("%s", a.length > 0.0f ? std::format("{:.2f} s", a.length).c_str() : "?");
-        ImGui::TableNextColumn();
-        ImGui::TextDisabled("%s", a.format.c_str());
-    }
-    ImGui::EndTable();
+void playAudio(const std::string& name) {
+    pickAudio(name);
+    if (const AudioAsset* a = findAudioAsset(name)) play(*a);
 }
 
 void audioPlayerPanel(bool compact) {
@@ -468,7 +437,7 @@ void audioPlayerSetStudio(bool on) {
 }
 
 void registerAudioPlayerCommands() {
-    console().addCommand("ed_audio", "ed_audio [file]: pick a file in the editor's audio player (the studio's Audio tab, Quick Edit's Audio player), and its state",
+    console().addCommand("ed_audio", "ed_audio [file]: pick a file in the editor's audio player (the studio's Assets tab, Quick Edit's Audio player), and its state",
                          [](const Console::Args& a, std::string& out) {
                              if (a.size() > 1) {
                                  pickAudio(a[1]);

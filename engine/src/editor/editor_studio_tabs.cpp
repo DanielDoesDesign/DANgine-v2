@@ -27,7 +27,6 @@ const char* tabName(Editor::StudioTab tab) {
     case Editor::StudioTab::Tables: return "Tables";
     case Editor::StudioTab::Ui: return "UI";
     case Editor::StudioTab::Effects: return "Effects";
-    case Editor::StudioTab::Audio: return "Audio";
     case Editor::StudioTab::Assets: return "Assets";
     default: return "Level";
     }
@@ -86,7 +85,7 @@ void Editor::studioTabBar(ImGuiViewport* vp, float height) {
     const bool open = ImGui::BeginViewportSideBar("##studio_tabs", vp, ImGuiDir_Up, height, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings);
     ImGui::PopStyleVar();
     if (open && ImGui::BeginTabBar("##studio_tabbar", ImGuiTabBarFlags_NoTooltip)) {
-        for (StudioTab tab : {StudioTab::Level, StudioTab::Tables, StudioTab::Ui, StudioTab::Effects, StudioTab::Audio, StudioTab::Assets}) {
+        for (StudioTab tab : {StudioTab::Level, StudioTab::Tables, StudioTab::Ui, StudioTab::Effects, StudioTab::Assets}) {
             const ImGuiTabItemFlags flags = selectTab_ && tab == studioTab_ ? ImGuiTabItemFlags_SetSelected : 0;
             if (ImGui::BeginTabItem(tabName(tab), nullptr, flags)) {
                 if (!selectTab_ && tab != studioTab_) setStudioTab(tab), selectTab_ = false; // a click
@@ -171,27 +170,7 @@ void Editor::effectsWorkspace(ImGuiViewport* vp) {
     dockedPanel("Effects###fx_none", [] { ImGui::TextDisabled("This game has no particle effects editor (dangine_particles_editor)."); });
 }
 
-// The Audio tab: the library at the left, the player and the mixer in the middle, the voices below
-// (audio_player.h; the same player is Quick Edit's Audio player panel).
-void Editor::audioWorkspace(ImGuiViewport* vp) {
-    static bool checked = false;
-    tabDock(vp, "studio_audio", checked, [](ImGuiID dock) {
-        ImGuiID centre = dock;
-        const ImGuiID left = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Left, 0.38f, nullptr, &centre);
-        const ImGuiID below = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Down, 0.45f, nullptr, &centre);
-        const ImGuiID right = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Right, 0.45f, nullptr, &centre);
-        ImGui::DockBuilderDockWindow("Library###audio_library", left);
-        ImGui::DockBuilderDockWindow("Player###audio_player", centre);
-        ImGui::DockBuilderDockWindow("Mixer###audio_mixer", right);
-        ImGui::DockBuilderDockWindow("Playing###audio_voices", below);
-    });
-    dockedPanel("Library###audio_library", [] { audioLibraryPanel(); });
-    dockedPanel("Player###audio_player", [] { audioPlayerPanel(false); });
-    dockedPanel("Mixer###audio_mixer", [] { audioMixerPanel(false); });
-    dockedPanel("Playing###audio_voices", [] { audioVoicesPanel(); });
-}
-
-// The Assets tab: the browser at the left, the view in the middle, the info at the right
+// The Assets tab: the browser at the left, the view in the middle, the mixer at the right
 // (asset_viewer.h; the 3D view renders in Editor::draw). Studio-only.
 void Editor::assetsWorkspace(ImGuiViewport* vp) {
     static bool checked = false;
@@ -201,12 +180,16 @@ void Editor::assetsWorkspace(ImGuiViewport* vp) {
         const ImGuiID right = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Right, 0.26f, nullptr, &centre);
         ImGui::DockBuilderDockWindow("Assets###assets_browser", left);
         ImGui::DockBuilderDockWindow("View###assets_view", centre);
-        ImGui::DockBuilderDockWindow("Info###assets_info", right);
+        ImGui::DockBuilderDockWindow("Mixer###assets_mixer", right);
     });
     Scene* scene = hasScene() ? &this->scene() : nullptr;
     dockedPanel("Assets###assets_browser", [&] { assetBrowserPanel(scene, renderer_); });
     dockedPanel("View###assets_view", [&] { assetViewPanel(scene, renderer_); }, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
-    dockedPanel("Info###assets_info", [] { assetInfoPanel(); });
+    dockedPanel("Mixer###assets_mixer", [] { // the mixer, what plays under it
+        audioMixerPanel(false);
+        ImGui::SeparatorText("Playing");
+        audioVoicesPanel();
+    });
 }
 
 } // namespace dangine

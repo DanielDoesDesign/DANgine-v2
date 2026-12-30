@@ -72,7 +72,7 @@ void Editor::loadQuickEdit() {
     if (const json w = editorSettingsEntry("workspace"); w.is_string()) workspace_ = w.get<std::string>(); // the studio's last workspace (its layout: editor_layout.ini)
     if (const json t = editorSettingsEntry("studio_tab"); t.is_string()) { // the studio's last tab
         const std::string tab = t.get<std::string>();
-        studioTab_ = tab == "Tables" ? StudioTab::Tables : tab == "UI" ? StudioTab::Ui : tab == "Effects" ? StudioTab::Effects : tab == "Audio" ? StudioTab::Audio : tab == "Assets" ? StudioTab::Assets : StudioTab::Level;
+        studioTab_ = tab == "Tables" ? StudioTab::Tables : tab == "UI" ? StudioTab::Ui : tab == "Effects" ? StudioTab::Effects : tab == "Audio" || tab == "Assets" ? StudioTab::Assets : StudioTab::Level;
         selectTab_ = true;
     }
     const json j = editorSettingsEntry("quick_edit");
@@ -125,7 +125,7 @@ void Editor::quickEditUi() {
     quickWindow("quick_tables", "Quick tables", {io.DisplaySize.x * 0.3f, io.DisplaySize.y * 0.62f}, {io.DisplaySize.x * 0.4f, io.DisplaySize.y * 0.3f}, false,
                 [] { dataTablesQuickPanel(); }); // the rows pinned in the studio's Tables tab
     quickWindow("audio", "Audio player", {io.DisplaySize.x * 0.35f, top}, {em * 20.0f, em * 14.0f}, false,
-                [] { audioPlayerPanel(true); }); // the studio's Audio tab, compact (audio_player.h)
+                [] { audioPlayerPanel(true); }); // the studio's Assets tab player, compact (audio_player.h)
     quickWindow("scene_tree", "Scene tree", {left, top + io.DisplaySize.y * 0.4f + em}, {em * 18.0f, io.DisplaySize.y * 0.35f}, false, [this] { sceneTreeUi(); });
     quickWindow("place", "Place: engine",{left + em * 19.0f, top}, {em * 16.0f, io.DisplaySize.y * 0.4f}, false, [this] { placePalette(true); }); // the engine's prefabs
     float y = top + io.DisplaySize.y * 0.4f + em; // the game's down the right

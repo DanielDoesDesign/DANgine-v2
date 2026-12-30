@@ -1,6 +1,6 @@
 # Sprite pipeline: rigged 3D models rendered to lit, team-coloured sprite sheets
 
-Status: direction set by the user (2026-12-28). Steps 1 and 2 built for the legs, waiting on the user's check of the line-up; then the import chain is written up here.
+Status: direction set by the user (2026-12-28). Steps 1 and 2 built for the legs; the user confirmed the line-up (2026-12-30). Then the user set the mob kit below ahead of normals and team colours (2026-12-30): steps M1 and M1b built; M2 under way: the grunt rigged on `MobRig` (`scripts/assemble.py`, `mobs/Grunt.blend`), arms up, a trial attack, trial reactions (`scripts/key_reactions.py`: hit_soft, hit_hard, death; the fly actions dropped), its full sheet rendered (64 x 80 cells) (`scripts/render_sheet.py`; in `game/squadfare/dev/mobs/grunt/` with its frames, each checked (work in progress, watched in the Assets tab; not in the game). M3 built: the Assets tab's watched folders.
 
 ## Direction
 
@@ -86,3 +86,39 @@ Status: direction set by the user (2026-12-28). Steps 1 and 2 built for the legs
    template carries over.
 
 Each step is planned and approved before code, and the user plays the result.
+
+## The mob kit (2026-12-30)
+
+The pipeline a mob goes through, stage by stage with its checks: `game/squadfare/tools/mob_sprites/README.md`
+("The pipeline"), drawn in `docs/diagrams/mob_sprites.md`.
+
+The user's direction: concept many varied mobs without hand-making sheets per mob, and without
+multipart bosses or runtime paper dolls. Mobs are humanoids on the player's rig, built from a library of
+parts, and rendered to **stills**, not animation: 8 directions x a few mid-run poses taken from the
+rig's run. Sprites over normal rendering for the speed and the pixel consistency. Variety comes from
+the parts, from palette swaps at draw time, and the scene lights through a baked normals sheet.
+Folder: `game/squadfare/tools/mob_sprites/` (game side, its README). These steps replace steps 3-5.
+
+- **M1. Parts library** (built): `Parts.blend`, a collection per slot, pieces `<Slot>.<Name>` filed from
+  T-posed characters by `scripts/intake.py` (origin at the joint, left side, limbs stretched to the rig's
+  bone lengths, palette UVs), checked by `scripts/check_parts.py`. Filled from the grunt, scout and
+  brute (`Concepts.blend`, `scripts/make_concepts.py`): 8-sided lofts like the player's limbs.
+- **M1b. One mob rig** (built, the user's call: mobs are lightly animated, one piece): `MobRig.blend` by
+  `scripts/make_mob_rig.py` from `Rig.blend`: the two armatures joined, the torso facing as the legs and
+  lowered onto the groin (`TORSO_DROP` 0.6), `ChestBone` under `COG`, the hands IK controllers under the
+  chest (freed from the gun), arm chains two bones, a `HeadBone`. The leg actions play unchanged; the
+  user adds the torso's attack animations. The split rig (`Rig.blend`, a torso pivoting at the hip)
+  stays for bosses.
+- **M2. Recipes and stills:** a recipe (`.json`: a piece per slot, a scale, a palette swap) assembled on
+  `MobRig` (rigid parents per bone), rendered as 8 directions x the poses (mid-run frames of
+  `Walk_Forward`, standing, and attack frames once the user's attacks exist) into one sheet in the
+  game's format (each pose a one-frame action), with `<name>_n.png`, the normals pass. A contact sheet
+  per slot shows the pieces.
+- **M3. Asset tab folder watcher** (built; engine, studio-only like the tab; the user keeps folders for work in progress, and sees each new character there first): Add folder... (SDL3's folder
+  dialog) makes a folder a browsable root beside `assets/`, kept in `editor_settings.json`, removable;
+  rescanned when its files change (timestamps, no new library); a colour / normals toggle.
+- **M4. Palette swaps:** a swap is palette colour -> palette colour; previewed in the Assets tab, applied
+  in game by the sprite shader through a 64-entry lookup. Touches `world.frag`: after the effects branch
+  is merged.
+- **M5. Normals in game:** the scene lights (day/night) light sprites through their normals sheet.
+

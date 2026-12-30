@@ -87,7 +87,7 @@ a.setListener(cameraPos, forward, up);
 - **The library.** `audioAssets()` lists every WAV, MP3, OGG and FLAC under `assets/sounds` and
   `assets/music`, from the source tree when the game set one (as the data tables). Each entry has its
   name, path, format, size, and, for WAV, its length, channels and rate. `refreshAudioAssets()` reads
-  the folders again; `findAudioAsset(name)` finds one.
+  the folders again; `findAudioAsset(name)` finds one. `addAudioFile(path)` makes a file outside the assets playable by its path (the studio's watched folders): kept apart, not in `audioAssets()`.
 
 ## Sound events, emitters and music players (`dangine/sound.h`)
 
@@ -135,7 +135,7 @@ the active mix, applied each frame; switching mixes changes only the volumes, so
 |---|---|---|---|
 | `game` (`kGameMix`) | the game's settings (Squadfare's settings panel), the F12 menu's volumes, the `snd_*` cvars | in play, and whenever no tool shows | the player's `settings.json` (`settings.h`) |
 | `quick` | Quick Edit's audio panel | while Quick Edit is open | `editor_settings.json` (`mix_quick`) |
-| `studio` | the studio's Audio tab, Mixer | while the studio is open | `editor_settings.json` (`mix_studio`) |
+| `studio` | the studio's Assets tab, Mixer | while the studio is open | `editor_settings.json` (`mix_studio`) |
 
 The editor switches them every frame (`useEditorMix`, `editor/audio_player.h`).
 
@@ -164,7 +164,7 @@ The editor switches them every frame (`useEditorMix`, `editor/audio_player.h`).
 
 ## The tools
 
-- **The studio's Audio tab:** the library, a player, the studio's mix and the live voices.
+- **The studio's Assets tab:** sounds listed with the other assets (watched folders too), the player in its View, the studio's mix and the live voices in its Mixer.
 - **Quick Edit:** a compact player panel with Quick Edit's mix.
 
 See `docs/editor/editor.md`.

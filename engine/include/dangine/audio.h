@@ -147,6 +147,10 @@ const std::string& activeMix();
 const std::vector<AudioAsset>& audioAssets();
 void refreshAudioAssets();
 const AudioAsset* findAudioAsset(std::string_view name); // by its name, or a unique stem
+// A sound file outside the game's assets (the studio's watched folders): playable by its path, which is its
+// name ('/' separated). Kept apart: not in audioAssets(), so the game and Quick Edit list only the game's own.
+// Registered once; the same entry on later calls. nullptr when it is not a sound file.
+const AudioAsset* addAudioFile(const std::string& path);
 // A WAV file's length, channels and rate from its header (false: not a WAV it can read).
 bool readWavInfo(const std::string& path, float& length, int& channels, int& rate);
 // An MP3's from its first frame: a Xing / Info frame count (VBR), else the size over the bitrate (CBR).

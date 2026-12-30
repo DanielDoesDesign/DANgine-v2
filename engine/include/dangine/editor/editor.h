@@ -622,7 +622,7 @@ private:
     // layouts in the UI come later: docs/design/STUDIO.md).
 public:
     // The studio's tabs along the top, each a workspace with its own dock space (editor_studio_tabs.cpp).
-    enum class StudioTab { Level, Tables, Ui, Effects, Audio, Assets };
+    enum class StudioTab { Level, Tables, Ui, Effects, Assets };
     StudioTab studioTab() const { return studioTab_; }
     void setStudioTab(StudioTab tab); // kept in editor_settings.json; the tab bar follows next frame
     const std::string& uiPanel() const { return uiPanel_; } // the panel the UI tab shows ("" none)
@@ -646,7 +646,6 @@ private:
     void tablesWorkspace(ImGuiViewport* vp); // the data tables, full screen
     void uiWorkspace(ImGuiViewport* vp);     // the game's RmlUi panels
     void effectsWorkspace(ImGuiViewport* vp); // particle effects (studio_workspace.h)
-    void audioWorkspace(ImGuiViewport* vp);   // the music and sound player (audio_player.h)
     void assetsWorkspace(ImGuiViewport* vp);  // the asset viewer, 2D and 3D (asset_viewer.h)
     void studioStatusBar();
     std::vector<std::string> savedOverrides_; // the game's values of the edit-mode overrides, back when editing ends

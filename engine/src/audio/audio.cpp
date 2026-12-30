@@ -11,6 +11,7 @@
 #include <dangine/log.h>
 
 #include <algorithm>
+#include <deque>
 #include <map>
 #include <cstring>
 #include <filesystem>
@@ -160,7 +161,24 @@ std::vector<AudioAsset>& library() {
     static std::vector<AudioAsset> assets;
     return assets;
 }
+std::deque<AudioAsset>& extraFiles() { // addAudioFile's (a deque: the entries stay where they are)
+    static std::deque<AudioAsset> files;
+    return files;
+}
 bool g_scanned = false;
+
+// A sound file's entry (its name left to the caller): format, size, and length, channels and rate when its
+// header says (WAV, MP3).
+AudioAsset describeAudioFile(const fs::path& file, const std::string& ext) {
+    AudioAsset a;
+    std::error_code ec;
+    a.path = file.string();
+    a.format = ext.substr(1);
+    a.bytes = fs::file_size(file, ec);
+    if (a.format == "wav") readWavInfo(a.path, a.length, a.channels, a.rate);
+    else if (a.format == "mp3") readMp3Info(a.path, a.length, a.channels, a.rate);
+    return a;
+}
 
 fs::path assetsRoot() {
     std::error_code ec;
@@ -180,14 +198,9 @@ void refreshAudioAssets() {
             std::string ext = it->path().extension().string();
             std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
             if (ext != ".wav" && ext != ".mp3" && ext != ".ogg" && ext != ".flac") continue;
-            AudioAsset a;
+            AudioAsset a = describeAudioFile(it->path(), ext);
             a.name = fs::relative(it->path(), root, ec).generic_string();
-            a.path = it->path().string();
             a.music = std::strcmp(folder, "music") == 0;
-            a.format = ext.substr(1);
-            a.bytes = it->file_size(ec);
-            if (a.format == "wav") readWavInfo(a.path, a.length, a.channels, a.rate);
-            else if (a.format == "mp3") readMp3Info(a.path, a.length, a.channels, a.rate);
             out.push_back(std::move(a));
         }
     }
@@ -207,7 +220,25 @@ const AudioAsset* findAudioAsset(std::string_view name) {
         if (a.name == name) return &a;
         if (fs::path(a.name).stem().string() == name) byStem = &a, ++stems;
     }
-    return stems == 1 ? byStem : nullptr;
+    if (stems == 1) return byStem;
+    for (const AudioAsset& a : extraFiles())
+        if (a.name == name) return &a;
+    return nullptr;
+}
+
+const AudioAsset* addAudioFile(const std::string& path) {
+    std::string name = path;
+    std::replace(name.begin(), name.end(), '\\', '/');
+    for (const AudioAsset& a : extraFiles())
+        if (a.name == name) return &a;
+    std::string ext = fs::path(name).extension().string();
+    std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+    std::error_code ec;
+    if ((ext != ".wav" && ext != ".mp3" && ext != ".ogg" && ext != ".flac") || !fs::is_regular_file(name, ec)) return nullptr;
+    AudioAsset a = describeAudioFile(name, ext);
+    a.name = name;
+    extraFiles().push_back(std::move(a));
+    return &extraFiles().back();
 }
 
 // ---- Cvars, commands, watches ----

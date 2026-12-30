@@ -3,7 +3,7 @@
 // click on a panel) the engine waits up to 0.1 s for input before each frame (Editor::paused,
 // EditorHost::idleWaitSeconds). A panel that animates on its own, with no input, asks for frames while
 // it does: the asset viewer's playing clip or spinning model, the particle preview while it simulates,
-// the Profiler window while it shows. Everything else (the Tables, UI and Audio tabs, a still panel)
+// the Profiler window while it shows. Everything else (the Tables and UI tabs, a still panel)
 // keeps idling.
 namespace dangine::editor {
 

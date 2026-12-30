@@ -38,6 +38,7 @@ add_library(dangine STATIC
     src/audio/miniaudio_audio.cpp
     src/audio/miniaudio_impl.c
     src/core/jobs.cpp
+    src/core/folder_dialog.cpp
     src/core/parallel_task.cpp
     src/core/profiler.cpp
     src/render/camera.cpp

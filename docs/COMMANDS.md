@@ -55,7 +55,7 @@ rebindable in F12 > Settings > Bindings (kept in engine_settings.json); the othe
 | `doc_commands` | doc_commands [file]: write every command and setting to a Markdown file |
 | `echo` | print the arguments |
 | `ed_asset` | ed_asset [name] [clip\|sheet] [action=<a>] [all\|one] [play\|pause] [loop\|once] [speed=<x>] [wire\|solid] [spin] [probe] [--json]: pick an asset in the studio's Assets tab (2D, 3D and sheet animations), and describe the view |
-| `ed_audio` | ed_audio [file]: pick a file in the editor's audio player (the studio's Audio tab, Quick Edit's Audio player), and its state |
+| `ed_audio` | ed_audio [file]: pick a file in the editor's audio player (the studio's Assets tab, Quick Edit's Audio player), and its state |
 | `ed_effect` | ed_effect <name> [standing\|circling\|flying] [side\|top\|iso]: open an effect in the studio's Effects tab, and set its preview |
 | `ed_effects` | ed_effects: the studio's Effects tab: the effect open, its emitters, the preview |
 | `ed_env` | ed_env: the open level's environment (the Lighting panel): its own or the game's, and what the scene shows |
