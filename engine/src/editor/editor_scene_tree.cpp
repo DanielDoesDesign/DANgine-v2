@@ -16,6 +16,8 @@
 
 #include <imgui.h>
 
+#include <map>
+
 #include <algorithm>
 #include <format>
 #include <set>
@@ -91,14 +93,19 @@ void Editor::sceneTreeUi() {
         return folders.size() - 1;
     };
     std::vector<std::vector<std::size_t>> rootsIn; // node indices of each folder's roots
+    // The game's sections (PrefabRegistry::section: a team, say), in name order, each with its own folders.
+    std::map<std::string, std::vector<std::vector<std::size_t>>> sectioned;
     for (std::size_t i = 0; i < nodes.size(); ++i) {
         if (nodes[i].depth != 0 && filter.empty()) continue;
         const std::size_t f = folderOf(scene_->prefabs.groupOf(nodes[i].kind));
-        if (rootsIn.size() <= f) rootsIn.resize(f + 1);
-        rootsIn[f].push_back(i);
+        const std::string section = scene_->prefabs.section ? scene_->prefabs.section(scene_->registry, nodes[i].id) : std::string();
+        std::vector<std::vector<std::size_t>>& in = section.empty() ? rootsIn : sectioned[section];
+        if (in.size() <= f) in.resize(f + 1);
+        in[f].push_back(i);
     }
     const std::size_t level = folderOf("Level");
     rootsIn.resize(folders.size());
+    for (auto& [name, in] : sectioned) in.resize(folders.size());
     std::vector<std::size_t> order;
     const bool levelPlaced = std::ranges::find(scene_->prefabs.groups, std::string_view("Level")) != scene_->prefabs.groups.end();
     for (std::size_t f = 0; f < folders.size(); ++f)
@@ -162,6 +169,26 @@ void Editor::sceneTreeUi() {
         ImGui::PopID();
         return next;
     };
+
+    // A section: its folders (no Level blocks), each holding its rows.
+    const auto holds = [&](const std::vector<std::size_t>& roots) { return std::ranges::any_of(roots, [&](std::size_t i) { return openPath.count(nodes[i].id) > 0; }); };
+    for (const auto& [name, in] : sectioned) {
+        std::size_t count = 0;
+        bool holdsSelection = false;
+        for (const std::vector<std::size_t>& roots : in) count += roots.size(), holdsSelection = holdsSelection || holds(roots);
+        if (count == 0) continue;
+        if (!filter.empty() || (selectionMoved && holdsSelection)) ImGui::SetNextItemOpen(true);
+        if (!ImGui::TreeNodeEx(std::format("{} ({})###section_{}", name, count, name).c_str(), ImGuiTreeNodeFlags_SpanAvailWidth)) continue;
+        for (const std::size_t f : order) {
+            const std::vector<std::size_t>& roots = in[f];
+            if (roots.empty()) continue;
+            if (!filter.empty() || (selectionMoved && holds(roots))) ImGui::SetNextItemOpen(true);
+            if (!ImGui::TreeNodeEx(std::format("{} ({})###{}/{}", folders[f], roots.size(), name, folders[f]).c_str(), ImGuiTreeNodeFlags_SpanAvailWidth)) continue;
+            for (const std::size_t i : roots) row(i, row);
+            ImGui::TreePop();
+        }
+        ImGui::TreePop();
+    }
 
     const json blocks = doc_.is_object() ? doc_.value("blocks", json::array()) : json::array();
     for (const std::size_t f : order) {

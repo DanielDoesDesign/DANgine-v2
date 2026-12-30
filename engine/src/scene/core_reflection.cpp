@@ -91,7 +91,8 @@ void registerCoreReflection() {
     DANGINE_REFLECT_LIVE(Brain,
                          DANGINE_FIELD(type, "Type"),
                          DANGINE_FIELD(state, "State"),
-                         DANGINE_FIELD(stateTime, "Seconds in state"));
+                         DANGINE_FIELD(stateTime, "Seconds in state"),
+                         DANGINE_FIELD(decision, "Decision"));
     DANGINE_REFLECT_LIVE(Visual, DANGINE_FIELD(id, "Id"));
 }
 

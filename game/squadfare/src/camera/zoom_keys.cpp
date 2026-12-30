@@ -25,10 +25,17 @@ void registerZoomKeys() {
     // The keys are bindings (agents/input/game_keys.h).
 }
 
-void zoomKeys(pixelcam::PixelCamera& camera, float dt) {
+void zoomKeys(pixelcam::PixelCamera& camera, float dt, bool padTaken) {
     const GameActions& a = gameActions();
-    if (held(a.zoomIn)) camera.zoomBy(-kZoomStep * dt);
-    else if (held(a.zoomOut)) camera.zoomBy(kZoomStep * dt);
+    // padTaken: the controller's buttons belong to something else (a building's quick menu has the
+    // D-pad), so only the keyboard keys zoom.
+    const auto zoomHeld = [&](Action z) {
+        if (!padTaken) return held(z);
+        const Key k = boundKey(z);
+        return static_cast<int>(k) != 0 && input().down(k);
+    };
+    if (zoomHeld(a.zoomIn)) camera.zoomBy(-kZoomStep * dt);
+    else if (zoomHeld(a.zoomOut)) camera.zoomBy(kZoomStep * dt);
     const int lines = (held(a.resUp) ? -1 : 0) + (held(a.resDown) ? 1 : 0);
     if (lines == 0) return;
     if (CVar* res = cvars().find("pc_res_scale"))

@@ -29,6 +29,7 @@ void registerDeath() {
             if (!reg.has<Frozen>(h.target)) reg.add<Frozen>(h.target);
             return;
         }
+        if (reg.has<Wreckable>(h.target)) return; // a wreck: it stays, to be repaired
         reg.destroy(h.target);
     });
 }

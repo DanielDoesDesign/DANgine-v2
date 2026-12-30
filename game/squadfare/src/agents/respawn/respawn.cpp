@@ -6,11 +6,13 @@
 
 #include <dangine/agent.h>
 #include <dangine/combat/damage.h>
+#include <dangine/combat/team.h>
 #include <dangine/components.h>
 #include <dangine/devtools.h>
 #include <dangine/log.h>
 #include <dangine/player.h>
 
+#include <format>
 #include <optional>
 
 namespace squadfare {
@@ -22,8 +24,11 @@ namespace {
 constexpr float kHideAfter = 2.0f; // die(): the body hides after 2 s
 
 // BaseGameType.respawn_agent: the game type's spawn point, or none (the agent stays where it is).
-std::optional<glm::vec3> respawnPoint(Scene& scene) {
+std::optional<glm::vec3> respawnPoint(Scene& scene, EntityId e) {
     if (currentGameType() == GameTypeId::War) return std::nullopt; // TeamGame overrides no get_spawn_point
+    if (currentGameType() == GameTypeId::Ctf) // CTF (game_types/ctf.h): back at the team's spawn points
+        if (const cb::Team* t = scene.registry.get<cb::Team>(e); t && t->id > 0)
+            if (auto at = findSpawn(scene, std::format("spawn_team{}", t->id))) return at;
     if (auto at = findSpawn(scene, "spawn_freeroam")) return at;  // FreeRoamGameType.get_spawn_point
     return findSpawn(scene, "spawn_any");
 }
@@ -31,7 +36,7 @@ std::optional<glm::vec3> respawnPoint(Scene& scene) {
 void respawnMe(Scene& scene, EntityId e, AgentLife& life) {
     Registry& reg = scene.registry;
     life = {.livesLeft = life.livesLeft - 1};
-    if (const auto at = respawnPoint(scene)) {
+    if (const auto at = respawnPoint(scene, e)) {
         if (e == scene.playerEntity && scene.player) scene.player->teleport(*at);
         else if (AgentBody* b = reg.get<AgentBody>(e); b && b->body) b->body->teleport(*at);
     }

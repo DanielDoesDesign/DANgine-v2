@@ -1,0 +1,35 @@
+<!-- The pre-game panel (Screens/PreGameScreen/pre_game_screen.tscn), for every competitive mode: its
+     mediator is src/ui/panels/match/match_panels.cpp. The map's name, the game type and its welcome text,
+     then two sections: the mode's own options (War: match length; CTF: match length, captures to win,
+     flag return), and under them the dev options shared by every competitive mode (not wired, as in the
+     source). READY (or Enter) closes it and the countdown plays over the level, then GO. Everyone is
+     frozen until it hits zero. Styled by the theme, then pre_game.rcss. -->
+<rml>
+<head>
+    <title>pre_game</title>
+    <link type="text/rcss" href="pre_game.rcss"/>
+</head>
+<body>
+    <div id="panel">
+        <div id="map">Map</div>
+        <div class="rule"></div>
+        <div id="type">Tower Defense</div>
+        <div class="rule"></div>
+        <div id="welcome"></div>
+        <div class="rule"></div>
+        <div class="section">GAME OPTIONS</div>
+        <div id="mode_options"></div>
+        <div class="rule"></div>
+        <div class="section">DEV OPTIONS</div>
+        <div id="settings">
+            <div class="setting"><span class="label">no mob waves</span><input type="checkbox" id="dev_0"/></div>
+            <div class="setting"><span class="label">player slots</span><input type="checkbox" id="dev_1"/></div>
+            <div class="setting"><span class="label">3rd P panning</span><input type="checkbox" id="dev_2"/></div>
+            <div class="setting"><span class="label">music off</span><input type="checkbox" id="dev_3"/></div>
+            <div class="setting"><span class="label">music off</span><input type="checkbox" id="dev_4"/></div>
+        </div>
+        <button id="ready" class="btn">READY</button>
+    </div>
+    <div id="countdown">5</div>
+</body>
+</rml>

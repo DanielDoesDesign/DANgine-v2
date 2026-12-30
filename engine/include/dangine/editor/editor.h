@@ -733,7 +733,7 @@ private:
     // layouts in the UI come later: docs/design/STUDIO.md).
 public:
     // The studio's tabs along the top, each a workspace with its own dock space (editor_studio_tabs.cpp).
-    enum class StudioTab { Level, Tables, Ui, Effects, Audio, Assets };
+    enum class StudioTab { Level, Tables, Ui, Effects, Audio, Assets, Brain };
     StudioTab studioTab() const { return studioTab_; }
     void setStudioTab(StudioTab tab); // kept in editor_settings.json; the tab bar follows next frame
     const std::string& uiPanel() const { return uiPanel_; } // the panel the UI tab shows ("" none)
@@ -759,6 +759,17 @@ private:
     void effectsWorkspace(ImGuiViewport* vp); // particle effects (studio_workspace.h)
     void audioWorkspace(ImGuiViewport* vp);   // the music and sound player (audio_player.h)
     void assetsWorkspace(ImGuiViewport* vp);  // the asset viewer, 2D and 3D (asset_viewer.h)
+    void brainWorkspace(ImGuiViewport* vp);   // watching an agent think, editing its tree (brain_view.h)
+    bool brainRun_ = false;       // the Brain tab's Run: the paused game runs under the studio
+    bool brainStep_ = false;      // its Think >: run until the tracked agent thinks once more
+    std::uint64_t stepFrom_ = 0;  // the record index the step started at
+    int stepFrames_ = 0;          // frames the step has run (it gives up after a while)
+public:
+    // The game runs under the studio: the Brain tab's Run (or a step), while the tab shows and the game
+    // waits paused under the studio (the host asks every frame; editor_host.cpp).
+    bool brainSimulates();
+    EntityId selectedLive() const; // the live entity selected: a spawned one picked in the tree, else the selected entry's
+private:
     void studioStatusBar();
     std::vector<std::string> savedOverrides_; // the game's values of the edit-mode overrides, back when editing ends
     void applyEditCheats(bool editing);

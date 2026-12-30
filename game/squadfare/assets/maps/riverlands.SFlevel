@@ -6,7 +6,8 @@
   "launch_count": 4,
   "modes": [
     "free",
-    "war"
+    "war",
+    "ctf"
   ],
   "tiles": "maps/riverlands.tiles",
   "materials": "test",
@@ -569,6 +570,23 @@
       "depth": "1",
       "colour": "0 0.224 0.749",
       "opacity": "0.59"
-    }
+    },
+    { "type": "generator", "pos": [16.5, 0.0, 30.5], "yaw": -90.0, "name": "EnemyGenerator", "team": 2 },
+    { "type": "gem_deposit", "pos": [93.25, 0.0, 148.25], "yaw": 0.0 },
+    { "type": "gem_deposit", "pos": [93.25, 0.0, 148.75], "yaw": 0.0 },
+    { "type": "gem_deposit", "pos": [93.25, 0.0, 149.25], "yaw": 0.0 },
+    { "type": "gem_deposit", "pos": [93.25, 0.0, 149.75], "yaw": 0.0 },
+    { "type": "gem_extractor", "pos": [92.25, 0.0, 147.75], "yaw": 0.0, "team": "1" },
+    { "type": "gem_extractor", "pos": [92.25, 0.0, 148.75], "yaw": 0.0, "team": "1" },
+    { "type": "gem_extractor", "pos": [92.25, 0.0, 149.75], "yaw": 0.0, "team": "1" },
+    { "type": "gem_deposit", "pos": [64.25, 0.0, 171.75], "yaw": 0.0 },
+    { "type": "gem_deposit", "pos": [64.25, 0.0, 171.25], "yaw": 0.0 },
+    { "type": "gem_deposit", "pos": [64.25, 0.0, 170.75], "yaw": 0.0 },
+    { "type": "gem_deposit", "pos": [64.25, 0.0, 170.25], "yaw": 0.0 },
+    { "type": "gem_deposit", "pos": [64.25, 0.0, 169.75], "yaw": 0.0 },
+    { "type": "gem_deposit", "pos": [63.25, 0.0, 171.25], "yaw": 0.0 },
+    { "type": "gem_deposit", "pos": [63.25, 0.0, 170.25], "yaw": 0.0 },
+    { "type": "gem_deposit", "pos": [63.25, 0.0, 169.25], "yaw": 0.0 },
+    {"type": "flag_stand", "pos": [26.5, 0.0, 39.5], "yaw": 0.0, "name": "FlagStand2", "team": 2}
   ]
 }

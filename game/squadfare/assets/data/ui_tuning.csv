@@ -1,0 +1,6 @@
+id,value,notes
+overlay_fade_full,0.65,"Overlays fully shown while the view's scale is at least this share of zoom 0's"
+overlay_fade_gone,0.5,"Overlays gone once the view's scale is down to this share of zoom 0's"
+building_menu_radius,1.5,"Metres from a building's side within which its quick menu opens"
+building_menu_lift,0.15,"Metres the quick menu floats over the building's top"
+building_menu_font,6,"The quick menu's text size at zoom 0 (dp); the whole menu scales with it"

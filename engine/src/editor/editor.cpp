@@ -1509,6 +1509,7 @@ void Editor::studioUi() {
                                    : studioTab_ == StudioTab::Effects ? (studioEffects() ? studioEffects()->hint.c_str() : "Effects")
                                    : studioTab_ == StudioTab::Audio   ? "Audio: double click a file to play it; the bus volumes are the snd_* settings"
                                    : studioTab_ == StudioTab::Assets  ? "Assets: 2D: Ctrl+wheel zooms, hover for texels and cells; 3D: drag to orbit, the wheel zooms"
+                                   : studioTab_ == StudioTab::Brain   ? "Brain: pick an agent; Run lets the paused game think; click a node to switch it off or move it"
                                                                   : mouseLine().c_str());
             ImGui::EndMenuBar();
         }
@@ -1526,6 +1527,7 @@ void Editor::studioUi() {
         else if (studioTab_ == StudioTab::Effects) effectsWorkspace(vp);
         else if (studioTab_ == StudioTab::Audio) audioWorkspace(vp);
         else if (studioTab_ == StudioTab::Assets) assetsWorkspace(vp);
+        else if (studioTab_ == StudioTab::Brain) brainWorkspace(vp);
         else levelWorkspace(vp);
     }
     DANGINE_ZONE("studio dialogs");

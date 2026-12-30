@@ -156,6 +156,29 @@ MeshData prism(const glm::vec3& size, float leftToRight) {
     return m;
 }
 
+MeshData faceted(const MeshData& mesh) {
+    MeshData m;
+    if (mesh.lines) return mesh;
+    m.vertices.reserve(mesh.indices.size());
+    m.indices.reserve(mesh.indices.size());
+    for (std::size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
+        const Vertex& a = mesh.vertices[mesh.indices[i]];
+        const Vertex& b = mesh.vertices[mesh.indices[i + 1]];
+        const Vertex& c = mesh.vertices[mesh.indices[i + 2]];
+        const glm::vec3 cross = glm::cross(b.position - a.position, c.position - a.position);
+        const float len = glm::length(cross);
+        if (len < 1e-9f) continue; // degenerate (a lathe's pole): no face
+        const glm::vec3 n = cross / len;
+        for (const Vertex* v : {&a, &b, &c}) {
+            Vertex out = *v;
+            out.normal = n;
+            m.indices.push_back(static_cast<std::uint32_t>(m.vertices.size()));
+            m.vertices.push_back(out);
+        }
+    }
+    return m;
+}
+
 Draw3D draw3D(Renderer& renderer, const MeshData& mesh, const glm::vec3& colour) {
     // A fixed light from above and one side baked into the vertices, so the faces read apart.
     MeshData lit = mesh;

@@ -125,6 +125,9 @@ panel where the Outliner was; in Quick Edit, a panel ticked on Settings > View. 
   game spawned at run time, such as a turret's parts; the ones without a name show what they carry:
   `(model)`, `(sprite)`. Each row's eye hides the entity and its children in the view (`ViewHidden`).
   Gameplay is unchanged and nothing is saved.
+- **Sections:** a game may put an outer folder over the prefab folders (`PrefabRegistry::section`):
+  Squadfare nests everything on a side as Team 1 (allies) / Team 2 (enemies) > Buildings, Spawns, ... .
+  Sections come first, in name order; the rest keep their folders as before.
 - **Blocks** go in the Level folder.
 - **Filter:** typing in it lists the matches flat.
 - **Panel owners:** an entity that opens a game UI panel (`UiPanel`) is drawn in the highlight colour,
@@ -229,6 +232,7 @@ space, so each keeps its own layout in `imgui_layout.ini` (the same file whichev
 | **UI** | the game's panels at the left; the one picked drawn as the game draws it, through RmlUi into the window (no controls yet), nearest (no filtering or mipmaps); the wheel zooms about the cursor, a middle drag pans, a middle double click resets. The game's UI module provides it (`ui_preview.h`, filled by `ui::start`), so the editor links no UI library. Console `ed_ui [panel]` |
 | **Effects** | particle effects: the list, a preview on a dummy, the effect's and emitters' fields with ImPlot curves (`docs/engine/particles.md`). The particles module's editor library fills it (`studio_workspace.h`); without it the tab says so. Studio-only |
 | **Audio** | the music and sound player (`audio_player.h`) over the audio service (`docs/engine/audio.md`): **Library** (every file under `assets/sounds` and `assets/music`, a filter, sounds / music; a double click plays), **Player** (previous / play / pause / stop / next, shuffle, loop off / all / one, a seek bar for music, fade, volume, pitch, bus), **Mixer** (the studio's own mix: bus volumes and mutes, saved as `mix_studio` in `editor_settings.json`, apart from the game's and Quick Edit's; the backend), **Playing** (the music and the voices, each with a stop). Console `ed_audio [file]` picks a file |
+| **Brain** | watching an agent think, editing its tree (`brain_view.h`, `docs/design/BRAIN_EDITOR.md`): **Agents** (every agent with a brain; a click tracks it), **Tree** (the tracked agent's decision tree, left to right, the shown think's walk lit: green taken, red failed, amber passed, dark off; click a node for On, up / down, Reset, then Save edits into `brain_nodes.csv`), **Knowledge** (what it knew at that think, its blackboard, its brain now), **Tuning** (its brain type's row, e.g. `bot_tuning.csv`, each change a tweak until Save), **Timeline** (a tick per think, decision changes marked; drag to look back; **Run** lets the game paused under the studio tick while the tab shows, **Think >** until the next think). Studio-only; Quick Edit has the read-only Brain panel |
 | **Assets** | the asset viewer (`asset_viewer.h`), studio-only. **Assets**: every image, sprite sheet (a `.json` naming its image and cell size) and model (OBJ with its MTL textures, `.vox`) under `assets/` and the dev-only `assets_dev/` (the agents' sheets), a filter, All / 2D / 3D / Anims (sheets with actions), thumbnails of the 2D ones. **View**: a 2D asset over a checkerboard at a zoom (Fit, 1:1, the wheel about the cursor; a middle drag pans, a middle double click centres), its pixel grid, a sheet's cells, or the animation player: an action's clip with its pivot, or **All directions** side by side on one clock; Play/Pause, frame step (< >), Frame, Speed (0.1–4x) and Loop (one setting for every sheet, kept in `editor_settings.json`; off, a one-shot action such as `death` holds its last frame); images are drawn nearest (no filtering or mipmaps, shrunk too: `Renderer::imguiNearest`); hovering gives the texel and cell. A model is rendered offscreen with its textures, orbited by dragging, zoomed by the wheel, with Wireframe and Turntable; an untextured model (a stray export without its `.mtl`) shows its textured namesake when there is one. **Info**: sizes, cells and clips, parts, bounds, textures. Console `ed_asset [name] [clip\|sheet] [action=<a>] [all\|one] [play\|pause] [loop\|once] [speed=<x>] [wire\|solid] [spin] [probe]` (names keep their root, `assets/` may be left out; `probe`: the share of the view the model covers) |
 
 **Idling.** The studio idles while nothing moves: with its 3D view unfocused (another tab, a click on a
@@ -239,8 +243,8 @@ while it shows. The Tables, UI and Audio tabs, and a still panel, keep idling.
 
 The tabs and the Tables and UI workspaces are the engine's, the same for every game. Only the Level
 tab's contents come from the game. File > Data tables opens the Tables tab. The last tab is kept
-(`studio_tab` in `editor_settings.json`). Console `ed_tab [level|tables|ui|effects|audio|assets]`, watch `ed_tab`
-(0 to 5). Each tab's own hint is in the hint bar; the status bar shows the last message.
+(`studio_tab` in `editor_settings.json`). Console `ed_tab [level|tables|ui|effects|audio|assets|brain]`, watch `ed_tab`
+(0 to 6). Each tab's own hint is in the hint bar; the status bar shows the last message.
 
 **Pinned rows and Quick tables.** A row pinned in the Tables tab shows in Quick Edit's **Quick
 tables** panel (`dataTablesQuickPanel`), which is ticked on its Settings > View page and starts
@@ -249,6 +253,12 @@ Tweaks panel's Save row). Its **Show in play** tick keeps it over the game after
 (`quick_tables_in_play` in `editor_settings.json`). It is the only table view outside the studio.
 Tweaked cells are amber, with the old value in the tooltip (`docs/engine/tweaks.md`). The pins are kept per game
 (`pinned_rows` in `editor_settings.json`). Console `table_pin [<table> <id> [0|1]]`, watch `ed_pinned`.
+
+**Quick Edit's Brain panel.** With an agent selected, the Selection panel's **Track its brain** tracks
+it (the one agent the studio's Brain tab shows too) and opens the **Brain** panel: the agent, its brain
+and state, the path its last think took, the leaf, and what it knew. Read only; editing is the
+studio's. The game moves only in play, so its **Show in play** tick (on at first, `brain_in_play` in
+`editor_settings.json`) keeps it over the game while an agent is tracked. Console `brain_track`.
 
 **Audio player (Quick Edit).** The Audio tab's player, compact: a file picked from a list, play /
 pause, stop, the position, loop, volume, pitch (sounds) or fade (music), and Quick Edit's own mix

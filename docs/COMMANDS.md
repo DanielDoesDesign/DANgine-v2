@@ -277,6 +277,8 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `snd_music` | `1` | audio: the music bus's volume (0..1) |
 | `snd_sfx` | `1` | audio: the sound effects bus's volume (0..1) |
 | `snd_ui` | `1` | audio: the UI bus's volume (0..1) |
+| `tl_chunks` | `0` | tile map: the chunks' borders on the level (every 16 tiles), part of the world |
+| `tl_grid` | `0` | tile map: the tile grid and its crease lines on the level, part of the world (under what stands on it) |
 | `ui_high_res` | `1` | 0: high-resolution panels (PanelManager::setHighResolution) draw at the canvas's pixels like the rest |
 | `ui_scale` | `0` | 2D overlay pixel size (0 = auto: about 400 UI lines, never below 1 pixel) |
 | `ui_theme` | `` | the game's UI theme by name (assets/ui/themes/<name>.rcss; ui_themes); empty: the first |
@@ -286,8 +288,13 @@ Change with `set <name> <value>`, read with `get <name>`.
 ## Commands
 | Command | What it does |
 |---|---|
-| `sf_building` | sf_building <kind> <x> <z> [team] [health]: a building on the ground (command, spawner, turret, small_turret, generator) |
+| `sf_assets` | sf_assets [team=1]: a team's gems, power and buildings (standing, down, damaged) |
+| `sf_bmenu_press` | sf_bmenu_press <i>: presses button i of the open building menu, as Interact on it |
+| `sf_bot` | sf_bot <agent>: what that bot knows (itself, its base, its team, its teammates' claims; docs/design/AI.md) |
+| `sf_build` | sf_build <agent\|player> <kind> <x> <z>: the agent builds there as it would by hand (its reach, its team's gems) |
+| `sf_building` | sf_building <kind> <x> <z> [team] [health]: a building on the ground (command, spawner, turret, small_turret, generator, gem_deposit, ...: buildings.csv) |
 | `sf_carry` | sf_carry: pick up the carryable under the cursor at once (as holding E) |
+| `sf_ctf` | sf_ctf [score <team> <n>]: the CTF score, or set a team's |
 | `sf_data_dump` | sf_data_dump [file]: every data table's rows as the game holds them, field by field (to the file, else here) |
 | `sf_ed_brush` | sf_ed_brush <tileset\|texture\|colour\|height> [size or radius] [preset or material or delta] [rotation] [level]: the tile editor's brush |
 | `sf_ed_paint` | sf_ed_paint <x> <z>: one dab of the tile editor's brush at that tile (its mode, size, preset...) |
@@ -295,8 +302,8 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `sf_ed_tiles_save` | sf_ed_tiles_save: write the level's tile sidecar (next to the executable and in the source tree) |
 | `sf_ed_tiles_undo` | sf_ed_tiles_undo: undo the tile editor's last stroke |
 | `sf_fire` | sf_fire [projectile] [x z]: launch a projectile (projectiles.csv) from the player, towards (x, z) or along the view |
+| `sf_gems` | sf_gems <amount> [team=1]: set a team's gems |
 | `sf_give` | sf_give <item> <n>: add to the player's inventory (coin, bullets, grenades, discs) |
-| `sf_gold` | sf_gold <amount> [team=1]: set a team's gold |
 | `sf_hp` | sf_hp <percent>: set the player's health (to try the experimental low-health texels) |
 | `sf_interact` | sf_interact: use the interactable in focus, as the interact key (E) |
 | `sf_knockback` | sf_knockback fx fy fz [damp=5]: shove the player (m/s at mass 1, divided by its mass) |
@@ -307,8 +314,9 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `sf_mobs_near` | sf_mobs_near x z r: the mobs within r of (x, z): position, brain state, target, flow vector |
 | `sf_move_reload` | reload assets/data/movement.csv and apply the player row to the player |
 | `sf_pitch` | sf_pitch [0..6\|auto]: hold the arm at a pitch level (3 flat, 6 the highest: +30 degrees), or follow the cursor again (auto, the default) |
-| `sf_place` | sf_place: toggle building placement (the B key) |
-| `sf_place_at` | sf_place_at <x> <z>: build a small turret at that tile for the player's team, as a click would |
+| `sf_place` | sf_place [kind]: toggle building placement (sf_key_place); with a kind (buildings.csv: small_turret, gem_extractor...), place that kind from now on |
+| `sf_place_at` | sf_place_at <x> <z>: build the kind being placed (sf_place; a small turret at first) at that tile for the player's team, as a click would |
+| `sf_power` | sf_power [team=1]: a team's power level (used / produced; low when used is above produced) |
 | `sf_reload_data` | sf_reload_data: reads every data table's CSV again (the game's copies follow at once) |
 | `sf_screen` | sf_screen <menu\|levels\|pause\|none>: the menu state's title screen or level select, the paused state, or the level (from the menu: sf_start_level) |
 | `sf_spawn` | sf_spawn <archetype> x z [n]: n mobs of an archetype (assets/data/mobs.csv) around (x, z) |
@@ -316,6 +324,7 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `sf_target` | sf_target <x> <z> [health=100] [team=2] [loot=basic_enemy]: a training target on the floor (loot '-' for none) |
 | `sf_task` | sf_task <agent> wander [seconds] \| move <x> <z> \| attack <entity\|player> \| retreat <entity\|player> [safe m] \| repair \| upgrade_self \| upgrade_building \| gather  [priority=]: push a brain task (ai_brain.gd push_task) |
 | `sf_team_spawn` | sf_team_spawn: spawn both teams now (team_game.gd _spawn_teams), unfrozen |
+| `sf_use` | sf_use <agent\|player> <building> <action>: the agent uses a building's quick-menu action (upgrade, repair) as it would by hand |
 | `sf_visual_set` | sf_visual_set <id\|none>: the player's look now (none: its own three-piece look; else a characters.json id or random) |
 | `sf_wave` | sf_wave [archetype n]: every working spawner queues a wave now (or n mobs of an archetype) |
 | `sf_weapon` | sf_weapon [slot\|id]: the gun in hand (1..8, or a guns.csv id) |
@@ -333,11 +342,12 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `sf_aim_radius` | `20` | Squadfare aim: the farthest the aim target goes from the body, metres |
 | `sf_aim_solve_ticks` | `6` | Squadfare aim: while the shot keeps changing, a lobbing gun's launch angle is solved again at most every this many ticks (6: 10 a second) |
 | `sf_aim_tilt` | `0.3` | Squadfare aim: the corrected plane's tilt toward the camera, a fraction of the camera's angle from straight down (0: flat at the body; the source's gamepad 0.3) |
+| `sf_building_menu_sharp` | `0` | Squadfare: the building quick menus' text at the window's resolution (0: at world texels) |
 | `sf_building_preload_delay` | `5` | seconds after a building spawns before its damaged-state models load |
 | `sf_building_preload_gap` | `0.5` | seconds between two damaged-state model loads, over all buildings |
 | `sf_cam_follow` | `2` | Squadfare: the camera's follow rate toward the player, 1/s (the source's 2: eased; 0: locked on the player) |
-| `sf_ed_chunks` | `0` | editor (Squadfare): the 16 x 16 chunk borders as straight grid lines at world y 0, each chunk's index |
-| `sf_ed_tile_mesh` | `0` | editor (Squadfare): the tile grid and its crease lines over the level |
+| `sf_ctf_captures` | `3` | Squadfare CTF: captures to win |
+| `sf_ctf_return` | `15` | Squadfare CTF: seconds a dropped flag lies before it goes home |
 | `sf_game_type` | `free` | the game type the level select picked last (a level's modes entry: free, war, ctf, deathmatch) |
 | `sf_key_camera_rotate` | `Q` | key: Hold to turn the camera (then left / right) |
 | `sf_key_camera_rotate_pad` | `Pad R3` | controller button: Hold to turn the camera (then left / right) |
@@ -351,6 +361,10 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `sf_key_jet_pad` | `Pad LT` | controller button: Jetpack (held) |
 | `sf_key_melee` | `F` | key: Melee lunge |
 | `sf_key_melee_pad` | `Pad West` | controller button: Melee lunge |
+| `sf_key_menu_down` | `X` | key: Building menu: down |
+| `sf_key_menu_down_pad` | `Pad Down` | controller button: Building menu: down |
+| `sf_key_menu_up` | `Z` | key: Building menu: up |
+| `sf_key_menu_up_pad` | `Pad Up` | controller button: Building menu: up |
 | `sf_key_next_gun` | `=` | key: Next gun |
 | `sf_key_next_gun_pad` | `Pad RB` | controller button: Next gun |
 | `sf_key_place` | `Mouse 4` | key: Placement mode |
@@ -371,10 +385,12 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `sf_lowhp_lines` | `20` | Squadfare (experimental): the world's shown lines at 0% health |
 | `sf_lowhp_start` | `0.6` | Squadfare (experimental): the health fraction the low-health texels start at |
 | `sf_lowhp_texels` | `1` | Squadfare (experimental): below sf_lowhp_start health the world's lines fall, on a curve, to sf_lowhp_lines at 0% |
+| `sf_match_length` | `900` | Squadfare: a match's length in seconds (15 min); at zero the Command with more health wins, equal is a draw |
 | `sf_menu` | `1` | start in the menu state (the title screen); 0 starts straight in the level (sf_start_level): the studio, the scenarios |
+| `sf_overlay_zoom` | `1` | Squadfare: the world's overlays (health bars, prompts, damage numbers, the tracker) scale with the camera's zoom, text too; 0 keeps their zoom-0 size |
 | `sf_res_cap` | `540` | game setting: the pixel camera's resolution cap (lines; the source's max_internal_resolution): past it the view grows, its texels with it |
 | `sf_smooth_sprites` | `1` | Squadfare: every agent (and its shadow) on the engine's smooth sprites stage (B2): its own pass at window resolution, smooth while moving, on the texels at rest; 0 in the world frame's sprites (A3), snapped to its texels |
-| `sf_start_gold` | `10` | Squadfare: gold each team starts a level with |
+| `sf_start_gems` | `10` | Squadfare: gems each team starts a level with |
 | `sf_start_level` | `riverlands` | the level Squadfare opens at start, and the one the level select picked last (assets/maps/<name>.SFlevel) |
 | `sf_team` | `1` | the team the level select picked last (1 blue, 2 red); the player stays on team 1 for now |
 | `sf_tracker` | `1` | Squadfare: the test picture over the player's head on the screen layer (H is the source's t_down: no key) |

@@ -8,7 +8,10 @@
 </head>
 <body>
     <div id="meta" class="plate">
-        <div class="gold"><span class="coin">&nbsp;</span><span id="gold">0</span></div>
+        <div class="gold"><span class="coin">&nbsp;</span><span id="coins">0</span></div>
+        <div class="gems"><span class="gem">&nbsp;</span><span id="gems">0</span></div>
+        <div id="power_row" class="power"><span class="bolt">&nbsp;</span><span id="power">0 / 0</span></div>
+        <div id="ctf" class="ctf"><span class="tag">FLAGS</span><span id="ctf_score">0 - 0</span></div>
         <div id="commands">
             <div class="meter"><span class="tag ally">OURS</span><div class="track"><div id="cmd_ours" class="fill ally"></div></div></div>
             <div class="meter"><span class="tag enemy">THEIRS</span><div class="track"><div id="cmd_theirs" class="fill enemy"></div></div></div>

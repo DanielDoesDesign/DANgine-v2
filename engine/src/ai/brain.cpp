@@ -1,5 +1,7 @@
 #include <dangine/ai/brain.h>
 
+#include <dangine/ai/brain_trace.h>
+#include <dangine/ai/decision_tree.h>
 #include <dangine/log.h>
 
 #include <unordered_map>
@@ -23,7 +25,9 @@ void brainController(Agent& agent, float dt) {
         agent.intent() = Intent{};
         return;
     }
+    beginThink(agent.id()); // the tracked agent's think is recorded (brain_trace.h)
     it->second(agent, *brain, dt);
+    endThink(*brain, dt);
 }
 
 bool registered = [] {
@@ -36,6 +40,12 @@ void setBrainState(Brain& brain, std::string_view state) {
     if (brain.state == state) return;
     brain.state = state;
     brain.stateTime = 0.0f;
+}
+
+bool setDecision(Brain& brain, const Decision& decision) {
+    if (brain.decision == decision.path) return false;
+    brain.decision = decision.path;
+    return true;
 }
 
 float brainRandom(Brain& brain) {

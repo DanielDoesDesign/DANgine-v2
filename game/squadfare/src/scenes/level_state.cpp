@@ -3,6 +3,10 @@
 #include "buildings/building.h"
 #include "buildings/building_visual.h"
 #include "buildings/economy.h"
+#include "buildings/power.h"
+#include "buildings/actions.h"
+#include "buildings/team_assets.h"
+#include "game_types/ctf.h"
 #include "buildings/income.h"
 #include "buildings/spawner/spawner.h"
 #include "buildings/turret.h"
@@ -15,6 +19,7 @@
 #include "experimental/low_health_texels.h"
 #include "agents/agent_factory.h"
 #include "agents/brain/ai_brain.h"
+#include "agents/brain/bot_knowledge.h"
 #include "agents/brain/melee_enemy_brain.h"
 #include "agents/brain/wander_brain.h"
 #include "agents/debug/mob_commands.h"
@@ -40,9 +45,11 @@
 #include "ui/overlays/overlay_zoom.h"
 #include "ui/overlays/player_tracker.h"
 #include "ui/panels/log/log_panel.h"
+#include "ui/panels/build_menu/build_menu.h"
 #include "vehicles/bike.h"
 
 #include <dangine/combat/damage.h>
+#include <dangine/combat/team.h>
 #include <dangine/agent.h>
 #include <dangine/camera/active_camera.h>
 #include <dangine/camera/iso_camera.h>
@@ -97,6 +104,13 @@ void LevelState::enter(Scene& scene) {
     if (!hudPanels_.isOpen("hud")) {
         hudPanels_.define("hud", [this] { return hudMediator(hudSource_); }); // assets/ui/panels/hud.rml
         hudPanels_.open("hud");
+        hudPanels_.define("build_menu", [this] { return buildMenuMediator(placement_, *scene_); }); // assets/ui/panels/build_menu.rml
+        hudPanels_.open("build_menu");
+        matchPanels_.match = &match_;
+        hudPanels_.define("pre_game", [this] { return preGameMediator(matchPanels_); });   // assets/ui/panels/pre_game.rml
+        hudPanels_.define("post_game", [this] { return postGameMediator(matchPanels_); }); // assets/ui/panels/post_game.rml
+        hudPanels_.open("pre_game");
+        hudPanels_.open("post_game");
         sharpPanels_.setHighResolution(true);
         sharpPanels_.define("weapons", [this] { return hudMediator(hudSource_); }); // assets/ui/panels/weapons.rml
         sharpPanels_.define("log", [] { return logMediator(); });                   // assets/ui/panels/log.rml
@@ -183,6 +197,7 @@ void LevelState::enter(Scene& scene) {
     registerMeleeEnemyBrain(occ_);
     registerAiBrain(); // the AdvancedAIAgent's (allies and the enemy team)
     registerTaskCommands(scene); // sf_task: push a brain task
+    registerBotKnowledge(scene); // what a bot knows (Hurt on hits, sf_bot)
     registerWanderBrain();
     registerMobCommands(scene, occ_);
     wakeRadius_ = cvars().add("sf_wake_radius", "60", "metres from the player beyond which mobs sleep (sleep.h)");
@@ -193,7 +208,23 @@ void LevelState::enter(Scene& scene) {
     registerFoliage(scene);         // the maps' foliage sprites (gameplay_elements/foliage.h)
     registerSpawners(scene, occ_);  // their waves (buildings/spawner/spawner.h)
     registerTurrets(scene);         // buildings/turret.h
-    registerEconomy(scene);         // team gold (buildings/economy.h)
+    registerEconomy(scene);         // team gems (buildings/economy.h)
+    registerPower(scene);           // each team's power level (buildings/power.h)
+    registerCtf(scene);             // capture the flag's flags and scores (game_types/ctf.h)
+    registerTeamAssets(scene);      // sf_assets: a team's gems, power, buildings (buildings/team_assets.h)
+    setBotOccupancy(&occ_);          // the war tree picks building spots on it (agents/brain/war_tree.h)
+    registerActions(scene, occ_);   // sf_build, sf_use: any agent acts on its base as the player does (buildings/actions.h)
+    // The editor's scene tree: everything on a side nests under its team, then its group folder
+    // (PrefabRegistry::section): a Team component, or a spawn point's spawn_team1 / spawn_team2 group.
+    scene.prefabs.section = [](const Registry& reg, EntityId e) -> std::string {
+        int team = 0;
+        if (const dangine::combat::Team* t = reg.get<dangine::combat::Team>(e)) team = t->id;
+        else if (const SpawnPoint* sp = reg.get<SpawnPoint>(e))
+            for (const std::string& g : sp->groups)
+                if (g == "spawn_team1") team = kPlayerTeam;
+                else if (g == "spawn_team2") team = kEnemyTeam;
+        return team == kPlayerTeam ? "Team 1 (allies)" : team == kEnemyTeam ? "Team 2 (enemies)" : "";
+    };
     registerIncome();               // buildings paying their team over time (buildings/income.h)
     vehicles::registerVehicles(scene); // the engine's vehicles: riding, throttle and steering (dangine_vehicles)
     registerBikes(scene);           // the "bike" prefab (vehicles/bike.h)
@@ -201,6 +232,7 @@ void LevelState::enter(Scene& scene) {
     registerShowcaseMobs(scene);    // mobs on display, held in place (gameplay_elements/showcase_mob.h)
     registerShowcaseBrain();
     interaction_.init(scene);
+    buildingMenus_.init(scene); // the quick menus over buildings (ui/panels/building_menu)
     interaction_.onAction = [this](Scene&, EntityId what, const std::string& action) {
         if (action == "station") station_.open(); // interactable_UI: the Station_UI screen
         if (action == "ride") vehicles::mount(*scene_, what, scene_->playerEntity); // bike_interact.gd: enter_control
@@ -284,13 +316,13 @@ void LevelState::update(Scene&, float dt) {
     }
     if (!levelOk_) return;
     const auto t0 = std::chrono::steady_clock::now();
-    if (pendingReady_) match_.ready(), pendingReady_ = false; // the pre-game screen's READY
-    if (const auto post = std::exchange(pendingPost_, PostGameScreen::Choice::None); post != PostGameScreen::Choice::None) {
-        if (post == PostGameScreen::Choice::Return) return void(ctx_->scenes.go("menu")); // acknowledge_post_game: the level is freed
+    if (std::exchange(matchPanels_.ready, false)) match_.ready(); // the pre-game panel's READY (or Enter)
+    if (const auto post = std::exchange(matchPanels_.choice, MatchPanels::Choice::None); post != MatchPanels::Choice::None) {
+        if (post == MatchPanels::Choice::Return) return void(ctx_->scenes.go("menu")); // acknowledge_post_game: the level is freed
         if (match_.restart()) return; // PLAY AGAIN
     }
     if (match_.update(dt)) return; // R after a match: the level loaded again
-    if (match_.state() == MatchState::Won || match_.state() == MatchState::Lost) return; // post-game: get_tree().paused
+    if (match_.over()) return; // post-game: get_tree().paused
     teamGame_.update(*scene_, match_.state()); // READY spawns both teams, the start frees them
     time_ += dt;
     Scene& scene = *scene_;
@@ -301,7 +333,7 @@ void LevelState::update(Scene&, float dt) {
     timed("view and agents", [&] { updateView(dt); });
     const glm::vec3* cursor = cursorPoint_ ? &*cursorPoint_ : nullptr; // updateView found it
     timed("jet plume", [&] { jetPlumeSystem(scene, combat_.particles()); });
-    timed("placement", [&] { placement_.update(cursor, playerFeet()); }); // before combat: a click builds instead of firing
+    timed("placement", [&] { placement_.update(cursor, playerFeet(), !hudPanels_.pointerOverPanel()); }); // before combat: a click builds instead of firing
     updatePlayerTracker(*scene_);
     timed("respawn", [&] {
         respawnSystem(scene, dt);
@@ -314,15 +346,17 @@ void LevelState::update(Scene&, float dt) {
         const bool riding = scene.registry.has<vehicles::Vehicle>(scene.playerEntity);
         if (const PlayerInput* i = riding ? localIntent(scene) : nullptr; i && i->hit(moveActions().interact))
             vehicles::dismount(scene, scene.playerEntity);
-        interaction_.update(scene, !playerDown && !riding);
+        buildingMenus_.update(scene, !playerDown && !riding && !placement_.active()); // a building's quick menu has the keys while open (placing: the build menu has them)
+        interaction_.update(scene, !playerDown && !riding && !buildingMenus_.open());
         carry_.update(scene, cursor, dt, !playerDown && !riding);
         if (!playerDown && !riding) gunPickupSystem(scene, combat_.guns()); // a gun stepped on
     });
-    timed("combat", [&] { combat_.update(scene, dt, cursor, !placement_.active() && !playerDown && !hudPanels_.pointerOverPanel() && !sharpPanels_.pointerOverPanel() && !preGame_.pointerOver() && !station_.pointerOver()); }); // projectiles, explosions, loot, particles
+    timed("combat", [&] { combat_.update(scene, dt, cursor, !placement_.active() && !playerDown && !hudPanels_.pointerOverPanel() && !sharpPanels_.pointerOverPanel() && !buildingMenus_.pointerOverPanel() && !station_.pointerOver()); }); // projectiles, explosions, loot, particles
     timed("melee", [&] { meleeAttackSystem(scene, dt); });
     if (match_.spawnersOn()) timed("spawners", [&] { spawnerSystem(scene, occ_, dt); }); // the waves wait for the match
+    powerSystem(scene, match_.state() != MatchState::Free); // each side's level (free play: none), before the buildings that need it (buildings/power.h)
     timed("turrets", [&] { turretSystem(scene, dt); });
-    incomeSystem(scene, dt); // the resource buildings pay their teams
+    incomeSystem(scene, dt); // the gem extractors pay their teams
     buildingVisualSystem(scene); // a model per damage state
     buildingPreloadSystem(scene, dt); // the damaged states, loaded slowly after the level
     meleeDebugDraw(scene);       // the open melee hitboxes
@@ -386,7 +420,7 @@ void LevelState::render(Scene&, SceneFrame& f) {
     pixelCamera_.setMaxHeight(cap ? cap->asFloat() : 540.0f);
     if (mode == GameView::Play) {
         pixelCamera_.setZoomRange(playMin, playMax);
-        zoomKeys(pixelCamera_, frame.dt);
+        zoomKeys(pixelCamera_, frame.dt, buildingMenus_.open()); // the D-pad drives an open quick menu
         lowHealthTexels(*scene_, pixelCamera_); // experimental: below 50% health the world's texels grow
     } else {
         pixelCamera_.setZoomRange(std::min(playMin, pixelCamera_.config().zoomMin), std::max(playMax, pixelCamera_.config().zoomMax));
@@ -426,17 +460,19 @@ void LevelState::drawHud(Renderer& renderer) {
     const glm::vec2 canvas = pixelCamera_.screenCanvas();
     drawHealthBars(world, *scene_, pixelCamera_); // the overlays (OverlayManager)
     interaction_.drawPrompt(world, *scene_, pixelCamera_); // PromptOverlay
+    placement_.drawReason(world, pixelCamera_); // why the ghost may not build there
     pixelcam::drawScreenSprites(*scene_, pixelCamera_, world); // the tracker's bubble
+    buildingMenus_.frame(world, canvas, *scene_, pixelCamera_); // the quick menu over the building near the player
     const glm::vec4 grey(0.75f, 0.75f, 0.8f, 1.0f);
     hudSource_ = {scene_, &combat_.guns(), &match_};
+    matchPanels_.mapName = scene_->world.title;
+    if (match_.state() == MatchState::PreGame && input().pressed(Key::Return)) matchPanels_.ready = true; // Enter: READY
     hudPanels_.frame(r, canvas); // the HUD panel (hudUI.gd): currency and Commands, status, timer
     sharpPanels_.frame(r, canvas); // its WeaponHUD (slots 1..3) and the HUD log
     if (placement_.active()) r.drawText(canvas.x - 106.0f, canvas.y - 26.0f, "placing (Mouse 4)", grey);
     drawPlayerTrackerHud(r, canvas.x - 94.0f, 26.0f);
     const glm::ivec2 size = pixelCamera_.internalSize();
     r.drawText(6.0f, canvas.y - 14.0f, std::format("zoom {:+.2f}  {}x{}", pixelCamera_.zoom(), size.x, size.y), grey);
-    if (preGame_.draw(r, canvas, match_, scene_->world.title)) pendingReady_ = true;
-    if (const auto c = postGame_.draw(r, canvas, match_); c != PostGameScreen::Choice::None) pendingPost_ = c;
     combat_.drawNumbers(pixelCamera_, world); // damage numbers, on the overlays stage
     station_.draw(r, canvas, *scene_, combat_.guns()); // over the HUD
 }

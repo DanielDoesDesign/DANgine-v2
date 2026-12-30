@@ -1,0 +1,38 @@
+/* The post-game panel's own styles, after the theme's (its .btn comes from the theme). Sized like the HUD
+   (hud.rcss: the 640 x 360 screen layer, Press Start 2P on its 8 px grid). A dim over the whole screen
+   while the game holds still. */
+
+body {
+    display: block;
+    font-family: "Press Start 2P";
+    font-size: 8px;
+    line-height: 10px;
+    color: rgba(242, 242, 242, 255);
+    pointer-events: none;
+}
+
+#screen {
+    position: absolute;
+    left: 0px;
+    top: 0px;
+    right: 0px;
+    bottom: 0px;
+    background-color: rgba(0, 0, 0, 115);
+    pointer-events: auto;
+}
+
+#box {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 200px;
+    margin-left: -100px;
+    margin-top: -50px;
+    text-align: center;
+}
+
+#result { font-size: 16px; line-height: 18px; color: rgba(242, 242, 242, 255); font-effect: outline(1px black); }
+#result.won { color: rgba(255, 219, 89, 255); }
+#result.lost { color: rgba(255, 128, 115, 255); }
+#time { margin: 6px 0px 10px 0px; }
+#box .btn { display: block; width: 160px; margin: 4px auto 0px auto; }

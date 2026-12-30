@@ -51,7 +51,9 @@ void drawAiBadge(const Scene& scene, EntityId e, const Transform& shown) {
     const Registry& reg = scene.registry;
     AiBadge badge;
     if (const Brain* b = reg.get<Brain>(e))
-        badge.text = b->state.empty() ? b->type : std::format("{}: {} {:.1f}s", b->type, b->state, b->stateTime);
+        badge.text = !b->decision.empty() ? std::format("{}: {}", b->type, b->decision)
+                     : b->state.empty()   ? b->type
+                                          : std::format("{}: {} {:.1f}s", b->type, b->state, b->stateTime);
     else if (const Controller* c = reg.get<Controller>(e))
         badge.text = c->kind;
     for (const AiBadgeHook& hook : g_aiHooks) hook(scene, e, badge);

@@ -109,6 +109,7 @@ add_library(dangine STATIC
     src/scene/player.cpp
     src/scene/agent.cpp
     src/ai/brain.cpp
+    src/ai/brain_trace.cpp
     src/camera/active_camera.cpp
     src/camera/base_camera.cpp
     src/camera/camera_lens.cpp
@@ -203,6 +204,7 @@ add_library(dangine_editor STATIC
     src/editor/editor_settings.cpp
     src/editor/editor_scene_tree.cpp
     src/editor/editor_studio_tabs.cpp
+    src/editor/brain_view.cpp
     src/editor/reflect_widgets.cpp
     src/editor/editor_tweaks.cpp
     src/editor/editor_gizmo.cpp

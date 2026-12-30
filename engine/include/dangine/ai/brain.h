@@ -33,7 +33,12 @@ struct Brain {
     float stateTime = 0.0f; // seconds in that state
     Blackboard board;
     std::uint32_t rng = 1;  // its own random stream (brainRandom), so runs repeat
+    std::string decision;   // a decision tree's last path ("under attack > fight"; decision_tree.h), shown by dbg_ai
 };
+
+struct Decision;
+// Keeps a decision tree's choice on the brain; true when its path changed since the last one.
+bool setDecision(Brain& brain, const Decision& decision);
 
 // Changes state (resets stateTime; the same state keeps counting).
 void setBrainState(Brain& brain, std::string_view state);

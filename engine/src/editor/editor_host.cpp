@@ -2,6 +2,8 @@
 #include <dangine/editor/editor_host.h>
 #include <dangine/editor/frames.h>
 #include <dangine/editor/audio_player.h>
+#include <dangine/editor/brain_view.h>
+#include <dangine/ai/brain_trace.h>
 
 #include <dangine/bindings.h>
 #include <dangine/camera/active_camera.h>
@@ -88,6 +90,7 @@ public:
     }
 
     bool active() const override { return editor_ && editor_->active(); }
+    bool simulates() override { return editor_ && editor_->active() && editor_->brainSimulates(); }
     bool startsActive() const override { return studio_; }
 
     // The current state's scene changed: the editor follows it (editing ends when it goes away).
@@ -206,6 +209,12 @@ public:
             if (ImGui::Begin("Quick tables###quick_quick_tables", &open)) dataTablesQuickPanel(); // Quick Edit's window: same place
             ImGui::End();
             if (!open) setQuickTablesInPlay(false);
+        }
+        if (!editor_->active() && brainPanelInPlay() && editor_->quickShown("brain") && trackedBrain() != kNoEntity) { // a tracked agent, live
+            bool open = true;
+            if (ImGui::Begin("Brain###quick_brain", &open)) brainQuickPanel(ctx_->scene(), kNoEntity); // Quick Edit's window: same place
+            ImGui::End();
+            if (!open) setBrainPanelInPlay(false);
         }
     }
     std::optional<Camera> viewCamera() const override {

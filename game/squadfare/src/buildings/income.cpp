@@ -1,5 +1,6 @@
 #include "buildings/income.h"
 
+#include "buildings/power.h"
 #include "buildings/economy.h"
 
 #include <dangine/combat/damage.h>
@@ -18,7 +19,7 @@ int g_standing = 0;
 
 void registerIncome() {
     watch("sf_income_buildings", [] { return static_cast<double>(g_standing); }, "Squadfare: buildings paying their team income (the resource building)");
-    watch("sf_income_paid", [] { return static_cast<double>(g_paid); }, "Squadfare: gold the income buildings have paid so far");
+    watch("sf_income_paid", [] { return static_cast<double>(g_paid); }, "Squadfare: gems the income buildings have paid so far");
 }
 
 void incomeSystem(Scene& scene, float dt) {
@@ -26,13 +27,13 @@ void incomeSystem(Scene& scene, float dt) {
     scene.registry.each<Income>([&](EntityId e, Income& in) {
         const cb::Health* h = scene.registry.get<cb::Health>(e);
         const cb::Team* team = scene.registry.get<cb::Team>(e);
-        if ((h && h->dead) || in.amount <= 0 || in.every <= 0.0f) return;
+        if ((h && h->dead) || in.amount <= 0 || in.every <= 0.0f || !powered(scene, e)) return; // low power: no pay (power.h)
         ++standing;
         if (!team || team->id == 0) return; // no side: it pays no one
         in.timer += dt;
         while (in.timer >= in.every) {
             in.timer -= in.every;
-            addGold(team->id, in.amount);
+            addGems(team->id, in.amount);
             g_paid += in.amount;
         }
     });

@@ -5,6 +5,7 @@
 
 #include "agents/movement/move_actions.h"
 #include "buildings/building_visual.h"
+#include "buildings/power.h"
 
 #include <dangine/combat/damage.h>
 #include <dangine/components.h>
@@ -84,6 +85,7 @@ void Interaction::update(Scene& scene, bool keyAllowed) {
 void Interaction::use(Scene& scene) {
     const Interactable* i = scene.registry.get<Interactable>(focus_);
     if (!i) return;
+    if (!powered(scene, focus_)) return void(kInteractionsLog.info("{}: low power", i->prompt)); // buildings/power.h
     kInteractionsLog.info("interacting with {}", i->prompt);
     if (onAction) onAction(scene, focus_, i->action);
     ++uses_;
@@ -102,11 +104,13 @@ void Interaction::drawPrompt(const Canvas2D& r, Scene& scene, const pixelcam::Pi
     if (!a.inFront) return;
     const float ts = overlayTextScale(camera, a), o = std::max(ts, 1.0f), fade = overlayFade(camera); // zoomed far out
     if (fade <= 0.0f) return;
-    // PromptOverlay.tscn: a Label of 58 x 36 centred on the anchor, white, font 14.
-    const float x = a.at.x - static_cast<float>(i->prompt.size()) * kCharW * ts * 0.5f, y = a.at.y - (kLineH * 0.5f - 2.0f) * ts;
+    // PromptOverlay.tscn: a Label of 58 x 36 centred on the anchor, white, font 14. Low power: red, said so.
+    const bool on = powered(scene, focus_);
+    const std::string text = on ? i->prompt : i->prompt + " (low power)";
+    const float x = a.at.x - static_cast<float>(text.size()) * kCharW * ts * 0.5f, y = a.at.y - (kLineH * 0.5f - 2.0f) * ts;
     for (const glm::vec2 d : {glm::vec2(-1, 0), glm::vec2(1, 0), glm::vec2(0, -1), glm::vec2(0, 1)})
-        draw::screenText(r, x + d.x * o, y + d.y * o, i->prompt, {0.0f, 0.0f, 0.0f, fade}, ts);
-    draw::screenText(r, x, y, i->prompt, {1.0f, 1.0f, 1.0f, fade}, ts);
+        draw::screenText(r, x + d.x * o, y + d.y * o, text, {0.0f, 0.0f, 0.0f, fade}, ts);
+    draw::screenText(r, x, y, text, on ? glm::vec4(1.0f, 1.0f, 1.0f, fade) : glm::vec4(1.0f, 0.35f, 0.3f, fade), ts);
 }
 
 } // namespace squadfare

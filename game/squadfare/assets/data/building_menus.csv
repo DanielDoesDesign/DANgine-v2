@@ -1,0 +1,3 @@
+id,kind,label,action,cost
+small_turret_upgrade,small_turret,Upgrade,upgrade,50
+small_turret_repair,small_turret,Repair,repair,25

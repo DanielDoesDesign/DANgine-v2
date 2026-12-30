@@ -1,9 +1,18 @@
 #include "agents/brain/ai_brain.h"
 
+#include "agents/brain/bot_callouts.h"
+#include "agents/brain/bot_knowledge.h"
+#include "agents/brain/bot_tuning.h"
+#include "agents/brain/war_tree.h"
+#include "buildings/actions.h"
+#include "guns/gun_controller.h"
 #include "agents/movement/move_actions.h"
 
 #include <dangine/ai/brain.h>
+#include <dangine/ai/decision_tree.h>
 #include <dangine/console.h>
+#include <dangine/data_tables.h>
+#include <dangine/log.h>
 #include <dangine/combat/damage.h>
 #include <dangine/combat/team.h>
 #include <dangine/math.h>
@@ -24,7 +33,6 @@ namespace cb = dangine::combat;
 namespace {
 // ai_brain.gd's exports and player_perception.tscn's sphere.
 constexpr float kRoamInterval = 1.0f, kMoveSpeedRadius = 3.0f, kShootRange = 5.0f, kShootRangeTolerance = 1.0f;
-constexpr float kDetectRadius = 20.0f;
 constexpr std::array<glm::vec2, 9> kWanderDirs{{{0, 0}, {0, -1}, {1, -1}, {1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}}};
 
 // What the brain keeps between ticks beyond the Blackboard: the wander's move and aim, the queue.
@@ -34,25 +42,37 @@ struct AiBrainState {
     float wanderTimer = 0.0f;
     std::vector<BrainTask> tasks; // highest priority first (task_queue.gd)
     bool activated = false;       // the top task has been started (_active_task)
+    BotGoal goal;                 // the war tree's last choice (war_tree.h)
+    float thinkTimer = 0.0f;      // seconds to the next think
 };
+
+constexpr dangine::log::Channel kAiLog{"ai"};
+
+// guns.csv's repair gun's slot (its fire mode "repair"); 6 when the table has none.
+int repairSlot() {
+    if (const DataTable* t = dataTable("guns"))
+        for (int r = 0; r < t->rowCount(); ++r)
+            if (t->getString(r, "fire") == "repair") return t->getInt(r, "slot");
+    return 6;
+}
+
+const Occupancy* gOcc = nullptr;     // the level's, for building spots (setBotOccupancy)
+
+// How close each job walks to its point before it stops (metres).
+float arriveAt(const std::string& job) {
+    if (job == "repair") return 2.5f;
+    if (job == "heal teammate") return 3.0f; // it heals from the tuning's heal reach, walking on in
+    if (job.starts_with("build")) return buildReach() - 1.5f;
+    if (job == "push") return 8.0f;
+    if (job == "defend") return 10.0f;
+    return 4.0f; // retreat, save up: by the Command
+}
 
 constexpr float kArrival = 1.0f; // task_move_to_point.gd arrival_threshold_sq (1 m squared)
 
 bool alive(Scene& scene, EntityId e) {
     const cb::Health* h = scene.registry.get<cb::Health>(e);
     return scene.registry.alive(e) && (!h || !h->dead);
-}
-
-// DetectOthers: the nearest living character-bodied agent of an enemy team within the sphere.
-EntityId detect(Scene& scene, EntityId self, const glm::vec3& from, int team) {
-    EntityId best = kNoEntity;
-    float bestDist = kDetectRadius;
-    scene.registry.each<AgentBody, cb::Team, Transform>([&](EntityId e, AgentBody&, cb::Team& t, Transform& tr) {
-        if (e == self || !cb::isEnemy(team, t.id) || !alive(scene, e)) return;
-        const float d = math::flatLength(tr.position - from);
-        if (d <= bestDist) best = e, bestDist = d;
-    });
-    return best;
 }
 
 // The obstacle ray (PerceptionSystem/ForwardRay): a bare RayCast3D, so Godot's default target, 1 m
@@ -140,50 +160,104 @@ void registerTaskCommands(Scene& scene) {
         });
 }
 
+void setBotOccupancy(const Occupancy* occ) { gOcc = occ; }
+
 void registerAiBrain() {
+    registerBotTuning(); // the bots' numbers, and the "ai" brain's tuning row for the studio's Brain tab
     registerBrain("ai", [](Agent& a, Brain& b, float dt) {
         Intent& in = a.intent();
         in = Intent{};
+        if (Hurt* h = a.get<Hurt>()) h->age += dt; // bot_knowledge.h: the last hit's age
         if (a.has<Frozen>()) return;
         Scene& scene = a.scene();
+        if (!alive(scene, a.id())) { // down until it respawns: no goal, no claim
+            if (BotClaim* c = a.get<BotClaim>()) *c = BotClaim{};
+            if (AiBrainState* st = a.get<AiBrainState>()) st->goal = BotGoal{}, st->thinkTimer = 0.0f;
+            return;
+        }
         if (!a.has<AiBrainState>()) a.add<AiBrainState>({});
         AiBrainState& s = *a.get<AiBrainState>();
         const glm::vec3 from = a.transform().position;
-        const cb::Team* team = a.get<cb::Team>();
 
-        // The perception: agro on the first enemy in the sphere; cleared when it leaves or dies.
-        if (b.board.target != kNoEntity) {
-            const Transform* t = scene.registry.get<Transform>(b.board.target);
-            if (!t || !alive(scene, b.board.target) || math::flatLength(t->position - from) > kDetectRadius) {
-                b.board.target = kNoEntity; // clear_agro: back to the queue
-                s.activated = false;        // on_agro_cleared: the top task starts again
-            }
-        }
-        if (b.board.target == kNoEntity) {
-            if (const EntityId seen = detect(scene, a.id(), from, team ? team->id : cb::kNoTeam); seen != kNoEntity) {
-                b.board.target = seen; // set_agro
-                setBrainState(b, "agro");
-            }
-        }
-
-        if (b.board.target != kNoEntity) { // _do_shoot_at
-            const glm::vec3 target = scene.registry.get<Transform>(b.board.target)->position;
-            const glm::vec2 to(target.x - from.x, target.z - from.z);
-            const float dist = glm::length(to);
-            s.move = std::abs(dist - kShootRange) > kShootRangeTolerance && dist > 1e-4f ? to / dist : glm::vec2(0.0f);
-            in.aim = target;
-            in.hasAim = true;
-            in.setAction(moveActions().shoot, true, false);
-        } else { // _tick_queue: pop the finished, start the new top, run its state
-            while (!s.tasks.empty() && taskComplete(scene, s.tasks.front(), from)) {
+        // Think (the war tree, war_tree.h) every think_every (bot_tuning.h), or at once when the fight's target is gone.
+        s.thinkTimer -= dt;
+        if (s.goal.job == "fight" && !alive(scene, s.goal.target)) s.thinkTimer = 0.0f;
+        if (s.thinkTimer <= 0.0f) {
+            s.thinkTimer = botTuning().thinkEvery;
+            while (!s.tasks.empty() && taskComplete(scene, s.tasks.front(), from)) { // _tick_queue: pop the finished
                 s.tasks.erase(s.tasks.begin());
                 s.activated = false;
             }
+            const BotKnowledge k = knowBot(scene, a.id());
+            Decision d;
+            const BotGoal was = s.goal;
+            s.goal = gOcc ? decideWar(scene, *gOcc, k, !s.tasks.empty(), was, d) : BotGoal{.job = "orders"};
+            setDecision(b, d);
+            if (s.goal.job != was.job) s.activated = false; // back to the queue: its top starts again
+            if (!a.has<BotClaim>()) a.add<BotClaim>({});
+            *a.get<BotClaim>() = BotClaim{.job = s.goal.job, .target = s.goal.target};
+            b.board.target = s.goal.target;
+            b.board.goal = s.goal.point;
+            b.board.hasGoal = s.goal.hasPoint;
+            setBrainState(b, s.goal.job);
+        }
+        const BotGoal& goal = s.goal;
+        botCallout(a, goal, dt); // "ALLIED_AI_1: building a Turret" (bot_callouts.h)
+        int slot = GunHand{}.slot; // the disc launcher, unless the job wants the repair gun
+
+        if (goal.job == "fight") { // _do_shoot_at
+            if (const Transform* t = alive(scene, goal.target) ? scene.registry.get<Transform>(goal.target) : nullptr) {
+                const glm::vec2 to(t->position.x - from.x, t->position.z - from.z);
+                const float dist = glm::length(to);
+                s.move = std::abs(dist - kShootRange) > kShootRangeTolerance && dist > 1e-4f ? to / dist : glm::vec2(0.0f);
+                in.aim = t->position;
+                in.hasAim = true;
+                in.setAction(moveActions().shoot, true, false);
+            } else {
+                s.move = glm::vec2(0.0f);
+            }
+        } else if (goal.job != "orders") { // walk to the goal's point; there, hold (by the base: mill about)
+            const glm::vec2 to(goal.point.x - from.x, goal.point.z - from.z);
+            const float dist = glm::length(to);
+            if (goal.hasPoint && dist > arriveAt(goal.job)) {
+                s.move = to / dist;
+            } else if (goal.job == "save up" || goal.job == "retreat") {
+                s.wanderTimer -= dt;
+                if (s.wanderTimer <= 0.0f) {
+                    s.wanderTimer = kRoamInterval;
+                    setRandomWander(b, s);
+                }
+            } else {
+                s.move = glm::vec2(0.0f);
+            }
+            if (s.move != glm::vec2(0.0f)) s.aimAngle = std::atan2(s.move.y, s.move.x), s.aimDistance = 1.0f;
+            in.aim = from + glm::vec3(std::cos(s.aimAngle), 0.0f, std::sin(s.aimAngle)) * s.aimDistance;
+            in.hasAim = true;
+
+            // There: the job's act (AI.md step 5).
+            const bool there = !goal.hasPoint || dist <= arriveAt(goal.job);
+            const Transform* target = goal.target != kNoEntity && alive(scene, goal.target) ? scene.registry.get<Transform>(goal.target) : nullptr;
+            if (goal.job == "heal") { // the repair gun at its own feet: a hurt teammate or building there first, else itself
+                slot = repairSlot();
+                in.aim = from;
+                in.setAction(moveActions().shoot, true, false);
+            } else if (target && (goal.job == "repair" ? there : goal.job == "heal teammate" && dist <= botTuning().healReach)) {
+                slot = repairSlot();
+                in.aim = target->position;
+                in.setAction(moveActions().shoot, true, false);
+            } else if (goal.job.starts_with("build") && there && gOcc) { // as the player builds (actions.h)
+                std::string why;
+                if (build(scene, *gOcc, a.id(), goal.kind, goal.point, &why) == kNoEntity) kAiLog.debug("{}: could not build {}: {}", a.id(), goal.kind, why);
+                s.thinkTimer = 0.0f; // built (or the spot is gone): think again
+            } else if (goal.job == "push" && there && target) { // at the enemy's Command: fire on it
+                in.aim = target->position;
+                in.setAction(moveActions().shoot, true, false);
+            }
+        } else { // orders: the queue's top runs (sf_task)
             BrainTask* top = s.tasks.empty() ? nullptr : &s.tasks.front();
             if (!s.activated) { // _activate_task
                 s.activated = true;
                 if (!top || top->type == TaskType::Wander) setRandomWander(b, s);
-                setBrainState(b, top ? taskTypeName(top->type) : "wander");
             }
             if (top) top->elapsed += dt; // tick
             const Transform* other = top && top->target != kNoEntity ? scene.registry.get<Transform>(top->target) : nullptr;
@@ -203,7 +277,7 @@ void registerAiBrain() {
                 const glm::vec2 away(from.x - other->position.x, from.z - other->position.z);
                 s.move = glm::length(away) > 1e-4f ? glm::normalize(away) : glm::vec2(0.0f);
                 s.aimAngle = std::atan2(s.move.y, s.move.x);
-            } else { // WANDER (and the stub tasks, popped next tick)
+            } else { // WANDER (and the stub tasks, popped next think)
                 s.wanderTimer -= dt;
                 if (s.wanderTimer <= 0.0f) {
                     s.wanderTimer = kRoamInterval;
@@ -213,6 +287,7 @@ void registerAiBrain() {
             in.aim = from + glm::vec3(std::cos(s.aimAngle), 0.0f, std::sin(s.aimAngle)) * s.aimDistance; // set_aim_polar
             in.hasAim = true;
         }
+        if (GunHand* hand = a.get<GunHand>()) hand->slot = slot;
         in.move = s.move == glm::vec2(0.0f) ? glm::vec2(0.0f) : moveFromWorld(glm::normalize(s.move));
         in.setAction(moveActions().jet, obstacleRay(scene, a.id(), from), false); // request_jet
     });

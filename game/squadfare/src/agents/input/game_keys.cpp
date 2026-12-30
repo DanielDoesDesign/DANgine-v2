@@ -22,6 +22,9 @@ void registerGameKeys() {
         {.cvar = "sf_key_zoom_out", .label = "Zoom out (held)", .key = "G", .pad = "Pad Down"},
         {.cvar = "sf_key_res_up", .label = "Chunkier texels (held)", .key = "Y"},
         {.cvar = "sf_key_res_down", .label = "Finer texels (held)", .key = "H"},
+        // A building's quick menu (ui/panels/building_menu): its buttons while near it; Interact presses.
+        {.cvar = "sf_key_menu_up", .label = "Building menu: up", .key = "Z", .pad = "Pad Up", .intent = "menu_up"},
+        {.cvar = "sf_key_menu_down", .label = "Building menu: down", .key = "X", .pad = "Pad Down", .intent = "menu_down"},
     });
     g_actions = {.turnCamera = a[7], .zoomIn = a[10], .zoomOut = a[11], .resUp = a[12], .resDown = a[13]};
 }

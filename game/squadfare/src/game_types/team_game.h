@@ -19,7 +19,8 @@ public:
     int alliedTeamSize = 3, enemyTeamSize = 3; // @export allied_team_size, enemy_team_size
     // The console's sf_team_spawn (spawn both teams now) and watches sf_allies / sf_enemies.
     void init(dangine::Scene& scene, const MoveRules& rules);
-    // Each tick after the match: READY spawns and freezes, the match's start frees them.
+    // Each tick after the match: pre-game freezes the player, READY spawns the teams frozen, the match's
+    // start (the countdown at zero) frees them all.
     void update(dangine::Scene& scene, MatchState state);
 
 private:

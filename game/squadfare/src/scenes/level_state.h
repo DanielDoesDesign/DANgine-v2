@@ -8,6 +8,7 @@
 #include "combat/combat.h"
 #include "buildings/placement.h"
 #include "interaction/interaction.h"
+#include "ui/panels/building_menu/building_menu.h"
 #include "ui/screens/station_screen.h"
 #include "interaction/carry.h"
 #include "match/match.h"
@@ -16,8 +17,7 @@
 #include "navigation/tile_navigation.h"
 #include "camera/observer.h"
 #include "ui/panels/hud/hud_panel.h"
-#include "ui/screens/post_game_screen.h"
-#include "ui/screens/pre_game_screen.h"
+#include "ui/panels/match/match_panels.h"
 #include "scenes/loading_state.h"
 
 #include <dangine/area_cull.h>
@@ -68,10 +68,7 @@ private:
     dangine::AreaCull cull_;
     std::optional<glm::vec3> cursorPoint_;  // where the free cursor points in the world (this tick)
     Combat combat_; // step 14: weapons, loot, particles
-    PreGameScreen preGame_;   // READY and the countdown
-    PostGameScreen postGame_; // VICTORY / DEFEAT, return, play again
-    bool pendingReady_ = false;
-    PostGameScreen::Choice pendingPost_ = PostGameScreen::Choice::None;
+    MatchPanels matchPanels_; // the pre-game panel (READY, then the countdown) and the post-game panel (ui/panels/match/)
     dangine::ui::PanelManager hudPanels_; // the HUD panel (hudUI.gd: currency, status, weapon slots, timer; ui/panels/hud/)
     dangine::ui::PanelManager sharpPanels_; // the weapon HUD (weapons.rml) and the HUD log (log.rml): high resolution, their Inter text sharp
     HudSource hudSource_;                 // what their mediators read, kept current in drawHud
@@ -80,6 +77,7 @@ private:
     Match match_;         // TowerD: pre-game, countdown, running, won / lost (match/match.h)
     StationScreen station_; // the inventory station's loadout screen
     Interaction interaction_; // E: the interactables (interaction/interaction.h)
+    BuildingMenus buildingMenus_; // the quick menus over buildings (ui/panels/building_menu)
     Placement placement_; // B: build turrets with the team's gold (buildings/placement.h)
     Carry carry_;         // hold E over a carryable: carry it, place it with the ghost (interaction/carry.h)
     double time_ = 0.0;

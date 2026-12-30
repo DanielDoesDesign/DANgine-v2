@@ -96,7 +96,7 @@ public:
         if (wasEditing_ != editing || lastState_ != scenes_.current()) in.setMouseCaptured(editing ? tool_->wantsMouseCapture() : stateWantsMouse());
         wasEditing_ = editing;
         lastState_ = scenes_.current();
-        if (!editing) {
+        if (!editing || tool_->simulates()) { // the tool may let the game run under it (the Brain tab's Run)
             if (scene) poseSnapshotSystem(*scene); // where movers stood, for drawing between ticks
             DANGINE_ZONE("game update");
             scenes_.update(dt);

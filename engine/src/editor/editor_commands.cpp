@@ -32,14 +32,14 @@ void registerEditorCommands(Editor& editor) {
     watch("ed_profile", [] { return editorLookDockedLaptop(); }, "editor: the bar's look profile switch, 0 Docked, 1 Laptop (-1: no profiles of those names)");
     watch("ed_light", [] { return editorLookLight() ? 1.0 : 0.0; }, "editor: 1 while its look is light (the bar's Light / Dark switch, or a light theme)");
     watch("ed_selected", [ed] { return static_cast<double>(ed->selected()); }, "editor: selected entity index (-1 none)");
-    watch("ed_tab", [ed] { return static_cast<double>(ed->studioTab()); }, "editor: the studio's tab (0 Level, 1 Tables, 2 UI, 3 Effects, 4 Audio, 5 Assets)");
-    console().addCommand("ed_tab", "ed_tab [level|tables|ui|effects|audio|assets]: show or switch the studio's tab",
+    watch("ed_tab", [ed] { return static_cast<double>(ed->studioTab()); }, "editor: the studio's tab (0 Level, 1 Tables, 2 UI, 3 Effects, 4 Audio, 5 Assets, 6 Brain)");
+    console().addCommand("ed_tab", "ed_tab [level|tables|ui|effects|audio|assets|brain]: show or switch the studio's tab",
                          [ed](const Console::Args& a, std::string& out) {
                              if (a.size() > 1) {
                                  using T = Editor::StudioTab;
-                                 ed->setStudioTab(a[1] == "tables" ? T::Tables : a[1] == "ui" ? T::Ui : a[1] == "effects" ? T::Effects : a[1] == "audio" ? T::Audio : a[1] == "assets" ? T::Assets : T::Level);
+                                 ed->setStudioTab(a[1] == "tables" ? T::Tables : a[1] == "ui" ? T::Ui : a[1] == "effects" ? T::Effects : a[1] == "audio" ? T::Audio : a[1] == "assets" ? T::Assets : a[1] == "brain" ? T::Brain : T::Level);
                              }
-                             static const char* kNames[] = {"level", "tables", "ui", "effects", "audio", "assets"};
+                             static const char* kNames[] = {"level", "tables", "ui", "effects", "audio", "assets", "brain"};
                              out += std::format("tab {}\n", kNames[static_cast<int>(ed->studioTab())]);
                          });
     console().addCommand("ed_select", "ed_select <entity>: select an entity as a click in the view would (a level one as its entry, a spawned one in the scene tree)",

@@ -1,16 +1,17 @@
 #pragma once
-// Squadfare's economy: gold per team. Coins the player picks up go to the player's team; building
-// costs it (placement.h). Every level starts each team with sf_start_gold.
+// Squadfare's economy (docs/design/ECONOMY.md): gems per team, the one team resource. Buildings cost
+// the team's gems (placement.h); extractors bring them in (income.h). Coins are not the team's: an agent
+// keeps the coins it picks up in its own Inventory. Every level starts each team with sf_start_gems.
 #include <dangine/scene.h>
 
 namespace squadfare {
 
-// The coin pickups, the reset on each level load, console sf_gold, watch sf_gold.
+// The reset on each level load, console sf_gems, watches sf_gems and sf_coins (the player's own).
 void registerEconomy(dangine::Scene& scene);
 
-int teamGold(int team);
-void addGold(int team, int amount);
+int teamGems(int team);
+void addGems(int team, int amount);
 // Takes `amount` when the team has it; false (nothing taken) when it does not.
-bool spendGold(int team, int amount);
+bool spendGems(int team, int amount);
 
 } // namespace squadfare

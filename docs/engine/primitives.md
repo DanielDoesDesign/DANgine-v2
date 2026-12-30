@@ -15,6 +15,9 @@ front faces. The parameters and defaults are Godot's, so a shape in a `.tscn` re
 | `prim::cylinder(top, bottom, height, segments)` | CylinderMesh | a cone when one radius is 0 |
 | `prim::prism(size, leftToRight)` | PrismMesh | the triangle across x / y, run along z |
 
+`prim::faceted(mesh)` gives any of them flat shading (each triangle its own corners and face normal),
+so a low-segment shape reads as cut facets: `prim::faceted(prim::sphere(r, h, 6, 2))` is a crystal.
+
 ## Drawing one on a scene node
 
 `prim::draw3D(renderer, mesh, colour)` uploads the mesh, bakes a fixed light from above into its

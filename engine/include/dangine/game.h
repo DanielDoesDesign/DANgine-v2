@@ -67,6 +67,7 @@ public:
     // It takes charge from the start (the studio): the engine's intro is skipped.
     virtual bool startsActive() const { return false; }
     virtual bool active() const = 0;     // the game holds still while true
+    virtual bool simulates() { return false; } // while active, the game runs on anyway (the studio's Brain tab: Run)
     virtual void toggle() = 0;           // the edit key (F4): switch in, or hand the game back
     virtual void openStudio() {}         // the studio key (F10): the heavy editor, the game stopped
     virtual void update(Input& in, float dt) = 0; // instead of the states' update while active

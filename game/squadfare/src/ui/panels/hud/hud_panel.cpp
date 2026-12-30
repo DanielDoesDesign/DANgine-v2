@@ -5,6 +5,9 @@
 #include "agents/stats/stamina.h"
 #include "buildings/building.h"
 #include "buildings/economy.h"
+#include "buildings/power.h"
+#include "game_types/ctf.h"
+#include "game_types/game_type.h"
 #include "common/team.h"
 #include "guns/gun_controller.h"
 #include "items/inventory.h"
@@ -61,15 +64,23 @@ public:
         const Match& match = *src_->match;
         const bool inMatch = match.state() != MatchState::Free;
 
-        text("gold", std::to_string(teamGold(kPlayerTeam)));
-        show("commands", inMatch);
+        text("gems", std::to_string(teamGems(kPlayerTeam)));
+        const Inventory* wallet = reg.get<Inventory>(player);
+        text("coins", std::to_string(wallet ? wallet->get("coin") : 0));
+        const PowerLevel power = teamPower(scene, kPlayerTeam); // used / produced, red when low
+        text("power", std::format("{} / {}", power.used, power.produced));
+        klass("power_row", "low", power.low());
+        show("power_row", powerActive()); // free play: no power
+        const bool ctf = inMatch && currentGameType() == GameTypeId::Ctf; // CTF: the captures, not the Commands
+        show("commands", inMatch && !ctf);
+        show("ctf", ctf);
+        if (ctf) text("ctf_score", std::format("{} - {}  TO {}", ctfScore(kPlayerTeam), ctfScore(kEnemyTeam), ctfCapturesToWin()));
         if (inMatch) {
             for (const auto& [id, team] : {std::pair{"cmd_ours", kPlayerTeam}, std::pair{"cmd_theirs", kEnemyTeam}}) {
                 const cb::Health* h = reg.get<cb::Health>(findBuilding(scene, "command", team));
                 width(id, h ? percent(static_cast<float>(h->value), static_cast<float>(h->max)) : "0%");
             }
-            const int t = static_cast<int>(match.time());
-            text("timer", std::format("{:02}:{:02}", t / 60, t % 60));
+            text("timer", clockText(match.left())); // counting down, with split seconds (sf_match_length)
         }
         show("timer", inMatch);
 

@@ -3,6 +3,9 @@
 // (QuickEdit::panels, in the game colour). The ticks and the game's view controls' values are kept
 // in editor_settings.json ("quick_edit").
 #include <dangine/editor/editor.h>
+#include <dangine/ai/brain.h>
+#include <dangine/ai/brain_trace.h>
+#include <dangine/editor/brain_view.h>
 #include "editor/legacy/legacy.h"
 #include <dangine/editor/audio_player.h>
 #include <dangine/editor/data_tables_window.h>
@@ -27,9 +30,10 @@ struct CorePanel {
     const char* title;
 };
 constexpr CorePanel kCorePanels[] = {{"tools", "Tools"},           {"selection", "Selection"},  {"place", "Place: engine"},
-                                     {"scene_tree", "Scene tree"}, {"quick_tables", "Quick tables"}, {"audio", "Audio player"}};
+                                     {"scene_tree", "Scene tree"}, {"quick_tables", "Quick tables"}, {"audio", "Audio player"},
+                                     {"brain", "Brain"}};
 // Shown only once ticked (the others start shown).
-bool hiddenAtFirst(const std::string& id) { return id == "quick_tables" || id == "audio"; }
+bool hiddenAtFirst(const std::string& id) { return id == "quick_tables" || id == "audio" || id == "brain"; }
 } // namespace
 
 std::vector<std::string> Editor::quickItems() const {
@@ -73,7 +77,7 @@ void Editor::loadQuickEdit() {
     if (const json w = editorSettingsEntry("workspace"); w.is_string()) workspace_ = w.get<std::string>(); // the studio's last workspace (its layout: editor_layout.ini)
     if (const json t = editorSettingsEntry("studio_tab"); t.is_string()) { // the studio's last tab
         const std::string tab = t.get<std::string>();
-        studioTab_ = tab == "Tables" ? StudioTab::Tables : tab == "UI" ? StudioTab::Ui : tab == "Effects" ? StudioTab::Effects : tab == "Audio" ? StudioTab::Audio : tab == "Assets" ? StudioTab::Assets : StudioTab::Level;
+        studioTab_ = tab == "Tables" ? StudioTab::Tables : tab == "UI" ? StudioTab::Ui : tab == "Effects" ? StudioTab::Effects : tab == "Audio" ? StudioTab::Audio : tab == "Assets" ? StudioTab::Assets : tab == "Brain" ? StudioTab::Brain : StudioTab::Level;
         selectTab_ = true;
     }
     const json j = editorSettingsEntry("quick_edit");
@@ -136,6 +140,8 @@ void Editor::quickEditUi() {
                 [] { dataTablesQuickPanel(); }); // the rows pinned in the studio's Tables tab
     quickWindow("audio", "Audio player", {io.DisplaySize.x * 0.35f, top}, {em * 20.0f, em * 14.0f}, false,
                 [] { audioPlayerPanel(true); }); // the studio's Audio tab, compact (audio_player.h)
+    quickWindow("brain", "Brain", {io.DisplaySize.x * 0.35f, top + em * 15.0f}, {em * 20.0f, em * 18.0f}, false,
+                [this] { brainQuickPanel(scene_, selectedLive()); }); // the tracked agent (brain_view.h)
     quickWindow("scene_tree", "Scene tree", {left, top + io.DisplaySize.y * 0.4f + em}, {em * 18.0f, io.DisplaySize.y * 0.35f}, false, [this] { sceneTreeUi(); });
     quickWindow("place", "Place: engine",{left + em * 19.0f, top}, {em * 16.0f, io.DisplaySize.y * 0.4f}, false, [this] { placePalette(true); }); // the engine's prefabs
     float y = top + io.DisplaySize.y * 0.4f + em; // the game's down the right
@@ -163,6 +169,10 @@ void Editor::quickSelection() {
     ImGui::TextDisabled("%s", hoverText().c_str());
     selectionUi();
     selectionActionsUi();
+    if (const EntityId e = selectedLive(); e != kNoEntity && scene_->registry.has<Brain>(e)) { // an agent: watch it think
+        if (ImGui::Button(trackedBrain() == e ? "Tracking its brain" : "Track its brain")) trackBrain(e), setQuickShown("brain", true);
+        ImGui::SetItemTooltip("Its thinking in the Brain panel (and the studio's Brain tab); it moves in play");
+    }
     ImGui::Separator();
     if (ImGui::Button("Undo")) undo();
     ImGui::SameLine();

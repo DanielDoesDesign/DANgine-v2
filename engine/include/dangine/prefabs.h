@@ -85,6 +85,10 @@ struct PrefabRegistry {
     std::function<std::span<const ParamSpec>(std::string_view kind)> params;
     std::function<std::string_view(std::string_view kind)> group;
     std::vector<std::string_view> groups; // the folders in order (others follow them; "Level" last unless listed)
+    // Optional, for the editor's scene tree: an outer folder over the group folders that an entity's row
+    // goes in (a game's team, say: "Team 1" > "Buildings" > its row); "" or unset: none. Sections are
+    // listed first, in name order, each holding its own group folders.
+    std::function<std::string(const Registry&, EntityId)> section;
     // Optional, for the editor's ghost and thumbnails: what `kind` looks like (no parts: it does not
     // say, and a small box stands in). Chained like the rest: answer your
     // own kinds, pass the others to the previous one.

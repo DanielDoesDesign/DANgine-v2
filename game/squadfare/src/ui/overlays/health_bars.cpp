@@ -1,6 +1,7 @@
 #include "ui/overlays/health_bars.h"
 
 #include "ui/overlays/overlay_zoom.h"
+#include "common/death.h"
 
 #include <dangine/combat/damage.h>
 #include <dangine/components.h>
@@ -77,7 +78,7 @@ void drawHealthBars(const Canvas2D& r, Scene& scene, const pixelcam::PixelCamera
     const float fade = overlayFade(camera); // zoomed far out
     if (fade <= 0.0f) return void(g_drawn = 0);
     reg.each<HealthBar, cb::Health, Transform>([&](EntityId e, HealthBar& hb, cb::Health& h, Transform& t) {
-        if (h.dead || hiddenChain(reg, e)) return;
+        if ((h.dead && !reg.has<Wreckable>(e)) || hiddenChain(reg, e)) return; // a wreck's bar shows its repair
         const glm::vec3 at = shownTransform(reg, e, t).position + glm::vec3(0.0f, hb.lift, 0.0f);
         const pixelcam::ScreenAnchor a = overlayAnchor(camera, at); // sf_overlay_zoom
         const float ts = overlayTextScale(camera, a);

@@ -1,0 +1,20 @@
+<!-- The post-game panel (Screens/PostGameScreen/post_game_screen.tscn): its mediator is
+     src/ui/panels/match/match_panels.cpp. VICTORY / DEFEAT / DRAW, the time (mm:ss.cc), RETURN TO OVERWORLD
+     (the title screen until there is an overworld) and PLAY AGAIN; the game holds still behind it.
+     Styled by the theme, then post_game.rcss. -->
+<rml>
+<head>
+    <title>post_game</title>
+    <link type="text/rcss" href="post_game.rcss"/>
+</head>
+<body>
+    <div id="screen">
+        <div id="box">
+            <div id="result">VICTORY</div>
+            <div id="time">Time: 00:00.00</div>
+            <button id="return" class="btn">RETURN TO OVERWORLD</button>
+            <button id="again" class="btn">PLAY AGAIN</button>
+        </div>
+    </div>
+</body>
+</rml>

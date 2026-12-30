@@ -26,6 +26,10 @@ MeshData cylinder(float topRadius = 0.5f, float bottomRadius = 0.5f, float heigh
 // A triangle across x / y (its top at leftToRight of the width) run along z.
 MeshData prism(const glm::vec3& size = glm::vec3(1.0f), float leftToRight = 0.5f);
 
+// The same triangles with flat shading: each its own three corners and its face's normal, so a
+// low-segment shape reads as cut facets (a crystal: sphere(r, h, 6, 2) faceted, a bipyramid).
+MeshData faceted(const MeshData& mesh);
+
 // Uploads `mesh` (a fixed light from above baked into its vertex colours) and returns the component
 // that draws it in `colour`, its bounds filled in.
 Draw3D draw3D(Renderer& renderer, const MeshData& mesh, const glm::vec3& colour = glm::vec3(1.0f));
