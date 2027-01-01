@@ -153,6 +153,7 @@ if(DANGINE_EDITOR)
         src/editor/playground_tab.cpp
         src/editor/agent_slots.cpp
         src/editor/agents_tab.cpp
+        src/editor/bench_prefabs.cpp
         src/editor/game_preview.cpp
     )
     # The editor saves levels to the source tree too, so edits survive the next build's asset copy.

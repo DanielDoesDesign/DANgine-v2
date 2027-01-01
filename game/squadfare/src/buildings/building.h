@@ -45,7 +45,10 @@ struct Building {
     int colliderTag = 0;  // its collision box (removed with it)
 };
 
-// The prefabs, their params (team), the death clean-up, watches; probed bodies (mobs) treat a living
+// The buildings' recipes alone, on `scene`'s prefabs: their look, params (team) and folder. Touches nothing
+// else, so the studio's bench can have them too (editor/bench_prefabs.h). It starts the list: call it first.
+void registerBuildingPrefabs(dangine::Scene& scene);
+// The prefabs (registerBuildingPrefabs), the death clean-up, watches; probed bodies (mobs) treat a living
 // building's box as a wall (the occupancy grid's blockedHook, chained). Before the combat module's
 // own death subscriber (which destroys the dead), after the navigation set its own hook.
 void registerBuildings(dangine::Scene& scene, dangine::Occupancy& occ);

@@ -6,6 +6,7 @@
 #include "editor/tile_view.h"
 #include "editor/weapons_tab.h"
 #include "editor/agents_tab.h"
+#include "editor/bench_prefabs.h"
 #include "editor/game_preview.h"
 #include "editor/playground_tab.h"
 #include "editor/zoom_settings.h"
@@ -22,6 +23,7 @@ dangine::EditorLayer editorLayer() {
     registerWeaponsTab();                        // the studio's Weapons tab (its game panels)
     registerAgentsTab();                         // the studio's Agents tab: the player and mobs previewed in the game
     registerPlaygroundTab();                     // the studio's Playground tab: the game in its own level (test_box)
+    registerBenchPrefabs();                      // what the studio's Entity tab can build: buildings, props, agents, guns...
     dangine::EditorLayer layer;
     // The 3D viewport looks as the game does: the locked iso camera (pan, zoom); the fly key flies.
     layer.studioView = dangine::EditorViewMode::Iso;

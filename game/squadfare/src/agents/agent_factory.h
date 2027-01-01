@@ -43,6 +43,7 @@ VisualConfig agentKitVisual(const PlayerArchetype* archetype, const std::string&
 struct MobSpawn {
     std::string field = "command"; // the flow field it follows when nothing is in reach (spawner.h's kCommandField)
     bool stayAwake = false;
+    std::uint32_t seed = 0;       // its brain's; 0: the next of the game's own. The studio's bench gives one, so a preview never shifts the game's
 };
 dangine::EntityId spawnMob(dangine::Scene& scene, dangine::Occupancy& occ, const MobArchetype& archetype, glm::vec2 at,
                            const MobSpawn& how = {});

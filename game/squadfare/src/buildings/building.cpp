@@ -156,7 +156,7 @@ bool insideBuilding(Scene& scene, const glm::vec3& p) {
 
 const std::vector<BuildingKind>& buildingKinds() { return kinds(); }
 
-void registerBuildings(Scene& scene, Occupancy& occ) {
+void registerBuildingPrefabs(Scene& scene) {
     Scene* s = &scene;
     scene.prefabs.names = []() -> const std::vector<std::string_view>& { return kindNames(); };
     scene.prefabs.spawn = [s](std::string_view kind, const glm::vec3& at, float yawDeg) {
@@ -182,6 +182,11 @@ void registerBuildings(Scene& scene, Occupancy& occ) {
         if (!sc.registry.has<Building>(e)) return;
         assignTeam(sc, e, teamOf(entry));
     };
+}
+
+void registerBuildings(Scene& scene, Occupancy& occ) {
+    Scene* s = &scene;
+    registerBuildingPrefabs(scene);
     // A building's death: its box goes (the combat module destroys the entity after). A wreck stays,
     // box and all, darkened until it is repaired (repairBuilding).
     cb::onDeath([](Scene& sc, const cb::Hit& h) {

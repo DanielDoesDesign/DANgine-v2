@@ -175,8 +175,8 @@ EntityId spawnMob(Scene& scene, Occupancy& occ, const MobArchetype& m, glm::vec2
     reg.add<ProbedBody>(e, {});
     reg.add<Mover>(e, {baseRules()});
     reg.add<PickBox>(e, {}); // its hitbox for the editor's picking: the drawn sprite's column (0.6 x 1 m), not the 0.4 m body
-    reg.add<Brain>(e, {.type = m.brain, .rng = nextSeed()});
-    reg.add<MeleeEnemyTuning>(e, {.rng = nextSeed()});
+    reg.add<Brain>(e, {.type = m.brain, .rng = how.seed ? how.seed : nextSeed()});
+    reg.add<MeleeEnemyTuning>(e, {.rng = how.seed ? how.seed : nextSeed()});
     reg.add<Navigation>(e, {how.field});
     if (how.stayAwake) reg.add<StayAwake>(e);
     // Its weapon, health and side.
