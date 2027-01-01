@@ -255,7 +255,7 @@ void Editor::spawnedUi() {
         ImGui::DragFloat("Yaw", &t->yawDeg, 1.0f, -360.0f, 360.0f, "%.0f");
         scaleField("Scale", t->scale);
     }
-    if (ImGui::CollapsingHeader("Components", ImGuiTreeNodeFlags_DefaultOpen)) componentsUi(e);
+    if (ImGui::CollapsingHeader("Components", ImGuiTreeNodeFlags_DefaultOpen)) componentsUi(*scene_, e);
 }
 
 // The entity's components, Unity style: a folding section per component it carries, the game's too
@@ -263,12 +263,13 @@ void Editor::spawnedUi() {
 // Movement, its body, BodyState, Brain, Visual), the empty ones named; then the rest. A reflected
 // component (reflect.h) shows its fields: edited live, each edit a tweak (tweaks.h) when its control
 // is let go, for this placed entity or its whole kind; run-time state (DANGINE_REFLECT_LIVE) is shown
-// read only. The others say they have no reflected fields.
-void Editor::componentsUi(EntityId e) {
+// read only. The others say they have no reflected fields. On a bench (`bench`) an edit is that copy's
+// alone, kept for the kind only by the right-click menu.
+void Editor::componentsUi(Scene& scene, EntityId e, BenchInspector* bench) {
     DANGINE_ZONE("components");
-    commitTweak();
-    Registry& reg = scene_->registry;
-    const std::vector<ComponentType> comps = componentTypes(*scene_, e);
+    if (!bench) commitTweak(); // the level's pending edit is found by entity id alone: never looked for on a bench
+    Registry& reg = scene.registry;
+    const std::vector<ComponentType> comps = componentTypes(scene, e);
     const std::vector<const TypeInfo*> types = reflectedComponents(); // a copy: once, not per component
     const auto reflected = [&](const std::string& name) -> const TypeInfo* {
         for (const TypeInfo* t : types)
@@ -277,7 +278,10 @@ void Editor::componentsUi(EntityId e) {
     };
     const auto carries = [&](std::string_view name) { return std::ranges::any_of(comps, [&](const ComponentType& c) { return c.name == name; }); };
     const bool tweakable = std::ranges::any_of(comps, [&](const ComponentType& c) { const TypeInfo* t = reflected(c.name); return t && !t->live; });
-    if (tweakable && kTweaksEnabled) {
+    if (bench) {
+        ImGui::TextDisabled("Edits change this copy only");
+        ImGui::SetItemTooltip("Nothing is saved and the game does not see it: Reset brings the recipe's values back.\nTo keep one, right click its field.");
+    } else if (tweakable && kTweaksEnabled) {
         const Name* name = reg.get<Name>(e);
         const LevelRef* ref = reg.get<LevelRef>(e);
         const bool kind = name && !name->kind.empty(), placed = ref && ref->index >= 0;
@@ -300,16 +304,27 @@ void Editor::componentsUi(EntityId e) {
         const TypeInfo* t = reflected(c.name);
         ImGui::PushID(c.full.c_str());
         const std::string title = slot && c.name != slot ? std::format("{}   {}", slot, c.name) : c.name;
-        const bool open = ImGui::TreeNodeEx(title.c_str(), ImGuiTreeNodeFlags_SpanAvailWidth | ImGuiTreeNodeFlags_FramePadding);
-        if (ImGui::IsItemHovered())
+        ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_SpanAvailWidth | ImGuiTreeNodeFlags_FramePadding;
+        if (bench && bench->picked == c.name) flags |= ImGuiTreeNodeFlags_Selected;
+        const bool open = ImGui::TreeNodeEx(title.c_str(), flags);
+        if (bench) {
+            if (ImGui::IsItemClicked()) bench->picked = c.name;
+            if (bench->tip && ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip) && ImGui::BeginTooltip()) {
+                ImGui::PushTextWrapPos(ImGui::GetFontSize() * 28.0f);
+                ImGui::TextUnformatted((bench->tip(c) + (slot ? std::string("\n\nAgent slot: ") + slot : std::string())).c_str());
+                ImGui::PopTextWrapPos();
+                ImGui::EndTooltip();
+            }
+            if (bench->mark) bench->mark(c);
+        } else if (ImGui::IsItemHovered())
             ImGui::SetTooltip("%s%s%s%s", c.full.c_str(), help ? "\n" : "", help ? help : "", t && t->live ? "\nlive: read only" : "");
         if (open) {
             if (!t) ImGui::TextDisabled("No fields shown: not reflected (reflect.h)");
             else if (t->live) {
                 ImGui::BeginDisabled();
-                componentFieldsUi(e, *t);
+                componentFieldsUi(scene, e, *t, bench);
                 ImGui::EndDisabled();
-            } else componentFieldsUi(e, *t);
+            } else componentFieldsUi(scene, e, *t, bench);
             ImGui::TreePop();
         }
         ImGui::PopID();
@@ -338,18 +353,35 @@ void Editor::componentsUi(EntityId e) {
     }
 }
 
+namespace {
+std::string benchFieldKey(EntityId e, const TypeInfo& type, const FieldInfo& f) { return std::format("{} {}.{}", e, type.name, f.name); }
+} // namespace
+
 // One component's fields, live (the game may set them again); a tweaked one in the tweak colour.
-void Editor::componentFieldsUi(EntityId e, const TypeInfo& type) {
-    void* obj = type.get(scene_->registry, e);
+void Editor::componentFieldsUi(Scene& scene, EntityId e, const TypeInfo& type, BenchInspector* bench) {
+    void* obj = type.get(scene.registry, e);
     if (!obj) return;
     for (const FieldInfo& f : type.fields) {
-        const Tweak* tw = findTweak(*scene_, e, type.name, f.name);
+        const Tweak* tw = findTweak(scene, e, type.name, f.name);
         const std::string note = tw ? std::format("tweaked for {} (was {}); right click: keep for, revert", tw->where(), tw->was.dump()) : "";
+        if (bench) {
+            const nlohmann::json was = fieldToJson(f, obj);
+            ImGui::PushID(f.name.c_str());
+            if (fieldWidget(f, obj, tw ? note.c_str() : nullptr)) bench->before.try_emplace(benchFieldKey(e, type, f), was);
+            ImGui::SetItemTooltip("%s\n%s%s", f.name.c_str(), tw ? (note + "\n").c_str() : "",
+                                  type.live ? "The game writes this while it runs" : "An edit changes this copy only; right click to keep it");
+            if (!type.live && ImGui::BeginPopupContextItem("##scope")) {
+                benchFieldMenu(scene, e, type, f, *bench);
+                ImGui::EndPopup();
+            }
+            ImGui::PopID();
+            continue;
+        }
         const nlohmann::json before = tweakPending_ ? nlohmann::json() : fieldToJson(f, obj);
         ImGui::PushID(f.name.c_str());
         if (fieldWidget(f, obj, tw ? note.c_str() : nullptr) && !tweakPending_) tweakPending_ = PendingTweak{e, type.name, f.name, before};
         if (ImGui::BeginPopupContextItem("##scope")) {
-            fieldScopeMenu(e, type, f);
+            fieldScopeMenu(scene, e, type, f);
             ImGui::EndPopup();
         }
         ImGui::PopID();
@@ -358,35 +390,70 @@ void Editor::componentFieldsUi(EntityId e, const TypeInfo& type) {
 
 // A field's right-click menu: keep its value for this entity or the whole kind (moving a tweak that
 // is in the other scope), or revert its tweak.
-void Editor::fieldScopeMenu(EntityId e, const TypeInfo& type, const FieldInfo& field) {
+void Editor::fieldScopeMenu(Scene& scene, EntityId e, const TypeInfo& type, const FieldInfo& field) {
     ImGui::TextDisabled("%s.%s", type.name.c_str(), field.name.c_str());
     ImGui::Separator();
-    const Tweak* tw = findTweak(*scene_, e, type.name, field.name);
+    const Tweak* tw = findTweak(scene, e, type.name, field.name);
     const auto keep = [&](Tweak::Scope scope) {
         Tweak t;
-        if (!tweakFor(*scene_, e, scope, type.name, field.name, t)) return;
+        if (!tweakFor(scene, e, scope, type.name, field.name, t)) return;
         const bool kindWide = scope != Tweak::Scope::Entity; // a Kind or (linked field) Cell tweak
         const std::optional<std::string> moved = tw && (tw->scope != Tweak::Scope::Entity) != kindWide ? std::optional(tw->key()) : std::nullopt;
         if (tw && (tw->scope == Tweak::Scope::Cell) == (t.scope == Tweak::Scope::Cell)) t.was = tw->was;
         std::string why;
-        if (!setTweak(*scene_, t, &why)) return void(status_ = why);
-        if (moved) revertTweak(*scene_, *moved);
+        if (!setTweak(scene, t, &why)) return void(status_ = why);
+        if (moved) revertTweak(scene, *moved);
         status_ = "tweaked " + t.key();
     };
     Tweak probe;
-    const bool placed = tweakFor(*scene_, e, Tweak::Scope::Entity, type.name, field.name, probe);
+    const bool placed = tweakFor(scene, e, Tweak::Scope::Entity, type.name, field.name, probe);
     // `tw` points into the tweak list: each action changes it, so each returns.
     if (ImGui::MenuItem("Keep for this entity", nullptr, tw && tw->scope == Tweak::Scope::Entity, placed && kTweaksEnabled))
         return keep(Tweak::Scope::Entity);
-    const bool kind = tweakFor(*scene_, e, Tweak::Scope::Kind, type.name, field.name, probe);
+    const bool kind = tweakFor(scene, e, Tweak::Scope::Kind, type.name, field.name, probe);
     const std::string all = kind ? "Keep for all " + probe.kind : std::string("Keep for all of its kind");
     if (ImGui::MenuItem(all.c_str(), nullptr, tw && tw->scope != Tweak::Scope::Entity, kind && kTweaksEnabled)) return keep(Tweak::Scope::Kind);
-    if (const TableLink* l = tableLinkFor(*scene_, e, type.name, field.name))
+    if (const TableLink* l = tableLinkFor(scene, e, type.name, field.name))
         ImGui::TextDisabled("all of the kind: table %s, column %s", l->table.c_str(), l->column.c_str());
     const std::string revert = tw ? "Revert (" + tw->where() + ")" : std::string("Revert");
     if (ImGui::MenuItem(revert.c_str(), nullptr, false, tw != nullptr)) {
         status_ = "reverted " + tw->key();
-        revertTweak(*scene_, tw->key());
+        revertTweak(scene, tw->key());
+    }
+}
+
+// A field's right-click menu on a bench: keep the copy's value for the whole kind, or revert that. The open
+// level's entities are left alone (each may have a value of its own, which a revert could not give back):
+// they get it when they are next made.
+void Editor::benchFieldMenu(Scene& bench, EntityId e, const TypeInfo& type, const FieldInfo& field, BenchInspector& inspector) {
+    ImGui::TextDisabled("%s.%s", type.name.c_str(), field.name.c_str());
+    ImGui::Separator();
+    const Tweak* tw = findTweak(bench, e, type.name, field.name);
+    Tweak t;
+    const bool kind = tweakFor(bench, e, Tweak::Scope::Kind, type.name, field.name, t);
+    const std::string why = !kTweaksEnabled ? "Tweaks are off in release builds"
+                            : type.name == "Transform" ? "A kept place, turn or size would go on every one of them at once"
+                            : !inspector.noKeep.empty() ? inspector.noKeep
+                            : !kind ? "It has no kind to keep it for" : "";
+    const Name* name = bench.registry.get<Name>(e);
+    if (ImGui::MenuItem(("Keep for all " + (name ? name->kind : std::string("of its kind"))).c_str(), nullptr, false, why.empty())) {
+        if (t.scope != Tweak::Scope::Cell) {
+            const auto was = inspector.before.find(benchFieldKey(e, type, field));
+            if (tw) t.was = tw->was;
+            else if (was != inspector.before.end()) t.was = was->second; // the copy holds the new value already
+        }
+        std::string error;
+        const bool ok = setTweak(bench, t, &error);
+        status_ = ok ? "tweaked " + t.key() : error;
+        return; // `tw` points into the list just changed
+    }
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip | ImGuiHoveredFlags_AllowWhenDisabled))
+        ImGui::SetTooltip("%s", why.empty() ? "Saves this value for every one of its kind, as a tweak. The game uses it for each one it makes from now on;\nthose already in the open level change when it loads again.\nRevert undoes it; the Tables tab lists every tweak." : why.c_str());
+    const std::string revert = tw ? "Revert (" + tw->where() + ")" : std::string("Revert");
+    if (ImGui::MenuItem(revert.c_str(), nullptr, false, tw != nullptr)) {
+        const std::string key = tw->key();
+        revertTweak(bench, key); // the copy's old value back, and the tweak out of the file
+        status_ = "reverted " + key;
     }
 }
 

@@ -157,11 +157,18 @@ void addComponentHelp() {
     for (const auto& [name, text] : kHelp) setComponentHelp(name, text);
 }
 
+// The kinds whose tweaks nothing in the game reads yet.
+std::string noKeep(std::string_view kind) {
+    if (kind == "player") return "The game does not apply kept values to the player yet: change assets/agents (the Agents tab)";
+    if (gunOf(kind)) return "No gun in the game is an entity of this kind yet, so nothing would use it: change its files (the Weapons tab)";
+    return "";
+}
+
 } // namespace
 
 void registerBenchPrefabs() {
     addComponentHelp();
-    setBenchPrefabs({.add = addPrefabs, .update = drawLooks, .source = sourceOf});
+    setBenchPrefabs({.add = addPrefabs, .update = drawLooks, .source = sourceOf, .noKeep = noKeep});
 }
 
 } // namespace squadfare

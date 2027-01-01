@@ -1810,7 +1810,7 @@ void Editor::selectionUi() {
             if (editEntityProperties(*e, props_)) changed();
             if (hooks_.properties && hooks_.properties(*e, props_)) changed(); // the game's panel (the sandbox: a chest's loot)
         }
-        if (const EntityId live = entityFor(selected_); live != kNoEntity && ImGui::CollapsingHeader("Components")) componentsUi(live);
+        if (const EntityId live = entityFor(selected_); live != kNoEntity && ImGui::CollapsingHeader("Components")) componentsUi(*scene_, live);
     } else {
         if (!treeLayer_.empty()) layerUi();
         else if (treeEntity_ != kNoEntity && scene_->registry.alive(treeEntity_)) spawnedUi();

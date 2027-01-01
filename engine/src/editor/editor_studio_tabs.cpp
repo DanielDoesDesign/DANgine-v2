@@ -271,6 +271,10 @@ void studioLaunchTabGame() {
 
 bool studioTabGameRunning() { return g_workspaceEditor && g_workspaceEditor->tabGameOwner() == g_workspaceEditor->studioTabName(); }
 
+void studioComponentsUi(Scene& bench, EntityId e, BenchInspector& inspector) {
+    if (g_workspaceEditor) g_workspaceEditor->componentsUi(bench, e, &inspector);
+}
+
 bool studioGamePanel(const char* id) { return g_workspaceEditor && g_workspaceEditor->active() && g_workspaceEditor->drawGamePanel(id); }
 
 

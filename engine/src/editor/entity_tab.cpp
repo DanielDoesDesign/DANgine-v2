@@ -5,6 +5,7 @@
 #include <dangine/components.h>
 #include <dangine/console.h>
 #include <dangine/editor/bench.h>
+#include <dangine/editor/bench_inspector.h>
 #include <dangine/editor/frames.h>
 #include <dangine/editor/studio_workspace.h>
 #include <dangine/prefabs.h>
@@ -38,7 +39,7 @@ struct State {
     bool frame = false;         // and turn the view to its size (a new pick, not a Reset)
     EntityId root = kNoEntity;  // what was built
     EntityId picked = kNoEntity; // whose components show: the root, or one of its children
-    std::string component;      // the component clicked: its shapes are drawn
+    BenchInspector inspector;   // its components' sections; the one clicked has its shapes drawn
     std::string filter;
     std::string message;
 };
@@ -120,8 +121,8 @@ ImVec4 markColour(Mark m) {
     return m == Mark::Editable ? ImVec4(0.35f, 0.8f, 0.45f, 1.0f) : m == Mark::ReadOnly ? ImVec4(0.4f, 0.65f, 0.95f, 1.0f) : ImVec4(0.6f, 0.6f, 0.6f, 1.0f);
 }
 
-void tooltip(const std::string& text) {
-    if (!ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip) || !ImGui::BeginTooltip()) return;
+void tooltip(const std::string& text, ImGuiHoveredFlags also = 0) {
+    if (!ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip | also) || !ImGui::BeginTooltip()) return;
     ImGui::PushTextWrapPos(ImGui::GetFontSize() * 28.0f);
     ImGui::TextUnformatted(text.c_str());
     ImGui::PopTextWrapPos();
@@ -159,7 +160,7 @@ void buildPicked(Scene& own) {
     if (s.root != kNoEntity && own.registry.alive(s.root)) own.registry.destroy(s.root); // its children with it
     own.playerEntity = kNoEntity;
     s.bench.resetCollision(); // a building's box stays behind otherwise
-    s.component.clear();
+    s.inspector.picked.clear(), s.inspector.before.clear();
     s.root = own.prefabs.create(s.kind, glm::vec3(0.0f));
     s.picked = s.root;
     s.message = s.root == kNoEntity ? "Nothing was built for " + s.kind : "";
@@ -198,8 +199,9 @@ void hookBench() {
         own.registry.each<SpriteVisual>([](EntityId, SpriteVisual& v) { v.smooth = false; });
         own.registry.each<ModelVisual>([](EntityId, ModelVisual& v) { v.smooth = false; });
         if (s.frame) frameBuilt(own);
-        s.bench.shapesEntity = s.component.empty() ? kNoEntity : s.picked;
-        s.bench.shapesComponents = s.component.empty() ? std::vector<std::string>{} : std::vector<std::string>{s.component};
+        const std::string& clicked = s.inspector.picked;
+        s.bench.shapesEntity = clicked.empty() ? kNoEntity : s.picked;
+        s.bench.shapesComponents = clicked.empty() ? std::vector<std::string>{} : std::vector<std::string>{clicked};
     };
 }
 
@@ -257,7 +259,7 @@ void entityTree(const Scene& scene, EntityId e, int depth) {
     if (!node) return;
     ImGui::PushID(static_cast<int>(e));
     if (depth > 0) ImGui::Indent();
-    if (ImGui::Selectable(std::format("{}  (entity {})", node->kind, e).c_str(), e == s.picked)) s.picked = e, s.component.clear();
+    if (ImGui::Selectable(std::format("{}  (entity {})", node->kind, e).c_str(), e == s.picked)) s.picked = e, s.inspector.picked.clear();
     tooltip(depth == 0 ? "The entity the recipe made. Its number is only valid on this bench: the level has its own entities, with their own numbers."
                        : "A child entity: an entity of its own, attached to the one above it, so it moves with it. Click it to see its components.");
     for (EntityId c : childrenOf(scene, e)) entityTree(scene, c, depth + 1);
@@ -265,28 +267,32 @@ void entityTree(const Scene& scene, EntityId e, int depth) {
     ImGui::PopID();
 }
 
-void componentList(const Scene& scene, EntityId e) {
+// What the components' sections say on the bench: their tooltips, and the mark at the right of each row.
+void hookInspector() {
     State& s = st();
-    const std::vector<ComponentType> components = componentTypes(scene, e);
-    ImGui::Text("Components (%d)", static_cast<int>(components.size()));
+    if (s.inspector.tip) return;
+    s.inspector.tip = componentTip;
+    s.inspector.mark = [](const ComponentType& c) {
+        const State& s = st();
+        const Mark mark = markOf(*s.scene, s.picked, c);
+        ImGui::SameLine(ImGui::GetContentRegionMax().x - ImGui::CalcTextSize("name only").x);
+        ImGui::TextColored(markColour(mark), "%s", markName(mark));
+        tooltip(std::string("\n") + markHelp(mark), ImGuiHoveredFlags_AllowWhenOverlappedByItem); // under the row's own
+    };
+}
+
+// The picked entity's components: the Level tab's inspector, on the bench's scene (bench_inspector.h).
+void componentList(Scene& scene, EntityId e) {
+    State& s = st();
+    ImGui::Text("Components (%d)", static_cast<int>(componentTypes(scene, e).size()));
     helpMark("Every component attached to this entity, asked of the ECS itself, so nothing can be missing.\n\n"
              "It shows this one entity: parts on a child are listed when you pick the child above. And it shows what the recipe "
              "attached: some components only come during play (one is added while a zombie is dying, for example).\n\n"
-             "Click one to draw its shapes in the view, if it has any (a collider, a hurtbox).");
-    if (!ImGui::BeginTable("##components", 2, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp)) return;
-    for (const ComponentType& c : components) {
-        const Mark mark = markOf(scene, e, c);
-        ImGui::PushID(c.full.c_str());
-        ImGui::TableNextRow();
-        ImGui::TableNextColumn();
-        if (ImGui::Selectable(c.name.c_str(), c.name == s.component)) s.component = s.component == c.name ? std::string() : c.name;
-        tooltip(componentTip(c));
-        ImGui::TableNextColumn();
-        ImGui::TextColored(markColour(mark), "%s", markName(mark));
-        tooltip(markHelp(mark));
-        ImGui::PopID();
-    }
-    ImGui::EndTable();
+             "Open one to see its fields. Clicking it also draws its shapes in the view, if it has any (a collider, a hurtbox).\n\n"
+             "The word at the right says how much the editor can do with it: hover it to read why.");
+    s.inspector.noKeep = e != s.root ? "This is a part: only values on the whole thing can be kept" : s.game.noKeep ? s.game.noKeep(s.kind) : std::string();
+    hookInspector();
+    studioComponentsUi(scene, e, s.inspector);
 }
 
 void componentsPanel() {

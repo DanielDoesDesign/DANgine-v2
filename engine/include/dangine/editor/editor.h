@@ -26,6 +26,7 @@
 #include <dangine/components.h>
 #include <dangine/editor/entity_props.h>
 #include <dangine/scene.h>
+#include <dangine/editor/bench_inspector.h>
 #include <dangine/scene_tree.h>
 #include <dangine/editor/level_files.h>
 #include <dangine/environment.h>
@@ -593,11 +594,15 @@ private:
     void sceneTreeUi(); // the Scene tree panel (editor_scene_tree.cpp)
     void spawnedUi();   // Properties for a spawned entity picked in the tree
     void layerUi();     // Properties for a layer picked in the tree
-    void componentsUi(EntityId e); // the components an entity carries (Properties): a section per reflected one
+    // The components an entity carries (Properties): a section per reflected one. `scene` is the level's, or a
+    // bench's with `bench` set: then an edit changes that copy alone (bench_inspector.h).
+    void componentsUi(Scene& scene, EntityId e, BenchInspector* bench = nullptr);
+    friend void studioComponentsUi(Scene& bench, EntityId e, BenchInspector& inspector);
     void tweaksPanel(); // the Tables tab's Tweaks panel
     bool bakeEntityTweak(const Tweak& t, std::string& message);
-    void componentFieldsUi(EntityId e, const TypeInfo& type);
-    void fieldScopeMenu(EntityId e, const TypeInfo& type, const FieldInfo& field); // right click: keep for / revert
+    void componentFieldsUi(Scene& scene, EntityId e, const TypeInfo& type, BenchInspector* bench);
+    void fieldScopeMenu(Scene& scene, EntityId e, const TypeInfo& type, const FieldInfo& field); // right click: keep for / revert
+    void benchFieldMenu(Scene& bench, EntityId e, const TypeInfo& type, const FieldInfo& field, BenchInspector& inspector); // the same on a bench
     void commitTweak(); // an inspector edit, once its control is let go, becomes a tweak (tweaks.h)
     void saveAsPopup();
     static bool writeLevel(const std::string& name, const nlohmann::ordered_json& doc); // both asset trees

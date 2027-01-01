@@ -1,6 +1,6 @@
 #pragma once
 // The studio's Entity tab (docs/editor/editor.md): any prefab built on a bench (bench.h), with every
-// component it carries listed (scene_tree.h's componentTypes: nothing to register). The same for a cube,
+// component it carries listed and edited by the Level tab's inspector (bench_inspector.h). The same for a cube,
 // a turret, a zombie or a gun: the tab only knows "create this name" in the bench's own scene, never
 // the running level's.
 //
@@ -27,6 +27,8 @@ struct BenchPrefabs {
     std::function<void(Scene& bench, float dt, const Camera& camera)> update;
     // Where a kind's values come from, for its tooltip ("assets/agents/zombie_grunt.json"); may be null or return "".
     std::function<std::string(std::string_view kind)> source;
+    // Why a kind's edits cannot be kept for all of it ("": they can): the game never applies its tweaks. May be null.
+    std::function<std::string(std::string_view kind)> noKeep;
 };
 void setBenchPrefabs(BenchPrefabs prefabs);
 
