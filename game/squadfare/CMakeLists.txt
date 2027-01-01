@@ -1,7 +1,7 @@
 # Squadfare: the port of the Godot game (docs/design/SQUADFARE.md), laid out as docs/GAME_LAYOUT.md says.
 #   squadfare_game     src/ (not src/editor/): the game layer, what the final game plays. Never links the editor.
 #   squadfare_editor   src/editor/: the game's additions to the engine's editor (DANGINE_EDITOR builds only).
-#   squadfare          entry/game.cpp: the game; in DANGINE_EDITOR builds F4 opens the editor on the live level.
+#   squadfare          entry/game.cpp: the game; in DANGINE_EDITOR builds Tab opens the editor on the live level.
 #   squadfare-editor   entry/editor.cpp (DANGINE_EDITOR builds only): the same game, opened in the studio.
 # Both executables build into a folder of their own (build/<preset>/squadfare/) with the shaders and assets.
 add_library(squadfare_game STATIC
@@ -30,6 +30,7 @@ add_library(squadfare_game STATIC
     src/gameplay_elements/training_target.cpp
     src/guns/explosions/explosions.cpp
     src/guns/gun.cpp
+    src/guns/gun_file.cpp
     src/guns/gun_controller.cpp
     src/guns/gun_visual.cpp
     src/guns/laser_rifle/laser_rifle.cpp
@@ -38,6 +39,8 @@ add_library(squadfare_game STATIC
     src/guns/shotgun/shotgun.cpp
     src/guns/tracer.cpp
     src/guns/projectiles/projectiles.cpp
+    src/guns/projectiles/projectile_looks.cpp
+    src/guns/gun_looks.cpp
     src/items/dropped_item.cpp
     src/items/loot_table.cpp
     src/buildings/building.cpp
@@ -55,6 +58,7 @@ add_library(squadfare_game STATIC
     src/buildings/turret.cpp
     src/camera/camera_rig.cpp
     src/camera/zoom_keys.cpp
+    src/camera/auto_zoom.cpp
     src/guns/gun_aim.cpp
     src/experimental/low_health_texels.cpp
     src/navigation/tile_navigation.cpp
@@ -94,6 +98,7 @@ add_library(squadfare_game STATIC
     src/agents/brain/war_tree.cpp
     src/game_types/game_type.cpp
     src/game_types/spawn_points.cpp
+    src/game_types/subject.cpp
     src/game_types/team_game.cpp
     src/game_types/ctf.cpp
     src/agents/archetypes.cpp
@@ -113,12 +118,14 @@ add_library(squadfare_game STATIC
     src/agents/visual/agent_visual.cpp
     src/agents/visual/proto_mesh.cpp
     src/agents/visual/torso.cpp
+    src/agents/visual/visual_config.cpp
     src/agents/weapon/aim_controller.cpp
     src/agents/visual/characters.cpp
+    src/agents/visual/character_looks.cpp
     src/agents/weapon/melee_attack.cpp
 )
 target_include_directories(squadfare_game PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
-target_link_libraries(squadfare_game PUBLIC DANgine::engine DANgine::pixelcam DANgine::ui DANgine::sprites8 DANgine::tiles DANgine::occupancy DANgine::flowfield DANgine::vehicles
+target_link_libraries(squadfare_game PUBLIC DANgine::engine DANgine::ui DANgine::sprites8 DANgine::tiles DANgine::occupancy DANgine::flowfield DANgine::vehicles
     DANgine::combat DANgine::loot DANgine::particles)
 
 # The game layer includes no editor header (checked on every build).
@@ -142,6 +149,11 @@ if(DANGINE_EDITOR)
         src/editor/spawner_panel.cpp
         src/editor/place_panel.cpp
         src/editor/zoom_settings.cpp
+        src/editor/weapons_tab.cpp
+        src/editor/playground_tab.cpp
+        src/editor/agent_slots.cpp
+        src/editor/agents_tab.cpp
+        src/editor/game_preview.cpp
     )
     # The editor saves levels to the source tree too, so edits survive the next build's asset copy.
     target_compile_definitions(squadfare_editor PRIVATE SQUADFARE_SOURCE_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/assets")
@@ -160,9 +172,6 @@ add_custom_target(squadfare_assets ALL
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${DANGINE_SHADER_OUT_DIR} ${squadfare_dir}/shaders
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/assets ${squadfare_dir}/assets
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${DANGINE_FONTS_DIR} ${squadfare_dir}/fonts
-    # Dev-only third-party sheets (git-ignored, tools/sprites/pack_sprites.py), when packed.
-    COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_SOURCE_DIR}/assets_dev
-    COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/assets_dev ${squadfare_dir}/assets_dev
     COMMENT "Copying Squadfare shaders and assets")
 add_dependencies(squadfare_assets dangine_shaders)
 foreach(exe IN LISTS squadfare_exes)
@@ -170,7 +179,7 @@ foreach(exe IN LISTS squadfare_exes)
 endforeach()
 
 # Scenarios: each tests/scenarios/*.json runs in the real game (window + GPU, hidden), label squadfare.
-# editor_*.json run in squadfare-editor and edit_*.json use F4; both only in DANGINE_EDITOR builds.
+# editor_*.json run in squadfare-editor and edit_*.json use Tab; both only in DANGINE_EDITOR builds.
 # Run them all with ctest --preset squadfare, or one live over MCP with run_script {"file": ...}.
 if(DANGINE_BUILD_TESTS AND DANGINE_SQUADFARE_SCENARIOS) # parked: port/PARKED_TESTS.md
     file(GLOB scenario_files CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tests/scenarios/*.json)

@@ -75,6 +75,11 @@ void possess(Scene& scene, Agent agent) {
     if (scene.player) scene.player->possess(agent.character());
 }
 
+void unpossess(Scene& scene) {
+    if (scene.player) scene.player->possess(nullptr);
+    scene.playerEntity = kNoEntity;
+}
+
 Agent controlledAgent(Scene& scene) {
     Agent a(scene, scene.playerEntity);
     return a.isAgent() ? a : Agent{};

@@ -20,7 +20,7 @@ map of what happens when: a few lines, one call per part of a frame. Each part i
 
 | Step | What happens | Who |
 |---|---|---|
-| 1. events | SDL events feed ImGui and `Input`; the engine's own keys: Esc, F1 overlay, `` ` `` console, F11 fullscreen, F12 engine menu (F1, F4, F10 and F12 are bindings: F12 > Settings > Bindings, `bindings.h`) | engine |
+| 1. events | SDL events feed ImGui and `Input`; the engine's own keys: Esc, F1 overlay, `` ` `` console, F11 fullscreen, F2 engine menu (F1, Tab, F4 and F2 are bindings: F2 > Settings > Bindings, `bindings.h`) | engine |
 | 2. cursor | the free cursor is mapped into UI pixels through the letterboxed picture | engine |
 | 3. devtools | MCP tool calls run (`McpServer::pump`), scenarios advance | engine |
 | 4. cvars | changed cvars (`r_vsync`, `r_mipmaps`...) are applied | engine |
@@ -73,12 +73,12 @@ of W is the same walk at 60 or 1,700 fps. While paused, a frame's input is dropp
 
 Watches: `eng_ticks` (ticks the last frame ran) and `eng_alpha`.
 
-## The engine menu (F12)
+## The engine menu (F2)
 
 The engine menu is part of the loop, not of any game: it is the way into the engine. It is a bar
 across the top of the window (File, Edit, View, the app's own menus, Settings, About) drawn before the app's
 ImGui. In debug builds it always exists; in release builds it is compiled out
-(`DANGINE_ENGINE_MENU`). Because a game runs inside the engine, F12 opens it in the game and in the
+(`DANGINE_ENGINE_MENU`). Because a game runs inside the engine, F2 opens it in the game and in the
 editor too.
 
 - Built-in items: File > Quit; View > Console; About > About DANgine.
@@ -122,7 +122,7 @@ levels, streaming, devtools", style=filled, fillcolor="#fff0d8"];
 @enddot
 
 - `dangine.exe` (`engine/app/main.cpp`) is the engine running without a game: a dark screen, the
-  F12 menu open, devtools on. It proves the engine stands on its own.
+  F2 menu open, devtools on. It proves the engine stands on its own.
 - A game is a **game layer** (`Game`, `game.h`) on the engine's host: `runGame(game, run, argc,
   argv)` owns the `App`, the `Scene` and the `Player`, and calls the game's `init`, `update`,
   `render`. A tool (`GameTool`) can switch in over it: the editor in debug builds
@@ -161,4 +161,4 @@ keeps every floating window's left, top, width and height as fractions of the ga
 (`[RelativeWindow]`, `src/ui/relative_windows.h`): a window takes its fractions when it first
 appears, and floating windows keep theirs when the game window changes size (fullscreen, another
 monitor), so they grow and shrink with it. Docked windows follow their dock; windows that place
-themselves (no move, no saved settings) are left alone. Text size is not scaled (the looks: F12 > Settings > Look, the editor settings > Look).
+themselves (no move, no saved settings) are left alone. Text size is not scaled (the looks: F2 > Settings > Look, the editor settings > Look).

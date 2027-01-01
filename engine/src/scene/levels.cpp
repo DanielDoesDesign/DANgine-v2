@@ -653,6 +653,13 @@ void linkLevelParents(Scene& scene, const json& entries) {
     }
 }
 
+EntityId makePlayerEntity(Scene& scene) {
+    scene.playerEntity = scene.registry.create();
+    scene.registry.add<Name>(scene.playerEntity, {"player"});
+    scene.registry.add<Transform>(scene.playerEntity, {scene.player ? scene.player->body().position : glm::vec3(0.0f)});
+    return scene.playerEntity;
+}
+
 bool enterLevel(Scene& scene, const std::string& name, const std::string& spawn) {
     if (!loadLevel(scene, name, spawn)) return false;
     if (scene.levelHooks.entered) scene.levelHooks.entered(scene);
@@ -780,11 +787,9 @@ bool loadLevel(Scene& scene, const std::string& name, const std::string& spawn) 
         player->teleport(sp.position + glm::vec3(0.0f, 0.05f, 0.0f));
         player->lookAngles(sp.yawDeg, 0.0f);
         player->setViewDistance(scene.world.view.viewDistance);
-        scene.playerEntity = scene.registry.create();
-        scene.registry.add<Name>(scene.playerEntity, {"player"});
-        scene.registry.add<Transform>(scene.playerEntity, {player->body().position});
-        if (scene.levelHooks.playerArrived) scene.levelHooks.playerArrived(scene);
     }
+    scene.playerEntity = kNoEntity; // nobody possessed: the game makes its player when it wants one (LEVEL_START.md)
+    if (scene.levelHooks.levelLoaded) scene.levelHooks.levelLoaded(scene);
     scene.loadStats.mark("player");
     reportLoadProgress(scene, "done", 1.0f);
     LoadStats& ls = scene.loadStats;

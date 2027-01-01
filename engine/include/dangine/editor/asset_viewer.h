@@ -12,13 +12,14 @@
 
 namespace dangine {
 
-struct Scene;
 class Renderer;
 
-void assetBrowserPanel(Scene* scene, Renderer* r);
-void assetViewPanel(Scene* scene, Renderer* r);
+// The viewer reads its files itself (no level's asset cache): it works with nothing running. It keeps
+// the textures it shows (reloaded when their file changes) and only the picked model.
+void assetBrowserPanel(Renderer* r);
+void assetViewPanel(Renderer* r);
 // The 3D view's offscreen render, during the frame's render (Editor::draw) while the tab shows.
-void assetViewerRender(Scene& scene, Renderer& r);
+void assetViewerRender(Renderer& r);
 // ed_asset [name]: pick an asset (MCP) and describe the view.
 void registerAssetViewerCommands();
 

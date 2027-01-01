@@ -4,6 +4,7 @@
 #include "agents/archetypes.h"
 #include "agents/player_archetypes.h"
 #include "agents/movement/move_rules.h"
+#include "agents/visual/visual_config.h"
 
 #include <dangine/agent.h>
 #include <dangine/occupancy/occupancy.h>
@@ -13,10 +14,15 @@
 
 namespace squadfare {
 
-// The player: the level's player entity made an agent with the keys as its controller, the
-// "squadfare" rules (run, dodge, lunge, stamina, jetpack) on a character body, possessed by the
-// local player, looking like `visual`.
-dangine::Agent wirePlayer(dangine::Scene& scene, const MoveRules& rules, const std::string& visual);
+// The player (agent_types/PlayerAgent.tscn, BaseGameType.create_player): a new agent at `feet`,
+// scene.playerEntity, possessed by the local player, its controller the keys. The agent kit it shares
+// with every AdvancedAIAgent (the "squadfare" rules on a character body, the melee weapon, health
+// from `archetype` (none: the players table's first), the inventory and its ammo, the three-piece look,
+// Respawn), on `team`, looking like `visual`; and what only the player has (self-hits ignored, the
+// pickup bubble, the ears). The game modes make it (docs/design/LEVEL_START.md): a level loads with
+// nobody.
+dangine::Agent spawnPlayerAgent(dangine::Scene& scene, const MoveRules& rules, const PlayerArchetype* archetype, int team,
+                                const std::string& visual, const glm::vec3& feet);
 
 // An AdvancedAIAgent (agent_types/AdvancedAIAgent.tscn, made by BaseGameType.create_agent with
 // ControlMode.AI): the player's movement (the "squadfare" rules on a character body), the player's
@@ -26,6 +32,9 @@ dangine::EntityId spawnAiAgent(dangine::Scene& scene, const MoveRules& rules, co
                                const std::string& name, const glm::vec3& feet);
 // The player archetype's stats on an agent (create_player: the player is built from it too).
 void applyPlayerArchetype(dangine::Scene& scene, dangine::EntityId e, const PlayerArchetype& archetype);
+// The agent kit's look: the archetype's visual (three-piece by default), or `visual`'s one-piece sheet
+// when given (sf_visual, a player_start's).
+VisualConfig agentKitVisual(const PlayerArchetype* archetype, const std::string& visual);
 
 // A mob of `archetype` standing on the ground at (x, z), on the nearest free occupancy cell: a
 // probed body (cheap, no physics shape), its brain, Navigation along `field` (a flow field: the allied
@@ -37,6 +46,9 @@ struct MobSpawn {
 };
 dangine::EntityId spawnMob(dangine::Scene& scene, dangine::Occupancy& occ, const MobArchetype& archetype, glm::vec2 at,
                            const MobSpawn& how = {});
+// The archetype's values on a mob's parts (speed, mass, brain, tuning, weapon, health, loot, look, then
+// its kind's tweaks): spawnMob calls it, and the Agents tab again after an edit, on the same mob.
+void applyMobArchetype(dangine::Scene& scene, dangine::EntityId e, const MobArchetype& archetype);
 
 // A benchmark mob (the "wander" brain, no sprite); awake: never sleeps. kNoEntity when the grid is full.
 struct Wanderer {};

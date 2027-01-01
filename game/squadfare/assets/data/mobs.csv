@@ -1,4 +1,0 @@
-id,brain,visual,proto_mesh,health,speed_factor,mass,aggro_radius,attack_range,damage,attack_cooldown,attack_cooldown_override,knockback,knockback_up,forward_weight,strafe_weight,preferred_range,strafe_flip_interval,separation_strength,separation_radius,aggression,rush_target,loot
-zombie_grunt,melee_enemy,MaleSpear,,100,0.3,1,15,0.8,10,3,-1,5,0.2,0.8,0.3,1.5,2.5,0.5,1.2,0.7,0,basic_enemy
-zombie_scout,melee_enemy,FemaleSpear,assets/models/mobs/ghost/ghost.obj,30,0.8,0.6,15,0.8,10,3,-1,5,0.2,1,0,0.1,2.5,0.2,0.8,0.2,1,basic_enemy
-zombie_brute,melee_enemy,MaleNoGun,assets/models/mobs/brute/brute.obj,200,0.2,3,15,0.8,10,3,-1,5,0.2,0.8,0.2,2,2.5,1,1.5,0.5,0,basic_enemy

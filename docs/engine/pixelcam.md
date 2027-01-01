@@ -1,10 +1,13 @@
 # The pixel camera {#pixelcam}
 
-`dangine_pixelcam` (`engine/modules/pixelcam/`) is the opt-in engine module for an orthographic
-pixel-art look (Squadfare's, ported from its Godot `TexelatedCamera`). A game that links it gets a
-camera that zooms by internal resolution, never shimmers, moves smoothly, is scaled up with the
-smooth-pixel filter, and has a HUD layer that does not care about any of that. Games that do not link it
-look exactly as before: the engine's defaults (whole frame, nearest, no screen layer) are unchanged.
+The pixel camera (`engine/src/render/pixelcam/`, headers `dangine/pixelcam/`) is part of the engine core's
+render pipeline: the smoothness compensation of group A (`docs/design/RENDER_PIPELINE.md`). It was the
+opt-in module `dangine_pixelcam` until 2026-12-31 (user: it belongs to the pipeline, for every pixel
+game; the studio's tools use it too). It gives an orthographic pixel-art look (Squadfare's, ported from
+its Godot `TexelatedCamera`): a camera that zooms by internal resolution, never shimmers, moves
+smoothly, is scaled up with the smooth-pixel filter, and has a HUD layer that does not care about any of
+that. It acts only for a game that attaches a `PixelCamera` and draws through `view()`: other games look
+exactly as before (whole frame, nearest, no screen layer).
 
 | Header | What |
 |---|---|
@@ -43,12 +46,15 @@ keep their size); `pc_snap 0` turns it off.
 
 **Moving sprites on the grid.** The snap keeps the background still in the frame, but a sprite at
 an arbitrary world point would fall between texels and be re-cut every frame. So the game sets the
-scene's `drawSnap` hook to `PixelCamera::snapPoint`: every sprite and blob shadow `renderSystem`
-draws is moved onto the camera's texel grid (along its right and up, never along the view, so depth
+scene's `drawSnap` hook to `PixelCamera::snapPoint`: every sprite, blob shadow and model (`ModelVisual`;
+a smooth one while it moves excepted) `renderSystem` draws is moved onto the camera's texel grid (along its right and up, never along the view, so depth
 and walking behind walls are unchanged). Everything stays in one frame and one depth buffer; a
 moving sprite steps exactly one texel of the low-res picture at a time, in line with the
 background, and the blit's sub-texel shift moves both together. (`snapPointToTexels` in
-`pixel_math.h`; unchanged with `pc_snap 0`.)
+`pixel_math.h`; unchanged with `pc_snap 0`.) Only the drawing moves: the entity keeps its true
+position. A model keeps its shape between steps instead of re-rasterising each frame; it still
+steps a texel at a time against the gliding background (the source's demo, `snap_objects` and its
+`snapglobal` group, did the same). The studio's bench snaps its texel pass the same way.
 
 **Screen sprites: world-anchored, not in the world.** A bar over a head, a speech bubble, a marker
 with graphics: drawn on the screen layer (never upscaled or in the low-res frame), placed
@@ -175,9 +181,21 @@ middle of the picture: numbers from pixels, no image).
 | `pc_proj_x`, `pc_proj_y`, `pc_proj_ok` | `pc_project`'s point on the canvas, and whether it is in front |
 | `pc_probe_colours`, `pc_probe_hash` | the last `pc_probe`: distinct colours (nearest: the texture's few, smooth: many) and an FNV-1a hash, to compare before and after a change |
 
+## Pixel sub-viewports
+
+`pixelView(camera, aspect, space, config, resScale, snap, shift)` (`pixel_math.h`) is the same texel rule
+for any sub-viewport, apart from the main frame (a design preview, a minimap, a portrait): an ortho
+camera framed by its ortho height gets the world's texels (1/64 m × `pc_res_scale`, growing past the
+resolution cap), a frame of `frameTexels` round the texels shown, the camera snapped to them in its own
+`SnapSpace`, and the shown part moved back by the remainder. Render the sub-viewport at `internal` with
+`camera`, then `Renderer::upscaleSubViewport(low, source, filter, target)` scales the shown part into a
+window-sized sub-viewport with the smooth-pixel filter, as the main frame's blit does. `window` is the
+shown part's unsnapped camera, for picking. The studio's Mockup tab draws its Game pixels this way, with
+the running game's settings (`PixelCamera::attached()`, `resScale`, `snapOn`, `shiftOn`, `upscale`).
+
 ## What the engine core provides
 
-The module drives generic renderer mechanisms (`renderer.h`, @ref rendering), each usable without it:
+The pixel camera drives generic renderer mechanisms (`renderer.h`, @ref rendering), each usable without it:
 `reserveTarget` / `targetCapacity` / `targetAllocations` / `frameTextureExtent`, `setMainSubViewport`
 (`MainSubViewport`: the part shown, a rectangle with fractions, and the `Upscale`), `hud()` / `setScreenCanvas`
 (the HUD stage), `requestWindowRead` / `takeWindowRead` (the presented window as numbers, for
@@ -187,7 +205,7 @@ the blit's source, so they stay lined up with the world.
 ## Tests
 
 - Unit: `tests/test_pixelcam.cpp` (zoom sizes, capacity, snapping and its remainder, the space reset,
-  the blit source, the projection); `tests/test_render_util.cpp` (`placeBlit`).
+  the blit source, the projection, a pixel sub-viewport); `tests/test_render_util.cpp` (`placeBlit`).
 - Scenarios (Squadfare): `pixelcam_zoom.json` (sizes, blit source and canvas per zoom level, one
   allocation, known points projected; parked: written for the old snap-off-while-zooming), `pixelcam_walk.json` (the texel error
   stays within half a texel and the target stays at the canvas centre while walking, at zoom 0 and

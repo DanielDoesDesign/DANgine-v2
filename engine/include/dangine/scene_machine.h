@@ -42,7 +42,7 @@ struct RegistrationScope;
 
 // How a frame is drawn (the host picks it from the tool's state):
 //   Play       the scene's active view, with the HUD;
-//   Edit       the editor's F4 mode over the state's own view: the same picture as in play (a state
+//   Edit       the editor's Tab mode over the state's own view: the same picture as in play (a state
 //              with its own way of drawing, say a pixel camera, keeps it), no HUD, debug overlays on;
 //   PixelTool  a tool's orthographic camera with its viewport's pixel view on (the studio's iso view):
 //              drawn the state's own pixel way, sized by that camera; a state without one draws Tool;
@@ -56,6 +56,7 @@ struct SceneFrame {
     Camera camera;
     GameView view = GameView::Play;
     bool input = true; // the states above let input through to this one (else Input is muted while it draws)
+    bool hud = true;   // the game's HUD drawn (a tool's view may show the game without it: GameTool::hudShown)
 };
 
 // One entry of a state: made when it is entered, destroyed when it is left. Each hook gets its scene
@@ -73,7 +74,7 @@ public:
     virtual bool wantsMouseCapture() const { return false; } // as App::wantsMouseCapture
     virtual bool freeCursor() const { return false; }    // Input::setFreeCursor (aimed with the mouse)
     // Does the editor work on this state's scene (a level)? False: a menu, a loading screen, the
-    // intro; the editor lets go of the scene and F4 / F10 do nothing.
+    // intro; the editor lets go of the scene and Tab / F4 do nothing.
     virtual bool editable() const { return true; }
 
     // DANgine v1's filters, read from the top state down: what this state lets through to the states

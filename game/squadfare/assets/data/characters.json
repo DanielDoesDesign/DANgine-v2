@@ -1,16 +1,36 @@
 {
-  "comment": "Squadfare's characters (the source's AgentVisualDatabase / EnemyVisualDatabase): a visual id names one or more sheets, tried in order (one-piece characters: mobs, and the player when the picker overrides its own three-piece look, src/agents/visual/torso.h) (the Premium sheets are dev only, in assets_dev/; the committed placeholder is the fallback). Types group the ids an agent of that type may pick, 'random' included.",
+  "comment": "Squadfare's characters (the source's AgentVisualDatabase / EnemyVisualDatabase): a visual id names one or more sheets, tried in order (one-piece characters: the one-piece visual, src/agents/visual/visual_config.h).Nothing stands in when none load: the agent is drawn with nothing and the log says so. Types group the ids 'random' picks among (an archetype's visual_type), as each source database.",
   "characters": {
-    "Male":        ["assets_dev/sprites/male_gun.json", "assets_dev/sprites/male_adventurer.json"],
-    "MaleNoGun":   ["assets_dev/sprites/male.json", "assets_dev/sprites/male_adventurer.json"],
-    "MaleSpear":   ["assets_dev/sprites/male_spear.json"],
-    "Female":      ["assets_dev/sprites/female_gun.json"],
-    "FemaleNoGun": ["assets_dev/sprites/female.json"],
-    "FemaleSpear": ["assets_dev/sprites/female_spear.json"]
+    "Male": [
+      "assets/sprites/male_gun.json",
+      "assets/sprites/male_adventurer.json"
+    ],
+    "MaleNoGun": [
+      "assets/sprites/male.json",
+      "assets/sprites/male_adventurer.json"
+    ],
+    "MaleSpear": [
+      "assets/sprites/male_spear.json"
+    ],
+    "Female": [
+      "assets/sprites/female_gun.json"
+    ],
+    "FemaleNoGun": [
+      "assets/sprites/female.json"
+    ],
+    "FemaleSpear": [
+      "assets/sprites/female_spear.json"
+    ]
   },
-  "fallback": "assets/sprites/test/placeholder.json",
   "types": {
-    "Agent": ["MaleNoGun", "Female", "Male"],
-    "EnemyMob": ["Male", "Female"]
+    "PlayableCharacter": [
+      "MaleNoGun",
+      "Female",
+      "Male"
+    ],
+    "EnemyMob": [
+      "Male",
+      "Female"
+    ]
   }
 }

@@ -40,8 +40,9 @@ prefab, a weapon or a quest. Each hook may be left empty.
 
 | Hook | In | The game says |
 |---|---|---|
-| `PrefabRegistry` | `scene.prefabs` | its prefab names, how to spawn one, each one's level-file params and editor folder, and its look as data (`look`, `prefab_look.h`: the editor's place ghost and thumbnails) |
-| `LevelHooks` | `scene.levelHooks` | rewrite a level before it builds (generators), its params on each entity, fix-ups after loading, what the player carries across, its greeting on entering a level (`entered`), what `respawn` takes away |
+| `PrefabRegistry` | `scene.prefabs` | its prefab names, how to spawn one, each one's level-file params and editor folder, and its look as data (`look`, `prefab_look.h`: the editor's place ghost and thumbnails, the Mockup tab's references; a sprite part may name a texture the game holds, a frame `uv` and `faceCamera`, drawn by `lookSprites`) |
+| reference looks | `look_references.h` | looks of things that are not prefabs (a game's agents, its projectiles), by folder: the Mockup tab's references; optional `spawn` (a live entity in the Mockup's own scene, ticked by `setLookReferenceTick`) and `apply` (`setLookReferenceApply`: the Mockup's Apply to game) |
+| `LevelHooks` | `scene.levelHooks` | rewrite a level before it builds (generators), its params on each entity, fix-ups after loading, its play set up once the level is in (`levelLoaded`: nobody is possessed, the game makes its player, `makePlayerEntity`), its greeting on entering a level (`entered`), what `respawn` takes away |
 | `SleepRules` | `scene.sleepRules` | which of its entities sleep far away, and which stay awake while fighting |
 | `StoryHooks` | `scene.story` | quest rewards, items given in conversations, banners, its own conversation effects |
 | `say`, `flashRed` | `scene` | a line for its HUD; which entities draw red this frame |

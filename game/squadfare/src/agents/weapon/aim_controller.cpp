@@ -1,11 +1,13 @@
 #include "agents/weapon/aim_controller.h"
 #include "guns/fire_modes.h"
+#include "guns/gun_aim.h"
 #include "guns/gun_controller.h"
 
 #include <dangine/profiler.h>
 #include <dangine/collision.h>
 #include <dangine/combat/explosion.h>
 #include <dangine/combat/projectile.h>
+#include <dangine/agent.h>
 #include <dangine/components.h>
 #include <dangine/scene.h>
 
@@ -24,7 +26,6 @@ using namespace dangine;
 
 namespace {
 CVar* g_tilt = nullptr;
-CVar* g_radius = nullptr;
 CVar* g_debug = nullptr;
 CVar* g_predict = nullptr;
 CVar* g_arcFrames = nullptr; // sf_aim_arc_frames
@@ -39,13 +40,37 @@ constexpr float kGizmoRadius = 2.0f; // the player scene's CorrectedPlane radius
 constexpr int kDirections = 8;
 constexpr glm::vec4 kMagenta{0.934f, 0.001f, 0.939f, 1.0f}; // the source's aim line colour
 constexpr glm::vec4 kMagentaFaint{0.934f, 0.001f, 0.939f, 0.5f};
+constexpr float kDropFrom = 3.0f, kDropDepth = 60.0f; // the spot's ray down: from above the body, how far below
 } // namespace
 
-void AimController::init() {
+float controllerAimTilt() { return std::clamp(g_tilt ? g_tilt->asFloat() : 0.3f, 0.0f, 1.0f); }
+
+AimPlane aimPlane(const Camera& camera, float tilt) {
+    // Up, tilted toward the camera by the tilt's share of the camera's angle from vertical
+    // (corrected_plane.gd: rotated about the camera's right).
+    AimPlane p;
+    glm::vec3 back = -camera.forward(); // toward the camera
+    const float fromUp = std::acos(std::clamp(glm::dot(glm::normalize(back), glm::vec3(0, 1, 0)), -1.0f, 1.0f));
+    back.y = 0.0f;
+    p.towardCamera = glm::length(back) > 1e-5f ? glm::normalize(back) : glm::vec3(0, 0, 1);
+    const float a = std::clamp(tilt, 0.0f, 1.0f) * fromUp;
+    p.normal = std::cos(a) * glm::vec3(0, 1, 0) + std::sin(a) * p.towardCamera;
+    return p;
+}
+
+std::optional<glm::vec3> mouseAimSpot(const std::optional<ViewRay>& ray, const glm::vec3& body, const AimPlane& plane) {
+    if (!ray) return std::nullopt;
+    const float facing = glm::dot(ray->dir, plane.normal);
+    if (std::abs(facing) < 1e-6f) return std::nullopt;
+    const float t = glm::dot(body - ray->origin, plane.normal) / facing;
+    if (t < 0.0f) return std::nullopt;
+    return ray->origin + ray->dir * t;
+}
+
+void registerAimControllers(Scene& scene) {
     CVarRegistry& cv = cvars();
-    g_tilt = cv.add("sf_aim_tilt", "0.3", "Squadfare aim: the corrected plane's tilt toward the camera, a fraction of the camera's angle from straight down (0: flat at the body; the source's gamepad 0.3)");
-    g_radius = cv.add("sf_aim_radius", "20", "Squadfare aim: the farthest the aim target goes from the body, metres");
-    g_debug = cv.add("sf_aim_debug", "1", "Squadfare aim: draw the aim gizmo, the iso compensation (the corrected plane's circle and directions, the aim line, the target)");
+    g_tilt = cv.add("sf_aim_tilt", "0.3", "Squadfare aim: with a controller, the aim plane's tilt toward the camera, a fraction of the camera's angle from straight down (the source's 0.3; the mouse aims on the flat)");
+    g_debug = cv.add("sf_aim_debug", "1", "Squadfare aim: draw the aim gizmo, the iso compensation (the aim plane's circle and directions, the aim line, the target)");
     g_predict = cv.add("sf_aim_predict", "1", "Squadfare aim: draw the projectile arc, where the gun in hand's shot would go (bounces, hits, its end)");
     g_arcFrames = cv.add("sf_aim_arc_frames", "3", "Squadfare aim: while the shot keeps changing, the projectile arc is run again at most every this many frames (it also refreshes every 6 for moving hurtboxes)");
     watch("sf_arc_points", [] { return g_arc.points; }, "Squadfare aim: the projectile arc's points last drawn (0: none)");
@@ -58,72 +83,75 @@ void AimController::init() {
     watch("sf_arc_first_y", [] { return g_arc.first.y; }, "Squadfare aim: the arc's first touch, y");
     watch("sf_arc_first_z", [] { return g_arc.first.z; }, "Squadfare aim: the arc's first touch, z");
     watch("sf_arc_time", [] { return g_arc.time; }, "Squadfare aim: seconds the predicted projectile flies");
-    watch("sf_aim_on", [this] { return valid_ ? 1.0 : 0.0; }, "Squadfare aim: 1 when the cursor gives an aim");
-    watch("sf_aim_x", [this] { return target_.x; }, "Squadfare aim: the target, x");
-    watch("sf_aim_z", [this] { return target_.z; }, "Squadfare aim: the target, z");
-    watch("sf_aim_dist", [this] { return distance_; }, "Squadfare aim: the target's distance from the body, metres (capped at sf_aim_radius)");
-    watch("sf_aim_deg", [this] { return glm::degrees(angle_); }, "Squadfare aim: the aim's angle in the xz plane, degrees (atan2(z, x))");
+    Scene* sc = &scene;
+    const auto mine = [sc]() -> const AimController* { return sc->registry.get<AimController>(sc->playerEntity); };
+    watch("sf_aim_on", [mine] { const AimController* a = mine(); return a && a->valid ? 1.0 : 0.0; }, "Squadfare aim: 1 when the possessed agent's intent gives an aim");
+    watch("sf_aim_x", [mine] { const AimController* a = mine(); return a ? a->target.x : 0.0f; }, "Squadfare aim: the possessed agent's aim spot, x");
+    watch("sf_aim_y", [mine] { const AimController* a = mine(); return a ? a->target.y : 0.0f; }, "Squadfare aim: the possessed agent's aim spot, y (the level under it)");
+    watch("sf_aim_z", [mine] { const AimController* a = mine(); return a ? a->target.z : 0.0f; }, "Squadfare aim: the possessed agent's aim spot, z");
+    watch("sf_aim_dist", [mine] { const AimController* a = mine(); return a ? a->distance : 0.0f; }, "Squadfare aim: the spot's distance from the body, metres (capped at the gun's aim radius)");
+    watch("sf_aim_radius", [mine] { const AimController* a = mine(); return a ? a->radius : 0.0f; }, "Squadfare aim: the possessed agent's aim radius, metres (the gun in hand's aim radius)");
+    watch("sf_aim_deg", [mine] { const AimController* a = mine(); return a ? glm::degrees(a->angle) : 0.0f; }, "Squadfare aim: the aim's angle in the xz plane, degrees (atan2(z, x))");
 }
 
-std::optional<glm::vec3> AimController::update(const std::optional<ViewRay>& ray, const glm::vec3& body, const Camera& camera,
-                                              const CollisionWorld* level) {
-    valid_ = false;
-    ground_.reset();
-    if (RayHit hit; ray && level && level->raycast(ray->origin, glm::normalize(ray->dir), 5000.0f, hit, false)) ground_ = hit.point; // what the cursor is over (through the map's edge walls)
-    body_ = body;
-    // The corrected plane: up, tilted toward the camera by the tilt's share of the camera's angle
-    // from vertical (corrected_plane.gd: rotated about the camera's right).
-    glm::vec3 back = -camera.forward(); // toward the camera
-    const float fromUp = std::acos(std::clamp(glm::dot(glm::normalize(back), glm::vec3(0, 1, 0)), -1.0f, 1.0f));
-    back.y = 0.0f;
-    towardCamera_ = glm::length(back) > 1e-5f ? glm::normalize(back) : glm::vec3(0, 0, 1);
-    const float a = std::clamp(g_tilt ? g_tilt->asFloat() : 0.3f, 0.0f, 1.0f) * fromUp;
-    normal_ = std::cos(a) * glm::vec3(0, 1, 0) + std::sin(a) * towardCamera_;
-    if (!ray) return std::nullopt;
-    const float facing = glm::dot(ray->dir, normal_);
-    if (std::abs(facing) < 1e-6f) return std::nullopt;
-    const float t = glm::dot(body - ray->origin, normal_) / facing;
-    if (t < 0.0f) return std::nullopt;
-    hit_ = ray->origin + ray->dir * t;
-    // Polar from the body, on the flat (AimController.apply_aim): the target keeps the body's height.
-    const glm::vec2 local(hit_.x - body.x, hit_.z - body.z);
-    angle_ = std::atan2(local.y, local.x);
-    distance_ = std::min(glm::length(local), std::max(g_radius ? g_radius->asFloat() : 20.0f, 0.0f));
-    target_ = body + glm::vec3(std::cos(angle_), 0.0f, std::sin(angle_)) * distance_;
-    valid_ = true;
-    return target_;
+void aimSystem(Scene& scene) {
+    DANGINE_ZONE("aim");
+    Registry& reg = scene.registry;
+    const CollisionWorld& level = scene.world.collision;
+    reg.each<AimController, Intent, Transform>([&](EntityId e, AimController& a, Intent& in, const Transform& t) {
+        const GunController* guns = reg.get<GunController>(e);
+        const GunSpec* gun = guns ? guns->active() : nullptr;
+        a.radius = gun ? gunAim(gun->id).radius : kDefaultAimRadius; // update_aim_radius
+        a.body = t.position;
+        a.valid = in.hasAim;
+        if (!in.hasAim) return;
+        // apply_aim: the polar from the body, the distance capped by the radius.
+        const glm::vec2 local(in.aim.x - t.position.x, in.aim.z - t.position.z);
+        a.angle = std::atan2(local.y, local.x);
+        a.distance = std::min(glm::length(local), std::max(a.radius, 0.0f));
+        a.target = t.position + glm::vec3(std::cos(a.angle), 0.0f, std::sin(a.angle)) * a.distance;
+        // On the level: a ray down through the spot, from a little above the body (a ledge it can see).
+        if (RayHit hit; level.raycast(a.target + glm::vec3(0.0f, kDropFrom, 0.0f), glm::vec3(0, -1, 0), kDropFrom + kDropDepth, hit, false))
+            a.target.y = hit.point.y;
+        in.aim = a.target; // the facing, the lunge and the guns read the capped spot
+    });
 }
 
-void AimController::drawDebug() const {
+void drawAimGizmo(const Scene& scene, const Camera& camera) {
     if (!g_debug || !g_debug->asBool()) return;
+    const AimController* a = scene.registry.get<AimController>(scene.playerEntity);
+    const Transform* t = scene.registry.get<Transform>(scene.playerEntity);
+    if (!a || !t) return;
+    const glm::vec3 body = t->position;
     // The plane's frame: its x along the flat side to side, its z up the tilt.
-    const glm::vec3 side = glm::normalize(glm::cross(normal_, towardCamera_));
-    const glm::vec3 along = glm::normalize(glm::cross(side, normal_));
-    const auto onPlane = [&](float angle, float r) { return body_ + (side * std::cos(angle) + along * std::sin(angle)) * r; };
+    const AimPlane plane = aimPlane(camera, kMouseAimTilt);
+    const glm::vec3 side = glm::normalize(glm::cross(plane.normal, plane.towardCamera));
+    const glm::vec3 along = glm::normalize(glm::cross(side, plane.normal));
+    const auto onPlane = [&](float angle, float r) { return body + (side * std::cos(angle) + along * std::sin(angle)) * r; };
     std::array<glm::vec3, 16> circle{};
     for (std::size_t i = 0; i < circle.size(); ++i) circle[i] = onPlane(glm::two_pi<float>() * static_cast<float>(i) / circle.size(), kGizmoRadius);
     draw::polyline(circle, {kMagentaFaint}, true);
     for (int i = 0; i < kDirections; ++i) { // the sector edges, between the eight facings
         const float angle = glm::two_pi<float>() * static_cast<float>(i) / kDirections + glm::pi<float>() / kDirections;
-        draw::line(body_, onPlane(angle, kGizmoRadius), {kMagentaFaint, true});
+        draw::line(body, onPlane(angle, kGizmoRadius), {kMagentaFaint, true});
     }
-    if (!valid_) return;
-    draw::line(body_, target_, {kMagenta});
-    draw::cross(target_, 0.2f, {kMagenta});
+    if (!a->valid) return;
+    draw::line(body, a->target, {kMagenta});
+    draw::cross(a->target, 0.2f, {kMagenta});
 }
 
-void AimController::drawPrediction(Scene& scene, const GunController& guns) const {
+void drawAimPrediction(Scene& scene, const GunSystem& guns) {
     DANGINE_ZONE("aim prediction");
     g_arc = {};
     if (!g_predict || !g_predict->asBool()) return;
-    const std::optional<ShotPlan> shot = guns.plan(scene, valid_ ? &target_ : nullptr);
+    const std::optional<ShotPlan> shot = guns.plan(scene, scene.playerEntity); // the possessed agent's
     if (!shot || !shot->gun) return;
     const GunSpec& gun = *shot->gun;
     const EntityId me = scene.playerEntity;
     if (gun.fire == "projectile") {
         const combat::ProjectileSpec* spec = combat::findProjectile(gun.projectile);
         if (!spec) return;
-        if (spec->gravity > 0.0f && GunController::tooHighForArcs(shot->muzzle, shot->aim)) return; // too far above it: no arc (sf_aim_max_height)
+        if (spec->gravity > 0.0f && GunSystem::tooHighForArcs(shot->muzzle, shot->aim)) return; // too far above it: no arc (sf_aim_max_height)
         const float speed = gun.speed > 0.0f ? gun.speed : spec->speed; // projectile_launcher.cpp
         // Run again when the shot changed (at most every sf_aim_arc_frames frames), else a few times a
         // second (the hurtboxes move).

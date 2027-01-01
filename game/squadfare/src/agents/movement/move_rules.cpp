@@ -23,7 +23,7 @@ bool moveRulesFromTable(const DataTable& t, std::string_view id, MoveRules& r) {
 bool loadMoveRules(std::string_view id, MoveRules& out, std::string& error) {
     const DataTable* t = dataTable("movement");
     if (!t) return error = "no movement table", false;
-    if (!moveRulesFromTable(*t, id, out)) return error = std::format("movement.csv: no row '{}'", id), false;
+    if (!moveRulesFromTable(*t, id, out)) return error = std::format("movement: no row '{}'", id), false;
     return true;
 }
 

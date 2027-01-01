@@ -4,9 +4,14 @@
 // block as the views do, a spawned one for Properties). Entities that own a game UI panel (UiPanel)
 // are drawn in the highlight colour with their panel's name.
 #include <dangine/editor/editor.h>
+#include <dangine/editor/scale_field.h>
 #include <dangine/editor/editor_look.h>
 
+#include <dangine/camera/iso_camera.h>
+#include <dangine/collision.h>
 #include <dangine/cvar.h>
+#include <dangine/pixelcam/pixel_camera.h>
+#include <dangine/probe.h>
 #include <dangine/profiler.h>
 #include <dangine/scene.h>
 #include <dangine/scene_node.h>
@@ -19,6 +24,7 @@
 #include <map>
 
 #include <algorithm>
+#include <cmath>
 #include <format>
 #include <set>
 
@@ -156,6 +162,7 @@ void Editor::sceneTreeUi() {
         if (rowClicked) {
             if (n.levelIndex >= 0) select(n.levelIndex);
             else pickInTree(n.id, "");
+            focusOn(n.id);
         }
         if (rowHovered && (!n.panel.empty() || n.hidden))
             ImGui::SetTooltip("%s%s", n.panel.empty() ? "" : std::format("Opens the game panel {} (assets/ui/panels/{}.rml)\n", n.panel, n.panel).c_str(),
@@ -246,7 +253,7 @@ void Editor::spawnedUi() {
     if (t && ImGui::CollapsingHeader("Transform (live, not saved)")) { // the game may set it again
         ImGui::DragFloat3(parentOf(*scene_, e) != kNoEntity ? "Position (local)" : "Position", &t->position.x, 0.02f, 0.0f, 0.0f, "%.2f");
         ImGui::DragFloat("Yaw", &t->yawDeg, 1.0f, -360.0f, 360.0f, "%.0f");
-        ImGui::DragFloat3("Scale", &t->scale.x, 0.01f, 0.01f, 100.0f, "%.2f");
+        scaleField("Scale", t->scale);
     }
     if (ImGui::CollapsingHeader("Components", ImGuiTreeNodeFlags_DefaultOpen)) componentsUi(e);
 }
@@ -400,6 +407,34 @@ void Editor::commitTweak() {
     if (!old && t.scope != Tweak::Scope::Cell) t.was = p.was; // a Cell: the table still holds the old value
     std::string why;
     status_ = setTweak(*scene_, t, &why) ? "tweaked " + t.key() : why;
+}
+
+// The iso view onto `e`'s box (it and its children): the rig glides to the box's centre and, with
+// zoomExtents_, the picture to the box's size. The game's pixel camera drawing by its own zoom
+// (pc_zoom, Quick Edit over Squadfare) is zoomed there instead of the lens.
+void Editor::focusOn(EntityId e) {
+    IsoCamera* c = view_.isoView(*scene_);
+    AABB box;
+    if (!c || !view_.onRig(*scene_) || !entityTreeBounds(*scene_, e, box)) return;
+    const ImVec2 display = ImGui::GetIO().DisplaySize;
+    const float aspect = area_.w > 0.0f && area_.h > 0.0f ? area_.w / area_.h : display.y > 0.0f ? display.x / display.y : 1.0f;
+    const IsoCamera::Framing f = c->frame(box, aspect);
+    float metres = 0.0f;
+    if (zoomExtents_) {
+        const Camera& drawn = scene_->drawnCamera; // what the picture shows now (a game may size it past the lens)
+        const float shown = drawn.ortho && drawn.orthoHeight > 0.0f ? drawn.orthoHeight : c->viewMetres();
+        const pixelcam::PixelCamera* pc = pixelcam::PixelCamera::attached();
+        if (pc && !pc->framedByCamera() && view_.mode() == EditorViewMode::Game)
+            cvars().set("pc_zoom", std::format("{}", pc->zoom() + std::log2(f.viewMetres / std::max(shown, 0.01f)))); // it eases there itself
+        else
+            metres = c->viewMetres() * f.viewMetres / std::max(shown, 0.01f); // the lens, scaled as the picture is
+    }
+    view_.glideTo(*scene_, f.focus, metres);
+}
+
+void Editor::setZoomExtents(bool on) {
+    zoomExtents_ = on;
+    saveQuickEdit();
 }
 
 void Editor::pickInTree(EntityId e, const std::string& layer) {

@@ -6,9 +6,11 @@
 #include <dangine/registry.h>
 
 #include <glm/vec3.hpp>
+#include <glm/vec4.hpp>
 #include <nlohmann/json_fwd.hpp>
 
 #include <algorithm>
+#include <cstdint>
 #include <functional>
 #include <string>
 #include <unordered_map>
@@ -71,6 +73,13 @@ struct PrefabLook {
         float lift = 0.0f;         // Model, Sprite: metres up (ModelVisual::lift, SpriteVisual::lift)
         bool ground = false;       // Model: its lowest point on the feet (lift from its bounds)
         glm::vec3 colour{1.0f};
+        // Sprite: a texture the game already holds (a sheet's atlas), used before `path`; the frame of it
+        // (u0, v0, u1, v1); turned to face the camera as the game draws it (SpriteFacing::Camera), else
+        // upright. Drawn as a sprite where it can be (lookSprites), as a card otherwise.
+        std::uint32_t texture = 0; // a TextureHandle (renderer.h)
+        glm::vec4 uv{0.0f, 0.0f, 1.0f, 1.0f};
+        bool faceCamera = false;
+        float depthOffset = 0.0f; // Sprite: toward the camera in depth only (a layer over another: SpriteStyle::depthOffset)
     };
     std::vector<Part> parts;
 };

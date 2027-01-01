@@ -6,17 +6,17 @@ It edits **levels** (@ref levels) in place, and it comes in two faces.
 
 | | Quick Edit (in game) | Studio (`dangine-editor.exe`) |
 |---|---|---|
-| Open | F4, or F12 > Edit > Level editor; the game pauses | the whole program (`<game>-editor.exe`); `+ed_level name` |
+| Open | Tab, or F2 > Edit > Level editor; the game pauses | the whole program (`<game>-editor.exe`); `+ed_level name` |
 | UI | a customisable space: the whole window stays the scene; a menu bar and the panels its Settings window ticks, floating (dockable to each other) | a set workspace, saved: dockable ImGui windows (tools, scene tree, properties, 3D view, Top / Front / Side ortho views) |
 | Flag | `Editor::studio_` false | `setStudio(true)`; `App::showsFrame()` true, so the frame is an ImGui texture |
-| Play | F4 again (or Quick Edit > Exit): the game carries on where you left it | F4 / Play starts the game at the player start; F4 or Esc goes back |
+| Play | Tab again (or Quick Edit > Exit): the game carries on where you left it | Tab / Play starts the game at the player start; Tab or Esc goes back |
 
 ## Quick Edit
 
 Quick Edit is the editor library's quick face: a space you customise to jump in, change things
 and play on. It uses the same components as the studio (tools, selection, view controls), but
 nothing of the studio's layout carries over, and it loads none of the studio's views or settings
-unless F10 opens the studio. The studio is the in-depth editor for building levels from scratch; it
+unless F4 opens the studio. The studio is the in-depth editor for building levels from scratch; it
 keeps the same core / game split, but its workspace is set and saved.
 
 The core pauses the game, frees the cursor and draws a bar over the scene, which keeps the whole
@@ -68,8 +68,8 @@ how it appears there is the user's call (asked each time; `CLAUDE.md`).
 | File | Save, Save as, New level, Open level, Level info, Recent, Data tables, Quit |
 | Edit | Undo, Redo, Duplicate, Delete, Set player start at the camera |
 | View | the viewport: the camera (home mode, fly, free rotation over an iso camera) and the views' layout (Four views, 3D only, Frame selection, Reset layout); then the panels' ticks, the same list as Settings > View: **Engine** (Tools, Scene tree, Properties, **Lighting** (@ref environment), Profiler) and **Game** (the game's, in its colour). Studio-only panels (`StudioPanel`: Lighting, and the game's `EditorLayer::studioPanels`) start floating and hidden; dock them anywhere and the layout keeps them |
-| Play | Play from the player start (F4), Edit in the full window on foot (Enter) |
-| Settings | a click: the Editor settings window. Its **Editor controls** page rebinds the editor's own keys; **Game controls** the game's actions (Keyboard and Controller columns). The engine's keys (F1, F4, F10, F12) are in F12 > Settings > Bindings. Key bindings are the studio's only: Quick Edit stays light |
+| Play | Play from the player start (Tab), Edit in the full window on foot (Enter) |
+| Settings | a click: the Editor settings window. Its **Editor controls** page rebinds the editor's own keys; **Game controls** the game's actions (Keyboard and Controller columns). The engine's keys (F1, Tab, F4, F2) are in F2 > Settings > Bindings. Key bindings are the studio's only: Quick Edit stays light |
 | Light / Dark, Docked / Laptop | at the bar's right: the light / dark switch and the profile switch (below), each coloured by its mode (amber light, navy dark; teal Docked, purple Laptop); in Quick Edit's bar too, at its right end |
 
 **New level** and **Level info** are modals with the game's metadata fields (its level format,
@@ -90,13 +90,15 @@ message needs the room.
 
 ## Look
 
-The editor has its own look, kept apart from the engine's (F12 > Settings > Look, @ref imgui_look):
+The editor has its own look, kept apart from the engine's (F2 > Settings > Look, @ref imgui_look):
 its windows are drawn inside a `LookScope` with it. The studio's Editor settings and Quick Edit's
 settings show the same three pages (`editor_look.h`):
 
 - **Look:** profiles (one for the laptop screen, one for a 1080p monitor; New, Delete, a name), each
   a theme preset (Retro, Dark, Light, Classic, Slate; Slate by default), a font, a size (10 to 32 px)
   and a hinting (None, Light, Full). Picking a theme again resets the profile's style to it.
+  **Studio tabs**: the tab bar's own font, size (10 to 40 px; 21 by default) and bold (Roboto bold by
+  default); the tabs are centred, and the bar grows to fit them.
 - **Style:** the sizes, grouped: rounding (windows, child panels, fields and buttons, popups, tabs,
   slider grabs, scrollbars), borders, spacing (window and field padding, item spacing, table cells,
   tree indent), sizes (scrollbar, slider grab, opacity) and alignment (titles, button text). Reset
@@ -187,7 +189,7 @@ Hovering highlights it and a tooltip says what it found: its kind and id, its le
 "spawned"), its components and its box size. A click selects it: a level entity as its entry, a spawned
 one in the scene tree. **Pick boxes** (cvar `dbg_pick`, off by default) draws those boxes, the hovered one
 brighter: a checkbox in Quick Edit's View panel and in the studio's Debug layer settings (and
-F12 > Settings > Helpers).
+F2 > Settings > Helpers).
 
 A click selects a row, and Properties inspects it. Properties is in sections that fold: Transform,
 Parent and Components start folded, and the main section (a prefab's Parameters, a block's Shape, a
@@ -218,12 +220,21 @@ code.
   cull, collision shapes, light bands and brightness; Sky has height haze; Screen has UI pixel size
   and the frame rate; Debug draw has the screen helpers.
 
+Every scale field in the editor (the inspector's Transform, the scene tree's live transform, the
+Mockup's parts) is `scaleField` (`dangine/editor/scale_field.h`): X, Y, Z with a lock button before
+them. Locked (`=`, lit), a change on one axis scales the other two by the same factor (Unity's
+constrained proportions); free (`-`), each on its own. Locked at first; each field keeps its own setting while the editor runs.
+
 Watch `ed_tree_entity`. Console `scene_entity <id>` prints what the inspector shows.
 
 ## The studio's tabs (workspaces)
 
 Tabs run along the top of the studio, under the menu bar. Each tab is a workspace with its own dock
-space, so each keeps its own layout in `imgui_layout.ini` (the same file whichever executable started):
+space, so each keeps its own layout in `imgui_layout.ini` (the same file whichever executable started).
+The bar has three groups, each in its own colour (`kTabGroups` in `editor_studio_tabs.cpp`): the engine
+core's at the left, in blue (Level, UI, Effects, Design); the game's in the centre, in amber (Tables,
+Agents, Weapons, AI); misc and work in progress at the right, in violet (Assets, Playground). The open
+tab is filled with its group's colour.
 
 | Tab | What it holds |
 |---|---|
@@ -231,10 +242,13 @@ space, so each keeps its own layout in `imgui_layout.ini` (the same file whichev
 | **Tables** | the data tables full screen (`dataTablesContents`), and at the right the selected row as a form (`dataTablesRowPanel`: a field per column with its description, Save, Revert, Undo). The first column's tick **pins** a row |
 | **UI** | the game's panels at the left; the one picked drawn as the game draws it, through RmlUi into the window (no controls yet), nearest (no filtering or mipmaps); the wheel zooms about the cursor, a middle drag pans, a middle double click resets. The game's UI module provides it (`ui_preview.h`, filled by `ui::start`), so the editor links no UI library. Console `ed_ui [panel]` |
 | **Effects** | particle effects: the list, a preview on a dummy, the effect's and emitters' fields with ImPlot curves (`docs/engine/particles.md`). The particles module's editor library fills it (`studio_workspace.h`); without it the tab says so. Studio-only |
-| **Assets** | the asset viewer (`asset_viewer.h`), studio-only. **Assets**: every image, sprite sheet (a `.json` naming its image and cell size), model (OBJ with its MTL textures, `.vox`) and sound (`.wav`, `.mp3`, `.ogg`, `.flac`, with its length) under `assets/` and the dev-only `assets_dev/` (the agents' sheets), plus **watched folders** anywhere on disk (**Add folder...** opens the system's folder picker, `folder_dialog.h`; an x stops watching; kept as `folders` in `editor_settings.json`): their images, sheets and sounds are listed again (their sounds playable: `addAudioFile`, kept out of the game's list, so Quick Edit's player keeps the project's sounds only) within a second when their files change (a changed image reloads, the view stays; models load only from the executable's folder). The list is grouped by source in collapsible sections: each watched folder first (its header in its own colour, teal, with the x), then `assets` and `assets_dev`; each asset shown by its path inside its section, the full path on hover. A filter, All / 2D / 3D / Anims (sheets with actions) / Audio, thumbnails of the 2D ones. **View**: a sound shows the audio player (`audio_player.h`: previous / play / pause / stop / next, shuffle, loop off / all / one, a seek bar for music, fade, volume, pitch, bus; a double click in the list plays it; `ed_audio [file]` picks a file); a 2D asset over a checkerboard at a zoom (Fit, 1:1, the wheel about the cursor; a middle drag pans, a middle double click centres), its pixel grid, a sheet's cells, or the animation player: an action's clip with its pivot, or **All directions** side by side on one clock; Play/Pause, frame step (< >), Frame, Speed (0.1–4x) and Loop (one setting for every sheet, kept in `editor_settings.json`; off, a one-shot action such as `death` holds its last frame); images are drawn nearest (no filtering or mipmaps, shrunk too: `Renderer::imguiNearest`); hovering gives the texel and cell. A model is rendered offscreen with its textures, orbited by dragging, zoomed by the wheel, with Wireframe and Turntable; an untextured model (a stray export without its `.mtl`) shows its textured namesake when there is one. **Mixer** (right): the studio's own mix (bus volumes and mutes, saved as `mix_studio` in `editor_settings.json`, apart from the game's and Quick Edit's; the backend) with **Playing** under it (the music and the voices, each with a stop). The asset's details (sizes, cells and clips, parts, bounds; a sound's format, length, channels, rate) are in `ed_asset`. Console `ed_asset [name] [clip\|sheet] [action=<a>] [all\|one] [play\|pause] [loop\|once] [speed=<x>] [wire\|solid] [spin] [probe]` (names keep their root, `assets/` may be left out; `probe`: the share of the view the model covers); `ed_asset_folder [add <path> \| remove <path or number>]` lists and edits the watched folders |
-| **Audio** | the music and sound player (`audio_player.h`) over the audio service (`docs/engine/audio.md`): **Library** (every file under `assets/sounds` and `assets/music`, a filter, sounds / music; a double click plays), **Player** (previous / play / pause / stop / next, shuffle, loop off / all / one, a seek bar for music, fade, volume, pitch, bus), **Mixer** (the studio's own mix: bus volumes and mutes, saved as `mix_studio` in `editor_settings.json`, apart from the game's and Quick Edit's; the backend), **Playing** (the music and the voices, each with a stop). Console `ed_audio [file]` picks a file |
-| **Brain** | watching an agent think, editing its tree (`brain_view.h`, `docs/design/BRAIN_EDITOR.md`): **Agents** (every agent with a brain; a click tracks it), **Tree** (the tracked agent's decision tree, left to right, the shown think's walk lit: green taken, red failed, amber passed, dark off; click a node for On, up / down, Reset, then Save edits into `brain_nodes.csv`), **Knowledge** (what it knew at that think, its blackboard, its brain now), **Tuning** (its brain type's row, e.g. `bot_tuning.csv`, each change a tweak until Save), **Timeline** (a tick per think, decision changes marked; drag to look back; **Run** lets the game paused under the studio tick while the tab shows, **Think >** until the next think). Studio-only; Quick Edit has the read-only Brain panel |
-| **Assets** | the asset viewer (`asset_viewer.h`), studio-only. **Assets**: every image, sprite sheet (a `.json` naming its image and cell size) and model (OBJ with its MTL textures, `.vox`) under `assets/` and the dev-only `assets_dev/` (the agents' sheets), a filter, All / 2D / 3D / Anims (sheets with actions), thumbnails of the 2D ones. **View**: a 2D asset over a checkerboard at a zoom (Fit, 1:1, the wheel about the cursor; a middle drag pans, a middle double click centres), its pixel grid, a sheet's cells, or the animation player: an action's clip with its pivot, or **All directions** side by side on one clock; Play/Pause, frame step (< >), Frame, Speed (0.1–4x) and Loop (one setting for every sheet, kept in `editor_settings.json`; off, a one-shot action such as `death` holds its last frame); images are drawn nearest (no filtering or mipmaps, shrunk too: `Renderer::imguiNearest`); hovering gives the texel and cell. A model is rendered offscreen with its textures, orbited by dragging, zoomed by the wheel, with Wireframe and Turntable; an untextured model (a stray export without its `.mtl`) shows its textured namesake when there is one. **Info**: sizes, cells and clips, parts, bounds, textures. Console `ed_asset [name] [clip\|sheet] [action=<a>] [all\|one] [play\|pause] [loop\|once] [speed=<x>] [wire\|solid] [spin] [probe]` (names keep their root, `assets/` may be left out; `probe`: the share of the view the model covers) |
+| **Assets** | the asset viewer (`asset_viewer.h`), studio-only. **Assets**: every image, sprite sheet (a `.json` naming its image and cell size), model (OBJ with its MTL textures, `.vox`) and sound (`.wav`, `.mp3`, `.ogg`, `.flac`, with its length) under `assets/`, plus **watched folders** anywhere on disk (**Add folder...** opens the system's folder picker, `folder_dialog.h`; an x stops watching; kept as `asset_folders` in `editor_settings.json`; the files are listed by the asset index, `asset_index.h`, which the resource picker shares): their images, sheets and sounds are listed again (their sounds playable: `addAudioFile`, kept out of the game's list, so Quick Edit's player keeps the project's sounds only) within a second when their files change (a changed image reloads, the view stays; models load only from the executable's folder). The list is grouped by source in collapsible sections: each watched folder first (its header in its own colour, teal, with the x), then `assets`; each asset shown by its path inside its section, the full path on hover. A filter, All / 2D / 3D / Anims (sheets with actions) / Audio, thumbnails of the 2D ones. **View**: a sound shows the audio player (`audio_player.h`: previous / play / pause / stop / next, shuffle, loop off / all / one, a seek bar for music, fade, volume, pitch, bus; a double click in the list plays it; `ed_audio [file]` picks a file); a 2D asset over a checkerboard at a zoom (Fit, 1:1, the wheel about the cursor; a middle drag pans, a middle double click centres), its pixel grid, a sheet's cells, or the animation player: an action's clip with its pivot, or **All directions** side by side on one clock; Play/Pause, frame step (< >), Frame, Speed (0.1–4x) and Loop (one setting for every sheet, kept in `editor_settings.json`; off, a one-shot action such as `death` holds its last frame); images are drawn nearest (no filtering or mipmaps, shrunk too: `Renderer::imguiNearest`); hovering gives the texel and cell. A model is rendered offscreen with its textures (`model_preview.h`, the same preview the resource picker shows, turning), orbited by dragging, zoomed by the wheel, with Wireframe and Turntable; an untextured model (a stray export without its `.mtl`) shows its textured namesake when there is one. **Mixer** (right): the studio's own mix (bus volumes and mutes, saved as `mix_studio` in `editor_settings.json`, apart from the game's and Quick Edit's; the backend) with **Playing** under it (the music and the voices, each with a stop). The asset's details (sizes, cells and clips, parts, bounds; a sound's format, length, channels, rate) are in `ed_asset`. Console `ed_asset [name] [clip\|sheet] [action=<a>] [all\|one] [play\|pause] [loop\|once] [speed=<x>] [wire\|solid] [spin] [probe]` (names keep their root, `assets/` may be left out; `probe`: the share of the view the model covers); `ed_asset_folder [add <path> \| remove <path or number>]` lists and edits the watched folders |
+| **Design** (was Mockup) | designs from primitives (`mockup.h`, `docs/editor/mockup.md`): a black-box scene of its own for mocking up buildings, enemies, projectiles. **Design** (New, Open, Save, Save as into `assets/designs/<name>.json`; the kind, free-text notes saved in the file, the grid's cells per side and metres per cell, the snap, the parts list), **View** (its own sub-viewport: perspective or isometric, isometric renders at the game's low resolution upscaled (the grid and the subject each sharp or on the texels by small toggles), a right click on the pitch matches the game camera; drag orbits or moves a part, wheel zooms, middle drag pans; the pivot and the front, -z, marked), **Part** (shape, params, transform, colour, opacity). Studio-only. Console `ed_mockup`, watch `ed_mockup_parts` |
+| **Weapons** | a gun at a time on a bench (`docs/editor/weapons.md`, `docs/design/WEAPONS.md`): the game fills it (`setStudioWorkspace("Weapons", ...)`, Squadfare's `weapons_tab.cpp`, in its colour). **Guns** (the list), **View** (the bench: the model at its scale, its grip and muzzle points as arrows, picked and dragged), **Gun** (the model file, scale, projectile, muzzle effect, the points' fields; Save writes `assets/guns/<id>.json`). Studio-only. Console `ed_weapons` A **Preview** panel under the gun runs the game in the playground level on its **Launch game** button (or at once with its **Auto launch** ticked, kept per tab); there the open gun is in the player's hand (`sf_weapon`), and an edit (grip, muzzle, model, unsaved too) shows in the game as it is made (`previewGunFile`; Revert or another gun puts the file back). |
+| **Agents** | an agent inspected (Squadfare fills it): the agents listed (the player and each mob archetype), the picked one built on a bench by the game's own factory (its real components and look; `ed_agents [agent]` picks one and describes the bench) and swapped into the running preview game with no reload (`sf_subject`); the bench's **Shapes** menu shows each component's shapes (colliders, pick box, sprite quad), a tick each; the **Makeup** panel shows how it is built, as the source's `agent.tscn`: its slots filled in colour or dark when empty, its children, a component's fields in the Inspector on a click (`dangine/editor/bench.h`; `docs/design/AGENTS_TAB.md`), and a **Preview** panel: the game in the playground level, started by its **Launch game** button or **Auto launch**, its settings folded above it. Each tab has its own preview game: leaving a tab stops its game, entering one starts its own (at once with Auto launch, else on Launch), and the Level tab brings its level back. The tabs' benches and previews work with no level open (the studio's shell renders them). Slots, brain and state dropdowns come later (`docs/design/WEAPONS.md`). Studio-only |
+| **Playground** | the game running in a level of its own: switching to it stops the running level and starts the game's playground level (Squadfare: `test_box`, a 16 x 16 black floor, game type `none`) straight in; the tab shows only its frame (`studioGameView`). Its panel picks what stands in the box (`sf_subject`: the player, nothing, or a mob with no brain), its zoom and size, kept with the tab. Back on the Level tab your level returns with its unsaved edits (`StudioWorkspace::game`, `TabReturn`). A tab's own game keeps running unfocused (the studio's idle wait for input skips it; the Level tab's game still waits). It is the pattern for a tab's own game preview (Squadfare's `editor/game_preview.h`: the view, a subject pick, zoom and size, kept per tab). Studio-only |
+| **AI** (was Brain) | watching an agent think, editing its tree (`brain_view.h`, `docs/design/BRAIN_EDITOR.md`): **Agents** (every agent with a brain; a click tracks it), **Tree** (the tracked agent's decision tree, left to right, the shown think's walk lit: green taken, red failed, amber passed, dark off; click a node for On, up / down, Reset, then Save edits into `brain_nodes.csv`), **Knowledge** (what it knew at that think, its blackboard, its brain now), **Tuning** (its brain type's row, e.g. `bot_tuning.csv`, each change a tweak until Save), **Timeline** (a tick per think, decision changes marked; drag to look back; **Run** lets the game paused under the studio tick while the tab shows, **Think >** until the next think). Studio-only; Quick Edit has the read-only Brain panel |
+| **Assets** | the asset viewer (`asset_viewer.h`), studio-only. **Assets**: every image, sprite sheet (a `.json` naming its image and cell size) and model (OBJ with its MTL textures, `.vox`) under `assets/`, a filter, All / 2D / 3D / Anims (sheets with actions), thumbnails of the 2D ones. **View**: a 2D asset over a checkerboard at a zoom (Fit, 1:1, the wheel about the cursor; a middle drag pans, a middle double click centres), its pixel grid, a sheet's cells, or the animation player: an action's clip with its pivot, or **All directions** side by side on one clock; Play/Pause, frame step (< >), Frame, Speed (0.1–4x) and Loop (one setting for every sheet, kept in `editor_settings.json`; off, a one-shot action such as `death` holds its last frame); images are drawn nearest (no filtering or mipmaps, shrunk too: `Renderer::imguiNearest`); hovering gives the texel and cell. A model is rendered offscreen with its textures (`model_preview.h`, the same preview the resource picker shows, turning), orbited by dragging, zoomed by the wheel, with Wireframe and Turntable; an untextured model (a stray export without its `.mtl`) shows its textured namesake when there is one. **Info**: sizes, cells and clips, parts, bounds, textures. Console `ed_asset [name] [clip\|sheet] [action=<a>] [all\|one] [play\|pause] [loop\|once] [speed=<x>] [wire\|solid] [spin] [probe]` (names keep their root, `assets/` may be left out; `probe`: the share of the view the model covers) |
 
 **Idling.** The studio idles while nothing moves: with its 3D view unfocused (another tab, a click on a
 panel) the engine waits up to 0.1 s for input before each frame (watch `ed_paused`). A panel that
@@ -244,8 +258,8 @@ while it shows. The Tables and UI tabs, and a still panel, keep idling.
 
 The tabs and the Tables and UI workspaces are the engine's, the same for every game. Only the Level
 tab's contents come from the game. File > Data tables opens the Tables tab. The last tab is kept
-(`studio_tab` in `editor_settings.json`). Console `ed_tab [level|tables|ui|effects|assets|brain]` (`audio` opens Assets), watch `ed_tab`
-(0 to 5). Each tab's own hint is in the hint bar; the status bar shows the last message.
+(`studio_tab` in `editor_settings.json`). Console `ed_tab [level|tables|ui|effects|assets|brain|mockup|weapons|playground]` (`audio` opens Assets), watch `ed_tab`
+(0 to 6). Each tab's own hint is in the hint bar; the status bar shows the last message.
 
 **Pinned rows and Quick tables.** A row pinned in the Tables tab shows in Quick Edit's **Quick
 tables** panel (`dataTablesQuickPanel`), which is ticked on its Settings > View page and starts
@@ -284,6 +298,18 @@ floating Data tables window, `dataTablesWindow`, is left only for the parked san
 is one line: `tableRows<MobArchetype>("mobs")` gives the rows, a field per column, kept in step with
 the table (`readRows` for a reader that sorts or defines its rows somewhere else).
 
+**A table as a file per thing.** `bindTableToFiles(table, folder, section)` keeps a table in a folder
+of JSON files instead of a CSV, one per row like a Godot resource: every `assets/<folder>/<id>.json`
+with that section (an object; `""` the file's top level) is a row, its values the columns (lists and
+objects stay in the file, not columns). The store gathers them back into a table, so the readers,
+tweaks, the Tables tab (side by side) and live edits work unchanged; Save writes each row's section
+back into its file, the rest kept, and only files that changed. `dataTablesRowForm(table, row)` is
+the Tables tab's row form for one named row: the inspectors' (Squadfare's Agents tab, its archetype
+and the shared movement; its Weapons tab, the gun's recoil and its projectile's look). Squadfare
+binds `players` and `mobs` (`assets/agents/<id>.json`, `"player"` / `"mob"`), `movement`
+(`assets/agents/agent.json`, row `agent`), `gun_aim` (each gun file's `"aim"`) and
+`projectile_visuals` (`assets/projectiles/<id>.json`, `"visual"`); `guns.csv` and the rest stay CSVs.
+
 **Tables and tweaks.** A cell edit is a cell tweak (`docs/engine/tweaks.md`): highlighted and
 "tweaked, not saved" until Save bakes it into the CSV or Revert drops it, and kept across restarts.
 A table whose rows read into a reflected struct (`reflectTable`, done by `tableRows`) types its cells
@@ -301,7 +327,22 @@ Workspace menu is gone. Quick Edit has no tabs: it is one layout that keeps itse
 
 ## The editor host: how a game gets the editor
 
-**The studio opens first, then its level.** The studio executable draws the studio's shell (its bars,
+**The studio boots to its shell, then you pick a level.** The engine, the editor core and the game's
+layers all start at boot; only the level waits. With no game, the shell's 3D view is a **level picker**
+(recent levels as buttons, then every level of the game's format, filtered), and File has New, Open,
+Recent and Quit. A pick asks the engine's host to start it (`GameTool::takeStart`): the host asks the game
+which state to enter for it (`Game::prepareLevel(level, direct)`, Squadfare's level state with
+`sf_start_level`), enters it, and the game fills it. `direct` loads it straight in, with no loading
+screen. **File > Close level** stops the game entirely (every state leaves, its scene freed: `takeStop`)
+and the picker is back; unsaved edits ask first. `+ed_level <name>` boots straight into a level, and a
+scenario run (`script_active`) starts in the game's first level as before.
+
+The tabs work in the shell too: Tables, UI, Assets, Effects, Weapons and Mockup need no level, Brain
+waits for a game, and a tab with its own game (the Playground) starts it from there; back on the
+Level tab the picker shows again. A level opened from the picker, File or `+ed_level` opens on the
+Level tab, whichever tab was showing.
+
+While a picked level builds, the studio executable draws the studio's shell (its bars,
 the panels in their saved places saying "Loading the level...", the menus greyed out) from the first
 frame, and the game's loading screen draws into the 3D view as the level builds
 (`GameTool::updateShell` / `imguiShell`, `Editor::setShell`). When the level is loaded the studio
@@ -317,14 +358,14 @@ the loop, the `Scene` and the `Player`. The editor attaches to that host as its 
 | The game layer: what the final game plays | `game/<name>/src/`, library `<name>_game` | yes |
 | The game's editor layer (`EditorLayer`: hooks, settings) | `game/<name>/src/editor/`, library `<name>_editor` | no |
 
-- `runGameWithEditor(game, layer, EditorStart::Game, run, argc, argv)`: the game, with F4 a key
-  away. F4 pauses the game and opens Quick Edit on the **live** level; F4 again hands
+- `runGameWithEditor(game, layer, EditorStart::Game, run, argc, argv)`: the game, with Tab a key
+  away. Tab pauses the game and opens Quick Edit on the **live** level; Tab again hands
   the game back with the player where it stood. Edits go into the document and the live level;
-  Save writes the document, never the game's runtime state. With `QuickEdit::camera`, F4 keeps the game's own view: the
+  Save writes the document, never the game's runtime state. With `QuickEdit::camera`, Tab keeps the game's own view: the
   game's iso camera leaves its rig for the editor's rig (a drag pans it; free rotation turns it), the
-  cursor free for picking; F4 back hangs it on the game's rig again (docs/engine/cameras.md). With no camera entity (the sandbox) the player walks. F5 flies
-  (an `FpsCamera` where the view is; docs/engine/cameras.md, "In the editor"). F4 back puts the
-  player where it stood, also after a rebuild. F10 opens the studio: over the paused game (F4 in the
+  cursor free for picking; Tab back hangs it on the game's rig again (docs/engine/cameras.md). With no camera entity (the sandbox) the player walks. F5 flies
+  (an `FpsCamera` where the view is; docs/engine/cameras.md, "In the editor"). Tab back puts the
+  player where it stood, also after a rebuild. F4 opens the studio: over the paused game (Tab in the
   studio resumes it), or with `ed_studio_return` 1 (Settings) the game stopped (the first time as if
   launched, the level from its file; after that, the studio's document and camera). A small square
   shows the game's simulation in the studio's menu bar and Quick Edit's bar: green running,
@@ -332,6 +373,13 @@ the loop, the `Scene` and the `Player`. The editor attaches to that host as its 
   menu and a game's panel (`Editor::cameraControls`; Squadfare's View), one setting for Quick Edit (off
   at first) and one for the studio (on at first), kept in `editor_settings.json`; a game's panel holds its live controls (`addEditorViewControl`; Squadfare: the
   pixel camera's zoom and density).
+  **Focusing:** a click on an entity in the scene tree (the one tree both faces draw) glides the iso
+  view onto it in 0.25 s (`Editor::focusOn`: the editor's rig to the centre of `entityTreeBounds`,
+  `EditorView::glideTo`). **Zoom extents while focusing** (View menu and Quick Edit's camera
+  controls, under Free rotation; one setting, on at first, `zoom_extents` in `editor_settings.json`)
+  also zooms to fit it (`IsoCamera::frame`): the lens, or `pc_zoom` when the game's pixel camera draws
+  by its own zoom (Quick Edit over Squadfare). A drag, a turn or the wheel stops the glide; Fly and
+  clicks in the 3D view never move the camera.
 - **Pixel view:** a game whose `EditorLayer::pixelView` is true (Squadfare) draws the studio's ortho
   iso viewport through its pixel camera too (`GameView::PixelTool`; docs/engine/pixelcam.md). The
   `ed_pixel_view` cvar (Settings, Display; the studio's View menu) turns it off.
@@ -339,8 +387,8 @@ the loop, the `Scene` and the `Player`. The editor attaches to that host as its 
   (the sandbox: `r_fov`, `ed_freeze_world`, `ed_animate`, `r_height`, `ed_level`) are added by its
   editor layer.
 - `runGameWithEditor(..., EditorStart::Studio, ...)`: the same game flagged to start in the studio
-  (the game's editor layer picks the viewport's home camera, `EditorLayer::studioView`). F4 plays
-  the level from its player start (or resumes the paused game); from there it is the game: F4 is Quick Edit and F10
+  (the game's editor layer picks the viewport's home camera, `EditorLayer::studioView`). Tab plays
+  the level from its player start (or resumes the paused game); from there it is the game: Tab is Quick Edit and F4
   goes back to the studio, its document and camera (the level rebuilt from the document).
 - A release build calls `runGame` with no tool: no editor code is linked. CMake decides with
   `DANGINE_EDITOR` (on in debug, off in the release preset); the game's entry point picks the call
@@ -379,7 +427,7 @@ The editor knows nothing about any game. It gets everything through the Scene an
   `Editor` constructor (the sandbox): how the ortho views mark an
   entity (plain, monster, pickup), and an extra properties panel with the keys it owns (the
   sandbox's chest loot table). Also the game's editor tools:
-  - `pointer`: the world ray under the mouse in the 3D view each frame (studio and F4; null off the view);
+  - `pointer`: the world ray under the mouse in the 3D view each frame (studio and Tab; null off the view);
   - `draw`: drawing while editing, with the editor's camera;
   - `tools`: ImGui under "Game tools" in the Tools section.
   

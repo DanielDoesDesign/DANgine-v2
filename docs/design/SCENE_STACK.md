@@ -68,7 +68,7 @@ v1's StateStack. **The states and their scenes live in the game.**
   about 2 s; any key skips it), then hands over to the game's first state. `intro 0` skips it; the
   studio, `--hidden` runs and the scenarios start without it.
 - **`dangine.exe`, no game** (the user, 2026-12-27): it runs the same machine with only the engine's
-  states: the intro, then the engine's "no game" state (today's dark window and its F12 / console
+  states: the intro, then the engine's "no game" state (today's dark window and its F2 / console
   hint, as a state). Much later: engine tech demo scenes as more engine states, picked from there.
 - **Layers:** a scene's draw order as named layer roots in its scene graph (v1's Background /
   TileMap / Objects): the menu can have a backdrop, a 3D layer and a UI layer.
@@ -104,7 +104,7 @@ v1's StateStack. **The states and their scenes live in the game.**
    and clicks read while drawing were lost to the ticks (the "clicks hardly ever register" bug);
    `Input` now keeps the frame's for its drawing.
 8. **Done.** **The editor:** blocked in menus (the user): `SceneState::editable()` false for the menu,
-   the loading screen and the intro; `GameContext::scene()` is null there, F4 / F10 and `edit on` refuse,
+   the loading screen and the intro; `GameContext::scene()` is null there, Tab / F4 and `edit on` refuse,
    the editor's watches read 0.
 
 **Notes from steps 3–4:**

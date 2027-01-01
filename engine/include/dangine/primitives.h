@@ -11,6 +11,7 @@
 #include <dangine/components.h>
 #include <dangine/renderer.h>
 
+#include <glm/mat4x4.hpp>
 #include <glm/vec3.hpp>
 
 namespace dangine::prim {
@@ -23,6 +24,11 @@ MeshData sphere(float radius = 0.5f, float height = 1.0f, int segments = 16, int
 MeshData capsule(float radius = 0.5f, float height = 2.0f, int segments = 16, int rings = 8);
 // A cone when one radius is 0.
 MeshData cylinder(float topRadius = 0.5f, float bottomRadius = 0.5f, float height = 2.0f, int segments = 16);
+// A cylinder with a middle band: from `bottomRadius` up to `middleRadius` at `middleAt` of the height
+// (0 the bottom, 1 the top), then to `topRadius`. Each half is its own slope, so the band is a hard edge:
+// both ends pinched leave the middle wide (a diamond, a barrel); a narrow band is a waist.
+MeshData bandedCylinder(float topRadius = 0.5f, float middleRadius = 0.5f, float bottomRadius = 0.5f, float height = 2.0f,
+                        float middleAt = 0.5f, int segments = 16);
 // A triangle across x / y (its top at leftToRight of the width) run along z.
 MeshData prism(const glm::vec3& size = glm::vec3(1.0f), float leftToRight = 0.5f);
 
@@ -30,8 +36,12 @@ MeshData prism(const glm::vec3& size = glm::vec3(1.0f), float leftToRight = 0.5f
 // low-segment shape reads as cut facets (a crystal: sphere(r, h, 6, 2) faceted, a bipyramid).
 MeshData faceted(const MeshData& mesh);
 
-// Uploads `mesh` (a fixed light from above baked into its vertex colours) and returns the component
-// that draws it in `colour`, its bounds filled in.
+// The mesh moved by `m` (positions; normals by its inverse transpose, normalised).
+MeshData transformed(const MeshData& mesh, const glm::mat4& m);
+
+// Uploads `mesh` (a fixed light from above baked into its vertex colours, times the colours it has:
+// white unless set, as a design's parts) and returns the component that draws it in `colour`, its
+// bounds filled in.
 Draw3D draw3D(Renderer& renderer, const MeshData& mesh, const glm::vec3& colour = glm::vec3(1.0f));
 
 } // namespace dangine::prim

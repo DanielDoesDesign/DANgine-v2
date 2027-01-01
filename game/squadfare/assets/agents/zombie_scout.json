@@ -1,0 +1,31 @@
+{
+  "id": "zombie_scout",
+  "mob": {
+    "brain": "melee_enemy",
+    "health": 30,
+    "speed_factor": 0.8,
+    "mass": 0.6,
+    "aggro_radius": 15,
+    "attack_range": 0.8,
+    "damage": 10,
+    "attack_cooldown": 3,
+    "attack_cooldown_override": -1,
+    "knockback": 5,
+    "knockback_up": 0.2,
+    "forward_weight": 1,
+    "strafe_weight": 0,
+    "preferred_range": 0.1,
+    "strafe_flip_interval": 2.5,
+    "separation_strength": 0.2,
+    "separation_radius": 0.8,
+    "aggression": 0.2,
+    "rush_target": 1,
+    "loot": "basic_enemy"
+  },
+  "visual": {
+    "system": "one_piece",
+    "visual_type": "EnemyMob",
+    "visual_id": "FemaleSpear",
+    "proto_mesh": "assets/models/mobs/ghost/ghost.obj"
+  }
+}

@@ -44,6 +44,8 @@
                 <div class="field row"><div id="snd_sfx_down" class="btn step">&lt;</div><div class="bar"><div id="snd_sfx_bar" class="fill"></div></div><p id="snd_sfx_value" class="value">100</p><div id="snd_sfx_up" class="btn step">&gt;</div></div></div>
             <div class="setting"><p class="label">UI VOLUME</p>
                 <div class="field row"><div id="snd_ui_down" class="btn step">&lt;</div><div class="bar"><div id="snd_ui_bar" class="fill"></div></div><p id="snd_ui_value" class="value">100</p><div id="snd_ui_up" class="btn step">&gt;</div></div></div>
+            <div class="setting"><p class="label">RANDOM MUSIC</p>
+                <div class="field row"><div id="music_random" class="btn toggle">ON</div></div></div>
             <div class="setting"><p class="label">MUSIC SELECTION</p>
                 <div class="field row"><div id="music_down" class="btn step">&lt;</div><p id="music_value" class="choice">BLAH</p><div id="music_up" class="btn step">&gt;</div></div></div>
         </div>

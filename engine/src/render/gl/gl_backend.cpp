@@ -503,7 +503,7 @@ public:
         return handle;
     }
 
-    bool beginSubViewport(TextureHandle target, const glm::vec4& clearColor) override {
+    bool beginSubViewport(TextureHandle target, const glm::vec4& clearColor, bool keep = false) override {
         const GLuint* tex = textures_.get(target);
         pass_.draw(stageIds_.world); // a sub-viewport is A's: drawn within the frame
         DANGINE_ASSERT(!offscreen_.texture, "beginSubViewport inside another sub-viewport: sub-viewports do not nest (endSubViewport first)");
@@ -532,7 +532,13 @@ public:
         volumeDirty_ = true;
         vp_ = {0, 0, w, h};
         applyViewport();
-        clear(clearColor);
+        if (keep) { // a second pass over its picture: depth only
+            glDepthMask(GL_TRUE);
+            const float depth = 1.0f;
+            glClearNamedFramebufferfv(drawFbo_, GL_DEPTH, 0, &depth);
+        } else {
+            clear(clearColor);
+        }
         return true;
     }
 
@@ -553,6 +559,61 @@ public:
         drawFbo_ = fbo_, drawW_ = width_, drawH_ = height_;
         glBindFramebuffer(GL_FRAMEBUFFER, drawFbo_);
         applyViewport();
+    }
+
+    bool upscaleSubViewport(TextureHandle source, const glm::vec4& shown, Upscale filter, TextureHandle target, bool blend = false) override {
+        const GLuint* src = textures_.get(source);
+        const GLuint* dst = textures_.get(target);
+        pass_.draw(stageIds_.world); // A's, as beginSubViewport
+        DANGINE_ASSERT(!offscreen_.texture, "upscaleSubViewport inside a sub-viewport (endSubViewport first)");
+        DANGINE_ASSERT(src && dst && renderTextures_.contains(source) && renderTextures_.contains(target),
+                       "upscaleSubViewport({}, {}): not sub-viewports (createSubViewport makes them)", source, target);
+        if (offscreen_.texture || !src || !dst || source == target || !renderTextures_.contains(source) || !renderTextures_.contains(target))
+            return false;
+        DANGINE_ZONE("sub-viewport upscale");
+        GLint sw = 0, sh = 0, dw = 0, dh = 0;
+        glGetTextureLevelParameteriv(*src, 0, GL_TEXTURE_WIDTH, &sw);
+        glGetTextureLevelParameteriv(*src, 0, GL_TEXTURE_HEIGHT, &sh);
+        glGetTextureLevelParameteriv(*dst, 0, GL_TEXTURE_WIDTH, &dw);
+        glGetTextureLevelParameteriv(*dst, 0, GL_TEXTURE_HEIGHT, &dh);
+        flushSprites(); // queued under the frame's camera and viewport
+        if (!offFbo_) glCreateFramebuffers(1, &offFbo_);
+        glNamedFramebufferTexture(offFbo_, GL_COLOR_ATTACHMENT0, *dst, 0);
+        // No depth: the shared depth buffer may be smaller than `target`, and would clip the draw to it.
+        glNamedFramebufferRenderbuffer(offFbo_, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, 0);
+        glBindFramebuffer(GL_FRAMEBUFFER, offFbo_);
+        glViewport(0, 0, dw, dh);
+        glDisable(GL_DEPTH_TEST);
+        glDisable(GL_CULL_FACE);
+        if (blend) {
+            glEnable(GL_BLEND);
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        } else {
+            glDisable(GL_BLEND);
+        }
+        glDisable(GL_SCISSOR_TEST);
+        glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+        glm::vec4 part = shown;
+        if (part.z <= 0.0f || part.w <= 0.0f) part = {0.0f, 0.0f, static_cast<float>(sw), static_cast<float>(sh)};
+        const bool smooth = filter == Upscale::SmoothPixel;
+        glProgramUniform4f(blitProgram_, 0, part.x, static_cast<float>(sh) - part.y - part.w, part.z, part.w); // GL rows
+        glProgramUniform2f(blitProgram_, 1, static_cast<float>(sw), static_cast<float>(sh));
+        glProgramUniform1i(blitProgram_, 2, smooth ? 1 : 0);
+        glProgramUniform1f(blitProgram_, 3, contrast_);
+        glProgramUniform1i(blitProgram_, 4, blend ? 1 : 0);
+        glUseProgram(blitProgram_);
+        glBindTextureUnit(0, *src);
+        glBindSampler(0, smooth ? linearSampler_ : 0);
+        glBindVertexArray(emptyVao_);
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+        glBindSampler(0, 0);
+        glProgramUniform1i(blitProgram_, 4, 0);
+        if (blend) glDisable(GL_BLEND);
+        glGenerateTextureMipmap(*dst);
+        if (offDepth_) glNamedFramebufferRenderbuffer(offFbo_, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, offDepth_);
+        glBindFramebuffer(GL_FRAMEBUFFER, drawFbo_); // back to the frame
+        applyViewport();
+        return true;
     }
 
     bool readTexture(TextureHandle handle, int& w, int& h, std::vector<std::uint8_t>& rgba) override {

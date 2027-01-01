@@ -5,11 +5,13 @@
 #include <dangine/settings.h>
 
 #include <RmlUi/Core/Element.h>
+#include <nlohmann/json.hpp>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <format>
+#include <fstream>
 #include <string>
 #include <utility>
 
@@ -26,6 +28,7 @@ struct Resolution {
 constexpr std::array<Resolution, 3> kResolutions{{{640, 360}, {1280, 720}, {1920, 1080}}};
 constexpr std::array<const char*, 2> kMusic{"300x400", "BLAH"};
 constexpr std::array<const char*, 4> kVolumes{"snd_master", "snd_music", "snd_sfx", "snd_ui"}; // the game's mix
+constexpr std::array<const char*, 1> kGameOptions{"sf_music_random"}; // the game's own, in the settings file too
 constexpr float kVolumeStep = 0.05f;
 constexpr float kQualityStep = 5.0f;
 
@@ -47,6 +50,19 @@ Values& values() {
 }
 
 int wrapIndex(int i, int n) { return (i % n + n) % n; }
+
+// dangine::saveSettings writes the engine's settings only: the game's options go back in after it.
+void saveGameOptions() {
+    dangine::saveSettings(kSettingsFile);
+    std::ifstream in(kSettingsFile);
+    if (!in) return; // not written (a test run)
+    nlohmann::json j = nlohmann::json::parse(in, nullptr, false);
+    in.close();
+    if (!j.is_object()) return;
+    for (const char* name : kGameOptions)
+        if (const dangine::CVar* c = dangine::cvars().find(name)) j[name] = c->value;
+    std::ofstream(kSettingsFile) << j.dump(2) << "\n";
+}
 
 class SettingsMediator final : public Mediator {
 public:
@@ -76,6 +92,11 @@ public:
             v.spin = std::clamp(static_cast<int>(v.slider), 1, 5);
             v.factorLabel = std::to_string(static_cast<int>(v.slider));
         }
+        if (e.id == "music_random") {
+            const dangine::CVar* c = dangine::cvars().find("sf_music_random");
+            dangine::cvars().set("sf_music_random", c && c->asBool() ? "0" : "1");
+            saveGameOptions();
+        }
         if (e.id == "music_down" || e.id == "music_up") v.music = wrapIndex(v.music + (e.id == "music_up" ? 1 : -1), static_cast<int>(kMusic.size()));
         for (const char* cvar : kVolumes) { // a change is saved at once to the settings file
             const std::string id(cvar);
@@ -84,7 +105,7 @@ public:
             if (!c) continue;
             const float to = std::clamp(std::round((c->asFloat() + (e.id == id + "_up" ? kVolumeStep : -kVolumeStep)) * 20.0f) / 20.0f, 0.0f, 1.0f);
             dangine::cvars().set(cvar, std::format("{:.2f}", to));
-            dangine::saveSettings(kSettingsFile);
+            saveGameOptions();
         }
         show();
     }
@@ -125,12 +146,25 @@ private:
             bar(cvar, level, std::format("{:.0f}", level * 100.0f));
         }
         setText("music_value", kMusic[static_cast<std::size_t>(v.music)]);
+        const dangine::CVar* random = dangine::cvars().find("sf_music_random");
+        const bool on = random && random->asBool();
+        if (Rml::Element* t = element("music_random")) t->SetClass("on", on);
+        setText("music_random", on ? "ON" : "OFF");
     }
 
     std::function<void()> done_;
 };
 
 } // namespace
+
+void loadGameOptions() {
+    std::ifstream in(kSettingsFile);
+    if (!in) return;
+    const nlohmann::json j = nlohmann::json::parse(in, nullptr, false);
+    if (!j.is_object()) return;
+    for (const char* name : kGameOptions)
+        if (const auto it = j.find(name); it != j.end() && it->is_string()) dangine::cvars().set(name, it->get<std::string>());
+}
 
 std::unique_ptr<Mediator> settingsMediator(std::function<void()> done) { return std::make_unique<SettingsMediator>(std::move(done)); }
 

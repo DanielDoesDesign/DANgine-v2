@@ -25,16 +25,16 @@ const BindingDef kEngine[] = {
     {"bind_noclip", "Noclip: the player flies through walls", "N", true},
     {"bind_fly_up", "Fly up (noclip, the fly camera)", "Space", true},
     {"bind_down", "Fly down (noclip, the fly camera)", "C", true},
-    {"bind_edit", "Quick Edit", "F4", false, true},
+    {"bind_edit", "Quick Edit", "Tab", false, true},
     {"bind_nudge", "Hold to nudge the selection (WASD, Space / C)", "Left Alt", true},
     {"bind_gizmo_move", "Gizmo: move", "T", true},
     {"bind_gizmo_rotate", "Gizmo: rotate", "Y", true},
     {"bind_gizmo_scale", "Gizmo: scale", "U", true},
     {"bind_rotate_left", "Rotate left: what is being placed (the ghost, the tile brush), else the selection", "R", true},
     {"bind_fly", "Editor 3D view: fly, and back to its home camera (the game's view or iso)", "F5", true},
-    {"bind_studio", "Open the studio: the game stops, the level opens as from its file", "F10", false, true},
+    {"bind_studio", "Open the studio: the game stops, the level opens as from its file", "F4", false, true},
     {"bind_overlay", "Debug overlay", "F1", false, true},
-    {"bind_engine_menu", "Engine menu", "F12", false, true},
+    {"bind_engine_menu", "Engine menu", "F2", false, true},
 };
 constexpr int kMovement = static_cast<int>(Act::Noclip); // Forward .. Run
 static_assert(std::size(kEngine) == static_cast<std::size_t>(Act::EngineMenu) + 1, "kEngine follows Act");
@@ -114,7 +114,7 @@ Key boundKey(Act act) {
     }
     if (c.var->modificationCount != c.mod) {
         c.mod = c.var->modificationCount;
-        c.key = keyFromName(c.var->value).value_or(act == Act::EngineMenu ? Key::F12 : static_cast<Key>(0));
+        c.key = keyFromName(c.var->value).value_or(act == Act::EngineMenu ? Key::F2 : static_cast<Key>(0));
     }
     return c.key;
 }

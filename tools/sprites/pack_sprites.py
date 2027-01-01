@@ -10,8 +10,8 @@ The sources are strips of equal cells, one PNG per action and direction, named <
 row of the atlas; trailing empty cells are dropped. The feet (the JSON's pivot) are the lowest opaque
 row of the first action's down-facing cells.
 
-The sheets are third-party and dev only: the output goes to game/squadfare/assets_dev/ (git-ignored,
-port/DECISIONS.md Q51). Tests use the committed placeholder (make_placeholder.py).
+The output goes to game/squadfare/assets/sprites/, next to the game's other sheets. Tests use the
+committed placeholder (make_placeholder.py).
 """
 import argparse
 import json
@@ -185,7 +185,7 @@ def pack(recipe, source_root, out_dir, quiet=False):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--source", default=REFERENCE, help="the source project's Assets/sprites folder")
-    ap.add_argument("--out", default=os.path.join(REPO, "game", "squadfare", "assets_dev", "sprites"),
+    ap.add_argument("--out", default=os.path.join(REPO, "game", "squadfare", "assets", "sprites"),
                     help="where the atlas and JSON go")
     args = ap.parse_args()
     if not os.path.isdir(args.source):

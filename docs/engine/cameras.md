@@ -7,7 +7,7 @@ class hierarchy on the entity handle (the one place the engine uses inheritance 
 | Class | Header | What it adds |
 |---|---|---|
 | `BaseCamera : Entity` | `camera/base_camera.h` | lens, `view()`/`shownView()`, `setPosition`, `lookAngles`, `lookAt`, `zoom`, `follow`, `attach`/`detach` |
-| `IsoCamera` | `camera/iso_camera.h` | a locked angle round the point it looks at, `distance`; pans by drag, keys, screen edges (each switchable) |
+| `IsoCamera` | `camera/iso_camera.h` | a locked angle round the point it looks at, `distance`; pans by drag, keys, screen edges (each switchable); `frame(box, aspect)` gives the focus and picture height that fit a box at its angles (zoom extents), `setViewMetres` applies a height |
 | `FpsCamera` | `camera/fps_camera.h` | mouse look, noclip flight; scripted moves: eased looks, glides, orbits, fly-throughs |
 
 `Camera` (`camera.h`) stays the data side: what the renderer and the cursor ray read, made each frame
@@ -48,7 +48,10 @@ becomes an `FpsCamera` attached to the possessed agent when the camera code leav
 ## The active camera
 
 `Scene::activeCamera` (an entity id) is what the scene draws through; `kNoEntity` means the player's
-first-person camera, and a level load resets it. `Scene::drawnCamera` is the camera the last frame
+first-person camera, and a level load resets it. A level loads with nobody possessed
+(`docs/design/LEVEL_START.md`): the `Player`'s own body stands at the spawn point as a free camera
+until the game possesses an agent (`possess`; `unpossess` lets go). A game with a camera rig points it
+somewhere of its own meanwhile (Squadfare: the level's middle, `docs/squadfare/game.md`). `Scene::drawnCamera` is the camera the last frame
 was drawn with (a game with its own drawing, such as a pixel camera, sets it; the editor picks with
 it). `camera/active_camera.h`:
 
@@ -60,7 +63,7 @@ it). `camera/active_camera.h`:
 
 ## In the editor
 
-F4 (in game) edits over the **game's own view**. The game's camera leaves its rig keeping the
+Tab (in game) edits over the **game's own view**. The game's camera leaves its rig keeping the
 picture. An iso camera hangs on the **editor's rig** instead: a tool-only empty (`editor_rig`) at the
 point the camera looked at, turned to the camera's world yaw, the camera under it at local yaw 0
 with its pitch and distance. A middle or right drag pans the rig along the ground. With **free
@@ -68,13 +71,13 @@ rotation** on (the quick window's View section, or the studio's View menu), the 
 the rig (yaw) and tilts the camera (pitch, straight down to level), still looking at the rig; the
 right drag pans. The wheel zooms the camera (Squadfare hands the zoom to its pixel camera). Another
 kind of camera is free instead, its own controls on. The game draws as in play, with no HUD and the
-debug overlays on (`GameView::Edit`), and the simulation stops. F4 again puts the camera back on its
+debug overlays on (`GameView::Edit`), and the simulation stops. Tab again puts the camera back on its
 rig where it hung. A rebuild while editing makes a new game rig, and the editor hangs its camera on
 the editor's rig, keeping the view. With no camera entity (the sandbox) the player walks, as before.
 
 The fly key (F5) spawns an `FpsCamera` (a tool-only entity) where the view is, facing the same way;
 the game's camera waits, frozen, until F5 goes back. The studio's viewport has its own iso camera
-(`EditorLayer::studioView`), on the editor's rig in the same way. F10 stops the game and opens the studio; F4 in the studio plays, and
+(`EditorLayer::studioView`), on the editor's rig in the same way. F4 stops the game and opens the studio; Tab in the studio plays, and
 from there it is the game again (editor/editor.md). Watches: `ed_view` (0 the game's view, 1 fly, 2 iso), `ed_flying`,
 `ed_cam_x/y/z`, `ed_cam_yaw`, `ed_on_rig` (1: the iso view hangs on the editor's rig).
 
@@ -141,4 +144,4 @@ tick, the cursor's ground point at the player's feet height feeds the watches `c
 `cur_y` and `cur_z`.
 
 The scenarios are `game/squadfare/tests/scenarios/camrig_*.json` (turn, pitch, follow, cursor and
-tools), `edit_resume.json` (F4) and `studio_f10.json`.
+tools), `edit_resume.json` (Tab) and `studio_open.json`.

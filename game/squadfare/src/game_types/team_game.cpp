@@ -5,6 +5,7 @@
 #include "common/team.h"
 #include "game_types/spawn_points.h"
 
+#include <dangine/agent.h>
 #include <dangine/console.h>
 #include <dangine/devtools.h>
 #include <dangine/log.h>
@@ -56,12 +57,17 @@ void TeamGame::spawnTeams(Scene& scene) {
     enemy_.clear();
     const PlayerArchetype* arch = findPlayerArchetype("light_player"); // allied_ / enemy_archetype_id
     if (!arch || !rules_) {
-        log::warn("squadfare: team game: no player archetype (assets/data/players.csv)");
+        log::warn("squadfare: team game: no player archetype (assets/agents, a player archetype)");
         return;
     }
     // The player, on team 1 at its spawn (create_player(1, get_spawn_for_team(1)...)).
-    if (const auto at = findSpawn(scene, "spawn_team1"); at && scene.player) scene.player->teleport(*at);
-    applyPlayerArchetype(scene, scene.playerEntity, *arch);
+    const auto at = findSpawn(scene, "spawn_team1");
+    if (controlledAgent(scene).valid()) { // already here (sf_team_spawn in free roam): moved
+        if (at && scene.player) scene.player->teleport(*at);
+        applyPlayerArchetype(scene, scene.playerEntity, *arch);
+    } else if (spawnPlayer) {
+        spawnPlayer(scene, at.value_or(scene.player ? scene.player->body().position : glm::vec3(0.0f)), *arch);
+    }
     for (int i = 0; i < alliedTeamSize - 1; ++i)
         if (const auto at = findSpawn(scene, "spawn_team1"))
             allied_.push_back(spawnAiAgent(scene, *rules_, *arch, kPlayerTeam, std::format("ALLIED_AI_{}", allyCounter_++), *at));

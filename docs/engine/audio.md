@@ -15,7 +15,7 @@ Another library could come as an engine module (opt-in, for any game) that
 `registerBackend<AudioService>` under a name. The cvar `snd_backend` picks one at runtime: the service locator swaps it live (the old
 backend hands over its settings and what plays), so no restart is needed.
 
-**Engine settings (F12 > Settings > Audio).** The backend (the ones registered), what is running
+**Engine settings (F2 > Settings > Audio).** The backend (the ones registered), what is running
 (amber when the chosen one did not start and the service fell back), and the four bus volumes.
 `snd_backend` and the volumes are kept in `engine_settings.json` between runs. Hidden runs (tests)
 ignore the saved backend and stay silent.
@@ -133,7 +133,7 @@ the active mix, applied each frame; switching mixes changes only the volumes, so
 
 | Mix | Who sets it | Active | Saved in |
 |---|---|---|---|
-| `game` (`kGameMix`) | the game's settings (Squadfare's settings panel), the F12 menu's volumes, the `snd_*` cvars | in play, and whenever no tool shows | the player's `settings.json` (`settings.h`) |
+| `game` (`kGameMix`) | the game's settings (Squadfare's settings panel), the F2 menu's volumes, the `snd_*` cvars | in play, and whenever no tool shows | the player's `settings.json` (`settings.h`) |
 | `quick` | Quick Edit's audio panel | while Quick Edit is open | `editor_settings.json` (`mix_quick`) |
 | `studio` | the studio's Assets tab, Mixer | while the studio is open | `editor_settings.json` (`mix_studio`) |
 

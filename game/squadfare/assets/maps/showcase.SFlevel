@@ -175,15 +175,15 @@
       "team": 1
     },
     {
-      "type": "resource_node",
+      "type": "gem_deposit",
       "pos": [
         14,
         0.0,
         20
       ],
       "yaw": 0.0,
-      "name": "ResourceNode",
-      "team": 1,
+      "name": "GemDeposit",
+      "team": 0,
       "props": {
         "team_id": 1
       }

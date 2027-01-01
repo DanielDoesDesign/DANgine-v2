@@ -1,5 +1,6 @@
 #include "ui/panels/hud/hud_panel.h"
 
+#include "agents/input/game_keys.h"
 #include "agents/movement/jetpack.h"
 #include "agents/respawn/respawn.h"
 #include "agents/stats/stamina.h"
@@ -14,6 +15,7 @@
 #include "match/match.h"
 
 #include <dangine/combat/damage.h>
+#include <dangine/input_commands.h>
 #include <dangine/scene.h>
 
 #include <RmlUi/Core/Element.h>
@@ -50,14 +52,18 @@ public:
     void onOpen() override { shown_.clear(); } // a (re)loaded document: write everything again
 
     void onEvent(const Event& e) override {
-        // A slot or anything inside it ("slot2", "slot2_name", ...): _on_slot_button_pressed equips it.
-        if (e.type != Event::Type::Clicked || !src_->guns || e.id.size() < 5 || !e.id.starts_with("slot")) return;
+        // A slot or anything inside it ("slot2", "slot2_name", ...): _on_slot_button_pressed equips it,
+        // as its slot key would: a press of sf_key_slot_N, into the local player's intent next tick.
+        if (e.type != Event::Type::Clicked || e.id.size() < 5 || !e.id.starts_with("slot")) return;
         const int slot = e.id[4] - '0';
-        if (slot >= 1 && slot <= 3) src_->guns->select(slot);
+        if (slot < 1 || slot > 3) return;
+        const Action a = gameActions().slot[static_cast<std::size_t>(slot - 1)];
+        queueCommand({.action = a, .phase = InputCommand::Phase::Press});
+        queueCommand({.action = a, .phase = InputCommand::Phase::Release});
     }
 
     void onFrame() override {
-        if (!src_->scene || !src_->guns || !src_->match) return;
+        if (!src_->scene || !src_->match) return;
         Scene& scene = *src_->scene;
         Registry& reg = scene.registry;
         const EntityId player = scene.playerEntity;
@@ -96,13 +102,13 @@ public:
         if (jet) meter("jet", jet->fuel, jet->fuelMax);
 
         const Inventory* inv = reg.get<Inventory>(player);
-        GunController& guns = *src_->guns;
+        const GunController* guns = reg.get<GunController>(player); // the possessed agent's
         for (int slot = 1; slot <= 3; ++slot) {
-            const GunSpec* gun = guns.inSlot(slot);
+            const GunSpec* gun = guns ? guns->inSlot(slot) : nullptr;
             const std::string id = std::format("slot{}", slot);
             text(id + "_name", gun ? gun->name : "Empty");
             text(id + "_ammo", ammoText(gun, inv));
-            klass(id, "active", guns.activeSlot() == slot);
+            klass(id, "active", guns && guns->slot == slot);
             klass(id, "empty", gun == nullptr);
         }
     }

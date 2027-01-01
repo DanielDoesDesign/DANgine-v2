@@ -9,13 +9,13 @@ Status: **steps 1 to 3 done** (the baseline). Guide: `docs/engine/input.md`. Agr
 - Squadfare builds the player's intent from raw keys (`playerIntent`), and about 11 other game files
   read keys directly through `sf_key_*` key cvars. There are no commands, no queue, no controller.
 - Bindings are `bind_*` cvars (`bindings.h`), shown in the editor's "Editor controls" window
-  (Controls... in Quick Edit and in the studio's Edit menu). F1 and F12 are fixed keys in the engine
-  loop; F4 (`bind_edit`) and F10 (`bind_studio`) are bindings in the game's list.
+  (Controls... in Quick Edit and in the studio's Edit menu). F1 and F2 are fixed keys in the engine
+  loop; Tab (`bind_edit`) and F4 (`bind_studio`) are bindings in the game's list.
 
 ## Steps
 
-1. **Engine bindings (engine).** F12 > Settings gets a **Bindings** page: F1 (debug overlay), F4
-   (Quick Edit), F10 (the studio), F12 (the engine menu). Keyboard only, kept in
+1. **Engine bindings (engine).** F2 > Settings gets a **Bindings** page: F1 (debug overlay), Tab
+   (Quick Edit), F4 (the studio), F2 (the engine menu). Keyboard only, kept in
    `engine_settings.json`. The engine loop reads the bound keys. The engine menu key cannot be left
    unbound. F11, F2 and the console key stay fixed. **Done:** `BindingDef::engine`,
    `registerEngineBindings`, `boundKey(Act)` (works without `registerBindings`); the page takes the

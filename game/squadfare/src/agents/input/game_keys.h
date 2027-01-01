@@ -11,6 +11,7 @@
 //   side button), interact E (interact), camera turn Q (camera_rotate), next / previous gun = and - (next_weapon,
 //   prev_weapon), zoom T / G (zoom_in, zoom_out), finer / chunkier texels Y / H (t_up, t_down).
 // The controller buttons are ours (the source had none).
+#include <array>
 #include <dangine/bindings.h>
 
 namespace squadfare {
@@ -21,6 +22,7 @@ void registerGameKeys();
 // The actions the player itself reads (not its agent): its camera's.
 struct GameActions {
     dangine::Action turnCamera = -1, zoomIn = -1, zoomOut = -1, resUp = -1, resDown = -1;
+    std::array<dangine::Action, 3> slot{-1, -1, -1}; // sf_key_slot_1..3 (the HUD's slot buttons press them too)
 };
 const GameActions& gameActions();
 

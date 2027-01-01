@@ -2,7 +2,7 @@
   "name": "the studio's iso view is drawn the pixel way (View > Pixel view, on for Squadfare): the pixel camera sizes the frame by the view's own ortho height; off, the engine's frame",
   "steps": [
     {"step": 5},
-    {"hold": ["F10"], "frames": 1},
+    {"hold": ["F4"], "frames": 1},
     {"step": 6},
     {"expect": "ed_view", "eq": 2},
     {"expect": "pc_active", "eq": 1, "note": "the pixel camera sized the studio's frame"},

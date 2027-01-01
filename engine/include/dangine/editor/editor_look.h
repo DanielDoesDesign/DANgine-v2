@@ -3,7 +3,7 @@
 // Colours). Profiles, each a font, a size, a hinting, a theme preset (imgui_look.h) and the style's
 // sizes and colours changed from it. Saved under "look" in editor_settings.json. The editor's
 // windows are drawn inside a LookScope with the active profile's look, so it never changes the
-// engine's own (F12 > Settings > Look).
+// engine's own (F2 > Settings > Look).
 #include <dangine/imgui_look.h>
 
 #include <string>
@@ -17,6 +17,10 @@ struct LookProfile {
     float size = 16.0f;
     int hinting = 1; // 0 none, 1 light, 2 full
     std::string theme = "Slate";
+    // The studio's tabs along the top: a font of their own, bigger, centred.
+    std::string tabFont = "Roboto";
+    float tabSize = 21.0f;
+    bool tabBold = true;
     ImGuiStyle style = themePreset("Slate"); // the preset, with the Style and Colours pages' changes
 };
 
@@ -26,6 +30,9 @@ void loadEditorLook();
 void applyPendingEditorLook();
 // The active profile's look, as last applied: the editor draws its windows inside it.
 const ImGuiLook& editorLook();
+// The studio tab bar's font and size (the active profile's tab font), as last applied.
+ImFont* editorTabFont();
+float editorTabSize();
 // The bar's light / dark switch (the studio's and Quick Edit's): a quick override that puts the
 // other brightness's colours over the active profile (Light over a dark theme, Slate over a light
 // one) without changing the profile; kept with the look ("flipped").

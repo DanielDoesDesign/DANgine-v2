@@ -39,7 +39,7 @@ dialogue, quests, cutscenes, devtools", style=filled, fillcolor="#fff0d8"];
 
 | Target | Folder | Holds | Links |
 |---|---|---|---|
-| `dangine` | `engine/include/dangine/`, `engine/src/` | everything a game needs that is not specific to one game: the loop, rendering, physics, the scene layer (World, Scene, core components and systems, the scene graph (docs/engine/scene_graph.md), the scene state machine and intro (docs/engine/scenes.md), levels, streaming, player, dialogue, conversations, quests, errands, cutscenes, menu, settings, bindings), devtools, the log and console (docs/engine/log.md) and the engine menu (F12) | SDL3, OpenGL (glad), ImGui, GLM, stb, nlohmann-json, cpp-httplib, spdlog |
+| `dangine` | `engine/include/dangine/`, `engine/src/` | everything a game needs that is not specific to one game: the loop, rendering, physics, the scene layer (World, Scene, core components and systems, the scene graph (docs/engine/scene_graph.md), the scene state machine and intro (docs/engine/scenes.md), levels, streaming, player, dialogue, conversations, quests, errands, cutscenes, menu, settings, bindings), devtools, the log and console (docs/engine/log.md) and the engine menu (F2) | SDL3, OpenGL (glad), ImGui, GLM, stb, nlohmann-json, cpp-httplib, spdlog |
 | `dangine_editor` | `engine/include/dangine/editor/`, `engine/src/editor/` | the level editor: tools, gizmos, ortho views, the scene tree and properties, thumbnails, data-table window | `dangine`, Blend2D |
 | `dangine_<module>` | `engine/modules/<module>/` | opt-in engine systems a game links only if it uses them (`docs/GAME_LAYOUT.md`) | `dangine` |
 | `squadfare_game` | `game/squadfare/src/` | Squadfare, the port of the Godot game (`docs/design/SQUADFARE.md`) | `dangine`, `dangine_editor`, the modules it uses |
@@ -49,7 +49,7 @@ dialogue, quests, cutscenes, devtools", style=filled, fillcolor="#fff0d8"];
 - A game is a **game layer** on the engine's host (`runGame`, `game.h`), and the editor attaches to
   that host as a tool in debug builds (`runGameWithEditor`, `editor_host.h`). A game has two
   libraries, its game layer (`game/<name>/src/`, never linked to the editor) and its editor layer
-  (`src/editor/`), and two entry points that start in play (F4: edit the live level) or in the
+  (`src/editor/`), and two entry points that start in play (Tab: edit the live level) or in the
   studio (`docs/GAME_LAYOUT.md`). The parked sandbox predates this: `sandbox.exe` and
   `dangine-editor.exe` (built with `-DDANGINE_BUILD_SANDBOX=ON`) own their editor.
 - A shipping game links `dangine` only: the release preset sets `DANGINE_EDITOR` off, and
@@ -109,7 +109,7 @@ engine/src/physics/       collision world, character controller
 engine/src/anim/          keyframe tracks, clips, sequences, Blockbench rigs
 engine/src/data/          data tables (CSV)
 engine/src/scene/         World and Scene, core systems, levels, streaming, player, story, cutscenes, menu
-engine/src/ui/            engine menu (F12), console, debug overlay, speech bubbles
+engine/src/ui/            engine menu (F2), console, debug overlay, speech bubbles
 engine/src/devtools/      MCP server, tools, watches, scenarios
 engine/src/editor/        the level editor (dangine_editor)
 engine/app/               dangine.exe
@@ -148,7 +148,7 @@ and up). Prefer text tools (`entity_list`, `map_view`, `player_state`, `watch_ge
 | Engine | |
 |---|---|
 | @ref app_loop | the loop, the engine menu, the targets |
-| @ref imgui_look | the engine's ImGui look (theme presets, fonts, `LookScope`; F12 > Settings > Look), kept apart from the editor's |
+| @ref imgui_look | the engine's ImGui look (theme presets, fonts, `LookScope`; F2 > Settings > Look), kept apart from the editor's |
 | @ref scene | entities, components, prefabs, World and Scene, the hooks |
 | @ref rendering | the low-res target, meshes, sprites, the UI canvas, overlays |
 | @ref physics | collision and the Quake-style controller (moving to Jolt in M15) |
@@ -165,7 +165,7 @@ and up). Prefer text tools (`entity_list`, `map_view`, `player_state`, `watch_ge
 | @ref reflect | opt-in reflection: a struct's fields (name, label, type, range) for the inspector, the tweaks and data table rows |
 | @ref input | keys and the controller (SDL3 gamepad), the input mode, bindings (engine, editor, game), the player's actions as commands into its intent |
 | @ref tweaks | editor edits not baked yet: one reflected field for a kind or one placed entity, kept per game, applied at spawn and live |
-| @ref pixelcam | module `dangine_pixelcam`: zoom by internal resolution, texel snap, smooth-pixel upscale, the screen UI layer |
+| @ref pixelcam | engine core (render, group A): zoom by internal resolution, texel snap, smooth-pixel upscale, the screen UI layer |
 | @ref tiles | module `dangine_tiles`: the tile level kind, the `.tiles` sidecar, chunk meshing on jobs, `tileHeightAt`, a Jolt mesh per chunk |
 | @ref occupancy | module `dangine_occupancy`: one mover per 0.5 m cell, the probed body (no physics), sleep opt-out (`StayAwake`, `"sleep": false`) |
 | @ref flowfield | module `dangine_flowfield`: cost map from a terrain source, Dijkstra fields per target on workers, modifier fields, `smoothAt` headings |

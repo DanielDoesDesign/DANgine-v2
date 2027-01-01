@@ -19,10 +19,14 @@ class Squadfare final : public dangine::Game {
 public:
     bool init(dangine::GameContext& ctx) override;
     std::string firstState() const override; // the menu (sf_menu), else the level
+    // The studio's level picker: the level state, to be filled with `level` (sf_start_level); `direct`:
+    // it loads the level itself, no loading state over it.
+    std::string prepareLevel(const dangine::GameStart& start) override;
     std::string helpHeader() const override { return "# Squadfare\n"; }
 
 private:
     LevelLoad load_; // what the level state asks the loading state to build
+    std::string wantedType_, pickedType_; // prepareLevel: the game type wanted, and the one it set last
     MenuState::Page menuPage_ = MenuState::Page::Title; // the page the next menu opens on (sf_screen levels)
 };
 

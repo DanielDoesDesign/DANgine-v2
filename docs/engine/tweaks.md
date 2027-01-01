@@ -43,7 +43,7 @@ kind: `linkTableColumn("MeleeAttack", "reach", "mobs", "attack_range")`. Then:
 - the inspector shows the cell tweak on the field (tweak colour, tooltip "table mobs zombie_grunt");
 - an inspector edit for the whole kind becomes a cell tweak, baked into the CSV with its row.
 
-Squadfare links its mobs' MeleeAttack, MeleeEnemyTuning and Health fields to `mobs.csv`, and its
+Squadfare links its mobs' MeleeAttack, MeleeEnemyTuning and Health fields to `the mobs table (`assets/agents`)`, and its
 buildings' Health to `buildings.csv` (`game/squadfare/src/data/reflection.cpp`).
 
 ## The file

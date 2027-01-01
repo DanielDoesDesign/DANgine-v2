@@ -30,6 +30,9 @@ struct DataTableSource {
     std::function<std::filesystem::path()> helpFile; // optional: markdown column descriptions ("## <table>", "| `col` | text |")
     // Optional: the values a column's cells pick from (a combo instead of a text field); empty: none.
     std::function<const std::vector<std::string>&(std::string_view table, std::string_view column)> choices;
+    // Optional: the table as its file(s) hold it, as CSV text (a table in a folder of files); without it
+    // the file at path() is read.
+    std::function<bool(std::string_view name, std::string& out)> fileText;
 };
 
 // The game's tables, console commands and watches (ed_tables_open, ed_tables_dirty). Once, at start-up.
@@ -43,6 +46,10 @@ void dataTablesContents();
 // The selected row as a form (a field per column, its description), with Save / Revert / Undo:
 // the Tables tab's side panel.
 void dataTablesRowPanel();
+// One row of a table as the same form, for an inspector (the Agents and Weapons tabs): a field per
+// column, with the table's Save / Revert / Undo. An edit changes the live table (the game takes it at
+// once), not saved until Save. A note when the table or the row is not there.
+void dataTablesRowForm(std::string_view table, std::string_view row);
 // The pinned rows (the tick in the Tables tab), every table's, editable: Quick Edit's Quick tables panel.
 void dataTablesQuickPanel();
 // A menu item (the studio's View menu, Quick Edit's menu) that opens and closes the window.

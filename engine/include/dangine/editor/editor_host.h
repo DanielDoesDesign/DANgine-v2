@@ -3,14 +3,14 @@
 // run through runGameWithEditor instead of runGame: the same game, with the editor a key away.
 //
 //   One flow; the studio executable is the same game flagged to start in the studio.
-//   In the game: F4 opens the quick edit mode on the live level, over the game's own view (its
-//   camera leaves its rig and is free: editor_view.h); F4 again hands the game back where you left
+//   In the game: Tab opens the quick edit mode on the live level, over the game's own view (its
+//   camera leaves its rig and is free: editor_view.h); Tab again hands the game back where you left
 //   it, the player where it stood. Edits go into the level document (Ctrl+S saves it, never the
 //   game's runtime state) and into the live level.
-//   F10 stops the game and opens the studio (the panelled editor): back to the studio it came from,
+//   F4 stops the game and opens the studio (the panelled editor): back to the studio it came from,
 //   its document and camera, or the first time as if launched, the level loaded from its file.
-//   In the studio: F4 plays the level from its player start; from there it is the game (F4 the quick
-//   edit mode, F10 the studio again).
+//   In the studio: Tab plays the level from its player start; from there it is the game (Tab the quick
+//   edit mode, F4 the studio again).
 //
 // The game's own part in the editor is its EditorLayer, built in its game/<name>/src/editor/.
 #include <dangine/editor/editor.h>
@@ -24,14 +24,14 @@ namespace dangine {
 // and its settings.
 struct EditorLayer {
     unsigned modules = 0; // edmod bits (editor_tools.h); 0: the core only
-    // The studio's 3D viewport home camera mode (editor_view.h); in game (F4) it is always the game's
+    // The studio's 3D viewport home camera mode (editor_view.h); in game (Tab) it is always the game's
     // own view. The fly key switches to Fly and back. A game with an iso view picks Iso.
     EditorViewMode studioView = EditorViewMode::Fly;
     // The 3D viewport's pixel view at first (ed_pixel_view; View > Pixel view): an orthographic
     // camera drawn the game's pixel way (GameView::PixelTool). The fly camera never is.
     bool pixelView = false;
     EditorHooks hooks;
-    // F4's Quick Edit: what it does beyond pausing under its menu bar (editor.h). Empty: only that.
+    // Tab's Quick Edit: what it does beyond pausing under its menu bar (editor.h). Empty: only that.
     QuickEdit quickEdit;
     // The studio's floating panels of the game (its View menu ticks them): studio only.
     std::vector<StudioPanel> studioPanels;

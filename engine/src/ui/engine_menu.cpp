@@ -258,7 +258,7 @@ void registerEngineMenu(EngineState& engine) {
     addEngineMenuItem({.menu = "View", .label = "Console", .run = [] { consoleView().toggle(); }, .checked = [] { return consoleView().open(); }, .shortcut = "`"});
     addCorePages();
     addEngineMenuItem({.menu = "About", .label = "About DANgine", .run = [] { state().about = true; }});
-    console().addCommand("engine_menu", "engine_menu [open|close|toggle|settings]: the engine menu (F12; debug builds), or its settings window; lists its menus",
+    console().addCommand("engine_menu", "engine_menu [open|close|toggle|settings]: the engine menu (F2; debug builds), or its settings window; lists its menus",
                          [](const Console::Args& a, std::string& out) {
                              MenuState& s = state();
                              if (a.size() > 1 && a[1] == "open") s.open = true;
@@ -274,8 +274,8 @@ void registerEngineMenu(EngineState& engine) {
                                  out += "\n";
                              }
                          });
-    watch("engine_menu_open", [] { return state().open ? 1.0 : 0.0; }, "the engine menu (F12) is showing");
-    watch("engine_settings_open", [] { return state().settings ? 1.0 : 0.0; }, "the engine's settings window (F12 > Settings) is open");
+    watch("engine_menu_open", [] { return state().open ? 1.0 : 0.0; }, "the engine menu (F2) is showing");
+    watch("engine_settings_open", [] { return state().settings ? 1.0 : 0.0; }, "the engine's settings window (F2 > Settings) is open");
     watch("engine_about_open", [] { return state().about ? 1.0 : 0.0; }, "the engine menu's About window is open");
 }
 

@@ -20,12 +20,11 @@ game/<name>/
     editor.cpp            <name>-editor.exe (DANGINE_EDITOR builds only): EditorStart::Studio
   assets/                 shipped data: maps/, textures/, models/, data/ (CSV) ...; copied to the build
   assets_src/             sources the build does not ship (Blockbench, Blender, sheets before packing)
-  assets_dev/             dev-only third-party assets whose licence keeps them out of the repo (git-ignored)
   tools/                  the game's own asset pipelines (Blender scenes and their render scripts,
                           generators, packers); their outputs go into assets/. A README says how
   tests/
     scenarios/*.json      scenarios, run in the real game; editor_*.json run in <name>-editor;
-                          editor_* and edit_* (F4) are skipped without DANGINE_EDITOR
+                          editor_* and edit_* (Tab) are skipped without DANGINE_EDITOR
     test_*.cpp            unit tests of the game's logic (when it has some)
 docs/<name>/              the game's guides
 ```

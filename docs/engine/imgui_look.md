@@ -5,7 +5,7 @@ the other. The game's own menus are a third, separate thing (`dangine_ui`, @ref 
 
 | Look | Where it is set | What it covers | Options |
 |---|---|---|---|
-| The engine's | F12 > Settings > Look; cvars `dev_theme`, `dev_font`, `dev_font_size`, kept in `engine_settings.json` | the F12 menu and its windows, the console, the debug overlay, the game's own debug windows | a theme preset, a font, a text size |
+| The engine's | F2 > Settings > Look; cvars `dev_theme`, `dev_font`, `dev_font_size`, kept in `engine_settings.json` | the F2 menu and its windows, the console, the debug overlay, the game's own debug windows | a theme preset, a font, a text size |
 | The editor's | the editor's settings > Look, Style, Colours (`editor_look.h`, @ref editor) | the studio and Quick Edit's windows, the profiler | profiles of a preset, a font, a size, a hinting, the style's sizes and every colour |
 
 `dangine/imgui_look.h` holds what both use:

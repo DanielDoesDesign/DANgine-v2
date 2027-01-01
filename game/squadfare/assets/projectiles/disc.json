@@ -1,0 +1,14 @@
+{
+  "id": "disc",
+  "visual": {
+    "mesh": "design",
+    "radius": 0.2,
+    "height": 0.03,
+    "r": 0.06,
+    "g": 0.2,
+    "b": 1,
+    "shadow": 0.3,
+    "effect": "disc_trail",
+    "design": "disc-projectile-1"
+  }
+}

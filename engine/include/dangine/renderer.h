@@ -101,7 +101,7 @@ struct Vertex2D {
 };
 
 // The main sub-viewport (the frame, A) as the viewport (B) shows it: the part shown and the upscale.
-// The camera that owns the frame sets it each frame (dangine_pixelcam: its zoom by sub-rectangle and the
+// The camera that owns the frame sets it each frame (the pixel camera, pixel_camera.h: its zoom by sub-rectangle and the
 // sub-texel shift that hides its snap); its size comes from the frame-size hook (setFrameSizeHook) and
 // its storage from reserveTarget. Renderer::setMainSubViewport; beginFrame resets it to the default:
 // the whole frame, nearest.
@@ -375,8 +375,21 @@ public:
     // onRender, before or after the scene: the frame's camera, fog, light levels, scatter lights,
     // viewport, wireframe and queued sprites are kept and restored by endSubViewport. No nesting.
     // Returns false (and draws nothing into it) if `subViewport` is not one; misuse trips a guard.
-    virtual bool beginSubViewport(TextureHandle /*subViewport*/, const glm::vec4& /*clearColor*/) { return false; }
+    // `keep`: its picture is kept (only depth is cleared): a second pass over what is there (the bench's
+    // full-resolution helpers over an upscaled pixel picture).
+    virtual bool beginSubViewport(TextureHandle /*subViewport*/, const glm::vec4& /*clearColor*/, bool /*keep*/ = false) { return false; }
     virtual void endSubViewport() {}
+    // A sub-viewport's picture scaled up into another, the way the main sub-viewport is placed into B
+    // (a pixel sub-viewport shown at window size: pixelcam::pixelView): the part `shown` of `source`
+    // (its pixels, from the top-left, fractional: MainSubViewport::shown) fills `target`, nearest or
+    // smooth pixel, with the frame's contrast. Both made by createSubViewport. Group A's: during the
+    // frame, outside beginSubViewport / endSubViewport. False (nothing drawn) when either is not one.
+    // `blend`: laid over what `target` holds by the source's alpha (a source cleared see-through),
+    // else it replaces it.
+    virtual bool upscaleSubViewport(TextureHandle /*source*/, const glm::vec4& /*shown*/, Upscale /*filter*/, TextureHandle /*target*/,
+                                    bool /*blend*/ = false) {
+        return false;
+    }
     // Reads a texture back as RGBA8, top row first (render textures are flipped for you). Slow:
     // tools and tests only.
     virtual bool readTexture(TextureHandle /*texture*/, int& /*width*/, int& /*height*/,

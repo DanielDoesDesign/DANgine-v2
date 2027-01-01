@@ -14,6 +14,7 @@
 
 #include <glm/vec3.hpp>
 
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -34,10 +35,10 @@ std::string whyNotBuild(const dangine::Scene& scene, const dangine::Occupancy& o
 // by it (an AI picking a spot before it walks there).
 std::string whyNotBuildAt(const dangine::Scene& scene, const dangine::Occupancy& occ, int team, std::string_view kind,
                           const glm::vec3& spot, bool free = false);
-// Builds it for the actor's team when it may (spending the gems unless `free`); kNoEntity, and `why`
-// filled, when it may not.
+// Builds it for the actor's team (or `forTeam`: a carried building keeps its own) when it may
+// (spending the gems unless `free`); kNoEntity, and `why` filled, when it may not.
 dangine::EntityId build(dangine::Scene& scene, const dangine::Occupancy& occ, dangine::EntityId actor, std::string_view kind,
-                        const glm::vec3& spot, std::string* why = nullptr, bool free = false);
+                        const glm::vec3& spot, std::string* why = nullptr, bool free = false, std::optional<int> forTeam = std::nullopt);
 
 // A building's quick-menu action (assets/data/building_menus.csv): "upgrade", "repair".
 struct MenuAction {

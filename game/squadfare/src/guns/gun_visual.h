@@ -6,10 +6,13 @@
 // guns shows the new one only (_enable_weapon / _disable_weapon).
 //
 // Here: the model from guns.csv's `model` column on a child entity of the agent, posed each tick.
-// The player's is GunVisual; an AI agent's lives in its GunHand (gun_controller.h).
+// Every agent's lives in its GunController (gun_controller.h).
 #include "guns/gun.h"
 
 #include <dangine/registry.h>
+
+#include <glm/mat4x4.hpp>
+#include <glm/vec3.hpp>
 
 #include <string>
 
@@ -25,17 +28,18 @@ struct HeldGun {
     std::string shown;
 };
 
+// The gun's model in the world as `owner` holds it: its grip point (gun_file.h) on the hand marker,
+// facing `headingDeg` (math::headingDeg: its +z that way), raised `pitchDeg` (+ up), at the gun's
+// scale. Identity when `owner` has no Transform.
+glm::mat4 heldGunMatrix(const dangine::Scene& scene, dangine::EntityId owner, const GunSpec& gun, float headingDeg, float pitchDeg);
+// The gun's muzzle point in the world, from its model matrix: where shots leave, the way they go (its
+// +z) and a projectile's up (its +y), both unit.
+struct MuzzleFrame {
+    glm::vec3 at{0.0f}, forward{0.0f, 0.0f, 1.0f}, up{0.0f, 1.0f, 0.0f};
+};
+MuzzleFrame muzzleFrame(const glm::mat4& gunMatrix, const GunSpec& gun);
+
 // Shows `active` (null: none) in `owner`'s hand, the arm raised `pitchDeg` (+ up).
 void poseHeldGun(dangine::Scene& scene, dangine::EntityId owner, HeldGun& held, const GunSpec* active, float pitchDeg);
-
-// The player's held gun, made again for each level's player entity.
-class GunVisual {
-public:
-    void update(dangine::Scene& scene, const GunSpec* active, float pitchDeg);
-
-private:
-    dangine::EntityId owner_ = dangine::kNoEntity;
-    HeldGun held_;
-};
 
 } // namespace squadfare

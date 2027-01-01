@@ -1,5 +1,5 @@
 #pragma once
-// Level editor, in game: the edit key (F4, Settings > Controls) flies the camera through the level
+// Level editor, in game: the edit key (Tab, Settings > Controls) flies the camera through the level
 // with the game paused. The level file's JSON is the document: every edit changes it and the level
 // is rebuilt from it in memory (entities move on screen at once; the rebuild follows when the edits
 // pause). Ctrl+S writes it back to assets/maps (the source tree and the copy next to the game).
@@ -15,7 +15,7 @@
 // Two faces: the level design tool (dangine-editor) is an ImGui studio with dockable windows:
 // tools, scene tree, properties, the 3D view (the game's frame) and Top / Front / Side ortho views:
 // wireframe drawings of walls, blocks, terrain and entities made from the level data, where you
-// select, drag, place and paint. In game, F4 is Quick Edit: the game paused under a menu bar, the
+// select, drag, place and paint. In game, Tab is Quick Edit: the game paused under a menu bar, the
 // whole window still the scene, and whatever windows the game's QuickEdit lays out (below). In the
 // 3D view the right button held looks around (WASD flies), left uses the tool where the cursor
 // points, and the gizmo on the selection (overlay geometry; Q cycles move / rotate / scale) drags it.
@@ -146,7 +146,7 @@ struct EditorHooks {
 
 class Editor;
 
-// Quick Edit (F4 in the game): a customisable space of floating panels over the scene, which keeps
+// Quick Edit (Tab in the game): a customisable space of floating panels over the scene, which keeps
 // the whole window. The bar: Quick Edit (Save, Data tables, Controls, Exit) and Settings, a click
 // that opens its settings window (settings_dialog.h): View, a tick box each for which panels show,
 // and Quick Edit, the edit-mode options. The editor's panels: Tools, Selection, Camera; the game's (its
@@ -218,6 +218,7 @@ public:
 
     void update(const Input& in, float dt);
     void draw(Renderer& r); // the frame size, and the gizmo / ghost as overlay meshes
+    void drawTabViews(Renderer& r); // the studio tab's own sub-viewports (a bench, a preview, the Mockup), level or not
     void imgui();                          // windows and overlay lines (window pixels)
     // The level design tool (dangine-editor): menu bar, tool, scene tree and property panels around
     // the views. Off: Quick Edit (the game's QuickEdit says what it shows).
@@ -266,7 +267,7 @@ public:
     // The viewport's home camera mode, in game and in the studio (EditorLayer::view / studioView).
     void setViewHomes(EditorViewMode inGame, EditorViewMode studio) { homeGame_ = inGame, homeStudio_ = studio; }
     // The viewport looks through a camera the cursor picks with and drags pan: the studio's iso camera,
-    // or the game's own (F4 over a camera entity).
+    // or the game's own (Tab over a camera entity).
     bool isoView() const { return view_.mode() == EditorViewMode::Iso || view_.gameView(*scene_); }
     // Each frame but walking (the host updates the player then): `keys` fly or pan.
     void updateView(Input& in, float dt, bool keys);
@@ -330,6 +331,40 @@ public:
     // Nothing of the level is touched. Off when the studio begins on the loaded level.
     void setShell(bool on, Renderer* r = nullptr);
     bool shell() const { return shell_; }
+    // The shell with no game (the studio boots to it, File > Close level comes back to it): the 3D view
+    // is the level picker (level_picker.cpp) and File opens levels; off while a picked level loads.
+    void setPicker(bool on);
+    // The running game's frame in the current ImGui window at `size` (from the cursor): the frame is made
+    // at that size (sceneArea), and the engine renders the game only while a tab shows it (gameShown).
+    // False when there is nothing to show yet. The Level tab's 3D view, and any tab's (studioGameView).
+    bool gameFrame(const ImVec2& size);
+    // A tab showed the game's frame in the last ImGui pass: read by the next frame's render (which comes
+    // before that frame's ImGui), so the game renders on the very next frame after a tab shows it.
+    bool gameShown() const { return gameShown_; }
+    // A tab's game view plays (studioGameView's Play): the game runs in that panel with its own view and
+    // takes the keys while the panel has them. The editor host hands the player its agent meanwhile.
+    bool gamePlaying() const { return gamePlaying_; }
+    void setGamePlaying(bool on) { gamePlaying_ = on, gameFocused_ = on && gameFocused_; }
+    bool gameFocused() const { return gamePlaying_ && gameFocused_; } // the playing panel has the keys
+    bool gameHud() const { return gameHud_; } // the game's HUD in a tab's view (StudioGame::hud)
+    // One of the game's Quick Edit panels' contents, by id, drawn in the current window (studioGamePanel).
+    bool drawGamePanel(std::string_view id) {
+        for (const QuickEditPanel& p : quick_.panels)
+            if (p.id == id) return p.draw(*this), true;
+        return false;
+    }
+    void setGameHud(bool on) { gameHud_ = on; }
+    void setGameFocused(bool on) { gameFocused_ = on; }
+    bool picker() const { return shell_ && picker_; }
+    // File > Close level: the game goes (the host stops it), the shell's picker again.
+    bool takeCloseLevel() { return std::exchange(closeLevel_, false); }
+    void requestCloseLevel() { closeLevel_ = true; } // as File > Close level, without asking
+    // A tab's game on its button (StudioGame::onButton): the tab asks, the host starts it.
+    void requestTabGame() { tabGame_ = true; }
+    bool takeTabGame() { return std::exchange(tabGame_, false); }
+    // The tab whose game runs (or starts) now; empty: the Level tab's, or none (the host keeps it).
+    void setTabGameOwner(std::string tab) { tabGameOwner_ = std::move(tab); }
+    const std::string& tabGameOwner() const { return tabGameOwner_; }
     // Requests from the menus, taken by the game: open a level, play from the camera.
     std::string takeOpenLevel() { return std::exchange(openLevel_, std::string()); }
     // File > New level: writes a level of the game's format (newLevelDocument, levels.h) with this
@@ -639,6 +674,7 @@ private:
     char saveName_[64] = {};
     bool studio_ = false;
     bool freeRotationIn_[2] = {false, true}; // Quick Edit's, the studio's
+    bool zoomExtents_ = true; // "Zoom extents while focusing": a tree pick also zooms to the entity (both faces)
     unsigned modules_ = edmod::All;
     bool layoutBuilt_ = false;
     bool layoutChecked_ = false; // first studio frame: a layout from editor_layout.ini counts as built
@@ -674,6 +710,8 @@ private:
     std::string tweakStatus_;   // the Tweaks panel's last message
     std::string treeLayer_;           // a layer picked in the scene tree ("" none)
     void pickInTree(EntityId e, const std::string& layer); // a spawned entity or a layer (the other cleared)
+    void focusOn(EntityId e); // a tree pick: the iso view glides onto it (zoomed to its extents: zoomExtents_)
+    void setZoomExtents(bool on);
     bool openSaveAs_ = false;
     bool openDialog_ = false, newDialog_ = false, infoDialog_ = false; // File > Open level, New level, Level info
     nlohmann::ordered_json newMeta_;  // New level: the metadata it was given
@@ -729,12 +767,30 @@ private:
     void studioPanelList(bool menu); // the panels' ticks, the engine's then the game's (View menu, Settings > View)
     void studioViewPage(); // the studio settings' View page: the panel list
     void studioMenuBar();  // File, Edit, View, Play, Settings (a click), the level's name
+    void shellFileMenu();  // the shell's File (no level): New, Open, Recent, Quit (level_picker.cpp)
+    void levelPicker(const ImVec2& size); // the shell's 3D view with no game: recent levels, then every level, as tiles
+    bool levelTile(const LevelInfo& level, float width); // one level as a large button; true when clicked
+    void closeLevelPopup(); // File > Close level with unsaved edits: asks first
     // Saved layouts (workspaces.h): the console's ed_workspace, a switch applied between frames (custom
     // layouts in the UI come later: docs/design/STUDIO.md).
 public:
     // The studio's tabs along the top, each a workspace with its own dock space (editor_studio_tabs.cpp).
-    enum class StudioTab { Level, Tables, Ui, Effects, Assets, Brain };
+    enum class StudioTab { Level, Tables, Ui, Effects, Assets, Ai, Design, Weapons, Playground, Agents };
     StudioTab studioTab() const { return studioTab_; }
+    std::string studioTabName() const; // its name on the bar: "Level", "Weapons", "Playground"...
+    // The open level's document, set aside while a tab's own game runs (StudioWorkspace::game) and put
+    // back on the way to the Level tab: the edits, undo, the unsaved marks, its file name.
+    struct DocumentStash {
+        nlohmann::ordered_json doc, saved;
+        std::vector<std::string> undo, redo;
+        std::string savedAs;
+        bool dirty = false;
+        int selected = -1;
+        std::string level() const { return doc.value("_level", std::string()); }
+        nlohmann::ordered_json file() const; // the level as Save would write it (no editor keys)
+    };
+    DocumentStash stashDocument();             // takes it (the editor has none after)
+    void unstashDocument(DocumentStash stash); // before begin(): begin keeps a document of the same level
     void setStudioTab(StudioTab tab); // kept in editor_settings.json; the tab bar follows next frame
     const std::string& uiPanel() const { return uiPanel_; } // the panel the UI tab shows ("" none)
     void setUiPanel(const std::string& name) { uiPanel_ = name; }
@@ -756,9 +812,11 @@ private:
     void levelWorkspace(ImGuiViewport* vp); // the level editor: today's studio
     void tablesWorkspace(ImGuiViewport* vp); // the data tables, full screen
     void uiWorkspace(ImGuiViewport* vp);     // the game's RmlUi panels
-    void effectsWorkspace(ImGuiViewport* vp); // particle effects (studio_workspace.h)
+    // A tab another library fills (studio_workspace.h): Effects (the particles module), Weapons (the game).
+    void filledWorkspace(ImGuiViewport* vp, const char* tab, const char* none);
     void assetsWorkspace(ImGuiViewport* vp);  // the asset viewer, 2D and 3D (asset_viewer.h)
     void brainWorkspace(ImGuiViewport* vp);   // watching an agent think, editing its tree (brain_view.h)
+    void mockupWorkspace(ImGuiViewport* vp);  // designs from primitives (mockup.h)
     bool brainRun_ = false;       // the Brain tab's Run: the paused game runs under the studio
     bool brainStep_ = false;      // its Think >: run until the tracked agent thinks once more
     std::uint64_t stepFrom_ = 0;  // the record index the step started at
@@ -793,6 +851,15 @@ private:
     float placeYaw_ = 0.0f; // world aligned until Rotate left turns it
     EditState state_ = EditState::Select;
     bool shell_ = false; // setShell
+    bool picker_ = false; // setPicker
+    bool gameShown_ = false; // gameFrame ran in the last ImGui pass
+    bool gamePlaying_ = false, gameFocused_ = false; // setGamePlaying, setGameFocused
+    bool gameHud_ = true; // setGameHud
+    bool closeLevel_ = false;      // takeCloseLevel
+    bool tabGame_ = false;         // takeTabGame
+    std::string tabGameOwner_;     // setTabGameOwner
+    bool closeAsk_ = false;        // Close level's confirmation is open
+    std::vector<LevelInfo> pickerLevels_; // listed when the picker shows
     std::string modeId_;
     const EditorHooks::Mode* currentMode() const; // the Mode state's, else null
     int ghostDrawn_ = 0;     // last frame's ghost: 0 none, 1 may go there, 2 refused (watch ed_ghost)

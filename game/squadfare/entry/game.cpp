@@ -1,5 +1,5 @@
-// squadfare.exe: the game. In debug builds (DANGINE_EDITOR) the editor is a key away: F4 edits the
-// live level and F4 again plays on. Release builds hold no editor code at all.
+// squadfare.exe: the game. In debug builds (DANGINE_EDITOR) the editor is a key away: Tab edits the
+// live level and Tab again plays on. Release builds hold no editor code at all.
 #include "squadfare.h"
 
 #ifdef DANGINE_EDITOR

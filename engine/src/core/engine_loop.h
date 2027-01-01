@@ -4,7 +4,7 @@
 //   start()          SDL, the window, the renderer, ImGui, the app's onInit, MCP, a --script
 //   each frame:
 //     waitWhileIdle()  an idle app sleeps until input (App::idleWaitSeconds)
-//     handleEvents()   the frame's real time; window events and keys (Esc, `, F12, F1, F11, F2); the free cursor
+//     handleEvents()   the frame's real time; window events and keys (Esc, `, F2, F1, F11); the free cursor
 //     betweenFrames()  MCP tool calls, scripts, control, changed render cvars, background-load commits
 //     runTicks()       the fixed 60 Hz game updates the real time asks for (frame_timing.h), log breaks
 //     drawFrame()      the app's picture and ImGui, presented (engine_frame.cpp)
@@ -46,6 +46,9 @@ struct LoopShared {
     class Engine* running = nullptr;
 };
 LoopShared& loopShared();
+// Right after ImGui::NewFrame: ImGui's stacks as a frame starts, what a frame given up by an exception is
+// put back to (engine.cpp's recovery).
+void markImGuiFrameStart();
 
 class Engine {
 public:
@@ -69,7 +72,7 @@ public:
 private:
     // engine_events.cpp
     void escape();           // Esc: the console, then the app (its menu), then the mouse, then quit
-    void toggleEngineMenu(); // F12
+    void toggleEngineMenu(); // F2
     void onKey(const SDL_KeyboardEvent& key);
     void updatePointer();    // the free cursor in UI pixels, through the letterboxed blit
 
@@ -106,7 +109,7 @@ private:
     int ticks_ = 0;
     glm::ivec2 targetSize_{0, 0};
     std::optional<prof::Scope> eventsZone_;
-    // Esc and F12 are handled from their key events: their presses stay in the input until a tick uses
+    // Esc and F2 are handled from their key events: their presses stay in the input until a tick uses
     // them, so a frame without a tick carries them over; the ticks must not take them then for injected
     // keys and act twice (the menu opened and closed again).
     bool escapeEvent_ = false, engineMenuKey_ = false;

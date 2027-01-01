@@ -10,11 +10,11 @@ How the player moves: walk, run, the dodge, the melee lunge and stamina, ported 
 |---|---|---|
 | The controller | engine, `player_controller.h` (@ref physics) | direct velocity, mass (gravity x mass, knockback / mass), knockback, the thrust input, terminal speeds, named actions and an aim point on `PlayerInput` |
 | The rules | Squadfare, `src/movement.h/.cpp` | the 8-way snap, walk and run speeds, dodge, lunge, stamina, as the components `Mover` and `Stamina` and three systems |
-| The numbers | Squadfare, `assets/data/movement.csv` | one row per archetype (`player` today; mobs add theirs) |
+| The numbers | Squadfare, `assets/agents/agent.json` (`"movement"`) | one row, `agent`, for every agent; mobs scale it by their `speed_factor` |
 
 The player is the engine's `Player` body (`PlayerBody`): the rules apply the capsule and mass to its
 settings and put a `Mover` and a `Stamina` on `scene.playerEntity` (`addPlayerMover`, from the
-`playerArrived` level hook). Each tick the rules shape a whole `PlayerInput` and hand it to
+`levelLoaded` level hook, after `makePlayerEntity`). Each tick the rules shape a whole `PlayerInput` and hand it to
 `Player::updateBody(dt, keys, yaw, &input)` (`PlayerBody::Drive::input`), so the engine's player tools
 (`player_goto`, `player_teleport`), the `pl_` watches and the tile checks all see Squadfare's player.
 Mobs use the same rules on an entity `Body` (`movementSystem`, then `bodySystem`).
@@ -53,7 +53,7 @@ the occupancy grid, steps 12-13), the jetpack, recovery to a free cell (mobs).
 
 ## The data table
 
-`assets/data/movement.csv`, columns: `speed_factor, mass, base_speed, run_multiplier, dodge_speed,
+the movement table (`assets/agents/agent.json`, its `"movement"` section, what every agent shares, as the source's `agent.tscn`), keys: `speed_factor, mass, base_speed, run_multiplier, dodge_speed,
 dodge_duration, dodge_cooldown, lunge_speed, lunge_duration, gravity, terminal_xz, terminal_down,
 radius, height, stamina, stamina_regen, stamina_regen_delay, stamina_run_drain, stamina_dodge_cost,
 stamina_melee_cost`. A missing cell keeps the default in `MoveRules`. `sf_move_reload` reads it again

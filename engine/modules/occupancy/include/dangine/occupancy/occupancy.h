@@ -53,6 +53,9 @@ ProbedGround levelGround(const World& world);
 // (with heightHook / blockedHook in place of its own when set); probed bodies count as sleepers
 // (sleep.h); the cvar, the command and the watches. `occ` must outlive the scene's use of it.
 void registerOccupancy(Scene& scene, Occupancy& occ);
+// ProbedBody's shape (component_shapes.h: its cylinder), for a view that shows one with no level
+// running (the studio's bench); registerOccupancy does it too. Once.
+void registerOccupancyShapes();
 // What a level load does: occ.ground from levelGround and the hooks, the grid reset over its bounds.
 void resetOccupancy(const Scene& scene, Occupancy& occ);
 

@@ -15,8 +15,7 @@ __pycache__/
 # Blender backups (written on every re-save)
 *.blend1
 
-# Squadfare: dev-only third-party assets (licences forbid the repo; port/DECISIONS.md Q51)
-game/squadfare/assets_dev/
+# Squadfare: dev-only third-party music and UI sounds (port/DECISIONS.md Q51)
 game/squadfare/assets/music/
 game/squadfare/assets/sounds/ui/
 

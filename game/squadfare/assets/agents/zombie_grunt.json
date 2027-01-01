@@ -1,0 +1,30 @@
+{
+  "id": "zombie_grunt",
+  "mob": {
+    "brain": "melee_enemy",
+    "health": 100,
+    "speed_factor": 0.3,
+    "mass": 1,
+    "aggro_radius": 15,
+    "attack_range": 0.8,
+    "damage": 10,
+    "attack_cooldown": 3,
+    "attack_cooldown_override": -1,
+    "knockback": 5,
+    "knockback_up": 0.2,
+    "forward_weight": 0.8,
+    "strafe_weight": 0.3,
+    "preferred_range": 1.5,
+    "strafe_flip_interval": 2.5,
+    "separation_strength": 0.5,
+    "separation_radius": 1.2,
+    "aggression": 0.7,
+    "rush_target": 0,
+    "loot": "basic_enemy"
+  },
+  "visual": {
+    "system": "one_piece",
+    "visual_type": "EnemyMob",
+    "visual_id": "MaleSpear"
+  }
+}

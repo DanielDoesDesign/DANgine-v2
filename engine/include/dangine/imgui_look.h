@@ -2,8 +2,8 @@
 // The look of the engine's ImGui tooling (docs/engine/imgui_look.md): theme presets, the UI fonts
 // and a look that can be put on for a stretch of the frame. Two looks use it, each kept apart:
 //
-// - the engine's (F12 menu, console, debug overlay, the game's own debug windows): a preset, a font
-//   and a size, cvars dev_theme / dev_font / dev_font_size, kept in engine_settings.json (F12 >
+// - the engine's (F2 menu, console, debug overlay, the game's own debug windows): a preset, a font
+//   and a size, cvars dev_theme / dev_font / dev_font_size, kept in engine_settings.json (F2 >
 //   Settings > Look). It is ImGui's default style and font.
 // - the editor's (editor_look.h): its profiles add the style's sizes and colours; the editor's
 //   windows are drawn inside a LookScope with it.
@@ -62,7 +62,7 @@ private:
     bool font_;
 };
 
-// The engine's look: its cvars (persisted with the engine settings) and its F12 > Settings page.
+// The engine's look: its cvars (persisted with the engine settings) and its F2 > Settings page.
 void registerEngineLook();
 // Applies dev_theme / dev_font / dev_font_size when they changed (or the first time): before NewFrame.
 void applyEngineLook();

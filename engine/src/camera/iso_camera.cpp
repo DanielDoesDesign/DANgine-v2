@@ -1,6 +1,7 @@
 #include <dangine/camera/iso_camera.h>
 
 #include <dangine/bindings.h>
+#include <dangine/collision.h>
 #include <dangine/input.h>
 #include <dangine/scene.h>
 #include <dangine/scene_node.h>
@@ -114,6 +115,27 @@ void IsoCamera::controls(Input& in, float dt) {
 float IsoCamera::viewMetres() const {
     const CameraLens& l = lens();
     return l.ortho ? l.orthoHeight : 2.0f * distance_ * std::tan(l.fovY * 0.5f);
+}
+
+void IsoCamera::setViewMetres(float metres) {
+    CameraLens& l = lens();
+    metres = std::max(metres, 0.1f);
+    if (l.ortho) l.orthoHeight = metres;
+    else setDistance(metres / (2.0f * std::tan(l.fovY * 0.5f)));
+}
+
+IsoCamera::Framing IsoCamera::frame(const AABB& box, float aspect, float margin) const {
+    const Camera v = view();
+    const glm::vec3 centre = (box.min + box.max) * 0.5f;
+    const glm::vec3 right = v.right(), up = v.up();
+    glm::vec2 half(0.0f); // the box's corners on the picture's axes, from its centre
+    for (int i = 0; i < 8; ++i) {
+        const glm::vec3 corner((i & 1) ? box.max.x : box.min.x, (i & 2) ? box.max.y : box.min.y, (i & 4) ? box.max.z : box.min.z);
+        const glm::vec3 d = corner - centre;
+        half = glm::max(half, glm::vec2(std::abs(glm::dot(d, right)), std::abs(glm::dot(d, up))));
+    }
+    const float tall = std::max(2.0f * half.y, 2.0f * half.x / std::max(aspect, 0.01f));
+    return {centre, std::max(tall * margin, 0.5f)};
 }
 
 } // namespace dangine

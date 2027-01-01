@@ -18,7 +18,7 @@ struct AppConfig {
     // start and saved as it changes. Empty: nothing kept. Hidden runs (--hidden: tests, agents) never
     // read or write it, so they cannot disturb the layout a person arranged.
     std::string imguiLayoutFile;
-    bool engineMenuOpen = false; // the engine menu (F12, debug builds) showing from the start (the engine without a game)
+    bool engineMenuOpen = false; // the engine menu (F2, debug builds) showing from the start (the engine without a game)
 };
 
 // A rectangle of the window in pixels, origin top-left.
@@ -106,6 +106,9 @@ bool presentNow();
 // Debug builds on Windows: C runtime asserts and abort() print to stderr and stop the process instead
 // of opening a dialog (run calls it; test runners call it first). Elsewhere it does nothing.
 void reportRuntimeAssertsToStderr();
+// Where the last C++ exception on this thread was thrown, a line a frame (function, file, line), or ""
+// (not Windows; none yet): the frame loop's catch reports it with the error (engine.cpp's guarded).
+std::string lastThrowStack();
 
 // Where the game's frame was drawn last frame, in window pixels (inside sceneArea, letterboxed):
 // for overlays drawn with ImGui over the picture.
@@ -114,7 +117,7 @@ ScreenRect sceneRect();
 // Decides the low-res frame's size each frame, in place of r_width / r_height / r_fit: gets the
 // engine's choice (from those cvars) and the scene area's size in window pixels, returns the size to
 // use. The UI scale (ui_scale 0) follows the returned height. For a module that sizes the frame
-// itself (dangine_pixelcam zooms by the frame's height); it runs before onRender, between frames.
+// itself (the pixel camera zooms by the frame's height); it runs before onRender, between frames.
 using FrameSizeHook = std::function<glm::ivec2(glm::ivec2 engineSize, glm::vec2 area)>;
 // Sets the hook (empty: the engine's choice again).
 void setFrameSizeHook(FrameSizeHook hook);

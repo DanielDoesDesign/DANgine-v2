@@ -8,6 +8,8 @@
 
 namespace dangine {
 
+struct AABB;
+
 class IsoCamera : public BaseCamera {
 public:
     using BaseCamera::BaseCamera;
@@ -39,6 +41,17 @@ public:
     void detach() override;
     void attach(EntityId parent, const Transform& local) override;
     float viewMetres() const; // the ground the picture spans top to bottom
+    void setViewMetres(float metres); // ortho: the lens's height; perspective: the distance that spans it
+
+    // Framing a box (zoom extents): the point to look at (the box's centre) and the picture height
+    // (metres, top to bottom) that holds the whole box at its angles now, on a picture `aspect` wide
+    // per tall, with `margin` to spare (1.25: a quarter more). Ortho measure; a perspective view uses
+    // the height at the focus.
+    struct Framing {
+        glm::vec3 focus{0.0f};
+        float viewMetres = 0.0f;
+    };
+    Framing frame(const AABB& box, float aspect, float margin = 1.25f) const;
 
 protected:
     void followStep(float dt) override;

@@ -36,6 +36,7 @@ LootRng& lootRng() { return state().rng; }
 LootStats& lootStats() { return state().stats; }
 void onDropped(DroppedFn fn) { state().dropped.push_back(std::move(fn)); }
 void onCollected(CollectedFn fn) { state().collected.push_back(std::move(fn)); }
+void clearSubscribers() { state().dropped.clear(), state().collected.clear(); }
 
 std::vector<EntityId> dropItems(Scene& scene, const std::vector<Drop>& drops, const glm::vec3& at) {
     State& st = state();

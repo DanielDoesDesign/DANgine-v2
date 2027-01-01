@@ -67,6 +67,21 @@ std::string callStack(int skip) {
     return describe(addresses, count);
 }
 
+// Every C++ throw (exception code 0xE06D7363), seen before any catch: its frames kept (addresses
+// only, no symbols: cheap), so an exception that reaches the frame loop's catch says where it began.
+thread_local DWORD64 g_throwFrames[48];
+thread_local unsigned g_throwCount = 0;
+
+LONG WINAPI onThrow(EXCEPTION_POINTERS* info) {
+    if (info && info->ExceptionRecord && info->ExceptionRecord->ExceptionCode == 0xE06D7363) {
+        void* frames[48];
+        const USHORT count = CaptureStackBackTrace(1, 48, frames, nullptr);
+        for (USHORT i = 0; i < count; ++i) g_throwFrames[i] = reinterpret_cast<DWORD64>(frames[i]);
+        g_throwCount = count;
+    }
+    return EXCEPTION_CONTINUE_SEARCH; // only looking: the catch (or the crash report) goes on
+}
+
 // The call stack where the exception happened (its context), not the handler's.
 std::string faultStack(const CONTEXT* faulted) {
     if (!loadSymbols()) return callStack(0);
@@ -129,12 +144,21 @@ int __cdecl onRuntimeReport(int type, char* message, int* result) {
 } // namespace
 #endif
 
+std::string lastThrowStack() {
+#if defined(_WIN32)
+    return g_throwCount ? describe(g_throwFrames, g_throwCount) : std::string();
+#else
+    return {};
+#endif
+}
+
 void reportRuntimeAssertsToStderr() {
 #if defined(_WIN32)
     static bool installed = false;
     if (installed) return;
     installed = true;
     SetUnhandledExceptionFilter(onCrash);
+    AddVectoredExceptionHandler(0, onThrow); // last, after any other handler
 #if defined(_DEBUG)
     _CrtSetReportHook2(_CRT_RPTHOOK_INSTALL, onRuntimeReport);
     _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT); // abort(): no dialog either

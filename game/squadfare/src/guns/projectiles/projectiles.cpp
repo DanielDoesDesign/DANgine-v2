@@ -7,12 +7,14 @@
 #include "data/reflection.h"
 
 #include <dangine/data_tables.h>
+#include <dangine/design.h>
 #include <dangine/log.h>
 #include <dangine/particles/particles.h>
 #include <dangine/primitives.h>
 #include <dangine/scene.h>
 
 #include <utility>
+
 #include <vector>
 
 namespace squadfare {
@@ -42,15 +44,7 @@ void Projectiles::init(particles::ParticleSystem& particles) {
     onDataTableChanged("projectile_visuals", [this](const DataTable& t) {
         looks_.clear();
         meshes_.clear(); // made again with the new sizes and colours
-        for (int row = 0; row < t.rowCount(); ++row) {
-            Look l;
-            l.mesh = t.getString(row, "mesh", "dot");
-            l.radius = t.getFloat(row, "radius", 0.07f), l.height = t.getFloat(row, "height", 0.0f);
-            l.colour = {t.getFloat(row, "r", 1.0f), t.getFloat(row, "g", 1.0f), t.getFloat(row, "b", 1.0f)};
-            l.shadow = t.getFloat(row, "shadow", 0.05f);
-            l.effect = t.getString(row, "effect");
-            looks_[t.getString(row, "id")] = l;
-        }
+        for (int row = 0; row < t.rowCount(); ++row) looks_[t.getString(row, "id")] = readLook(t, row);
     });
     particles.define({.name = "impact", .count = 6, .speedMin = 0.5f, .speedMax = 1.5f, .lifeMin = 0.15f, .lifeMax = 0.3f,
                       .sizeStart = 0.05f, .sizeEnd = 0.02f, .colorStart = {0.8f, 0.8f, 0.75f, 1.0f}, .colorEnd = {0.5f, 0.5f, 0.5f, 1.0f},
@@ -60,6 +54,32 @@ void Projectiles::init(particles::ParticleSystem& particles) {
         spec.direction = i.normal;
         particles.burst(spec, i.at + i.normal * 0.02f);
     });
+}
+
+Projectiles::Look Projectiles::readLook(const DataTable& t, int row) {
+    Look l;
+    l.mesh = t.getString(row, "mesh", "dot");
+    l.radius = t.getFloat(row, "radius", 0.07f), l.height = t.getFloat(row, "height", 0.0f);
+    l.design = t.getString(row, "design");
+    l.colour = {t.getFloat(row, "r", 1.0f), t.getFloat(row, "g", 1.0f), t.getFloat(row, "b", 1.0f)};
+    l.shadow = t.getFloat(row, "shadow", 0.05f);
+    l.effect = t.getString(row, "effect");
+    return l;
+}
+
+bool Projectiles::lookMesh(const Look& look, MeshData& out) {
+    if (look.mesh == "cylinder") out = prim::cylinder(look.radius, look.radius, look.height, 16);
+    else if (look.mesh == "sphere") out = prim::sphere(look.radius, look.radius * 2.0f, 10, 6);
+    else if (look.mesh == "design") {
+        design::Design d;
+        std::string error;
+        if (!design::load(look.design, d, &error)) {
+            log::warn("squadfare: projectile_visuals design '{}': {}", look.design, error);
+            return false;
+        }
+        out = design::mesh(d);
+    } else return false;
+    return !out.vertices.empty();
 }
 
 void Projectiles::dress(Scene& scene) {
@@ -75,13 +95,13 @@ void Projectiles::dress(Scene& scene) {
         const Look& look = it == looks_.end() ? kDot : it->second;
         const Transform& t = *reg.get<Transform>(e);
         reg.add<PrevPose>(e, {t.position, t.yawDeg}); // drawn blended between ticks, as the camera
-        if (look.mesh == "cylinder" || look.mesh == "sphere") {
-            auto mesh = meshes_.find(name);
-            if (mesh == meshes_.end()) {
-                const MeshData data = look.mesh == "cylinder" ? prim::cylinder(look.radius, look.radius, look.height, 16)
-                                                                    : prim::sphere(look.radius, look.radius * 2.0f, 10, 6);
-                mesh = meshes_.emplace(name, prim::draw3D(*scene.renderer, data, look.colour)).first;
-            }
+        auto mesh = meshes_.find(name);
+        if (mesh == meshes_.end() && look.mesh != "dot") {
+            MeshData data;
+            // A design brings its own colours; a plain shape takes the row's.
+            if (lookMesh(look, data)) mesh = meshes_.emplace(name, prim::draw3D(*scene.renderer, data, look.mesh == "design" ? glm::vec3(1.0f) : look.colour)).first;
+        }
+        if (mesh != meshes_.end()) {
             reg.add<Draw3D>(e, mesh->second);
         } else {
             reg.add<SpriteVisual>(e, {.texture = dotSprite(*scene.renderer, look.colour), .size = glm::vec2(look.radius * 2.0f), .lift = -look.radius,

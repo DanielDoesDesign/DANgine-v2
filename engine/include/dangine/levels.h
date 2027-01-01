@@ -91,10 +91,14 @@ nlohmann::ordered_json newLevelDocument(const std::string& name, const nlohmann:
 std::string levelKindOf(const nlohmann::json& level);
 std::string levelSizeOf(const nlohmann::json& level);
 
-// Loads `name` and places the player (levelHooks.placePlayer) at spawn point `spawn` ("start" if unknown).
-// False (logged) on failure: a missing or unparsable file leaves the old level; one that fails while
+// Loads `name`; the Player (its own body: the free camera) stands at spawn point `spawn` ("start" if
+// unknown). Nobody is possessed: scene.playerEntity is none until the game makes one
+// (docs/design/LEVEL_START.md); levelHooks.levelLoaded runs last. False (logged) on failure: a missing or unparsable file leaves the old level; one that fails while
 // building leaves it cleared.
 bool loadLevel(Scene& scene, const std::string& name, const std::string& spawn = "start");
+// A new scene.playerEntity where the Player stands (Name "player", a Transform): a game that has its
+// player arrive with the level (the sandbox, the visitor) calls it from levelHooks.levelLoaded.
+EntityId makePlayerEntity(Scene& scene);
 // The player goes to a level (a door, a portal, the `level` command): loadLevel, then levelHooks.entered
 // (the game's greeting). The editor's reloads call loadLevel alone.
 bool enterLevel(Scene& scene, const std::string& name, const std::string& spawn = "start");

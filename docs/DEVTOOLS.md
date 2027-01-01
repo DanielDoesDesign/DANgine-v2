@@ -34,7 +34,7 @@ wait), `until` (a watch condition, as `run_script`'s: `{"watch": "sf_match", "eq
 `max_frames`, 600, as an error with the value read) or `then` (commands run after the wait, their output
 appended; one frame by default). For UI that updates as it draws, or a change that lands next tick:
 ```json
-{"command": "ed_asset assets_dev/sprites/male.json all", "frames": 2, "then": "ed_asset"}
+{"command": "ed_asset assets/sprites/male.json all", "frames": 2, "then": "ed_asset"}
 {"command": "ent_set 24 Health.value 500", "frames": 2, "then": "status match"}
 ```
 

@@ -189,7 +189,7 @@ LookScope::~LookScope() {
 
 void registerEngineLook() {
     CVarRegistry& c = cvars();
-    c.add("dev_theme", "Retro", "the engine's ImGui tooling (F12 menu, console, overlay): theme preset (Retro, Dark, Light, Classic, Slate)");
+    c.add("dev_theme", "Retro", "the engine's ImGui tooling (F2 menu, console, overlay): theme preset (Retro, Dark, Light, Classic, Slate)");
     c.add("dev_font", "Inter", "the engine's ImGui tooling: font (fonts/ next to the executable, or an installed Windows UI font)");
     c.add("dev_font_size", "16", "the engine's ImGui tooling: text size in pixels (10..32)");
     for (const char* cvar : {"dev_theme", "dev_font", "dev_font_size"}) persistEngineSetting(cvar);

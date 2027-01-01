@@ -44,7 +44,19 @@ const Draw3D& uploadOnce(Renderer& r, const void* key, const MeshData& mesh) {
 
 } // namespace
 
-std::vector<LookMesh> lookMeshes(Renderer& r, AssetCache& assets, const PrefabLook& look) {
+std::vector<LookSprite> lookSprites(Renderer& r, AssetCache& assets, const PrefabLook& look) {
+    std::vector<LookSprite> out;
+    for (const PrefabLook::Part& p : look.parts) {
+        if (p.kind != PrefabLook::Kind::Sprite) continue;
+        const TextureHandle tex = p.texture ? p.texture : p.path.empty() ? 0 : assets.texture(r, p.path);
+        if (!tex) continue;
+        out.push_back({tex, p.offset, {p.size.x, p.size.y}, p.uv, p.colour, p.faceCamera ? SpriteFacing::Camera : SpriteFacing::Upright, p.lift,
+                       p.depthOffset});
+    }
+    return out;
+}
+
+std::vector<LookMesh> lookMeshes(Renderer& r, AssetCache& assets, const PrefabLook& look, bool spritesAsCards) {
     std::vector<LookMesh> out;
     for (const PrefabLook::Part& p : look.parts) {
         switch (p.kind) {
@@ -69,8 +81,9 @@ std::vector<LookMesh> lookMeshes(Renderer& r, AssetCache& assets, const PrefabLo
             break;
         }
         case PrefabLook::Kind::Sprite: {
+            if (!spritesAsCards) break;
             static const MeshData unit = card();
-            const TextureHandle tex = p.path.empty() ? 0 : assets.texture(r, p.path);
+            const TextureHandle tex = p.texture ? p.texture : p.path.empty() ? 0 : assets.texture(r, p.path);
             if (!tex) break;
             const Draw3D& d = uploadOnce(r, &unit, unit);
             out.push_back({d.mesh, tex, p.colour, partMatrix(p, p.lift, {p.size.x, p.size.y, 1.0f}), d.boundsMin, d.boundsMax});

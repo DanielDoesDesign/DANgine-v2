@@ -1,6 +1,6 @@
 #pragma once
 // Mob archetypes (archetypes_mob/: zombie_grunt.tres, its MobStrategy, the melee weapon): one row
-// of assets/data/mobs.csv each. The factory builds a mob from its archetype.
+// of assets/agents/<id>.json ("mob") each. The factory builds a mob from its archetype.
 #include <string>
 #include <string_view>
 #include <vector>
@@ -10,12 +10,9 @@ namespace squadfare {
 struct MobArchetype {
     std::string id;
     std::string brain = "melee_enemy"; // a registered brain type (ai/brain.h)
-    std::string visual = "MaleSpear";  // a characters.json id
-    // AgentVisualConfig.proto_mesh_scene: a placeholder model drawn instead of the sprite sheet
-    // (agents/visual/proto_mesh.h); "" none. The scout's ghost, the brute's robot.
-    std::string protoMesh;
+    // Its look: the file's "visual" object (agents/visual/visual_config.h, the visuals table).
     int health = 100;
-    float speedFactor = 0.3f;          // times the player's base speed (movement.csv)
+    float speedFactor = 0.3f;          // times the base speed (agents/agent.json, movement)
     float mass = 1.0f;                 // agent_stat_config.gd: knockback / mass, gravity x mass
     // The melee brain (melee_enemy_brain.gd, mob_strategy.gd).
     float aggroRadius = 15.0f;
@@ -33,7 +30,7 @@ struct MobArchetype {
     std::string loot = "basic_enemy";  // a loot table; "-" for none
 };
 
-// Every row of mobs.csv (the engine's table store), kept in step with the table: mobs spawned after
+// Every row of the mobs table (the engine's table store), kept in step with the table: mobs spawned after
 // an edit use it.
 const std::vector<MobArchetype>& mobArchetypes();
 const MobArchetype* findMobArchetype(std::string_view id);

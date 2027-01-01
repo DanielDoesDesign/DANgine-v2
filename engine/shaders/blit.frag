@@ -9,13 +9,15 @@ layout(location = 0) uniform vec4 uSource;  // shown part: x, y (from the bottom
 layout(location = 1) uniform vec2 uRegion;  // the frame's size in pixels
 layout(location = 2) uniform int uFilter;   // 0 nearest, 1 smooth pixel (needs a bilinear sampler)
 layout(location = 3) uniform float uContrast; // Renderer::setContrast: away from mid-grey, 1 = as made
+layout(location = 4) uniform int uAlpha;      // 1: keep the source's alpha (upscaleSubViewport's blend), 0: opaque
 
 vec3 contrast(vec3 c) { return clamp((c - 0.5) * uContrast + 0.5, 0.0, 1.0); }
 
 void main() {
     vec2 tx = uSource.xy + vUV * uSource.zw; // frame pixel coordinate
     if (uFilter == 0) {
-        oColor = vec4(contrast(texelFetch(uTex, clamp(ivec2(floor(tx)), ivec2(0), ivec2(uRegion) - 1), 0).rgb), 1.0);
+        vec4 c = texelFetch(uTex, clamp(ivec2(floor(tx)), ivec2(0), ivec2(uRegion) - 1), 0);
+        oColor = vec4(contrast(c.rgb), uAlpha == 1 ? c.a : 1.0);
         return;
     }
     // Smooth pixel, after t3ssel8r (https://youtu.be/d6tp43wZqps): sample each texel's centre, except
@@ -25,5 +27,6 @@ void main() {
     vec2 t = tx - 0.5 * box;
     vec2 offset = smoothstep(vec2(1.0) - box, vec2(1.0), fract(t));
     vec2 p = clamp(floor(t) + 0.5 + offset, vec2(0.5), uRegion - 0.5); // never into the storage beyond the frame
-    oColor = vec4(contrast(textureLod(uTex, p / vec2(textureSize(uTex, 0)), 0.0).rgb), 1.0);
+    vec4 c = textureLod(uTex, p / vec2(textureSize(uTex, 0)), 0.0);
+    oColor = vec4(contrast(c.rgb), uAlpha == 1 ? c.a : 1.0);
 }

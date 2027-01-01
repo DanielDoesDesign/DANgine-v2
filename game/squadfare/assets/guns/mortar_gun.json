@@ -1,0 +1,29 @@
+{
+  "gun": 1,
+  "id": "mortar_gun",
+  "model": "assets/models/guns/mortar_gun/mortar_gun.obj",
+  "scale": 1.0,
+  "projectile": "mortar",
+  "grip": {
+    "pos": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "muzzle": {
+    "pos": [
+      0.0,
+      0.0998,
+      0.6052
+    ]
+  },
+  "muzzle_effect": "",
+  "aim": {
+    "mode": "direct",
+    "recoil": 0,
+    "recoil_max": 0,
+    "recoil_recover": 0,
+    "radius": 10.0
+  }
+}

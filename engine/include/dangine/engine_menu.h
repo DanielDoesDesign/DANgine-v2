@@ -2,9 +2,9 @@
 // The engine menu: a bar across the top of the window (File, Edit, View, the app's own menus,
 // Settings, About) with drop-down menus. Settings is a click: the engine's settings window
 // (settings_dialog.h; pages Display, Rendering, Debug, and those added with addEngineSettingsPage). The engine's loop draws it over whatever app runs, the game included: it is
-// the way into the engine. F12 shows and hides it.
+// the way into the engine. F2 shows and hides it.
 //
-// Debug builds only (DANGINE_ENGINE_MENU). In a release build there is no menu, F12 does nothing and
+// Debug builds only (DANGINE_ENGINE_MENU). In a release build there is no menu, F2 does nothing and
 // addEngineMenuItem keeps nothing, so apps call it the same way in both.
 #include <functional>
 #include <string>
@@ -17,7 +17,7 @@ struct EngineMenuItem {
     std::string label;
     std::function<void()> run;
     std::function<bool()> checked;  // optional: shown with a tick when true
-    std::string shortcut;           // optional: shown on the right ("F4")
+    std::string shortcut;           // optional: shown on the right ("Tab")
 };
 
 // Adds an item at the end of its menu.
@@ -34,7 +34,7 @@ void persistEngineSetting(const char* cvar);
 void holdEngineSetting(const char* cvar);
 // Whether this build has the menu (a debug build).
 bool engineMenuAvailable();
-// True while F12 > Settings > Bindings waits for a key: the engine's keys do nothing then.
+// True while F2 > Settings > Bindings waits for a key: the engine's keys do nothing then.
 bool engineBindingCapture();
 bool engineMenuOpen();
 void setEngineMenuOpen(bool open); // does nothing without the menu

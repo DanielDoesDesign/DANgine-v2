@@ -93,7 +93,7 @@ public:
         const Canvas2D r = f.frame.renderer.pixel2d();
         const glm::vec2 ui = r.size();
         constexpr std::string_view kTitle = "DANgine - no game running";
-        const std::string_view hint = engineMenuAvailable() ? "F12: the engine menu   `: the console" : "`: the console";
+        const std::string_view hint = engineMenuAvailable() ? "F2: the engine menu   `: the console" : "`: the console";
         r.drawText(std::floor((ui.x - textWidth(kTitle)) * 0.5f), std::floor(ui.y * 0.5f - 8.0f), kTitle, {0.9f, 0.9f, 0.9f, 1.0f});
         r.drawText(std::floor((ui.x - textWidth(hint)) * 0.5f), std::floor(ui.y * 0.5f + 6.0f), hint, {0.55f, 0.55f, 0.6f, 1.0f});
     }
@@ -103,7 +103,7 @@ public:
 
 void registerIntroCvar() {
     cvars().add("intro", "1", "the engine's intro splash before the game: 0 straight in, 1 on (hidden runs and the studio skip it), 2 even in hidden runs (tests); "
-                              "kept between runs (F12 > Settings > Display: Skip intro)");
+                              "kept between runs (F2 > Settings > Display: Skip intro)");
 }
 
 void addEngineIntro(SceneMachine& machine, std::string next) {

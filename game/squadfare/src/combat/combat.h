@@ -9,7 +9,6 @@
 #include "common/damage_labels.h"
 #include "gameplay_elements/training_target.h"
 #include "guns/gun_controller.h"
-#include "guns/gun_visual.h"
 #include "guns/projectiles/projectiles.h"
 #include "items/dropped_item.h"
 
@@ -26,17 +25,18 @@ class Combat {
 public:
     // Registers the modules, loads the tables, subscribes the parts to the modules' events.
     void init(dangine::Scene& scene);
-    // The fixed tick: the player's combat parts on a new level, the guns (firing at `aim`: the free
-    // cursor's ground point), the systems, dressing new projectiles and pickups.
-    // canFire false: the click is someone else's (placing a building).
-    void update(dangine::Scene& scene, float dt, const glm::vec3* aim = nullptr, bool canFire = true);
+    // A new level: the last one's targets, numbers and effects went with it.
+    void levelLoaded();
+    // The fixed tick: every agent's guns (by its intent), the systems, dressing new projectiles and
+    // pickups.
+    void update(dangine::Scene& scene, float dt);
     // The particles, after the level with its camera.
     void draw(dangine::Renderer& r, float alpha);
     // Floating damage numbers, inside the pixel camera's screen UI (beginScreenUI .. endScreenUI).
     void drawNumbers(const dangine::pixelcam::PixelCamera& camera, const dangine::Canvas2D& r) const { labels_.draw(camera, r); }
     // The particle pool, shared with the game's other effects (the jetpack's plume).
     dangine::particles::ParticleSystem& particles() { return particles_; }
-    GunController& guns() { return guns_; }
+    GunSystem& guns() { return guns_; }
 
 private:
     dangine::particles::ParticleSystem particles_;
@@ -44,8 +44,7 @@ private:
     DroppedItems items_;
     DamageLabels labels_;
     TrainingTargets targets_;
-    GunController guns_;
-    GunVisual gunVisual_; // the gun in hand
+    GunSystem guns_;
 };
 
 } // namespace squadfare

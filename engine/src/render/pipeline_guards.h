@@ -40,7 +40,7 @@ private:
 };
 
 // Guard 4, ImGui stays off the picture. Before ImGui::Render the engine counts the vertices on ImGui's
-// background and foreground lists (the main viewport's). Only the dev tools UI (C3: the F12 overlay, the
+// background and foreground lists (the main viewport's). Only the dev tools UI (C3: the F2 overlay, the
 // engine menu, the control banner, the console, the Profiler) and the editor UI (D2) may draw there, each
 // inside an ImGuiListsAllowed scope; anything left over trips the assert.
 namespace imgui_lists {

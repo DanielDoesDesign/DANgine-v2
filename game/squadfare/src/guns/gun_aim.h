@@ -1,6 +1,7 @@
 #pragma once
-// How each gun's arm angle follows the cursor (assets/data/gun_aim.csv; not the source's: the iso
-// camera's aim aid). The cursor's ray meets the level (AimController::ground); the gun aims there:
+// How each gun's arm angle works back from its agent's aim spot (each gun file's "aim"; not the
+// source's: there the wheel set a pitch level). The spot is the agent's AimController's (on the level,
+// within `radius` of the body: the source's aim_radius, GunController.update_aim_radius):
 //   direct        the arm points straight at that point (the disc: down at the ground by a target,
 //                 Tribes-style, while flying)
 //   first_bounce  the arm's angle whose shot first touches the level at that point (the grenade:
@@ -18,6 +19,7 @@ enum class AimMode { Direct, FirstBounce };
 struct GunAim {
     AimMode mode = AimMode::Direct;
     float recoil = 0.0f, recoilMax = 0.0f, recoilRecover = 0.0f; // degrees, degrees, degrees / s
+    float radius = 3.0f; // the aim spot's farthest from the body, metres (AimController.radius: 3)
 };
 
 const GunAim& gunAim(const std::string& gunId);

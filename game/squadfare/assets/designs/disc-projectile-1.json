@@ -1,0 +1,44 @@
+{
+  "design": 1,
+  "grid": {
+    "cell": 1.0,
+    "cells": 8
+  },
+  "kind": "projectile",
+  "name": "disc-projectile-1",
+  "notes": "Disc Launcher Projectile",
+  "parts": [
+    {
+      "bottom": 0.029999999329447746,
+      "colour": [
+        0.229,
+        0.522,
+        0.897
+      ],
+      "height": 0.019999999552965164,
+      "middle": 0.05000000074505806,
+      "middle_at": 0.5,
+      "name": "cylinder",
+      "pos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "segments": 10,
+      "shape": "cylinder",
+      "top": 0.029999999329447746
+    }
+  ],
+  "references": [
+    {
+      "folder": "Weapons",
+      "name": "disc_launcher",
+      "source": "look"
+    },
+    {
+      "folder": "Agents",
+      "name": "player (three-piece)",
+      "source": "look"
+    }
+  ]
+}

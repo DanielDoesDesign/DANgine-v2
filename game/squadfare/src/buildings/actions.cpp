@@ -107,13 +107,14 @@ std::string whyNotBuildAt(const Scene& scene, const Occupancy& occ, int team, st
     return "";
 }
 
-EntityId build(Scene& scene, const Occupancy& occ, EntityId actor, std::string_view kind, const glm::vec3& spot, std::string* why, bool free) {
+EntityId build(Scene& scene, const Occupancy& occ, EntityId actor, std::string_view kind, const glm::vec3& spot, std::string* why, bool free,
+               std::optional<int> forTeam) {
     std::string no = whyNotBuild(scene, occ, actor, kind, spot, free);
     if (!no.empty()) {
         if (why) *why = std::move(no);
         return kNoEntity;
     }
-    const int team = teamOf(scene, actor);
+    const int team = forTeam ? *forTeam : teamOf(scene, actor);
     if (!free) spendGems(team, buildingCost(kind));
     const EntityId e = placeBuilding(scene, kind, spot, team);
     kInteractionsLog.at(e).info("{} built {} for team {}", actor, kind, team);

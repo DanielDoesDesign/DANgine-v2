@@ -10,11 +10,13 @@
 #include <dangine/editor/data_tables_window.h>
 
 #include <dangine/data_tables.h>
+#include <dangine/editor/asset_picker.h>
 #include <dangine/editor/editor.h>
 
 #include <dangine/console.h>
 #include <dangine/data_table.h>
 #include <dangine/devtools.h>
+#include <dangine/prefabs.h>
 #include <dangine/reflect.h>
 #include <dangine/tweaks.h>
 
@@ -80,6 +82,8 @@ struct State {
     std::uint64_t tweaksGeneration = 0; // tweaksGeneration() the highlights were built for
     std::map<std::string, std::map<std::string, std::string>> help; // table -> column -> description
     bool helpLoaded = false;
+    std::filesystem::file_time_type helpWritten{}; // the help file's time when read: read again when it moves
+    int helpCheckedFrame = -1;
 };
 
 State& state() {
@@ -120,19 +124,24 @@ std::string readFile(const std::filesystem::path& path, bool& ok) {
 // "- `damage`: text" describes one column.
 void loadHelp(State& st) {
     st.helpLoaded = true;
+    st.help.clear();
+    const std::filesystem::path path = source().helpFile ? source().helpFile() : std::filesystem::path();
+    std::error_code ec;
+    st.helpWritten = std::filesystem::last_write_time(path, ec);
     bool ok = false;
-    const std::string text = readFile(source().helpFile ? source().helpFile() : std::filesystem::path(), ok);
+    const std::string text = readFile(path, ok);
     if (!ok) return;
     std::string table;
     std::istringstream in(text);
     for (std::string line; std::getline(in, line);) {
         if (!line.empty() && line.back() == '\r') line.pop_back();
         if (line.starts_with("#")) {
-            table.clear();
+            // The heading's first word is the table: "## Weapons.csv", "## visuals: an archetype's look".
             const std::string l = lower(line);
-            for (const std::string& name : source().names()) {
-                if (l.find(name) != std::string::npos) table = name;
-            }
+            const std::size_t from = l.find_first_not_of("# ");
+            std::string word = from == std::string::npos ? std::string() : l.substr(from, l.find_first_of(" :(", from) - from);
+            if (word.ends_with(".csv")) word.resize(word.size() - 4);
+            table = word;
             continue;
         }
         if (table.empty()) continue;
@@ -155,6 +164,12 @@ const std::string& columnHelp(const std::string& table, const std::string& colum
     static const std::string none;
     State& st = state();
     if (!st.helpLoaded) loadHelp(st);
+    if (const int frame = ImGui::GetFrameCount(); frame != st.helpCheckedFrame) { // once a frame: the file edited? read it again
+        st.helpCheckedFrame = frame;
+        std::error_code ec;
+        const auto written = std::filesystem::last_write_time(source().helpFile ? source().helpFile() : std::filesystem::path(), ec);
+        if (!ec && written != st.helpWritten) loadHelp(st);
+    }
     const auto t = st.help.find(table);
     if (t == st.help.end()) return none;
     const auto c = t->second.find(column);
@@ -285,7 +300,9 @@ void sync(Sheet& s) {
     bool fromDisk = false;
     if (text != s.savedText && text != s.mine) {
         bool ok = false;
-        const std::string disk = readFile(source().path(s.name), ok);
+        std::string disk;
+        if (source().fileText) ok = source().fileText(s.name, disk);
+        else disk = readFile(source().path(s.name), ok);
         DataTable file;
         std::string error;
         fromDisk = ok && file.parse(disk, error) && file.serialize() == text;
@@ -314,7 +331,9 @@ void flushTweaks(Sheet& s);
 
 std::vector<Sheet>& sheets() {
     State& st = state();
-    if (st.sheets.empty()) {
+    // The source registers with the studio's shell or level (editor_host.cpp); a panel may draw a frame
+    // before that (the studio reopened on the Tables tab): no tables yet, not a call to an empty source.
+    if (st.sheets.empty() && source().names) {
         for (const std::string& name : source().names()) {
             if (!source().table || !source().table(name)) continue;
             Sheet& s = st.sheets.emplace_back();
@@ -626,6 +645,13 @@ void cellUi(Sheet& s, DataTable& t, int row, int c) {
     const Column& col = s.columns[static_cast<std::size_t>(c)];
     const std::string& text = t.cell(row, c);
     ImGui::SetNextItemWidth(-FLT_MIN);
+    // A column holding an asset's path (setTableColumnAsset): the resource picker, named
+    // "<table>.<row id>.<column>" (ed_pick addresses it by that).
+    if (const std::string kinds = tableColumnAsset(s.name, t.columnName(c)); !kinds.empty()) {
+        std::string value = text;
+        if (assetField(std::format("{}.{}.{}", s.name, t.id(row), t.columnName(c)).c_str(), value, assetKindsFromText(kinds))) setCell(s, row, c, value);
+        return;
+    }
     // A column the game offers choices for (the sandbox: a weapon's attack clips).
     static const std::vector<std::string> kNoChoices;
     const std::vector<std::string>& choices = source().choices ? source().choices(s.name, t.columnName(c)) : kNoChoices;
@@ -887,6 +913,14 @@ void registerDataTablesCommands() {
     src.reload = [](std::string_view name, std::string& message) { return reloadDataTable(name, message); };
     src.write = [](std::string_view name, const DataTable& table, std::string& message) { return writeDataTable(name, table, message); };
     src.helpFile = [] { return dataTablePath("README").replace_extension(".md"); };
+    src.fileText = [](std::string_view name, std::string& out) { return dataTableFileText(name, out); };
+    // A column set to pick from a choice list (setTableColumnChoices): the list as it is now.
+    src.choices = [](std::string_view table, std::string_view column) -> const std::vector<std::string>& {
+        static std::vector<std::string> shown;
+        const std::string list = tableColumnChoices(table, column);
+        shown = list.empty() ? std::vector<std::string>{} : paramChoices(list);
+        return shown;
+    };
     registerDataTablesCommands(std::move(src));
 }
 
@@ -1072,7 +1106,7 @@ void dataTablesContents() {
 void dataTablesQuickPanel() {
     bool inPlay = quickTablesInPlay();
     if (ImGui::Checkbox("Show in play", &inPlay)) setQuickTablesInPlay(inPlay);
-    ImGui::SetItemTooltip("Keep this panel over the game after Quick Edit closes (F4)");
+    ImGui::SetItemTooltip("Keep this panel over the game after Quick Edit closes (Tab)");
     bool any = false;
     for (Sheet& s : sheets()) {
         DataTable& t = *tableOf(s);
@@ -1127,11 +1161,9 @@ void dataTablesQuickPanel() {
     if (!any) ImGui::TextDisabled("No pinned rows. Pin rows with the tick in the studio's Tables tab.");
 }
 
-void dataTablesRowPanel() {
-    State& st = state();
-    std::vector<Sheet>& list = sheets();
-    if (list.empty() || st.current < 0 || st.current >= static_cast<int>(list.size())) return ImGui::TextDisabled("No data tables loaded");
-    Sheet& s = list[static_cast<std::size_t>(st.current)];
+namespace {
+// A row of `s` as a form under its table's Save / Revert / Undo (the side panel, an inspector's).
+void rowForm(Sheet& s, int row, const char* pickNote) {
     DataTable& t = *tableOf(s);
     const float em = ImGui::GetFontSize();
     ImGui::Text("%s", s.name.c_str());
@@ -1151,13 +1183,18 @@ void dataTablesRowPanel() {
     else ImGui::TextDisabled("saved");
     if (!s.status.empty()) ImGui::TextDisabled("%s", s.status.c_str());
     ImGui::Separator();
-    const int row = s.selected;
-    if (row < 0 || row >= t.rowCount()) return ImGui::TextDisabled("Click a row's id to edit it here.");
+    if (row < 0 || row >= t.rowCount()) return ImGui::TextDisabled("%s", pickNote);
     ImGui::Text("Row  %s", t.id(row).c_str());
     if (!ImGui::BeginTable("##row", 2, ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY)) return;
     ImGui::TableSetupColumn("column", ImGuiTableColumnFlags_WidthFixed, em * 9.0f);
     ImGui::TableSetupColumn("value", ImGuiTableColumnFlags_WidthStretch);
+    const auto cellOf = [&](std::string_view column) {
+        const int c = t.findColumn(column);
+        return c < 0 ? std::string() : t.cell(row, c);
+    };
     for (int c = 1; c < t.columnCount(); ++c) {
+        if (!tableColumnShown(s.name, t.columnName(c), cellOf)) continue; // not a field of the choice made
+        const std::string locked = tableColumnLocked(s.name, t.columnName(c));
         ImGui::TableNextRow();
         ImGui::PushID(c);
         ImGui::TableSetColumnIndex(0);
@@ -1167,11 +1204,32 @@ void dataTablesRowPanel() {
         ImGui::TableSetColumnIndex(1);
         std::string was;
         const Mark mark = markCell(s, t, row, c, was);
+        ImGui::BeginDisabled(!locked.empty());
         cellUi(s, t, row, c);
+        ImGui::EndDisabled();
+        if (!locked.empty()) ImGui::SetItemTooltip("%s", locked.c_str());
         wasTooltip(mark, was);
         ImGui::PopID();
     }
     ImGui::EndTable();
+}
+} // namespace
+
+void dataTablesRowPanel() {
+    State& st = state();
+    std::vector<Sheet>& list = sheets();
+    if (list.empty() || st.current < 0 || st.current >= static_cast<int>(list.size())) return ImGui::TextDisabled("No data tables loaded");
+    Sheet& s = list[static_cast<std::size_t>(st.current)];
+    rowForm(s, s.selected, "Click a row's id to edit it here.");
+}
+
+void dataTablesRowForm(std::string_view table, std::string_view row) {
+    if (!dataTablesRegistered()) return ImGui::TextDisabled("No data tables");
+    Sheet* s = findSheet(table);
+    if (!s || !tableOf(*s)) return ImGui::TextDisabled("No table %.*s", static_cast<int>(table.size()), table.data());
+    ImGui::PushID(s->name.c_str());
+    rowForm(*s, tableOf(*s)->findRow(row), std::format("{} has no row '{}'", s->name, row).c_str());
+    ImGui::PopID();
 }
 
 } // namespace dangine

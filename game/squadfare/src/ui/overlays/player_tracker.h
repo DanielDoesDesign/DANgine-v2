@@ -1,5 +1,5 @@
 #pragma once
-// A test of the screen layer's world-anchored sprites (dangine_pixelcam's ScreenSprite): a small
+// A test of the screen layer's world-anchored sprites (the pixel camera's ScreenSprite): a small
 // picture over the player's head at the world's resolution (a pixel a texel). It is not in the world: an
 // entity parented to the player (the offset above the head) with a ScreenSprite, drawn on the
 // screen layer, growing and shrinking with the zoom. sf_tracker shows or hides it (no key: H is the source's t_down); the HUD says

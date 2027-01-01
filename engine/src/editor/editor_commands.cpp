@@ -1,8 +1,10 @@
+#include <dangine/editor/asset_picker.h>
 #include <dangine/editor/asset_viewer.h>
 #include <dangine/editor/audio_player.h>
 #include <dangine/editor/editor_commands.h>
 #include <dangine/editor/editor_look.h>
 #include <dangine/editor/level_files.h>
+#include <dangine/editor/mockup.h>
 #include <dangine/editor/studio_workspace.h>
 #include <dangine/levels.h>
 #include <dangine/ui_preview.h>
@@ -21,6 +23,8 @@ void registerEditorCommands(Editor& editor) {
     editor.registerTweakBakeCommands();
     registerAudioPlayerCommands(); // ed_audio
     registerAssetViewerCommands(); // ed_asset
+    registerAssetPickerCommands(); // ed_pick
+    registerMockupCommands();      // ed_mockup
     // The editor is blocked where no level runs (a menu, a loading screen): its watches read 0 there.
     const auto watch = [ed](std::string_view name, std::function<double()> get, std::string_view description) {
         dangine::watch(name, [ed, get = std::move(get)] { return ed->hasScene() ? get() : 0.0; }, description);
@@ -32,14 +36,14 @@ void registerEditorCommands(Editor& editor) {
     watch("ed_profile", [] { return editorLookDockedLaptop(); }, "editor: the bar's look profile switch, 0 Docked, 1 Laptop (-1: no profiles of those names)");
     watch("ed_light", [] { return editorLookLight() ? 1.0 : 0.0; }, "editor: 1 while its look is light (the bar's Light / Dark switch, or a light theme)");
     watch("ed_selected", [ed] { return static_cast<double>(ed->selected()); }, "editor: selected entity index (-1 none)");
-    watch("ed_tab", [ed] { return static_cast<double>(ed->studioTab()); }, "editor: the studio's tab (0 Level, 1 Tables, 2 UI, 3 Effects, 4 Assets, 5 Brain)");
-    console().addCommand("ed_tab", "ed_tab [level|tables|ui|effects|assets|brain]: show or switch the studio's tab (audio: the Assets tab, where the player is)",
+    watch("ed_tab", [ed] { return static_cast<double>(ed->studioTab()); }, "editor: the studio's tab (0 Level, 1 Tables, 2 UI, 3 Effects, 4 Assets, 5 AI, 6 Design, 7 Weapons, 8 Playground, 9 Agents)");
+    console().addCommand("ed_tab", "ed_tab [level|ui|effects|design|tables|agents|weapons|ai|assets|playground]: show or switch the studio's tab (audio: the Assets tab, where the player is; brain and mockup: the old names of ai and design)",
                          [ed](const Console::Args& a, std::string& out) {
                              if (a.size() > 1) {
                                  using T = Editor::StudioTab;
-                                 ed->setStudioTab(a[1] == "tables" ? T::Tables : a[1] == "ui" ? T::Ui : a[1] == "effects" ? T::Effects : a[1] == "audio" || a[1] == "assets" ? T::Assets : a[1] == "brain" ? T::Brain : T::Level);
+                                 ed->setStudioTab(a[1] == "tables" ? T::Tables : a[1] == "ui" ? T::Ui : a[1] == "effects" ? T::Effects : a[1] == "audio" || a[1] == "assets" ? T::Assets : a[1] == "ai" || a[1] == "brain" ? T::Ai : a[1] == "design" || a[1] == "mockup" ? T::Design : a[1] == "weapons" ? T::Weapons : a[1] == "playground" ? T::Playground : a[1] == "agents" ? T::Agents : T::Level);
                              }
-                             static const char* kNames[] = {"level", "tables", "ui", "effects", "assets", "brain"};
+                             static const char* kNames[] = {"level", "tables", "ui", "effects", "assets", "ai", "design", "weapons", "playground", "agents"};
                              out += std::format("tab {}\n", kNames[static_cast<int>(ed->studioTab())]);
                          });
     console().addCommand("ed_select", "ed_select <entity>: select an entity as a click in the view would (a level one as its entry, a spawned one in the scene tree)",
@@ -50,8 +54,13 @@ void registerEditorCommands(Editor& editor) {
                          });
     console().addCommand("ed_effects", "ed_effects: the studio's Effects tab: the effect open, its emitters, the preview",
                          [](const Console::Args&, std::string& out) {
-                             const StudioEffects* fx = studioEffects();
+                             const StudioWorkspace* fx = studioWorkspace("Effects");
                              out += fx && fx->describe ? fx->describe() : std::string("no effects editor in this game\n");
+                         });
+    console().addCommand("ed_weapons", "ed_weapons: the studio's Weapons tab: the gun open, its points and links, the bench",
+                         [](const Console::Args&, std::string& out) {
+                             const StudioWorkspace* ws = studioWorkspace("Weapons");
+                             out += ws && ws->describe ? ws->describe() : std::string("no weapons tab in this game\n");
                          });
     watch("env_hour", [ed] { return static_cast<double>(ed->scene().world.hour); }, "the day/night cycle's hour now (0..24; the Lighting panel)");
     watch("env_lights", [ed] { return static_cast<double>(ed->scene().world.view.shownLights); }, "point and spot lights on the lit meshes last frame (the nearest 32)");

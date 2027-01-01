@@ -19,12 +19,10 @@ struct Scene;
 
 namespace squadfare {
 
-class GunController;
 class Match;
 
 struct HudSource {
     dangine::Scene* scene = nullptr;
-    GunController* guns = nullptr;
     const Match* match = nullptr;
 };
 

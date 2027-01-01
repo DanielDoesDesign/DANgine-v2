@@ -1,4 +1,5 @@
 #include <dangine/editor/editor.h>
+#include <dangine/editor/scale_field.h>
 #include "editor/legacy/legacy.h"
 #include <dangine/editor/overlay.h>
 #include <dangine/editor/editor_look.h>
@@ -7,7 +8,9 @@
 #include <dangine/editor/audio_player.h>
 #include <dangine/editor/area_view.h>
 #include <dangine/editor/editor_math.h>
+#include <dangine/editor/asset_picker.h>
 #include <dangine/editor/asset_viewer.h>
+#include <dangine/editor/mockup.h>
 #include <dangine/editor/data_tables_window.h>
 #include <dangine/editor/studio_workspace.h>
 #include <dangine/editor/gizmo3d.h>
@@ -936,15 +939,23 @@ void Editor::setBlockY(float y) {
     changed();
 }
 
+void Editor::drawTabViews(Renderer& r) {
+    renderer_ = &r;
+    setAssetPickerRenderer(&r); // the picker's thumbnails and preview
+    assetPickerRender(r);       // the picker's model preview, a sub-viewport (only while it shows one)
+    const bool studio = studio_ || shell_; // the shell is the studio before its first level (studio_ comes with it)
+    if (studio && studioTab_ == StudioTab::Assets) assetViewerRender(r); // the Assets tab's 3D view, a sub-viewport
+    if (studio && studioTab_ == StudioTab::Design) mockupRender(r, scene_); // the Design tab's view (the mockup), a sub-viewport
+    if (studio && (studioTab_ == StudioTab::Effects || studioTab_ == StudioTab::Weapons || studioTab_ == StudioTab::Playground || studioTab_ == StudioTab::Agents)) // a filled tab's sub-viewports (its preview, its bench)
+        if (const StudioWorkspace* ws = studioWorkspace(studioTabName()); ws && ws->render) ws->render(r, scene_);
+}
+
 void Editor::draw(Renderer& r) {
     // Nothing is drawn into the low-res frame: the editor's lines and text are ImGui, its gizmo and
     // the chip's ghost go to the full-resolution overlay. Also records the frame's size, for
     // mapping the cursor into the 3D view.
     target_ = {r.targetWidth(), r.targetHeight()};
-    renderer_ = &r;
-    if (studio_ && studioTab_ == StudioTab::Assets && scene_) assetViewerRender(*scene_, r); // the Assets tab's 3D view, a sub-viewport
-    if (studio_ && studioTab_ == StudioTab::Effects)
-        if (const StudioEffects* fx = studioEffects(); fx && fx->render) fx->render(r); // the Effects tab's preview, a sub-viewport
+    drawTabViews(r);
     if (ownsCamera()) r.setCamera(viewCamera()); // the thumbnails may have used their own since the world
     static const CVar* wire = cvars().find("ed_wire");
     static const CVar* wireAlpha = cvars().find("ed_wire_alpha");
@@ -1271,7 +1282,7 @@ void Editor::simBadge() const {
     ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(at.x, y), ImVec2(at.x + size, y + size), kColours[static_cast<int>(sim_)], 2.0f);
     ImGui::Dummy(ImVec2(size, ImGui::GetTextLineHeight()));
     if (ImGui::IsItemHovered()) {
-        static const char* kHints[] = {"F4 launches the level from the player start", "F4 resumes the game where it was", "F10: the studio"};
+        static const char* kHints[] = {"Tab launches the level from the player start", "Tab resumes the game where it was", "F4: the studio"};
         ImGui::SetTooltip("Game: %s\n%s", simStateName(sim_), kHints[static_cast<int>(sim_)]);
     }
 }
@@ -1282,6 +1293,7 @@ void Editor::setShell(bool on, Renderer* r) {
 }
 
 void Editor::imgui() {
+    gameShown_ = false; // set again by gameFrame if a tab shows the game this frame; the next render reads it
     if (shell_ && !active_) return studioUi(); // the level still loading: the shell only
     if (!active_) return;
     hoverShown_ =std::exchange(hover_, std::string()); // last frame's, for the status bar
@@ -1373,6 +1385,11 @@ void Editor::studioMenuBar() {
             }
             ImGui::EndMenu();
         }
+        if (ImGui::MenuItem("Close level")) {
+            if (unsaved().any() || dirty_) closeAsk_ = true;
+            else closeLevel_ = true;
+        }
+        ImGui::SetItemTooltip("The game stops and goes; the studio waits with the level picker in its view");
         ImGui::Separator();
         if (ImGui::MenuItem("Data tables")) setStudioTab(StudioTab::Tables); // the Tables tab
         ImGui::Separator();
@@ -1401,6 +1418,8 @@ void Editor::studioMenuBar() {
             if (ImGui::MenuItem("Camera: fly", flyKey.c_str(), flying())) view_.setMode(*scene_, EditorViewMode::Fly);
             if (view_.isoView(*scene_) && ImGui::MenuItem("Free rotation", nullptr, view_.freeRotation())) // middle drag turns the iso view
                 setFreeRotation(!view_.freeRotation());
+            if (view_.isoView(*scene_) && ImGui::MenuItem("Zoom extents while focusing", nullptr, zoomExtents_)) // a tree pick also zooms to fit
+                setZoomExtents(!zoomExtents_);
             ImGui::Separator();
         }
         if (has(edmod::Ortho) && ImGui::MenuItem("Four views", nullptr, maximized_.empty())) showOrtho_ = true, setMaximized("");
@@ -1412,7 +1431,7 @@ void Editor::studioMenuBar() {
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("Play")) {
-        if (ImGui::MenuItem("Play from the player start", "F4")) playRequested_ = true;
+        if (ImGui::MenuItem("Play from the player start", "Tab")) playRequested_ = true;
         if (ImGui::MenuItem("Edit in the full window, on foot", "Enter")) fullWindowRequested_ = true;
         ImGui::EndMenu();
     }
@@ -1461,7 +1480,7 @@ void Editor::studioStatusBar() {
     ImGui::TextUnformatted(status_.c_str());
     const float used = ImGui::GetItemRectMax().x - ImGui::GetWindowPos().x;
     const char* hint = looking_ ? "3D: mouse looks, WASD fly; let go for the cursor"
-                                : "3D: click selects, hold right click to fly; Enter: full window, F4: play";
+                                : "3D: click selects, hold right click to fly; Enter: full window, Tab: play";
     const std::string& fps = frameRateText();
     const float fpsW = ImGui::CalcTextSize("0000 fps  000.0 ms").x;
     const float hintX = io.DisplaySize.x - fpsW - ImGui::CalcTextSize(hint).x - em * 2.0f;
@@ -1484,9 +1503,10 @@ void Editor::studioUi() {
     DANGINE_ZONE("studio bars");
     if (ImGui::BeginViewportSideBar("##MainMenuBar", vp, ImGuiDir_Up, bar, kBar) && ImGui::BeginMenuBar()) {
         barHeight_ = ImGui::GetCurrentWindow()->MenuBarHeight;
-        if (shell_) { // the menus there, not open yet
+        if (shell_) { // the menus there, not open yet (with no game, File opens a level)
+            if (picker_) shellFileMenu();
             for (const char* m : {"File", "Edit", "View", "Play"})
-                if (ImGui::BeginMenu(m, false)) ImGui::EndMenu();
+                if ((!picker_ || std::string_view(m) != "File") && ImGui::BeginMenu(m, false)) ImGui::EndMenu();
         } else {
             studioMenuBar();
         }
@@ -1495,7 +1515,7 @@ void Editor::studioUi() {
     ImGui::End();
     if (ImGui::BeginViewportSideBar("##status", vp, ImGuiDir_Down, bar, kBar)) {
         if (ImGui::BeginMenuBar()) {
-            if (shell_) ImGui::TextDisabled("Loading the level...");
+            if (shell_) ImGui::TextDisabled(picker_ ? "No level open" : "Loading the level...");
             else studioStatusBar();
             ImGui::EndMenuBar();
         }
@@ -1503,30 +1523,47 @@ void Editor::studioUi() {
     ImGui::End();
     if (ImGui::BeginViewportSideBar("##hint", vp, ImGuiDir_Down, bar, kBar)) {
         if (ImGui::BeginMenuBar()) { // the tool's hint: what the mouse will do, and what the cursor is on
-            ImGui::TextUnformatted(shell_ ? "The level loads in the 3D view; the studio opens on it"
+            ImGui::TextUnformatted(shell_ && studioTab_ == StudioTab::Level ? (picker_ ? "Pick a level in the 3D view (or File > Open level); it starts there"
+                                                     : "The level loads in the 3D view; the studio opens on it")
                                    : studioTab_ == StudioTab::Tables ? "Tables: edits apply live in the game; Save writes the CSV (Ctrl+S)"
                                    : studioTab_ == StudioTab::Ui  ? "UI: the game's panels as RmlUi draws them"
-                                   : studioTab_ == StudioTab::Effects ? (studioEffects() ? studioEffects()->hint.c_str() : "Effects")
+                                   : studioTab_ == StudioTab::Effects ? (studioWorkspace("Effects") ? studioWorkspace("Effects")->hint.c_str() : "Effects")
+                                   : studioTab_ == StudioTab::Weapons ? (studioWorkspace("Weapons") ? studioWorkspace("Weapons")->hint.c_str() : "Weapons")
+                                   : studioTab_ == StudioTab::Playground ? (studioWorkspace("Playground") ? studioWorkspace("Playground")->hint.c_str() : "Playground")
+                                   : studioTab_ == StudioTab::Agents ? (studioWorkspace("Agents") ? studioWorkspace("Agents")->hint.c_str() : "Agents")
                                    : studioTab_ == StudioTab::Assets  ? "Assets: 2D: Ctrl+wheel zooms, hover for texels and cells; 3D: drag to orbit, the wheel zooms"
-                                   : studioTab_ == StudioTab::Brain   ? "Brain: pick an agent; Run lets the paused game think; click a node to switch it off or move it"
+                                   : studioTab_ == StudioTab::Ai      ? "AI: pick an agent; Run lets the paused game think; click a node to switch it off or move it"
+                                   : studioTab_ == StudioTab::Design  ? mockupHint().c_str()
                                                                   : mouseLine().c_str());
             ImGui::EndMenuBar();
         }
     }
     ImGui::End();
-    if (shell_) ImGui::BeginDisabled();
-    studioTabBar(vp, bar); // under the menu bar: Level, Tables, UI (editor_studio_tabs.cpp)
-    if (shell_) ImGui::EndDisabled();
+    studioTabBar(vp, bar); // under the menu bar: Level, Tables, UI (editor_studio_tabs.cpp); in the shell too
     }
-    if (shell_) return levelWorkspace(vp); // the level's panels, waiting for it
-    {
-        DANGINE_ZONE("workspace");
+    // The tab's workspace. The Level tab's is the level's (in the shell: the picker in its 3D view).
+    const auto workspace = [&] {
         if (studioTab_ == StudioTab::Tables) tablesWorkspace(vp);
         else if (studioTab_ == StudioTab::Ui) uiWorkspace(vp);
-        else if (studioTab_ == StudioTab::Effects) effectsWorkspace(vp);
+        else if (studioTab_ == StudioTab::Effects) filledWorkspace(vp, "Effects", "This game has no particle effects editor (dangine_particles_editor).");
+        else if (studioTab_ == StudioTab::Weapons) filledWorkspace(vp, "Weapons", "This game has no weapons to edit.");
+        else if (studioTab_ == StudioTab::Playground) filledWorkspace(vp, "Playground", "This game has no playground level.");
+        else if (studioTab_ == StudioTab::Agents) filledWorkspace(vp, "Agents", "This game has no agents to preview.");
         else if (studioTab_ == StudioTab::Assets) assetsWorkspace(vp);
-        else if (studioTab_ == StudioTab::Brain) brainWorkspace(vp);
+        else if (studioTab_ == StudioTab::Ai) brainWorkspace(vp);
+        else if (studioTab_ == StudioTab::Design) mockupWorkspace(vp);
         else levelWorkspace(vp);
+    };
+    if (shell_) { // no level open: every tab works without one (a tab with its own game starts it); File's dialogs
+        workspace();
+        std::string picked;
+        if (openDialog_ && openLevelDialog(openDialog_, picked)) openLevel_ = picked;
+        if (newDialog_ && newLevelDialog(newDialog_, picked, newMeta_)) newLevel(picked, newMeta_);
+        return;
+    }
+    {
+        DANGINE_ZONE("workspace");
+        workspace();
     }
     DANGINE_ZONE("studio dialogs");
     saveAsPopup();
@@ -1536,6 +1573,7 @@ void Editor::studioUi() {
     if (openDialog_ && openLevelDialog(openDialog_, name)) openLevel_ = name;
     if (infoDialog_ && levelInfoDialog(infoDialog_, doc_)) dirty_ = true, status_ = "level info changed: Save writes it";
     if (newDialog_ && newLevelDialog(newDialog_, name, newMeta_)) newLevel(name, newMeta_);
+    closeLevelPopup();
 }
 
 bool Editor::newLevel(const std::string& name, const nlohmann::ordered_json& meta) {
@@ -1546,7 +1584,6 @@ bool Editor::newLevel(const std::string& name, const nlohmann::ordered_json& met
 
 // The Level tab: the level editor (tools, the scene tree, properties, the 3D and ortho views).
 void Editor::levelWorkspace(ImGuiViewport* vp) {
-    const ImGuiIO& io = ImGui::GetIO();
     const ImGuiID dock = ImGui::DockSpaceOverViewport(0, vp, ImGuiDockNodeFlags_PassthruCentralNode);
     if (!layoutChecked_) { // a layout loaded from editor_layout.ini (the engine's ImGui file) stays as it was arranged
         layoutChecked_ = true;
@@ -1606,7 +1643,7 @@ void Editor::levelWorkspace(ImGuiViewport* vp) {
         if (game) ImGui::PushStyleColor(ImGuiCol_Text, editorGameColour());
         const bool drawn = ImGui::Begin(name.c_str(), &open);
         if (game) ImGui::PopStyleColor();
-        if (drawn && shell_) ImGui::TextDisabled("Loading the level...");
+        if (drawn && shell_) ImGui::TextDisabled(picker_ ? "No level open" : "Loading the level...");
         else if (drawn) body();
         ImGui::End();
         if (!open) setStudioShown(id, false);
@@ -1649,11 +1686,9 @@ void Editor::levelWorkspace(ImGuiViewport* vp) {
       if (ImGui::Begin("3D", nullptr, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
         viewTitleBar("3D");
         const ImVec2 min = ImGui::GetCursorScreenPos(), size = ImGui::GetContentRegionAvail();
-        const glm::vec2 fb(io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
-        area_ = {min.x * fb.x, min.y * fb.y, std::max(size.x, 1.0f) * fb.x, std::max(size.y, 1.0f) * fb.y}; // shapes the frame
-        if (const std::uintptr_t shown = renderer_ ? renderer_->displayTexture() : 0; shown && size.x > 1.0f && size.y > 1.0f) {
-            // The frame as the window would show it: the viewport (B, with the gizmos until step 10) and the debug target (C) over it.
-            ImGui::Image(static_cast<ImTextureID>(shown), size, ImVec2(0, 1), ImVec2(1, 0));
+        if (picker()) {
+            levelPicker(size); // no game: pick the level to start here
+        } else if (gameFrame(size)) {
             // Overlay meshes (gizmos), rendered at window resolution over the same rectangle.
             DANGINE_ZONE("view 3D");
             if (!shell_) view3D(min, size, ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem));
@@ -1749,7 +1784,7 @@ void Editor::selectionUi() {
             if (!(e = entry(selected_))) return;
             rotationField(*e);
             glm::vec3 s = entryScale(*e);
-            const bool scaled = ImGui::DragFloat3("Scale", &s.x, 0.01f, 0.01f, 100.0f, "%.2f");
+            const bool scaled = scaleField("Scale", s);
             if (ImGui::IsItemActivated()) dragRecorded_ = false; // one undo step per drag
             ImGui::SetItemTooltip("Along its own X, Y, Z");
             ImGui::SameLine();

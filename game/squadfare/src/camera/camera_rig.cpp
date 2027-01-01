@@ -3,7 +3,10 @@
 
 #include <dangine/input_commands.h>
 
+#include <dangine/agent.h>
 #include <dangine/camera/iso_camera.h>
+#include <dangine/tiles/tile_level.h>
+#include <dangine/tiles/tile_map.h>
 #include <dangine/components.h>
 #include <dangine/cvar.h>
 #include <dangine/devtools.h>
@@ -26,6 +29,7 @@ constexpr float kSlice = glm::quarter_pi<float>(); // 45 degrees
 // The source camera (ThirdPersonCamera.gd): its size, distance, pitch and start direction.
 constexpr float kOrthoHeight = 10.129f; // in play the pixel camera's zoom sizes the view
 constexpr float kDistance = 50.0f;
+constexpr float kBackDistance = 200.0f; // the background camera's (the lens's far plane is 400)
 constexpr float kPitch = -30.0f;
 constexpr int kStartDirection = 7; // north-west
 
@@ -86,6 +90,25 @@ EntityId spawnCameraRig(Scene& scene, const glm::vec3& focus) {
     reg.get<CameraRig>(e)->camera = cam->id();
     scene.activeCamera = cam->id();
     return e;
+}
+
+glm::vec3 backgroundFocus(const Scene& scene) {
+    if (const tiles::TileMap* map = tiles::currentTileMap(); map && map->width > 0 && map->height > 0) {
+        const float x = map->width * tiles::kTileSize * 0.5f, z = map->height * tiles::kTileSize * 0.5f;
+        return {x, tiles::tileHeightAt(*map, x, z), z};
+    }
+    const auto start = scene.world.spawns.find("start");
+    return start != scene.world.spawns.end() ? start->second.position : glm::vec3(0.0f);
+}
+
+glm::vec3 rigFocus(const Scene& scene) {
+    Scene& s = const_cast<Scene&>(scene);
+    if (Agent a = controlledAgent(s); a.valid()) return a.transform().position;
+    return backgroundFocus(scene);
+}
+
+void rigPullBack(Scene& scene, bool back) {
+    if (IsoCamera* cam = rigCamera(scene)) cam->setDistance(back ? kBackDistance : kDistance);
 }
 
 EntityId cameraRig(const Scene& scene) {

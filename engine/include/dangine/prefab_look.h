@@ -25,8 +25,23 @@ struct LookMesh {
 };
 
 // The look's meshes: models and textures through `assets` (loaded once), shapes and the game's meshes
-// uploaded once, a sprite as an upright textured card, a lamp as a small ball in its colour.
-std::vector<LookMesh> lookMeshes(Renderer& r, AssetCache& assets, const PrefabLook& look);
+// uploaded once, a sprite as an upright textured card (whole texture; left out with `spritesAsCards`
+// false, for a view that draws them as sprites: lookSprites), a lamp as a small ball in its colour.
+std::vector<LookMesh> lookMeshes(Renderer& r, AssetCache& assets, const PrefabLook& look, bool spritesAsCards = true);
+
+// A look's sprite parts as the game draws them: Renderer::sprites().drawSprite(texture, at + offset,
+// size, uv, colour, {facing, lift}).
+struct LookSprite {
+    TextureHandle texture = 0;
+    glm::vec3 offset{0.0f}; // from the feet, in the look's space (yaw 0)
+    glm::vec2 size{1.0f};
+    glm::vec4 uv{0.0f, 0.0f, 1.0f, 1.0f};
+    glm::vec3 colour{1.0f};
+    SpriteFacing facing = SpriteFacing::Upright;
+    float lift = 0.0f;
+    float depthOffset = 0.0f;
+};
+std::vector<LookSprite> lookSprites(Renderer& r, AssetCache& assets, const PrefabLook& look);
 // The prefab's look as meshes; a small box for a prefab that does not say (`said` false then).
 std::vector<LookMesh> prefabMeshes(Renderer& r, AssetCache& assets, const PrefabRegistry& prefabs, std::string_view kind, bool* said = nullptr);
 

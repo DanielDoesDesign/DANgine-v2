@@ -40,7 +40,7 @@ function(dangine_unit_tests exe label)
     target_compile_definitions(${exe} PRIVATE DANGINE_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
     # Tests may reach into engine internals (src/) for pure-logic units.
     target_include_directories(${exe} PRIVATE ${PROJECT_SOURCE_DIR}/engine/src)
-    target_link_libraries(${exe} PRIVATE DANgine::engine DANgine::editor DANgine::pixelcam DANgine::flowfield DANgine::ui doctest::doctest nlohmann_json::nlohmann_json SDL3::SDL3)
+    target_link_libraries(${exe} PRIVATE DANgine::engine DANgine::editor DANgine::flowfield DANgine::ui doctest::doctest nlohmann_json::nlohmann_json SDL3::SDL3)
     foreach(file IN LISTS ARGN)
         get_filename_component(stem ${file} NAME_WE)
         get_filename_component(name ${file} NAME) # a file in a subfolder: matched by its name alone

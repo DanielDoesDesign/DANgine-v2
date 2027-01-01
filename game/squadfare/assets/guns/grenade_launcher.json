@@ -1,0 +1,29 @@
+{
+  "gun": 1,
+  "id": "grenade_launcher",
+  "model": "assets/models/guns/grenade_launcher/grenade_launcher.obj",
+  "scale": 1.0,
+  "projectile": "grenade",
+  "grip": {
+    "pos": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "muzzle": {
+    "pos": [
+      0.0,
+      -0.0132,
+      0.3204
+    ]
+  },
+  "muzzle_effect": "",
+  "aim": {
+    "mode": "first_bounce",
+    "recoil": 0,
+    "recoil_max": 0,
+    "recoil_recover": 0,
+    "radius": 4.0
+  }
+}

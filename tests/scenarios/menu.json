@@ -45,7 +45,7 @@
     {"step": 2},
     {"expect": "sb_menu", "eq": 2},
     {"expect": "bind_edit", "eq": 7},
-    {"exec": "set bind_edit F4"},
+    {"exec": "set bind_edit Tab"},
     {"note": "back on the main menu, The gallery starts it and closes the menu"},
     {"exec": "menu choose gallery"},
     {"expect": "sb_menu", "eq": 0},

@@ -1,6 +1,8 @@
 #include <dangine/primitives.h>
 
 #include <glm/geometric.hpp>
+#include <glm/mat3x3.hpp>
+#include <glm/matrix.hpp>
 #include <glm/gtc/constants.hpp>
 
 #include <algorithm>
@@ -141,6 +143,19 @@ MeshData cylinder(float topRadius, float bottomRadius, float height, int segment
     return m;
 }
 
+MeshData bandedCylinder(float topRadius, float middleRadius, float bottomRadius, float height, float middleAt, int segments) {
+    MeshData m;
+    const float hy = height * 0.5f;
+    const float my = -hy + height * std::clamp(middleAt, 0.0f, 1.0f);
+    const float lowH = my + hy, highH = hy - my;
+    // Two slopes, each with its own outward normal across it (as cylinder's), meeting at the band.
+    if (lowH > 1e-6f) lathe(m, {{bottomRadius, -hy, lowH, bottomRadius - middleRadius}, {middleRadius, my, lowH, bottomRadius - middleRadius}}, segments);
+    if (highH > 1e-6f) lathe(m, {{middleRadius, my, highH, middleRadius - topRadius}, {topRadius, hy, highH, middleRadius - topRadius}}, segments);
+    disc(m, topRadius, hy, true, segments);
+    disc(m, bottomRadius, -hy, false, segments);
+    return m;
+}
+
 MeshData prism(const glm::vec3& size, float leftToRight) {
     MeshData m;
     const glm::vec3 h = size * 0.5f;
@@ -179,16 +194,30 @@ MeshData faceted(const MeshData& mesh) {
     return m;
 }
 
+MeshData transformed(const MeshData& mesh, const glm::mat4& m) {
+    MeshData out = mesh;
+    const glm::mat3 normals = glm::transpose(glm::inverse(glm::mat3(m)));
+    for (Vertex& v : out.vertices) {
+        v.position = glm::vec3(m * glm::vec4(v.position, 1.0f));
+        const glm::vec3 n = normals * v.normal;
+        v.normal = glm::dot(n, n) > 0.0f ? glm::normalize(n) : n;
+    }
+    // A mirroring transform turns the triangles inside out: wind them back.
+    if (!out.lines && glm::determinant(glm::mat3(m)) < 0.0f)
+        for (std::size_t i = 0; i + 2 < out.indices.size(); i += 3) std::swap(out.indices[i + 1], out.indices[i + 2]);
+    return out;
+}
+
 Draw3D draw3D(Renderer& renderer, const MeshData& mesh, const glm::vec3& colour) {
     // A fixed light from above and one side baked into the vertices, so the faces read apart.
     MeshData lit = mesh;
     const glm::vec3 sun = glm::normalize(glm::vec3(-0.4f, 1.0f, 0.6f));
     for (Vertex& v : lit.vertices) {
         const float shade = 0.55f + 0.45f * std::max(glm::dot(v.normal, sun), 0.0f);
-        v.color = glm::vec4(glm::vec3(shade), 1.0f);
+        v.color = glm::vec4(glm::vec3(shade) * glm::vec3(v.color), 1.0f);
     }
-    MeshData plain = mesh;
-    for (Vertex& v : plain.vertices) v.color = glm::vec4(1.0f);
+    MeshData plain = mesh; // its own colours as they are
+    for (Vertex& v : plain.vertices) v.color.a = 1.0f;
     Draw3D d{.mesh = renderer.createMesh(lit), .litMesh = renderer.createMesh(plain), .colour = colour};
     for (std::size_t i = 0; i < mesh.vertices.size(); ++i) {
         const glm::vec3& p = mesh.vertices[i].position;

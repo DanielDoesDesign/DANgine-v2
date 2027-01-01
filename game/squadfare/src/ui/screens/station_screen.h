@@ -24,14 +24,12 @@
 
 namespace squadfare {
 
-class GunController;
-
 class StationScreen {
 public:
     void open(); // interacting with a station
     bool isOpen() const { return open_; }
-    // While open, on the screen layer. Purchases go to the player (its Inventory and `guns`).
-    void draw(const dangine::Canvas2D& r, glm::vec2 canvas, dangine::Scene& scene, GunController& guns);
+    // While open, on the screen layer. Purchases go to the possessed agent (its Inventory and guns).
+    void draw(const dangine::Canvas2D& r, glm::vec2 canvas, dangine::Scene& scene);
     // Escape: the picker closes first, then the screen. False when not open.
     bool escape();
     bool pointerOver() const { return pointerOver_; }
@@ -47,8 +45,8 @@ private:
     };
     void init();
     void setArmor(Loadout& l, const std::string& armor); // the template's slots, empty
-    int totalCost(const GunController& guns) const;
-    void purchase(dangine::Scene& scene, GunController& guns);
+    int totalCost() const;
+    void purchase(dangine::Scene& scene);
 
     bool open_ = false, ready_ = false, pointerOver_ = false;
     std::array<Loadout, 3> loadouts_;

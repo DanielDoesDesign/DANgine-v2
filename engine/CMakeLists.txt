@@ -47,6 +47,9 @@ add_library(dangine STATIC
     src/render/debug_draw.cpp
     src/render/draw.cpp
     src/render/primitives.cpp
+    src/render/pixelcam/pixel_math.cpp
+    src/render/pixelcam/pixel_camera.cpp
+    src/render/pixelcam/screen_sprite.cpp
     src/render/draw_renderer.cpp
     src/render/vector_canvas.cpp
     src/render/portal_math.cpp
@@ -122,6 +125,8 @@ add_library(dangine STATIC
     src/scene/environment.cpp
     src/scene/light_prefabs.cpp
     src/scene/primitive_prefabs.cpp
+    src/scene/design.cpp
+    src/scene/look_references.cpp
     src/scene/prefab_look.cpp
     src/scene/water_prefabs.cpp
     src/scene/area_entities.cpp
@@ -148,6 +153,7 @@ add_library(dangine STATIC
     src/scene/model_standin.cpp
     src/scene/message_log.cpp
     src/scene/scene_helpers.cpp
+    src/scene/component_shapes.cpp
     src/scene/scene_tools.cpp
 )
 add_library(DANgine::engine ALIAS dangine)
@@ -160,7 +166,7 @@ target_compile_definitions(dangine PRIVATE MA_NO_ENCODING MA_NO_GENERATION) # mi
 # miniaudio's own code: its warnings are not ours.
 set_source_files_properties(src/audio/miniaudio_impl.c PROPERTIES COMPILE_OPTIONS "-w")
 target_compile_features(dangine PUBLIC cxx_std_20)
-# The engine menu (F12) is in debug builds only; release builds have none (engine_menu.h).
+# The engine menu (F2) is in debug builds only; release builds have none (engine_menu.h).
 target_compile_definitions(dangine PRIVATE DANGINE_VERSION="${PROJECT_VERSION}" $<$<CONFIG:Debug>:DANGINE_ENGINE_MENU>)
 # vcpkg's debug Jolt is built with JPH_DEBUG and its asserts on (not exported); they change its class layouts.
 target_compile_definitions(dangine PRIVATE "$<$<CONFIG:Debug>:JPH_DEBUG;JPH_ENABLE_ASSERTS>")
@@ -198,7 +204,15 @@ add_library(dangine_editor STATIC
     # sources
     src/editor/editor_commands.cpp
     src/editor/audio_player.cpp
+    src/editor/asset_index.cpp
+    src/editor/asset_picker.cpp
+    src/editor/model_preview.cpp
     src/editor/asset_viewer.cpp
+    src/editor/mockup.cpp
+    src/editor/mockup_view.cpp
+    src/editor/mockup_references.cpp
+    src/editor/mockup_scene.cpp
+    src/editor/level_picker.cpp
     src/editor/editor_environment.cpp
     src/editor/editor_areas.cpp
     src/editor/editor_ortho.cpp
@@ -208,6 +222,10 @@ add_library(dangine_editor STATIC
     src/editor/editor_studio_tabs.cpp
     src/editor/brain_view.cpp
     src/editor/reflect_widgets.cpp
+    src/editor/scale_field.cpp
+    src/editor/bench.cpp
+    src/editor/composition.cpp
+    src/editor/asset_pickers.cpp
     src/editor/editor_tweaks.cpp
     src/editor/editor_gizmo.cpp
     src/editor/editor_parents.cpp

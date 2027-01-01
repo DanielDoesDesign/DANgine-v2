@@ -1,0 +1,29 @@
+{
+  "gun": 1,
+  "id": "shotgun",
+  "model": "assets/models/guns/shotgun/shotgun.obj",
+  "scale": 1.0,
+  "projectile": "",
+  "grip": {
+    "pos": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "muzzle": {
+    "pos": [
+      -0.0003,
+      -0.0052,
+      0.7543
+    ]
+  },
+  "muzzle_effect": "",
+  "aim": {
+    "mode": "direct",
+    "recoil": 0,
+    "recoil_max": 0,
+    "recoil_recover": 0,
+    "radius": 3.0
+  }
+}

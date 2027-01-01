@@ -1,5 +1,5 @@
 {
-  "name": "edit tile view (F4): Chunk outlines draw on a tile level; a ray picks the tile it meets on the surface (straight down, slanted, none)",
+  "name": "edit tile view (Tab): Chunk outlines draw on a tile level; a ray picks the tile it meets on the surface (straight down, slanted, none)",
   "steps": [
     {"step": 3},
     {"exec": "level riverlands"},

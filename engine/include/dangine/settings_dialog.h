@@ -1,7 +1,7 @@
 #pragma once
 // A settings window, as any program has one: the blueprint every settings window shares. A left
 // column of pages; the chosen page on the right, its options laid out in two columns (each option
-// takes the next cell). What is on the pages is the owner's: the engine's settings (F12 > Settings),
+// takes the next cell). What is on the pages is the owner's: the engine's settings (F2 > Settings),
 // the editor's and Quick Edit's fill their own. Debug-build tooling: ImGui, drawn by whoever owns
 // the window's `open` flag.
 #include <functional>

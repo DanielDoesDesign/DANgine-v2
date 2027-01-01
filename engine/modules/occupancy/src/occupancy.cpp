@@ -2,6 +2,7 @@
 #include <dangine/occupancy/probed_agent.h>
 
 #include <dangine/agent.h>
+#include <dangine/component_shapes.h>
 #include <dangine/components.h>
 #include <dangine/console.h>
 #include <dangine/cvar.h>
@@ -83,6 +84,15 @@ void resetOccupancy(const Scene& scene, Occupancy& occ) {
     occ.grid.reset(occ.ground.min, occ.ground.max, occ.grid.cellSize());
 }
 
+void registerOccupancyShapes() {
+    static bool done = false;
+    if (done) return;
+    done = true;
+    registerComponentShape<ProbedBody>("ProbedBody", [](const ProbedBody& b, const Registry&, EntityId, ShapeList& out) {
+        out.push_back(ComponentShape::cylinder(glm::vec3(0.0f), b.radius, b.height, {0.4f, 1.0f, 0.4f, 1.0f}));
+    });
+}
+
 void registerOccupancy(Scene& scene, Occupancy& occ) {
     Occupancy* o = &occ;
     // Level loads: the old level's cells go with it; the new level's ground and grid.
@@ -108,6 +118,7 @@ void registerOccupancy(Scene& scene, Occupancy& occ) {
             return true;
         });
     }
+    registerOccupancyShapes();
 
     gDraw = cvars().add("occ_draw", "0", "1: outline the occupancy grid's held cells (dangine_occupancy)");
     console().addCommand("occ_at", "occ_at x z: who holds the occupancy cell at (x, z), and the nearest free cell",

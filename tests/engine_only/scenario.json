@@ -1,9 +1,9 @@
 {
   "name": "an app with no game code edits a level, saves it and plays the saved file",
   "steps": [
-    {"note": "the player start, a lamp and a marker, and the player"},
+    {"note": "the player start, a lamp and a marker; no player: a level loads with nobody (LEVEL_START.md)"},
     {"exec": "level eo_room"},
-    {"expect": "ld_entities", "eq": 4},
+    {"expect": "ld_entities", "eq": 3},
     {"expect": "eo_lamps", "eq": 1},
     {"exec": "edit on"},
     {"expect": "ed_active", "eq": 1},
@@ -18,7 +18,7 @@
     {"note": "the saved file loads in play with both lamps"},
     {"exec": "edit off; level eo_saved"},
     {"expect": "ed_active", "eq": 0},
-    {"expect": "ld_entities", "eq": 5},
+    {"expect": "ld_entities", "eq": 4},
     {"expect": "eo_lamps", "eq": 2}
   ]
 }

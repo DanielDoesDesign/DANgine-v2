@@ -21,6 +21,9 @@
 #include <dangine/settings.h>
 #include <dangine/ui/ui.h>
 
+#include <nlohmann/json.hpp>
+
+#include <algorithm>
 #include <filesystem>
 #include <memory>
 
@@ -35,6 +38,7 @@ std::string Squadfare::firstState() const {
 
 bool Squadfare::init(GameContext& ctx) {
     loadSettings(kSettingsFile); // the player's settings: the audio volumes (not in tests)
+    loadGameOptions();           // and the game's own options in it (RANDOM MUSIC)
     registerSquadfareReflection(); // its table structs and tuned components (reflect.h): the inspector, tweaks, readRows
     GameContext* c = &ctx;
     SceneMachine* m = &ctx.scenes;
@@ -88,10 +92,31 @@ bool Squadfare::init(GameContext& ctx) {
     return true;
 }
 
+std::string Squadfare::prepareLevel(const GameStart& start) {
+    const std::string& level = start.level;
+    cvars().set("sf_start_level", level);
+    load_.direct = start.direct;
+    load_.settings = start.settings;
+    // A game type the level lists (its "modes"), as the level select picks: the studio's war stays when
+    // the level has it; a level for free roam only (test_box) runs free roam, without the teams.
+    bool ok = false;
+    const nlohmann::json doc = nlohmann::json::parse(readTextAsset("assets/maps/" + levelFileName(level), &ok), nullptr, false);
+    if (const auto modes = doc.is_object() ? doc.find("modes") : doc.end(); ok && modes != doc.end() && modes->is_array() && !modes->empty()) {
+        const CVar* type = cvars().find("sf_game_type");
+        const std::string now = type ? type->value : "";
+        if (now != pickedType_) wantedType_ = now; // set by hand (or the first time): the one wanted
+        const bool listed = std::find(modes->begin(), modes->end(), wantedType_) != modes->end();
+        pickedType_ = listed || !(*modes)[0].is_string() ? wantedType_ : (*modes)[0].get<std::string>();
+        cvars().set("sf_game_type", pickedType_);
+    }
+    return "level";
+}
+
 GameRun gameRun(bool studio) {
     // Registered here, before the engine reads the command line, so "+sf_start_level <name>" applies
     // before the level state loads it (the scenarios start in small_test_arena).
     cvars().add("sf_visual", "", "the player's look: empty for its own three-piece look (torso and legs), or a one-piece id from assets/data/characters.json to compare (Male, Female, MaleNoGun, ... or random)");
+    cvars().add("sf_music_random", "1", "a level's music starts on a random track of its playlist and goes on at random (the settings panel's RANDOM MUSIC; 0: in order from the first)");
     cvars().add("sf_menu", studio ? "0" : "1", "start in the menu state (the title screen); 0 starts straight in the level (sf_start_level): the studio, the scenarios");
     cvars().add("sf_start_level", "riverlands", "the level Squadfare opens at start, and the one the level select picked last (assets/maps/<name>.SFlevel)");
     // What the level select picked (the source's SceneRouter meta): read by the level's game type. The

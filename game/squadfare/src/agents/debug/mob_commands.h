@@ -1,6 +1,6 @@
 #pragma once
 // Mobs on the console and the watches.
-//   sf_spawn <archetype> x z [n]  n mobs of an archetype (mobs.csv) around (x, z)
+//   sf_spawn <archetype> x z [n]  n mobs of an archetype (the mobs table) around (x, z)
 //   sf_zombies [clear]            how many, or remove them all
 //   sf_mobs <n> [awake] | clear   the benchmark (docs/engine/occupancy.md): n wanderers on random free cells
 //   sf_mob x z [awake]            one wanderer at (x, z)

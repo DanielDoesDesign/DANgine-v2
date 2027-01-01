@@ -7,6 +7,7 @@
 #include <dangine/scene.h>
 #include <dangine/scene_node.h>
 
+#include <glm/common.hpp>
 #include <glm/trigonometric.hpp>
 #include <algorithm>
 #include <cmath>
@@ -129,6 +130,8 @@ void EditorView::update(Scene& scene, Input& in, float dt, bool keys, bool mouse
                     : mode_ == EditorViewMode::Iso ? static_cast<BaseCamera*>(iso(scene))
                                                    : game(scene);
     if (!c) return;
+    if (wheelZoom && in.mouseWheel() != 0.0f) glide_.toMetres = 0.0f; // the wheel takes the zoom back
+    glideStep(scene, dt);
     if (auto* f = dynamic_cast<FpsCamera*>(c)) f->mouseLook = mouseLook;
     c->inputEnabled = keys;
     c->update(in, dt); // on the rig an iso camera is driven: its own controls stay off
@@ -149,6 +152,7 @@ void EditorView::pan(Scene& scene, glm::vec2 pixels, float viewportHeight) {
     IsoCamera* c = isoView(scene);
     Transform* r = rig(scene);
     if (!c || !r || viewportHeight <= 0.0f || !onRig(scene)) return;
+    glide_.on = false;
     // The ground the picture spans: the game's camera as the game drew it (a game may zoom past its
     // lens: Squadfare's pixel camera keeps the lens and sizes the picture itself), else the lens's.
     const Camera& drawn = scene.drawnCamera;
@@ -165,9 +169,31 @@ void EditorView::rotate(Scene& scene, glm::vec2 pixels) {
     IsoCamera* c = isoView(scene);
     Transform* r = rig(scene);
     if (!c || !r || !onRig(scene)) return;
+    glide_.on = false;
     r->yawDeg = std::remainder(r->yawDeg - pixels.x * kDegPerPixel, 360.0f); // the rig turns
     c->setAngles(0.0f, c->transform().pitchDeg - pixels.y * kDegPerPixel);   // the camera tilts, still on the rig's origin
     snapPose(scene, rig_);
+}
+
+void EditorView::glideTo(Scene& scene, const glm::vec3& focus, float metres, float seconds) {
+    const IsoCamera* c = isoView(scene);
+    const Transform* r = rig(scene);
+    if (!c || !r || !onRig(scene)) return;
+    glide_ = {.on = true, .from = r->position, .to = focus, .fromMetres = c->viewMetres(), .toMetres = std::max(metres, 0.0f), .t = 0.0f, .seconds = seconds};
+    if (seconds <= 0.0f) glideStep(scene, 0.0f);
+}
+
+void EditorView::glideStep(Scene& scene, float dt) {
+    if (!glide_.on) return;
+    IsoCamera* c = isoView(scene);
+    Transform* r = rig(scene);
+    if (!c || !r || !onRig(scene)) return void(glide_.on = false);
+    glide_.t = glide_.seconds > 0.0f ? std::min(glide_.t + dt / glide_.seconds, 1.0f) : 1.0f;
+    const float k = glide_.t * glide_.t * (3.0f - 2.0f * glide_.t); // eased in and out
+    r->position = glm::mix(glide_.from, glide_.to, k);
+    if (glide_.toMetres > 0.0f) c->setViewMetres(glm::mix(glide_.fromMetres, glide_.toMetres, k));
+    snapPose(scene, rig_);
+    if (glide_.t >= 1.0f) glide_.on = false;
 }
 
 void EditorView::placeRig(Scene& scene, const glm::vec3& focus, float yawDeg) {

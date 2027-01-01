@@ -84,6 +84,7 @@ void Engine::drawImGui(double realDt) {
     ImGui_ImplSDL3_NewFrame();
     in_.feedImGui(); // injected window pointer (MCP)
     ImGui::NewFrame();
+    markImGuiFrameStart();
     render::imgui_lists::beginFrame();
     {
         DANGINE_ZONE(render::stage::kDevToolsUi); // C3

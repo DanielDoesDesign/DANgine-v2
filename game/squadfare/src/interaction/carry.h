@@ -54,6 +54,7 @@ private:
     bool carrying_ = false;
     std::string kind_;   // carried_data: what it was
     glm::vec3 origin_{}; // carried_data.origin_position
+    int team_ = 0;       // its team (a gem deposit's 0: neutral), kept wherever it goes back
 };
 
 } // namespace squadfare

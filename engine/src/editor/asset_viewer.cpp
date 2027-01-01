@@ -1,6 +1,9 @@
 // The studio's Assets tab (asset_viewer.h).
 #include <dangine/editor/asset_viewer.h>
+#include <dangine/editor/asset_index.h>
+#include <dangine/editor/asset_picker.h>
 #include <dangine/editor/audio_player.h>
+#include <dangine/editor/model_preview.h>
 
 #include <dangine/assets.h>
 #include <dangine/audio.h>
@@ -36,55 +39,16 @@ namespace dangine {
 
 namespace {
 
-enum class Kind { Image, Sheet, Model, Sound };
-const char* kKindNames[] = {"image", "sheet", "model", "sound"};
-
-// The browser's sections: the executable's assets/ and assets_dev/, then each watched folder (0, 1, ...).
-constexpr int kAssets = -1, kAssetsDev = -2;
-
-struct Entry {
-    std::string name; // from the executable's folder (assets/... or assets_dev/...), or absolute in a watched folder; '/' separated
-    Kind kind = Kind::Image;
-    bool animated = false; // a sheet with actions
-    int root = kAssets;    // its section: kAssets, kAssetsDev, or the watched folder it is in (State::folders)
-    std::string label;     // as listed: its path inside its section
-    std::string audio;     // a sound: its name in the audio service (assets/: under it; elsewhere its path, addAudioFile)
-};
-
-struct SheetClip {
-    std::string name;
-    int row = 0, frames = 1;
-};
-struct Action {
-    std::string name;
-    float fps = 8.0f;
-    bool loop = true;
-    std::vector<SheetClip> clips;
-};
-struct Sheet {
-    std::string image; // from the executable's folder
-    int cellW = 0, cellH = 0, pivotX = 0, pivotY = 0;
-    float pixelsPerMetre = 0.0f;
-    std::vector<Action> actions;
-};
-
-// A watched folder's image, loaded by the viewer (the asset cache reads only from the executable's
-// folder), reloaded when its file changes.
-struct OwnTexture {
-    TextureHandle tex = 0;
-    fs::file_time_type stamp{};
-    std::uint64_t checked = 0; // the watch generation it was last compared at
-};
+// The files come from the asset index (asset_index.h); the viewer keeps only what it shows.
+using Kind = AssetKind;
+using Entry = AssetEntry;
+using Sheet = AssetSheet;
+using Action = AssetSheet::Action;
+using SheetClip = AssetSheet::Clip;
+constexpr int kAssets = kAssetsRoot;
 
 struct State {
-    std::vector<Entry> entries;
-    bool scanned = false;
-    // Watched folders: absolute, '/' separated, kept in editor_settings.json (asset_viewer.folders).
-    std::vector<std::string> folders;
-    std::vector<std::uint64_t> folderSigs; // each folder's last signature (its files' names, sizes, times)
-    double nextWatch = 0.0;                // ImGui time of the next look
-    std::uint64_t watchGen = 1;            // bumped when a watched folder changed
-    std::map<std::string, OwnTexture> own;
+    bool loaded = false; // its settings read
     std::string filter, picked;
     int show = 0; // 0 all, 1 2D, 2 3D, 3 animated sheets, 4 sounds
     // 2D
@@ -100,63 +64,29 @@ struct State {
     std::string sheetOf; // the entry `sheet` was read for
     int imageW = 0, imageH = 0;
     // 3D
-    float yaw = 0.6f, pitch = -0.35f, distance = 0.0f; // distance 0: fit on the next render
-    bool wire = false, spin = false;
-    glm::vec2 viewSize{512.0f};
-    TextureHandle target = 0;
-    glm::ivec2 targetSize{0};
-    std::uint64_t renders = 0;
-    std::string modelInfo;
-    nlohmann::json modelJson; // the same, for ed_asset --json
-    bool probe = false;   // ed_asset probe: count the model's pixels on the next render
-    double drawn = -1.0;  // the share of the view's pixels the model covered (the probe)
+    ModelPreview model; // the picked model, orbited (model_preview.h)
 };
 State& st() {
     static State s;
     return s;
 }
 
-fs::path baseDir() { return fs::path(executableDir()); }
-const char* kRoots[] = {"assets", "assets_dev"}; // assets_dev: dev-only, git-ignored (the agents' sheets)
+bool readSheet(const std::string& name, Sheet& out) { return readAssetSheet(name, out); }
+TextureHandle textureOf(Renderer* r, const std::string& image) { return assetTexture(r, image); }
 
-// A PNG's size from its header (IHDR), without decoding it.
-bool pngSize(const fs::path& path, int& w, int& h) {
-    std::ifstream in(path, std::ios::binary);
-    unsigned char b[24];
-    if (!in.read(reinterpret_cast<char*>(b), 24) || b[1] != 'P' || b[2] != 'N' || b[3] != 'G') return false;
-    w = b[16] << 24 | b[17] << 16 | b[18] << 8 | b[19];
-    h = b[20] << 24 | b[21] << 16 | b[22] << 8 | b[23];
-    return true;
+// The viewer's entry in editor_settings.json: loop (one setting for every sheet, not the action's own).
+// The watched folders are the asset index's.
+void loadSettings() {
+    State& s = st();
+    if (s.loaded) return;
+    s.loaded = true;
+    watchedAssetFolders(); // first: the index takes the folders this entry once held, before it is saved without them
+    if (const nlohmann::json j = editorSettingsEntry("asset_viewer"); j.is_object()) s.loop = j.value("loop", true);
 }
 
-bool readSheet(const std::string& name, Sheet& out) {
-    std::ifstream in(baseDir() / name);
-    const nlohmann::json j = nlohmann::json::parse(in, nullptr, false);
-    if (!j.is_object() || !j.contains("image") || !j.contains("cell")) return false;
-    out = {};
-    out.image = (fs::path(name).parent_path() / j.value("image", std::string())).generic_string();
-    const auto& cell = j["cell"];
-    if (!cell.is_array() || cell.size() < 2) return false;
-    out.cellW = cell[0].get<int>(), out.cellH = cell[1].get<int>();
-    if (const auto p = j.find("pivot"); p != j.end() && p->is_array() && p->size() >= 2) out.pivotX = (*p)[0].get<int>(), out.pivotY = (*p)[1].get<int>();
-    out.pixelsPerMetre = j.value("pixelsPerMetre", 0.0f);
-    if (const auto acts = j.find("actions"); acts != j.end() && acts->is_object()) {
-        for (const auto& [an, a] : acts->items()) {
-            Action act{an, a.value("fps", 0.0f), a.value("loop", true), {}};
-            if (act.fps <= 0.0f) act.fps = 8.0f; // 0 in the file: driven by the game (aim); shown at 8
-            if (const auto clips = a.find("clips"); clips != a.end() && clips->is_object())
-                for (const auto& [cn, c] : clips->items()) act.clips.push_back({cn, c.value("row", 0), std::max(1, c.value("frames", 1))});
-            out.actions.push_back(std::move(act));
-        }
-    }
-    return out.cellW > 0 && out.cellH > 0;
-}
-
-// The viewer's entry in editor_settings.json: loop (one setting for every sheet, not the action's own) and the
-// watched folders.
 void saveSettings() {
     if (const CVar* sc = cvars().find("script_active"); sc && sc->asBool()) return; // scenarios leave the file alone
-    setEditorSettingsEntry("asset_viewer", {{"loop", st().loop}, {"folders", st().folders}});
+    setEditorSettingsEntry("asset_viewer", {{"loop", st().loop}});
 }
 
 void setLoop(bool on) {
@@ -164,124 +94,14 @@ void setLoop(bool on) {
     saveSettings();
 }
 
-std::string folderLabel(const std::string& dir) {
-    const fs::path p(dir);
-    const std::string leaf = p.filename().string();
-    return leaf.empty() ? p.parent_path().filename().string() : leaf;
-}
-
-// A folder's files (names, sizes, times) hashed: a change in it changes the signature. 0: missing.
-std::uint64_t folderSignature(const std::string& dir) {
-    std::error_code ec;
-    if (!fs::is_directory(dir, ec)) return 0;
-    std::uint64_t h = 1469598103934665603ull;
-    const auto mix = [&](std::uint64_t v) { h = (h ^ v) * 1099511628211ull; };
-    for (auto it = fs::recursive_directory_iterator(dir, ec); !ec && it != fs::recursive_directory_iterator(); it.increment(ec)) {
-        if (!it->is_regular_file(ec)) continue;
-        mix(std::hash<std::string>{}(it->path().generic_string()));
-        mix(static_cast<std::uint64_t>(it->file_size(ec)));
-        mix(static_cast<std::uint64_t>(it->last_write_time(ec).time_since_epoch().count()));
-    }
-    return h;
-}
-
-// An image's texture: under assets/ from the shared cache, in a watched folder (absolute) the viewer's own,
-// reloaded when its file has changed since a watched folder last changed.
-TextureHandle textureOf(Scene* scene, Renderer* r, const std::string& image) {
-    if (!scene || !r) return 0;
-    if (!fs::path(image).is_absolute()) return scene->assets.texture(*r, image);
-    State& s = st();
-    OwnTexture& t = s.own[image];
-    if (t.checked == s.watchGen) return t.tex;
-    t.checked = s.watchGen;
-    std::error_code ec;
-    const fs::file_time_type stamp = fs::last_write_time(image, ec);
-    if (t.tex && !ec && stamp == t.stamp) return t.tex;
-    if (t.tex) r->destroyTexture(t.tex), t.tex = 0;
-    t.stamp = stamp;
-    std::ifstream in(image, std::ios::binary);
-    const std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    if (!bytes.empty()) t.tex = uploadImage(*r, decodeImage(reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()), image);
-    return t.tex;
-}
-
-bool isSoundExt(const std::string& ext) { return ext == ".wav" || ext == ".mp3" || ext == ".ogg" || ext == ".flac"; }
-
-// A sound file's entry: under assets/ the audio service's own name for it, elsewhere registered by its path.
-void addSound(std::vector<Entry>& out, const fs::path& file, const std::string& name, int section, const std::string& label) {
-    const AudioAsset* a = section == kAssets ? findAudioAsset(label) : nullptr;
-    if (!a) a = addAudioFile(fs::absolute(file).generic_string());
-    if (a) out.push_back({name, Kind::Sound, false, section, label, a->name});
-}
-
-void scan() {
-    static bool loaded = false;
-    if (!loaded) {
-        loaded = true;
-        if (const nlohmann::json j = editorSettingsEntry("asset_viewer"); j.is_object()) {
-            st().loop = j.value("loop", true);
-            if (const auto f = j.find("folders"); f != j.end() && f->is_array())
-                for (const auto& d : *f)
-                    if (d.is_string()) st().folders.push_back(d.get<std::string>());
-        }
-    }
-    State& s = st();
-    s.entries.clear();
-    for (const char* root : kRoots) {
-    const int section = std::string_view(root) == "assets" ? kAssets : kAssetsDev;
-    std::error_code ec;
-    for (auto it = fs::recursive_directory_iterator(baseDir() / root, ec); !ec && it != fs::recursive_directory_iterator(); it.increment(ec)) {
-        if (!it->is_regular_file(ec)) continue;
-        std::string ext = it->path().extension().string();
-        std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-        const std::string name = fs::relative(it->path(), baseDir(), ec).generic_string();
-        const std::string inside = fs::relative(it->path(), baseDir() / root, ec).generic_string();
-        if (ext == ".png") s.entries.push_back({name, Kind::Image, false, section, inside});
-        else if (ext == ".obj" || ext == ".vox") s.entries.push_back({name, Kind::Model, false, section, inside});
-        else if (isSoundExt(ext)) addSound(s.entries, it->path(), name, section, inside);
-        else if (ext == ".json") {
-            Sheet sh;
-            if (readSheet(name, sh)) s.entries.push_back({name, Kind::Sheet, !sh.actions.empty(), section, inside});
-        }
-    }
-    }
-    // The watched folders: images, sheets and sounds (models load only from the executable's folder).
-    s.folderSigs.assign(s.folders.size(), 0);
-    for (int f = 0; f < static_cast<int>(s.folders.size()); ++f) {
-        const std::string& dir = s.folders[static_cast<std::size_t>(f)];
-        s.folderSigs[static_cast<std::size_t>(f)] = folderSignature(dir);
-        std::error_code ec;
-        for (auto it = fs::recursive_directory_iterator(dir, ec); !ec && it != fs::recursive_directory_iterator(); it.increment(ec)) {
-            if (!it->is_regular_file(ec)) continue;
-            std::string ext = it->path().extension().string();
-            std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-            const std::string name = it->path().generic_string();
-            const std::string shown = fs::relative(it->path(), dir, ec).generic_string();
-            if (ext == ".png") s.entries.push_back({name, Kind::Image, false, f, shown});
-            else if (isSoundExt(ext)) addSound(s.entries, it->path(), name, f, shown);
-            else if (ext == ".json") {
-                Sheet sh;
-                if (readSheet(name, sh)) s.entries.push_back({name, Kind::Sheet, !sh.actions.empty(), f, shown});
-            }
-        }
-    }
-    std::sort(s.entries.begin(), s.entries.end(), [](const Entry& a, const Entry& b) { return a.root != b.root ? a.root > b.root : a.label < b.label; });
-    s.scanned = true;
-}
-
-const Entry* pickedEntry() {
-    State& s = st();
-    for (const Entry& e : s.entries)
-        if (e.name == s.picked) return &e;
-    return nullptr;
-}
+const Entry* pickedEntry() { return findAssetEntry(st().picked); }
 
 void pick(const std::string& name) {
     State& s = st();
-    if (!s.scanned) scan();
+    loadSettings();
     s.picked = name;
     if (!pickedEntry()) s.picked = "assets/" + name; // a name under assets/ may leave the root out
-    s.zoom = 0.0f, s.pan = {0.0f, 0.0f}, s.distance = 0.0f, s.action = s.clip = s.frame = 0, s.clock = 0.0f, s.clipView = 0, s.playing = true;
+    s.zoom = 0.0f, s.pan = {0.0f, 0.0f}, s.action = s.clip = s.frame = 0, s.clock = 0.0f, s.clipView = 0, s.playing = true;
     s.sheetOf.clear();
     s.imageW = s.imageH = 0;
     const Entry* e = pickedEntry();
@@ -291,50 +111,34 @@ void pick(const std::string& name) {
     }
     if (e->kind == Kind::Sound) return pickAudio(e->audio);
     const std::string image = e->kind == Kind::Sheet ? s.sheet.image : e->name;
-    if (e->kind != Kind::Model) pngSize(baseDir() / image, s.imageW, s.imageH);
+    if (e->kind != Kind::Model) assetImageSize(image, s.imageW, s.imageH);
 }
 
 std::string imageOf(const Entry& e) { return e.kind == Kind::Sheet ? st().sheet.image : e.name; }
 
-// A watched folder changed: list again, and read the picked asset again without moving the view.
-void rescanKeepingView() {
+// The index listed again: read the picked asset again without moving the view.
+void refreshPicked() {
     State& s = st();
-    ++s.watchGen;
-    scan();
     const Entry* e = pickedEntry();
     if (!e) return;
     if (e->kind == Kind::Sheet && readSheet(e->name, s.sheet)) s.sheetOf = e->name;
-    if (e->kind != Kind::Model && e->kind != Kind::Sound) pngSize(baseDir() / imageOf(*e), s.imageW, s.imageH);
+    if (e->kind != Kind::Model && e->kind != Kind::Sound) assetImageSize(imageOf(*e), s.imageW, s.imageH);
 }
 
-bool addFolder(std::string dir) {
-    std::replace(dir.begin(), dir.end(), '\\', '/');
-    while (dir.size() > 3 && dir.back() == '/') dir.pop_back();
-    State& s = st();
-    std::error_code ec;
-    if (dir.empty() || !fs::is_directory(dir, ec) || std::find(s.folders.begin(), s.folders.end(), dir) != s.folders.end()) return false;
-    s.folders.push_back(dir);
-    saveSettings();
-    rescanKeepingView();
+bool addFolder(const std::string& dir) {
+    if (!addWatchedAssetFolder(dir)) return false;
+    refreshPicked();
     return true;
 }
 
 void removeFolder(std::size_t i) {
-    State& s = st();
-    if (i >= s.folders.size()) return;
-    s.folders.erase(s.folders.begin() + static_cast<std::ptrdiff_t>(i));
-    saveSettings();
-    rescanKeepingView();
+    removeWatchedAssetFolder(i);
+    refreshPicked();
 }
 
 // About once a second while the tab shows: a watched folder whose files changed is listed again.
 void watchFolders() {
-    State& s = st();
-    const double now = ImGui::GetTime();
-    if (now < s.nextWatch) return;
-    s.nextWatch = now + 1.0;
-    for (std::size_t i = 0; i < s.folders.size(); ++i)
-        if (i >= s.folderSigs.size() || folderSignature(s.folders[i]) != s.folderSigs[i]) return rescanKeepingView();
+    if (pollWatchedAssetFolders()) refreshPicked();
 }
 
 void checkerboard(ImDrawList* dl, ImVec2 a, ImVec2 b, float cell) {
@@ -345,10 +149,10 @@ void checkerboard(ImDrawList* dl, ImVec2 a, ImVec2 b, float cell) {
 }
 
 // The 2D view: the whole image (cells, pixel grid) or one clip's frame, big, with the pivot.
-void view2D(Scene* scene, Renderer* r, const Entry& e) {
+void view2D(Renderer* r, const Entry& e) {
     State& s = st();
     const std::string image = imageOf(e);
-    const TextureHandle tex = textureOf(scene, r, image);
+    const TextureHandle tex = textureOf(r, image);
     const ImTextureID id = static_cast<ImTextureID>(r && tex ? r->imguiTexture(tex) : 0);
     if (!id || s.imageW <= 0) return ImGui::TextDisabled("Cannot load %s", image.c_str());
     const bool sheet = e.kind == Kind::Sheet && s.sheetOf == e.name;
@@ -527,45 +331,21 @@ void view2D(Scene* scene, Renderer* r, const Entry& e) {
     ImGui::EndChild();
 }
 
-void view3D(Renderer* r, const Entry& e) {
-    State& s = st();
-    ImGui::Checkbox("Wireframe", &s.wire);
-    ImGui::SameLine();
-    ImGui::Checkbox("Turntable", &s.spin);
-    ImGui::SameLine();
-    if (ImGui::Button("Reset view")) s.yaw = 0.6f, s.pitch = -0.35f, s.distance = 0.0f;
-    ImGui::SameLine();
-    ImGui::TextDisabled("drag: orbit, wheel: zoom");
-    const ImVec2 avail = ImGui::GetContentRegionAvail();
-    s.viewSize = {std::max(64.0f, avail.x), std::max(64.0f, avail.y)};
-    const ImVec2 at = ImGui::GetCursorScreenPos();
-    ImGui::InvisibleButton("##model", avail.x > 1 && avail.y > 1 ? avail : ImVec2(64, 64));
-    if (ImGui::IsItemActive() && ImGui::IsMouseDragging(ImGuiMouseButton_Left, 0.0f)) {
-        s.yaw -= ImGui::GetIO().MouseDelta.x * 0.01f;
-        s.pitch = std::clamp(s.pitch - ImGui::GetIO().MouseDelta.y * 0.01f, -1.5f, 1.5f);
-    }
-    if (ImGui::IsItemHovered() && ImGui::GetIO().MouseWheel != 0.0f) s.distance *= std::pow(0.88f, ImGui::GetIO().MouseWheel);
-    if (s.spin) s.yaw += ImGui::GetIO().DeltaTime * 0.6f, editor::keepFramesComing();
-    if (r && s.target && s.renders > 0)
-        ImGui::GetWindowDrawList()->AddImage(static_cast<ImTextureID>(r->imguiTexture(s.target)), at,
-                                             {at.x + static_cast<float>(s.targetSize.x), at.y + static_cast<float>(s.targetSize.y)}, {0, 1}, {1, 0});
-    else ImGui::GetWindowDrawList()->AddText({at.x + 8, at.y + 8}, IM_COL32(160, 160, 160, 255), std::format("Cannot load {}", e.name).c_str());
-}
-
 nlohmann::json describeJson() {
     State& s = st();
     const Entry* e = pickedEntry();
-    if (!e) return {{"assets", s.entries.size()}, {"picked", nullptr}};
-    nlohmann::json j{{"name", e->name}, {"kind", kKindNames[static_cast<int>(e->kind)]}};
+    if (!e) return {{"assets", assetEntries().size()}, {"picked", nullptr}};
+    nlohmann::json j{{"name", e->name}, {"kind", assetKindName(e->kind)}};
     if (e->kind == Kind::Sound) {
         if (const AudioAsset* a = findAudioAsset(e->audio))
             j["sound"] = {{"audio", a->name}, {"format", a->format}, {"bytes", a->bytes}, {"length", a->length}, {"channels", a->channels}, {"rate", a->rate}};
         return j;
     }
     if (e->kind == Kind::Model) {
-        j["model"] = s.modelJson;
-        j["view"] = {{"size", {s.viewSize.x, s.viewSize.y}}, {"yaw", s.yaw}, {"pitch", s.pitch}, {"distance", s.distance}, {"wire", s.wire}, {"spin", s.spin}, {"renders", s.renders}};
-        if (s.drawn >= 0.0) j["covers"] = std::round(s.drawn * 1000.0) / 1000.0;
+        const ModelPreview& m = s.model;
+        j["model"] = m.json;
+        j["view"] = {{"size", {m.viewSize.x, m.viewSize.y}}, {"yaw", m.yaw}, {"pitch", m.pitch}, {"distance", m.distance}, {"wire", m.wire}, {"spin", m.spin}, {"renders", m.renders}};
+        if (m.drawn >= 0.0) j["covers"] = std::round(m.drawn * 1000.0) / 1000.0;
         return j;
     }
     j["size"] = {s.imageW, s.imageH};
@@ -590,8 +370,8 @@ nlohmann::json describeJson() {
 std::string describe() {
     State& s = st();
     const Entry* e = pickedEntry();
-    if (!e) return std::format("{} assets; none picked\n", s.entries.size());
-    std::string out = std::format("{} ({})\n", e->name, kKindNames[static_cast<int>(e->kind)]);
+    if (!e) return std::format("{} assets; none picked\n", assetEntries().size());
+    std::string out = std::format("{} ({})\n", e->name, assetKindName(e->kind));
     if (e->kind == Kind::Sound) {
         const AudioAsset* a = findAudioAsset(e->audio);
         if (!a) return out + "the audio service cannot find it\n";
@@ -601,10 +381,11 @@ std::string describe() {
         return out + "\n";
     }
     if (e->kind == Kind::Model) {
-        out += s.modelInfo;
-        out += std::format("view {:.0f} x {:.0f}, yaw {:.2f}, pitch {:.2f}, distance {:.2f}{}{}, renders {}\n", s.viewSize.x, s.viewSize.y, s.yaw, s.pitch,
-                           s.distance, s.wire ? ", wireframe" : "", s.spin ? ", turntable" : "", s.renders);
-        if (s.drawn >= 0.0) out += std::format("the model covers {:.1f}% of the view (the last probe)\n", s.drawn * 100.0);
+        const ModelPreview& m = s.model;
+        out += m.info;
+        out += std::format("view {:.0f} x {:.0f}, yaw {:.2f}, pitch {:.2f}, distance {:.2f}{}{}, renders {}\n", m.viewSize.x, m.viewSize.y, m.yaw, m.pitch,
+                           m.distance, m.wire ? ", wireframe" : "", m.spin ? ", turntable" : "", m.renders);
+        if (m.drawn >= 0.0) out += std::format("the model covers {:.1f}% of the view (the last probe)\n", m.drawn * 100.0);
         return out;
     }
     out += std::format("{} x {} px, zoom {:.2f}\n", s.imageW, s.imageH, s.zoom);
@@ -625,10 +406,10 @@ std::string describe() {
 }
 
 // The header colour of a watched folder's section (from outside the game's own folders).
-ImVec4 watchedColour() { return editorTheme() == 1 ? ImVec4(0.0f, 0.45f, 0.52f, 1.0f) : ImVec4(0.35f, 0.82f, 0.88f, 1.0f); }
+ImVec4 watchedColour() { return assetWatchedColour(); }
 
 // One asset's row: its thumbnail and its path inside its section.
-void assetRow(Scene* scene, Renderer* r, const Entry& e, float thumb) {
+void assetRow(Renderer* r, const Entry& e, float thumb) {
     State& s = st();
     ImGui::PushID(e.name.c_str());
     const ImVec2 at = ImGui::GetCursorScreenPos();
@@ -645,7 +426,7 @@ void assetRow(Scene* scene, Renderer* r, const Entry& e, float thumb) {
     } else if (e.kind == Kind::Sound) {
         dl->AddRectFilled(at, box, IM_COL32(70, 50, 90, 255));
         dl->AddText({at.x + 4, at.y + thumb * 0.3f}, IM_COL32(230, 210, 255, 255), "snd");
-    } else if (ImGui::IsItemVisible() && scene && r) { // thumbnails: the textures themselves (loaded once)
+    } else if (ImGui::IsItemVisible() && r) { // thumbnails: the textures themselves (loaded once)
         checkerboard(dl, at, box, thumb / 4.0f);
         std::string image = e.name;
         if (e.kind == Kind::Sheet) {
@@ -653,7 +434,7 @@ void assetRow(Scene* scene, Renderer* r, const Entry& e, float thumb) {
             if (e.name == s.sheetOf) image = s.sheet.image;
             else if (readSheet(e.name, sh)) image = sh.image;
         }
-        if (const TextureHandle tex = textureOf(scene, r, image)) {
+        if (const TextureHandle tex = textureOf(r, image)) {
             r->imguiNearest(dl, true); // pixel art: nearest, shrunk too
             dl->AddImage(static_cast<ImTextureID>(r->imguiTexture(tex)), at, box);
             r->imguiNearest(dl, false);
@@ -671,14 +452,15 @@ void assetRow(Scene* scene, Renderer* r, const Entry& e, float thumb) {
 
 } // namespace
 
-void assetBrowserPanel(Scene* scene, Renderer* r) {
+void assetBrowserPanel(Renderer* r) {
     State& s = st();
-    if (!s.scanned) scan();
+    loadSettings();
+    const std::vector<std::string>& folders = watchedAssetFolders();
     if (const auto dir = takeChosenFolder()) addFolder(*dir);
     watchFolders();
-    if (ImGui::Button("Refresh")) rescanKeepingView();
+    if (ImGui::Button("Refresh")) rescanAssets(), refreshPicked();
     ImGui::SameLine();
-    if (ImGui::Button("Add folder...")) openFolderDialog(s.folders.empty() ? std::string() : s.folders.back());
+    if (ImGui::Button("Add folder...")) openFolderDialog(folders.empty() ? std::string() : folders.back());
     ImGui::SetItemTooltip("Watch a folder anywhere: its images, sheets and sounds get their own section, listed again when its files change");
     ImGui::SetNextItemWidth(-1);
     ImGui::InputTextWithHint("##filter", "filter", &s.filter);
@@ -700,17 +482,18 @@ void assetBrowserPanel(Scene* scene, Renderer* r) {
             return false;
         return s.filter.empty() || e.label.find(s.filter) != std::string::npos || e.name.find(s.filter) != std::string::npos;
     };
-    // A section per source, collapsible: each watched folder (in the order added), then assets/ and assets_dev/.
+    // A section per source, collapsible: each watched folder (in the order added), then assets/.
     std::vector<int> sections;
-    for (int i = 0; i < static_cast<int>(s.folders.size()); ++i) sections.push_back(i);
-    sections.push_back(kAssets), sections.push_back(kAssetsDev);
+    for (int i = 0; i < static_cast<int>(folders.size()); ++i) sections.push_back(i);
+    sections.push_back(kAssets);
+    const std::vector<Entry>& entries = assetEntries();
     int removing = -1;
     for (const int sec : sections) {
         const bool watched = sec >= 0;
         int count = 0;
-        for (const Entry& e : s.entries) count += e.root == sec && shown(e);
-        const bool missing = watched && static_cast<std::size_t>(sec) < s.folderSigs.size() && s.folderSigs[static_cast<std::size_t>(sec)] == 0;
-        const std::string title = watched ? folderLabel(s.folders[static_cast<std::size_t>(sec)]) : sec == kAssets ? "assets" : "assets_dev";
+        for (const Entry& e : entries) count += e.root == sec && shown(e);
+        const bool missing = watched && watchedAssetFolderMissing(static_cast<std::size_t>(sec));
+        const std::string title = watched ? assetFolderLabel(folders[static_cast<std::size_t>(sec)]) : "assets";
         const std::string head = std::format("{} ({}{})###sec{}", title, count, missing ? ", missing" : "", sec);
         if (watched) {
             const ImVec4 c = watchedColour();
@@ -721,7 +504,7 @@ void assetBrowserPanel(Scene* scene, Renderer* r) {
         }
         const bool open = ImGui::CollapsingHeader(head.c_str(), ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_AllowOverlap);
         if (watched) ImGui::PopStyleColor(4);
-        ImGui::SetItemTooltip("%s", watched ? s.folders[static_cast<std::size_t>(sec)].c_str() : (baseDir() / title).generic_string().c_str());
+        ImGui::SetItemTooltip("%s", watched ? folders[static_cast<std::size_t>(sec)].c_str() : assetFilePath(title).c_str());
         if (watched) {
             ImGui::SameLine(ImGui::GetContentRegionMax().x - ImGui::GetFrameHeight());
             ImGui::PushID(sec);
@@ -730,117 +513,57 @@ void assetBrowserPanel(Scene* scene, Renderer* r) {
             ImGui::PopID();
         }
         if (!open) continue;
-        for (const Entry& e : s.entries)
-            if (e.root == sec && shown(e)) assetRow(scene, r, e, thumb);
+        for (const Entry& e : entries)
+            if (e.root == sec && shown(e)) assetRow(r, e, thumb);
     }
     ImGui::EndChild();
     if (removing >= 0) removeFolder(static_cast<std::size_t>(removing));
 }
 
-void assetViewPanel(Scene* scene, Renderer* r) {
+void assetViewPanel(Renderer* r) {
     const Entry* e = pickedEntry();
     if (!e) return ImGui::TextDisabled("Pick an asset at the left.");
     if (e->kind == Kind::Sound) audioPlayerPanel(false);
-    else if (e->kind == Kind::Model) view3D(r, *e);
-    else view2D(scene, r, *e);
+    else if (e->kind == Kind::Model) st().model.view(r);
+    else view2D(r, *e);
 }
 
-void assetViewerRender(Scene& scene, Renderer& r) {
+void assetViewerRender(Renderer& r) {
     State& s = st();
     const Entry* e = pickedEntry();
-    if (!e || e->kind != Kind::Model) return;
-    const ModelAsset* model = scene.assets.model(r, e->name);
-    if (!model) return void(s.modelInfo = "does not load\n");
-    // No texture on any part (a stray export whose .mtl is gone): the textured model of the same name,
-    // when there is one (a Blockbench model in its own folder: guns/laser_rifle/laser_rifle.obj).
-    std::string shownAs;
-    const auto hasTexture = [](const ModelAsset& m) {
-        for (TextureHandle t : m.textures)
-            if (t) return true;
-        return false;
-    };
-    if (!hasTexture(*model)) {
-        const std::string stem = fs::path(e->name).stem().string();
-        for (const Entry& other : s.entries) {
-            if (other.kind != Kind::Model || other.name == e->name || fs::path(other.name).stem().string() != stem) continue;
-            if (const ModelAsset* m = scene.assets.model(r, other.name); m && hasTexture(*m)) {
-                model = m, shownAs = other.name;
-                break;
-            }
-        }
-    }
-    const glm::ivec2 size(static_cast<int>(s.viewSize.x), static_cast<int>(s.viewSize.y));
-    if (size != s.targetSize || !s.target) {
-        if (s.target) r.destroyTexture(s.target);
-        s.target = r.createSubViewport(size.x, size.y), s.targetSize = size;
-    }
-    const glm::vec3 lo = model->obj.boundsMin, hi = model->obj.boundsMax;
-    const glm::vec3 centre = (lo + hi) * 0.5f;
-    const float radius = std::max(glm::length(hi - lo) * 0.5f, 0.05f);
-    if (s.distance <= 0.0f) s.distance = radius * 3.2f;
-    Camera cam;
-    cam.yaw = s.yaw, cam.pitch = s.pitch, cam.fovY = glm::radians(40.0f);
-    cam.position = centre - cam.forward() * s.distance;
-    cam.nearPlane = std::max(0.01f, s.distance - radius * 2.0f), cam.farPlane = s.distance + radius * 2.0f;
-    std::size_t textured = 0;
-    for (TextureHandle t : model->textures) textured += t != 0;
-    s.modelInfo = std::format("{} parts ({} textured), {} objects, bounds {:.2f} x {:.2f} x {:.2f} m\n", model->meshes.size(), textured,
-                              model->obj.objects.size(), hi.x - lo.x, hi.y - lo.y, hi.z - lo.z);
-    if (!shownAs.empty()) s.modelInfo += std::format("untextured: showing the textured {}\n", shownAs);
-    s.modelJson = {{"parts", model->meshes.size()}, {"textured", textured}, {"objects", model->obj.objects.size()},
-                   {"bounds", {std::round((hi.x - lo.x) * 100.0) / 100.0, std::round((hi.y - lo.y) * 100.0) / 100.0, std::round((hi.z - lo.z) * 100.0) / 100.0}}};
-    if (!shownAs.empty()) s.modelJson["shown_as"] = shownAs;
-    if (!s.target || !r.beginSubViewport(s.target, {0.16f, 0.17f, 0.2f, 1.0f})) return;
-    r.setCamera(cam);
-    r.setFog({});
-    r.setWireframe(s.wire);
-    for (std::size_t i = 0; i < model->meshes.size(); ++i) r.world().drawMesh(model->meshes[i], model->textures[i], glm::mat4(1.0f), glm::vec4(1.0f));
-    r.setWireframe(false);
-    r.endSubViewport();
-    ++s.renders;
-    if (s.probe) { // a readback (slow): the pixels that are not the background
-        s.probe = false;
-        int w = 0, h = 0;
-        std::vector<std::uint8_t> rgba;
-        if (r.readTexture(s.target, w, h, rgba) && w * h > 0) {
-            std::size_t n = 0;
-            for (std::size_t i = 0; i + 3 < rgba.size(); i += 4)
-                n += std::abs(rgba[i] - 41) + std::abs(rgba[i + 1] - 43) + std::abs(rgba[i + 2] - 51) > 12;
-            s.drawn = static_cast<double>(n) / (static_cast<double>(w) * h);
-        }
-    }
+    s.model.show(e && e->kind == Kind::Model ? e->name : std::string());
+    s.model.render(r);
 }
 
 void registerAssetViewerCommands() {
     console().addCommand("ed_asset_folder", "ed_asset_folder [add <path> | remove <path or number>]: the Assets tab's watched folders (their images and sheets listed first, again when they change); lists them",
                          [](const Console::Args& a, std::string& out) {
-                             State& s = st();
-                             if (!s.scanned) scan();
+                             const std::vector<std::string>& folders = watchedAssetFolders();
                              if (a.size() > 2 && a[1] == "add") {
                                  if (!addFolder(a[2])) out += std::format("not added: {} (not a folder, or watched already)\n", a[2]);
                              } else if (a.size() > 2 && a[1] == "remove") {
                                  std::string dir = a[2];
                                  std::replace(dir.begin(), dir.end(), '\\', '/');
-                                 auto it = std::find(s.folders.begin(), s.folders.end(), dir);
+                                 auto it = std::find(folders.begin(), folders.end(), dir);
                                  char* end = nullptr;
                                  const long n = std::strtol(a[2].c_str(), &end, 10);
-                                 if (it == s.folders.end() && end && *end == 0 && n >= 0 && n < static_cast<long>(s.folders.size())) it = s.folders.begin() + n;
-                                 if (it == s.folders.end()) out += std::format("not watched: {}\n", a[2]);
-                                 else removeFolder(static_cast<std::size_t>(it - s.folders.begin()));
+                                 if (it == folders.end() && end && *end == 0 && n >= 0 && n < static_cast<long>(folders.size())) it = folders.begin() + n;
+                                 if (it == folders.end()) out += std::format("not watched: {}\n", a[2]);
+                                 else removeFolder(static_cast<std::size_t>(it - folders.begin()));
                              } else if (a.size() > 1) out += "ed_asset_folder [add <path> | remove <path or number>]\n";
-                             for (std::size_t i = 0; i < s.folders.size(); ++i) {
+                             for (std::size_t i = 0; i < folders.size(); ++i) {
                                  int n = 0;
-                                 for (const Entry& e : s.entries) n += e.root == static_cast<int>(i);
-                                 out += std::format("{}: {} ({} assets{})\n", i, s.folders[i], n, i < s.folderSigs.size() && s.folderSigs[i] == 0 ? ", missing" : "");
+                                 for (const Entry& e : assetEntries()) n += e.root == static_cast<int>(i);
+                                 out += std::format("{}: {} ({} assets{})\n", i, folders[i], n, watchedAssetFolderMissing(i) ? ", missing" : "");
                              }
-                             if (s.folders.empty()) out += "no watched folders\n";
+                             if (folders.empty()) out += "no watched folders\n";
                          });
     console().addCommand("ed_asset", "ed_asset [name] [clip|sheet] [action=<a>] [all|one] [play|pause] [loop|once] [speed=<x>] [wire|solid] [spin] [probe] [--json]: pick an asset in the studio's Assets tab (2D, 3D and sheet animations), and describe the view",
                          [](const Console::Args& in, std::string& out) {
                              bool asJson = false;
                              const Console::Args a = Console::withoutFlag(in, "--json", asJson);
                              State& s = st();
-                             if (!s.scanned) scan();
+                             loadSettings();
                              if (a.size() > 1) {
                                  pick(a[1]);
                                  if (!pickedEntry()) out += std::format("no asset '{}'\n", a[1]);
@@ -848,10 +571,10 @@ void registerAssetViewerCommands() {
                              for (std::size_t i = 2; i < a.size(); ++i) {
                                  if (a[i] == "clip") s.clipView = 1;
                                  else if (a[i] == "sheet") s.clipView = 0;
-                                 else if (a[i] == "wire") s.wire = true;
-                                 else if (a[i] == "spin") s.spin = true;
-                                 else if (a[i] == "solid") s.wire = false;
-                                 else if (a[i] == "probe") s.probe = true;
+                                 else if (a[i] == "wire") s.model.wire = true;
+                                 else if (a[i] == "spin") s.model.spin = true;
+                                 else if (a[i] == "solid") s.model.wire = false;
+                                 else if (a[i] == "probe") s.model.probe = true;
                                  else if (a[i] == "all") s.clipView = 1, s.allClips = true;
                                  else if (a[i] == "one") s.allClips = false;
                                  else if (a[i] == "play") s.playing = true;

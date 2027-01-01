@@ -12,6 +12,8 @@
 #include "buildings/turret.h"
 #include "agents/input/game_keys.h"
 #include "agents/visual/torso.h"
+#include "agents/visual/visual_config.h"
+#include "agents/player_archetypes.h"
 #include "camera/camera_rig.h"
 #include "camera/zoom_keys.h"
 #include "common/death.h"
@@ -31,9 +33,14 @@
 #include "agents/movement/mover.h"
 #include "agents/stats/stamina.h"
 #include "agents/visual/agent_visual.h"
+#include "agents/visual/character_looks.h"
 #include "agents/visual/characters.h"
+#include "guns/gun_looks.h"
+#include "guns/projectiles/projectile_looks.h"
 #include "agents/weapon/melee_attack.h"
+#include "game_types/game_type.h"
 #include "game_types/spawn_points.h"
+#include "game_types/subject.h"
 #include "gameplay_elements/flag.h"
 #include "gameplay_elements/props.h"
 #include "gameplay_elements/foliage.h"
@@ -58,6 +65,7 @@
 #include <dangine/dangine.h>
 #include <dangine/console.h>
 #include <dangine/levels.h>
+#include <dangine/loot/pickup.h>
 #include <dangine/light_prefabs.h>
 #include <dangine/primitive_prefabs.h>
 #include <dangine/water_prefabs.h>
@@ -98,7 +106,8 @@ glm::vec3 groundLookPoint(const Camera& camera, float height) {
 
 void LevelState::enter(Scene& scene) {
     scene_ = &scene;
-    dangine::combat::clearSubscribers(); // the hit and death hooks below hold this state's objects; a previous run's are gone
+    dangine::combat::clearSubscribers(); // the combat and loot hooks below hold this state's objects; a previous run's are gone
+    dangine::loot::clearSubscribers();
     GameContext& ctx = *ctx_;
     pixelCamera_.attach(ctx.renderer);
     if (!hudPanels_.isOpen("hud")) {
@@ -130,21 +139,27 @@ void LevelState::enter(Scene& scene) {
     registerGameKeys(); // the sf_key_* bindings, the source's input map (agents/input/game_keys.h)
     registerZoomKeys();
     registerLowHealthTexels(scene); // experimental (experimental/low_health_texels.h)
-    aim_.init(); // sf_aim_tilt, sf_aim_radius, sf_aim_debug // sf_pitch, sf_torso_* (the two-layer player)
+    registerAimControllers(scene); // sf_aim_tilt, sf_aim_debug, sf_aim_predict, the sf_aim_* watches
+    autoZoom_.init();              // sf_auto_zoom (the View panel)
     tiles::registerTileLevels(scene);        // tile maps (dangine_tiles): levels with "tiles": "maps/<name>.tiles"
 
     // The view (ThirdPersonCamera.gd): an ortho rig over the player, 30 degrees down, facing north-west.
     // A game entity (camera/camera_rig.h), made on every level load; here its watches.
     registerCameraRig(scene);
-    watch("cur_on", [this] { return cursorPoint_ ? 1.0 : 0.0; }, "1 when the free cursor points at the world");
-    watch("cur_x", [this] { return cursorPoint_ ? cursorPoint_->x : 0.0f; }, "the world point under the free cursor, x");
-    watch("cur_y", [this] { return cursorPoint_ ? cursorPoint_->y : 0.0f; }, "the world point under the free cursor, y");
-    watch("cur_z", [this] { return cursorPoint_ ? cursorPoint_->z : 0.0f; }, "the world point under the free cursor, z");
+    // The possessed agent's aim spot (agents/weapon/aim_controller.h), however its intent got it.
+    const auto spot = [this]() -> const AimController* {
+        const AimController* a = scene_ ? scene_->registry.get<AimController>(scene_->playerEntity) : nullptr;
+        return a && a->valid ? a : nullptr;
+    };
+    watch("cur_on", [spot] { return spot() ? 1.0 : 0.0; }, "1 when the possessed agent aims (the mouse on the picture)");
+    watch("cur_x", [spot] { const AimController* a = spot(); return a ? a->target.x : 0.0f; }, "the possessed agent's aim spot, x");
+    watch("cur_y", [spot] { const AimController* a = spot(); return a ? a->target.y : 0.0f; }, "the possessed agent's aim spot, y");
+    watch("cur_z", [spot] { const AimController* a = spot(); return a ? a->target.z : 0.0f; }, "the possessed agent's aim spot, z");
 
     // Movement (docs/squadfare/movement.md): Squadfare's rules (the capsule, mass, run, dodge, lunge,
     // stamina) on the engine Player's body.
     std::string error;
-    if (!loadMoveRules("player", playerRules_, error)) log::warn("{}", error);
+    if (!loadMoveRules("agent", playerRules_, error)) log::warn("{}", error);
     if (const DataTable* t = dataTable("movement")) movementVersion_ = t->version();
     registerMovementDebug(scene);
     registerDebugBoxes(); // the state squares in the engine's AI helper (dbg_ai)
@@ -154,22 +169,39 @@ void LevelState::enter(Scene& scene) {
         Intent i;
         if (a.has<Frozen>()) return void(a.intent() = i); // the countdown holds the team still
         static_cast<PlayerInput&>(i) = playerIntent(input(), rigHeadingYaw(*scene_)) /* the keys follow a turn at once */;
-        if (cursorPoint_) {
-            i.aim = *cursorPoint_; // the lunge and the weapons aim at the cursor's ground point
-            i.hasAim = true;
-        }
+        // The mouse half of G_playerInput: the cursor's ray on the flat plane through the body, the raw
+        // spot; the agent's AimController caps it to its gun's radius and puts it on the level (aimSystem).
+        if (const Transform* t = a.get<Transform>())
+            if (const auto at = mouseAimSpot(cursorRay(aimCamera(), ctx_->renderer), t->position, aimPlane(aimCamera(), kMouseAimTilt))) {
+                i.aim = *at;
+                i.hasAim = true;
+            }
         a.intent() = i;
     });
-    scene.levelHooks.playerArrived = [this](Scene& s) {
-        // What it looks like: the level's player_start "visual", else sf_visual.
-        const CVar* v = cvars().find("sf_visual");
-        wirePlayer(s, playerRules_, startVisual_.empty() ? (v ? v->value : "") : startVisual_);
-        if (s.player) spawnCameraRig(s, s.player->body().position); // the view, made with each level
-        spawnPlayerTracker(s, ctx_->renderer);
-        addSceneMusic(s, "gameplay_music"); // with each level built: the playlist from its first track
+    // A level loads with nobody possessed (docs/design/LEVEL_START.md): the game mode makes the player.
+    // Free roam (and CTF, Deathmatch, which play as it) at once, where the level put the Player (its
+    // start; FreeRoamGameType.init's create_player); War on READY (team_game.h).
+    scene.levelHooks.levelLoaded = [this](Scene& s) {
+        combat_.levelLoaded();
+        if (std::exchange(background_, false)) cvars().set("pc_zoom", playZoom_); // the last level's background camera let go
+        const GameTypeId type = currentGameType();
+        if (type == GameTypeId::None) spawnSubject(s, true); // a tool level: sf_subject at its middle
+        else if (type != GameTypeId::War) spawnPlayer(s, s.player ? s.player->body().position : backgroundFocus(s), nullptr);
+        spawnCameraRig(s, rigFocus(s)); // the view, made with each level: on the possessed agent, else the level's middle
+        // With each level built: the playlist, from a random track and on at random (sf_music_random,
+        // the settings panel's RANDOM MUSIC), else in order from its first.
+        const EntityId music = addSceneMusic(s, "gameplay_music");
+        if (const CVar* random = cvars().find("sf_music_random"); random && random->asBool())
+            if (MusicPlayer* mp = s.registry.get<MusicPlayer>(music)) mp->shuffle = true;
     };
+    teamGame_.spawnPlayer = [this](Scene& s, const glm::vec3& feet, const PlayerArchetype& arch) { spawnPlayer(s, feet, &arch); };
+    registerSubject(scene, occ_, [this](Scene& s, const glm::vec3& feet) { spawnPlayer(s, feet, nullptr); });
     // The editor's Properties: a player_start picks the player's character from a dropdown.
-    registerParamChoices("characters", characterIds);
+    registerVisualChoices(); // the lists "characters" and the visuals table's dropdowns (visual_config.h)
+    // The studio's Mockup tab: the agents and projectiles as reference looks, beside a design at their size.
+    registerCharacterLooks();
+    registerProjectileLooks();
+    registerGunLooks();
     static const ParamSpec kStartParams[] = {
         {"visual", ParamKind::Choice, "", "the player's character (assets/data/characters.json; random picks one)", "characters"},
     };
@@ -180,14 +212,17 @@ void LevelState::enter(Scene& scene) {
     scene.levelHooks.entityParams = [this](Scene& s, EntityId, const nlohmann::json& entry, int) {
         if (entry.value("type", "") != "player_start") return;
         startVisual_ = entry.value("visual", std::string());
-        if (Visual* v = s.registry.get<Visual>(s.playerEntity); v && !startVisual_.empty()) v->id = startVisual_; // live from the editor
+        if (VisualConfig* v = s.registry.get<VisualConfig>(s.playerEntity); v && !startVisual_.empty()) // live from the editor
+            *v = {.system = kOnePiece, .visualType = v->visualType, .visualId = startVisual_};
     };
     // sf_visual: the player's character from the console.
-    console().addCommand("sf_visual_set", "sf_visual_set <id|none>: the player's look now (none: its own three-piece look; else a characters.json id or random)",
+    console().addCommand("sf_visual_set", "sf_visual_set <id|none>: the player's look now (none: its archetype's visual; else a one-piece characters.json id or random)",
                          [this](const Console::Args& a, std::string& out) {
-                             Visual* v = scene_->registry.get<Visual>(scene_->playerEntity);
+                             VisualConfig* v = scene_->registry.get<VisualConfig>(scene_->playerEntity);
                              if (!v || a.size() < 2) return void(out += "usage: sf_visual_set <id>\n");
-                             v->id = a[1] == "none" ? std::string() : a[1];
+                             const PlayerArchetype* arch = findPlayerArchetype("");
+                             if (a[1] == "none") *v = visualConfigFor(arch ? arch->id : "", kThreePiece); // its archetype's own
+                             else *v = {.system = kOnePiece, .visualType = v->visualType, .visualId = a[1]};
                              out += "visual " + a[1] + "\n";
                          });
 
@@ -257,29 +292,62 @@ void LevelState::enter(Scene& scene) {
     defineJetPlume(combat_.particles());
     const CVar* start = cvars().find("sf_start_level");
     const std::string level = start ? start->value : "riverlands";
-    *load_ = {.level = level}; // the loading state, over this one, builds it (scenes/loading_state.h)
-    ctx.scenes.go("loading");
+    const bool direct = std::exchange(load_->direct, false);
+    startSettings_ = std::exchange(load_->settings, {});
+    *load_ = {.level = level};
+    if (direct) { // straight in (the studio's picker, a tab's small level): the level built here, no bar
+        load_->ok = loadLevel(scene, level);
+        load_->finished = true;
+        return;
+    }
+    ctx.scenes.go("loading"); // the loading state, over this one, builds it (scenes/loading_state.h)
 }
 
 void LevelState::updateView(float dt) {
     Input& in = input();
     cameraRigKeys(*scene_, in, dt); // Q/E turn, Up/Down pitch
-    cursorPoint_.reset();
-    // The ray goes through the camera the picture was drawn with: the pixel camera's last view before
-    // snapping (its zoom sets the size), or the rig's own before the first frame.
-    // The aim: that ray through the corrected plane at the body (AimController.gd), not the floor.
-    const Camera drawn = viewDrawn_ ? pixelCamera_.windowCamera() : activeCamera(*scene_);
-    cursorPoint_ = aim_.update(cursorRay(drawn, ctx_->renderer), playerFeet(), drawn, &scene_->world.collision);
-    combat_.guns().setGround(aim_.ground()); // the guns aim at the cursor's point on the level (guns/gun_aim.h)
+    // The build menu's ghost follows the mouse's ray on the level (G_GhostPlacer: not the aim).
+    pointerOnLevel_.reset();
+    if (const auto ray = cursorRay(aimCamera(), ctx_->renderer))
+        if (RayHit hit; scene_->world.collision.raycast(ray->origin, glm::normalize(ray->dir), 5000.0f, hit, false)) pointerOnLevel_ = hit.point;
     // The agents (agent.h): the player is an agent the local player possesses. Its controller turns the
     // keys and the cursor into its intent, Squadfare's movement rules shape it, its body moves by it.
     Scene& scene = *scene_;
     agentSystem(scene, dt);
+    aimSystem(scene); // each agent's aim capped to its gun's radius, on the level (agents/weapon/aim_controller.h)
     vehicles::vehicleSystem(scene); // a ridden vehicle faces its heading (backing up too)
     staminaSystem(scene, dt);
     bodySystem(scene, dt);
     const std::optional<glm::vec3> observed = observer_.update(scene, in); // dead: an ally
-    cameraRigFollow(scene, in, observed ? *observed : playerFeet(), dt);
+    const bool nobody = !controlledAgent(scene).valid();
+    backgroundView(nobody && currentGameType() == GameTypeId::War); // pre-game's: a tool level keeps its own zoom
+    cameraRigFollow(scene, in, observed ? *observed : nobody ? backgroundFocus(scene) : playerFeet(), dt); // nobody possessed: the background camera
+}
+
+void LevelState::backgroundView(bool on) {
+    if (on == background_) return;
+    background_ = on;
+    rigPullBack(*scene_, on);
+    if (on) {
+        const CVar* z = cvars().find("pc_zoom");
+        playZoom_ = z ? z->value : "0";
+        const CVar* far = cvars().find("sf_zoom_max"); // the play camera's farthest zoom: where G stops (the range is set in render)
+        cvars().set("pc_zoom", far ? far->value : std::format("{:.2f}", pixelCamera_.zoomRange().y));
+    } else {
+        cvars().set("pc_zoom", playZoom_);
+    }
+}
+
+void LevelState::spawnPlayer(Scene& s, const glm::vec3& feet, const PlayerArchetype* archetype) {
+    const CVar* v = cvars().find("sf_visual"); // its look: the level's player_start "visual", else sf_visual
+    spawnPlayerAgent(s, playerRules_, archetype, kPlayerTeam, startVisual_.empty() ? (v ? v->value : "") : startVisual_, feet);
+    spawnPlayerTracker(s, ctx_->renderer);
+}
+
+Camera LevelState::aimCamera() const {
+    // The camera the picture was drawn with: the pixel camera's last view before snapping (its zoom
+    // sets the size), or the rig's own before the first frame.
+    return viewDrawn_ ? pixelCamera_.windowCamera() : activeCamera(*scene_);
 }
 
 glm::vec3 LevelState::playerFeet() const {
@@ -293,16 +361,17 @@ void LevelState::takeLoad() {
     if (!load_->finished) return;
     levelOk_ = load_->ok, load_->finished = false;
     if (const CVar* z = cvars().find("sf_zoom_default")) cvars().set("pc_zoom", z->value);
+    for (const auto& [name, value] : std::exchange(startSettings_, {})) cvars().set(name, value); // a tool's start (a tab's zoom), after the game's own
 }
 
-// An edit of movement.csv's player row (the Tables tab, a cell tweak, a reload) reaches the player at
+// An edit of the movement row (agents/agent.json) (the Tables tab, a cell tweak, a reload) reaches the player at
 // once, as sf_move_reload does; mobs take it as they spawn (agent_factory.cpp).
 void LevelState::syncMoveRules() {
     const DataTable* t = dataTable("movement");
     if (!t || t->version() == movementVersion_) return;
     movementVersion_ = t->version();
     std::string error;
-    if (!loadMoveRules("player", playerRules_, error)) return log::warn("{}", error);
+    if (!loadMoveRules("agent", playerRules_, error)) return log::warn("{}", error);
     applyPlayerMoveRules(*scene_, playerRules_);
 }
 
@@ -315,6 +384,7 @@ void LevelState::update(Scene&, float dt) {
         return;
     }
     if (!levelOk_) return;
+    updateSubject(*scene_); // a tool level's subject picked since (the studio's Playground)
     const auto t0 = std::chrono::steady_clock::now();
     if (std::exchange(matchPanels_.ready, false)) match_.ready(); // the pre-game panel's READY (or Enter)
     if (const auto post = std::exchange(matchPanels_.choice, MatchPanels::Choice::None); post != MatchPanels::Choice::None) {
@@ -322,7 +392,12 @@ void LevelState::update(Scene&, float dt) {
         if (match_.restart()) return; // PLAY AGAIN
     }
     if (match_.update(dt)) return; // R after a match: the level loaded again
-    if (match_.over()) return; // post-game: get_tree().paused
+    if (match_.over()) { // post-game: get_tree().paused; nobody possessed, the background camera (LEVEL_START.md)
+        if (controlledAgent(*scene_).valid()) unpossess(*scene_);
+        backgroundView(true);
+        cameraRigFollow(*scene_, input(), backgroundFocus(*scene_), dt);
+        return;
+    }
     teamGame_.update(*scene_, match_.state()); // READY spawns both teams, the start frees them
     time_ += dt;
     Scene& scene = *scene_;
@@ -331,9 +406,13 @@ void LevelState::update(Scene&, float dt) {
         run();
     };
     timed("view and agents", [&] { updateView(dt); });
-    const glm::vec3* cursor = cursorPoint_ ? &*cursorPoint_ : nullptr; // updateView found it
+    // The possessed agent's aim spot (carrying places there: start_agent_placement), and the mouse on
+    // the level (the build menu's ghost).
+    const AimController* aimed = scene.registry.get<AimController>(scene.playerEntity);
+    const glm::vec3* cursor = aimed && aimed->valid ? &aimed->target : nullptr;
+    const glm::vec3* pointer = pointerOnLevel_ ? &*pointerOnLevel_ : nullptr;
     timed("jet plume", [&] { jetPlumeSystem(scene, combat_.particles()); });
-    timed("placement", [&] { placement_.update(cursor, playerFeet(), !hudPanels_.pointerOverPanel()); }); // before combat: a click builds instead of firing
+    timed("placement", [&] { placement_.update(placement_.building() ? pointer : cursor, playerFeet(), !hudPanels_.pointerOverPanel()); }); // before combat: a click builds instead of firing
     updatePlayerTracker(*scene_);
     timed("respawn", [&] {
         respawnSystem(scene, dt);
@@ -349,9 +428,16 @@ void LevelState::update(Scene&, float dt) {
         buildingMenus_.update(scene, !playerDown && !riding && !placement_.active()); // a building's quick menu has the keys while open (placing: the build menu has them)
         interaction_.update(scene, !playerDown && !riding && !buildingMenus_.open());
         carry_.update(scene, cursor, dt, !playerDown && !riding);
-        if (!playerDown && !riding) gunPickupSystem(scene, combat_.guns()); // a gun stepped on
+        if (!playerDown && !riding) gunPickupSystem(scene); // a gun stepped on
     });
-    timed("combat", [&] { combat_.update(scene, dt, cursor, !placement_.active() && !playerDown && !hudPanels_.pointerOverPanel() && !sharpPanels_.pointerOverPanel() && !buildingMenus_.pointerOverPanel() && !station_.pointerOver()); }); // projectiles, explosions, loot, particles
+    // The click is someone else's (placing a building, a panel under the pointer) or the player is
+    // down: the possessed agent's trigger is let go before its guns read it.
+    if (placement_.active() || playerDown || hudPanels_.pointerOverPanel() || sharpPanels_.pointerOverPanel() || buildingMenus_.pointerOverPanel() || station_.pointerOver())
+        if (Intent* in = scene.registry.get<Intent>(scene.playerEntity); in && moveActions().shoot >= 0) {
+            const std::uint32_t bit = 1u << moveActions().shoot;
+            in->actionsHeld &= ~bit, in->actionsPressed &= ~bit;
+        }
+    timed("combat", [&] { combat_.update(scene, dt); }); // guns, projectiles, explosions, loot, particles
     timed("melee", [&] { meleeAttackSystem(scene, dt); });
     if (match_.spawnersOn()) timed("spawners", [&] { spawnerSystem(scene, occ_, dt); }); // the waves wait for the match
     powerSystem(scene, match_.state() != MatchState::Free); // each side's level (free play: none), before the buildings that need it (buildings/power.h)
@@ -399,19 +485,19 @@ void LevelState::render(Scene&, SceneFrame& f) {
         combat_.draw(r, frame.alpha);
         return;
     }
-    // The active iso camera (on the rig in play, free under the editor's F4), blended between ticks;
+    // The active iso camera (on the rig in play, free under the editor's Tab), blended between ticks;
     // the pixel camera zooms and snaps to texels round the point it looks at.
     auto* iso = cameraAs<IsoCamera>(*scene_, scene_->activeCamera);
     if (!iso) return;
-    // The camera's zoom (the editor's wheel in F4) goes to the pixel camera, which sizes the picture.
+    // The camera's zoom (the editor's wheel in Tab) goes to the pixel camera, which sizes the picture.
     if (CameraLens& lens = iso->lens(); lens.orthoHeight != rigOrthoHeight()) {
         pixelCamera_.zoomBy(std::log2(lens.orthoHeight / rigOrthoHeight()));
         lens.orthoHeight = rigOrthoHeight();
     }
     // In play the source's keys zoom (T / G) and set the resolution (Y / H); the wheel is the arm's
-    // pitch (guns/gun_controller.h). In F4 the editor zooms the camera, above.
+    // pitch (guns/gun_controller.h). In Tab the editor zooms the camera, above.
     // Following the player the zoom keeps to the game's range (sf_zoom_min / max: game settings); the
-    // editor's camera (F4) has the pixel camera's range and the game's both. The resolution cap
+    // editor's camera (Tab) has the pixel camera's range and the game's both. The resolution cap
     // (sf_res_cap) holds in both.
     const CVar* lo = cvars().find("sf_zoom_min");
     const CVar* hi = cvars().find("sf_zoom_max");
@@ -421,11 +507,12 @@ void LevelState::render(Scene&, SceneFrame& f) {
     if (mode == GameView::Play) {
         pixelCamera_.setZoomRange(playMin, playMax);
         zoomKeys(pixelCamera_, frame.dt, buildingMenus_.open()); // the D-pad drives an open quick menu
+        autoZoom_.update(*scene_, pixelCamera_, frame.dt, !background_ && controlledAgent(*scene_).valid()); // sf_auto_zoom
         lowHealthTexels(*scene_, pixelCamera_); // experimental: below 50% health the world's texels grow
     } else {
         pixelCamera_.setZoomRange(std::min(playMin, pixelCamera_.config().zoomMin), std::max(playMax, pixelCamera_.config().zoomMax));
     }
-    pixelCamera_.update(frame.dt); // the zoom eases (also in F4, the game stopped)
+    pixelCamera_.update(frame.dt); // the zoom eases (also in Tab, the game stopped)
     const Camera shown = iso->shownView();
     const glm::vec3 focus = shown.position + shown.forward() * iso->distance();
     const Camera view = pixelCamera_.view(focus, shown.yaw, shown.pitch);
@@ -439,14 +526,14 @@ void LevelState::render(Scene&, SceneFrame& f) {
         drawOccupancy(occ_); // occ_draw 1
         if (editing) nav_.ensureField(*scene_);
         flow_.drawDebug(focus);
-        if (!editing) aim_.drawDebug(); // sf_aim_debug
-        if (!editing) aim_.drawPrediction(*scene_, combat_.guns()); // sf_aim_predict
+        if (!editing) drawAimGizmo(*scene_, view); // sf_aim_debug (the possessed agent's)
+        if (!editing) drawAimPrediction(*scene_, combat_.guns()); // sf_aim_predict (the possessed agent's shot)
     }
     {
         DANGINE_ZONE("combat draw");
         combat_.draw(r, frame.alpha);
     }
-    if (!editing) { // under the pause menu the machine mutes input: the HUD shows, its buttons hear nothing
+    if (!editing && f.hud) { // under the pause menu the machine mutes input: the HUD shows, its buttons hear nothing (a tool's view may hide it)
         DANGINE_ZONE("hud");
         placement_.draw(r);
         drawHud(r);
@@ -464,7 +551,7 @@ void LevelState::drawHud(Renderer& renderer) {
     pixelcam::drawScreenSprites(*scene_, pixelCamera_, world); // the tracker's bubble
     buildingMenus_.frame(world, canvas, *scene_, pixelCamera_); // the quick menu over the building near the player
     const glm::vec4 grey(0.75f, 0.75f, 0.8f, 1.0f);
-    hudSource_ = {scene_, &combat_.guns(), &match_};
+    hudSource_ = {scene_, &match_};
     matchPanels_.mapName = scene_->world.title;
     if (match_.state() == MatchState::PreGame && input().pressed(Key::Return)) matchPanels_.ready = true; // Enter: READY
     hudPanels_.frame(r, canvas); // the HUD panel (hudUI.gd): currency and Commands, status, timer
@@ -474,7 +561,7 @@ void LevelState::drawHud(Renderer& renderer) {
     const glm::ivec2 size = pixelCamera_.internalSize();
     r.drawText(6.0f, canvas.y - 14.0f, std::format("zoom {:+.2f}  {}x{}", pixelCamera_.zoom(), size.x, size.y), grey);
     combat_.drawNumbers(pixelCamera_, world); // damage numbers, on the overlays stage
-    station_.draw(r, canvas, *scene_, combat_.guns()); // over the HUD
+    station_.draw(r, canvas, *scene_); // over the HUD
 }
 
 

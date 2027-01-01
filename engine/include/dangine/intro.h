@@ -19,7 +19,7 @@ bool introWanted();
 // Registers the cvar `intro` (once): the engine menu keeps it between runs ("Skip intro").
 void registerIntroCvar();
 
-// "no_game": dangine.exe's state with no game loaded (a dark window, the F12 / console hint).
+// "no_game": dangine.exe's state with no game loaded (a dark window, the F2 / console hint).
 void addEngineNoGame(SceneMachine& machine);
 
 } // namespace dangine

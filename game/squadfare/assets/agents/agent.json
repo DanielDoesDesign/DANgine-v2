@@ -1,0 +1,25 @@
+{
+  "id": "agent",
+  "movement": {
+    "speed_factor": 1,
+    "mass": 1,
+    "base_speed": 2,
+    "run_multiplier": 2,
+    "dodge_speed": 12,
+    "dodge_duration": 0.18,
+    "dodge_cooldown": 0.6,
+    "lunge_speed": 10,
+    "lunge_duration": 0.14,
+    "gravity": 15,
+    "terminal_xz": 20,
+    "terminal_down": 30,
+    "radius": 0.1,
+    "height": 0.4,
+    "stamina": 25,
+    "stamina_regen": 20.8,
+    "stamina_regen_delay": 0.64,
+    "stamina_run_drain": 11.17,
+    "stamina_dodge_cost": 25,
+    "stamina_melee_cost": 32.56
+  }
+}

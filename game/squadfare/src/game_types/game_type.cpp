@@ -10,6 +10,7 @@ GameTypeId currentGameType() {
     if (mode == "war") return GameTypeId::War;
     if (mode == "ctf") return GameTypeId::Ctf;
     if (mode == "deathmatch") return GameTypeId::Deathmatch;
+    if (mode == "none") return GameTypeId::None;
     return GameTypeId::FreeRoam;
 }
 

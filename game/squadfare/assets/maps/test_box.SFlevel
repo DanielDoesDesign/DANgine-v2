@@ -1,0 +1,18 @@
+{
+  "name": "test_box",
+  "title": "Test Box",
+  "description": "The studio's Playground tab: a 16 x 16 black floor, dimly lit, nothing else; a tool level (mode none): sf_subject stands in its middle (the player, or a mob with no brain).",
+  "modes": ["none"],
+  "size": [16, 16],
+  "tiles": "maps/test_box.tiles",
+  "environment": {
+    "ambient": [0.3, 0.3, 0.33],
+    "sun": {"direction": [0.37, 0.84, 0.4], "color": [0.35, 0.34, 0.32]},
+    "fog": {"on": false, "color": [0.0, 0.0, 0.0], "start": 40, "end": 120},
+    "sky": {"on": true, "top": [0.0, 0.0, 0.0], "horizon": [0.0, 0.0, 0.0], "bottom": [0.0, 0.0, 0.0]},
+    "cycle": {"on": false}
+  },
+  "entities": [
+    {"type": "player_start", "pos": [8.0, 0.0, 8.0], "yaw": 0.0, "name": "SpawnPoint", "groups": ["spawn_any", "spawn_freeroam"]}
+  ]
+}

@@ -92,8 +92,9 @@ std::string Placement::placeAt(float x, float z, const glm::vec3&) {
     return why;
 }
 
-void Placement::carry(const std::string& kind) {
+void Placement::carry(const std::string& kind, int team) {
     kind_ = kind;
+    carriedTeam_ = team;
     on_ = carrying_ = true;
 }
 
@@ -123,7 +124,7 @@ void Placement::update(const glm::vec3* cursor, const glm::vec3& feet, bool clic
         }
         if (place) {
             if (shown_ && ok_) {
-                const dangine::EntityId built = build(*scene_, *occ_, scene_->playerEntity, kind_, at_, nullptr, true); // carried: free
+                const dangine::EntityId built = build(*scene_, *occ_, scene_->playerEntity, kind_, at_, nullptr, true, carriedTeam_); // carried: free, its own team
                 placed_ = true;
                 kInteractionsLog.at(built).info("Building placed: {}", kind_); // G_PlacementService
                 stopCarry();

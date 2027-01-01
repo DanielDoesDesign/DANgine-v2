@@ -37,7 +37,7 @@ void Combat::init(Scene& scene) {
     particles::registerParticles(particles_);
     registerExplosions(particles_);
     projectiles_.init(particles_);
-    registerCombatSounds(); // gunshots are GunController::fire's
+    registerCombatSounds(); // gunshots are GunSystem::fire's
     trackLootTables();
     // What the events mean here. Hits: the flash and sparks, the knockback, the number.
     registerHitFlash(particles_);
@@ -66,25 +66,8 @@ void Combat::init(Scene& scene) {
     watch("sf_numbers", [this] { return static_cast<double>(labels_.count()); }, "floating damage numbers showing");
 }
 
-void Combat::update(Scene& scene, float dt, const glm::vec3* aim, bool canFire) {
-    Registry& reg = scene.registry;
-    const EntityId player = scene.playerEntity;
-    if (reg.has<Transform>(player) && !reg.has<cb::Health>(player)) { // a new player entity (a level load)
-        targets_.clear(); // they went with the old level
-        labels_.clear();
-        particles_.clear();
-        if (const PlayerArchetype* arch = findPlayerArchetype("")) applyPlayerArchetype(scene, player, *arch); // create_player: entries[0]
-        else reg.add<cb::Health>(player, {});
-        reg.add<cb::Hurtbox>(player, {});
-        reg.add<cb::Team>(player, {.id = kPlayerTeam});
-        reg.add<cb::SelfHit>(player, {.mode = cb::SelfHitMode::Ignore}); // PlayerAgent.tscn self_hit_mode = IGNORE
-        giveStartingAmmo(reg.add<Inventory>(player, {})); // PlayerAgent.tscn's starting_ammo
-        addRespawn(scene, player); // PlayerAgent.tscn's Respawn
-        reg.add<lt::Collector>(player, {.radius = 3.0f}); // player_interaction_system.tscn: PickupBubble radius 3 (the script default is 1.2)
-    }
-    guns_.update(scene, dt, aim, canFire);
-    gunVisual_.update(scene, guns_.active(), guns_.pitchDegrees());
-    guns_.updateAgents(scene, dt); // the AI agents' guns
+void Combat::update(Scene& scene, float dt) {
+    guns_.update(scene, dt); // every agent's GunController
     cb::combatSystem(scene, dt);
     lt::lootSystem(scene, dt);
     particles_.follow(scene.registry, dt); // effects on projectiles and the like
@@ -92,6 +75,12 @@ void Combat::update(Scene& scene, float dt, const glm::vec3* aim, bool canFire) 
     labels_.update(dt);
     projectiles_.dress(scene);
     items_.dress(scene);
+}
+
+void Combat::levelLoaded() {
+    targets_.clear();
+    labels_.clear();
+    particles_.clear();
 }
 
 void Combat::draw(Renderer& r, float alpha) { particles_.draw(r, alpha); }

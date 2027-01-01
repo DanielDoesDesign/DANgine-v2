@@ -16,7 +16,38 @@ using namespace dangine;
 namespace {
 // concept_player_visual.tscn: AttachmentRig/Hand's origin, in the rig (whose -Z is the body's front).
 constexpr glm::vec3 kHand(0.12707755f, 0.50614583f, -0.15277693f);
+
+// A point's frame in the model's space (Transform's order: yaw, pitch, roll).
+glm::mat4 pointMatrix(const GunPoint& p) {
+    Transform t;
+    t.position = p.position, t.yawDeg = p.yawDeg, t.pitchDeg = p.pitchDeg, t.rollDeg = p.rollDeg;
+    return modelMatrix(t);
+}
 } // namespace
+
+glm::mat4 heldGunMatrix(const Scene& scene, EntityId owner, const GunSpec& gun, float headingDeg, float pitchDeg) {
+    const Registry& reg = scene.registry;
+    const Transform* body = reg.get<Transform>(owner);
+    if (!body) return glm::mat4(1.0f);
+    // The rig turns with the body's facing (visual_system.gd: agent.rotation.y, eight ways).
+    const sprites8::Sprite8* s = reg.get<sprites8::Sprite8>(owner);
+    const float rigYaw = s ? s->facingYaw : 0.0f;
+    Transform hand;
+    hand.position = body->position + glm::vec3(glm::rotate(glm::mat4(1.0f), rigYaw, {0, 1, 0}) * glm::vec4(kHand, 1.0f));
+    hand.yawDeg = headingDeg;
+    hand.pitchDeg = -pitchDeg; // _update_pitch: hand.rotation.x = -pitch
+    // The hand holds the grip: the model placed so its grip point (at the gun's scale) lands on the hand.
+    return modelMatrix(hand) * glm::scale(glm::mat4(1.0f), glm::vec3(gun.scale)) * glm::inverse(pointMatrix(gun.grip));
+}
+
+MuzzleFrame muzzleFrame(const glm::mat4& gunMatrix, const GunSpec& gun) {
+    const glm::mat4 m = gunMatrix * pointMatrix(gun.muzzle);
+    MuzzleFrame f;
+    f.at = glm::vec3(m[3]);
+    if (const glm::vec3 z(m[2]); glm::dot(z, z) > 0.0f) f.forward = glm::normalize(z);
+    if (const glm::vec3 y(m[1]); glm::dot(y, y) > 0.0f) f.up = glm::normalize(y);
+    return f;
+}
 
 void poseHeldGun(Scene& scene, EntityId owner, HeldGun& held, const GunSpec* active, float pitchDeg) {
     Registry& reg = scene.registry;
@@ -37,29 +68,16 @@ void poseHeldGun(Scene& scene, EntityId owner, HeldGun& held, const GunSpec* act
     }
     if (held.hand == kNoEntity) return;
 
-    // The rig turns with the body's facing (visual_system.gd: agent.rotation.y, eight ways).
     const Transform* body = reg.get<Transform>(owner);
-    const sprites8::Sprite8* s = reg.get<sprites8::Sprite8>(owner);
-    if (!body) return;
-    const float rigYaw = s ? s->facingYaw : 0.0f;
-    const glm::vec3 handAt = body->position + glm::vec3(glm::rotate(glm::mat4(1.0f), rigYaw, {0, 1, 0}) * glm::vec4(kHand, 1.0f));
+    if (!body || !active) return;
     // The hand's yaw follows the aim (its world heading; +Z is the gun's front), its pitch the arm's.
-    float heading = glm::degrees(rigYaw) + 180.0f; // no aim: along the body
+    const sprites8::Sprite8* s = reg.get<sprites8::Sprite8>(owner);
+    float heading = glm::degrees(s ? s->facingYaw : 0.0f) + 180.0f; // no aim: along the body
     if (const Intent* in = reg.get<Intent>(owner); in && in->hasAim && math::flatLength(in->aim - body->position) > 0.01f)
         heading = math::headingDeg(in->aim - body->position);
-    Transform world;
-    world.position = handAt;
-    world.yawDeg = heading;
-    world.pitchDeg = -pitchDeg; // _update_pitch: hand.rotation.x = -pitch
-    // As a child of the agent: local = inverse(the agent's world) x the hand's world.
+    // As a child of the agent: local = inverse(the agent's world) x the gun's world.
     Transform& local = *reg.get<Transform>(held.hand);
-    local = poseFromMatrix(glm::inverse(worldTransform(scene, owner)) * modelMatrix(world));
-    local.scale = glm::vec3(active ? active->scale : 1.0f); // guns.csv's scale: the floor pickup's too (gun_pickup.h)
-}
-
-void GunVisual::update(Scene& scene, const GunSpec* active, float pitchDeg) {
-    if (owner_ != scene.playerEntity) owner_ = scene.playerEntity, held_ = {}; // a new level: a new player
-    poseHeldGun(scene, owner_, held_, active, pitchDeg);
+    local = poseFromMatrix(glm::inverse(worldTransform(scene, owner)) * heldGunMatrix(scene, owner, *active, heading, pitchDeg));
 }
 
 } // namespace squadfare

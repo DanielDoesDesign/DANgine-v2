@@ -20,6 +20,7 @@ std::map<std::string, GunAim, std::less<>>& table() {
                 a.recoil = t.getFloat(row, "recoil", 0.0f);
                 a.recoilMax = t.getFloat(row, "recoil_max", 0.0f);
                 a.recoilRecover = t.getFloat(row, "recoil_recover", 0.0f);
+                a.radius = t.getFloat(row, "radius", 3.0f);
                 all[t.getString(row, "id")] = a;
             }
         });

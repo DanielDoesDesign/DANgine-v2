@@ -19,7 +19,7 @@ The aim is to see under the hood before more decision making (GOAP, CTF branches
 | Tracking | **One agent at a time**, shared by both faces and the console (`brain_track`): track it in Quick Edit, open the studio, the Brain tab shows the same one. |
 | What gets recorded | A **think record** per think of a named tree: time, every node's result (taken, failed, passed, off, not reached), the path and leaf, what it knew (`recordField`, text the game writes), the blackboard. A brain without a tree records a new state instead. The last 300 are kept. |
 | Cost | Nothing but one comparison per brain tick while nobody is tracked; then records for the tracked agent only. Kept in release builds too (the editor is not, so only the console tracks there). |
-| The game under the studio | The game never ticks while the editor is open. The Brain tab's **Run** lets it tick while the tab shows, and **Think >** runs until the tracked agent thinks once more; both only when the studio was opened over the game (F10 from play, the game paused under it), never on a stopped level. |
+| The game under the studio | The game never ticks while the editor is open. The Brain tab's **Run** lets it tick while the tab shows, and **Think >** runs until the tracked agent thinks once more; both only when the studio was opened over the game (F4 from play, the game paused under it), never on a stopped level. |
 | Drawing | The graph is ImGui inside a docked panel window (editor UI, not the picture): no new render stage. Left to right: a column per depth, a row per leaf. Our own layout on the window's draw list; no graph library. |
 | Tuning | Step 7 folded in (user, 2026-12-30): Squadfare's `bot_tuning.csv`, a row per brain type (`ai`); a brain type names its row with `setBrainTuning`, so the Tuning panel needs no game code. |
 
@@ -76,9 +76,9 @@ Numbered, one after another.
 
 ## To try
 
-- Play Riverlands, F4, select an allied bot, **Track its brain**, F4 back to play: the Brain panel shows
+- Play Riverlands, Tab, select an allied bot, **Track its brain**, Tab back to play: the Brain panel shows
   its path and what it knows as it plays.
-- F10 (the studio over the paused game), the **Brain** tab, **Run**: the tree lights up as the bot
+- F4 (the studio over the paused game), the **Brain** tab, **Run**: the tree lights up as the bot
   thinks. **Think >** steps one think; drag along the timeline to look back.
 - Click **build up**, untick **On**: the node greys out, the bot stops building (its walk shows it
   off). **Save edits** writes `brain_nodes.csv`; **Revert edits** puts it back.

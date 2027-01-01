@@ -376,7 +376,7 @@ void viewCommands(const SceneSource& src) {
     watch("r_probe_ty", stat([](const RenderStats& r) { return r.trackedTexel.y; }), "probe: that texel, y (from the bottom)");
     watch("r_world_x", stat([](const RenderStats& r) { return r.worldOriginAt.x; }), "the world's origin on the picture with the smooth sprites stage's mapping, pixels from the left");
     watch("r_world_y", stat([](const RenderStats& r) { return r.worldOriginAt.y; }), "the world's origin on the picture, pixels from the bottom");
-    c.addCommand("wireframe", "toggle drawing the world as lines (F12 > View > Wireframe)", [](const Console::Args&, std::string& out) {
+    c.addCommand("wireframe", "toggle drawing the world as lines (F2 > View > Wireframe)", [](const Console::Args&, std::string& out) {
         CVar* v = cvars().find("r_wireframe");
         if (!v) return;
         cvars().set("r_wireframe", v->asBool() ? "0" : "1");

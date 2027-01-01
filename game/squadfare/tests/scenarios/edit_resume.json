@@ -1,5 +1,5 @@
 {
-  "name": "in game, F4 edits the live level over the game's own view: its camera leaves the rig and pans free (F5 flies and comes back), and F4 again plays on: the player is back where it stood, the edit kept",
+  "name": "in game, Tab edits the live level over the game's own view: its camera leaves the rig and pans free (F5 flies and comes back), and Tab again plays on: the player is back where it stood, the edit kept",
   "steps": [
     {"step": 5},
     {"expect": "ed_active", "eq": 0},
@@ -8,8 +8,8 @@
     {"hold": ["D"], "frames": 60},
     {"step": 80},
     {"expect": "sf_x", "near": 4.667, "tol": 0.01, "note": "walked east from x 3 (Squadfare's movement: 1.667 m/s)"},
-    {"note": "F4: the editor takes over the live level"},
-    {"hold": ["F4"], "frames": 1},
+    {"note": "Tab: the editor takes over the live level"},
+    {"hold": ["Tab"], "frames": 1},
     {"step": 3},
     {"expect": "ed_active", "eq": 1},
     {"expect": "ed_entities", "eq": 1, "note": "the player start"},
@@ -36,8 +36,8 @@
     {"step": 30, "note": "the level is rebuilt from the edit (the agent and the rig made anew at the start)"},
     {"expect": "ed_cam_x", "near": 4.4, "tol": 0.3, "note": "the new game camera shows what the old one did"},
     {"expect": "ed_on_rig", "eq": 1, "note": "the new camera on the editor's rig too"},
-    {"note": "F4 again: the game plays on from where the player stood before editing"},
-    {"hold": ["F4"], "frames": 1},
+    {"note": "Tab again: the game plays on from where the player stood before editing"},
+    {"hold": ["Tab"], "frames": 1},
     {"step": 3},
     {"expect": "ed_active", "eq": 0},
     {"expect": "sf_x", "near": 4.667, "tol": 0.01, "note": "the game's player is where it stood, whatever editing did"},

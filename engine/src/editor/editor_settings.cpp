@@ -40,7 +40,7 @@ std::vector<Category>& categories() {
              {"ed_place_step", "Rotate step", K::Float, 1.0f, 180.0f, "%.0f deg", "How far Rotate left (R) turns the Place tool's ghost and the selection. A game's grid placing (its footprints) always turns 90."},
              {"ed_gizmo_size", "Gizmo size", K::Float, 0.06f, 0.3f, "%.2f", "Gizmo handle length, as a part of the view's height."},
              {"in_mouse_sens", "Look speed", K::Float, 0.001f, 0.012f, "%.4f", "Mouse look in the 3D view (the editor's own; the game keeps its)."},
-             {"ed_studio_return", "F10 from the game", K::Choice, 0, 1, "", "What the game does when F10 opens the studio: paused (F4 in the studio resumes it where it was), or stopped (the studio's level from its document; F4 launches it from the player start).", "Pause the game\0Stop the game\0\0"},
+             {"ed_studio_return", "F4 from the game", K::Choice, 0, 1, "", "What the game does when F4 opens the studio: paused (Tab in the studio resumes it where it was), or stopped (the studio's level from its document; Tab launches it from the player start).", "Pause the game\0Stop the game\0\0"},
              {"ed_right_click", "Right click (Quick Edit)", K::Choice, 0, 1, "", "Toggle: right click frees the cursor for the edit window, right click in the view captures it again. Hold: the cursor is free; hold right click to look around and fly.", "Toggle\0Hold to capture\0\0"},
          }},
         {"Display",
@@ -71,7 +71,8 @@ void registerEditorSettings() {
     c.add("ed_wire_mode", "0", "editor: wireframe overlay lines: 0 every triangle, 1 edges only");
     c.add("ed_areas", "0", "editor: outline the dungeon's areas (a colour each) and portals in the 3D and ortho views");
     c.add("ed_pixel_view", "0", "editor: the 3D view's iso camera drawn the game's pixel way (Editor settings > Display)");
-    c.add("ed_studio_return", "0", "editor: F10 from the game opens the studio with the game 0 paused (F4 resumes it), 1 stopped");
+    c.add("ed_studio_return", "0", "editor: F4 from the game opens the studio with the game 0 paused (Tab resumes it), 1 stopped");
+    c.add("ed_level", "", "editor: the level the studio opens at start (+ed_level <name>); empty: the studio boots to its shell, a level picker in the view");
 }
 
 void addEditorSetting(const char* category, const EditorSetting& setting) {
@@ -208,7 +209,7 @@ void loadEditorSettings(bool editorKeysOnly) {
     }
     if (j.contains("game_keys") && j["game_keys"].is_object())
         for (const auto& [name, v] : j["game_keys"].items())
-            if (v.is_string() && !isEngineBinding(name)) restoreBinding(name, v.get<std::string>()); // F4, F10: engine_settings.json now
+            if (v.is_string() && !isEngineBinding(name)) restoreBinding(name, v.get<std::string>()); // Tab, F4: engine_settings.json now
     log::info("editor: settings loaded from {}", settingsFile().string());
 }
 
@@ -340,7 +341,7 @@ void Editor::bindingsTable(bool editorKeys) {
         const std::vector<BindingDef>& defs = bindingDefs();
         for (int i = 0; i < static_cast<int>(defs.size()); ++i) {
             const BindingDef& d = defs[static_cast<std::size_t>(i)];
-            if (d.editor != editorKeys || d.engine) continue; // the engine's: F12 > Settings > Bindings
+            if (d.editor != editorKeys || d.engine) continue; // the engine's: F2 > Settings > Bindings
             CVar* v = cvars().find(d.cvar);
             if (!v) continue;
             ImGui::PushID(i);
@@ -406,7 +407,7 @@ void Editor::bindingsTable(bool editorKeys) {
 void Editor::editorControlsPage() {
     settingsHelp("The editor's own keys. Click a key, then press the new key or mouse button. "
                  "Fixed: 1-9 tools, Ctrl+Z / Ctrl+Y undo / redo, Ctrl+D duplicate, Ctrl+S save, arrows and Page Up / Down nudge, "
-                 "R rotate, Del delete, F frame, F1 help. The engine's keys (F1, F4, F10, F12) are in F12 > Settings > Bindings.");
+                 "R rotate, Del delete, F frame, F1 help. The engine's keys (F1, Tab, F4, F2) are in F2 > Settings > Bindings.");
     bindingsTable(true);
 }
 

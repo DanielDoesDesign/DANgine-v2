@@ -215,7 +215,7 @@ void Engine::runTicks() {
     for (int i = 0; i < ticks_; ++i) {
         DANGINE_ZONE("tick");
         e_.gameTime += kTickSeconds;
-        // Injected Esc and F12 (MCP, scripts): the same as the keys, unless their key event already acted.
+        // Injected Esc and F2 (MCP, scripts): the same as the keys, unless their key event already acted.
         if (!escapeEvent_ && !engineBindingCapture() && in_.pressed(Key::Escape)) escape();
         if (!engineMenuKey_ && !engineBindingCapture() && in_.pressed(boundKey(Act::EngineMenu))) toggleEngineMenu();
         gatherLocalCommands(in_, ++e_.tickCount); // the player's bound actions as commands, into its input object (input_commands.h)

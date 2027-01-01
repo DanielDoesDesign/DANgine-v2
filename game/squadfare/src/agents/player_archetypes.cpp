@@ -8,7 +8,7 @@ namespace squadfare {
 
 using namespace dangine;
 
-// players.csv, kept in step with the table (data/reflection.cpp reflects it).
+// the players table, kept in step with the table (data/reflection.cpp reflects it).
 const std::vector<PlayerArchetype>& playerArchetypes() {
     registerSquadfareReflection();
     return tableRows<PlayerArchetype>("players");

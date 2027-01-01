@@ -217,9 +217,9 @@ struct LevelHooks {
     std::function<void(Scene&, EntityId, const nlohmann::json& entry, int index)> entityParams;
     // After the geometry and the entities, before the blocks.
     std::function<void(Scene&, const nlohmann::json& level)> finish;
-    // The player has arrived: scene.playerEntity (Name "player", Transform) is new; add the game's
-    // components to it (what it carried across, say).
-    std::function<void(Scene&)> playerArrived;
+    // The level is in, the Player (the free camera's body) at the spawn point, nobody possessed
+    // (scene.playerEntity none): the game sets up its play here (makePlayerEntity, a camera rig...).
+    std::function<void(Scene&)> levelLoaded;
     // The player went to a level (enterLevel): the game's greeting (a title card, say).
     std::function<void(Scene&)> entered;
     // The `respawn` command: the player starts over; drop what the game keeps on scene.playerEntity
@@ -243,7 +243,7 @@ struct Scene {
     // activeCamera / activeViewCamera (camera/active_camera.h). A level load clears it.
     EntityId activeCamera = kNoEntity;
     // The camera the last frame was drawn through (set by the game host; a game with its own camera,
-    // say a pixel camera, replaces it in Game::render). The editor's F4 mode picks with it.
+    // say a pixel camera, replaces it in Game::render). The editor's Tab mode picks with it.
     Camera drawnCamera;
     std::function<void(const std::string&)> say;                  // a line for the player (the game's HUD)
     std::function<bool(const Registry&, EntityId)> flashRed;        // drawn red this frame (the sandbox: just hurt)

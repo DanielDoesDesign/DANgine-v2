@@ -19,8 +19,7 @@ namespace squadfare {
 using namespace dangine;
 
 namespace {
-constexpr const char* kLegsSheet = "assets/sprites/player/legs.json";   // tools/player_sprites/AI version/pack_sheet.py
-constexpr const char* kTorsoSheet = "assets/sprites/player/torso.json";
+// The player's sheets (kPlayerLegsSheet, kPlayerTorsoSheet): tools/player_sprites/AI version/pack_sheet.py
 constexpr float kTorsoAbove = 0.48409855f - 0.25f; // the source's torso quad over the legs quad, metres (world up)
 constexpr float kAimDeadzone = 0.05f;               // metres: an aim closer than this keeps the facing
 constexpr float kInFront = 0.01f;                   // the torso over the legs on the same point
@@ -53,7 +52,7 @@ const char* legsAction(float moveYaw, float facingYaw, bool moving, bool jetting
     return kWalkBySector[s];
 }
 
-void undressParts(Scene& scene, EntityId e) {
+void removeTorsoEntity(Scene& scene, EntityId e) {
     Registry& reg = scene.registry;
     if (const Torso* t = reg.get<Torso>(e)) {
         if (reg.alive(t->sprite)) reg.destroy(t->sprite);
@@ -61,11 +60,25 @@ void undressParts(Scene& scene, EntityId e) {
     }
 }
 
-bool dressParts(Scene& scene, EntityId e) {
+namespace {
+// A sprite child of `e` on its own point (the same texel as the legs).
+EntityId partChild(Scene& scene, EntityId e, const char* name, const sprites8::Sheet* sheet) {
     Registry& reg = scene.registry;
-    if (!scene.renderer) return false;
-    const sprites8::Sheet* legs = sprites8::loadSheet(*scene.renderer, kLegsSheet);
-    const sprites8::Sheet* sheet = sprites8::loadSheet(*scene.renderer, kTorsoSheet);
+    const EntityId sprite = reg.create();
+    reg.add<Name>(sprite, {name});
+    reg.add<Transform>(sprite, {});
+    reg.add<SpriteVisual>(sprite, {.texture = sheet->texture, .facing = SpriteFacing::Camera});
+    attachChild(scene, e, sprite);
+    return sprite;
+}
+
+} // namespace
+
+bool loadLayeredSprites(Scene& scene, EntityId e, const std::string& legsSheet, const std::string& torsoSheet) {
+    Registry& reg = scene.registry;
+    if (!scene.renderer || legsSheet.empty() || torsoSheet.empty()) return false;
+    const sprites8::Sheet* legs = sprites8::loadSheet(*scene.renderer, legsSheet);
+    const sprites8::Sheet* sheet = sprites8::loadSheet(*scene.renderer, torsoSheet);
     if (!legs || !sheet) return false;
     if (sprites8::Sprite8* s = reg.get<sprites8::Sprite8>(e)) {
         s->sheet = legs;
@@ -79,12 +92,7 @@ bool dressParts(Scene& scene, EntityId e) {
         t->sheet = sheet;
         return true;
     }
-    const EntityId sprite = reg.create();
-    reg.add<Name>(sprite, {"torso"});
-    reg.add<Transform>(sprite, {}); // on the agent's own point: the same texel as the legs
-    reg.add<SpriteVisual>(sprite, {.texture = sheet->texture, .facing = SpriteFacing::Camera});
-    attachChild(scene, e, sprite);
-    reg.add<Torso>(e, {sprite, sheet});
+    reg.add<Torso>(e, {.sprite = partChild(scene, e, "torso", sheet), .sheet = sheet});
     return true;
 }
 
@@ -125,6 +133,27 @@ void torsoDrawSystem(Scene& scene, const Camera& camera) {
             else reg.add<Flash>(torso.sprite, *f);
         }
     });
+}
+
+PrefabLook partsLook(Renderer& r, float cameraPitch) {
+    PrefabLook look;
+    const sprites8::Sheet* legs = sprites8::loadSheet(r, kPlayerLegsSheet);
+    const sprites8::Sheet* torso = sprites8::loadSheet(r, kPlayerTorsoSheet);
+    if (!legs || !torso) return look;
+    const std::size_t south = static_cast<std::size_t>(sprites8::Dir::Down);
+    const sprites8::Action* idle = legs->find("idle");
+    const sprites8::Action* aim = torso->find("aim");
+    const int legsRow = idle ? idle->clips[south].row : -1;
+    const int torsoRow = aim ? aim->clips[south].row : -1;
+    if (legsRow < 0 || torsoRow < 0) return look;
+    const float texel = 1.0f / 64.0f; // as torsoDrawSystem: whole texels along the camera's up
+    const float above = std::round(kTorsoAbove * std::cos(cameraPitch) / texel) * texel;
+    const glm::vec2 ls = legs->size(), ts = torso->size();
+    look.parts.push_back({.kind = PrefabLook::Kind::Sprite, .size = {ls.x, ls.y, 1.0f}, .lift = legs->lift(), .texture = legs->texture,
+                          .uv = legs->uv(legsRow, 0), .faceCamera = true, .depthOffset = 0.3f});
+    look.parts.push_back({.kind = PrefabLook::Kind::Sprite, .size = {ts.x, ts.y, 1.0f}, .lift = torso->lift() + above, .texture = torso->texture,
+                          .uv = torso->uv(torsoRow, kPitchFlat), .faceCamera = true, .depthOffset = 0.3f + kInFront});
+    return look;
 }
 
 bool smoothSpritesOn() { return !g_smoothSprites || g_smoothSprites->asBool(); }

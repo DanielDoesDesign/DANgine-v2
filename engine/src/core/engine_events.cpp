@@ -48,22 +48,22 @@ void Engine::handleEvents() {
 void Engine::onKey(const SDL_KeyboardEvent& key) {
     const auto bound = [&](Act act) { return static_cast<Key>(key.scancode) == boundKey(act); };
     if (engineBindingCapture()) {
-        // the key is becoming a binding (F12 > Settings > Bindings; Esc cancels it there)
+        // the key is becoming a binding (F2 > Settings > Bindings; Esc cancels it there)
     } else if (key.key == SDLK_GRAVE) { // the console
         consoleView().toggle();
         if (consoleView().open()) in_.setMouseCaptured(false);
     } else if (key.key == SDLK_ESCAPE) {
         escapeEvent_ = true;
         escape();
-    } else if (bound(Act::EngineMenu)) { // F12 (bindings.h)
+    } else if (key.key == SDLK_F2 && control::release(e_.control, e_.realTime, "taken back by user (F2)") == control::Change::Released) {
+        notifyControlChange(e_, static_cast<int>(control::Change::Released)); // F2 takes control back from Claude first; else it is a key like any other
+    } else if (bound(Act::EngineMenu)) { // F2 (bindings.h)
         engineMenuKey_ = true;
         toggleEngineMenu();
     } else if (bound(Act::Overlay) && app_.devOverlayKey()) { // F1
         cvars().set("dev_overlay", cv_.overlay->asBool() ? "0" : "1");
     } else if (key.key == SDLK_F11 || (key.key == SDLK_RETURN && (key.mod & SDL_KMOD_ALT))) {
         cvars().set("r_fullscreen", cv_.fullscreen->asBool() ? "0" : "1");
-    } else if (key.key == SDLK_F2) { // take control back from Claude
-        notifyControlChange(e_, static_cast<int>(control::release(e_.control, e_.realTime, "taken back by user (F2)")));
     }
 }
 

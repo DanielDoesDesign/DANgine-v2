@@ -32,7 +32,7 @@ constexpr std::string_view kKind = "showcase_mob";
 constexpr float kPhaseSeconds = 5.0f;
 
 const ParamSpec kParams[] = {
-    {"archetype", ParamKind::Choice, "zombie_grunt", "the mob on display (a mobs.csv id)", "mob_archetypes"},
+    {"archetype", ParamKind::Choice, "zombie_grunt", "the mob on display (a mob archetype id)", "mob_archetypes"},
     {"team", ParamKind::Text, "1", "its side: 1 the player's (turrets leave it be), 2 enemies"},
 };
 
@@ -118,7 +118,7 @@ void showcaseMobSystem(Scene& scene, Occupancy& occ) {
         ShowcaseMob& m = *reg.get<ShowcaseMob>(marker);
         const MobArchetype* arch = findMobArchetype(m.archetype);
         if (!arch) {
-            log::warn("showcase_mob: no archetype '{}' in mobs.csv", m.archetype);
+            log::warn("showcase_mob: no archetype '{}' in the mobs table", m.archetype);
             m.mob = marker; // tried: not again
             continue;
         }

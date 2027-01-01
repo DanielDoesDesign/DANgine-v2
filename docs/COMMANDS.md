@@ -23,15 +23,15 @@ Commands also run over MCP (`console_exec`) and in test scripts (`{"exec": "..."
 | WASD, mouse | move, look (click the window to capture the mouse) |
 | Space / Shift | jump / run |
 | N | no clip (fly through walls; Space up, C down, Shift faster) |
-| F4 | level editor (edit mode); F5 in edit mode flies out of the body and back |
+| Tab | Quick Edit over the live level (in the studio: play); F5 in edit mode flies out of the body and back |
+| F4 | the studio (the game stops or pauses under it) |
 | `` ` `` | console |
 | F1 | developer overlay (streaming, load times, watches); in edit mode, the editor's help |
 | F11 or Alt+Enter | fullscreen |
-| F12 | engine menu (debug builds) |
-| F2 | take control back from an MCP client |
+| F2 | engine menu (debug builds); while an MCP client holds control, takes it back first |
 
-The engine's own keys (F1, F4, F10, F12: `bind_overlay`, `bind_edit`, `bind_studio`, `bind_engine_menu`) are
-rebindable in F12 > Settings > Bindings (kept in engine_settings.json); the others are `bind_*` settings too.
+The engine's own keys (F1, Tab, F4, F2: `bind_overlay`, `bind_edit`, `bind_studio`, `bind_engine_menu`) are
+rebindable in F2 > Settings > Bindings (kept in engine_settings.json); the others are `bind_*` settings too.
 
 ## Commands
 | Command | What it does |
@@ -39,6 +39,10 @@ rebindable in F12 > Settings > Bindings (kept in engine_settings.json); the othe
 | `alias` | alias <name> <command line>: a new name for a command line (the words typed after it are appended) |
 | `aliases` | list the aliases |
 | `area_stream` | area_stream load\|unload [area]: run the area streaming hooks (area_entities.h) on an area, the player's by default |
+| `brain_node` | brain_node <type> <on\|off\|up\|down\|reset> <path...> \| brain_node save \| brain_node revert: switch a branch of a decision tree off or on, move it among its siblings, put it back; save bakes the edits into brain_nodes.csv |
+| `brain_trace` | brain_trace [n] [walk] [fields]: the tracked agent's last n think records (5): time, state, the path its tree took; walk: every node's result; fields: what it knew |
+| `brain_track` | brain_track [<entity>\|none]: track an agent's brain (the studio's Brain tab and Quick Edit's Brain panel show it); shows the tracked one |
+| `brain_tree` | brain_tree [type]: a brain type's decision tree with its node edits (off, order); no type: the types with a tree |
 | `cam_look` | cam_look yaw pitch (degrees; yaw 0 = north/-Z, 90 = west/-X): the active camera at once (a game's own rule may snap it: Squadfare's 8 directions), the body faces the yaw |
 | `cb_drop` | cb_drop <projectile> x y z: put a defined projectile at a point, at rest (a grenade to wait out its fuse) |
 | `cb_explode` | cb_explode <explosion> x y z: set off a defined explosion at a point |
@@ -55,22 +59,26 @@ rebindable in F12 > Settings > Bindings (kept in engine_settings.json); the othe
 | `doc_commands` | doc_commands [file]: write every command and setting to a Markdown file |
 | `echo` | print the arguments |
 | `ed_asset` | ed_asset [name] [clip\|sheet] [action=<a>] [all\|one] [play\|pause] [loop\|once] [speed=<x>] [wire\|solid] [spin] [probe] [--json]: pick an asset in the studio's Assets tab (2D, 3D and sheet animations), and describe the view |
+| `ed_asset_folder` | ed_asset_folder [add <path> \| remove <path or number>]: the Assets tab's watched folders (their images and sheets listed first, again when they change); lists them |
 | `ed_audio` | ed_audio [file]: pick a file in the editor's audio player (the studio's Assets tab, Quick Edit's Audio player), and its state |
-| `ed_effect` | ed_effect <name> [standing\|circling\|flying] [side\|top\|iso]: open an effect in the studio's Effects tab, and set its preview |
+| `ed_cursor` | ed_cursor: the 3D view's cursor ray (origin, direction), what it hits, the editor's state and its ghost |
+| `ed_effect` | ed_effect [<name>] [standing\|circling\|flying] [side\|top\|iso] [probe]: open an effect in the studio's Effects tab (without a name: the one open plays on), and set its preview (probe: read it back next frame, the pixels covered) |
 | `ed_effects` | ed_effects: the studio's Effects tab: the effect open, its emitters, the preview |
 | `ed_env` | ed_env: the open level's environment (the Lighting panel): its own or the game's, and what the scene shows |
 | `ed_levels` | ed_levels: the level files the studio's Open level dialog lists (name, title, kind, size) |
+| `ed_mockup` | ed_mockup [new \| open <name> \| save [name] \| list \| add <box\|sphere\|capsule\|cylinder\|cone\|prism> \| select <i> \| delete \| dup \| iso 0\|1 \| pixels 0\|1 \| grid <cells> \| kind <kind> \| notes <text> \| ref <prefab\|look> <name> [folder] \| refclear]: the studio's Mockup tab (designs from primitives); describes it |
 | `ed_new_level` | ed_new_level <name> [title] [w h]: File > New level: write a level of the game's format and open it (w h: its size fields, as the world size; an existing file is kept) |
 | `ed_place` | ed_place <prefab>: pick a prefab as a click in a Place panel does (the ghost follows the cursor; a click places it) |
 | `ed_quick` | ed_quick [<id> 0\|1]: Quick Edit's panels (the bar's Panels), * shown; or show / hide one |
 | `ed_select` | ed_select <entity>: select an entity as a click in the view would (a level one as its entry, a spawned one in the scene tree) |
-| `ed_tab` | ed_tab [level\|tables\|ui\|effects\|assets\|brain]: show or switch the studio's tab (audio: the Assets tab, where the player is) |
+| `ed_tab` | ed_tab [level\|tables\|ui\|effects\|assets\|brain\|mockup\|weapons\|playground\|agents]: show or switch the studio's tab (audio: the Assets tab, where the player is) |
 | `ed_tables` | ed_tables [open\|close\|<table>]: the Data tables window (a table: its tab brought forward); lists the tables (rows, tweaked cells) |
 | `ed_tools` | the editor's tools for this level (keys, * current) and the selection's actions |
 | `ed_ui` | ed_ui [panel]: the panel the studio's UI tab shows (lists them) |
+| `ed_weapons` | ed_weapons: the studio's Weapons tab: the gun open, its points and links, the bench |
 | `ed_workspace` | ed_workspace [<name>\|save <name>\|delete <name>]: the studio's workspaces (* current); switch to one, save the layout as one, or delete one |
 | `edit` | edit [on\|off\|tool <name>\|select <i>\|nudge <dx> <dz>\|parent [<i>]\|rotate <deg>\|delete\|dup\|place <prefab> <x> <z> [yaw]\|paint wall\|floor <col> <row>\|sculpt <x> <z> <h>\|block <x> <y> <z> [yaw]\|selblock <i>\|raise <dy>\|grow <n> [n\|s\|e\|w]\|storey [n\|add [height]]\|bounds\|undo\|redo\|save [name]\|aim]: the level editor |
-| `engine_menu` | engine_menu [open\|close\|toggle\|settings]: the engine menu (F12; debug builds), or its settings window; lists its menus |
+| `engine_menu` | engine_menu [open\|close\|toggle\|settings]: the engine menu (F2; debug builds), or its settings window; lists its menus |
 | `ent` | ent <entity> [Component]: the entity as JSON: kind, parent, children, world position, every reflected component's fields (others by name); or one component |
 | `ent_find` | ent_find [text] [max=40] [--json]: entities whose kind contains the text (all without one): id, kind, world position, parent |
 | `ent_set` | ent_set <entity> <Component.field> <value>: change a reflected field live (value as JSON: 2.5, true, [1,0.5,0], "text"); not kept: a reload undoes it (use tweak to keep one) |
@@ -165,7 +173,7 @@ rebindable in F12 > Settings > Bindings (kept in engine_settings.json); the othe
 | `veh_dismount` | veh_dismount: the player gets off its vehicle |
 | `veh_mount` | veh_mount <vehicle id>: the player gets on that vehicle |
 | `vsync` | vsync [0\|1]: show or set vertical sync (r_vsync) |
-| `wireframe` | toggle drawing the world as lines (F12 > View > Wireframe) |
+| `wireframe` | toggle drawing the world as lines (F2 > View > Wireframe) |
 
 ## Settings (cvars)
 Change with `set <name> <value>`, read with `get <name>`.
@@ -175,8 +183,8 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `bind_back` | `S` | key: Move back |
 | `bind_back_pad` | `Pad LS Down` | controller button: Move back |
 | `bind_down` | `C` | key (editor): Fly down (noclip, the fly camera) |
-| `bind_edit` | `F4` | key (engine): Quick Edit |
-| `bind_engine_menu` | `F12` | key (engine): Engine menu |
+| `bind_edit` | `Tab` | key (engine): Quick Edit |
+| `bind_engine_menu` | `F2` | key (engine): Engine menu |
 | `bind_fly` | `F5` | key (editor): Editor 3D view: fly, and back to its home camera (the game's view or iso) |
 | `bind_fly_up` | `Space` | key (editor): Fly up (noclip, the fly camera) |
 | `bind_forward` | `W` | key: Move forward |
@@ -196,7 +204,7 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `bind_rotate_left` | `R` | key (editor): Rotate left: what is being placed (the ghost, the tile brush), else the selection |
 | `bind_run` | `Left Shift` | key: Run |
 | `bind_run_pad` | `Pad L3` | controller button: Run |
-| `bind_studio` | `F10` | key (engine): Open the studio: the game stops, the level opens as from its file |
+| `bind_studio` | `F4` | key (engine): Open the studio: the game stops, the level opens as from its file |
 | `cb_friendly_fire` | `2` | combat: hits between allies (same team, or team 0): 0 none, 1 knockback only, 2 full damage |
 | `con_font_size` | `20` | console text size in pixels |
 | `con_height` | `0.9` | the console's height, a share of the window |
@@ -212,13 +220,14 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `dev_font` | `Inter` | the engine's ImGui tooling: font (fonts/ next to the executable, or an installed Windows UI font) |
 | `dev_font_size` | `16` | the engine's ImGui tooling: text size in pixels (10..32) |
 | `dev_overlay` | `0` | show the developer overlay (F1); for this run only, never saved |
-| `dev_theme` | `Retro` | the engine's ImGui tooling (F12 menu, console, overlay): theme preset (Retro, Dark, Light, Classic, Slate) |
+| `dev_theme` | `Retro` | the engine's ImGui tooling (F2 menu, console, overlay): theme preset (Retro, Dark, Light, Classic, Slate) |
 | `ed_areas` | `0` | editor: outline the dungeon's areas (a colour each) and portals in the 3D and ortho views |
 | `ed_gizmo_size` | `0.14` | editor: gizmo handle length as a part of the view height |
+| `ed_level` | `` | editor: the level the studio opens at start (+ed_level <name>); empty: the studio boots to its shell, a level picker in the view |
 | `ed_pixel_view` | `0` | editor: the 3D view's iso camera drawn the game's pixel way (Editor settings > Display) |
 | `ed_place_step` | `90` | editor: degrees Rotate left (bind_rotate_left) turns the Place ghost and the selection (a game's grid placing: always 90) |
 | `ed_right_click` | `0` | editor in game: right click 0 toggles the cursor (free / captured), 1 hold to look (the cursor is free otherwise) |
-| `ed_studio_return` | `0` | editor: F10 from the game opens the studio with the game 0 paused (F4 resumes it), 1 stopped |
+| `ed_studio_return` | `0` | editor: F4 from the game opens the studio with the game 0 paused (Tab resumes it), 1 stopped |
 | `ed_wire` | `0` | editor: white full-resolution wireframe over the level geometry |
 | `ed_wire_alpha` | `0.2` | editor: wireframe overlay opacity |
 | `ed_wire_mode` | `0` | editor: wireframe overlay lines: 0 every triangle, 1 edges only |
@@ -229,7 +238,7 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `hitch_ms` | `50` | frames longer than this (ms) count as hitches (watch hitches) |
 | `in_invert_y` | `0` | mouse look: 1 = mouse up looks down |
 | `in_mouse_sens` | `0.0025` | mouse look: radians per mouse pixel |
-| `intro` | `1` | the engine's intro splash before the game: 0 straight in, 1 on (hidden runs and the studio skip it), 2 even in hidden runs (tests); kept between runs (F12 > Settings > Display: Skip intro) |
+| `intro` | `1` | the engine's intro splash before the game: 0 straight in, 1 on (hidden runs and the studio skip it), 2 even in hidden runs (tests); kept between runs (F2 > Settings > Display: Skip intro) |
 | `ld_budget_ms` | `3` | main-thread time per frame for background-load commits (uploads, spawns) |
 | `log_hud_lines` | `5` | lines the HUD log shows (log.h) |
 | `mcp_control_timeout` | `30` | seconds without MCP activity before control returns to you (0 = never) |
@@ -268,9 +277,9 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `r_mipmaps` | `1` | texture filtering: 1 = mipmaps (calm at a distance), 0 = raw pixels (shimmer) |
 | `r_show_collision` | `0` | debug: draw the collision shapes near the camera as lines (orange solids, green terrain) |
 | `r_smooth_probe` | `0` | debug: the smooth sprites stage counts the player's pixels and reads the world's depth under it (r_player_pixels, r_probe_*); costs a GPU stall per frame |
-| `r_vsync` | `1` | wait for vertical sync |
 | `r_standin_debug` | `0` | 1: a tag over each smooth model: green SHEET (its baked sheet), orange LIVE (rendered live); white just after it switched |
 | `r_standin_tilt` | `10` | smooth models (ModelVisual::smooth): degrees of pitch or roll past which the baked sheet gives way to the live picture |
+| `r_vsync` | `1` | wait for vertical sync |
 | `r_width` | `320` | internal (low-res) render width (ignored while r_fit is 1) |
 | `r_wireframe` | `0` | draw the world as lines (debug) |
 | `snd_backend` | `miniaudio` | audio: the backend making the sound (snd_backends: miniaudio, simulated, null); hidden and scripted runs use simulated |
@@ -290,6 +299,8 @@ Change with `set <name> <value>`, read with `get <name>`.
 ## Commands
 | Command | What it does |
 |---|---|
+| `ed_agent_new` | ed_agent_new <from> <id>: a new mob archetype copied from <from> as assets/agents/<id>.json (the Agents tab's New from picked) |
+| `ed_agents` | ed_agents [agent]: the studio's Agents tab: pick an agent (player, or a mob archetype), then what its bench holds and the preview |
 | `sf_assets` | sf_assets [team=1]: a team's gems, power and buildings (standing, down, damaged) |
 | `sf_bmenu_press` | sf_bmenu_press <i>: presses button i of the open building menu, as Interact on it |
 | `sf_bot` | sf_bot <agent>: what that bot knows (itself, its base, its team, its teammates' claims; docs/design/AI.md) |
@@ -314,22 +325,23 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `sf_mob` | sf_mob x z [awake]: spawn one wandering benchmark mob at (x, z) (awake: never sleeps) |
 | `sf_mobs` | sf_mobs <n> [awake] \| clear: spawn n wandering benchmark mobs on random free cells (awake: never sleep), or remove them |
 | `sf_mobs_near` | sf_mobs_near x z r: the mobs within r of (x, z): position, brain state, target, flow vector |
-| `sf_move_reload` | reload assets/data/movement.csv and apply the player row to the player |
-| `sf_pitch` | sf_pitch [0..6\|auto]: hold the arm at a pitch level (3 flat, 6 the highest: +30 degrees), or follow the cursor again (auto, the default) |
+| `sf_move_reload` | reload the movement table (assets/agents/agent.json) and apply it to the player |
+| `sf_pitch` | sf_pitch [0..6\|auto]: hold the possessed agent's arm at a pitch level (3 flat, 6 the highest: +30 degrees), or follow its aim again (auto, the default) |
 | `sf_place` | sf_place [kind]: toggle building placement (sf_key_place); with a kind (buildings.csv: small_turret, gem_extractor...), place that kind from now on |
 | `sf_place_at` | sf_place_at <x> <z>: build the kind being placed (sf_place; a small turret at first) at that tile for the player's team, as a click would |
 | `sf_power` | sf_power [team=1]: a team's power level (used / produced; low when used is above produced) |
 | `sf_reload_data` | sf_reload_data: reads every data table's CSV again (the game's copies follow at once) |
 | `sf_screen` | sf_screen <menu\|levels\|pause\|none>: the menu state's title screen or level select, the paused state, or the level (from the menu: sf_start_level) |
-| `sf_spawn` | sf_spawn <archetype> x z [n]: n mobs of an archetype (assets/data/mobs.csv) around (x, z) |
+| `sf_spawn` | sf_spawn <archetype> x z [n]: n mobs of an archetype (assets/agents, a mob archetype) around (x, z) |
 | `sf_stamina` | sf_stamina [value]: show or set the player's stamina |
+| `sf_subject` | sf_subject <player \| archetype \| nothing>: what stands in a tool level (game type none); swaps it in the running one |
 | `sf_target` | sf_target <x> <z> [health=100] [team=2] [loot=basic_enemy]: a training target on the floor (loot '-' for none) |
 | `sf_task` | sf_task <agent> wander [seconds] \| move <x> <z> \| attack <entity\|player> \| retreat <entity\|player> [safe m] \| repair \| upgrade_self \| upgrade_building \| gather  [priority=]: push a brain task (ai_brain.gd push_task) |
 | `sf_team_spawn` | sf_team_spawn: spawn both teams now (team_game.gd _spawn_teams), unfrozen |
 | `sf_use` | sf_use <agent\|player> <building> <action>: the agent uses a building's quick-menu action (upgrade, repair) as it would by hand |
-| `sf_visual_set` | sf_visual_set <id\|none>: the player's look now (none: its own three-piece look; else a characters.json id or random) |
+| `sf_visual_set` | sf_visual_set <id\|none>: the player's look now (none: its archetype's visual; else a one-piece characters.json id or random) |
 | `sf_wave` | sf_wave [archetype n]: every working spawner queues a wave now (or n mobs of an archetype) |
-| `sf_weapon` | sf_weapon [slot\|id]: the gun in hand (1..8, or a guns.csv id) |
+| `sf_weapon` | sf_weapon [slot\|id]: the possessed agent's gun in hand (1..8, or a guns.csv id) |
 | `sf_zombies` | sf_zombies [clear]: how many mobs, or remove them all |
 
 ## Settings (cvars)
@@ -338,19 +350,19 @@ Change with `set <name> <value>`, read with `get <name>`.
 | Name | Default | What it does |
 |---|---|---|
 | `sf_aim_arc_frames` | `3` | Squadfare aim: while the shot keeps changing, the projectile arc is run again at most every this many frames (it also refreshes every 6 for moving hurtboxes) |
-| `sf_aim_debug` | `1` | Squadfare aim: draw the aim gizmo, the iso compensation (the corrected plane's circle and directions, the aim line, the target) |
+| `sf_aim_debug` | `1` | Squadfare aim: draw the aim gizmo, the iso compensation (the aim plane's circle and directions, the aim line, the target) |
 | `sf_aim_max_height` | `12` | Squadfare aim: above the aimed point by more than this (metres), a lobbing gun aims by the formula (no simulated flights) and its arc is not drawn; 0: never |
 | `sf_aim_predict` | `1` | Squadfare aim: draw the projectile arc, where the gun in hand's shot would go (bounces, hits, its end) |
-| `sf_aim_radius` | `20` | Squadfare aim: the farthest the aim target goes from the body, metres |
 | `sf_aim_solve_ticks` | `6` | Squadfare aim: while the shot keeps changing, a lobbing gun's launch angle is solved again at most every this many ticks (6: 10 a second) |
-| `sf_aim_tilt` | `0.3` | Squadfare aim: the corrected plane's tilt toward the camera, a fraction of the camera's angle from straight down (0: flat at the body; the source's gamepad 0.3) |
+| `sf_aim_tilt` | `0.3` | Squadfare aim: with a controller, the aim plane's tilt toward the camera, a fraction of the camera's angle from straight down (the source's 0.3; the mouse aims on the flat) |
+| `sf_auto_zoom` | `0` | Squadfare camera: the zoom pulls back with the possessed agent's speed and keeps its aim spot in frame (TexelatedCamera's auto zoom; the source's default off) |
 | `sf_building_menu_sharp` | `0` | Squadfare: the building quick menus' text at the window's resolution (0: at world texels) |
 | `sf_building_preload_delay` | `5` | seconds after a building spawns before its damaged-state models load |
 | `sf_building_preload_gap` | `0.5` | seconds between two damaged-state model loads, over all buildings |
 | `sf_cam_follow` | `2` | Squadfare: the camera's follow rate toward the player, 1/s (the source's 2: eased; 0: locked on the player) |
 | `sf_ctf_captures` | `3` | Squadfare CTF: captures to win |
 | `sf_ctf_return` | `15` | Squadfare CTF: seconds a dropped flag lies before it goes home |
-| `sf_game_type` | `free` | the game type the level select picked last (a level's modes entry: free, war, ctf, deathmatch) |
+| `sf_game_type` | `war` | the game type the level select picked last (a level's modes entry: free, war, ctf, deathmatch) |
 | `sf_key_camera_rotate` | `Q` | key: Hold to turn the camera (then left / right) |
 | `sf_key_camera_rotate_pad` | `Pad R3` | controller button: Hold to turn the camera (then left / right) |
 | `sf_key_dodge` | `Mouse 5` | key: Dodge |
@@ -377,6 +389,12 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `sf_key_res_down_pad` | `` | controller button: Finer texels (held) |
 | `sf_key_res_up` | `Y` | key: Chunkier texels (held) |
 | `sf_key_res_up_pad` | `` | controller button: Chunkier texels (held) |
+| `sf_key_slot_1` | `1` | key: Gun slot 1 |
+| `sf_key_slot_1_pad` | `` | controller button: Gun slot 1 |
+| `sf_key_slot_2` | `2` | key: Gun slot 2 |
+| `sf_key_slot_2_pad` | `` | controller button: Gun slot 2 |
+| `sf_key_slot_3` | `3` | key: Gun slot 3 |
+| `sf_key_slot_3_pad` | `` | controller button: Gun slot 3 |
 | `sf_key_store` | `G` | key: Store the carried item |
 | `sf_key_store_pad` | `Pad Left` | controller button: Store the carried item |
 | `sf_key_zoom_in` | `T` | key: Zoom in (held) |
@@ -388,12 +406,14 @@ Change with `set <name> <value>`, read with `get <name>`.
 | `sf_lowhp_start` | `0.6` | Squadfare (experimental): the health fraction the low-health texels start at |
 | `sf_lowhp_texels` | `1` | Squadfare (experimental): below sf_lowhp_start health the world's lines fall, on a curve, to sf_lowhp_lines at 0% |
 | `sf_match_length` | `900` | Squadfare: a match's length in seconds (15 min); at zero the Command with more health wins, equal is a draw |
-| `sf_menu` | `1` | start in the menu state (the title screen); 0 starts straight in the level (sf_start_level): the studio, the scenarios |
+| `sf_menu` | `0` | start in the menu state (the title screen); 0 starts straight in the level (sf_start_level): the studio, the scenarios |
+| `sf_music_random` | `1` | a level's music starts on a random track of its playlist and goes on at random (the settings panel's RANDOM MUSIC; 0: in order from the first) |
 | `sf_overlay_zoom` | `1` | Squadfare: the world's overlays (health bars, prompts, damage numbers, the tracker) scale with the camera's zoom, text too; 0 keeps their zoom-0 size |
 | `sf_res_cap` | `540` | game setting: the pixel camera's resolution cap (lines; the source's max_internal_resolution): past it the view grows, its texels with it |
 | `sf_smooth_sprites` | `1` | Squadfare: every agent (and its shadow) on the engine's smooth sprites stage (B2): its own pass at window resolution, smooth while moving, on the texels at rest; 0 in the world frame's sprites (A3), snapped to its texels |
 | `sf_start_gems` | `10` | Squadfare: gems each team starts a level with |
 | `sf_start_level` | `riverlands` | the level Squadfare opens at start, and the one the level select picked last (assets/maps/<name>.SFlevel) |
+| `sf_subject` | `player` | Squadfare: what stands in a tool level (game type none, the studio's Playground): player, a mob archetype (no brain), or nothing |
 | `sf_team` | `1` | the team the level select picked last (1 blue, 2 red); the player stays on team 1 for now |
 | `sf_tracker` | `1` | Squadfare: the test picture over the player's head on the screen layer (H is the source's t_down: no key) |
 | `sf_visual` | `` | the player's look: empty for its own three-piece look (torso and legs), or a one-piece id from assets/data/characters.json to compare (Male, Female, MaleNoGun, ... or random) |

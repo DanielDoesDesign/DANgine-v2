@@ -17,12 +17,23 @@
 
 #include <optional>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace dangine {
 
 class Input;
 class Player;
 struct Scene;
+
+// What a tool asks the host to start (GameTool::takeStart): a level, through Game::prepareLevel.
+struct GameStart {
+    std::string level;
+    bool direct = false; // straight into the level, no loading screen
+    std::string json;    // the level to load instead of its file, once (the studio's unsaved edits)
+    // Cvars the game sets once the level is in, after its own start values (a tab's camera zoom: pc_zoom).
+    std::vector<std::pair<std::string, std::string>> settings;
+};
 
 // What the host hands the game and its tool: the scene state machine, the player (body and camera)
 // and the renderer. The host owns them for the whole run.
@@ -51,6 +62,10 @@ public:
     virtual std::string perfContext() const { return {}; }
     // The console's `help` header for the game's own commands.
     virtual std::string helpHeader() const { return {}; }
+    // A tool starts the game on `start.level` (the studio's level picker, a tab's own level): the state to
+    // enter for it, the game ready to fill it with that level (`direct`: straight in, no loading screen;
+    // `settings`: set once the level is in). Empty: it cannot.
+    virtual std::string prepareLevel(const GameStart& start) { (void)start; return {}; }
 };
 
 // Something the host switches to over the running game (the level editor). Only the host calls it.
@@ -68,8 +83,13 @@ public:
     virtual bool startsActive() const { return false; }
     virtual bool active() const = 0;     // the game holds still while true
     virtual bool simulates() { return false; } // while active, the game runs on anyway (the studio's Brain tab: Run)
-    virtual void toggle() = 0;           // the edit key (F4): switch in, or hand the game back
-    virtual void openStudio() {}         // the studio key (F10): the heavy editor, the game stopped
+    // While active, the game plays inside one of the tool's panels (the studio's Play on a game view): it
+    // updates, draws its own view (GameView::Play: its camera, its HUD) and has the free cursor, as in play.
+    virtual bool playsInView() const { return false; }
+    // While active, whether the game draws its HUD (SceneFrame::hud): a tab's view may show the game without it.
+    virtual bool hudShown() const { return true; }
+    virtual void toggle() = 0;           // the edit key (Tab): switch in, or hand the game back
+    virtual void openStudio() {}         // the studio key (F4): the heavy editor, the game stopped
     virtual void update(Input& in, float dt) = 0; // instead of the states' update while active
     virtual void render(Renderer& r) = 0;         // after the states drew the world, while active
     virtual void renderInPlay(Renderer&) {}       // after the game drew the world, while not active (views the tool left on)
@@ -79,6 +99,17 @@ public:
     // frame's ImGui (a game update), imguiShell in it; every frame until start.
     virtual void updateShell() {}
     virtual void imguiShell() {}
+    // Its own sub-viewports while in its shell (the studio's tabs that need no level: a bench, a
+    // preview), each frame before start.
+    virtual void renderShell(Renderer&) {}
+    // A tool in charge from the start that boots to its shell with no game (the studio's level picker):
+    // the host enters no state until takeStart asks for one.
+    virtual bool waitsForLevel() const { return false; }
+    // Asked by the host every frame: a level to start now (a running game is stopped first), and
+    // whether to stop the running game (every state leaves, its scene freed; the shell again).
+    virtual std::optional<GameStart> takeStart() { return std::nullopt; }
+    virtual bool takeStop() { return false; }
+    virtual void stopped() {} // after the host stopped the game: the tool is back to its shell
     virtual ScreenRect sceneArea() const { return {}; }
     // False while the tool shows no viewport (the studio on a tab without a 3D view): the host then
     // draws neither the world nor the screen helpers, and the engine renders no picture (App::viewportShown).

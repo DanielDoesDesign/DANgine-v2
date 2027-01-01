@@ -102,7 +102,7 @@ void registerSceneHelpers() {
         cvars().add(h.cvar, h.fallback, h.help);
         persistEngineSetting(h.cvar); // kept between runs
     }
-    addEngineSettingsPage({"Helpers", [] { // F12 > Settings > Helpers
+    addEngineSettingsPage({"Helpers", [] { // F2 > Settings > Helpers
         for (const Helper& h : kHelpers) settingsToggle(h.cvar, h.label, h.help);
     }});
     watch("dbg_helpers", [] { return g_drawn; }, "screen helpers: entities drawn last frame (dbg_parents, dbg_origins, ...)");

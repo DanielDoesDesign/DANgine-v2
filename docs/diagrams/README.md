@@ -21,4 +21,5 @@ preview). VS Code's preview needs the extension *Markdown Preview Mermaid Suppor
 | Page | What it shows |
 |---|---|
 | [agents.md](agents.md) | what an agent is (the engine's slots, the game's components), one tick of an agent, the four kinds the factory builds, the brains' states, death and respawn |
+| [source_agent.md](source_agent.md) | the source game's agent (Godot), the reference the port follows: the shell and its slots, agent types, archetypes, the factory, creation order, the intent, signals |
 | [mob_sprites.md](mob_sprites.md) | the mob sprite pipeline: parts, assemble, animate, render frames, check frames, pack, review; where each stage is checked |

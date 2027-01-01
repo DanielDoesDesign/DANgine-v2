@@ -8,13 +8,14 @@ melee_enemy_brain.gd, mob_movement.gd, melee_attack.gd). Each mob is an engine a
 
 | File | The source's | What |
 |---|---|---|
-| `agents/archetypes.*` | `archetypes_mob/*.tres`, `mob_strategy.gd` | `assets/data/mobs.csv`: one row per archetype |
+| `agents/archetypes.*` | `archetypes_mob/*.tres`, `mob_strategy.gd` | `assets/agents/<id>.json` (`"mob"`): a file per archetype, as the source's `.tres` |
 | `agents/agent_factory.*` | `factory/agent_factory.gd` | `wirePlayer`, `spawnMob`, `spawnWanderer` |
 | `agents/brain/melee_enemy_brain.*` | `melee_enemy_brain.gd` | the brain `melee_enemy` |
 | `agents/brain/wander_brain.*` | | the benchmark's brain `wander` |
 | `agents/movement/mover.*` | `mob_movement.gd` | the rules `squadfare_mob`: the 8-way snap, facing, the state its sprite shows |
 | `agents/weapon/melee_attack.*` | `melee_attack.gd` | the swing: damage, knockback, cooldown |
-| `agents/visual/agent_visual.*` | `SpriteManager.gd` | the sheet of every agent's `Visual`, its facing and action |
+| `agents/visual/visual_config.*` | `AgentVisualConfig.gd` | an archetype's look: the `"visual"` object of its file (the `visuals` table) |
+| `agents/visual/agent_visual.*` | `visual_system.gd`, `SpriteManager.gd` | puts on what each agent's `VisualConfig` asks for; the sheet's facing and action |
 | `agents/visual/proto_mesh.*` | `visual_system.gd` (`use_proto_mesh`) | a placeholder model in place of the sheet, turned in 45° steps with the movement |
 | `agents/debug/mob_commands.*` | | console commands and watches |
 | `navigation/tile_navigation.*` | `navigation_flowfield.gd` | the tile map feeds the occupancy grid and the flow fields; the field `command` (each spawner's field) |
@@ -23,8 +24,10 @@ melee_enemy_brain.gd, mob_movement.gd, melee_attack.gd). Each mob is an engine a
 
 A probed body (occupancy module: no physics shape, one 0.5 m cell each, so they never stack), the
 controller `brain` running `melee_enemy`, the rules `squadfare_mob`, `Navigation { "command" }` (its spawner's field), a
-`MeleeAttack`, `Health`, a `Hurtbox`, the enemy team, its loot table, and its look: a `Visual`
-tinted red, or a `ProtoMesh` when its row has a `proto_mesh`.
+`MeleeAttack`, `Health`, a `Hurtbox`, the enemy team, its loot table, and its look: its file's
+`"visual"` (`system` one_piece: the sheet `visual_id`, tinted red, or the model `proto_mesh` in its
+place; `random` picks within `visual_type`). Neither sheet nor model: nothing drawn, an error logged.
+A new mob: the studio's Agents tab, **New from picked...** (a copy of a mob's file), then its Look.
 
 | Archetype | Health | Speed factor | Look |
 |---|---|---|---|
@@ -32,7 +35,7 @@ tinted red, or a `ProtoMesh` when its row has a `proto_mesh`.
 | `zombie_scout` | 30 | 0.8 (1.3 m/s) | the ghost (`proto_ghost.tscn`) |
 | `zombie_brute` | 200 | 0.2 (0.3 m/s) | the robot (`Brute_tester.tscn`) |
 
-The scout and the brute use their archetypes' `AgentVisualConfig.proto_mesh_scene`, as in the source.
+The scout and the brute have a `proto_mesh` in their `visual`, as the source's `AgentVisualConfig.proto_mesh_scene`.
 The models (`assets/models/mobs/ghost/ghost.obj`, `brute/brute.obj`) are baked from those scenes by
 `tools/squadfare/export_proto_meshes.py`: Godot headless (`--godot`, or the `GODOT` variable)
 bakes them, CSG included, in a scratch project holding copies of the scenes. Each surface's albedo

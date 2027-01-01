@@ -457,7 +457,7 @@ void brainTimelinePanel(bool& running, bool& step, bool canRun) {
                              static_cast<unsigned long long>(recs.front().index), static_cast<unsigned long long>(recs.back().index));
     if (!canRun) {
         ImGui::SameLine();
-        ImGui::TextDisabled("(Run: open the studio from play, F10, so the game waits under it)");
+        ImGui::TextDisabled("(Run: open the studio from play, F4, so the game waits under it)");
     }
 
     // The strip: a tick per record, tall where the decision changed, the shown one marked.

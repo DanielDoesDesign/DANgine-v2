@@ -35,25 +35,25 @@ Settled: rotation stays yaw / pitch / roll in degrees in `Transform` (the editor
 the world pose a matrix; quaternions only if a need shows up. Steps 1–3 and 5 are engine (core and
 editor core); step 4 is Squadfare.
 
-## Next: camera classes, F4 edit mode vs the studio (approved 2026-12-27)
+## Next: camera classes, Tab edit mode vs the studio (approved 2026-12-27)
 
-The user: F4 edit mode is light and keeps the game's own view and camera. A camera's controls (drag,
+The user: Tab edit mode is light and keeps the game's own view and camera. A camera's controls (drag,
 keys, screen-edge pan) belong to the camera and work while it is free; attached to a rig, following
 or scripted, it is driven and they stay off. A rig is the game's empty parent entity: cameras move
 nothing. Fly is Quake's noclip, spawned at the game camera's pose while the game camera waits
-frozen. The studio (F10 from a game) starts fresh, as its executable does (port/DECISIONS.md: "F4
-edit mode vs the studio", "Cameras as a class hierarchy", "F10 opens the studio fresh").
+frozen. The studio (F4 from a game) starts fresh, as its executable does (port/DECISIONS.md: "Tab
+edit mode vs the studio", "Cameras as a class hierarchy", "F4 opens the studio fresh").
 
 | # | Step | Status |
 |---|---|---|
 | 7 | **Camera classes (engine):** `BaseCamera : Entity` (lens, view, setPosition, lookAngles, lookAt, zoom, follow, attach/detach; driven = attached, following or scripted; its own controls only while free), `IsoCamera` (angle, distance, the point it looks at; drag / key / edge pan), `FpsCamera` (noclip, mouse look; scripted moves); `CameraObject`, `cameraAt`, `spawnCameraOf<T>`, `cameraSystem`. `fly_control` and `pivot_control` removed. Tests test_cameras.cpp | done |
-| 8 | **F4 keeps the game's view:** `Game::render(…, GameView)` (Play / Edit / Tool); `Scene::drawnCamera` (Squadfare's pixel camera) for picking; F4 detaches the game's camera from its rig (free: its controls work) and puts it back after; a rebuild while editing hands the editor the new camera, the view kept; F5 spawns an `FpsCamera` at the drawn pose, the game camera frozen. Squadfare's rig: an empty `camera_rig` (follow, Q/E eased turns, game code) with an `IsoCamera` child (Up/Down pitch it) | done |
-| 9 | **F10, the studio (engine):** `bind_studio` (F10), `GameTool::openStudio`. One flow for both executables (the studio one only starts in the studio): F4 in the studio plays, F4 in the game is the quick edit mode, F10 goes to the studio (back to its document and camera, or the first time as if launched) | done |
-| 10 | Scenarios (`edit_resume` for F4 now, `studio_f10`), docs (cameras.md) | done |
+| 8 | **Tab keeps the game's view:** `Game::render(…, GameView)` (Play / Edit / Tool); `Scene::drawnCamera` (Squadfare's pixel camera) for picking; Tab detaches the game's camera from its rig (free: its controls work) and puts it back after; a rebuild while editing hands the editor the new camera, the view kept; F5 spawns an `FpsCamera` at the drawn pose, the game camera frozen. Squadfare's rig: an empty `camera_rig` (follow, Q/E eased turns, game code) with an `IsoCamera` child (Up/Down pitch it) | done |
+| 9 | **F4, the studio (engine):** `bind_studio` (F4), `GameTool::openStudio`. One flow for both executables (the studio one only starts in the studio): Tab in the studio plays, Tab in the game is the quick edit mode, F4 goes to the studio (back to its document and camera, or the first time as if launched) | done |
+| 10 | Scenarios (`edit_resume` for Tab now, `studio_open`), docs (cameras.md) | done |
 
 ## Next (asked 2026-12-27, to plan before building)
 
-- ~~Screen helpers~~ done: `scene_helpers.h`, the engine menu's Helpers (F12).
+- ~~Screen helpers~~ done: `scene_helpers.h`, the engine menu's Helpers (F2).
 - ~~The source's zoom and resolution~~ done as the quick edit window's View sliders (`pc_zoom`,
   `pc_res_scale`), not keys; the wheel read once a frame and the zoom closing fast.
 - ~~Sim state~~ done: the green / yellow / red square, `ed_studio_return` (pause by default).
@@ -61,7 +61,7 @@ edit mode vs the studio", "Cameras as a class hierarchy", "F10 opens the studio 
   `EditorLayer::pixelView`, `ed_pixel_view`; the editor's 3D window shows `shownTexture()` (now `viewportTexture()`, RENDER_PIPELINE.md step 2).
 - ~~Game settings out of the core~~ done: the sandbox's `r_fov`, `ed_freeze_world`, `ed_animate`,
   `r_height`, `ed_level` move to its editor layer (the sandbox not rebuilt: it is parked).
-- ~~Free rotation and the editor's rig~~ done: in F4 and the studio the iso camera hangs on a
+- ~~Free rotation and the editor's rig~~ done: in Tab and the studio the iso camera hangs on a
   tool-only `editor_rig`; a drag pans the rig, free rotation turns it and tilts the camera round it.
 
 ## Decision log (mine, while building; the user asked for these notes)
@@ -91,7 +91,7 @@ edit mode vs the studio", "Cameras as a class hierarchy", "F10 opens the studio 
   `scene_graph` (it prints everything).
 - **Body mode kept** for the sandbox's in-game editor (walk as the player); the fly key goes from the
   home mode to Fly and back. Flying no longer noclips the `Player` (the fly camera is its own entity).
-- **F4 back puts the possessed agent where it stood**, also after a rebuild remade the level (before,
+- **Tab back puts the possessed agent where it stood**, also after a rebuild remade the level (before,
   a rebuild reset it to the start; the old scenario passed by accident).
 - `Player::suspendPossession` stays for now (harmless); it can go when the camera leaves `Player`.
 
@@ -107,7 +107,7 @@ option to fly.
 |---|---|---|
 | 1 | Engine camera kinds (`FlyCamera`, `IsoCamera`, `MountedCamera`) and `scene.activeCamera` | done (7663ce2); to be redone as entities in scene graph step 3 |
 | 2 | Squadfare's rig a game entity on `IsoCamera`; engine `CameraRig` removed | done (87b59f2); the `aim()` / `Scene::aimCamera` hook it added worried the user and goes away in scene graph step 3 |
-| 3 | **Editor viewports own their cameras** (swapped with the old step 3 on 2026-12-27). Done: `EditorView` (`editor/editor_view.h`): the 3D viewport's own iso rig and flying camera (ToolOnly entities, remade after a rebuild), modes Iso / Fly / Body, F5 and View > Camera switch the viewport's mode, the game layer picks the home mode (`EditorLayer::view`, `studioView`; Squadfare: Iso), F4 starts the iso camera at the game's exact view with the cursor free (cursor picking through the existing cursor ray), the game draws through the viewport's camera while editing (`GameTool::viewCamera`), the editor no longer moves the `Player` to fly. Left: per-game viewport **layouts** (Squadfare one iso viewport; the sandbox its 4 panels), with the SQUADFARE.md step 17 note | camera modes done; layouts left |
+| 3 | **Editor viewports own their cameras** (swapped with the old step 3 on 2026-12-27). Done: `EditorView` (`editor/editor_view.h`): the 3D viewport's own iso rig and flying camera (ToolOnly entities, remade after a rebuild), modes Iso / Fly / Body, F5 and View > Camera switch the viewport's mode, the game layer picks the home mode (`EditorLayer::view`, `studioView`; Squadfare: Iso), Tab starts the iso camera at the game's exact view with the cursor free (cursor picking through the existing cursor ray), the game draws through the viewport's camera while editing (`GameTool::viewCamera`), the editor no longer moves the `Player` to fly. Left: per-game viewport **layouts** (Squadfare one iso viewport; the sandbox its 4 panels), with the SQUADFARE.md step 17 note | camera modes done; layouts left |
 | 4 | **Camera code out of `Player`**: first person becomes a camera on the possessed agent; look tweens, orbit and fly-through live in the fly control; the MCP tools act on the active camera; `pl_yaw` / `pl_pitch` re-homed. | |
 | 5 | Docs (`docs/engine/cameras.md`, ARCHITECTURE row, `camera_rig.md` removed), decisions, the SQUADFARE.md step 17 note | docs and decisions done; step 17 note with the layouts |
 
@@ -119,7 +119,7 @@ Viewport notes (the user, 2026-12-27; also in port/DECISIONS.md "Editor viewport
   type button changes **the viewport's camera mode**, not a global camera.
 - Each game's editor layer designs its **layout** of viewports (Squadfare: one iso viewport; the
   sandbox: its 4 panels). This absorbs SQUADFARE.md step 17's per-game layouts.
-- F4 in game hands over from the game's camera without moving the view (until then: fcf47a8, the
+- Tab in game hands over from the game's camera without moving the view (until then: fcf47a8, the
   editor flies from the game camera's pose).
 
 ## After this: the Squadfare port resumes

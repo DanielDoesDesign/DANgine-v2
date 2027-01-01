@@ -179,7 +179,7 @@ public:
             return static_cast<double>(prefabNames().size()) - static_cast<double>(ctx_.scene.registry.count<Exhibit>()) - ctx_.galleryLeftOut;
         }, "gallery: prefabs not on show (besides those its skip lists leave out)");
         watch("ed_full_window", [this] { return launcher_ && playing_ && editor_.active() ? 1.0 : 0.0; }, "editor exe: the full-window edit mode (Enter from the studio)");
-        watch("ed_playing", [this] { return launcher_ && playing_ && !editor_.active() ? 1.0 : 0.0; }, "editor exe: the game itself is running (F4 / Play)");
+        watch("ed_playing", [this] { return launcher_ && playing_ && !editor_.active() ? 1.0 : 0.0; }, "editor exe: the game itself is running (Tab / Play)");
         watch("sb_playing", [this] { return playing_ ? 1.0 : 0.0; }, "editor exe: Play is running");
         registerCommands();
         registerGameDataCommands();
@@ -230,9 +230,9 @@ public:
         menu_.setDebugItems(debugItems());
         menu_.setTitle("SANDBOX", "- a dungeon crawler in Greyhollow Vale -"); // the game's name, not the engine's
         menu_.setItems({"New game", "The gallery"});
-        // The engine menu (F12, debug builds): the game's own items.
+        // The engine menu (F2, debug builds): the game's own items.
         dangine::addEngineMenuItem({.menu = "Edit", .label = "Level editor", .run = [this] { editKey(); },
-                                    .checked = [this] { return editor_.active(); }, .shortcut = "F4"});
+                                    .checked = [this] { return editor_.active(); }, .shortcut = "Tab"});
         dangine::addEngineMenuItem({.menu = "Edit", .label = "Data tables", .run = [] { dangine::setDataTablesOpen(!dangine::dataTablesOpen()); },
                                     .checked = [] { return dangine::dataTablesOpen(); }});
         return true;
@@ -247,7 +247,7 @@ public:
             editor_.cancelKeyCapture();
         } else if (editor_.active() && dangine::input().mouseCaptured()) {
             dangine::input().setMouseCaptured(false); // the cursor, for the editor panel
-        } else { // the game's main menu, also in the editor exe's game (back to the studio: F4, then Enter)
+        } else { // the game's main menu, also in the editor exe's game (back to the studio: Tab, then Enter)
             menu_.open(dangine::Menu::Screen::Main, started_);
             dangine::input().setMouseCaptured(false);
         }
@@ -330,7 +330,7 @@ public:
             return;
         }
         // Enter (editor exe), with the studio's 3D view focused (clicked): its view goes full window, on
-        // foot, in edit mode (F4 there: the game itself); Enter again, from either, back to the studio.
+        // foot, in edit mode (Tab there: the game itself); Enter again, from either, back to the studio.
         const bool enterKey = launcher_ && in.pressed(dangine::Key::Return) && !ImGui::GetIO().WantTextInput;
         const bool menuItem = launcher_ && editor_.takeFullWindow(); // Play > Edit in the full window
         if (enterKey || menuItem) {
@@ -338,8 +338,8 @@ public:
                 startPlay();
                 toggleEdit(); // the in-game edit mode: walks (the fly key flies)
                 if (editor_.active() && !dangine::Editor::rightClickHolds()) dangine::input().setMouseCaptured(true); // toggle: the crosshair
-                hud_.message("Edit mode, full window. F4: play, Enter: back to the studio.");
-            } else if (playing_ && editor_.active()) { // from the full-window edit mode only (the game: F4 first)
+                hud_.message("Edit mode, full window. Tab: play, Enter: back to the studio.");
+            } else if (playing_ && editor_.active()) { // from the full-window edit mode only (the game: Tab first)
                 backToEditor();
             }
         }
@@ -558,7 +558,7 @@ private:
         if (const Experience* x = ctx_.scene.registry.get<Experience>(ctx_.scene.playerEntity)) hud_.setLevel(x->level, levelProgress(*x));
     }
 
-    // The editor exe's Play: the game runs from the camera; F4 or Esc comes back to the level as it
+    // The editor exe's Play: the game runs from the camera; Tab or Esc comes back to the level as it
     // was being edited (the camera where it was, the level rebuilt from the document: whatever play
     // changed, picked up or killed is undone), also after play went through a door to another level.
     void startPlay() {
@@ -574,7 +574,7 @@ private:
         }
         playing_ = true;
         started_ = true; // Esc's main menu offers Continue
-        hud_.message("Playing. F4: edit mode (Enter there: back to the studio), Esc: menu.");
+        hud_.message("Playing. Tab: edit mode (Enter there: back to the studio), Esc: menu.");
     }
     void backToEditor() {
         playing_ = false;
@@ -592,7 +592,7 @@ private:
         dangine::input().setMouseCaptured(false);
     }
 
-    // The edit key (F4, and the engine menu's Edit > Level editor).
+    // The edit key (Tab, and the engine menu's Edit > Level editor).
     void editKey() {
         if (launcher_ && editor_.active() && !playing_) startPlay(); // the studio's Play
         else toggleEdit(); // in game, and in the studio's Play: the in-game edit mode

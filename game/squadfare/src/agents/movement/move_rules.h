@@ -1,6 +1,6 @@
 #pragma once
 // One archetype's movement numbers (the source's stats/move_speed.gd, base_movement.gd and
-// stats/stamina.gd exports): a row of assets/data/movement.csv, columns in snake_case.
+// stats/stamina.gd exports): the "movement" section of assets/agents/agent.json (the movement table, a file per row), keys in snake_case.
 #include <dangine/player_controller.h>
 
 #include <algorithm>
@@ -37,7 +37,7 @@ struct MoveRules {
 
 // The row `id` of a loaded table (missing cells keep the defaults above; false: no such row).
 bool moveRulesFromTable(const dangine::DataTable& table, std::string_view id, MoveRules& out);
-// Row `id` of movement.csv (the engine's table store).
+// Row `id` of the movement table (the engine's table store; "agent": every agent's).
 bool loadMoveRules(std::string_view id, MoveRules& out, std::string& error);
 
 // The engine character body's settings for these rules: direct velocity, speeds, gravity, mass, the capsule.

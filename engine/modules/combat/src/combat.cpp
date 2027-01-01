@@ -2,6 +2,7 @@
 
 #include "state.h"
 
+#include <dangine/component_shapes.h>
 #include <dangine/console.h>
 #include <dangine/cvar.h>
 #include <dangine/devtools.h>
@@ -62,6 +63,10 @@ static void reflectCombat() {
 
 void registerCombat(Scene& scene) {
     reflectCombat();
+    // Where hits find it: the hurtbox's upright capsule (drawn as its cylinder), red.
+    registerComponentShape<Hurtbox>("Hurtbox", [](const Hurtbox& h, const Registry&, EntityId, ShapeList& out) {
+        out.push_back(ComponentShape::cylinder(glm::vec3(0.0f), h.radius, h.height, {1.0f, 0.35f, 0.3f, 1.0f}));
+    });
     detail::State& st = detail::state();
     st.stats = {};
     st.friendlyFire = cvars().add("cb_friendly_fire", "2",

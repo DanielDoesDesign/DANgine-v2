@@ -13,6 +13,7 @@ simple graphics, but craftly made. Old school vibes.
 - `docs/COMMANDS.md`: keys, console commands and cvars (generated: `doc_commands docs/COMMANDS.md`).
 - `docs/PERF_NOTES.md`: fps drops and slow spots seen during MCP checks, noted and left for the user to prompt.
 - `docs/diagrams/`: Mermaid diagrams (UML class, flow, state) of how parts fit, starting with agents; how I explain structure to the user (view: `Ctrl+Shift+V` in VS Code with `bierner.markdown-mermaid`).
+  - `source_agent.md`: **read before any agent feature.** The source game's agent (shell, slots, agent types, archetypes, creation, intent, signals) with the user's notes on how to read it, and in section 8 the port now against the source; keep both up to date.
 - `docs/HISTORY.md`: what each milestone built, how it was proven, and the decisions that still hold.
 - `docs/design/`: plans still being built, each with a status per step:
   - `SQUADFARE.md`: the port of the Godot game Squadfare (`game/squadfare/`, branch `port`); decisions in `port/DECISIONS.md`.
@@ -31,7 +32,10 @@ simple graphics, but craftly made. Old school vibes.
   - `SPRITE_PIPELINE.md`: characters as sprites rendered from one template `.blend` (the player rig); the player first, then normal maps for lighting and indexed team-colour bands; originals kept in `tools/player_sprites/reference/`.
   - `ECONOMY.md`: Squadfare's RTS-style team economy: personal coins, team gems from extractors at gem deposits, power as a level (generators vs use, low power stops buildings), a build menu; game side.
   - `AUDIO.md`: the audio service, its studio tools and its miniaudio backend (engine core, the default), sound events, emitters and music players (Squadfare's in `sounds.csv`).
-  - `INPUT.md`: bindings (engine keys in F12 > Settings, game and editor controls in the studio's Settings), controllers (SDL3 gamepad, input mode), input actions as commands queued into agent intents; players possessing agents, teams and CPU players later.
+  - `INPUT.md`: bindings (engine keys in F2 > Settings, game and editor controls in the studio's Settings), controllers (SDL3 gamepad, input mode), input actions as commands queued into agent intents; players possessing agents, teams and CPU players later.
+  - `LEVEL_START.md` (done): a level loads with nobody possessed (the engine stopped making the player); a background camera before and after the game; game modes spawn and possess agents, as the source.
+  - `AGENTS_TAB.md`: the studio's Agents tab shows an agent's composition: a real agent built by the game's factory on the bench, each component's shapes (colliders, hurtbox, pick box, gun mount, reach) drawn by a registry in the engine, a tree of its components and fields.
+  - `AGENT_KIT.md` (shelved): the player and the Advanced AI bots as one agent kit, as the source's `agent.tscn` (only the wiring differs); guns and aim driven by each agent's intent, not by `scene.playerEntity`; stick commands and a scripted pad.
 
 ## The engine / game line
 
@@ -56,6 +60,14 @@ C++20, Clang, CMake + vcpkg, SDL3, OpenGL 4.6 / GLSL, Dear ImGui, GLM, doctest. 
 - Ask before adding a new library, package or tool, and say why it is needed.
 - Do not commit, push or publish unless I ask.
 - Use library helpers before making anything custom: the engine's math helpers (`dangine/math.h`) and drawing helpers (`dangine/draw.h`: lines, shapes, text), then GLM and the other libraries in `docs/STACK.md`. A missing helper goes into the library, not into one file.
+- **Always name functions with a clear description of what they do:** a plain verb and the thing it acts on, understood without opening the body. No metaphors or cute names. From the agent visuals:
+
+  | Never | Instead | What it does |
+  |---|---|---|
+  | `wear` | `applyVisualMode` | adds and removes components to match the agent's `VisualConfig` |
+  | `dress` | `loadSingleSprite` | loads one sheet onto the agent |
+  | `dressParts` | `loadLayeredSprites` | loads the legs and torso sheets |
+  | `undressParts` | `removeTorsoEntity` | destroys the torso child entity |
 
 - Two modes, switched on my command:
   - **Present** (the default while I'm chatting): build it, make sure it compiles, then hand it to me with a short list of what to try. No MCP check runs or new tests unless I ask. It's fine if something breaks; I'll report it.

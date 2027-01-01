@@ -19,6 +19,8 @@ and it needs a fixed structure and guardrails, not documentation alone.
   that flags and goes through the user. "You never know with LLMs/AI these days."
 - **A is a mechanism, not a fixed thing:** a game may have several sub-viewports (a minimap). It is
   opt-in when making a game. Pixelcam (the smoothness compensation) becomes part of A.
+  (2026-12-31: done in full. The pixel camera moved from the module `dangine_pixelcam` into the engine
+  core, and `pixelView` + `Renderer::upscaleSubViewport` draw any sub-viewport the pixel way.)
 - **C1 is a conversion of screen spaces** and can live in the engine (here: in C's core, not in A).
 - **The actor layer is renamed** (here: *smooth sprites*). It is only a rendering trick for smooth motion.
 - **Debug draws above the game's HUD** (the old overlay and screen-layer order was the wrong way round).
@@ -65,7 +67,7 @@ B. VIEWPORT       (game; window resolution; exactly what a release build shows; 
 C. DEBUG          (development only; its own target over B; locked)
    C1 World debug        lines, boxes, arrows, debug wire meshes (the collision view)
    C2 Screen debug       labels, AI badges, the frame-rate number
-   C3 Dev tools UI       ImGui windows: the F12 overlay, the console, the Profiler, the control banner
+   C3 Dev tools UI       ImGui windows: the F2 overlay, the console, the Profiler, the control banner
 D. EDITOR         (editor builds only; its own target over B + C; locked)
    D1 Editor overlay     gizmos, selection and hover outlines, chunk, area and tile outlines
    D2 Editor UI          ImGui panels that host the view (Tools, Scene tree, Properties, Place...)
@@ -456,7 +458,7 @@ not moved into a folder of their own: debug_target.h is its one door, and draw.h
         sub-viewport, an end without a begin, one left open) are asserts too. A draw that breaks it still
         happens: the assert is the report.
       - **4, `imgui_lists`:** after `ImGui::NewFrame` the allowance starts at zero; the engine's C3 blocks
-        (the F12 overlay, the engine menu, the control banner, the console) and the tool's whole
+        (the F2 overlay, the engine menu, the control banner, the console) and the tool's whole
         `imgui()` (D2 and the Profiler; ImGui's docking previews land there too) run inside
         `ImGuiListsAllowed`; before `ImGui::Render` any other vertex on the background or foreground list
         trips the assert. The game's ImGui (`game_.imgui`, `scenes_.imgui`) is outside the scopes.

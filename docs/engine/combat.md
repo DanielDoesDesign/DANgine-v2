@@ -129,7 +129,7 @@ by the game) only owns the parts and runs them in order:
 
 | Part | Source | What |
 |---|---|---|
-| `guns/projectiles/projectiles.*` | `gameplay/guns/Projectiles/` | `assets/data/projectiles.csv` (a projectile per row; `explosion` names one); `projectile_visuals.csv` (mesh: a cylinder, a sphere or a dot; size, colour, blob shadow, the effect it streams); impact dust |
+| `guns/projectiles/projectiles.*` | `gameplay/guns/Projectiles/` | `assets/data/projectiles.csv` (a projectile per row; `explosion` names one); the projectile's file (`projectile_visuals` table) (mesh: a cylinder, a sphere, a design from the Mockup (`design`) or a dot; size, colour, blob shadow, the effect it streams), turned and tilted along its flight, its roll the gun muzzle's up; impact dust |
 | `guns/explosions/explosions.*` | `common/explosion.gd`, `guns/Explosions/` | `assets/data/explosions.csv`, the explosion burst |
 | `guns/gun_controller.*`, `guns/gun.*`, the fire modes | `gameplay/guns/` | `assets/data/guns.csv`; slots, pitch, firing |
 | `common/hit_flash.*`, `common/hurtbox.*` | `common/hit_flash.gd`, `hurtbox.gd` | a hit's flash and sparks; its knockback to the body |
@@ -153,8 +153,10 @@ The tables are the tuning: `assets/data/projectiles.csv` (speed, lifetime, radiu
 bounce, direct damage, knockback, damp, hit type, on hit / wall / expiry, explosion, and a
 grenade's `health` and `impact_damage`), `assets/data/explosions.csv` (radius, expand time,
 damage, knockback, falloff powers, horizontal / vertical / upward, damp) and
-`assets/data/guns.csv` (slot, name, fire mode, interval, projectile and speed, the hitscan guns'
-pellets, spread, range, damage, knockback, damp, pierce, the repair gun's heal, reach, latch).
+`assets/data/guns.csv` (slot, name, fire mode, interval, speed, the hitscan guns'
+pellets, spread, range, damage, knockback, damp, pierce, the repair gun's heal, reach, latch). What a
+gun looks like and links to (its model, scale, projectile, grip and muzzle points, muzzle effect) is its
+file, `assets/guns/<id>.json` (`guns/gun_file.h`, `docs/design/WEAPONS.md`).
 Edit them in the studio's Tables tab and the next shot uses them (the engine's table store; after
 editing a CSV by hand, `sf_reload_data` reads the files again). Knockback is half
 the source's values (the user found the source's too strong). The player has

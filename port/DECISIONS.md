@@ -37,7 +37,7 @@ From the interview on 2026-12-26 (questions in `port/QUESTIONS.md`; the plan is 
 | Q3 Godot exporter | a headless script in the reference copy only, writing Squadfare-format levels. |
 | Q48 Sprites | keep the Blender → Aseprite steps; add a packer under `tools/sprites/`. |
 | Q49–Q50 Buildings, guns | recreate them in Blockbench later (the Godot ones were rough). A `.vox` importer goes into the core asset import. |
-| Q51 Premium packs, NylonBomb music | dev only, git-ignored. |
+| Q51 Premium packs, NylonBomb music | dev only, git-ignored. **Changed 2027-01-01:** the sheets are the user's and the repo is private: they live in `assets/sprites/` and are committed (`assets_dev/` is gone). The music stays git-ignored in `assets/music/`. |
 | Q52 Maps | all nine through the exporter. |
 | — | The source's CLAUDE.md and memory are not trusted: agents use `port/SOURCE_INDEX.md`. |
 
@@ -118,7 +118,7 @@ From the interview on 2026-12-26 (questions in `port/QUESTIONS.md`; the plan is 
 | In-game editor layout (2026-12-26) | One editor, two layouts: the in-game mode reuses the studio's core panels and the game's own panels. In-game starts **light** (menu bar, panels on demand). Consistency across games from the shared core, difference from each game's layer. |
 | Agents per step (2026-12-26, as Q57 said) | **A pool of at most five agents at once, one step each; when one finishes, the next step that is not done starts** ("5 max"). Each owns its files and codes to the contracts in `port/AGENTS.md`; the lead integrates on merge. Porting is mostly replicating the Godot source in C++. |
 | Map exporter (2026-12-26) | **Python** in DANgine (`tools/squadfare/`), reading the `.tres` text; no Godot (not installed on this ARM64 machine), the reference copy stays untouched. |
-| Free sprite pack (2026-12-26) | **dev only**, git-ignored like the Premium packs (Q51). Tests use a small committed placeholder sheet. |
+| Free sprite pack (2026-12-26) | committed in `assets/sprites/` like the Premium packs (Q51, changed 2027-01-01). Tests use a small committed placeholder sheet. |
 | Sandbox during the port (2026-12-26) | **not touched**: engine changes may break it ("let it break"); it is fixed when it moves onto the host. |
 | Stop point (2026-12-26) | The port stops when the playable vertical slice (step 15) is ready. Steps 16 (UI) and 17 (editor viewports) are not started; their briefs stay in BRIEFS.md. |
 | Slice dropped (2026-12-27) | The user does not want the game state / vertical slice work for now: the focus is looks (the paid sprites, a character picker) and the jetpack. Riverlands is the preferred map (the start level). |

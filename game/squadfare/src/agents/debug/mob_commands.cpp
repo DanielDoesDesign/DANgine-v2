@@ -47,7 +47,7 @@ EntityId newestZombie(Registry& reg) {
 }
 
 void registerSpawn(Scene* s, Occupancy* o) {
-    console().addCommand("sf_spawn", "sf_spawn <archetype> x z [n]: n mobs of an archetype (assets/data/mobs.csv) around (x, z)",
+    console().addCommand("sf_spawn", "sf_spawn <archetype> x z [n]: n mobs of an archetype (assets/agents, a mob archetype) around (x, z)",
                          [s, o](const Console::Args& a, std::string& out) {
                              const MobArchetype* m = a.size() > 1 ? findMobArchetype(a[1]) : nullptr;
                              if (!m || a.size() < 4) {

@@ -96,8 +96,9 @@ void registerGunPickups(Scene& scene) {
     };
 }
 
-void gunPickupSystem(Scene& scene, GunController& guns) {
+void gunPickupSystem(Scene& scene) {
     Registry& reg = scene.registry;
+    GunController* guns = possessedGuns(scene);
     const Transform* player = scene.playerEntity != kNoEntity ? reg.get<Transform>(scene.playerEntity) : nullptr;
     std::vector<EntityId> taken;
     reg.each<GunPickup>([&](EntityId e, GunPickup& pick) {
@@ -107,7 +108,7 @@ void gunPickupSystem(Scene& scene, GunController& guns) {
         const ModelVisual* v = reg.get<ModelVisual>(e);
         if (t->scale.x != g->scale || !v || !v->model) show(scene, e, *g); // a table edit (scale, model): as the hand's
         if (player && math::flatLength(player->position - t->position) <= kGunPickupReach &&
-            std::abs(player->position.y - t->position.y) < 1.5f && guns.give(g->id))
+            std::abs(player->position.y - t->position.y) < 1.5f && guns && guns->give(g->id))
             taken.push_back(e);
     });
     for (EntityId e : taken) reg.destroy(e);

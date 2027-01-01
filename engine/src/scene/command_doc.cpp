@@ -38,15 +38,15 @@ Commands also run over MCP (`console_exec`) and in test scripts (`{"exec": "..."
 | WASD, mouse | move, look (click the window to capture the mouse) |
 | Space / Shift | jump / run |
 | N | no clip (fly through walls; Space up, C down, Shift faster) |
-| F4 | level editor (edit mode); F5 in edit mode flies out of the body and back |
+| Tab | Quick Edit over the live level (in the studio: play); F5 in edit mode flies out of the body and back |
+| F4 | the studio (the game stops or pauses under it) |
 | `` ` `` | console |
 | F1 | developer overlay (streaming, load times, watches); in edit mode, the editor's help |
 | F11 or Alt+Enter | fullscreen |
-| F12 | engine menu (debug builds) |
-| F2 | take control back from an MCP client |
+| F2 | engine menu (debug builds); while an MCP client holds control, takes it back first |
 
-The engine's own keys (F1, F4, F10, F12: `bind_overlay`, `bind_edit`, `bind_studio`, `bind_engine_menu`) are
-rebindable in F12 > Settings > Bindings (kept in engine_settings.json); the others are `bind_*` settings too.
+The engine's own keys (F1, Tab, F4, F2: `bind_overlay`, `bind_edit`, `bind_studio`, `bind_engine_menu`) are
+rebindable in F2 > Settings > Bindings (kept in engine_settings.json); the others are `bind_*` settings too.
 )";
 
 std::string cell(std::string s) { // a Markdown table cell

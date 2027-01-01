@@ -1,9 +1,9 @@
 {
-  "name": "F12 opens the engine menu over the game; its items work; F12 closes it",
+  "name": "F2 opens the engine menu over the game; its items work; F2 closes it",
   "steps": [
     {"exec": "level test_room; set r_wireframe 0"},
     {"expect": "engine_menu_open", "eq": 0},
-    {"tool": "input_inject", "args": {"keys": ["F12"], "frames": 1}},
+    {"tool": "input_inject", "args": {"keys": ["F2"], "frames": 1}},
     {"step": 3},
     {"expect": "engine_menu_open", "eq": 1},
     {"expect": "in_captured", "eq": 0},
@@ -19,14 +19,14 @@
     {"tool": "input_inject", "args": {"click": "About DANgine"}},
     {"step": 4},
     {"expect": "engine_about_open", "eq": 1},
-    {"note": "Edit > Level editor: the game's own item (as F4); last: edit mode takes the mouse"},
+    {"note": "Edit > Level editor: the game's own item (as Tab); last: edit mode takes the mouse"},
     {"tool": "input_inject", "args": {"click": "Edit", "in": "engine_menu"}},
     {"step": 4},
     {"tool": "input_inject", "args": {"click": "Level editor"}},
     {"step": 4},
     {"expect": "ed_active", "eq": 1},
     {"exec": "edit off; set r_wireframe 0"},
-    {"tool": "input_inject", "args": {"keys": ["F12"], "frames": 1}},
+    {"tool": "input_inject", "args": {"keys": ["F2"], "frames": 1}},
     {"step": 3},
     {"expect": "engine_menu_open", "eq": 0}
   ]

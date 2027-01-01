@@ -67,16 +67,16 @@ void registerCommands(Scene* sc) {
                      if (a.size() > 1) s->current = std::clamp(std::stof(a[1]), 0.0f, s->max);
                      out += std::format("stamina {} / {}\n", s->current, s->max);
                  });
-    c.addCommand("sf_move_reload", "reload assets/data/movement.csv and apply the player row to the player",
+    c.addCommand("sf_move_reload", "reload the movement table (assets/agents/agent.json) and apply it to the player",
                  [sc](const Console::Args&, std::string& out) {
                      MoveRules r;
                      std::string error;
-                     if (!loadMoveRules("player", r, error)) {
+                     if (!loadMoveRules("agent", r, error)) {
                          out += error + "\n";
                          return;
                      }
                      applyPlayerMoveRules(*sc, r);
-                     out += "movement.csv reloaded\n";
+                     out += "movement reloaded\n";
                  });
 }
 

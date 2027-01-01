@@ -14,8 +14,6 @@ struct Scene;
 
 namespace squadfare {
 
-class GunController;
-
 struct GunPickup {
     std::string gun; // a guns.csv id
 };
@@ -25,7 +23,7 @@ inline constexpr float kGunPickupReach = 0.6f; // metres, flat, from the player'
 // The prefab, its `gun` param (a dropdown of guns.csv's ids) and the "Weapons" folder.
 void registerGunPickups(dangine::Scene& scene);
 // Each tick: keeps each pickup's model and size in step with guns.csv, and hands one the player
-// stands on to `guns`.
-void gunPickupSystem(dangine::Scene& scene, GunController& guns);
+// stands on to the possessed agent's guns (GunController::give).
+void gunPickupSystem(dangine::Scene& scene);
 
 } // namespace squadfare

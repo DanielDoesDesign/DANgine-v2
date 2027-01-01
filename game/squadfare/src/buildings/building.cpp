@@ -114,7 +114,7 @@ EntityId spawnBuilding(Scene& scene, const BuildingKind& k, const glm::vec3& at,
         reg.add<Tint>(e, {teamTint(0)});
     }
     reg.add<cb::Team>(e, {.id = 0});
-    if (k.health > 0) reg.add<cb::Health>(e, {.value = k.health, .max = k.health}); // 0: never initialised, so it takes no damage (resource_node.tscn)
+    if (k.health > 0) reg.add<cb::Health>(e, {.value = k.health, .max = k.health}); // 0: never initialised, so it takes no damage (resource_node.tscn; the gem deposit)
     reg.add<cb::Hurtbox>(e, {.radius = std::max(k.size.x, k.size.z) * 0.5f, .height = k.size.y});
     const int tag = kTagBase + static_cast<int>(e);
     const glm::vec3 half(k.size.x * 0.5f, 0.0f, k.size.z * 0.5f);
@@ -129,7 +129,7 @@ EntityId spawnBuilding(Scene& scene, const BuildingKind& k, const glm::vec3& at,
     if (k.name == "inventory_station") // intStation.tscn's UI_Interact: a cylinder, the prompt at PromptOverlayPosition
         reg.add<Interactable>(e, {.prompt = "Inventory Station", .radius = 0.2553711f, .height = 1.1224365f,
                                   .centre = 1.4876626f - 0.92467546f, .promptLift = 1.3026239f, .action = "station"});
-    if (k.name == "resource_node") reg.add<Carryable>(e, {.canReposition = true}); // resource_node.tscn's Carryable
+    if (k.name == "gem_deposit") reg.add<Carryable>(e, {.canReposition = true}); // the source's resource_node.tscn Carryable (the deposit took its place)
     if (k.wreck) reg.add<Wreckable>(e); // at 0 HP a wreck, repaired back up (the generator)
     return e;
 }

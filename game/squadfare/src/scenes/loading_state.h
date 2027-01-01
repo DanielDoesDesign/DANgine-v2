@@ -7,12 +7,16 @@
 #include <dangine/scene_machine.h>
 
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace squadfare {
 
 // What the level state asks the loading state to build, and how it went (game-wide: Squadfare owns it).
 struct LevelLoad {
     std::string level;     // the level to load (assets/maps/<level>.SFlevel)
+    bool direct = false;   // the next level state loads it itself, no loading state (Squadfare::prepareLevel); once
+    std::vector<std::pair<std::string, std::string>> settings; // cvars set once the level is in, after its own (prepareLevel); once
     bool finished = false; // set when the load ran; the level state takes `ok` and clears it
     bool restart = false;  // the pause menu's LOAD: the level state, resumed, starts a new one (sf_start_level)
     bool ok = false;

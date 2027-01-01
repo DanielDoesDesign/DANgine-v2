@@ -1,4 +1,4 @@
-// dangine_pixelcam's pure maths (engine/modules/pixelcam, docs/engine/pixelcam.md): zoom to internal
+// The pixel camera's pure maths (engine core: engine/src/render/pixelcam, docs/engine/pixelcam.md): zoom to internal
 // size, texel snapping and its remainder, the blit's source and the world-to-screen projection.
 #include <dangine/pixelcam/pixel_math.h>
 
@@ -197,4 +197,29 @@ TEST_CASE("pixelcam: world to screen canvas through the unsnapped camera") {
     REQUIRE(projectToScreen(cam, internal, shown, canvas, target + cam.up() * texel * 10.0f, q));
     CHECK(q.y < p.y);
     CHECK_FALSE(projectToScreen(cam, internal, shown, canvas, cam.position - cam.forward(), q)); // behind
+}
+
+TEST_CASE("pixelcam: a pixel sub-viewport has the world's texels, an even frame round the shown part, and snaps") {
+    Camera cam;
+    cam.yaw = 0.3f, cam.pitch = -0.52f, cam.orthoHeight = 4.0f; // 4 m shown: 256 lines at 64 a metre
+    cam.position = {1.234f, 5.0f, 2.345f};
+    SnapSpace space;
+    const PixelView v = pixelView(cam, 1.5f, space);
+    CHECK(v.texel == doctest::Approx(1.0f / 64.0f));
+    CHECK(v.shown.y == doctest::Approx(256.0f));
+    CHECK(v.shown.x == doctest::Approx(384.0f));
+    CHECK(v.internal.y % 2 == 0);
+    CHECK(v.internal.y >= 256 + 2 * kMargin);
+    CHECK(v.camera.orthoHeight == doctest::Approx(v.internal.y / 64.0f));
+    CHECK(v.window.orthoHeight == doctest::Approx(4.0f));
+    CHECK(std::abs(v.snap.texelError.x) <= 0.5f + 1e-4f);
+    CHECK(std::abs(v.snap.texelError.y) <= 0.5f + 1e-4f);
+    // Past the resolution cap (540 lines) the view keeps its 20 m and the texels grow.
+    cam.orthoHeight = 20.0f;
+    const PixelView far = pixelView(cam, 1.0f, space);
+    CHECK(far.shown.y == doctest::Approx(540.0f));
+    CHECK(far.texel == doctest::Approx(20.0f / 540.0f));
+    // No snap: the camera stays where it was.
+    const PixelView still = pixelView(cam, 1.0f, space, {}, 1.0f, false);
+    CHECK(still.camera.position.x == doctest::Approx(cam.position.x));
 }

@@ -7,7 +7,7 @@
 // (1 north-east, 2 east, ... 7 north-west); Camera::yaw keeps its convention (+ turns left), so
 // direction d is yaw -d * 45 degrees.
 //
-// Made on every level load (spawnCameraRig, from playerArrived); its camera is the scene's active
+// Made on every level load (spawnCameraRig, from levelHooks.levelLoaded); its camera is the scene's active
 // camera. cam_look and player_look turn the camera (aimActiveCamera); the rig then folds the turn
 // into itself and settles on the nearest direction. Watches rig_dir, rig_heading, rig_yaw, rig_pitch,
 // rig_turning, rig_x, rig_z.
@@ -38,6 +38,15 @@ struct CameraRig {
 
 // The rig on `focus` (the source camera's settings); its camera becomes the active camera.
 dangine::EntityId spawnCameraRig(dangine::Scene& scene, const glm::vec3& focus);
+// The background camera's focus (docs/design/LEVEL_START.md): where the rig looks while nobody is
+// possessed (before the game, after it, a level with no game mode). For now the level's middle, on
+// its floor (the tile map's; else the first spawn point), at the game's usual iso angle.
+glm::vec3 backgroundFocus(const dangine::Scene& scene);
+// What the rig follows this tick: the possessed agent's feet, else the background focus.
+glm::vec3 rigFocus(const dangine::Scene& scene);
+// The background camera hovers way back (true: its camera far up its line, so a whole level zoomed
+// out stays in front of it; false: the play distance).
+void rigPullBack(dangine::Scene& scene, bool back);
 // The level's rig (kNoEntity before the first level) and its camera.
 dangine::EntityId cameraRig(const dangine::Scene& scene);
 dangine::IsoCamera* rigCamera(dangine::Scene& scene);

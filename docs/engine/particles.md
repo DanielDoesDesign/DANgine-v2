@@ -101,14 +101,14 @@ their editor layer, since it brings ImPlot. `registerEffectsEditor()` gives the 
 tab (`studio_workspace.h`), which has three panels:
 
 - **Effects:** the list, and New, Duplicate, Save and Reload. An unsaved effect is marked `*`.
-- **Preview:** the effect on a dummy (a white ring, its heading a line) that stands, circles or flies,
-  seen from the side, from above or as the iso camera sees it, at a zoom (the wheel) and speed; a
-  middle drag pans it (a middle double click centres it again).
-  The particles are drawn exactly as the game draws them: `ParticleSystem::draw` into a sub-viewport
-  (`Renderer::beginSubViewport`, @ref rendering) at the panel's size, through the sprites stage with
-  the real dither, under an orthographic camera that sees the world as the panel's ground grid does.
-  The sub-viewport is cleared see-through, so the grid shows under the particles and the dummy is drawn
-  over them. It renders only while the tab shows (the studio's `StudioEffects::render` hook).
+- **Preview:** a bench (`docs/editor/bench.md`), the same view as the Mockup's. The effect plays on
+  a dummy (a small white box, a line down to the ground, its heading a short bar) that stands, circles
+  or flies, at a speed. The bench gives the camera (perspective, or isometric in 45° steps), Grid,
+  Markers, and **Game pixels** and **Match game**: the game camera's angles and zoom at the world's
+  texels, upscaled as the game does, so an effect looks as it will in play. It opens matched to the
+  game. The particles are drawn exactly as the game draws them, `ParticleSystem::draw` through the
+  sprites stage with the real dither, as the bench's overlay. It renders only while the tab shows (the
+  studio's `StudioEffects::render` hook).
 - **Performance:** the frame rate and frame times (`frameGraph`, `editor/frame_graph.h`, as the
   engine's F1 overlay), the preview's own CPU time (step and draw, with a peak to reset) and its
   particle counts, for benchmarking heavy effects.
@@ -123,8 +123,9 @@ Commands for MCP:
 
 - `ed_tab effects` opens the tab.
 - `ed_effect [<name>] [standing|circling|flying] [side|top|iso] [probe]` opens an effect and sets its
-  preview. Without a name, the open effect plays on. `probe` reads the preview back on the next frame
-  and reports the pixels its particles covered.
+  preview (side and top: the bench's perspective camera from the side or above; iso: isometric). Without
+  a name, the open effect plays on. `probe` draws the next frame without grid or markers, reads it back,
+  and reports the pixels that differ from the background: the particles and the dummy.
 - `ed_effects` describes the open effect, its emitters, the preview's counts and its sub-viewport (size,
   renders, sprites drawn).
 

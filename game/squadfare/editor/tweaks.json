@@ -8,54 +8,20 @@
     "table projectiles grenade health",
     "table guns grenade_launcher interval",
     "table guns grenade_launcher speed",
-    "table guns disc_launcher interval",
     "table guns disc_launcher speed",
     "table movement player stamina",
+    "table movement player speed_factor",
+    "table movement player mass",
+    "table movement player run_multiplier",
+    "table players light_player max_health",
+    "table movement player base_speed",
+    "table movement player stamina_regen",
     "table movement player stamina_regen_delay",
     "table movement player stamina_run_drain",
     "table movement player stamina_melee_cost",
-    "table movement player speed_factor",
-    "table movement player mass",
-    "table movement player base_speed",
-    "table movement player run_multiplier",
-    "table players light_player max_health"
+    "table guns disc_launcher interval"
   ],
   "tweaks": [
-    {
-      "column": "base_speed",
-      "row": "player",
-      "table": "movement",
-      "value": "2",
-      "was": "1"
-    },
-    {
-      "column": "stamina_regen",
-      "row": "player",
-      "table": "movement",
-      "value": "20.8",
-      "was": "15"
-    },
-    {
-      "column": "stamina_regen_delay",
-      "row": "player",
-      "table": "movement",
-      "value": "0.64",
-      "was": "2.14"
-    },
-    {
-      "column": "stamina_run_drain",
-      "row": "player",
-      "table": "movement",
-      "value": "11.17",
-      "was": "21.9"
-    },
-    {
-      "column": "stamina_melee_cost",
-      "row": "player",
-      "table": "movement",
-      "value": "32.56",
-      "was": "44.2"
-    },
     {
       "component": "Transform",
       "field": "position",
@@ -102,84 +68,32 @@
       ]
     },
     {
-      "component": "SpriteVisual",
-      "field": "fullbright",
-      "index": 6,
-      "level": "riverlands",
-      "value": true,
-      "was": true
+      "column": "system",
+      "row": "light_player",
+      "table": "visuals",
+      "value": "one_piece",
+      "was": "three_piece"
     },
     {
-      "component": "LightSource",
-      "field": "pitch_deg",
-      "index": 68,
-      "level": "riverlands",
-      "value": 31.1,
-      "was": 50.0
+      "column": "visual_id",
+      "row": "light_player",
+      "table": "visuals",
+      "value": "",
+      "was": "MaleNoGun"
     },
     {
-      "component": "LightSource",
-      "field": "night_only",
-      "index": 68,
-      "level": "riverlands",
-      "value": false,
-      "was": false
+      "column": "system",
+      "row": "zombie_scout",
+      "table": "visuals",
+      "value": "three_piece",
+      "was": "one_piece"
     },
     {
-      "component": "LightSource",
-      "field": "cone_deg",
-      "index": 68,
-      "level": "riverlands",
-      "value": 75.4,
-      "was": 30.0
-    },
-    {
-      "component": "LightSource",
-      "field": "softness",
-      "index": 68,
-      "level": "riverlands",
-      "value": 1.0,
-      "was": 0.35
-    },
-    {
-      "component": "LightSource",
-      "field": "intensity",
-      "index": 68,
-      "level": "riverlands",
-      "value": 2.54,
-      "was": 10.0
-    },
-    {
-      "component": "LightSource",
-      "field": "height",
-      "index": 68,
-      "level": "riverlands",
-      "value": 0.0,
-      "was": 0.0
-    },
-    {
-      "component": "LightSource",
-      "field": "radius",
-      "index": 68,
-      "level": "riverlands",
-      "value": 40.0,
-      "was": 8.5
-    },
-    {
-      "component": "LightSource",
-      "field": "color",
-      "index": 68,
-      "level": "riverlands",
-      "value": [
-        0.016877651,
-        1.0,
-        0.98755527
-      ],
-      "was": [
-        1.4,
-        0.85,
-        0.4
-      ]
+      "column": "proto_mesh",
+      "row": "zombie_scout",
+      "table": "visuals",
+      "value": "",
+      "was": "assets/models/mobs/ghost/ghost.obj"
     }
   ]
 }

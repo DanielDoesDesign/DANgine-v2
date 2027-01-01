@@ -8,7 +8,7 @@ namespace squadfare {
 
 using namespace dangine;
 
-// The rows of mobs.csv, a reflected field per column (data/reflection.cpp), kept in step with the
+// The rows of the mobs table, a reflected field per column (data/reflection.cpp), kept in step with the
 // table (an edit in the studio reaches mobs spawned from then on).
 const std::vector<MobArchetype>& mobArchetypes() {
     registerSquadfareReflection();

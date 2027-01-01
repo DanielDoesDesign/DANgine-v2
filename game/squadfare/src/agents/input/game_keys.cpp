@@ -25,8 +25,12 @@ void registerGameKeys() {
         // A building's quick menu (ui/panels/building_menu): its buttons while near it; Interact presses.
         {.cvar = "sf_key_menu_up", .label = "Building menu: up", .key = "Z", .pad = "Pad Up", .intent = "menu_up"},
         {.cvar = "sf_key_menu_down", .label = "Building menu: down", .key = "X", .pad = "Pad Down", .intent = "menu_down"},
+        // The source's slot_1..3 (project.godot; 4..8 unbound): the gun in that slot (guns/gun_controller.h).
+        {.cvar = "sf_key_slot_1", .label = "Gun slot 1", .key = "1", .intent = "slot_1"},
+        {.cvar = "sf_key_slot_2", .label = "Gun slot 2", .key = "2", .intent = "slot_2"},
+        {.cvar = "sf_key_slot_3", .label = "Gun slot 3", .key = "3", .intent = "slot_3"},
     });
-    g_actions = {.turnCamera = a[7], .zoomIn = a[10], .zoomOut = a[11], .resUp = a[12], .resDown = a[13]};
+    g_actions = {.turnCamera = a[7], .zoomIn = a[10], .zoomOut = a[11], .resUp = a[12], .resDown = a[13], .slot = {a[16], a[17], a[18]}};
 }
 
 const GameActions& gameActions() { return g_actions; }

@@ -13,6 +13,7 @@ front faces. The parameters and defaults are Godot's, so a shape in a `.tscn` re
 | `prim::sphere(radius, height, segments, rings, hemisphere)` | SphereMesh | `height` may differ from 2 × radius (an ellipsoid); a hemisphere stands on its flat base at y 0 |
 | `prim::capsule(radius, height, segments, rings)` | CapsuleMesh | `height` end to end, caps included |
 | `prim::cylinder(top, bottom, height, segments)` | CylinderMesh | a cone when one radius is 0 |
+| `prim::bandedCylinder(top, middle, bottom, height, middleAt, segments)` | | a cylinder with a middle band at `middleAt` of its height (0 bottom, 1 top): two slopes meeting in a hard edge, so pinched ends leave the middle wide (a diamond, a barrel) |
 | `prim::prism(size, leftToRight)` | PrismMesh | the triangle across x / y, run along z |
 
 `prim::faceted(mesh)` gives any of them flat shading (each triangle its own corners and face normal),

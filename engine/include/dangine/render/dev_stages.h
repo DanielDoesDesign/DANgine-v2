@@ -3,7 +3,7 @@
 //
 //   C  world debug     lines, boxes, arrows, wire meshes, in world space
 //      screen debug    text and quads, in screen space
-//      dev tools ui    ImGui windows (the F12 overlay, the console, the Profiler, the control banner)
+//      dev tools ui    ImGui windows (the F2 overlay, the console, the Profiler, the control banner)
 //   D  editor overlay  gizmos, outlines: meshes and wires, in world space
 //      editor ui       the editor's ImGui panels
 //

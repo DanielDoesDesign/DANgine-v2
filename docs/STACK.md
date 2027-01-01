@@ -20,7 +20,7 @@ user approves them (see CLAUDE.md).
 | **SDL3** | window, input, gamepads, timing, file paths: the platform layer |
 | **OpenGL 4.6** via **glad** | the only render backend (on this ARM64 machine it runs through Microsoft's D3D12 layer) |
 | **GLSL** | shaders, in `engine/shaders/` |
-| **Dear ImGui** (docking branch) | the engine menu (F12), console, debug overlay, and the whole editor UI |
+| **Dear ImGui** (docking branch) | the engine menu (F2), console, debug overlay, and the whole editor UI |
 | **ImPlot** | plots in ImGui: the studio's Effects tab (curves over a particle's life); linked by `dangine_particles_editor` only, never by a shipping game |
 | **GLM** | maths, with the same types as GLSL |
 | **stb** (`stb_image`, `stb_image_write`) | loading textures, writing PNG captures |

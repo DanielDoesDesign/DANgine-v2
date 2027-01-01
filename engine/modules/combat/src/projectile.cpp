@@ -8,6 +8,9 @@
 
 #include <algorithm>
 #include <cmath>
+
+#include <glm/geometric.hpp>
+#include <glm/trigonometric.hpp>
 #include <limits>
 #include <utility>
 
@@ -33,12 +36,17 @@ namespace {
 float yawOf(const glm::vec3& v) { // +z at yaw 0, like every model
     return (v.x * v.x + v.z * v.z) > 1e-8f ? math::headingDeg(v) : 0.0f;
 }
+// Nose up (negative: Transform's pitch tips +z down) as the velocity climbs, so a look points along its path.
+float pitchOf(const glm::vec3& v) {
+    const float len = glm::length(v);
+    return len > 1e-4f ? -glm::degrees(std::asin(std::clamp(v.y / len, -1.0f, 1.0f))) : 0.0f;
+}
 } // namespace
 
 EntityId fire(Scene& scene, const ProjectileSpec& spec, const glm::vec3& origin, const glm::vec3& velocity, EntityId owner, int team) {
     Registry& reg = scene.registry;
     const EntityId e = reg.create();
-    reg.add<Transform>(e, {.position = origin, .yawDeg = yawOf(velocity)});
+    reg.add<Transform>(e, {.position = origin, .yawDeg = yawOf(velocity), .pitchDeg = pitchOf(velocity)});
     reg.add<Projectile>(e, {.spec = spec, .velocity = velocity, .owner = owner, .team = team, .health = spec.health});
     ++detail::state().stats.fired;
     return e;
@@ -173,7 +181,7 @@ void projectileSystem(Scene& scene, float dt) {
             reg.destroy(e);
             return;
         }
-        if (p.velocity != glm::vec3(0.0f)) t.yawDeg = yawOf(p.velocity);
+        if (p.velocity != glm::vec3(0.0f)) t.yawDeg = yawOf(p.velocity), t.pitchDeg = pitchOf(p.velocity);
     });
     for (const HitRequest& h : hits) applyHit(scene, h);
     for (const Blast& b : blasts) explode(scene, b.spec, b.at, b.source, b.team);

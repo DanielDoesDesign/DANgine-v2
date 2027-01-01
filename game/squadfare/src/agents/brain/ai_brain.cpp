@@ -203,7 +203,7 @@ void registerAiBrain() {
         }
         const BotGoal& goal = s.goal;
         botCallout(a, goal, dt); // "ALLIED_AI_1: building a Turret" (bot_callouts.h)
-        int slot = GunHand{}.slot; // the disc launcher, unless the job wants the repair gun
+        int slot = GunController{}.slot; // the disc launcher, unless the job wants the repair gun
 
         if (goal.job == "fight") { // _do_shoot_at
             if (const Transform* t = alive(scene, goal.target) ? scene.registry.get<Transform>(goal.target) : nullptr) {
@@ -287,7 +287,7 @@ void registerAiBrain() {
             in.aim = from + glm::vec3(std::cos(s.aimAngle), 0.0f, std::sin(s.aimAngle)) * s.aimDistance; // set_aim_polar
             in.hasAim = true;
         }
-        if (GunHand* hand = a.get<GunHand>()) hand->slot = slot;
+        in.setAction(gunSlotAction(slot), false, true); // weapon_slot_requested: its GunController equips it
         in.move = s.move == glm::vec2(0.0f) ? glm::vec2(0.0f) : moveFromWorld(glm::normalize(s.move));
         in.setAction(moveActions().jet, obstacleRay(scene, a.id(), from), false); // request_jet
     });

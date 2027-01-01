@@ -3,8 +3,9 @@
 // the editor (src/editor/ adds that in debug builds; the build checks that no file here includes it).
 // The player is an agent (agents/agent_factory.h) moving by Squadfare's rules (agents/movement/) under
 // the camera rig (Q/E turn, Up/Down pitch, the mouse a free cursor), seen through the pixel camera
-// (dangine_pixelcam); combat (combat/combat.h); the match loop arrives in later steps.
+// (the engine's pixel camera); combat (combat/combat.h); the match loop arrives in later steps.
 #include "agents/weapon/aim_controller.h"
+#include "camera/auto_zoom.h"
 #include "combat/combat.h"
 #include "buildings/placement.h"
 #include "interaction/interaction.h"
@@ -56,17 +57,24 @@ public:
 private:
     void drawHud(dangine::Renderer& r); // the screen layer: title, zoom, jetpack fuel
     void updateView(float dt); // the camera rig and the player's body under it
-    glm::vec3 playerFeet() const; // the player entity's position (its Body's feet)
+    glm::vec3 playerFeet() const;
+    // The background camera (nobody possessed: pre-game, post-game): pulled way back, pc_zoom at sf_zoom_max (where G
+    // stops); the player's zoom back when someone is possessed again.
+    void backgroundView(bool on);
+    bool background_ = false;
+    std::string playZoom_; // pc_zoom before the background camera took it
+    // The game mode's create_player: the player agent at `feet`, possessed (agent_factory.h), its tracker.
+    void spawnPlayer(dangine::Scene& s, const glm::vec3& feet, const PlayerArchetype* archetype); // the player entity's position (its Body's feet)
 
     dangine::GameContext* ctx_ = nullptr;
     LevelLoad* load_ = nullptr; // the loading state builds the level into this state's scene (enter asks for it)
     dangine::Scene* scene_ = nullptr; // its own scene (enter)
     dangine::pixelcam::PixelCamera pixelCamera_;
-    MoveRules playerRules_; // assets/data/movement.csv, row "player"
+    MoveRules playerRules_; // the movement table's row "agent" (assets/agents/agent.json)
     dangine::flowfield::FlowFields flow_;                 // flow fields (dangine_flowfield); terrain from the tiles after step 8
     dangine::flowfield::FlowDemo flowDemo_{flow_};        // ff_demo: a demo terrain and mover (tests, MCP)
     dangine::AreaCull cull_;
-    std::optional<glm::vec3> cursorPoint_;  // where the free cursor points in the world (this tick)
+    std::optional<glm::vec3> pointerOnLevel_; // the mouse's ray on the level (this tick): the build menu's ghost (G_GhostPlacer)
     Combat combat_; // step 14: weapons, loot, particles
     MatchPanels matchPanels_; // the pre-game panel (READY, then the countdown) and the post-game panel (ui/panels/match/)
     dangine::ui::PanelManager hudPanels_; // the HUD panel (hudUI.gd: currency, status, weapon slots, timer; ui/panels/hud/)
@@ -82,13 +90,15 @@ private:
     Carry carry_;         // hold E over a carryable: carry it, place it with the ghost (interaction/carry.h)
     double time_ = 0.0;
     bool levelOk_ = false;
+    std::vector<std::pair<std::string, std::string>> startSettings_; // LevelLoad::settings, set by takeLoad
     void takeLoad(); // the loading state's result, once it is back
     void syncMoveRules(); // the movement table changed (the studio's edits): the player takes it now
     std::uint64_t movementVersion_ = 0;
     std::string startVisual_; // the level's player_start "visual" (empty: sf_visual)
     bool viewDrawn_ = false; // the pixel camera has drawn a frame (its unsnapped camera aims the cursor)
+    dangine::Camera aimCamera() const; // the camera the picture was drawn with: the mouse's ray goes through it
+    AutoZoom autoZoom_;      // the camera keeps the aim spot in frame and pulls back with speed (camera/auto_zoom.h)
     dangine::Occupancy occ_; // many movers (dangine_occupancy): the grid and the probed bodies' ground
-    AimController aim_;      // the cursor through the corrected plane: the aim target (agents/weapon/aim_controller.h)
     TileNavigation nav_;     // tile levels feed occ_ and flow_; the mobs' flow field towards the player
     double tickMs_ = 0.0;    // update's time last tick (watch sf_tick_ms)
     dangine::CVar* wakeRadius_ = nullptr; // sf_wake_radius

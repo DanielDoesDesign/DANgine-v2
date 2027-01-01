@@ -50,8 +50,8 @@ Status: direction set by the user (2026-12-28). Steps 1 and 2 built for the legs
 
 ## How the game shows the player now
 
-- `agents/weapon/aim_controller`: the cursor ray meets the corrected plane, and the result is a polar
-  aim (angle and distance) from the body.
+- `agents/weapon/aim_controller`: each agent's aim spot, a polar aim (angle and distance) from the
+  body capped by its gun's aim radius, on the level (the mouse's ray on a flat plane makes it).
 - `agents/visual/torso`: the player is drawn in two layers. The torso faces the aim, snapped to 8
   directions, with its column set by the arm pitch. The legs are the agent's own Sprite8, idle or
   walk by movement state, facing the aim too.

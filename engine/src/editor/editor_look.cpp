@@ -19,7 +19,7 @@ namespace {
 
 using json = nlohmann::json;
 
-constexpr float kMinSize = 10.0f, kMaxSize = 32.0f;
+constexpr float kMinSize = 10.0f, kMaxSize = 32.0f, kMaxTabSize = 40.0f;
 constexpr const char* kHinting[] = {"None", "Light", "Full"};
 
 // The style's sizes on the Style page, in groups.
@@ -94,6 +94,7 @@ int g_active = 0;
 bool g_pending = false; // a change waits for the next frame (the atlas is not touched mid-frame)
 bool g_dirty = false;   // saved once no slider is held
 ImGuiLook g_look;
+ImFont* g_tabFont = nullptr;
 bool g_flipped = false; // the bar's light / dark switch: the other brightness's colours over the profile
 
 LookProfile& active() { return g_profiles[static_cast<std::size_t>(g_active)]; }
@@ -110,6 +111,8 @@ void apply() {
     g_look.font = loadUiFont(p.font, p.hinting, false);
     g_look.bold = loadUiFont(p.font, p.hinting, true);
     g_look.italic = loadUiFont(p.font, p.hinting, false, true);
+    g_tabFont = loadUiFont(p.tabFont, p.hinting, p.tabBold);
+    if (!g_tabFont) g_tabFont = g_look.font; // no bold to be had (a test folder)
 }
 
 json colour(const ImVec4& c) { return json::array({c.x, c.y, c.z, c.w}); }
@@ -127,7 +130,8 @@ json saveProfile(const LookProfile& p) {
         const ImVec4 &a = p.style.Colors[i], &b = preset.Colors[i];
         if (a.x != b.x || a.y != b.y || a.z != b.z || a.w != b.w) colours[ImGui::GetStyleColorName(i)] = colour(a);
     }
-    return {{"name", p.name}, {"font", p.font}, {"size", p.size}, {"hinting", p.hinting}, {"theme", p.theme}, {"sizes", sizes}, {"colours", colours}};
+    return {{"name", p.name}, {"font", p.font}, {"size", p.size}, {"hinting", p.hinting}, {"theme", p.theme},
+            {"tab_font", p.tabFont}, {"tab_size", p.tabSize}, {"tab_bold", p.tabBold}, {"sizes", sizes}, {"colours", colours}};
 }
 
 LookProfile loadProfile(const json& j) {
@@ -137,6 +141,9 @@ LookProfile loadProfile(const json& j) {
     p.size = std::clamp(j.value("size", p.size), kMinSize, kMaxSize);
     p.hinting = std::clamp(j.value("hinting", p.hinting), 0, 2);
     p.theme = j.value("theme", p.theme);
+    p.tabFont = j.value("tab_font", p.tabFont);
+    p.tabSize = std::clamp(j.value("tab_size", p.tabSize), kMinSize, kMaxTabSize);
+    p.tabBold = j.value("tab_bold", p.tabBold);
     p.style = themePreset(p.theme);
     if (const auto s = j.find("sizes"); s != j.end() && s->is_object()) {
         for (const Group& g : groups()) {
@@ -196,6 +203,8 @@ void applyPendingEditorLook() {
 }
 
 const ImGuiLook& editorLook() { return g_look; }
+ImFont* editorTabFont() { return g_tabFont ? g_tabFont : g_look.font; }
+float editorTabSize() { return active().tabSize; }
 
 bool editorLookLight() { return isLightStyle(g_look.style); }
 
@@ -334,6 +343,19 @@ void editorLookPage() {
     for (int h = 0; h < 3; ++h)
         if (ImGui::RadioButton(kHinting[h], &p.hinting, h)) dirty = true;
     settingsHelp("How letters snap to the pixel grid. Full is the sharpest at 100% scaling (1080p); Light keeps the letter shapes; None is the softest.");
+
+    settingsCell();
+    ImGui::TextUnformatted("Studio tabs");
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    if (ImGui::BeginCombo("##tab_font", p.tabFont.c_str())) {
+        for (const UiFontChoice& f : availableUiFonts())
+            if (ImGui::Selectable(f.name.c_str(), f.name == p.tabFont)) p.tabFont = f.name, dirty = true;
+        ImGui::EndCombo();
+    }
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    if (ImGui::SliderFloat("##tab_size", &p.tabSize, kMinSize, kMaxTabSize, "%.0f px", ImGuiSliderFlags_AlwaysClamp)) p.tabSize = std::round(p.tabSize), dirty = true;
+    if (ImGui::Checkbox("Bold##tab_bold", &p.tabBold)) dirty = true;
+    settingsHelp("The studio's tabs along the top (Level, Tables, UI...): their own font and size, centred.");
 
     settingsCell();
     ImGui::TextUnformatted("Preview");

@@ -7,7 +7,7 @@ and `game/squadfare/src/match/`.
 
 | Key | What it does |
 |---|---|
-| Enter | READY on the pre-game panel: it closes, then a 5 s countdown (frozen until zero) |
+| Enter | READY on the pre-game panel: it closes, the teams and the player appear (nobody exists before it: the background camera, zoomed out), then a 5 s countdown (frozen until zero) |
 | B | toggles placement: a small turret ghost under the cursor, green where it may go, red where not |
 | Left click | fires; while placing, builds the small turret there (5 team gems) |
 | Esc | leaves placement |

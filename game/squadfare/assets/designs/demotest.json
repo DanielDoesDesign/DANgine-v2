@@ -1,0 +1,51 @@
+{
+  "design": 1,
+  "grid": {
+    "cell": 1.0,
+    "cells": 8
+  },
+  "kind": "projectile",
+  "name": "demotest",
+  "notes": "Test",
+  "parts": [
+    {
+      "colour": [
+        0.98,
+        1.0,
+        0.4
+      ],
+      "height": 2.240000009536743,
+      "name": "capsule",
+      "opacity": 0.7200000286102295,
+      "pos": [
+        -1.75,
+        1.12,
+        -0.25
+      ],
+      "radius": 0.9100000262260437,
+      "rings": 8,
+      "segments": 16,
+      "shape": "capsule"
+    },
+    {
+      "colour": [
+        0.8,
+        0.8,
+        0.8
+      ],
+      "left_to_right": 0.5,
+      "name": "prism",
+      "pos": [
+        0.0,
+        0.5,
+        0.25
+      ],
+      "shape": "prism",
+      "size": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    }
+  ]
+}

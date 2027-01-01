@@ -3,8 +3,12 @@
 #include "agents/archetypes.h"
 #include "agents/brain/melee_enemy_brain.h"
 #include "agents/movement/jetpack.h"
+#include "agents/movement/mover.h"
+#include "agents/weapon/aim_controller.h"
+#include "guns/gun_controller.h"
 #include "agents/movement/move_rules.h"
 #include "agents/player_archetypes.h"
+#include "agents/visual/visual_config.h"
 #include "agents/stats/stamina.h"
 #include "agents/weapon/melee_attack.h"
 #include "buildings/building.h"
@@ -33,19 +37,22 @@ namespace cb = dangine::combat;
 namespace {
 
 void tables() {
-    DANGINE_REFLECT(MobArchetype, DANGINE_FIELD(id), DANGINE_FIELD(brain), DANGINE_FIELD(visual), DANGINE_FIELD(health),
+    DANGINE_REFLECT(MobArchetype, DANGINE_FIELD(id), DANGINE_FIELD(brain), DANGINE_FIELD(health),
                     DANGINE_FIELD(speedFactor), DANGINE_FIELD(mass), DANGINE_FIELD(aggroRadius), DANGINE_FIELD(attackRange),
                     DANGINE_FIELD(forwardWeight), DANGINE_FIELD(strafeWeight), DANGINE_FIELD(preferredRange),
                     DANGINE_FIELD(strafeFlipInterval), DANGINE_FIELD(separationStrength), DANGINE_FIELD(separationRadius),
                     DANGINE_FIELD(aggression), DANGINE_FIELD(rushTarget), DANGINE_FIELD(attackCooldownOverride), DANGINE_FIELD(damage),
-                    DANGINE_FIELD(attackCooldown), DANGINE_FIELD(knockback), DANGINE_FIELD(knockbackUp), DANGINE_FIELD(loot), DANGINE_FIELD(protoMesh));
-    DANGINE_REFLECT(PlayerArchetype, DANGINE_FIELD(id), DANGINE_FIELD(maxHealth), DANGINE_FIELD(visualType), DANGINE_FIELD(visualId));
+                    DANGINE_FIELD(attackCooldown), DANGINE_FIELD(knockback), DANGINE_FIELD(knockbackUp), DANGINE_FIELD(loot));
+    DANGINE_REFLECT(PlayerArchetype, DANGINE_FIELD(id), DANGINE_FIELD(maxHealth));
+    DANGINE_REFLECT(AgentVisualRow, DANGINE_FIELD(id), DANGINE_FIELD(system), DANGINE_FIELD(visualType), DANGINE_FIELD(visualId),
+                    DANGINE_FIELD(protoMesh), DANGINE_FIELD(legsSheet), DANGINE_FIELD(torsoSheet),
+                    DANGINE_FIELD(headMesh));
     DANGINE_REFLECT(AmmoType, DANGINE_FIELD(id), DANGINE_FIELD(name), DANGINE_FIELD(maxStack), DANGINE_FIELD(pickupAmount),
                     DANGINE_FIELD(unitAmount), DANGINE_FIELD(unitCost));
     DANGINE_REFLECT(GunSpec, DANGINE_FIELD(id), DANGINE_FIELD(name), DANGINE_FIELD(slot), DANGINE_FIELD(fire), DANGINE_FIELD(interval),
-                    DANGINE_FIELD(projectile), DANGINE_FIELD(speed), DANGINE_FIELD(pellets), DANGINE_FIELD(spread), DANGINE_FIELD(range),
+                    DANGINE_FIELD(speed), DANGINE_FIELD(pellets), DANGINE_FIELD(spread), DANGINE_FIELD(range),
                     DANGINE_FIELD(damage), DANGINE_FIELD(knockback), DANGINE_FIELD(damp), DANGINE_FIELD(pierce), DANGINE_FIELD(heal),
-                    DANGINE_FIELD(reach), DANGINE_FIELD(latch), DANGINE_FIELD(ammo), DANGINE_FIELD(model), DANGINE_FIELD(scale), DANGINE_FIELD(cost),
+                    DANGINE_FIELD(reach), DANGINE_FIELD(latch), DANGINE_FIELD(ammo), DANGINE_FIELD(cost),
                     DANGINE_FIELD(baseAmmo));
     DANGINE_REFLECT(ArmorClass, DANGINE_FIELD(id), DANGINE_FIELD(mass), DANGINE_FIELD(jetpackBurnRate), DANGINE_FIELD(suitCost));
     DANGINE_REFLECT(MoveRules, DANGINE_FIELD(speedFactor), DANGINE_FIELD(mass), DANGINE_FIELD(baseSpeed), DANGINE_FIELD(runMultiplier),
@@ -75,6 +82,7 @@ void tables() {
 void tableTypes() {
     reflectTable("mobs", *typeOf<MobArchetype>());
     reflectTable("players", *typeOf<PlayerArchetype>());
+    reflectTable("visuals", *typeOf<AgentVisualRow>());
     reflectTable("ammo", *typeOf<AmmoType>());
     reflectTable("guns", *typeOf<GunSpec>());
     reflectTable("armor", *typeOf<ArmorClass>());
@@ -99,6 +107,12 @@ void links() {
 }
 
 void components() {
+    // Run-time state (read only in tools): what the Agents tab's makeup shows when one is picked.
+    DANGINE_REFLECT_LIVE(Mover, DANGINE_FIELD(state), DANGINE_FIELD(facing), DANGINE_FIELD(cooldown), DANGINE_FIELD(burstLeft));
+    DANGINE_REFLECT_LIVE(GunController, DANGINE_FIELD(slot), DANGINE_FIELD(cooldown), DANGINE_FIELD(heldPitch), DANGINE_FIELD(trackedDeg),
+                         DANGINE_FIELD(recoilDeg), DANGINE_FIELD(reaches), DANGINE_FIELD(shots));
+    DANGINE_REFLECT_LIVE(AimController, DANGINE_FIELD(radius), DANGINE_FIELD(valid), DANGINE_FIELD(target), DANGINE_FIELD(angle),
+                         DANGINE_FIELD(distance));
     DANGINE_REFLECT_COMPONENT(MeleeAttack, DANGINE_FIELD(damage), DANGINE_FIELD(cooldown, "Cooldown", 0.0f, 10.0f),
                               DANGINE_FIELD(reach, "Reach", 0.0f, 5.0f), DANGINE_FIELD(knockback), DANGINE_FIELD(knockbackUp),
                               DANGINE_FIELD(blend, "Blend", 0.0f, 1.0f), DANGINE_FIELD(agentsOnly));
@@ -124,6 +138,7 @@ std::string dump() {
     std::string out;
     dumpRows(out, "mobs", mobArchetypes());
     dumpRows(out, "players", playerArchetypes());
+    dumpRows(out, "visuals", agentVisualRows());
     dumpRows(out, "ammo", ammoTypes());
     dumpRows(out, "guns", gunSpecs());
     for (const GunSpec& g : gunSpecs())
@@ -158,10 +173,23 @@ std::string dump() {
 
 } // namespace
 
+// The tables kept as a file per thing, like the source's resources (data_tables.h's bindTableToFiles):
+// an agent archetype per file (assets/agents: the player's, each mob's, and agent.json for what every
+// agent shares, as agent.tscn), a gun's recoil in its gun file, a projectile's look in its own.
+void bindTableFiles() {
+    bindTableToFiles("players", "agents", "player");
+    bindTableToFiles("mobs", "agents", "mob");
+    bindTableToFiles("visuals", "agents", "visual"); // each archetype's look (AgentVisualConfig)
+    bindTableToFiles("movement", "agents", "movement");
+    bindTableToFiles("gun_aim", "guns", "aim");
+    bindTableToFiles("projectile_visuals", "projectiles", "visual");
+}
+
 void registerSquadfareReflection() {
     static bool done = false;
     if (done) return;
     done = true;
+    bindTableFiles(); // before any table is read
     tables();
     tableTypes();
     components();

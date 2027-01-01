@@ -1,6 +1,6 @@
 // dangine.exe: the engine running without a game. It runs the scene state machine with only the
 // engine's own states (docs/design/SCENE_STACK.md): the intro, then "no_game" (a dark window with the
-// F12 / console hint), where the engine menu opens. Later: engine tech demo scenes from there.
+// F2 / console hint), where the engine menu opens. Later: engine tech demo scenes from there.
 #include <dangine/dangine.h>
 #include <dangine/engine_menu.h>
 #include <dangine/intro.h>

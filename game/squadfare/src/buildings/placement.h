@@ -38,8 +38,8 @@ public:
     std::string placeAt(float x, float z, const glm::vec3& feet);
 
     // Carrying (G_GhostPlacer.start_agent_placement): the ghost of a carried `kind`; sf_key_place
-    // confirms it (confirm_agent_place) for free, for the player's team. stopCarry: the ghost goes.
-    void carry(const std::string& kind);
+    // confirms it (confirm_agent_place) for free, for the carried building's own team. stopCarry: the ghost goes.
+    void carry(const std::string& kind, int team); // `team`: the carried building's own, kept when placed
     void stopCarry();
     // True once, the tick a carried building was placed.
     bool takePlaced() { return std::exchange(placed_, false); }
@@ -54,6 +54,7 @@ private:
     dangine::Scene* scene_ = nullptr;
     dangine::Occupancy* occ_ = nullptr;
     std::string kind_ = "small_turret"; // the player's carried_building
+    int carriedTeam_ = 0;               // the carried building's team
     bool on_ = false, shown_ = false, ok_ = false;
     std::string why_; // why the ghost may not build where it is ("" when it may)
     bool carrying_ = false, placed_ = false;

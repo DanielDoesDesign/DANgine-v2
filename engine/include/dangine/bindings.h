@@ -13,7 +13,7 @@ namespace dangine {
 
 // The engine's rebindable actions.
 // Forward .. Run are the player's movement (its commands, the studio's Game controls); the rest are the
-// editor's (noclip and the fly camera's up / down too: Editor controls) and the engine's (F1, F4, F10, F12).
+// editor's (noclip and the fly camera's up / down too: Editor controls) and the engine's (F1, Tab, F4, F2).
 enum class Act { Forward, Back, Left, Right, Jump, Run, Noclip, FlyUp, Down, Edit, Nudge, GizmoMove, GizmoRotate, GizmoScale, RotateLeft, Fly, Studio, Overlay, EngineMenu };
 
 // An action: its index in bindingDefs().
@@ -25,7 +25,7 @@ struct BindingDef {
     const char* label;
     const char* key;     // default
     bool editor = false; // the editor's own: the studio's Settings > Editor controls (the game's: Game controls)
-    bool engine = false; // the engine's own (F1, F4, F10, F12): F12 > Settings > Bindings, kept in engine_settings.json
+    bool engine = false; // the engine's own (F1, Tab, F4, F2): F2 > Settings > Bindings, kept in engine_settings.json
     const char* pad = "";        // the controller button by default ("Pad South", "Pad LS Up"...): the cvar <cvar>_pad
     const char* intent = nullptr; // the intent action it sets (playerAction name, "dodge"): input_commands.h
 };
@@ -50,7 +50,7 @@ bool isEngineBinding(std::string_view cvar);
 // The key an action is bound to now (parsed from its cvar).
 Key boundKey(Action action);
 // An engine action's key, by its cvar: it works before (or without) registerBindings. The engine
-// menu's key falls back to F12 when its binding is empty or unknown, so the menu stays reachable.
+// menu's key falls back to F2 when its binding is empty or unknown, so the menu stays reachable.
 Key boundKey(Act act);
 // The controller button an action is bound to now (none: Key{}).
 Key boundPad(Action action);

@@ -1,6 +1,6 @@
-// The studio's Effects tab (effects_editor.h): the effect list, a preview drawn as the game draws
-// particles (ParticleSystem::draw, into a sub-viewport shown in the panel over its ground grid), and the
-// effect's and emitters' fields with the size curve on ImPlot.
+// The studio's Effects tab (effects_editor.h): the effect list, a preview on a bench (bench.h: its own
+// camera, grid, and the game's pixels and camera with Match game) where the particles are drawn as the
+// game draws them (ParticleSystem::draw), and the effect's and emitters' fields with the size curve on ImPlot.
 #include <dangine/particles/effects_editor.h>
 
 #include <dangine/particles/effect.h>
@@ -8,11 +8,14 @@
 
 #include <dangine/camera.h>
 #include <dangine/console.h>
+#include <dangine/editor/bench.h>
 #include <dangine/editor/frame_graph.h>
 #include <dangine/editor/frames.h>
 #include <dangine/editor/studio_workspace.h>
 #include <dangine/math.h>
 #include <dangine/renderer.h>
+
+#include <glm/gtc/matrix_transform.hpp>
 
 #include <imgui.h>
 #include <imgui_internal.h> // DockBuilder
@@ -29,12 +32,9 @@ namespace dangine::particles {
 namespace {
 
 constexpr float kStep = 1.0f / 60.0f; // the preview's tick, as the game's
-constexpr float kPi = 3.14159265358979f;
 
 enum class Motion { Standing, Circling, Flying };
-enum class View { Side, Top, Iso };
 const char* kMotions[] = {"Standing", "Circling", "Flying"};
-const char* kViews[] = {"Side", "Top", "Iso"};
 const char* kShapes[] = {"Point", "Sphere", "Disc"};
 
 struct State {
@@ -49,20 +49,15 @@ struct State {
     EffectPtr playing;
     std::uint32_t id = 0;
     Motion motion = Motion::Standing;
-    View view = View::Iso;
-    float height = 1.0f, speed = 10.0f, radius = 2.0f, zoom = 80.0f; // m, m/s, m, pixels a metre
+    float height = 1.0f, speed = 10.0f, radius = 2.0f; // m, m/s, m
     float time = 0.0f, acc = 0.0f;
     bool paused = false;
     std::size_t dots = 0, trailDots = 0; // drawn by the last frame
-    ImVec2 pan{0.0f, 0.0f}; // the view's centre moved (middle drag), in metres on the screen
     float previewMs = 0.0f, previewPeakMs = 0.0f; // the preview's step and draw on the CPU last frame, the peak since reset
-    // The preview's sub-viewport, rendered each frame the tab shows (renderPreview) at the panel's size
-    // the frame before; the panel shows it over the ground.
-    Renderer* renderer = nullptr; // the workspace's, for the texture id
-    TextureHandle target = 0;
-    glm::ivec2 targetSize{0};
-    ImVec2 viewSize{0.0f, 0.0f};
-    std::uint64_t renders = 0;
+    // The preview's bench (bench.h): its view, rendered each frame the tab shows (renderPreview); the
+    // particles and the dummy are its overlays.
+    Bench bench;
+    Renderer* renderer = nullptr; // the workspace's, for the picture
     float drawMs = 0.0f;   // queuing and drawing the particles last frame (CPU)
     bool probe = false;    // ed_effect probe: read the preview back once
     double covered = -1.0; // the share of its pixels a particle covered (the last probe; -1 none)
@@ -126,65 +121,56 @@ void stepPreview(float dt) {
     }
 }
 
-// A world point on the canvas (metres, y down): the ground grid and the dummy, drawn by the panel.
-// previewCamera sees the world the same way, so the particles line up with them.
-ImVec2 project(View v, const glm::vec3& p) {
-    switch (v) {
-    case View::Side: return {p.x, -p.y};
-    case View::Top: return {p.x, p.z};
-    default: {
-        const float c = 0.70710678f, pitch = 30.0f * kPi / 180.0f;
-        const float rx = (p.x - p.z) * c, rz = (p.x + p.z) * c;
-        return {rx, -p.y * std::cos(pitch) + rz * std::sin(pitch)};
-    }
+// The dummy as an overlay on the bench: a small box where the effect is, a line down to the ground, and
+// its heading.
+void drawDummy(Renderer& r, const Bench& bench, const State& s) {
+    glm::vec3 at, velocity;
+    dummyAt(s, s.time + s.acc, at, velocity);
+    const glm::vec4 white(1.0f, 1.0f, 1.0f, 0.8f), grey(0.5f, 0.5f, 0.5f, 1.0f);
+    bench.drawBox(r, glm::translate(glm::mat4(1.0f), at), glm::vec3(-0.04f), glm::vec3(0.04f), white);
+    bench.drawBox(r, glm::mat4(1.0f), glm::vec3(at.x - 0.005f, 0.0f, at.z - 0.005f), glm::vec3(at.x + 0.005f, at.y, at.z + 0.005f), grey);
+    if (glm::length(velocity) > 1e-4f) {
+        const glm::vec3 d = glm::normalize(velocity) * 0.5f;
+        bench.drawBox(r, glm::mat4(1.0f), glm::min(at, at + d) - glm::vec3(0.005f), glm::max(at, at + d) + glm::vec3(0.005f), white);
     }
 }
 
-// The preview's camera: orthographic at `zoom` pixels a metre, seeing the world as project does, with
-// the world's origin where the panel puts it (15% of the height below the centre, except from above)
-// moved by the pan.
-Camera previewCamera(const State& s) {
-    Camera cam;
-    cam.ortho = true;
-    cam.orthoHeight = static_cast<float>(s.targetSize.y) / s.zoom;
-    switch (s.view) {
-    case View::Side: break; // yaw 0 looks down -Z: x right, y up
-    case View::Top: cam.pitch = glm::radians(-89.9f); break; // straight down: x right, +z down the screen
-    default: cam.yaw = glm::radians(45.0f), cam.pitch = glm::radians(-30.0f);
-    }
-    const float below = s.view == View::Top ? 0.0f : 0.15f * static_cast<float>(s.targetSize.y) / s.zoom; // metres
-    const glm::vec3 centre = -cam.right() * s.pan.x + cam.up() * (below + s.pan.y);
-    cam.position = centre - cam.forward() * 50.0f;
-    cam.nearPlane = 0.1f, cam.farPlane = 100.0f;
-    return cam;
+// The bench's hooks, set once: the particles and the dummy drawn over its scene.
+void hookBench() {
+    static bool done = false;
+    if (done) return;
+    done = true;
+    Bench& b = st().bench;
+    b.view.target = {0.0f, 1.0f, 0.0f}; // the dummy's height
+    b.gridCells = 12;
+    b.hooks.drawOver = [](Renderer& r, Scene&, Scene*, const Camera&) {
+        State& s = st();
+        const auto t0 = std::chrono::steady_clock::now();
+        s.ps.draw(r, s.acc / kStep);
+        drawDummy(r, s.bench, s);
+        s.trailDots = s.ps.trailDots(), s.dots = s.ps.drawn() + s.trailDots;
+        s.drawMs = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - t0).count();
+    };
 }
 
-// The Effects tab's render hook: the particles into the preview's sub-viewport, cleared see-through so
-// the panel's ground shows under them.
-void renderPreview(Renderer& r) {
+// The Effects tab's render hook: the bench, the particles over it.
+void renderPreview(Renderer& r, Scene*) {
     State& s = st();
-    const auto t0 = std::chrono::steady_clock::now();
-    const glm::ivec2 size(static_cast<int>(s.viewSize.x), static_cast<int>(s.viewSize.y));
-    if (size.x < 8 || size.y < 8) return;
-    if (size != s.targetSize || !s.target) {
-        if (s.target) r.destroyTexture(s.target);
-        s.target = r.createSubViewport(size.x, size.y), s.targetSize = size;
-    }
-    if (!s.target || !r.beginSubViewport(s.target, {0.0f, 0.0f, 0.0f, 0.0f})) return;
-    r.setCamera(previewCamera(s));
-    r.setFog({});
-    s.ps.draw(r, s.acc / kStep);
-    r.endSubViewport();
-    ++s.renders;
-    s.trailDots = s.ps.trailDots(), s.dots = s.ps.drawn() + s.trailDots;
-    s.drawMs = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - t0).count();
-    if (s.probe) { // a readback (slow): the pixels a particle covered (the clear's alpha is 0)
+    hookBench();
+    BenchView& v = s.bench.view;
+    const bool grid = v.grid, markers = v.markers;
+    if (s.probe) v.grid = v.markers = false; // a probe counts what differs from the background: particles only
+    s.bench.render(r, nullptr);
+    v.grid = grid, v.markers = markers;
+    if (s.probe) { // a readback (slow): the pixels a particle covered
         s.probe = false;
         int w = 0, h = 0;
         std::vector<std::uint8_t> rgba;
-        if (r.readTexture(s.target, w, h, rgba) && w * h > 0) {
+        if (r.readTexture(s.bench.picture(), w, h, rgba) && w * h > 0) {
+            const glm::vec4 bg = Bench::background() * 255.0f;
             std::size_t n = 0;
-            for (std::size_t i = 3; i < rgba.size(); i += 4) n += rgba[i] > 0;
+            for (std::size_t i = 0; i + 3 < rgba.size(); i += 4)
+                n += std::abs(rgba[i] - bg.r) > 3.0f || std::abs(rgba[i + 1] - bg.g) > 3.0f || std::abs(rgba[i + 2] - bg.b) > 3.0f;
             s.covered = static_cast<double>(n) / (static_cast<double>(w) * h), s.coveredPixels = n;
         }
     }
@@ -192,25 +178,17 @@ void renderPreview(Renderer& r) {
 
 void previewPanel() {
     State& s = st();
+    hookBench();
     ImGui::SetNextItemWidth(ImGui::GetFontSize() * 7.0f);
     int m = static_cast<int>(s.motion);
     if (ImGui::Combo("##motion", &m, kMotions, 3)) s.motion = static_cast<Motion>(m), s.ps.clear(), s.id = 0;
     ImGui::SetItemTooltip("How the dummy moves: standing still, circling, or flying past (to see trails and Inherit)");
-    ImGui::SameLine();
-    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 5.0f);
-    int v = static_cast<int>(s.view);
-    if (ImGui::Combo("##view", &v, kViews, 3)) s.view = static_cast<View>(v);
-    ImGui::SetItemTooltip("Where you look from: the side, straight down, or as the game's iso camera sees it");
     ImGui::SameLine();
     if (ImGui::Button(s.paused ? "Play" : "Pause")) s.paused = !s.paused;
     ImGui::SetItemTooltip("Freeze or resume the preview");
     ImGui::SameLine();
     if (ImGui::Button("Restart")) s.ps.clear(), s.id = 0, s.time = 0.0f;
     ImGui::SetItemTooltip("Clear every particle and start the effect again (see Burst and Duration)");
-    ImGui::SameLine();
-    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 6.0f);
-    ImGui::SliderFloat("##zoom", &s.zoom, 20.0f, 400.0f, "%.0f px/m", ImGuiSliderFlags_Logarithmic);
-    ImGui::SetItemTooltip("Zoom: screen pixels per metre (also the mouse wheel; middle drag pans)");
     if (s.motion != Motion::Standing) {
         ImGui::SameLine();
         ImGui::SetNextItemWidth(ImGui::GetFontSize() * 6.0f);
@@ -225,40 +203,7 @@ void previewPanel() {
     stepPreview(ImGui::GetIO().DeltaTime);
     s.previewMs = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - t0).count() + s.drawMs;
     s.previewPeakMs = std::max(s.previewPeakMs, s.previewMs);
-    const ImVec2 origin = ImGui::GetCursorScreenPos();
-    const ImVec2 size = ImGui::GetContentRegionAvail();
-    s.viewSize = size; // the sub-viewport's size from the next frame
-    if (size.x < 8.0f || size.y < 8.0f) return;
-    ImGui::InvisibleButton("##canvas", size, ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonMiddle);
-    if (ImGui::IsItemHovered() && ImGui::GetIO().MouseWheel != 0.0f) s.zoom = std::clamp(s.zoom * std::pow(1.15f, ImGui::GetIO().MouseWheel), 20.0f, 400.0f);
-    if (ImGui::IsItemActive() && ImGui::IsMouseDragging(ImGuiMouseButton_Middle, 0.0f)) { // middle drag pans (metres: it holds as the zoom changes)
-        s.pan.x += ImGui::GetIO().MouseDelta.x / s.zoom;
-        s.pan.y += ImGui::GetIO().MouseDelta.y / s.zoom;
-    }
-    if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Middle)) s.pan = {0.0f, 0.0f}; // a middle double click centres it again
-    ImDrawList* dl = ImGui::GetWindowDrawList();
-    dl->AddRectFilled(origin, {origin.x + size.x, origin.y + size.y}, IM_COL32(24, 26, 30, 255));
-    dl->PushClipRect(origin, {origin.x + size.x, origin.y + size.y}, true);
-    const ImVec2 centre{origin.x + size.x * 0.5f + s.pan.x * s.zoom, origin.y + size.y * (s.view == View::Top ? 0.5f : 0.65f) + s.pan.y * s.zoom};
-    auto toScreen = [&](const glm::vec3& p) {
-        const ImVec2 q = project(s.view, p);
-        return ImVec2(centre.x + q.x * s.zoom, centre.y + q.y * s.zoom);
-    };
-    for (int i = -6; i <= 6; ++i) { // the ground, a metre a line
-        const ImU32 c = i == 0 ? IM_COL32(70, 74, 82, 255) : IM_COL32(44, 47, 53, 255);
-        dl->AddLine(toScreen({float(i), 0, -6}), toScreen({float(i), 0, 6}), c);
-        dl->AddLine(toScreen({-6, 0, float(i)}), toScreen({6, 0, float(i)}), c);
-    }
-    glm::vec3 at, velocity;
-    dummyAt(s, s.time + s.acc, at, velocity);
-    const ImVec2 d = toScreen(at), foot = toScreen({at.x, 0.0f, at.z});
-    dl->AddLine(foot, d, IM_COL32(90, 90, 90, 255)); // its height above the ground
-    if (s.target && s.renderer) // the particles, as the game draws them (renderPreview): rows bottom-up
-        dl->AddImage(static_cast<ImTextureID>(s.renderer->imguiTexture(s.target)), origin,
-                     {origin.x + static_cast<float>(s.targetSize.x), origin.y + static_cast<float>(s.targetSize.y)}, {0.0f, 1.0f}, {1.0f, 0.0f});
-    dl->AddCircle(d, 4.0f, IM_COL32(255, 255, 255, 200));
-    if (glm::length(velocity) > 1e-4f) dl->AddLine(d, toScreen(at + glm::normalize(velocity) * 0.5f), IM_COL32(255, 255, 255, 200)); // its heading
-    dl->PopClipRect();
+    s.bench.viewPanel(s.renderer, "##fx_preview");
 }
 
 // Performance: the frame rate (as the engine's overlay) and what the preview costs, for heavy effects.
@@ -545,9 +490,11 @@ std::string describe() {
                            static_cast<int>(i) == s.emitter ? "> " : "  ", e.name, e.rate, e.burst, kShapes[static_cast<int>(e.shape)], e.radius,
                            e.speedMin, e.speedMax, e.lifeMin, e.lifeMax, e.size, e.sizeCurve.keys.size(), e.colour.keys.size(), e.trailTime);
     }
-    out += std::format("preview: {}, {} view, {} particles, {} trail dots{}\n", kMotions[static_cast<int>(s.motion)], kViews[static_cast<int>(s.view)],
-                       s.ps.count(), s.trailDots, s.paused ? ", paused" : "");
-    out += std::format("sub-viewport {} x {}, renders {}, {} sprites drawn\n", s.targetSize.x, s.targetSize.y, s.renders, s.dots);
+    const BenchView& v = s.bench.view;
+    const Bench::Shown& sh = s.bench.shown();
+    out += std::format("preview: {}, {}{}, {} particles, {} trail dots{}\n", kMotions[static_cast<int>(s.motion)], v.iso ? "iso" : "perspective",
+                       sh.pixels ? " game pixels" : "", s.ps.count(), s.trailDots, s.paused ? ", paused" : "");
+    out += std::format("sub-viewport {} x {}, renders {}, {} sprites drawn\n", sh.targetSize.x, sh.targetSize.y, sh.renders, s.dots);
     if (s.covered >= 0.0)
         out += std::format("particles cover {} pixels, {:.2f}% of the preview (the last probe)\n", s.coveredPixels, s.covered * 100.0);
     if (!s.message.empty()) out += s.message + "\n";
@@ -557,7 +504,7 @@ std::string describe() {
 } // namespace
 
 void registerEffectsEditor() {
-    setStudioEffects({.workspace = workspace,
+    setStudioWorkspace("Effects", {.workspace = workspace,
                       .render = renderPreview,
                       .hint = "Effects: edits apply live (the game's next use); Save writes assets/effects/<name>.json",
                       .describe = describe});
@@ -572,9 +519,9 @@ void registerEffectsEditor() {
                                  if (a[i] == "standing") s.motion = Motion::Standing;
                                  else if (a[i] == "circling") s.motion = Motion::Circling;
                                  else if (a[i] == "flying") s.motion = Motion::Flying;
-                                 else if (a[i] == "side") s.view = View::Side;
-                                 else if (a[i] == "top") s.view = View::Top;
-                                 else if (a[i] == "iso") s.view = View::Iso;
+                                 else if (a[i] == "side") s.bench.view.iso = s.bench.view.gamePixels = false, s.bench.view.yaw = 0.0f, s.bench.view.pitch = 0.0f;
+                                 else if (a[i] == "top") s.bench.view.iso = s.bench.view.gamePixels = false, s.bench.view.pitch = -1.5f;
+                                 else if (a[i] == "iso") s.bench.view.iso = true;
                                  else if (a[i] == "probe") s.probe = true;
                              }
                              out += describe();

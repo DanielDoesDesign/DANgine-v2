@@ -80,6 +80,6 @@ Hit applyHit(Scene& scene, const HitRequest& request);
 using HitFn = std::function<void(Scene&, const Hit&)>;
 void onHit(HitFn fn);
 void onDeath(HitFn fn);
-void clearSubscribers(); // drops every onHit and onDeath subscriber
+void clearSubscribers(); // drops every subscriber of the module: onHit, onDeath, onExplode, onImpact
 
 } // namespace dangine::combat

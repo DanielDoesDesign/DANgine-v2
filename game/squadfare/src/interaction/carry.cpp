@@ -7,6 +7,7 @@
 #include "common/team.h"
 #include "items/inventory.h"
 
+#include <dangine/combat/team.h>
 #include <dangine/components.h>
 #include <dangine/console.h>
 #include <dangine/devtools.h>
@@ -81,7 +82,7 @@ void Carry::update(Scene& scene, const glm::vec3* cursor, float dt, bool allowed
 
 bool Carry::escape() {
     if (!carrying_) return false;
-    placeBuilding(*scene_, kind_, origin_, 0); // _do_drop: the carried scene again, where it was
+    placeBuilding(*scene_, kind_, origin_, team_); // _do_drop: the carried scene again, where it was
     end(*scene_);
     return true;
 }
@@ -91,13 +92,15 @@ void Carry::pickUp(Scene& scene) {
     const Carryable c = *scene.registry.get<Carryable>(hovered_); // read before extract frees it
     kind_ = scene.registry.get<Building>(hovered_)->kind;
     origin_ = scene.registry.get<Transform>(hovered_)->position;
+    const dangine::combat::Team* team = scene.registry.get<dangine::combat::Team>(hovered_);
+    team_ = team ? team->id : 0;
     extract(scene, hovered_);
     hovered_ = kNoEntity;
     carrying_ = true;
     setPenalty(scene, kCarryPenalty);
     kInteractionsLog.info("carrying {}", kind_);
     if (c.toInventory) return store(scene);
-    placement_->carry(kind_); // GhostPlacer.start_agent_placement at the aim target
+    placement_->carry(kind_, team_); // GhostPlacer.start_agent_placement at the aim target
 }
 
 void Carry::store(Scene& scene) {

@@ -322,6 +322,10 @@ void renderSystem(Scene& scene, Renderer& r, double time, const AreaCull* cull) 
             shown.position.y += m.lift + m.bob * static_cast<float>(std::sin(at * 3.0));
             shown.yawDeg += static_cast<float>(std::fmod(at * m.spin, 360.0));
         }
+        // On the texels as sprites are (drawSnap: the camera's texel grid, right and up): its shape holds
+        // between whole-texel steps instead of re-rasterising every frame. Drawn there only; the entity
+        // keeps its true position. A smooth model while it moves glides instead (its own stage).
+        if (scene.drawSnap && !(m.smooth && movingNow(reg, e))) shown.position = scene.drawSnap(shown.position);
         // Moving model: light sampled where it stands now.
         const glm::vec3 light =
             sampleGridLight(scene.world.map, scene.world.lighting, t.position + glm::vec3(0, 0.5f, 0));

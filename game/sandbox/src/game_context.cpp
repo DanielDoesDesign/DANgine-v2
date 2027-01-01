@@ -154,7 +154,8 @@ void GameContext::registerLevelRules() {
         finishDungeon(*this, j);
         if (j.contains("gallery")) finishGallery(*this, j);
     };
-    hooks.playerArrived = [carried](dangine::Scene& scene) {
+    hooks.levelLoaded = [carried](dangine::Scene& scene) {
+        dangine::makePlayerEntity(scene); // the visitor arrives with the level
         auto& reg = scene.registry;
         reg.add<Health>(scene.playerEntity, carried->health);
         reg.add<Inventory>(scene.playerEntity, carried->inventory);

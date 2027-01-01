@@ -1,0 +1,34 @@
+{
+  "gun": 1,
+  "id": "disc_launcher",
+  "model": "assets/models/guns/disc_launcher/disc_launcher.obj",
+  "scale": 1.2,
+  "projectile": "disc",
+  "grip": {
+    "pos": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "muzzle": {
+    "pos": [
+      0.0,
+      0.02,
+      0.202
+    ],
+    "rot": [
+      0.0,
+      0.0,
+      90.0
+    ]
+  },
+  "muzzle_effect": "",
+  "aim": {
+    "mode": "direct",
+    "recoil": 0,
+    "recoil_max": 0,
+    "recoil_recover": 0,
+    "radius": 10.0
+  }
+}

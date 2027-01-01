@@ -78,8 +78,7 @@ depth offset. Drawing, lighting, the flash and the editor's marks are the core's
   case, either side first) into an atlas plus the JSON, dropping empty trailing cells and finding the
   feet from the first action's down-facing cells. Without arguments it packs the Male adventurer
   from the reference project (the free pack's idle, walk and death; run from the Premium pack when
-  it is there) into `game/squadfare/assets_dev/sprites/`, which is git-ignored (the packs are dev
-  only). The Squadfare build copies `assets_dev/` next to the executable.
+  it is there) into `game/squadfare/assets/sprites/`, next to the game's other sheets.
 - `make_placeholder.py` draws a stand-in with the same layout (48 x 64 cells, 8 frames; idle, walk
   and death in six directions, run in eight: a figure coloured by action, the face on the sides that
   face the camera, a nose pixel pointing the way it faces) and packs it into the committed

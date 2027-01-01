@@ -65,6 +65,9 @@ using DroppedFn = std::function<void(Scene&, EntityId pickup, const Pickup&)>;
 using CollectedFn = std::function<void(Scene&, EntityId collector, const std::string& item, int count)>;
 void onDropped(DroppedFn fn);
 void onCollected(CollectedFn fn);
+// Drops every onDropped and onCollected subscriber: a game that subscribes per level (holding the
+// level's own objects) calls it first, as combat::clearSubscribers.
+void clearSubscribers();
 
 // Flies, lands, attracts and collects every Pickup.
 void lootSystem(Scene& scene, float dt);

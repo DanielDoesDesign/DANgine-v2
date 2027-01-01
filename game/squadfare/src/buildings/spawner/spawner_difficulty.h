@@ -3,7 +3,7 @@
 // default_difficulty_table.tres): assets/data/spawner_difficulty.csv, a row per difficulty level
 // 1..10. Columns: id (the level), spawn_delay (seconds, the source keeps it; the spawner's timer
 // uses time_to_spawn_minutes), quantity (mobs a wave), then one column per mob archetype
-// (mobs.csv id) holding its weight in the wave. A new archetype is a new column.
+// (mob archetype id) holding its weight in the wave. A new archetype is a new column.
 #include <string>
 #include <utility>
 #include <vector>

@@ -1,7 +1,7 @@
 #pragma once
 // Screen helpers: what the scene is, drawn each frame with draw.h over any game, in play and while
 // editing, so it can be seen as well as tested. Each is a cvar and an item of the engine menu's
-// Helpers menu (F12), all on by default while the port is young:
+// Helpers menu (F2), all on by default while the port is young:
 //   dbg_parents   a line from each child to its parent (the scene graph)
 //   dbg_origins   a cross at each entity's position, a short tick the way it faces
 //   dbg_bounds    boxes: solids, character bodies, sprite quads, and what modules add (addBoundsHook)

@@ -75,7 +75,7 @@ before it is freed: a level's commands capture it and its scene. Cvars stay.
 
 **The editor and the states:** `SceneState::editable()` (default true) says whether the editor works on
 the state's scene. A menu, a loading screen and the intro return false: `GameContext::scene()` is null,
-the editor lets go of the scene, F4 / F10 and `edit on` do nothing, its watches read 0.
+the editor lets go of the scene, Tab / F4 and `edit on` do nothing, its watches read 0.
 
 **Input while drawing:** states that draw menus read `pressed()` and `pointerClicked()` in `render`,
 after the frame's ticks consumed them; while the engine draws a frame, `Input` also answers for the

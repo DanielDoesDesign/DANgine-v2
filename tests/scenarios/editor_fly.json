@@ -3,7 +3,7 @@
   "steps": [
     {"exec": "level test_room"},
     {"exec": "menu open; menu close"},
-    {"tool": "input_inject", "args": {"keys": ["F4"], "frames": 1}},
+    {"tool": "input_inject", "args": {"keys": ["Tab"], "frames": 1}},
     {"step": 2},
     {"expect": "ed_active", "eq": 1},
     {"expect": "ed_flying", "eq": 0},

@@ -35,24 +35,32 @@ std::vector<std::string> characterIds() {
     return ids;
 }
 
-const sprites8::Sheet* characterSheet(Renderer& r, const std::string& id) {
+std::vector<std::string> characterTypes() {
+    std::vector<std::string> out;
     const nlohmann::json& db = characterDb();
-    std::vector<std::string> paths;
-    if (db.is_object() && db.contains("characters")) {
-        const nlohmann::json& chars = db["characters"];
-        std::string pick = id;
-        if (pick == "random" && !chars.empty()) {
-            auto it = chars.begin();
-            std::advance(it, std::rand() % static_cast<int>(chars.size()));
-            pick = it.key();
-        }
-        if (chars.contains(pick)) paths = chars[pick].get<std::vector<std::string>>();
-        else log::warn("squadfare: no character '{}' in characters.json", id);
-        paths.push_back(db.value("fallback", std::string("assets/sprites/test/placeholder.json")));
-    } else {
-        paths.push_back("assets/sprites/test/placeholder.json");
+    if (db.is_object() && db.contains("types") && db["types"].is_object())
+        for (const auto& [type, ids] : db["types"].items()) out.push_back(type);
+    return out;
+}
+
+const sprites8::Sheet* characterSheet(Renderer& r, const std::string& id, const std::string& type) {
+    const nlohmann::json& db = characterDb();
+    if (!db.is_object() || !db.contains("characters")) return nullptr;
+    const nlohmann::json& chars = db["characters"];
+    std::string pick = id;
+    if (pick == "random") { // within its type, as each source database; every character when the type has no list
+        std::vector<std::string> pool;
+        if (db.contains("types") && db["types"].contains(type)) pool = db["types"][type].get<std::vector<std::string>>();
+        if (pool.empty())
+            for (const auto& [key, sheets] : chars.items()) pool.push_back(key);
+        if (pool.empty()) return nullptr;
+        pick = pool[static_cast<std::size_t>(std::rand()) % pool.size()];
     }
-    return sprites8::loadFirstSheet(r, paths);
+    if (!chars.contains(pick)) {
+        log::warn("squadfare: no character '{}' in characters.json", pick);
+        return nullptr;
+    }
+    return sprites8::loadFirstSheet(r, chars[pick].get<std::vector<std::string>>());
 }
 
 } // namespace squadfare

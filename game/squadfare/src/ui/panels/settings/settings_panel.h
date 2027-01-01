@@ -11,8 +11,9 @@
 // (LUMBERJACK), QUALITY and MUSIC SELECTION are not wired in the source either; they keep their values
 // for the run. VOLUME was not either: here it is the game's mix (audio.h), the engine's master volume,
 // with MUSIC, EFFECTS and UI VOLUME under it (the snd_* cvars), each saved to settings.json
-// (kSettingsFile) as it changes. Quick Edit's and the studio's mixes are their own. The Input tab is
-// empty.
+// (kSettingsFile) as it changes. Quick Edit's and the studio's mixes are their own. RANDOM MUSIC (not
+// in the source) under them: a level's music from a random track, on at random (sf_music_random), saved
+// there too. The Input tab is empty.
 #include <dangine/ui/panel_manager.h>
 
 #include <functional>
@@ -22,6 +23,10 @@ namespace squadfare {
 
 // The player's settings (beside the exe): the game's audio mix, loaded at start (dangine/settings.h).
 inline constexpr const char* kSettingsFile = "settings.json";
+
+// The game's own options in kSettingsFile (sf_music_random), read after dangine::loadSettings (which
+// keeps only the engine's settings).
+void loadGameOptions();
 
 // `done`: APPLY, CLOSE or Escape closed it.
 std::unique_ptr<dangine::ui::Mediator> settingsMediator(std::function<void()> done);

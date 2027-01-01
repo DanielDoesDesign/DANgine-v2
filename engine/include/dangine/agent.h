@@ -102,6 +102,9 @@ Agent spawnAgent(Scene& scene, const glm::vec3& feet, const AgentSpec& spec);
 // The local player controls `agent` (one with a character body): it becomes scene.playerEntity and
 // the Player drives its body.
 void possess(Scene& scene, Agent agent);
+// Nobody controlled: scene.playerEntity none, the Player back on its own body (a game's post-game,
+// say; the agent stays where it is).
+void unpossess(Scene& scene);
 // The agent the local player controls (invalid when none).
 Agent controlledAgent(Scene& scene);
 

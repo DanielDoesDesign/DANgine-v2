@@ -5,6 +5,7 @@
 #include <SDL3/SDL_stdinc.h>
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
 
 namespace dangine {
 
@@ -46,8 +47,11 @@ BlitPlacement placeBlit(int frameW, int frameH, glm::vec4 source, int areaW, int
 }
 
 std::string readAssetFile(const std::string& relativePath, bool* ok) {
+    // Relative to the executable's folder; an absolute path (a file from the editor's watched folders,
+    // asset_picker.h) is read as it is.
     const char* base = SDL_GetBasePath();
-    std::string path = std::string(base ? base : "") + relativePath;
+    const bool absolute = std::filesystem::path(relativePath).is_absolute();
+    std::string path = absolute ? relativePath : std::string(base ? base : "") + relativePath;
     size_t size = 0;
     void* data = SDL_LoadFile(path.c_str(), &size);
     if (ok) {

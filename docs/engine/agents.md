@@ -50,7 +50,9 @@ skip both), then the character bodies and their Transforms.
 The local player controls one agent: `possess(scene, agent)` makes it `scene.playerEntity` and the
 engine `Player` drives its body (`Player::possess`). The player tools (`player_goto`,
 `player_teleport`, `player_state`) and the `pl_` watches then follow that agent. A level load ends
-possession; the game possesses again in its `playerArrived` hook. While the editor is open the
+possession and makes no player: `scene.playerEntity` is none until the game makes one
+(`makePlayerEntity`, from its `levelLoaded` hook for now; docs/design/LEVEL_START.md moves it to the
+game modes). While the editor is open the
 possession is suspended (`Player::suspendPossession`): the Player flies its own body as the editor's
 camera, a `possess` is held until it resumes, and the agent stays where it stands.
 
@@ -62,7 +64,7 @@ first-person eye (the sandbox, which keeps using the Player's own body until it 
 The game wires its agents at runtime in `src/agents/agent_factory.cpp`:
 - **The player:** the `squadfare_player` controller (the keys, the dodge, melee and jet actions, the
   cursor's ground point as the aim), the `squadfare` movement rules (`docs/squadfare/movement.md`) on a
-  character body, made and possessed in `playerArrived`.
+  character body, made and possessed in the `levelLoaded` hook.
 - **Mobs** (`docs/squadfare/mobs.md`): the controller `brain` with the `melee_enemy` brain, the
   `squadfare_mob` rules, a probed body, Navigation towards the flow field `player`, a melee weapon,
   health, the enemy team.
@@ -72,6 +74,10 @@ The game wires its agents at runtime in `src/agents/agent_factory.cpp`:
 A prefab param of kind `ParamKind::Choice` names a list (`ParamSpec::list`); the game fills the list
 (`registerParamChoices(name, fn)`, `prefabs.h`) and the editor's Properties shows it as a dropdown.
 Squadfare declares `visual` on `player_start` with the list `characters` (every id in
-`assets/data/characters.json`, then `random`): picking one sets the player's `Visual` at once, and
-it is saved with the level. From the console: `sf_visual_set <id>` (now) or `set sf_visual <id>` (the
+`assets/data/characters.json`, then `random`): picking one puts that one-piece sheet on the player at
+once (its `VisualConfig`), and it is saved with the level. A data table column can pick from such a
+list too (`setTableColumnChoices`, `data_tables.h`): Squadfare's visuals table does, for the Agents
+tab's Look. A column that holds a file's path instead opens the editor's resource picker
+(`setTableColumnAsset(table, column, "sheet")`, `editor/asset_picker.h`): the visuals table's
+`legs_sheet` and `torso_sheet` (sheets), `proto_mesh` and `head_mesh` (models). From the console: `sf_visual_set <id>` (now) or `set sf_visual <id>` (the
 default when the level names none).

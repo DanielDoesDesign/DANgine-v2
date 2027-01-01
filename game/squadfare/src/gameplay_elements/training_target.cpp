@@ -70,7 +70,7 @@ EntityId TrainingTargets::spawn(Scene& scene, float x, float z, int health, int 
     if (!loot.empty() && loot != "-") reg.add<LootDrop>(e, {loot});
     if (scene.renderer) {
         if (const sprites8::Sheet* sheet = sprites8::loadFirstSheet(
-                *scene.renderer, {"assets_dev/sprites/male_adventurer.json", "assets/sprites/test/placeholder.json"})) {
+                *scene.renderer, {"assets/sprites/male_adventurer.json", "assets/sprites/test/placeholder.json"})) {
             reg.add<sprites8::Sprite8>(e, {.sheet = sheet, .facingYaw = 3.14159265f});
             reg.add<SpriteVisual>(e, {.facing = SpriteFacing::Camera, .depthOffset = 0.3f});
         }

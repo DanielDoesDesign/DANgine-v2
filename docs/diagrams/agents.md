@@ -74,7 +74,7 @@ classDiagram
 **Seeing it in the editor:** select any agent (player, AI agent, mob) and Properties lists its
 **Agent slots** first, one section each, empty slots greyed, then every other component, the game's
 included. The slots show their live values (read only). The **AI** helper (`dbg_ai`: Quick Edit's
-View panel, the studio's Debug layer, F12 > Settings > Helpers) puts a badge over each agent:
+View panel, the studio's Debug layer, F2 > Settings > Helpers) puts a badge over each agent:
 Squadfare's two state squares (left the movement, right the brain), then the brain and its state,
 then the move.
 
@@ -120,11 +120,11 @@ Asleep agents (far from the player, `sleepSystem`) skip steps 1 and 2; `StayAwak
 flowchart TB
     F["agent_factory"] --> P["wirePlayer<br/><b>the player</b>"]
     F --> A["spawnAiAgent<br/><b>AI agent</b><br/>ALLIED_AI_n / ENEMY_AI_n"]
-    F --> MB["spawnMob<br/><b>mob</b><br/>mobs.csv archetype"]
+    F --> MB["spawnMob<br/><b>mob</b><br/>mob archetype"]
     F --> WD["spawnWanderer<br/><b>benchmark mob</b>"]
 
-    P --- P1["controller squadfare_player<br/>rules squadfare<br/>AgentBody, possessed<br/>Mover, Stamina, Jetpack<br/>MeleeAttack, guns<br/>Health, Hurtbox, Team 1<br/>Respawn, PartVisual"]
-    A --- A1["controller brain: ai<br/>rules squadfare<br/>AgentBody<br/>Mover, Stamina, Jetpack<br/>MeleeAttack, GunHand, Inventory<br/>Health, Hurtbox, Team n<br/>Respawn, PartVisual, StayAwake"]
+    P --- P1["controller squadfare_player<br/>rules squadfare<br/>AgentBody, possessed<br/>Mover, Stamina, Jetpack<br/>MeleeAttack, GunController<br/>Health, Hurtbox, Team 1<br/>Respawn, PartVisual"]
+    A --- A1["controller brain: ai<br/>rules squadfare<br/>AgentBody<br/>Mover, Stamina, Jetpack<br/>MeleeAttack, GunController, Inventory<br/>Health, Hurtbox, Team n<br/>Respawn, PartVisual, StayAwake"]
     MB --- M1["controller brain: archetype's<br/>rules squadfare_mob<br/>ProbedBody, Navigation<br/>Mover, MeleeEnemyTuning<br/>MeleeAttack<br/>Health, HealthBar, Hurtbox, Team 2<br/>LootDrop, Visual or ProtoMesh, PickBox"]
     WD --- W1["controller brain: wander<br/>rules squadfare_mob<br/>ProbedBody<br/>no sprite, no weapon"]
 ```

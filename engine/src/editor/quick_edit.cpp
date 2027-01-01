@@ -1,4 +1,4 @@
-// Quick Edit (F4 in the game, editor.h QuickEdit): floating panels over the scene and the bar. The
+// Quick Edit (Tab in the game, editor.h QuickEdit): floating panels over the scene and the bar. The
 // bar's Settings opens its settings window, whose View page ticks which panels show: the editor's (Tools, Selection, Scene tree) and the game's
 // (QuickEdit::panels, in the game colour). The ticks and the game's view controls' values are kept
 // in editor_settings.json ("quick_edit").
@@ -77,7 +77,7 @@ void Editor::loadQuickEdit() {
     if (const json w = editorSettingsEntry("workspace"); w.is_string()) workspace_ = w.get<std::string>(); // the studio's last workspace (its layout: editor_layout.ini)
     if (const json t = editorSettingsEntry("studio_tab"); t.is_string()) { // the studio's last tab
         const std::string tab = t.get<std::string>();
-        studioTab_ = tab == "Tables" ? StudioTab::Tables : tab == "UI" ? StudioTab::Ui : tab == "Effects" ? StudioTab::Effects : tab == "Audio" || tab == "Assets" ? StudioTab::Assets : tab == "Brain" ? StudioTab::Brain : StudioTab::Level;
+        studioTab_ = tab == "Tables" ? StudioTab::Tables : tab == "UI" ? StudioTab::Ui : tab == "Effects" ? StudioTab::Effects : tab == "Audio" || tab == "Assets" ? StudioTab::Assets : tab == "AI" || tab == "Brain" ? StudioTab::Ai : tab == "Design" || tab == "Mockup" ? StudioTab::Design : tab == "Weapons" ? StudioTab::Weapons : tab == "Playground" ? StudioTab::Playground : tab == "Agents" ? StudioTab::Agents : StudioTab::Level;
         selectTab_ = true;
     }
     const json j = editorSettingsEntry("quick_edit");
@@ -86,6 +86,7 @@ void Editor::loadQuickEdit() {
         for (int i = 0; i < 2; ++i)
             if ((*it)[i].is_boolean()) freeRotationIn_[i] = (*it)[i].get<bool>();
     view_.setFreeRotation(freeRotationIn_[studio_ ? 1 : 0]);
+    if (const auto it = j.find("zoom_extents"); it != j.end() && it->is_boolean()) zoomExtents_ = it->get<bool>();
     if (const auto it = j.find("shown"); it != j.end() && it->is_object())
         for (const auto& [id, on] : it->items())
             if (on.is_boolean()) quickShown_[id] = on.get<bool>();
@@ -114,7 +115,8 @@ void Editor::saveQuickEdit() const {
     for (const EditorSetting& o : editorViewControls())
         if (const CVar* v = cvars().find(o.cvar)) values[o.cvar] = v->value;
     setEditorSettingsEntry("quick_edit", {{"shown", shown}, {"studio", studio}, {"values", values},
-                                          {"free_rotation", json::array({freeRotationIn_[0], freeRotationIn_[1]})}});
+                                          {"free_rotation", json::array({freeRotationIn_[0], freeRotationIn_[1]})},
+                                          {"zoom_extents", zoomExtents_}});
 }
 
 void Editor::viewControls() {
@@ -180,7 +182,7 @@ void Editor::quickSelection() {
 }
 
 void Editor::cameraControls() {
-    // Screen helpers (also the studio's Debug layer and F12 > Settings > Helpers).
+    // Screen helpers (also the studio's Debug layer and F2 > Settings > Helpers).
     const auto helper = [](const char* cvar, const char* label, const char* tip) {
         if (const CVar* v = cvars().find(cvar)) {
             bool on = v->asBool();
@@ -194,6 +196,9 @@ void Editor::cameraControls() {
     bool rotate = view_.freeRotation(); // the game camera's own (the source's)
     if (ImGui::Checkbox("Free rotation", &rotate)) setFreeRotation(rotate);
     ImGui::SetItemTooltip("Middle drag turns the camera round its point; right drag pans.");
+    bool extents = zoomExtents_;
+    if (ImGui::Checkbox("Zoom extents while focusing", &extents)) setZoomExtents(extents);
+    ImGui::SetItemTooltip("A pick in the scene tree glides the camera to it; this also zooms to fit it.");
 }
 
 // Quick Edit's settings window: View (which panels show, the game's in its colour), Look (fonts) and Quick Edit
@@ -242,7 +247,7 @@ void Editor::quickSettingsUi() {
     settingsDialog("Quick Edit settings", &showQuickSettings_, pages, quickSettingsPage_);
 }
 
-// Quick Edit's bar, over the scene (the engine menu's, F12, stays above it).
+// Quick Edit's bar, over the scene (the engine menu's, F2, stays above it).
 void Editor::quickEditBar() {
     if (!ImGui::BeginMainMenuBar()) return;
     if (ImGui::BeginMenu("Quick Edit")) {
@@ -255,7 +260,7 @@ void Editor::quickEditBar() {
         if (ImGui::MenuItem("Revert level", nullptr, false, unsaved().any() || dirty_)) revertLevel();
         ImGui::SetItemTooltip("Back to the level as its file has it: unsaved entities dropped, deleted ones back");
         ImGui::Separator();
-        if (ImGui::MenuItem("Exit", "F4")) playRequested_ = true; // the host ends it, as F4
+        if (ImGui::MenuItem("Exit", "Tab")) playRequested_ = true; // the host ends it, as Tab
         ImGui::EndMenu();
     }
     if (ImGui::MenuItem("Settings")) showQuickSettings_ = true; // a click: the settings window

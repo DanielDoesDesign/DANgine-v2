@@ -1,6 +1,6 @@
 #pragma once
 // The editor's 3D viewport camera, in its modes:
-//   Game  F4 over the running game: the game's own view. Its camera (the scene's active camera) leaves
+//   Game  Tab over the running game: the game's own view. Its camera (the scene's active camera) leaves
 //         its parent (the game's rig) keeping the picture. An iso camera hangs on the editor's rig
 //         instead (below); another kind is free, its own controls on. It goes back to its parent,
 //         where it was, when editing ends. With no camera entity the view is the player's eyes (the
@@ -60,8 +60,13 @@ public:
     bool freeRotation() const { return freeRotation_; }
     void setFreeRotation(bool on) { freeRotation_ = on; }
     void rotate(Scene& scene, glm::vec2 pixels);
+    // Focusing (a scene tree pick): the rig glides onto `focus` in `seconds`, eased; `metres` > 0
+    // also brings the iso view's picture to that height (its lens) in the same glide. A drag, a turn
+    // or the wheel stops it. Nothing happens off the rig (Fly, a free game camera).
+    void glideTo(Scene& scene, const glm::vec3& focus, float metres, float seconds = 0.25f);
 
 private:
+    void glideStep(Scene& scene, float dt);
     void ensure(Scene& scene); // (re)makes its entities a level load wiped
     void remember(const Scene& scene);
     BaseCamera* game(Scene& scene) const;
@@ -77,6 +82,12 @@ private:
     EntityId fly_ = kNoEntity, iso_ = kNoEntity, rig_ = kNoEntity;
     Transform flyPose_;
     Transform rigPose_; // the editor's rig: the point looked at, the yaw
+    struct Glide {
+        bool on = false;
+        glm::vec3 from{0.0f}, to{0.0f};
+        float fromMetres = 0.0f, toMetres = 0.0f; // toMetres 0: the zoom left alone
+        float t = 0.0f, seconds = 0.25f;
+    } glide_;
     float isoPitch_ = -30.0f, isoDistance_ = 50.0f;
     CameraLens isoLens_{.ortho = true, .orthoHeight = 12.0f, .farPlane = 400.0f};
     // The game's camera, and where it hung before editing (put back by end()).
