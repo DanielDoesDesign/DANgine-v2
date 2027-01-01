@@ -61,6 +61,7 @@ rebindable in F2 > Settings > Bindings (kept in engine_settings.json); the other
 | `ed_asset` | ed_asset [name] [clip\|sheet] [action=<a>] [all\|one] [play\|pause] [loop\|once] [speed=<x>] [wire\|solid] [spin] [probe] [--json]: pick an asset in the studio's Assets tab (2D, 3D and sheet animations), and describe the view |
 | `ed_asset_folder` | ed_asset_folder [add <path> \| remove <path or number>]: the Assets tab's watched folders (their images and sheets listed first, again when they change); lists them |
 | `ed_audio` | ed_audio [file]: pick a file in the editor's audio player (the studio's Assets tab, Quick Edit's Audio player), and its state |
+| `ed_components` | ed_components [name]: every component in the code by who adds it (the Entity tab's list); with a name, picks it in the tab and lists the files that use it |
 | `ed_cursor` | ed_cursor: the 3D view's cursor ray (origin, direction), what it hits, the editor's state and its ghost |
 | `ed_effect` | ed_effect [<name>] [standing\|circling\|flying] [side\|top\|iso] [probe]: open an effect in the studio's Effects tab (without a name: the one open plays on), and set its preview (probe: read it back next frame, the pixels covered) |
 | `ed_effects` | ed_effects: the studio's Effects tab: the effect open, its emitters, the preview |

@@ -19,6 +19,7 @@
 #include <memory>
 #include <tuple>
 #include <typeindex>
+#include <typeinfo>
 #include <unordered_map>
 #include <vector>
 
@@ -35,7 +36,17 @@ inline std::size_t nextComponentTypeId() {
     static std::atomic<std::size_t> next{0};
     return next++;
 }
+// The C++ name (typeid) of every type this program's code uses as a component. Each fills itself in
+// before main() just by being compiled: a component no entity has had yet is in it too.
+inline std::vector<const char*>& recordedComponentTypes() {
+    static std::vector<const char*> names;
+    return names;
+}
+template <class T> struct ComponentTypeRecord {
+    static inline const bool recorded = (recordedComponentTypes().push_back(typeid(T).name()), true);
+};
 template <class T> std::size_t componentTypeId() {
+    static_cast<void>(&ComponentTypeRecord<T>::recorded); // every registry call comes through here: using T records it
     static const std::size_t id = nextComponentTypeId();
     return id;
 }

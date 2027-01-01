@@ -23,6 +23,7 @@ struct BenchInspector {
     std::map<std::string, nlohmann::json> before;
     std::function<std::string(const ComponentType&)> tip;  // a component's tooltip
     std::function<void(const ComponentType&)> mark;        // drawn at the right of its row
+    std::function<void(const ComponentType&)> docs;        // drawn under its fields when it is open
 };
 
 void studioComponentsUi(Scene& bench, EntityId e, BenchInspector& inspector);

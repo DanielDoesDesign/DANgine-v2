@@ -225,6 +225,10 @@ add_library(dangine_editor STATIC
     src/editor/scale_field.cpp
     src/editor/bench.cpp
     src/editor/entity_tab.cpp
+    src/editor/source_reader.cpp
+    src/editor/component_index.cpp
+    src/editor/type_docs_ui.cpp
+    src/editor/component_catalogue.cpp
     src/editor/composition.cpp
     src/editor/asset_pickers.cpp
     src/editor/editor_tweaks.cpp

@@ -2,6 +2,9 @@
 // components at the right.
 #include <dangine/editor/entity_tab.h>
 
+#include "component_catalogue.h"
+#include "entity_tab_ui.h"
+
 #include <dangine/components.h>
 #include <dangine/console.h>
 #include <dangine/editor/bench.h>
@@ -27,6 +30,10 @@
 #include <vector>
 
 namespace dangine {
+
+using entitytab::componentHelp;
+using entitytab::helpMark;
+using entitytab::tooltip;
 
 namespace {
 
@@ -121,24 +128,9 @@ ImVec4 markColour(Mark m) {
     return m == Mark::Editable ? ImVec4(0.35f, 0.8f, 0.45f, 1.0f) : m == Mark::ReadOnly ? ImVec4(0.4f, 0.65f, 0.95f, 1.0f) : ImVec4(0.6f, 0.6f, 0.6f, 1.0f);
 }
 
-void tooltip(const std::string& text, ImGuiHoveredFlags also = 0) {
-    if (!ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip | also) || !ImGui::BeginTooltip()) return;
-    ImGui::PushTextWrapPos(ImGui::GetFontSize() * 28.0f);
-    ImGui::TextUnformatted(text.c_str());
-    ImGui::PopTextWrapPos();
-    ImGui::EndTooltip();
-}
-
-// A (?) after the last item, explaining an idea.
-void helpMark(const char* text) {
-    ImGui::SameLine();
-    ImGui::TextDisabled("(?)");
-    tooltip(text);
-}
-
 std::string componentTip(const ComponentType& c) {
-    const auto it = helpTexts().find(c.name);
-    return (it == helpTexts().end() ? std::string("No description yet.") : it->second) + "\n\nIn the code: " + c.full;
+    const std::string help = componentHelp(c.name);
+    return (help.empty() ? std::string("No description yet.") : help) + "\n\nIn the code: " + c.full;
 }
 
 // The bench made a new scene: the engine's and the game's recipes go on it. The game's first, as in a
@@ -209,6 +201,7 @@ void pick(const std::string& kind) {
     State& s = st();
     s.kind = kind;
     s.build = s.frame = true;
+    clearCatalogueComponent();
 }
 
 bool knows(const std::string& kind) {
@@ -272,6 +265,11 @@ void hookInspector() {
     State& s = st();
     if (s.inspector.tip) return;
     s.inspector.tip = componentTip;
+    s.inspector.docs = [](const ComponentType& c) {
+        if (!ImGui::TreeNodeEx("Every field and its type", markOf(*st().scene, st().picked, c) == Mark::NameOnly ? ImGuiTreeNodeFlags_DefaultOpen : 0)) return;
+        componentFieldDocs(c.full);
+        ImGui::TreePop();
+    };
     s.inspector.mark = [](const ComponentType& c) {
         const State& s = st();
         const Mark mark = markOf(*s.scene, s.picked, c);
@@ -297,6 +295,13 @@ void componentList(Scene& scene, EntityId e) {
 
 void componentsPanel() {
     State& s = st();
+    if (isCatalogueComponentPicked()) { // from the list of all components
+        if (s.root != kNoEntity) {
+            if (ImGui::Button(std::format("Back to {}###back", s.kind).c_str())) clearCatalogueComponent();
+            tooltip("Shows the components of what stands on the bench again.");
+        }
+        return catalogueComponentDetails();
+    }
     if (!s.message.empty()) ImGui::TextWrapped("%s", s.message.c_str());
     if (!s.scene || s.root == kNoEntity || !s.scene->registry.alive(s.root)) return ImGui::TextDisabled("Pick a prefab at the left");
     if (ImGui::Button("Reset")) s.build = true;
@@ -318,15 +323,18 @@ void viewPanel(Renderer* r) {
 
 void workspace(ImGuiViewport* vp, Renderer* renderer) {
     static bool checked = false;
-    studioDock(vp, "studio_entity", checked, [](ImGuiID dock) {
+    studioDock(vp, "studio_entity2", checked, [](ImGuiID dock) {
         ImGuiID centre = dock;
-        const ImGuiID left = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Left, 0.18f, nullptr, &centre);
-        const ImGuiID right = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Right, 0.34f, nullptr, &centre);
+        ImGuiID left = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Left, 0.2f, nullptr, &centre);
+        const ImGuiID below = ImGui::DockBuilderSplitNode(left, ImGuiDir_Down, 0.55f, nullptr, &left);
+        const ImGuiID right = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Right, 0.42f, nullptr, &centre);
         ImGui::DockBuilderDockWindow("Entities###en_list", left);
+        ImGui::DockBuilderDockWindow("All components###en_catalogue", below);
         ImGui::DockBuilderDockWindow("View###en_view", centre);
         ImGui::DockBuilderDockWindow("Components###en_components", right);
     });
     studioPanel("Entities###en_list", listPanel);
+    studioPanel("All components###en_catalogue", componentCatalogueList);
     studioPanel("View###en_view", [renderer] { viewPanel(renderer); }, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
     studioPanel("Components###en_components", componentsPanel);
 }
@@ -350,12 +358,32 @@ std::string describeTab() {
 
 } // namespace
 
+void entitytab::tooltip(const std::string& text, ImGuiHoveredFlags also) {
+    if (!ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip | also) || !ImGui::BeginTooltip()) return;
+    ImGui::PushTextWrapPos(ImGui::GetFontSize() * 28.0f);
+    ImGui::TextUnformatted(text.c_str());
+    ImGui::PopTextWrapPos();
+    ImGui::EndTooltip();
+}
+
+void entitytab::helpMark(const char* text) {
+    ImGui::SameLine();
+    ImGui::TextDisabled("(?)");
+    tooltip(text);
+}
+
+std::string entitytab::componentHelp(const std::string& name) {
+    const auto it = helpTexts().find(name);
+    return it == helpTexts().end() ? std::string() : it->second;
+}
+
 void setBenchPrefabs(BenchPrefabs prefabs) { st().game = std::move(prefabs); }
 
 void setComponentHelp(const std::string& component, std::string text) { helpTexts()[component] = std::move(text); }
 
 void registerEntityTab() {
     addEngineHelp();
+    registerComponentCatalogue();
     console().addCommand("ed_entity", "ed_entity [prefab]: the studio's Entity tab: builds a prefab on its bench, then lists its entities and their components "
                                       "(editable, read only, or name only: not reflected)",
                          [](const Console::Args& a, std::string& out) {

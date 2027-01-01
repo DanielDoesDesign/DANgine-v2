@@ -319,12 +319,13 @@ void Editor::componentsUi(Scene& scene, EntityId e, BenchInspector* bench) {
         } else if (ImGui::IsItemHovered())
             ImGui::SetTooltip("%s%s%s%s", c.full.c_str(), help ? "\n" : "", help ? help : "", t && t->live ? "\nlive: read only" : "");
         if (open) {
-            if (!t) ImGui::TextDisabled("No fields shown: not reflected (reflect.h)");
+            if (!t) ImGui::TextDisabled("%s", bench ? "Its values cannot be shown: not reflected" : "No fields shown: not reflected (reflect.h)");
             else if (t->live) {
                 ImGui::BeginDisabled();
                 componentFieldsUi(scene, e, *t, bench);
                 ImGui::EndDisabled();
             } else componentFieldsUi(scene, e, *t, bench);
+            if (bench && bench->docs) bench->docs(c);
             ImGui::TreePop();
         }
         ImGui::PopID();

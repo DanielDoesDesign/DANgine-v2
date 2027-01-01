@@ -119,11 +119,14 @@ std::optional<SceneTreeNode> sceneTreeNode(const Scene& scene, EntityId e) {
 }
 
 namespace {
-// "struct dangine::combat::Health" -> "dangine::combat::Health"
+// "struct dangine::combat::Health" -> "dangine::combat::Health"; an unnamed namespace is left out.
 std::string fullName(std::string_view raw) {
     for (std::string_view prefix : {"struct ", "class ", "enum ", "union "})
         if (raw.starts_with(prefix)) raw.remove_prefix(prefix.size());
-    return std::string(raw);
+    std::string full(raw);
+    constexpr std::string_view kUnnamed = "`anonymous namespace'::";
+    for (std::size_t at; (at = full.find(kUnnamed)) != std::string::npos;) full.erase(at, kUnnamed.size());
+    return full;
 }
 // "dangine::combat::Health" -> "Health" (the last name outside template brackets)
 std::string shortName(const std::string& full) {
@@ -168,6 +171,15 @@ std::vector<ComponentType> componentTypes(const Scene& scene, EntityId e) {
         const int ra = rank(a), rb = rank(b);
         return ra != rb ? ra < rb : a.name < b.name;
     });
+    return out;
+}
+
+std::vector<std::string> usedComponentTypes() {
+    std::vector<std::string> out;
+    for (const char* raw : detail::recordedComponentTypes()) out.push_back(fullName(raw));
+    std::ranges::sort(out);
+    const auto repeats = std::ranges::unique(out);
+    out.erase(repeats.begin(), repeats.end());
     return out;
 }
 

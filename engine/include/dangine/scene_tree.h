@@ -57,6 +57,10 @@ std::vector<ComponentType> componentTypes(const Scene& scene, EntityId e);
 // The same, short names only.
 std::vector<std::string> componentsOf(const Scene& scene, EntityId e);
 
+// The C++ name of every component type this program's code uses with a registry, on an entity or not
+// (registry.h records each by itself): sorted, each once; unnamed namespaces left out of the names.
+std::vector<std::string> usedComponentTypes();
+
 // An agent's slots (agent.h), as the inspector groups them: the component's short name, the slot's
 // label, what it is for.
 struct AgentSlot {
