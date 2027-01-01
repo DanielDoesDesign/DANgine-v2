@@ -1,6 +1,6 @@
 #pragma once
-// Builds Squadfare's agents (factory/agent_factory.gd): an engine Agent (agent.h) with its slots wired
-// for what it is. The engine holds the slots; this file decides what goes in them.
+// Builds Squadfare's agents (factory/agent_factory.gd): an engine Agent (agent.h) with the
+// components for what it is: the recipes of the player, the AI agents and the mobs.
 #include "agents/archetypes.h"
 #include "agents/player_archetypes.h"
 #include "agents/movement/move_rules.h"

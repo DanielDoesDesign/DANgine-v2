@@ -3,6 +3,8 @@
 // blocks in Level. A row's eye hides it in the view only; a click selects it (a placed entity or a
 // block as the views do, a spawned one for Properties). Entities that own a game UI panel (UiPanel)
 // are drawn in the highlight colour with their panel's name.
+#include "entity_tab_ui.h"
+
 #include <dangine/editor/editor.h>
 #include <dangine/editor/scale_field.h>
 #include <dangine/editor/editor_look.h>
@@ -258,13 +260,12 @@ void Editor::spawnedUi() {
     if (ImGui::CollapsingHeader("Components", ImGuiTreeNodeFlags_DefaultOpen)) componentsUi(*scene_, e);
 }
 
-// The entity's components, Unity style: a folding section per component it carries, the game's too
-// (componentTypes). An agent's slots come first under "Agent slots" (agentSlots: Intent, Controller,
-// Movement, its body, BodyState, Brain, Visual), the empty ones named; then the rest. A reflected
-// component (reflect.h) shows its fields: edited live, each edit a tweak (tweaks.h) when its control
-// is let go, for this placed entity or its whole kind; run-time state (DANGINE_REFLECT_LIVE) is shown
-// read only. The others say they have no reflected fields. On a bench (`bench`) an edit is that copy's
-// alone, kept for the kind only by the right-click menu.
+// The entity's components, Unity style: a folding section per component it carries, by name, the
+// game's too (componentTypes). A reflected component (reflect.h) shows its fields: edited live, each
+// edit a tweak (tweaks.h) when its control is let go, for this placed entity or its whole kind;
+// run-time state (DANGINE_REFLECT_LIVE) is shown read only. The others say they have no reflected
+// fields. On a bench (`bench`) an edit is that copy's alone, kept for the kind only by the right-click
+// menu.
 void Editor::componentsUi(Scene& scene, EntityId e, BenchInspector* bench) {
     DANGINE_ZONE("components");
     if (!bench) commitTweak(); // the level's pending edit is found by entity id alone: never looked for on a bench
@@ -276,7 +277,6 @@ void Editor::componentsUi(Scene& scene, EntityId e, BenchInspector* bench) {
             if (t->name == name && t->has(reg, e)) return t;
         return nullptr;
     };
-    const auto carries = [&](std::string_view name) { return std::ranges::any_of(comps, [&](const ComponentType& c) { return c.name == name; }); };
     const bool tweakable = std::ranges::any_of(comps, [&](const ComponentType& c) { const TypeInfo* t = reflected(c.name); return t && !t->live; });
     if (bench) {
         ImGui::TextDisabled("Edits change this copy only");
@@ -300,24 +300,25 @@ void Editor::componentsUi(Scene& scene, EntityId e, BenchInspector* bench) {
             ImGui::EndDisabled();
         }
     }
-    const auto section = [&](const ComponentType& c, const char* slot, const char* help) {
+    const auto section = [&](const ComponentType& c) {
         const TypeInfo* t = reflected(c.name);
         ImGui::PushID(c.full.c_str());
-        const std::string title = slot && c.name != slot ? std::format("{}   {}", slot, c.name) : c.name;
         ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_SpanAvailWidth | ImGuiTreeNodeFlags_FramePadding;
         if (bench && bench->picked == c.name) flags |= ImGuiTreeNodeFlags_Selected;
-        const bool open = ImGui::TreeNodeEx(title.c_str(), flags);
+        const bool open = ImGui::TreeNodeEx(c.name.c_str(), flags);
         if (bench) {
             if (ImGui::IsItemClicked()) bench->picked = c.name;
             if (bench->tip && ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip) && ImGui::BeginTooltip()) {
                 ImGui::PushTextWrapPos(ImGui::GetFontSize() * 28.0f);
-                ImGui::TextUnformatted((bench->tip(c) + (slot ? std::string("\n\nAgent slot: ") + slot : std::string())).c_str());
+                ImGui::TextUnformatted(bench->tip(c).c_str());
                 ImGui::PopTextWrapPos();
                 ImGui::EndTooltip();
             }
             if (bench->mark) bench->mark(c);
-        } else if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("%s%s%s%s", c.full.c_str(), help ? "\n" : "", help ? help : "", t && t->live ? "\nlive: read only" : "");
+        } else {
+            const std::string help = entitytab::componentHelp(c.name);
+            entitytab::tooltip(c.full + (help.empty() ? "" : "\n" + help) + (t && t->live ? "\nlive: read only" : ""));
+        }
         if (open) {
             if (!t) ImGui::TextDisabled("%s", bench ? "Its values cannot be shown: not reflected" : "No fields shown: not reflected (reflect.h)");
             else if (t->live) {
@@ -331,27 +332,7 @@ void Editor::componentsUi(Scene& scene, EntityId e, BenchInspector* bench) {
         ImGui::PopID();
     };
     if (comps.empty()) return ImGui::TextDisabled("No components");
-    const bool agent = carries("Intent") && carries("Controller") && carries("BodyState");
-    if (agent) {
-        ImGui::SeparatorText("Agent slots");
-        const bool anyBody = carries("AgentBody") || carries("ProbedBody");
-        for (const AgentSlot& slot : agentSlots()) {
-            const auto it = std::ranges::find(comps, std::string_view(slot.component), &ComponentType::name);
-            if (it != comps.end()) {
-                section(*it, slot.slot, slot.help);
-                continue;
-            }
-            const std::string_view name = slot.component;
-            if ((name == "AgentBody" || name == "ProbedBody") && (anyBody || name == "ProbedBody")) continue; // one body, or "Body: none" once
-            ImGui::TextDisabled("   %s: %s", name == "AgentBody" ? "Body" : slot.slot, "empty");
-            ImGui::SetItemTooltip("%s", slot.help);
-        }
-        ImGui::SeparatorText("Components");
-    }
-    for (const ComponentType& c : comps) {
-        if (agent && std::ranges::any_of(agentSlots(), [&](const AgentSlot& s) { return c.name == s.component; })) continue;
-        section(c, nullptr, nullptr);
-    }
+    for (const ComponentType& c : comps) section(c);
 }
 
 namespace {

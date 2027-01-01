@@ -139,20 +139,7 @@ std::string shortName(const std::string& full) {
     }
     return full.substr(cut);
 }
-
-constexpr AgentSlot kAgentSlots[] = {
-    {"Intent", "Intent", "what it wants this tick: move, aim, run, jump, actions. Written by the controller or brain, read by the rest"},
-    {"Controller", "Controller", "who writes the intent: a registered controller (the keys) or \"brain\""},
-    {"Movement", "Movement", "the rules that shape the intent (run, dodge, jetpack...); empty: none"},
-    {"AgentBody", "Body (character)", "the engine's character body (Jolt): the player and full agents"},
-    {"ProbedBody", "Body (probed)", "a cheap body without a physics shape, moved by the occupancy module: mobs in numbers"},
-    {"BodyState", "Body state", "how the body moved last tick, whichever body it is"},
-    {"Brain", "Brain", "the AI: a registered brain type writes the intent (only with the controller \"brain\")"},
-    {"Visual", "Visual", "what it looks like: an id the game resolves to its sprites"},
-};
 } // namespace
-
-std::span<const AgentSlot> agentSlots() { return kAgentSlots; }
 
 std::vector<ComponentType> componentTypes(const Scene& scene, EntityId e) {
     std::vector<ComponentType> out;
@@ -161,16 +148,7 @@ std::vector<ComponentType> componentTypes(const Scene& scene, EntityId e) {
         std::string name = shortName(full);
         out.push_back({std::move(name), std::move(full)});
     }
-    // The agent's slots first, in their order; then the rest by name.
-    const auto rank = [](const ComponentType& c) {
-        for (std::size_t i = 0; i < std::size(kAgentSlots); ++i)
-            if (c.name == kAgentSlots[i].component) return static_cast<int>(i);
-        return static_cast<int>(std::size(kAgentSlots));
-    };
-    std::ranges::sort(out, [&](const ComponentType& a, const ComponentType& b) {
-        const int ra = rank(a), rb = rank(b);
-        return ra != rb ? ra < rb : a.name < b.name;
-    });
+    std::ranges::sort(out, {}, &ComponentType::name);
     return out;
 }
 

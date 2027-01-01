@@ -151,7 +151,6 @@ if(DANGINE_EDITOR)
         src/editor/zoom_settings.cpp
         src/editor/weapons_tab.cpp
         src/editor/playground_tab.cpp
-        src/editor/agent_slots.cpp
         src/editor/agents_tab.cpp
         src/editor/bench_prefabs.cpp
         src/editor/game_preview.cpp

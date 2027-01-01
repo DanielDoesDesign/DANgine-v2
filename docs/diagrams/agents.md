@@ -5,8 +5,8 @@ What an agent is, how it acts each tick, and the kinds Squadfare builds. Checked
 
 ## 1. What an agent is
 
-An agent is an entity with three slots every agent has (Intent, Controller, BodyState) and a body.
-The engine owns the slots and the order they run in; the game decides what fills them.
+An agent is an entity with three components every agent has (Intent, Controller, BodyState) and a body.
+The engine owns those and the order they run in; the game's recipe adds them and the rest.
 
 ```mermaid
 classDiagram
@@ -72,8 +72,7 @@ classDiagram
   write `BodyState`, so nothing downstream cares which one moved it.
 
 **Seeing it in the editor:** select any agent (player, AI agent, mob) and Properties lists its
-**Agent slots** first, one section each, empty slots greyed, then every other component, the game's
-included. The slots show their live values (read only). The **AI** helper (`dbg_ai`: Quick Edit's
+components by name, the game's included. Those the game writes as it runs show live values (read only). The **AI** helper (`dbg_ai`: Quick Edit's
 View panel, the studio's Debug layer, F2 > Settings > Helpers) puts a badge over each agent:
 Squadfare's two state squares (left the movement, right the brain), then the brain and its state,
 then the move.

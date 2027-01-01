@@ -1,6 +1,7 @@
 #pragma once
-// Agents: entities that act (docs/engine/agents.md). An Agent is an Entity (is-a) with slots
-// (has-a), as Squadfare's Godot agent shell: one intent drives them all.
+// Agents: entities that act (docs/engine/agents.md). An agent is an entity with the components below,
+// like any other; one intent drives them all. The Agent class is a handle (an id and its scene) with
+// shortcuts to them: it holds no data.
 //
 //   Controller: who drives it. A registered function writes the Intent each tick: "player" (the
 //               keys; a game may register its own), an AI (later), "none".
@@ -68,7 +69,7 @@ public:
     Agent(Scene& scene, EntityId id) : Entity(scene, id) {}
     explicit Agent(const Entity& e) : Entity(e) {}
 
-    // True when it has the slots every agent has (an intent, a controller and a body state).
+    // True when it has the components every agent has (an intent, a controller and a body state).
     bool isAgent() const { return valid() && has<Intent>() && has<Controller>() && has<BodyState>(); }
 
     Intent& intent() { return *get<Intent>(); }
@@ -94,7 +95,7 @@ struct AgentSpec {
     bool characterBody = true;
 };
 
-// Gives an entity the agent's slots (it keeps what it has); the body stands at its Transform.
+// Gives an entity an agent's components (it keeps what it has); the body stands at its Transform.
 Agent makeAgent(Scene& scene, EntityId e, const AgentSpec& spec);
 // A new entity at `feet`, made an agent.
 Agent spawnAgent(Scene& scene, const glm::vec3& feet, const AgentSpec& spec);

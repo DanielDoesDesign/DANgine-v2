@@ -284,13 +284,14 @@ void catalogueComponentDetails() {
     if (c->files.empty()) ImGui::TextDisabled("None");
 }
 
-void componentFieldDocs(const std::string& full) {
+void componentFieldDocs(const std::string& full, bool filesButton) {
     Catalogue& s = cat();
     if (!s.reading.isStarted()) startReading();
     if (!s.reading.isFinished()) return ImGui::TextDisabled("Reading the source...");
     const auto it = std::ranges::find_if(s.index.entries, [&](const ComponentEntry& c) { return c.inProgram && c.full == full; });
     if (it == s.index.entries.end() || it->file.empty()) return ImGui::TextDisabled("Its definition was not found in the source");
     entitytab::typeFieldsTable(*it, s.index.types);
+    if (!filesButton) return;
     if (ImGui::SmallButton("Files that use it")) s.picked = full;
     tooltip("Shows this component as the list of all components does: what it is, and every file that works with it.");
 }

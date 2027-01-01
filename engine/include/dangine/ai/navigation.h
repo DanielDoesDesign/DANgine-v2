@@ -1,6 +1,6 @@
 #pragma once
-// An agent's Navigation slot (docs/engine/ai.md): which way to go towards a named target. The engine
-// holds the slot and asks one navigator, which a game wires at runtime (Squadfare: its flow fields),
+// An agent's Navigation component (docs/engine/ai.md): which way to go towards a named target. The engine
+// holds the component and asks one navigator, which a game wires at runtime (Squadfare: its flow fields),
 // so a brain asks "which way" without knowing how the way is found.
 //
 //   setNavigator([&flow](Scene& s, EntityId who, const std::string& target, const glm::vec3& at) {

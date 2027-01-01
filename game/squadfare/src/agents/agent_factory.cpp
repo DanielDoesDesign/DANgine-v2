@@ -171,7 +171,7 @@ EntityId spawnAiAgent(Scene& scene, const MoveRules& rules, const PlayerArchetyp
 EntityId spawnMob(Scene& scene, Occupancy& occ, const MobArchetype& m, glm::vec2 at, const MobSpawn& how) {
     Registry& reg = scene.registry;
     const EntityId e = spawnBrainAgent(scene, occ, at, m.id.c_str(), "squadfare_mob");
-    // Its parts (BasicEnemyAgent's slots); applyMobArchetype fills them from the archetype's file.
+    // Its components (the source's BasicEnemyAgent); applyMobArchetype fills them from the archetype's file.
     reg.add<ProbedBody>(e, {});
     reg.add<Mover>(e, {baseRules()});
     reg.add<PickBox>(e, {}); // its hitbox for the editor's picking: the drawn sprite's column (0.6 x 1 m), not the 0.4 m body

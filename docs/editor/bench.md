@@ -25,7 +25,7 @@ The bench knows nothing of what it shows.
 - **Component shapes:** the shapes of one component (`shapesComponent`) on `shapesEntity`, an entity
   of its scene, in its space (`dangine/component_shapes.h`: the engine registers the body's collider,
   `PickBox` and the sprite's quad; modules and the game add theirs with `registerComponentShape<T>`).
-  The tab sets them from what it has picked (the Agents tab: the component picked in its Makeup).
+  The tab sets them from what it has picked (the Entity and Agents tabs: the component clicked).
 - **Light:** the toolbar's **Light** toggle lights the scene as the preview level does (test_box: a dim
   ambient and a low sun; `view.lit`): lit meshes shade by their faces, sprites take one light where they
   stand. Off, flat. An invisible floor at y 0 lets blob shadows land under the subject.

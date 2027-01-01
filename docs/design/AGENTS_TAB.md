@@ -2,6 +2,10 @@
 
 Status: **in progress** (2026-12-31): steps 1, 2, 6, 7, 8 and 9 built, to try. Sides agreed: the engine holds the mechanism, the game its shapes. The reference for how an agent is built is `docs/diagrams/source_agent.md` (the source, and the port against it).
 
+**Changed 2027-01-02:** the slots are gone. An agent is an entity with a list of components, and the
+Makeup panel, its slots and the agent type (steps 6 and 7) are replaced by the **Components** panel the
+Entity tab uses (`benchComponentsUi`, `bench_inspector.h`).
+
 ## Why
 
 The studio's Agents tab exists to see how an agent is wired, like opening the source's `agent.tscn`
@@ -65,7 +69,7 @@ place, a component missing on one kind of agent) is only found in play.
    in the preview too (its own toggle), and the tree showing the live subject's values. Status: to do.
 6. **The composition tree (engine).** Beside the bench: the shown entity's components, each a
    header with its fields (reflected, the Properties panel's widgets); a click on a shape in the
-   bench opens its component, a click on a component highlights its shapes. Status: built
+   bench opens its component, a click on a component highlights its shapes. Status: replaced 2027-01-02; was built
    (2026-12-31) as the **Makeup** panel (`dangine/editor/composition.h`), laid out as the source's
    `agent.tscn`: the agent, its slots (Body, Movement, Weapons, Interaction, Perception, Brain,
    Navigation, Visual, Stats, Respawn, Intent, Team, Inventory) each filled by its components in the
@@ -83,7 +87,7 @@ place, a component missing on one kind of agent) is only found in play.
    in Body (`BodySystem/Hurtbox`), `HealthBar` in Visual, `LootDrop` as the LootSpawner. The agent
    type at the top (PlayerAgent, AdvancedAIAgent, BasicEnemyAgent, from its components) and, by each
    slot, the source scene that fills it for that type (`player_movement`, `simple_body_system`...).
-   Status: built (2026-12-31), to try.
+   Status: removed 2027-01-02.
 8. **Swap the visual (game, a small engine addition).** Each archetype file holds a `visual` object as
    the source's `AgentVisualConfig`: `system` (`three_piece` or `one_piece`), `visual_type`,
    `visual_id` (a `characters.json` id, or `random` within its type), `proto_mesh` (a model in place

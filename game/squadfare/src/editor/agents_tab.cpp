@@ -1,6 +1,5 @@
 #include "editor/agents_tab.h"
 
-#include "editor/agent_slots.h"
 #include "editor/game_preview.h"
 
 #include "agents/agent_factory.h"
@@ -12,7 +11,7 @@
 #include "agents/player_archetypes.h"
 
 #include <dangine/editor/bench.h>
-#include <dangine/editor/composition.h>
+#include <dangine/editor/bench_inspector.h>
 #include <dangine/editor/data_tables_window.h>
 #include <dangine/editor/editor.h>
 #include <dangine/editor/frames.h>
@@ -49,7 +48,8 @@ struct State {
     Scene* shownIn = nullptr; // the bench's scene it stands in (a new renderer makes a new one)
     EntityId shown = kNoEntity;
     Occupancy occ;            // a small grid for the factory's mobs (they claim a cell)
-    CompositionPick pick;     // the slot picked in the makeup (its parts in the Inspector, their shapes on the bench)
+    EntityId picked = kNoEntity; // whose components show: the agent, or one of its children
+    BenchInspector inspector; // their sections; the one clicked has its shapes drawn on the bench
 };
 
 State& st() {
@@ -126,7 +126,7 @@ void hookBench() {
         const std::string& subject = previewSubject(kKey);
         if (s.shownIn != &own) s.shownIn = &own, s.shown = kNoEntity, s.built.clear(); // a new scene
         // Its file edited: the new values on the same agent (no rebuild: its animation, facing and the
-        // makeup's pick stay).
+        // component picked stay).
         if (const std::string key = applyKey(); s.applied != key) {
             s.applied = key;
             if (s.built == buildKey(subject) && !applyAgent(own, s.shown, subject)) s.built.clear(); // gone: build it
@@ -135,14 +135,11 @@ void hookBench() {
             if (s.shown != kNoEntity && own.registry.alive(s.shown)) own.registry.destroy(s.shown); // its children with it
             own.playerEntity = kNoEntity;
             s.built = key;
-            const EntityId was = s.shown;
-            s.shown = buildAgent(own, subject);
-            // Built again (sf_visual, the shared movement): the same slot stays picked on the new copy; a child's pick goes.
-            if (s.pick.entity != kNoEntity && s.pick.entity == was && s.shown != kNoEntity) s.pick.entity = s.shown;
-            else s.pick = {};
+            s.shown = s.picked = buildAgent(own, subject);
+            s.inspector.before.clear(); // the component picked stays so on the new copy
         }
-        s.bench.shapesEntity = s.pick.entity; // the picked slot's shapes (the makeup's pick)
-        s.bench.shapesComponents = compositionPickComponents(own, s.pick);
+        s.bench.shapesEntity = s.inspector.picked.empty() ? kNoEntity : s.picked;
+        s.bench.shapesComponents = s.inspector.picked.empty() ? std::vector<std::string>{} : std::vector<std::string>{s.inspector.picked};
         agentVisualSystem(own, ImGui::GetIO().DeltaTime, camera); // its look: dressed, animated, facing the camera
         // On the texels: the game's smooth sprites stage (B2) does not draw into the bench.
         own.registry.each<SpriteVisual>([](EntityId, SpriteVisual& sv) { sv.smooth = false; });
@@ -226,7 +223,6 @@ void listPanel() {
 // The picked agent's file as fields (its table's row form: an edit shows in the running game, Save
 // writes the file), then what every agent shares (agents/agent.json's movement).
 void inspectorPanel() {
-    State& s = st();
     const std::string& subject = previewSubject(kKey);
     const PlayerArchetype* player = subject == "player" ? findPlayerArchetype("") : nullptr;
     const std::string file = player ? player->id : subject; // the archetype's file: assets/agents/<file>.json
@@ -236,16 +232,6 @@ void inspectorPanel() {
         ImGui::TextDisabled("three_piece: legs and torso. one_piece: one sheet (visual_id), or one model (proto_mesh) in its place");
         dataTablesRowForm("visuals", file);
     };
-    if (s.shownIn && s.pick.entity != kNoEntity && s.shownIn->registry.alive(s.pick.entity)) { // a slot picked in the makeup
-        if (ImGui::SmallButton("< The agent's file")) s.pick = {};
-        ImGui::SameLine();
-        const std::string where = s.pick.slot.empty() ? "a child" : s.pick.slot;
-        ImGui::Text("%s", s.pick.component.empty() ? where.c_str() : std::format("{} > {}", where, s.pick.component).c_str());
-        // Where its look is swapped: the Visual slot, or its VisualConfig.
-        if (s.pick.slot == "Visual" && s.pick.entity == s.shown && (s.pick.component.empty() || s.pick.component == "VisualConfig")) visualForm();
-        compositionInspector(*s.shownIn, s.pick);
-        return;
-    }
     if (player) {
         ImGui::SeparatorText(std::format("{}  (assets/agents/{}.json)", player->id, player->id).c_str()), dataTablesRowForm("players", player->id);
     } else if (subject != "nothing") {
@@ -259,16 +245,13 @@ void inspectorPanel() {
     if (ImGui::CollapsingHeader("Movement (every agent: assets/agents/agent.json)")) dataTablesRowForm("movement", "agent");
 }
 
-// What the picked agent is made of: its slots (filled in colour, dark when empty) and children.
-void makeupPanel() {
+// What the picked agent is made of: its entity and children, and every component on the one picked
+// (bench_inspector.h, the same panel as the Entity tab's).
+void componentsPanel() {
     hookBench();
     State& s = st();
-    if (!s.shownIn) {
-        ImGui::TextDisabled("Pick an agent on the left");
-        return;
-    }
-    if (s.shown != kNoEntity && s.shownIn->registry.alive(s.shown)) ImGui::TextDisabled("Type: %s", agentTypeName(s.shownIn->registry, s.shown).c_str());
-    compositionTree(*s.shownIn, s.shown, s.pick);
+    if (!s.shownIn) return ImGui::TextDisabled("Pick an agent on the left");
+    benchComponentsUi(*s.shownIn, s.shown, s.picked, s.inspector, previewSubject(kKey));
 }
 
 void viewPanel(Renderer* r) {
@@ -280,20 +263,20 @@ void viewPanel(Renderer* r) {
 
 void workspace(ImGuiViewport* vp, Renderer* renderer) {
     static bool checked = false;
-    studioDock(vp, "studio_agents5", checked, [](ImGuiID dock) {
+    studioDock(vp, "studio_agents6", checked, [](ImGuiID dock) {
         ImGuiID centre = dock;
         ImGuiID left = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Left, 0.26f, nullptr, &centre);
-        const ImGuiID makeup = ImGui::DockBuilderSplitNode(left, ImGuiDir_Down, 0.75f, nullptr, &left);
+        const ImGuiID components = ImGui::DockBuilderSplitNode(left, ImGuiDir_Down, 0.75f, nullptr, &left);
         ImGuiID right = ImGui::DockBuilderSplitNode(centre, ImGuiDir_Right, 0.32f, nullptr, &centre);
         const ImGuiID inspector = ImGui::DockBuilderSplitNode(right, ImGuiDir_Up, 0.5f, nullptr, &right);
         ImGui::DockBuilderDockWindow("Agents###ag_list", left);
-        ImGui::DockBuilderDockWindow("Makeup###ag_makeup", makeup);        // what it is made of
-        ImGui::DockBuilderDockWindow("Inspector###ag_inspect", inspector); // the picked slot, or the agent's file
+        ImGui::DockBuilderDockWindow("Components###ag_components", components); // what it is made of
+        ImGui::DockBuilderDockWindow("Inspector###ag_inspect", inspector); // the agent's file
         ImGui::DockBuilderDockWindow("View###ag_view", centre);         // the bench: the agent inspected
         ImGui::DockBuilderDockWindow("Preview###ag_preview", right);    // the game itself, on its button
     });
     studioPanel("Agents###ag_list", listPanel);
-    studioPanel("Makeup###ag_makeup", makeupPanel);
+    studioPanel("Components###ag_components", componentsPanel);
     studioPanel("Inspector###ag_inspect", inspectorPanel);
     studioPanel("View###ag_view", [renderer] { viewPanel(renderer); }, kPreviewFlags);
     studioPanel("Preview###ag_preview", [] { // its settings folded above, the game view below
@@ -315,11 +298,10 @@ std::string describe() {
                            s.shownIn->renderer ? "yes" : "no");
     }
     std::string shapes;
-    const std::vector<std::string> picked = built ? compositionPickComponents(*s.shownIn, s.pick) : std::vector<std::string>{};
     if (built)
         for (const ShapesOf& c : componentShapesOf(s.shownIn->registry, s.shown))
             shapes += std::format("{}{} ({}{})", shapes.empty() ? "" : ", ", c.name, c.shapes.size(),
-                                  s.pick.entity == s.shown && std::ranges::find(picked, c.name) != picked.end() ? ", picked: drawn" : "");
+                                  s.picked == s.shown && s.inspector.picked == c.name ? ", picked: drawn" : "");
     // The texels: the bench's and the game's pixel camera's (they should match: 64 a metre at pc_res_scale 1).
     std::string texels = sh.pixels ? std::format("bench texel {:.2f} mm, {:.1f} x {:.1f} shown, frame {} x {}, view {:.2f} m high",
                                                  sh.pixelView.texel * 1000.0f, sh.pixelView.shown.x, sh.pixelView.shown.y, sh.pixelView.internal.x,
@@ -335,13 +317,12 @@ std::string describe() {
                        previewSubject(kKey), built ? " (built by the factory)" : " (not built)", what, mobArchetypes().size(),
                        playerArchetypes().size(), sh.targetSize.x, sh.targetSize.y, sh.renders, shapes.empty() ? "none" : shapes,
                        previewDescribe(kKey)) +
-           (built ? "makeup:\n" + printComposition(*s.shownIn, s.shown) : std::string());
+           (built ? "components:\n" + describeComponents(*s.shownIn, s.shown) : std::string());
 }
 
 } // namespace
 
 void registerAgentsTab() {
-    registerAgentSlots();    // the makeup's slots
     registerVisualChoices(); // the Look's dropdowns (visual_config.h)
     console().addCommand("ed_agent_new", "ed_agent_new <from> <id>: a new mob archetype copied from <from> as assets/agents/<id>.json (the Agents tab's New from picked)",
                          [](const Console::Args& a, std::string& out) {

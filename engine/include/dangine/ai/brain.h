@@ -1,5 +1,5 @@
 #pragma once
-// The AI foundation (docs/engine/ai.md): an agent's Brain slot. A brain only decides: it reads what
+// The AI foundation (docs/engine/ai.md): an agent's Brain component. A brain only decides: it reads what
 // the agent senses (its BodyState, its Navigation, the scene) and writes the agent's Intent; the
 // movement rules and the body do the rest. Brain types are registered by name, so the engine holds
 // the mechanism and a game the behaviours (Squadfare: melee_enemy, wander). Later foundations (GOAP,

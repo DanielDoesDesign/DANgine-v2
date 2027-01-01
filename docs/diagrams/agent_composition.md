@@ -1,8 +1,8 @@
 # Agent composition
 
 What an agent is made of: the entity tree (the agent and its child entities) and the components on
-each, for the player and for a mob, as the game's factory builds them. Then the Agents tab's
-Composition menu that will show them (`docs/design/AGENTS_TAB.md` step 6). Checked against the code on
+each, for the player and for a mob, as the game's factory builds them. Then the panel that
+shows them. Checked against the code on
 2026-12-31 (`game/squadfare/src/agents/agent_factory.cpp`, `engine/src/scene/agent.cpp`,
 `agents/visual/torso.cpp`, `guns/gun_visual.cpp`, `agents/visual/proto_mesh.cpp`).
 
@@ -100,8 +100,7 @@ last two live, read only). The rest show their name only until they are reflecte
 
 ## 3. A mob's tree and components
 
-`spawnMob`: one root, a child only when the archetype has a proto mesh. No agent slots from
-`makeAgent`: a `ProbedBody` (occupancy module) instead of `AgentBody`.
+`spawnMob`: one root, a child only when the archetype has a proto mesh. Its body is a `ProbedBody` (occupancy module), not an `AgentBody`.
 
 ```mermaid
 classDiagram
@@ -133,16 +132,8 @@ classDiagram
     mob *-- proto_mesh : archetype has protoMesh
 ```
 
-## 4. The Makeup panel (built)
+## 4. Seeing it
 
-The Agents tab's Makeup panel draws this structure as slots (`dangine/editor/composition.h`, the
-slots from `game/squadfare/src/editor/agent_slots.cpp`): each slot in its colour when filled, dark
-`<empty>` when not, then Other and the children. A click on a component shows its fields in the
-Inspector.
-
-```mermaid
-flowchart LR
-    Slots["agent_slots.cpp (game)<br/>slot names, components, colours"] -->|setCompositionSlots| Tree["compositionTree (engine)"]
-    Bench["the bench's agent"] --> Tree
-    Tree -->|a component picked| Inspector["compositionInspector<br/>its fields, read only"]
-```
+The Agents and Entity tabs draw this structure in one shared **Components** panel
+(`benchComponentsUi`, `dangine/editor/bench_inspector.h`): the entity and its children, then every
+component on the one picked, by name.

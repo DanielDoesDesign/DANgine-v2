@@ -342,10 +342,10 @@ source does.
 **New archetypes:** the source makes them as `.tres` files in Godot's inspector; the port's Agents tab
 copies a mob's file under a new id (**New from picked...**, `ed_agent_new`) and edits its look there.
 
-**The makeup** (the Agents tab) lists the slots in the source's order and groups (nine slots, the nodes
-on every agent, the nodes its type adds), the agent type, and by each slot the source scene it stands
-for. Perception shows empty: the port has no perception parts of its own (`Occupant` tracks the tile,
-in Body; the aggro radius is a brain number, `MeleeEnemyTuning`).
+**No slots in the port** (2027-01-02): the slots on this page are the source's. Here an agent is an
+entity with components, added by its recipe (`agent_factory.cpp`), and the Agents tab lists them like
+any entity's. The port has no perception parts of its own (`Occupant` tracks the tile; the aggro radius
+is a brain number, `MeleeEnemyTuning`).
 
 **The visual slot**
 

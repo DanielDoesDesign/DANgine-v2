@@ -1,8 +1,9 @@
 # Entities and agents {#agents}
 
 Everything with a presence in the world is an **Entity** (`entity.h`). An **Agent** (`agent.h`) is an
-entity that acts. This follows Squadfare's Godot agent: a shell of slots driven by one intent, made the
-same way for the player and for AI.
+entity that acts: a recipe adds the components below to it, and systems run over them. There is nothing
+else to an agent. (The Godot game's agent was a shell with slots, each holding a scene wired by signals;
+here a component takes the place of a slot, and nothing is wired.)
 
 ## Entity
 
@@ -20,7 +21,7 @@ Kinds of entity that act or matter derive from it (is-a), and keep their data in
 
 ## Agent
 
-| Slot | Component | What |
+| For | Component | What |
 |---|---|---|
 | Controller | `Controller { kind }` | who drives it: a registered function writes the intent each tick. The engine has `"player"` (the movement binds relative to the view) and `"none"`; games register their own (`registerController`) |
 | Intent | `Intent` (a `PlayerInput`) | what it wants this tick: move, yaw, run, jump, thrust, aim, named actions |
@@ -31,7 +32,7 @@ Kinds of entity that act or matter derive from it (is-a), and keep their data in
 | Brain | `Brain` (`ai/brain.h`, docs/engine/ai.md) | optional: with the controller `"brain"`, a registered brain type decides the intent |
 | Navigation | `Navigation { target }` (`ai/navigation.h`) | optional: which way to a named target, asked of the navigator the game wired |
 
-`makeAgent(scene, entity, spec)` gives an entity the slots; `spawnAgent(scene, feet, spec)` makes a new
+`makeAgent(scene, entity, spec)` gives an entity these components; `spawnAgent(scene, feet, spec)` makes a new
 one. `agentSystem(scene, dt)` runs every fixed tick: controllers, then movement rules (asleep agents
 skip both), then the character bodies and their Transforms.
 

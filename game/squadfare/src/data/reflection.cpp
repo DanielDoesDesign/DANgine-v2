@@ -107,7 +107,7 @@ void links() {
 }
 
 void components() {
-    // Run-time state (read only in tools): what the Agents tab's makeup shows when one is picked.
+    // Run-time state (read only in tools): what the studio's component panels show when one is opened.
     DANGINE_REFLECT_LIVE(Mover, DANGINE_FIELD(state), DANGINE_FIELD(facing), DANGINE_FIELD(cooldown), DANGINE_FIELD(burstLeft));
     DANGINE_REFLECT_LIVE(GunController, DANGINE_FIELD(slot), DANGINE_FIELD(cooldown), DANGINE_FIELD(heldPitch), DANGINE_FIELD(trackedDeg),
                          DANGINE_FIELD(recoilDeg), DANGINE_FIELD(reaches), DANGINE_FIELD(shots));

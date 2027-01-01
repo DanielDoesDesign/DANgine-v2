@@ -13,4 +13,7 @@ void helpMark(const char* text);
 // What a component does in a plain sentence (setComponentHelp), by its short name; "" none written.
 std::string componentHelp(const std::string& name);
 
+// Why a kind's edits on a bench cannot be kept ("": they can), as the game says (BenchPrefabs::noKeep).
+std::string whyNotKept(const std::string& kind);
+
 } // namespace dangine::entitytab

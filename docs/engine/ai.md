@@ -1,6 +1,6 @@
 # AI foundation {#ai}
 
-The engine's part of AI: the slots and registries a game's behaviours plug into. The engine holds
+The engine's part of AI: the components and registries a game's behaviours plug into. The engine holds
 the mechanism; the game writes the brains and wires them onto agents at runtime. Decision systems to
 come (GOAP, behaviour trees; `docs/design/AI.md`) are meant to plug in as brain types.
 
@@ -11,7 +11,7 @@ and writes the agent's `Intent`. The movement rules and the body do the rest.
 
 | Piece | What |
 |---|---|
-| `Brain { type, state, stateTime, board, rng, decision }` | the slot: which brain runs it, the brain's own state name and how long it has been in it, a `Blackboard` (`target`, `goal`), its own random stream, a decision tree's last path |
+| `Brain { type, state, stateTime, board, rng, decision }` | the component: which brain runs it, the brain's own state name and how long it has been in it, a `Blackboard` (`target`, `goal`), its own random stream, a decision tree's last path |
 | `registerBrain(type, fn)` | a brain type: `fn(Agent&, Brain&, float dt)` |
 | controller `"brain"` | registered by the engine: counts `stateTime`, then runs the agent's brain type. Asleep agents skip it |
 | `setBrainState(brain, name)` | changes state (resets `stateTime`) |

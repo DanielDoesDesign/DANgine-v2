@@ -1,6 +1,6 @@
 #pragma once
 // Squadfare's movement rules on an agent's intent (docs/squadfare/movement.md), ported from
-// base_movement.gd, player_movement.gd and mob_movement.gd. They run as the agent's Movement slot:
+// base_movement.gd, player_movement.gd and mob_movement.gd. They run by the name in the agent's Movement component:
 // "squadfare" for the player (run, dodge, lunge, stamina, the jetpack), "squadfare_mob" for mobs
 // (the 8-way snap and the state their sprite shows). The engine moves the body from the shaped intent.
 #include "agents/movement/move_rules.h"

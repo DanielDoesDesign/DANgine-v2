@@ -80,13 +80,13 @@ void addEngineHelp() {
         {"AudioListener", "The ears: sounds are heard from here."},
         {"SoundEmitter", "A sound that plays from where it stands."},
         {"StayAwake", "A marker: it never goes to sleep when it is far from the player."},
-        {"Intent", "What it wants to do this tick: move, aim, jump, shoot. Keys or a brain write it, the other parts read it."},
-        {"Controller", "Who writes its intent: the player's keys, or its brain."},
-        {"Movement", "Which movement rules turn its intent into motion."},
+        {"Intent", "What it wants to do this tick: move, aim, jump, shoot. Keys or a brain write it, the movement rules adjust it, the body moves by it."},
+        {"Controller", "Who writes its intent, by name: the player's keys, or \"brain\", which runs its Brain. The name is looked up among the functions the code has registered (registerController)."},
+        {"Movement", "Which movement rules adjust its intent (run, dodge, jetpack), by name, looked up among those registered (registerMovementRules)."},
         {"AgentBody", "Its physics body: what it walks on and bumps into. Like a CharacterBody3D in Godot."},
         {"ProbedBody", "A cheap body for mobs in numbers: it feels for walls and ground without a physics shape."},
         {"BodyState", "How its body moved last tick: speed, on the ground or not."},
-        {"Brain", "Its AI: which brain it runs, and what that decided."},
+        {"Brain", "Its AI: which brain it runs, by name (looked up among those registered, registerBrain), and what that decided. It runs only when its Controller is \"brain\"."},
         {"Navigation", "How it finds its way to a goal."},
         {"Visual", "The id of its look, which the game turns into sprites."},
         {"Health", "Its hit points, now and at most."},
@@ -100,38 +100,6 @@ void addEngineHelp() {
         {"VehicleRam", "What it does to those it drives into."},
     };
     for (const auto& [name, text] : kHelp) helpTexts().try_emplace(name, text);
-}
-
-// How a component shows in the inspector.
-enum class Mark { Editable, ReadOnly, NameOnly };
-// Asked of the entity, not by name alone: two components can share a short name (the engine's
-// Interactable and Squadfare's), and only one of them is reflected.
-Mark markOf(const Scene& scene, EntityId e, const ComponentType& c) {
-    const TypeInfo* t = findType(c.name);
-    if (!t || !t->component || !t->has(scene.registry, e)) return Mark::NameOnly;
-    return t->live ? Mark::ReadOnly : Mark::Editable;
-}
-const char* markName(Mark m) { return m == Mark::Editable ? "editable" : m == Mark::ReadOnly ? "read only" : "name only"; }
-const char* markHelp(Mark m) {
-    switch (m) {
-    case Mark::Editable:
-        return "editable: this component is reflected. The code has described its fields to the editor (name, type, range), so the "
-               "editor can draw a control for each. It is what @export does in Godot.";
-    case Mark::ReadOnly:
-        return "read only: its fields are described to the editor, but the game writes them while it runs (a speed, a decision), so "
-               "an edit would be overwritten at once.";
-    default:
-        return "name only: the component is there and works, but its fields have not been described to the editor (it is not "
-               "reflected), so it can only be named. Adding it to the reflection list in the code makes it editable.";
-    }
-}
-ImVec4 markColour(Mark m) {
-    return m == Mark::Editable ? ImVec4(0.35f, 0.8f, 0.45f, 1.0f) : m == Mark::ReadOnly ? ImVec4(0.4f, 0.65f, 0.95f, 1.0f) : ImVec4(0.6f, 0.6f, 0.6f, 1.0f);
-}
-
-std::string componentTip(const ComponentType& c) {
-    const std::string help = componentHelp(c.name);
-    return (help.empty() ? std::string("No description yet.") : help) + "\n\nIn the code: " + c.full;
 }
 
 // The bench made a new scene: the engine's and the game's recipes go on it. The game's first, as in a
@@ -156,6 +124,7 @@ void buildPicked(Scene& own) {
     s.inspector.picked.clear(), s.inspector.before.clear();
     s.root = own.prefabs.create(s.kind, glm::vec3(0.0f));
     s.picked = s.root;
+    s.inspector.filesButton = true;
     s.message = s.root == kNoEntity ? "Nothing was built for " + s.kind : "";
     if (s.root == kNoEntity) return;
     applyTweaks(own, s.root); // as a level does after its recipe (levels.cpp)
@@ -293,54 +262,6 @@ void listPanel() {
     ImGui::EndChild();
 }
 
-// The root and its children, one picked: its components show below.
-void entityTree(const Scene& scene, EntityId e, int depth) {
-    State& s = st();
-    const std::optional<SceneTreeNode> node = sceneTreeNode(scene, e);
-    if (!node) return;
-    ImGui::PushID(static_cast<int>(e));
-    if (depth > 0) ImGui::Indent();
-    if (ImGui::Selectable(std::format("{}  (entity {})", node->kind, e).c_str(), e == s.picked)) s.picked = e, s.inspector.picked.clear();
-    tooltip(depth == 0 ? "The entity the recipe made. Its number is only valid on this bench: the level has its own entities, with their own numbers."
-                       : "A child entity: an entity of its own, attached to the one above it, so it moves with it. Click it to see its components.");
-    for (EntityId c : childrenOf(scene, e)) entityTree(scene, c, depth + 1);
-    if (depth > 0) ImGui::Unindent();
-    ImGui::PopID();
-}
-
-// What the components' sections say on the bench: their tooltips, and the mark at the right of each row.
-void hookInspector() {
-    State& s = st();
-    if (s.inspector.tip) return;
-    s.inspector.tip = componentTip;
-    s.inspector.docs = [](const ComponentType& c) {
-        if (!ImGui::TreeNodeEx("Every field and its type", markOf(*st().scene, st().picked, c) == Mark::NameOnly ? ImGuiTreeNodeFlags_DefaultOpen : 0)) return;
-        componentFieldDocs(c.full);
-        ImGui::TreePop();
-    };
-    s.inspector.mark = [](const ComponentType& c) {
-        const State& s = st();
-        const Mark mark = markOf(*s.scene, s.picked, c);
-        ImGui::SameLine(ImGui::GetContentRegionMax().x - ImGui::CalcTextSize("name only").x);
-        ImGui::TextColored(markColour(mark), "%s", markName(mark));
-        tooltip(std::string("\n") + markHelp(mark), ImGuiHoveredFlags_AllowWhenOverlappedByItem); // under the row's own
-    };
-}
-
-// The picked entity's components: the Level tab's inspector, on the bench's scene (bench_inspector.h).
-void componentList(Scene& scene, EntityId e) {
-    State& s = st();
-    ImGui::Text("Components (%d)", static_cast<int>(componentTypes(scene, e).size()));
-    helpMark("Every component attached to this entity, asked of the ECS itself, so nothing can be missing.\n\n"
-             "It shows this one entity: parts on a child are listed when you pick the child above. And it shows what the recipe "
-             "attached: some components only come during play (one is added while a zombie is dying, for example).\n\n"
-             "Open one to see its fields. Clicking it also draws its shapes in the view, if it has any (a collider, a hurtbox).\n\n"
-             "The word at the right says how much the editor can do with it: hover it to read why.");
-    s.inspector.noKeep = e != s.root ? "This is a part: only values on the whole thing can be kept" : s.game.noKeep ? s.game.noKeep(s.kind) : std::string();
-    hookInspector();
-    studioComponentsUi(scene, e, s.inspector);
-}
-
 void componentsPanel() {
     State& s = st();
     if (isCatalogueComponentPicked()) { // from the list of all components
@@ -354,10 +275,7 @@ void componentsPanel() {
     if (!s.scene || s.root == kNoEntity || !s.scene->registry.alive(s.root)) return ImGui::TextDisabled("Pick a prefab at the left");
     if (ImGui::Button("Reset")) s.build = true;
     tooltip("Builds it again from its recipe: this copy, and anything changed on it, goes.");
-    ImGui::SeparatorText("Entity");
-    entityTree(*s.scene, s.root, 0);
-    ImGui::Separator();
-    if (s.scene->registry.alive(s.picked)) componentList(*s.scene, s.picked);
+    benchComponentsUi(*s.scene, s.root, s.picked, s.inspector, s.kind);
 }
 
 void viewPanel(Renderer* r) {
@@ -387,21 +305,13 @@ void workspace(ImGuiViewport* vp, Renderer* renderer) {
     studioPanel("Components###en_components", componentsPanel);
 }
 
-void describeEntity(const Scene& scene, EntityId e, int depth, std::string& out) {
-    const std::optional<SceneTreeNode> node = sceneTreeNode(scene, e);
-    out += std::format("{:{}}{} (entity {})\n", "", depth * 2, node ? node->kind : "?", e);
-    for (const ComponentType& c : componentTypes(scene, e)) out += std::format("{:{}}{}: {}\n", "", depth * 2 + 2, c.name, markName(markOf(scene, e, c)));
-    for (EntityId c : childrenOf(scene, e)) describeEntity(scene, c, depth + 1, out);
-}
-
 std::string describeTab() {
     const State& s = st();
     if (!s.scene) return "the bench has not drawn yet (ed_tab entity)\n";
     std::string out = std::format("{} prefabs; bench entities {}\n", s.scene->prefabs.list().size(), s.scene->registry.entities().size());
     if (!s.message.empty()) out += s.message + "\n";
     if (s.root == kNoEntity || !s.scene->registry.alive(s.root)) return out + "nothing built\n";
-    describeEntity(*s.scene, s.root, 0, out);
-    return out;
+    return out + describeComponents(*s.scene, s.root);
 }
 
 } // namespace
@@ -424,6 +334,8 @@ std::string entitytab::componentHelp(const std::string& name) {
     const auto it = helpTexts().find(name);
     return it == helpTexts().end() ? std::string() : it->second;
 }
+
+std::string entitytab::whyNotKept(const std::string& kind) { return st().game.noKeep ? st().game.noKeep(kind) : std::string(); }
 
 void setBenchPrefabs(BenchPrefabs prefabs) { st().game = std::move(prefabs); }
 

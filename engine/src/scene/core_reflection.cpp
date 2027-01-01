@@ -72,7 +72,7 @@ void registerCoreReflection() {
     DANGINE_REFLECT_COMPONENT(Squash, DANGINE_FIELD(amount, "Amount", 0.0f, 1.0f));
     DANGINE_REFLECT_COMPONENT(Npc, DANGINE_FIELD(id), DANGINE_FIELD(name));
     DANGINE_REFLECT_COMPONENT(UiPanel, DANGINE_FIELD(name, "Panel"));
-    // An agent's slots (agent.h): run-time state, shown live in the inspector, never tweaked.
+    // An agent's components (agent.h): run-time state, shown live in the inspector, never tweaked.
     DANGINE_REFLECT_LIVE(Intent,
                          DANGINE_FIELD(move, "Move"),
                          DANGINE_FIELD(yaw, "Yaw (rad)"),

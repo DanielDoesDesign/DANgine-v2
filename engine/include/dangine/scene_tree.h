@@ -7,7 +7,6 @@
 #include <dangine/registry.h>
 
 #include <optional>
-#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -51,8 +50,7 @@ struct ComponentType {
     std::string name;
     std::string full;
 };
-// Every component an entity carries, the game's too (Registry::componentTypeNames): an agent's slots
-// first in agentSlots() order, then the rest by name. For inspectors.
+// Every component an entity carries, the game's too (Registry::componentTypeNames), by name. For inspectors.
 std::vector<ComponentType> componentTypes(const Scene& scene, EntityId e);
 // The same, short names only.
 std::vector<std::string> componentsOf(const Scene& scene, EntityId e);
@@ -61,14 +59,6 @@ std::vector<std::string> componentsOf(const Scene& scene, EntityId e);
 // (registry.h records each by itself): sorted, each once; unnamed namespaces left out of the names.
 std::vector<std::string> usedComponentTypes();
 
-// An agent's slots (agent.h), as the inspector groups them: the component's short name, the slot's
-// label, what it is for.
-struct AgentSlot {
-    const char* component;
-    const char* slot;
-    const char* help;
-};
-std::span<const AgentSlot> agentSlots();
 // The eye: ViewHidden on or off (its children are hidden with it, as Hidden does).
 void setViewHidden(Scene& scene, EntityId e, bool hidden);
 // The layers, then the tree, one line each (the scene_tree command).

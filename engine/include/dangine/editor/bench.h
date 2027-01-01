@@ -86,7 +86,7 @@ public:
     int selectedPoint = -1;
 
     // The components whose shapes are drawn (component_shapes.h), on `shapesEntity` of the bench's
-    // scene, in its space: what the tab has picked (the Agents tab's makeup: a slot's components).
+    // scene, in its space: what the tab has picked (the Entity and Agents tabs: the component clicked).
     // None: kNoEntity or an empty list.
     EntityId shapesEntity = kNoEntity;
     std::vector<std::string> shapesComponents;
