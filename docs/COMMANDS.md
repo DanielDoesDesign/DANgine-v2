@@ -64,14 +64,16 @@ rebindable in F2 > Settings > Bindings (kept in engine_settings.json); the other
 | `ed_cursor` | ed_cursor: the 3D view's cursor ray (origin, direction), what it hits, the editor's state and its ghost |
 | `ed_effect` | ed_effect [<name>] [standing\|circling\|flying] [side\|top\|iso] [probe]: open an effect in the studio's Effects tab (without a name: the one open plays on), and set its preview (probe: read it back next frame, the pixels covered) |
 | `ed_effects` | ed_effects: the studio's Effects tab: the effect open, its emitters, the preview |
+| `ed_entity` | ed_entity [prefab]: the studio's Entity tab: builds a prefab on its bench, then lists its entities and their components (editable, read only, or name only: not reflected) |
 | `ed_env` | ed_env: the open level's environment (the Lighting panel): its own or the game's, and what the scene shows |
 | `ed_levels` | ed_levels: the level files the studio's Open level dialog lists (name, title, kind, size) |
 | `ed_mockup` | ed_mockup [new \| open <name> \| save [name] \| list \| add <box\|sphere\|capsule\|cylinder\|cone\|prism> \| select <i> \| delete \| dup \| iso 0\|1 \| pixels 0\|1 \| grid <cells> \| kind <kind> \| notes <text> \| ref <prefab\|look> <name> [folder] \| refclear]: the studio's Mockup tab (designs from primitives); describes it |
 | `ed_new_level` | ed_new_level <name> [title] [w h]: File > New level: write a level of the game's format and open it (w h: its size fields, as the world size; an existing file is kept) |
+| `ed_pick` | ed_pick [<field> <path\|none>]: the resource picker: what is open (its field, kinds, selection, assets listed); with a field, pick for it as a click would (taken the next time it draws) |
 | `ed_place` | ed_place <prefab>: pick a prefab as a click in a Place panel does (the ghost follows the cursor; a click places it) |
 | `ed_quick` | ed_quick [<id> 0\|1]: Quick Edit's panels (the bar's Panels), * shown; or show / hide one |
 | `ed_select` | ed_select <entity>: select an entity as a click in the view would (a level one as its entry, a spawned one in the scene tree) |
-| `ed_tab` | ed_tab [level\|tables\|ui\|effects\|assets\|brain\|mockup\|weapons\|playground\|agents]: show or switch the studio's tab (audio: the Assets tab, where the player is) |
+| `ed_tab` | ed_tab [level\|ui\|effects\|design\|tables\|agents\|weapons\|ai\|assets\|playground\|entity]: show or switch the studio's tab (audio: the Assets tab, where the player is; brain and mockup: the old names of ai and design) |
 | `ed_tables` | ed_tables [open\|close\|<table>]: the Data tables window (a table: its tab brought forward); lists the tables (rows, tweaked cells) |
 | `ed_tools` | the editor's tools for this level (keys, * current) and the selection's actions |
 | `ed_ui` | ed_ui [panel]: the panel the studio's UI tab shows (lists them) |
