@@ -14,6 +14,7 @@
 namespace dangine {
 
 struct Scene;
+struct TypeInfo;
 
 // One layer of the frame: each A and B stage (render/stages.h: "sky", "world", "sprites", "pixel_2d",
 // "picture", "smooth_sprites", "hud", and any a game adds; spaces become underscores), then "debug"
@@ -52,6 +53,9 @@ struct ComponentType {
 };
 // Every component an entity carries, the game's too (Registry::componentTypeNames), by name. For inspectors.
 std::vector<ComponentType> componentTypes(const Scene& scene, EntityId e);
+// How tools show and edit it: its reflection (reflect.h), by its short name or, where two components share
+// one (the engine's Interactable and a game's), its full name; null when e's component is not reflected.
+const TypeInfo* reflectionOf(const Scene& scene, EntityId e, const ComponentType& component);
 // The same, short names only.
 std::vector<std::string> componentsOf(const Scene& scene, EntityId e);
 

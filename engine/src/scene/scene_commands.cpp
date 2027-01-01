@@ -169,8 +169,8 @@ void levelCommands(const SceneSource& src) {
                          for (const FieldInfo& f : t->fields) fields[f.name] = fieldToJson(f, obj);
                          comps[t->name] = std::move(fields);
                      }
-                     for (const std::string& name : componentsOf(*s, e))
-                         if (!comps.contains(name) && (a.size() < 3 || name == a[2])) others.push_back(name);
+                     for (const ComponentType& c : componentTypes(*s, e))
+                         if (!reflectionOf(*s, e, c) && (a.size() < 3 || c.name == a[2])) others.push_back(c.name);
                      j["components"] = std::move(comps);
                      if (!others.empty()) j["unreflected"] = others;
                      out += j.dump(1) + "\n";

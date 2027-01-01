@@ -112,7 +112,7 @@ std::string labelOf(const ComponentEntry& c) {
 std::string reflectedText(const ComponentEntry& c) {
     const bool reflected = std::ranges::any_of(c.files, [](const ComponentFile& f) { return f.part != "tests" && f.does(ComponentAccess::Reflects); });
     if (!reflected) return "name only: its fields are not described to the editor (not reflected), so the inspector cannot edit them";
-    const TypeInfo* t = findType(c.name);
+    const TypeInfo* t = findType(c.full) ? findType(c.full) : findType(c.name);
     return t && t->live ? "read only: its fields show, but the game writes them while it runs" : "editable: its fields are described to the editor (reflected)";
 }
 

@@ -38,6 +38,18 @@ bool parseFloat(std::string_view s, float& v) {
     return ec == std::errc() && end == s.data() + s.size();
 }
 
+// The value a choice's name stands for (-1: no such name).
+int choiceOf(const FieldInfo& f, std::string_view name) {
+    for (std::size_t i = 0; i < f.choices.size(); ++i)
+        if (f.choices[i] == name) return static_cast<int>(i);
+    return -1;
+}
+// The name of the value it holds; null: a plain number, or none for that value.
+const std::string* choiceName(const FieldInfo& f, const void* p) {
+    const int v = *static_cast<const int*>(p);
+    return v >= 0 && v < static_cast<int>(f.choices.size()) ? &f.choices[static_cast<std::size_t>(v)] : nullptr;
+}
+
 } // namespace
 
 const FieldInfo* TypeInfo::field(std::string_view n) const {
@@ -98,7 +110,9 @@ nlohmann::json fieldToJson(const FieldInfo& f, const void* obj) {
     void* p = f.at(const_cast<void*>(obj));
     switch (f.type) {
     case FieldType::Bool: return *static_cast<const bool*>(p);
-    case FieldType::Int: return *static_cast<const int*>(p);
+    case FieldType::Int:
+        if (const std::string* name = choiceName(f, p)) return *name;
+        return *static_cast<const int*>(p);
     case FieldType::Float: return shortest(*static_cast<const float*>(p));
     case FieldType::String: return *static_cast<const std::string*>(p);
     default: {
@@ -131,6 +145,11 @@ bool fieldFromJson(const FieldInfo& f, void* obj, const nlohmann::json& value) {
         *static_cast<bool*>(p) = value.is_boolean() ? value.get<bool>() : value.get<double>() != 0.0;
         return true;
     case FieldType::Int:
+        if (value.is_string()) {
+            const int v = choiceOf(f, value.get<std::string>());
+            if (v >= 0) *static_cast<int*>(p) = v;
+            return v >= 0;
+        }
         if (!value.is_number()) return false;
         *static_cast<int*>(p) = static_cast<int>(value.get<double>());
         return true;
@@ -158,7 +177,9 @@ std::string fieldToText(const FieldInfo& f, const void* obj) {
     void* p = f.at(const_cast<void*>(obj));
     switch (f.type) {
     case FieldType::Bool: return *static_cast<const bool*>(p) ? "1" : "0";
-    case FieldType::Int: return std::to_string(*static_cast<const int*>(p));
+    case FieldType::Int:
+        if (const std::string* name = choiceName(f, p)) return *name;
+        return std::to_string(*static_cast<const int*>(p));
     case FieldType::Float: return DataTable::formatFloat(*static_cast<const float*>(p));
     case FieldType::String: return *static_cast<const std::string*>(p);
     default: {
@@ -183,6 +204,7 @@ bool fieldFromText(const FieldInfo& f, void* obj, std::string_view text) {
         return false;
     }
     case FieldType::Int: {
+        if (const int named = choiceOf(f, text); named >= 0) return *static_cast<int*>(p) = named, true;
         float v = 0.0f;
         if (!parseFloat(text, v)) return false;
         *static_cast<int*>(p) = static_cast<int>(v);

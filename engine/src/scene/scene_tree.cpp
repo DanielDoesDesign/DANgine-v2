@@ -6,6 +6,7 @@
 #include <dangine/components.h>
 #include <dangine/sound.h>
 #include <dangine/cvar.h>
+#include <dangine/reflect.h>
 #include <dangine/renderer.h>
 #include <dangine/scene.h>
 #include <dangine/scene_node.h>
@@ -150,6 +151,12 @@ std::vector<ComponentType> componentTypes(const Scene& scene, EntityId e) {
     }
     std::ranges::sort(out, {}, &ComponentType::name);
     return out;
+}
+
+const TypeInfo* reflectionOf(const Scene& scene, EntityId e, const ComponentType& component) {
+    for (const std::string& name : {component.full, component.name})
+        if (const TypeInfo* t = findType(name); t && t->component && t->has(scene.registry, e)) return t;
+    return nullptr;
 }
 
 std::vector<std::string> usedComponentTypes() {

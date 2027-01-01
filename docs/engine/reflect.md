@@ -34,6 +34,8 @@ describe(*typeOf<MobArchetype>(), &archetype); // "speed_factor = 1.5" per line
   several columns into one field, defaults that depend on the row.
 - **Types:** bool, int (and enums the size of an int), float, `glm::vec2` / `vec3` / `vec4`
   (`DANGINE_COLOUR` marks a colour), `std::string`. Anything else does not compile.
+  `DANGINE_CHOICE(style, "health", "building", "wave")` names an enum's values: tools show a dropdown,
+  and files hold the name.
 - **Components** (`DANGINE_REFLECT_COMPONENT`) also get `has` / `get` on an entity, and are listed by
   `reflectedComponents()`. `DANGINE_REFLECT_LIVE` reflects a component of run-time state (`live`):
   tools show it read only and never make a tweak of it (the agent's Intent, Controller, Movement,

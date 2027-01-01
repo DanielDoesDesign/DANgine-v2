@@ -12,12 +12,18 @@
 #include "agents/stats/stamina.h"
 #include "agents/weapon/melee_attack.h"
 #include "buildings/building.h"
+#include "buildings/building_visual.h"
+#include "buildings/income.h"
 #include "buildings/spawner/spawner.h"
 #include "buildings/spawner/spawner_difficulty.h"
 #include "buildings/turret.h"
+#include "buildings/upgradable.h"
 #include "guns/gun.h"
+#include "interaction/carry.h"
+#include "interaction/interaction.h"
 #include "items/armor.h"
 #include "items/inventory.h"
+#include "ui/overlays/health_bars.h"
 
 #include <dangine/combat/explosion.h>
 #include <dangine/combat/projectile.h>
@@ -106,6 +112,18 @@ void links() {
     linkTableColumn("Health", "max", "buildings", "health");
 }
 
+// A building's model per damage state: one array in the component, a field each here.
+std::vector<FieldInfo> buildingModelFields() {
+    std::vector<FieldInfo> fields;
+    for (std::size_t i = 0; const char* name : {"model", "model_half_damaged", "model_quarter_damaged", "model_destroyed"}) {
+        FieldInfo f{.name = name, .label = reflect::labelOf(name), .type = FieldType::String};
+        f.at = [i](void* o) -> void* { return &static_cast<BuildingVisual*>(o)->models[i]; };
+        fields.push_back(std::move(f));
+        ++i;
+    }
+    return fields;
+}
+
 void components() {
     // Run-time state (read only in tools): what the studio's component panels show when one is opened.
     DANGINE_REFLECT_LIVE(Mover, DANGINE_FIELD(state), DANGINE_FIELD(facing), DANGINE_FIELD(cooldown), DANGINE_FIELD(burstLeft));
@@ -123,7 +141,19 @@ void components() {
     DANGINE_REFLECT_COMPONENT(Spawner, DANGINE_FIELD(period), DANGINE_FIELD(difficulty, "Difficulty", 1.0f, 10.0f),
                               DANGINE_FIELD(archetype), DANGINE_FIELD(field), DANGINE_FIELD(interval), DANGINE_FIELD(onStart),
                               DANGINE_FIELD(enabled));
-    DANGINE_REFLECT_COMPONENT(TurretGun, DANGINE_FIELD(range, "Range", 0.0f, 40.0f), DANGINE_FIELD(period, "Period", 0.0f, 5.0f));
+    DANGINE_REFLECT_COMPONENT(TurretGun, DANGINE_FIELD(range, "Range", 0.0f, 40.0f), DANGINE_FIELD(period, "Period", 0.0f, 5.0f),
+                              DANGINE_FIELD(muzzleHeight), DANGINE_FIELD(muzzleReach));
+    DANGINE_REFLECT_COMPONENT(Building, DANGINE_FIELD(size));
+    reflectComponent<BuildingVisual>("BuildingVisual", buildingModelFields());
+    DANGINE_REFLECT_COMPONENT(HealthBar, DANGINE_CHOICE(style, "health", "building", "wave"), DANGINE_FIELD(lift, "Lift", -5.0f, 10.0f));
+    DANGINE_REFLECT_COMPONENT(Income, DANGINE_FIELD(amount), DANGINE_FIELD(every, "Every (seconds)", 0.0f, 60.0f));
+    DANGINE_REFLECT_COMPONENT(Upgradable, DANGINE_FIELD(level), DANGINE_FIELD(maxLevel));
+    DANGINE_REFLECT_COMPONENT(Carryable, DANGINE_FIELD(canCarry), DANGINE_FIELD(toInventory), DANGINE_FIELD(canStore), DANGINE_FIELD(canReposition));
+    // By its full name: the engine has an Interactable of its own, reflected under the short one.
+    using Self = Interactable;
+    reflectComponent<Interactable>("squadfare::Interactable", {DANGINE_FIELD(prompt), DANGINE_FIELD(radius, "Radius", 0.0f, 10.0f),
+                                                               DANGINE_FIELD(height, "Height", 0.0f, 10.0f), DANGINE_FIELD(centre),
+                                                               DANGINE_FIELD(promptLift), DANGINE_FIELD(action)});
     DANGINE_REFLECT_COMPONENT(MeleeEnemyTuning, DANGINE_FIELD(aggroRadius), DANGINE_FIELD(attackRange), DANGINE_FIELD(forwardWeight),
                               DANGINE_FIELD(strafeWeight), DANGINE_FIELD(preferredRange), DANGINE_FIELD(strafeFlipInterval),
                               DANGINE_FIELD(rushTarget), DANGINE_FIELD(separationStrength), DANGINE_FIELD(separationRadius));

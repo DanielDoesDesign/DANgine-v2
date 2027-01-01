@@ -272,13 +272,7 @@ void Editor::componentsUi(Scene& scene, EntityId e, BenchInspector* bench) {
     if (!bench) commitTweak(); // the level's pending edit is found by entity id alone: never looked for on a bench
     Registry& reg = scene.registry;
     const std::vector<ComponentType> comps = componentTypes(scene, e);
-    const std::vector<const TypeInfo*> types = reflectedComponents(); // a copy: once, not per component
-    const auto reflected = [&](const std::string& name) -> const TypeInfo* {
-        for (const TypeInfo* t : types)
-            if (t->name == name && t->has(reg, e)) return t;
-        return nullptr;
-    };
-    const bool tweakable = std::ranges::any_of(comps, [&](const ComponentType& c) { const TypeInfo* t = reflected(c.name); return t && !t->live; });
+    const bool tweakable = std::ranges::any_of(comps, [&](const ComponentType& c) { const TypeInfo* t = reflectionOf(scene, e, c); return t && !t->live; });
     if (bench) {
         ImGui::TextDisabled("Edits change this copy only");
         ImGui::SetItemTooltip("Nothing is saved and the game does not see it: Reset brings the recipe's values back.\nTo keep one, right click its field.");
@@ -302,7 +296,7 @@ void Editor::componentsUi(Scene& scene, EntityId e, BenchInspector* bench) {
         }
     }
     const auto section = [&](const ComponentType& c) {
-        const TypeInfo* t = reflected(c.name);
+        const TypeInfo* t = reflectionOf(scene, e, c);
         ImGui::PushID(c.full.c_str());
         ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_SpanAvailWidth | ImGuiTreeNodeFlags_FramePadding;
         if (bench && bench->picked == c.name) flags |= ImGuiTreeNodeFlags_Selected;

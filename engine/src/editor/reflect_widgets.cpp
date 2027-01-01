@@ -21,6 +21,15 @@ bool fieldWidget(const FieldInfo& f, void* obj, const char* tweak) {
     switch (f.type) {
     case FieldType::Bool: changed = ImGui::Checkbox(label, static_cast<bool*>(p)); break;
     case FieldType::Int:
+        if (!f.choices.empty()) {
+            int& v = *static_cast<int*>(p);
+            const bool known = v >= 0 && v < static_cast<int>(f.choices.size());
+            if (!ImGui::BeginCombo(label, known ? f.choices[static_cast<std::size_t>(v)].c_str() : "?")) break;
+            for (int i = 0; i < static_cast<int>(f.choices.size()); ++i)
+                if (ImGui::Selectable(f.choices[static_cast<std::size_t>(i)].c_str(), i == v) && i != v) v = i, changed = true;
+            ImGui::EndCombo();
+            break;
+        }
         changed = ImGui::DragInt(label, static_cast<int*>(p), ranged ? std::max(0.05f, speed) : 0.2f, static_cast<int>(f.min), static_cast<int>(f.max));
         break;
     case FieldType::Float: changed = ImGui::DragFloat(label, static_cast<float*>(p), speed, f.min, f.max, "%.3g"); break;

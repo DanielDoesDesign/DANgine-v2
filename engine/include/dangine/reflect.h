@@ -14,7 +14,8 @@
 // A field's name is its member in snake_case ("speedFactor" -> "speed_factor"): the column of a data
 // table and the key of a tweak. Its label defaults to "Speed factor". Field types: bool, int (and
 // enums the size of an int), float, glm::vec2 / vec3 / vec4 (DANGINE_COLOUR for a colour),
-// std::string; anything else does not compile.
+// std::string; anything else does not compile. DANGINE_CHOICE names an enum's values: tools show a
+// dropdown, and files hold the name ("building") instead of its number.
 #include <dangine/registry.h>
 
 #include <glm/vec2.hpp>
@@ -40,6 +41,7 @@ struct FieldInfo {
     FieldType type = FieldType::Float;
     float min = 0.0f, max = 0.0f; // a drag's range (both 0: none)
     std::function<void*(void*)> at; // the field inside an object of its type
+    std::vector<std::string> choices; // Int: a name per value, from 0 (an enum's); none: a plain number
 };
 
 struct TypeInfo {
@@ -79,6 +81,13 @@ FieldInfo field(const char* member, M T::*ptr, bool colour, const char* label = 
     f.type = fieldType<M>(colour);
     f.min = min, f.max = max;
     f.at = [ptr](void* obj) -> void* { return &(static_cast<T*>(obj)->*ptr); };
+    return f;
+}
+
+template <class T, class M> FieldInfo choice(const char* member, M T::*ptr, std::vector<std::string> names) {
+    static_assert(std::is_enum_v<M>, "only an enum's values have names");
+    FieldInfo f = field(member, ptr, false);
+    f.choices = std::move(names);
     return f;
 }
 
@@ -135,6 +144,8 @@ std::string describe(const TypeInfo& type, const void* obj);
 #define DANGINE_FIELD(member, ...) ::dangine::reflect::field(#member, &Self::member, false __VA_OPT__(, ) __VA_ARGS__)
 // A field whose table column (and tweak key) is not its member in snake_case: DANGINE_FIELD_AS(expandTime, "expand").
 #define DANGINE_FIELD_AS(member, column, ...) ::dangine::reflect::field(column, &Self::member, false __VA_OPT__(, ) __VA_ARGS__)
+// An enum by the names of its values, in order from 0: DANGINE_CHOICE(style, "health", "building", "wave").
+#define DANGINE_CHOICE(member, ...) ::dangine::reflect::choice(#member, &Self::member, {__VA_ARGS__})
 #define DANGINE_COLOUR(member, ...) ::dangine::reflect::field(#member, &Self::member, true __VA_OPT__(, ) __VA_ARGS__)
 #define DANGINE_REFLECT(T, ...) \
     ::dangine::reflectType<T>(#T, [] { using Self = T; return std::vector<::dangine::FieldInfo>{__VA_ARGS__}; }())

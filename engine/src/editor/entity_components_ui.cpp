@@ -29,8 +29,8 @@ enum class Mark { Editable, ReadOnly, NameOnly };
 // Asked of the entity, not by name alone: two components can share a short name (the engine's
 // Interactable and Squadfare's), and only one of them is reflected.
 Mark markOf(const Scene& scene, EntityId e, const ComponentType& c) {
-    const TypeInfo* t = findType(c.name);
-    if (!t || !t->component || !t->has(scene.registry, e)) return Mark::NameOnly;
+    const TypeInfo* t = reflectionOf(scene, e, c);
+    if (!t) return Mark::NameOnly;
     return t->live ? Mark::ReadOnly : Mark::Editable;
 }
 const char* markName(Mark m) { return m == Mark::Editable ? "editable" : m == Mark::ReadOnly ? "read only" : "name only"; }

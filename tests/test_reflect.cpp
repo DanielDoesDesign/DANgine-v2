@@ -54,6 +54,21 @@ TEST_CASE("reflect: names, labels and a struct's fields") {
     CHECK(m.hitPoints == 10);
 }
 
+TEST_CASE("reflect: an enum's values by name") {
+    const TypeInfo& t = DANGINE_REFLECT(Mob, DANGINE_CHOICE(mood, "calm", "angry"));
+    const FieldInfo& f = *t.field("mood");
+    Mob m;
+    CHECK(fieldFromJson(f, &m, "angry"));
+    CHECK(m.mood == Mood::Angry);
+    CHECK(fieldToJson(f, &m) == "angry");
+    CHECK(fieldToText(f, &m) == "angry");
+    CHECK_FALSE(fieldFromJson(f, &m, "sleepy"));
+    CHECK(fieldFromText(f, &m, "calm"));
+    CHECK(m.mood == Mood::Calm);
+    CHECK(fieldFromJson(f, &m, 1)); // its number still reads
+    CHECK(m.mood == Mood::Angry);
+}
+
 TEST_CASE("reflect: a data table row into a struct") {
     DANGINE_REFLECT(Mob, DANGINE_FIELD(speedFactor), DANGINE_FIELD(hitPoints), DANGINE_FIELD(flies), DANGINE_COLOUR(tint), DANGINE_FIELD(name));
     DataTable table;
