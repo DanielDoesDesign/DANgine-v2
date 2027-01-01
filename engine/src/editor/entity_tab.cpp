@@ -2,6 +2,7 @@
 // components at the right.
 #include <dangine/editor/entity_tab.h>
 
+#include <dangine/components.h>
 #include <dangine/console.h>
 #include <dangine/editor/bench.h>
 #include <dangine/editor/frames.h>
@@ -162,7 +163,10 @@ void buildPicked(Scene& own) {
     s.root = own.prefabs.create(s.kind, glm::vec3(0.0f));
     s.picked = s.root;
     s.message = s.root == kNoEntity ? "Nothing was built for " + s.kind : "";
-    if (s.root != kNoEntity) applyTweaks(own, s.root); // as a level does after its recipe (levels.cpp)
+    if (s.root == kNoEntity) return;
+    applyTweaks(own, s.root); // as a level does after its recipe (levels.cpp)
+    if (Transform* t = own.registry.get<Transform>(s.root)) t->position = glm::vec3(0.0f); // a tweaked position is a level's place, not the bench's
+    if (PrevPose* p = own.registry.get<PrevPose>(s.root)) p->position = glm::vec3(0.0f);
 }
 
 // The view onto the whole of what was built.
@@ -190,6 +194,9 @@ void hookBench() {
         if (s.build) buildPicked(own);
         if (s.picked != kNoEntity && !own.registry.alive(s.picked)) s.picked = s.root;
         if (s.game.update) s.game.update(own, ImGui::GetIO().DeltaTime, camera);
+        // On the texels: the smooth sprites stage has a target of its own, which cannot open inside the bench's.
+        own.registry.each<SpriteVisual>([](EntityId, SpriteVisual& v) { v.smooth = false; });
+        own.registry.each<ModelVisual>([](EntityId, ModelVisual& v) { v.smooth = false; });
         if (s.frame) frameBuilt(own);
         s.bench.shapesEntity = s.component.empty() ? kNoEntity : s.picked;
         s.bench.shapesComponents = s.component.empty() ? std::vector<std::string>{} : std::vector<std::string>{s.component};
@@ -204,7 +211,7 @@ void pick(const std::string& kind) {
 
 bool knows(const std::string& kind) {
     const Scene* own = st().scene;
-    return own && std::ranges::find(own->prefabs.list(), kind) != own->prefabs.list().end();
+    return own && std::ranges::any_of(own->prefabs.list(), [&](std::string_view k) { return k == kind; }); // one list() call: each builds it again
 }
 
 void listPanel() {

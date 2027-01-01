@@ -1,12 +1,23 @@
 #include "editor/bench_prefabs.h"
 
+#include "agents/agent_factory.h"
+#include "agents/archetypes.h"
+#include "agents/movement/move_rules.h"
+#include "agents/player_archetypes.h"
+#include "agents/visual/agent_visual.h"
 #include "buildings/building.h"
+#include "common/team.h"
 #include "gameplay_elements/gun_pickup.h"
 #include "gameplay_elements/props.h"
+#include "guns/gun.h"
 #include "vehicles/bike.h"
 
+#include <dangine/assets.h>
+#include <dangine/components.h>
+#include <dangine/cvar.h>
 #include <dangine/data_tables.h>
 #include <dangine/editor/entity_tab.h>
+#include <dangine/occupancy/occupancy.h>
 #include <dangine/prefabs.h>
 #include <dangine/scene.h>
 
@@ -21,17 +32,93 @@ using namespace dangine;
 
 namespace {
 
+constexpr std::uint32_t kBenchSeed = 1; // a mob's on the bench: the game's own seeds are not drawn from
+
+const GunSpec* gunOf(std::string_view id) {
+    for (const GunSpec& g : gunSpecs())
+        if (g.id == id) return &g;
+    return nullptr;
+}
+
+// An agent as the game's own factory makes it, at the bench's middle.
+EntityId buildAgent(Scene& bench, std::string_view kind, const glm::vec3& at) {
+    if (kind == "player") {
+        MoveRules rules;
+        std::string error;
+        loadMoveRules("agent", rules, error);
+        const CVar* look = cvars().find("sf_visual");
+        return spawnPlayerAgent(bench, rules, findPlayerArchetype(""), kPlayerTeam, look ? look->value : "", at).id();
+    }
+    const MobArchetype* m = findMobArchetype(std::string(kind));
+    if (!m) return kNoEntity;
+    static Occupancy occ; // a small grid of the bench's own: a mob claims a cell
+    occ.reset({-4.0f, -4.0f}, {4.0f, 4.0f});
+    const EntityId e = spawnMob(bench, occ, *m, {at.x, at.z}, {.seed = kBenchSeed});
+    if (Transform* t = bench.registry.get<Transform>(e)) t->position = at; // not its cell's middle
+    if (PrevPose* p = bench.registry.get<PrevPose>(e)) p->position = at;
+    return e;
+}
+
+// A gun as the game has it today: its model at its scale, and nothing else. Its numbers (damage,
+// projectile, grip, muzzle) are in guns.csv and its gun file, not in components.
+EntityId buildGun(Scene& bench, const GunSpec& gun, const glm::vec3& at, float yawDeg) {
+    Registry& reg = bench.registry;
+    const EntityId e = reg.create();
+    reg.add<Name>(e, {gun.id});
+    reg.add<Transform>(e, {.position = at, .yawDeg = yawDeg, .scale = glm::vec3(gun.scale)});
+    const ModelAsset* m = bench.renderer && !gun.model.empty() ? bench.assets.model(*bench.renderer, gun.model) : nullptr;
+    if (m) reg.add<ModelVisual>(e, {.model = m, .lift = -m->obj.boundsMin.y * gun.scale}); // standing on the grid
+    return e;
+}
+
+// The player, the mobs and the guns: not prefabs in a level (the game makes them through its own
+// functions), so named here, for the bench only.
+void addAgentsAndGuns(Scene& bench) {
+    Scene* s = &bench;
+    PrefabRegistry& p = bench.prefabs;
+    p.names = [prev = std::move(p.names)]() -> const std::vector<std::string_view>& {
+        static std::vector<std::string_view> all;
+        all = prev ? prev() : std::vector<std::string_view>{};
+        all.push_back("player");
+        for (const MobArchetype& m : mobArchetypes()) all.push_back(m.id);
+        for (const GunSpec& g : gunSpecs()) all.push_back(g.id);
+        return all;
+    };
+    p.spawn = [s, prev = std::move(p.spawn)](std::string_view kind, const glm::vec3& at, float yawDeg) {
+        if (const GunSpec* g = gunOf(kind)) return buildGun(*s, *g, at, yawDeg);
+        if (const EntityId e = buildAgent(*s, kind, at); e != kNoEntity) return e;
+        return prev ? prev(kind, at, yawDeg) : kNoEntity;
+    };
+    p.group = [prev = std::move(p.group)](std::string_view kind) {
+        if (kind == "player" || findMobArchetype(std::string(kind))) return std::string_view("Agents");
+        if (gunOf(kind)) return std::string_view("Guns");
+        return prev ? prev(kind) : std::string_view();
+    };
+}
+
+// What draws an agent: dressed in its look, animated, facing the camera. Nothing of the game runs.
+void drawLooks(Scene& bench, float dt, const Camera& camera) {
+    agentVisualSystem(bench, dt, camera);
+}
+
 void addPrefabs(Scene& bench) {
     registerBuildingPrefabs(bench); // first: it starts the list
     registerProps(bench);
     registerBikes(bench);
     registerGunPickups(bench);
+    addAgentsAndGuns(bench);
 }
 
 // The file a kind's values are read from (its tooltip).
 std::string sourceOf(std::string_view kind) {
     for (const char* table : {"buildings", "props"})
         if (const DataTable* t = dataTable(table); t && t->findRow(std::string(kind)) >= 0) return std::string("its row in assets/data/") + table + ".csv";
+    if (kind == "player") {
+        const PlayerArchetype* a = findPlayerArchetype("");
+        return a ? "assets/agents/" + a->id + ".json (and agent.json, what every agent shares)" : "";
+    }
+    if (findMobArchetype(std::string(kind))) return "assets/agents/" + std::string(kind) + ".json (and agent.json, what every agent shares)";
+    if (gunOf(kind)) return "its row in assets/data/guns.csv and assets/guns/" + std::string(kind) + ".json. Only its model and size reach components; the rest (damage, projectile, grip, muzzle) is read straight from those files";
     if (kind == "gun_pickup") return "the gun it holds (assets/data/guns.csv and assets/guns)";
     return ""; // the bike: in its recipe
 }
@@ -49,6 +136,22 @@ void addComponentHelp() {
         {"Upgradable", "Can be upgraded from its menu: its level now."},
         {"Carryable", "The player can pick it up and carry it."},
         {"Wreckable", "At no health it stays as a wreck that can be repaired, instead of vanishing."},
+        {"Mover", "Its walking, running and dodging: what it is doing now and its movement numbers."},
+        {"Stamina", "What running, dodging and melee use up, and how fast it comes back."},
+        {"Jetpack", "Its jetpack: push, fuel and how fast that burns and refills."},
+        {"MeleeAttack", "Its blow up close: damage, reach, knockback, time between blows."},
+        {"MeleeEnemyTuning", "How a zombie behaves: how far it notices you, how it circles, when it rushes."},
+        {"GunController", "The guns it carries and the one in hand. The guns themselves are not components: it looks them up by name."},
+        {"AimController", "Where it is aiming now."},
+        {"Inventory", "The ammo, coins and other things it carries."},
+        {"Respawn", "How it comes back after dying: how long, how."},
+        {"AgentLife", "Whether it is alive, dead or coming back now."},
+        {"LootDrop", "What it drops when it dies (a row of loot.csv)."},
+        {"VisualConfig", "Which look it should have: three pieces, one sheet, or a model."},
+        {"ShownVisual", "Which look is on it now, so a change can be noticed."},
+        {"PartVisual", "A marker: its look is made of pieces (legs and a torso)."},
+        {"Torso", "Links the legs to the torso sprite, a child entity that can aim up and down."},
+        {"ProtoMesh", "A stand-in model shown in place of its sprite sheet."},
         {"GunPickup", "A gun lying on the floor: which one. Walking over it gives it to the player."},
     };
     for (const auto& [name, text] : kHelp) setComponentHelp(name, text);
@@ -58,7 +161,7 @@ void addComponentHelp() {
 
 void registerBenchPrefabs() {
     addComponentHelp();
-    setBenchPrefabs({.add = addPrefabs, .source = sourceOf});
+    setBenchPrefabs({.add = addPrefabs, .update = drawLooks, .source = sourceOf});
 }
 
 } // namespace squadfare
