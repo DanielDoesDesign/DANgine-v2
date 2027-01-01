@@ -100,7 +100,7 @@ Json cellValue(const std::string& text) {
 }
 
 // A component field's cell, and back: a vector as "1;0.5;0", the rest as above. The field's reflected type
-// says which it is; without one, the text does.
+// says which it is; without one, the text does. Null: text that type does not take (a vector short of a number).
 std::string fieldCellText(const Json& v) {
     if (!v.is_array()) return cellText(v);
     std::string out;
@@ -112,11 +112,17 @@ Json fieldCellValue(const std::string& component, const std::string& field, cons
     const FieldInfo* f = type ? type->field(field) : nullptr;
     if (f && f->type == FieldType::String) return text;
     if (f && f->type == FieldType::Bool && (text == "1" || text == "0")) return text == "1";
-    if (text.find(';') == std::string::npos) return cellValue(text);
+    const std::size_t parts = static_cast<std::size_t>(std::ranges::count(text, ';')) + 1;
+    if (f && f->choices.empty()) {
+        const FieldType t = f->type;
+        const std::size_t wants = t == FieldType::Vec2 ? 2 : t == FieldType::Vec3 || t == FieldType::Colour3 ? 3 : t == FieldType::Vec4 || t == FieldType::Colour4 ? 4 : 1;
+        if (parts != wants || (wants == 1 && t != FieldType::Bool && !cellValue(text).is_number())) return nullptr;
+    }
+    if (parts == 1) return cellValue(text);
     Json list = Json::array();
     for (const auto part : std::views::split(text, ';')) {
         Json v = cellValue(std::string(part.begin(), part.end()));
-        if (!v.is_number()) return text;
+        if (!v.is_number()) return f ? Json(nullptr) : Json(text);
         list.push_back(std::move(v));
     }
     return list;
@@ -233,8 +239,9 @@ void rowIntoComponents(const DataTable& table, int row, Json& components) {
         if (dot == std::string::npos) continue;
         const std::string component = column.substr(0, dot), field = column.substr(dot + 1);
         const std::string& text = table.cell(row, c);
-        if (!text.empty()) components[component][field] = fieldCellValue(component, field, text);
-        else if (const auto it = components.find(component); it != components.end()) it->erase(field);
+        if (!text.empty()) {
+            if (Json v = fieldCellValue(component, field, text); !v.is_null()) components[component][field] = std::move(v); // else the file's stays
+        } else if (const auto it = components.find(component); it != components.end()) it->erase(field);
     }
 }
 

@@ -1,0 +1,37 @@
+{
+  "components": {
+    "Building": {
+      "size": [
+        0.5,
+        1,
+        0.5
+      ],
+      "cost": 5,
+      "menu_order": 4,
+      "requires_flat": true,
+      "footprint": 1,
+      "power": -10
+    },
+    "Health": {
+      "max": 200
+    },
+    "HealthBar": {
+      "style": "health",
+      "lift": 2.3215637
+    },
+    "Hurtbox": {
+      "radius": 0.25,
+      "height": 1.0
+    },
+    "Team": {},
+    "TurretGun": {
+      "muzzle_height": 1.1647737,
+      "muzzle_reach": 0.65152586,
+      "period": 0.5,
+      "range": 10.0
+    },
+    "Upgradable": {
+      "max_level": 3
+    }
+  }
+}

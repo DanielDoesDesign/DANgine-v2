@@ -45,7 +45,7 @@ glm::vec2 footprintHalf(const std::string& kind) {
 void Placement::init(Scene& scene, Occupancy& occ) {
     scene_ = &scene;
     occ_ = &occ;
-    console().addCommand("sf_place", "sf_place [kind]: toggle building placement (sf_key_place); with a kind (buildings.csv: small_turret, gem_extractor...), place that kind from now on",
+    console().addCommand("sf_place", "sf_place [kind]: toggle building placement (sf_key_place); with a kind (assets/prefabs/buildings: small_turret, gem_extractor...), place that kind from now on",
                          [this](const Console::Args& a, std::string& out) {
                              if (a.size() > 1) {
                                  if (carrying_) return void(out += "carrying a building\n");

@@ -1,0 +1,27 @@
+{
+  "components": {
+    "Building": {
+      "size": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "cost": 0,
+      "menu_order": 8,
+      "requires_flat": false,
+      "footprint": 1,
+      "power": 0
+    },
+    "Hurtbox": {
+      "radius": 0.25,
+      "height": 0.5
+    },
+    "Team": {},
+    "Carryable": {
+      "can_carry": true,
+      "can_reposition": true,
+      "can_store": false,
+      "to_inventory": false
+    }
+  }
+}

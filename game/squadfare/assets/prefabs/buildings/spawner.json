@@ -1,0 +1,25 @@
+{
+  "components": {
+    "Building": {
+      "size": [
+        2.7,
+        1.5,
+        2.7
+      ],
+      "cost": 0,
+      "menu_order": 2,
+      "requires_flat": true,
+      "footprint": 0,
+      "power": 0
+    },
+    "Health": {
+      "max": 500
+    },
+    "Hurtbox": {
+      "radius": 1.35,
+      "height": 1.5
+    },
+    "Team": {},
+    "Spawner": {}
+  }
+}

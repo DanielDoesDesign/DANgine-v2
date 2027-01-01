@@ -1,5 +1,5 @@
 <!-- The build menu (docs/design/ECONOMY.md step 6): a bar at the bottom centre while placing, a button per
-     kind players build (buildings.csv cost above 0) with its cost in team gems. Its mediator
+     kind players build (a cost above 0) with its cost in team gems. Its mediator
      (src/ui/panels/build_menu/build_menu.cpp) fills the buttons, lights the kind being placed and greys
      the ones the team cannot afford; a click picks one, Menu up / Menu down (Z, X) cycle. Styled by the
      theme, then build_menu.rcss. -->

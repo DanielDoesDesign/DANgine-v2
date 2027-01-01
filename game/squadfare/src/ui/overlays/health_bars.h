@@ -9,8 +9,8 @@
 //   Health    HealthOverlay.tscn: a 100 x 4 bar over the marker, "v / max" above its left part
 //   Building  BuildingHealthOverlay.tscn: a 160 x 16 bar over the marker, "v / max" across it
 //   Wave      WaveHealthOverlay.tscn: a 20 x 1 green bar on black, centred on the marker, no text
-// Who has which: the mobs Wave (mob_visual_system.tscn, 0.5645 m); the buildings from buildings.csv
-// (health_bar, health_bar_lift). The player and the AI agents have none (concept_player_visual
+// Who has which: the mobs Wave (mob_visual_system.tscn, 0.5645 m); the buildings from their prefab files
+// (assets/prefabs/buildings: HealthBar). The player and the AI agents have none (concept_player_visual
 // has no broadcaster). Health and Building use Godot's default ProgressBar look (no theme set).
 #include <dangine/pixelcam/pixel_camera.h>
 #include <dangine/renderer.h>

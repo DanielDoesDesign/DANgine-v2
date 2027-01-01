@@ -1,0 +1,41 @@
+{
+  "components": {
+    "Building": {
+      "size": [
+        3.4,
+        3.5,
+        3.4
+      ],
+      "cost": 0,
+      "menu_order": 1,
+      "requires_flat": true,
+      "footprint": 7,
+      "power": 0
+    },
+    "BuildingVisual": {
+      "model": "assets/models/buildings/command/command.obj",
+      "model_half_damaged": "assets/models/buildings/command/command_damaged.obj",
+      "model_quarter_damaged": "assets/models/buildings/command/command_destroyed.obj",
+      "model_destroyed": "assets/models/buildings/command/command_destroyed.obj"
+    },
+    "Transform": {
+      "scale": [
+        0.390625,
+        0.390625,
+        0.390625
+      ]
+    },
+    "Health": {
+      "max": 2000
+    },
+    "HealthBar": {
+      "style": "building",
+      "lift": 3.9018922
+    },
+    "Hurtbox": {
+      "radius": 1.7,
+      "height": 3.5
+    },
+    "Team": {}
+  }
+}

@@ -18,6 +18,7 @@
 #include <dangine/data_tables.h>
 #include <dangine/editor/entity_tab.h>
 #include <dangine/occupancy/occupancy.h>
+#include <dangine/prefab_files.h>
 #include <dangine/prefabs.h>
 #include <dangine/scene.h>
 
@@ -117,9 +118,13 @@ std::vector<PrefabFile> filesOf(std::string_view kind) {
         return t && t->findRow(id) >= 0;
     };
     const PrefabFile shared{"shared JSON", agents + "agent.json", "", "what every agent shares"};
-    if (inTable("buildings"))
-        return {{"CSV", data + "buildings.csv", id + ",", "its row: health, cost, size, models"},
-                {"Recipe", src + "buildings/building.cpp", "EntityId spawnBuilding(", "adds its components"}};
+    if (const std::string file = prefabFilePath(kind); !file.empty()) {
+        std::vector<PrefabFile> files{{"JSON", "game/squadfare/assets/" + file, "", "its components and their values"}};
+        if (inTable("buildings"))
+            files.insert(files.end(), {{"shapes", src + "buildings/building_parts.cpp", "", "what it looks like, for a kind with no model"},
+                                       {"code", src + "buildings/building.cpp", "void finishBuilding(", "adds its collision box and its look"}});
+        return files;
+    }
     if (inTable("props"))
         return {{"CSV", data + "props.csv", id + ",", "its row: model and scale"}, {"Recipe", src + "gameplay_elements/props.cpp", "EntityId spawnProp(", "adds its components"}};
     if (kind == "player") {
@@ -144,7 +149,7 @@ std::vector<PrefabFile> filesOf(std::string_view kind) {
 
 void addComponentHelp() {
     const std::pair<const char*, const char*> kHelp[] = {
-        {"Building", "Says it is a building: its kind, the size of its box, its collision."},
+        {"Building", "Says it is a building: the size of its box, its cost, where it may be placed, the power it makes or uses."},
         {"BuildingVisual", "The models it swaps between as it takes damage."},
         {"BuildingPivot", "The part of a building that turns (a turret's head)."},
         {"TeamPart", "A marker: this part is painted in its team's colour."},

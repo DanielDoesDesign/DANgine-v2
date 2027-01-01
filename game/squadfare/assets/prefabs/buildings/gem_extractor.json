@@ -1,0 +1,34 @@
+{
+  "components": {
+    "Building": {
+      "size": [
+        0.5,
+        0.6,
+        0.5
+      ],
+      "cost": 10,
+      "menu_order": 7,
+      "requires_flat": true,
+      "footprint": 1,
+      "needs_near": "gem_deposit",
+      "near_range": 2,
+      "power": -30
+    },
+    "Health": {
+      "max": 150
+    },
+    "HealthBar": {
+      "style": "building",
+      "lift": 1.0
+    },
+    "Hurtbox": {
+      "radius": 0.25,
+      "height": 0.6
+    },
+    "Team": {},
+    "Income": {
+      "amount": 5,
+      "every": 5.0
+    }
+  }
+}

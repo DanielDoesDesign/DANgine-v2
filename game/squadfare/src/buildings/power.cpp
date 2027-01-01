@@ -26,7 +26,7 @@ PowerLevel teamPower(const Scene& scene, int team) {
     const_cast<Registry&>(scene.registry).each<Building, cb::Team>([&](EntityId e, Building& b, cb::Team& t) {
         if (t.id != team) return;
         if (const cb::Health* h = scene.registry.get<cb::Health>(e); h && h->dead) return; // gone, or a wreck
-        const int power = buildingPower(b.kind);
+        const int power = b.power;
         if (power > 0) p.produced += power;
         else p.used -= power;
     });
@@ -44,7 +44,7 @@ void powerSystem(const Scene& scene, bool active) {
 bool powered(const Scene& scene, EntityId building) {
     const Building* b = scene.registry.get<Building>(building);
     const cb::Team* t = scene.registry.get<cb::Team>(building);
-    if (!gActive || !b || !t || t->id <= 0 || t->id >= static_cast<int>(gLow.size()) || buildingPower(b->kind) >= 0) return true;
+    if (!gActive || !b || !t || t->id <= 0 || t->id >= static_cast<int>(gLow.size()) || b->power >= 0) return true;
     return !gLow[t->id];
 }
 

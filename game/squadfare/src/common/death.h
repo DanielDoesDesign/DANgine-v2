@@ -14,7 +14,7 @@ struct Dying {
     float finished = -1.0f; // when its death action reached its last frame (-1 not yet)
 };
 
-// Stays in the world when its Health reaches 0 (buildings.csv wreck: the generator), dead (no hits, no
+// Stays in the world when its Health reaches 0 (the generator), dead (no hits, no
 // work) until repaired to full (repairBuilding, building.h) brings it back. docs/design/ECONOMY.md.
 struct Wreckable {};
 

@@ -1,0 +1,36 @@
+{
+  "components": {
+    "Building": {
+      "size": [
+        0.5,
+        1.1,
+        0.5
+      ],
+      "cost": 0,
+      "menu_order": 6,
+      "requires_flat": true,
+      "footprint": 0,
+      "power": -20
+    },
+    "Health": {
+      "max": 500
+    },
+    "HealthBar": {
+      "style": "building",
+      "lift": 1.3026239
+    },
+    "Hurtbox": {
+      "radius": 0.25,
+      "height": 1.1
+    },
+    "Team": {},
+    "squadfare::Interactable": {
+      "action": "station",
+      "centre": 0.5629871,
+      "height": 1.1224365,
+      "prompt": "Inventory Station",
+      "prompt_lift": 1.3026239,
+      "radius": 0.2553711
+    }
+  }
+}

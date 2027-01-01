@@ -26,10 +26,10 @@ file. See its README.
     py gen.py specs/example_tower.toml -o ../../assets/models/buildings/example_tower.vox
 
 The engine loads `.vox` directly (`model.h` `parseVoxModel`: greedy faces, palette colours, 0.1 m
-a voxel, the same as MagicaVoxel's OBJ export). So a building's model in
-`assets/data/buildings.csv` can be either a generated or hand-edited `.vox`, or an OBJ exported from
-MagicaVoxel, as the Command's is. `model_scale` sizes it in game (the Command: 0.390625, the
-source's 0.625 x 0.625), and there is a column for each damage state.
+a voxel, the same as MagicaVoxel's OBJ export). So a building's model (`BuildingVisual` in
+its prefab file, `assets/prefabs/buildings`) can be either a generated or hand-edited `.vox`, or an OBJ exported from
+MagicaVoxel, as the Command's is. `Transform` `scale` sizes it in game (the Command: 0.390625, the
+source's 0.625 x 0.625), and there is a model for each damage state.
 
 ## weapons/
 

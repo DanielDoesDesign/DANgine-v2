@@ -25,10 +25,12 @@
 #include "items/inventory.h"
 #include "ui/overlays/health_bars.h"
 
+#include <dangine/combat/combat.h>
 #include <dangine/combat/explosion.h>
 #include <dangine/combat/projectile.h>
 #include <dangine/console.h>
 #include <dangine/data_tables.h>
+#include <dangine/prefab_files.h>
 #include <dangine/reflect.h>
 #include <dangine/tweaks.h>
 
@@ -68,11 +70,6 @@ void tables() {
                     DANGINE_FIELD(staminaRegenDelay), DANGINE_FIELD(staminaRunDrain), DANGINE_FIELD(staminaDodgeCost),
                     DANGINE_FIELD(staminaMeleeCost));
     DANGINE_REFLECT(SpawnerDifficulty, DANGINE_FIELD_AS(level, "id"), DANGINE_FIELD(spawnDelay), DANGINE_FIELD(quantity));
-    DANGINE_REFLECT(BuildingKind, DANGINE_FIELD_AS(name, "id"), DANGINE_FIELD(health), DANGINE_FIELD(cost), DANGINE_FIELD(modelScale),
-                    DANGINE_FIELD(modelLift), DANGINE_FIELD(healthBar), DANGINE_FIELD(healthBarLift), DANGINE_FIELD(requiresFlat),
-                    DANGINE_FIELD(footprint), DANGINE_FIELD(income), DANGINE_FIELD_AS(incomeEvery, "income_every"),
-                    DANGINE_FIELD_AS(needsNear, "needs_near"), DANGINE_FIELD_AS(nearRange, "near_range"),
-                    DANGINE_FIELD(power), DANGINE_FIELD(wreck));
     // The combat module's specs, as Squadfare's tables name their columns.
     DANGINE_REFLECT(cb::ExplosionSpec, DANGINE_FIELD_AS(name, "id"), DANGINE_FIELD(radius), DANGINE_FIELD_AS(expandTime, "expand"),
                     DANGINE_FIELD_AS(maxDamage, "damage"), DANGINE_FIELD(knockback), DANGINE_FIELD(damagePower),
@@ -94,13 +91,12 @@ void tableTypes() {
     reflectTable("armor", *typeOf<ArmorClass>());
     reflectTable("movement", *typeOf<MoveRules>());
     reflectTable("spawner_difficulty", *typeOf<SpawnerDifficulty>());
-    reflectTable("buildings", *typeOf<BuildingKind>());
     reflectTable("explosions", *typeOf<cb::ExplosionSpec>());
     reflectTable("projectiles", *typeOf<cb::ProjectileSpec>());
 }
 
-// The component fields the factory and the buildings fill from a table row (the row: the entity's
-// kind, a mob archetype or a building kind). The inspector shows a cell tweak on them; an edit for
+// The component fields the factory fills from a table row (the row: the entity's kind, a mob archetype;
+// a prefab table links its own: prefab_files.h). The inspector shows a cell tweak on them; an edit for
 // the whole kind goes into the table (tweaks.h).
 void links() {
     for (const char* f : {"damage", "knockback", "knockback_up"}) linkTableColumn("MeleeAttack", f, "mobs", f);
@@ -109,7 +105,6 @@ void links() {
                           "rush_target", "separation_strength", "separation_radius"})
         linkTableColumn("MeleeEnemyTuning", f, "mobs", f);
     linkTableColumn("Health", "max", "mobs", "health");
-    linkTableColumn("Health", "max", "buildings", "health");
 }
 
 // A building's model per damage state: one array in the component, a field each here.
@@ -143,7 +138,8 @@ void components() {
                               DANGINE_FIELD(enabled));
     DANGINE_REFLECT_COMPONENT(TurretGun, DANGINE_FIELD(range, "Range", 0.0f, 40.0f), DANGINE_FIELD(period, "Period", 0.0f, 5.0f),
                               DANGINE_FIELD(muzzleHeight), DANGINE_FIELD(muzzleReach));
-    DANGINE_REFLECT_COMPONENT(Building, DANGINE_FIELD(size));
+    DANGINE_REFLECT_COMPONENT(Building, DANGINE_FIELD(size), DANGINE_FIELD(cost), DANGINE_FIELD(menuOrder), DANGINE_FIELD(requiresFlat),
+                              DANGINE_FIELD(footprint), DANGINE_FIELD(needsNear), DANGINE_FIELD(nearRange), DANGINE_FIELD(power));
     reflectComponent<BuildingVisual>("BuildingVisual", buildingModelFields());
     DANGINE_REFLECT_COMPONENT(HealthBar, DANGINE_CHOICE(style, "health", "building", "wave"), DANGINE_FIELD(lift, "Lift", -5.0f, 10.0f));
     DANGINE_REFLECT_COMPONENT(Income, DANGINE_FIELD(amount), DANGINE_FIELD(every, "Every (seconds)", 0.0f, 60.0f));
@@ -180,9 +176,6 @@ std::string dump() {
     for (const SpawnerDifficulty& d : spawnerDifficulties())
         for (const auto& [id, w] : d.ratios) out += std::format("[spawner_difficulty] {} {} {}\n", d.level, id, w);
     dumpRows(out, "buildings", buildingKinds());
-    for (const BuildingKind& k : buildingKinds())
-        out += std::format("[buildings] {} size {};{};{} models {}|{}|{}|{}\n", k.name, k.size.x, k.size.y, k.size.z, k.models[0], k.models[1],
-                           k.models[2], k.models[3]);
     if (const DataTable* t = dataTable("movement")) {
         for (int row = 0; row < t->rowCount(); ++row) {
             MoveRules r;
@@ -215,6 +208,13 @@ void bindTableFiles() {
     bindTableToFiles("projectile_visuals", "projectiles", "visual");
 }
 
+// The prefabs kept as files of components (prefab_files.h), a table each.
+void addPrefabFolders() {
+    addPrefabFolder("buildings", "prefabs/buildings");
+    for (const char* column : {"model", "model_half_damaged", "model_quarter_damaged", "model_destroyed"})
+        setTableColumnAsset("buildings", std::string("BuildingVisual.") + column, "model");
+}
+
 void registerSquadfareReflection() {
     static bool done = false;
     if (done) return;
@@ -222,8 +222,10 @@ void registerSquadfareReflection() {
     bindTableFiles(); // before any table is read
     tables();
     tableTypes();
+    cb::registerCombatReflection();
     components();
     links();
+    addPrefabFolders();
     console().addCommand("sf_data_dump", "sf_data_dump [file]: every data table's rows as the game holds them, field by field (to the file, else here)",
                          [](const Console::Args& a, std::string& out) {
                              const std::string text = dump();

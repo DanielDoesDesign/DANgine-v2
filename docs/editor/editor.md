@@ -177,7 +177,7 @@ A game's prefabs can go on its placement grid: `EditorHooks::entityGrid` (the ce
 snap their pivot to a cell's centre, show their N x N cells with three dimmer rings round them, turn
 90 a press, and are red where another placed entity's footprint is or the ground under a flat one is
 not level. The engine's prefabs (lights, primitives) and prefabs without a footprint go anywhere, at
-Snap. Squadfare: 0.5 m cells, buildings their `buildings.csv` footprint, anything else one cell; its tile brush turns
+Snap. Squadfare: 0.5 m cells, buildings their `Building` footprint, anything else one cell; its tile brush turns
 on the same key. A filter above each palette narrows it.
 
 **The picker (the mouse in the 3D view).** It looks for entities only, placed or spawned: every root

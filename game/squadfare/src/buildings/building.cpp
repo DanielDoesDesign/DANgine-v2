@@ -20,6 +20,7 @@
 #include <dangine/data_tables.h>
 #include <dangine/devtools.h>
 #include <dangine/log.h>
+#include <dangine/prefab_files.h>
 #include <dangine/prefabs.h>
 #include <dangine/scene_node.h>
 
@@ -40,39 +41,36 @@ namespace cb = dangine::combat;
 namespace {
 constexpr int kTagBase = 0x5F000000; // collider tags: one per building (base + entity id)
 
-std::vector<std::string_view>& names() {
-    static std::vector<std::string_view> n;
-    return n;
-}
-
-// buildings.csv, kept in step with the table: a reflected field per column (data/reflection.cpp),
-// the box from size_x/y/z and the four models by damage read here. The prefab names follow it.
-const std::vector<BuildingKind>& kinds() {
-    static std::vector<BuildingKind> all;
+struct Kinds {
+    std::vector<Building> all;
+    std::vector<std::string_view> names;
+};
+// The kinds' files (assets/prefabs/buildings), read again after every change to them or their table.
+const Kinds& kinds() {
+    static Kinds k;
     static const bool tracked = [] {
         registerSquadfareReflection();
-        onDataTableChanged("buildings", [](const DataTable& t) {
-            all = readRows<BuildingKind>(t, [](BuildingKind& k, const DataTable& t, int row) {
-                k.size = {t.getFloat(row, "size_x", 1.0f), t.getFloat(row, "size_y", 1.0f), t.getFloat(row, "size_z", 1.0f)};
-                k.models = {t.getString(row, "model"), t.getString(row, "model_half_damaged"), t.getString(row, "model_quarter_damaged"),
-                            t.getString(row, "model_destroyed")};
-            });
-            names().clear();
-            for (const BuildingKind& k : all) names().emplace_back(k.name);
+        onDataTableChanged("buildings", [](const DataTable&) {
+            k = {};
+            for (const std::string& id : prefabFilesOf("buildings")) {
+                Building b;
+                readPrefabComponent(id, b);
+                b.kind = id;
+                k.all.push_back(std::move(b));
+            }
+            std::ranges::stable_sort(k.all, {}, &Building::menuOrder);
+            for (const Building& b : k.all) k.names.emplace_back(b.kind);
         });
         return true;
     }();
     (void)tracked;
-    return all;
+    return k;
 }
 
-const BuildingKind* kindOf(std::string_view name) {
-    for (const BuildingKind& k : kinds())
-        if (name == k.name) return &k;
-    return nullptr;
+const Building* kindOf(std::string_view name) {
+    const auto it = std::ranges::find(kinds().all, name, &Building::kind);
+    return it == kinds().all.end() ? nullptr : &*it;
 }
-
-bool modelled(const BuildingKind& k) { return !k.models[0].empty(); }
 
 constexpr float kModelTeamWash = 0.5f; // a modelled building (the Command): half way to the team's colour
 
@@ -87,51 +85,45 @@ int teamOf(const nlohmann::json& entry) {
     return 0;
 }
 
-const std::vector<std::string_view>& kindNames() {
-    kinds();
-    return names();
-}
-
 constexpr ParamSpec kBuildingParams[] = {
     {"team", ParamKind::Text, "0", "the side: 1 allies (the player's), 2 enemies, 0 none"},
 };
 
-EntityId spawnBuilding(Scene& scene, const BuildingKind& k, const glm::vec3& at, float yawDeg) {
+// What a building needs beyond the components in its file: its look, its collision box, its kind's name.
+void finishBuilding(Scene& scene, EntityId e, const PrefabComponents&) {
     Registry& reg = scene.registry;
-    const EntityId e = reg.create();
-    reg.add<Name>(e, {k.name});
-    if (modelled(k)) { // its model (building_visual.h swaps it by damage), untinted
-        reg.add<Transform>(e, {.position = at, .yawDeg = yawDeg, .scale = glm::vec3(k.modelScale)});
-        reg.add<ModelVisual>(e, {.model = scene.assets.model(*scene.renderer, k.models[0]), .lift = k.modelLift});
-        // Its damaged states load later, slowly, in the background (buildingPreloadSystem).
-        reg.add<BuildingVisual>(e, {.models = k.models, .shown = 0, .preloadIn = buildingPreloadDelay()});
-        reg.add<Tint>(e, {glm::vec3(1.0f)});
-    } else if (reg.add<Transform>(e, {.position = at, .yawDeg = yawDeg}); addBuildingParts(scene, e, k.name, teamTint(0))) {
-        reg.add<Tint>(e, {teamTint(0)}); // its source scene's shapes (building_parts.h)
-    } else { // the blockout box, scaled to the building and tinted by team
-        reg.get<Transform>(e)->scale = k.size;
-        if (const ModelAsset* model = scene.assets.model(*scene.renderer, "assets/models/box.obj")) reg.add<ModelVisual>(e, {.model = model});
-        reg.add<Tint>(e, {teamTint(0)});
+    Building& b = *reg.get<Building>(e);
+    b.kind = reg.get<Name>(e)->kind;
+    const glm::vec3 at = reg.get<Transform>(e)->position;
+    if (BuildingVisual* v = reg.get<BuildingVisual>(e)) { // its model (building_visual.h swaps it by damage), untinted
+        if (!reg.has<ModelVisual>(e)) reg.add<ModelVisual>(e);
+        reg.get<ModelVisual>(e)->model = scene.assets.model(*scene.renderer, v->models[0]);
+        v->shown = 0;
+        v->preloadIn = buildingPreloadDelay(); // its damaged states load later, slowly, in the background (buildingPreloadSystem)
+        if (!reg.has<Tint>(e)) reg.add<Tint>(e, {glm::vec3(1.0f)});
+    } else {
+        if (!addBuildingParts(scene, e, b.kind, teamTint(0))) { // its source scene's shapes (building_parts.h), else a box of its size
+            reg.get<Transform>(e)->scale = b.size;
+            if (const ModelAsset* model = scene.assets.model(*scene.renderer, "assets/models/box.obj")) reg.add<ModelVisual>(e, {.model = model});
+        }
+        if (!reg.has<Tint>(e)) reg.add<Tint>(e, {teamTint(0)});
     }
-    reg.add<cb::Team>(e, {.id = 0});
-    if (k.health > 0) reg.add<cb::Health>(e, {.value = k.health, .max = k.health}); // 0: never initialised, so it takes no damage (resource_node.tscn; the gem deposit)
-    reg.add<cb::Hurtbox>(e, {.radius = std::max(k.size.x, k.size.z) * 0.5f, .height = k.size.y});
-    const int tag = kTagBase + static_cast<int>(e);
-    const glm::vec3 half(k.size.x * 0.5f, 0.0f, k.size.z * 0.5f);
-    scene.world.collision.addBox({at - half, at + half + glm::vec3(0.0f, k.size.y, 0.0f)}, tag);
-    reg.add<Building>(e, {.kind = k.name, .size = k.size, .colliderTag = tag});
-    if (const auto style = healthBarStyle(k.healthBar)) reg.add<HealthBar>(e, {*style, k.healthBarLift});
-    if (k.name == "spawner") reg.add<Spawner>(e); // its props from the level entry (spawner.h)
-    if (k.income > 0 && k.incomeEvery > 0.0f) reg.add<Income>(e, {.amount = k.income, .every = k.incomeEvery}); // pays its team (income.h)
-    // small_turret.tscn: the Muzzle 0.0108 m over the Pivot (1.154 m up) and 0.652 m out (turret.h).
-    if (k.name == "small_turret") reg.add<TurretGun>(e, {.muzzleHeight = 1.1647737f, .muzzleReach = 0.65152586f});
-    if (k.name == "small_turret") reg.add<Upgradable>(e); // small_turret.tscn's Upgradable (buildings/upgradable.h)
-    if (k.name == "inventory_station") // intStation.tscn's UI_Interact: a cylinder, the prompt at PromptOverlayPosition
-        reg.add<Interactable>(e, {.prompt = "Inventory Station", .radius = 0.2553711f, .height = 1.1224365f,
-                                  .centre = 1.4876626f - 0.92467546f, .promptLift = 1.3026239f, .action = "station"});
-    if (k.name == "gem_deposit") reg.add<Carryable>(e, {.canReposition = true}); // the source's resource_node.tscn Carryable (the deposit took its place)
-    if (k.wreck) reg.add<Wreckable>(e); // at 0 HP a wreck, repaired back up (the generator)
-    return e;
+    b.colliderTag = kTagBase + static_cast<int>(e);
+    const glm::vec3 half(b.size.x * 0.5f, 0.0f, b.size.z * 0.5f);
+    scene.world.collision.addBox({at - half, at + half + glm::vec3(0.0f, b.size.y, 0.0f)}, b.colliderTag);
+}
+
+// What a kind looks like, for the editor's ghost and thumbnails: what finishBuilding draws, untinted by team.
+PrefabLook lookOf(const Building& b) {
+    BuildingVisual v;
+    if (readPrefabComponent(b.kind, v)) {
+        Transform t;
+        ModelVisual m;
+        readPrefabComponent(b.kind, t), readPrefabComponent(b.kind, m);
+        return {{{.kind = PrefabLook::Kind::Model, .path = v.models[0], .size = t.scale, .lift = m.lift}}};
+    }
+    if (PrefabLook parts = buildingPartsLook(b.kind, teamTint(0)); !parts.parts.empty()) return parts;
+    return {{{.kind = PrefabLook::Kind::Model, .path = "assets/models/box.obj", .size = b.size, .colour = teamTint(0)}}};
 }
 
 // Inside a living building's box on the ground (a small margin: a mob's body is 0.1 m round).
@@ -154,22 +146,17 @@ bool insideBuilding(Scene& scene, const glm::vec3& p) {
 }
 } // namespace
 
-const std::vector<BuildingKind>& buildingKinds() { return kinds(); }
+const std::vector<Building>& buildingKinds() { return kinds().all; }
 
 void registerBuildingPrefabs(Scene& scene) {
+    static const bool finished = (finishPrefabsWith<Building>(finishBuilding), true); // once for every scene
+    (void)finished;
     Scene* s = &scene;
-    scene.prefabs.names = []() -> const std::vector<std::string_view>& { return kindNames(); };
-    scene.prefabs.spawn = [s](std::string_view kind, const glm::vec3& at, float yawDeg) {
-        const BuildingKind* k = kindOf(kind);
-        return k ? spawnBuilding(*s, *k, at, yawDeg) : kNoEntity;
-    };
-    // The editor's ghost and thumbnails: what spawnBuilding draws, untinted by team.
+    scene.prefabs.names = []() -> const std::vector<std::string_view>& { return kinds().names; };
+    scene.prefabs.spawn = [s](std::string_view kind, const glm::vec3& at, float yawDeg) { return kindOf(kind) ? spawnPrefabFile(*s, kind, at, yawDeg) : kNoEntity; };
     scene.prefabs.look = [prev = std::move(scene.prefabs.look)](std::string_view kind) {
-        const BuildingKind* k = kindOf(kind);
-        if (!k) return prev ? prev(kind) : PrefabLook{};
-        if (modelled(*k)) return PrefabLook{{{.kind = PrefabLook::Kind::Model, .path = k->models[0], .size = glm::vec3(k->modelScale), .lift = k->modelLift}}};
-        if (PrefabLook parts = buildingPartsLook(kind, teamTint(0)); !parts.parts.empty()) return parts;
-        return PrefabLook{{{.kind = PrefabLook::Kind::Model, .path = "assets/models/box.obj", .size = k->size, .colour = teamTint(0)}}};
+        if (const Building* k = kindOf(kind)) return lookOf(*k);
+        return prev ? prev(kind) : PrefabLook{};
     };
     scene.prefabs.group = [](std::string_view kind) { return kindOf(kind) ? std::string_view("Buildings") : std::string_view(); };
     scene.prefabs.params = [prev = std::move(scene.prefabs.params)](std::string_view kind) -> std::span<const ParamSpec> {
@@ -205,15 +192,15 @@ void registerBuildings(Scene& scene, Occupancy& occ) {
     occ.blockedHook = [s, prev = std::move(occ.blockedHook)](const glm::vec3& from, const glm::vec3& to) {
         return (prev && prev(from, to)) || insideBuilding(*s, to);
     };
-    console().addCommand("sf_building", "sf_building <kind> <x> <z> [team] [health]: a building on the ground (command, spawner, turret, small_turret, generator, gem_deposit, ...: buildings.csv)",
+    console().addCommand("sf_building", "sf_building <kind> <x> <z> [team] [health]: a building on the ground (command, spawner, turret, small_turret, generator, gem_deposit, ...: assets/prefabs/buildings)",
                          [s, &occ](const Console::Args& a, std::string& out) {
-                             const BuildingKind* k = a.size() > 3 ? kindOf(a[1]) : nullptr;
-                             if (!k) return void(out += "usage: sf_building <kind (buildings.csv)> <x> <z> [team]\n");
+                             const Building* k = a.size() > 3 ? kindOf(a[1]) : nullptr;
+                             if (!k) return void(out += "usage: sf_building <kind> <x> <z> [team]\n");
                              const float x = std::stof(a[2]), z = std::stof(a[3]);
                              const int team = a.size() > 4 ? std::stoi(a[4]) : 0;
-                             const EntityId e = placeBuilding(*s, k->name, {x, occ.ground.heightAt(x, z), z}, team);
+                             const EntityId e = placeBuilding(*s, k->kind, {x, occ.ground.heightAt(x, z), z}, team);
                              if (a.size() > 5 && s->registry.has<cb::Health>(e)) s->registry.get<cb::Health>(e)->value = std::stoi(a[5]);
-                             out +=std::format("{} {} (team {})\n", k->name, e, team);
+                             out +=std::format("{} {} (team {})\n", k->kind, e, team);
                          });
     const auto count = [s] {
         double n = 0;
@@ -237,9 +224,8 @@ void registerBuildings(Scene& scene, Occupancy& occ) {
 }
 
 EntityId placeBuilding(Scene& scene, std::string_view kind, const glm::vec3& at, int team) {
-    const BuildingKind* k = kindOf(kind);
-    if (!k) return kNoEntity;
-    const EntityId e = spawnBuilding(scene, *k, at, 0.0f);
+    if (!kindOf(kind)) return kNoEntity;
+    const EntityId e = spawnPrefabFile(scene, kind, at);
     assignTeam(scene, e, team);
     return e;
 }
@@ -266,22 +252,22 @@ void assignTeam(Scene& scene, EntityId building, int team) {
 }
 
 glm::vec3 buildingSize(std::string_view kind) {
-    const BuildingKind* k = kindOf(kind);
+    const Building* k = kindOf(kind);
     return k ? k->size : glm::vec3(0.0f);
 }
 
 int buildingCost(std::string_view kind) {
-    const BuildingKind* k = kindOf(kind);
+    const Building* k = kindOf(kind);
     return k ? k->cost : 0;
 }
 
 int buildingFootprint(std::string_view kind) {
-    const BuildingKind* k = kindOf(kind);
+    const Building* k = kindOf(kind);
     return k ? k->footprint : 0;
 }
 
 bool buildingRequiresFlat(std::string_view kind) {
-    const BuildingKind* k = kindOf(kind);
+    const Building* k = kindOf(kind);
     return !k || k->requiresFlat;
 }
 
@@ -320,13 +306,13 @@ std::string buildingTitle(std::string_view kind) {
 
 std::vector<std::string> buildableKinds() {
     std::vector<std::string> out;
-    for (const BuildingKind& k : kinds())
-        if (k.cost > 0) out.push_back(k.name);
+    for (const Building& k : kinds().all)
+        if (k.cost > 0) out.push_back(k.kind);
     return out;
 }
 
 int buildingPower(std::string_view kind) {
-    const BuildingKind* k = kindOf(kind);
+    const Building* k = kindOf(kind);
     return k ? k->power : 0;
 }
 
@@ -363,7 +349,7 @@ EntityId buildingNear(const Scene& scene, std::string_view kind, const glm::vec3
 }
 
 std::string whyNotNear(const Scene& scene, std::string_view kind, const glm::vec3& at) {
-    const BuildingKind* k = kindOf(kind);
+    const Building* k = kindOf(kind);
     if (!k || k->needsNear.empty() || buildingNear(scene, k->needsNear, at, k->nearRange) != kNoEntity) return "";
     std::string label = k->needsNear;
     std::replace(label.begin(), label.end(), '_', ' ');

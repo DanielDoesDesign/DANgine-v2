@@ -1,6 +1,6 @@
 #pragma once
 // A team's power level (docs/design/ECONOMY.md; Command and Conquer's): every standing building of the
-// team adds its buildings.csv `power`. Above 0 it produces (the generator), below 0 it uses (extractors,
+// team adds its `Building::power`. Above 0 it produces (the generator), below 0 it uses (extractors,
 // turrets, the station). A dead building counts nothing, so a generator that is down (a wreck,
 // common/death.h) produces nothing until the repair gun brings it back. Low power: used above produced.
 // The generator is a base's baseline power: war needs each side's Command and generator (match.cpp);

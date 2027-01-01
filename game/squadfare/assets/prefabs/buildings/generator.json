@@ -1,0 +1,29 @@
+{
+  "components": {
+    "Building": {
+      "size": [
+        0.8,
+        1,
+        0.8
+      ],
+      "cost": 0,
+      "menu_order": 5,
+      "requires_flat": true,
+      "footprint": 3,
+      "power": 100
+    },
+    "Health": {
+      "max": 500
+    },
+    "HealthBar": {
+      "style": "building",
+      "lift": 2.2248034
+    },
+    "Hurtbox": {
+      "radius": 0.4,
+      "height": 1.0
+    },
+    "Team": {},
+    "Wreckable": {}
+  }
+}

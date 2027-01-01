@@ -86,9 +86,9 @@ BotKnowledge knowBot(Scene& scene, EntityId self) {
     reg.each<Building, Transform>([&](EntityId e, Building& b, Transform& t) {
         if (b.kind == "gem_extractor" && alive(reg, e)) extractors.push_back(t.position);
     });
-    float onIt = 2.0f; // the extractor's near_range (buildings.csv)
-    for (const BuildingKind& bk : buildingKinds())
-        if (bk.name == "gem_extractor") onIt = bk.nearRange;
+    float onIt = 2.0f; // the extractor's near_range
+    for (const Building& bk : buildingKinds())
+        if (bk.kind == "gem_extractor") onIt = bk.nearRange;
     float bestDeposit = std::numeric_limits<float>::max();
     reg.each<Building, Transform>([&](EntityId e, Building& b, Transform& t) {
         if (b.kind != "gem_deposit") return;
