@@ -112,6 +112,8 @@ public:
 
     // The bench's own scene, made for `r` (a new renderer: a new scene).
     Scene& scene(Renderer& r);
+    // Its world's collision back to the floor alone: what a subject left there (a building's box) goes.
+    void resetCollision();
     // The offscreen render: during the frame's render, while the tab shows. `game` may be null (no level).
     void render(Renderer& r, Scene* game);
     // The toolbar, the picture and the mouse, in the current window. `id` keeps two benches apart.

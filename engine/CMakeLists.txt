@@ -224,6 +224,7 @@ add_library(dangine_editor STATIC
     src/editor/reflect_widgets.cpp
     src/editor/scale_field.cpp
     src/editor/bench.cpp
+    src/editor/entity_tab.cpp
     src/editor/composition.cpp
     src/editor/asset_pickers.cpp
     src/editor/editor_tweaks.cpp

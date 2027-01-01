@@ -77,7 +77,7 @@ void Editor::loadQuickEdit() {
     if (const json w = editorSettingsEntry("workspace"); w.is_string()) workspace_ = w.get<std::string>(); // the studio's last workspace (its layout: editor_layout.ini)
     if (const json t = editorSettingsEntry("studio_tab"); t.is_string()) { // the studio's last tab
         const std::string tab = t.get<std::string>();
-        studioTab_ = tab == "Tables" ? StudioTab::Tables : tab == "UI" ? StudioTab::Ui : tab == "Effects" ? StudioTab::Effects : tab == "Audio" || tab == "Assets" ? StudioTab::Assets : tab == "AI" || tab == "Brain" ? StudioTab::Ai : tab == "Design" || tab == "Mockup" ? StudioTab::Design : tab == "Weapons" ? StudioTab::Weapons : tab == "Playground" ? StudioTab::Playground : tab == "Agents" ? StudioTab::Agents : StudioTab::Level;
+        studioTab_ = tab == "Tables" ? StudioTab::Tables : tab == "UI" ? StudioTab::Ui : tab == "Effects" ? StudioTab::Effects : tab == "Audio" || tab == "Assets" ? StudioTab::Assets : tab == "AI" || tab == "Brain" ? StudioTab::Ai : tab == "Design" || tab == "Mockup" ? StudioTab::Design : tab == "Weapons" ? StudioTab::Weapons : tab == "Playground" ? StudioTab::Playground : tab == "Agents" ? StudioTab::Agents : tab == "Entity" ? StudioTab::Entity : StudioTab::Level;
         selectTab_ = true;
     }
     const json j = editorSettingsEntry("quick_edit");

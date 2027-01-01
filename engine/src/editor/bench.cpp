@@ -218,10 +218,16 @@ Scene& Bench::scene(Renderer& r) {
     if (!scene_ || scene_->renderer != &r) {
         scene_ = std::make_unique<Scene>();
         scene_->renderer = &r;
-        // An invisible floor at y 0, the grid's: blob shadows land on it (they look down for the ground).
-        scene_->world.collision.addBox({{-64.0f, -1.0f, -64.0f}, {64.0f, 0.0f, 64.0f}});
+        resetCollision();
     }
     return *scene_;
+}
+
+void Bench::resetCollision() {
+    if (!scene_) return;
+    scene_->world.collision.clear();
+    // An invisible floor at y 0, the grid's: blob shadows land on it (they look down for the ground).
+    scene_->world.collision.addBox({{-64.0f, -1.0f, -64.0f}, {64.0f, 0.0f, 64.0f}});
 }
 
 // Lit: the preview level's environment (test_box: ambient 0.3, a low sun), on lit meshes by the renderer

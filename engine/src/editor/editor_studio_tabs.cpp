@@ -40,6 +40,7 @@ const char* tabName(Editor::StudioTab tab) {
     case Editor::StudioTab::Weapons: return "Weapons";
     case Editor::StudioTab::Playground: return "Playground";
     case Editor::StudioTab::Agents: return "Agents";
+    case Editor::StudioTab::Entity: return "Entity";
     default: return "Level";
     }
 }
@@ -107,7 +108,7 @@ const TabGroup kTabGroups[] = {
      {0.40f, 0.65f, 0.98f, 1.0f}, {0.10f, 0.33f, 0.70f, 1.0f}}, // engine core: blue
     {{Editor::StudioTab::Tables, Editor::StudioTab::Agents, Editor::StudioTab::Weapons, Editor::StudioTab::Ai},
      {0.98f, 0.70f, 0.30f, 1.0f}, {0.62f, 0.36f, 0.02f, 1.0f}}, // the game: amber
-    {{Editor::StudioTab::Assets, Editor::StudioTab::Playground},
+    {{Editor::StudioTab::Assets, Editor::StudioTab::Playground, Editor::StudioTab::Entity},
      {0.72f, 0.62f, 0.90f, 1.0f}, {0.42f, 0.30f, 0.62f, 1.0f}}, // misc, work in progress: violet
 };
 } // namespace

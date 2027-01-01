@@ -946,7 +946,7 @@ void Editor::drawTabViews(Renderer& r) {
     const bool studio = studio_ || shell_; // the shell is the studio before its first level (studio_ comes with it)
     if (studio && studioTab_ == StudioTab::Assets) assetViewerRender(r); // the Assets tab's 3D view, a sub-viewport
     if (studio && studioTab_ == StudioTab::Design) mockupRender(r, scene_); // the Design tab's view (the mockup), a sub-viewport
-    if (studio && (studioTab_ == StudioTab::Effects || studioTab_ == StudioTab::Weapons || studioTab_ == StudioTab::Playground || studioTab_ == StudioTab::Agents)) // a filled tab's sub-viewports (its preview, its bench)
+    if (studio && (studioTab_ == StudioTab::Effects || studioTab_ == StudioTab::Weapons || studioTab_ == StudioTab::Playground || studioTab_ == StudioTab::Agents || studioTab_ == StudioTab::Entity)) // a filled tab's sub-viewports (its preview, its bench)
         if (const StudioWorkspace* ws = studioWorkspace(studioTabName()); ws && ws->render) ws->render(r, scene_);
 }
 
@@ -1531,6 +1531,7 @@ void Editor::studioUi() {
                                    : studioTab_ == StudioTab::Weapons ? (studioWorkspace("Weapons") ? studioWorkspace("Weapons")->hint.c_str() : "Weapons")
                                    : studioTab_ == StudioTab::Playground ? (studioWorkspace("Playground") ? studioWorkspace("Playground")->hint.c_str() : "Playground")
                                    : studioTab_ == StudioTab::Agents ? (studioWorkspace("Agents") ? studioWorkspace("Agents")->hint.c_str() : "Agents")
+                                   : studioTab_ == StudioTab::Entity ? (studioWorkspace("Entity") ? studioWorkspace("Entity")->hint.c_str() : "Entity")
                                    : studioTab_ == StudioTab::Assets  ? "Assets: 2D: Ctrl+wheel zooms, hover for texels and cells; 3D: drag to orbit, the wheel zooms"
                                    : studioTab_ == StudioTab::Ai      ? "AI: pick an agent; Run lets the paused game think; click a node to switch it off or move it"
                                    : studioTab_ == StudioTab::Design  ? mockupHint().c_str()
@@ -1549,6 +1550,7 @@ void Editor::studioUi() {
         else if (studioTab_ == StudioTab::Weapons) filledWorkspace(vp, "Weapons", "This game has no weapons to edit.");
         else if (studioTab_ == StudioTab::Playground) filledWorkspace(vp, "Playground", "This game has no playground level.");
         else if (studioTab_ == StudioTab::Agents) filledWorkspace(vp, "Agents", "This game has no agents to preview.");
+        else if (studioTab_ == StudioTab::Entity) filledWorkspace(vp, "Entity", "The Entity tab is not registered.");
         else if (studioTab_ == StudioTab::Assets) assetsWorkspace(vp);
         else if (studioTab_ == StudioTab::Ai) brainWorkspace(vp);
         else if (studioTab_ == StudioTab::Design) mockupWorkspace(vp);

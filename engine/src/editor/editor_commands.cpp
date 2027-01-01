@@ -5,6 +5,7 @@
 #include <dangine/editor/editor_look.h>
 #include <dangine/editor/level_files.h>
 #include <dangine/editor/mockup.h>
+#include <dangine/editor/entity_tab.h>
 #include <dangine/editor/studio_workspace.h>
 #include <dangine/levels.h>
 #include <dangine/ui_preview.h>
@@ -25,6 +26,7 @@ void registerEditorCommands(Editor& editor) {
     registerAssetViewerCommands(); // ed_asset
     registerAssetPickerCommands(); // ed_pick
     registerMockupCommands();      // ed_mockup
+    registerEntityTab();           // the studio's Entity tab, ed_entity
     // The editor is blocked where no level runs (a menu, a loading screen): its watches read 0 there.
     const auto watch = [ed](std::string_view name, std::function<double()> get, std::string_view description) {
         dangine::watch(name, [ed, get = std::move(get)] { return ed->hasScene() ? get() : 0.0; }, description);
@@ -36,14 +38,14 @@ void registerEditorCommands(Editor& editor) {
     watch("ed_profile", [] { return editorLookDockedLaptop(); }, "editor: the bar's look profile switch, 0 Docked, 1 Laptop (-1: no profiles of those names)");
     watch("ed_light", [] { return editorLookLight() ? 1.0 : 0.0; }, "editor: 1 while its look is light (the bar's Light / Dark switch, or a light theme)");
     watch("ed_selected", [ed] { return static_cast<double>(ed->selected()); }, "editor: selected entity index (-1 none)");
-    watch("ed_tab", [ed] { return static_cast<double>(ed->studioTab()); }, "editor: the studio's tab (0 Level, 1 Tables, 2 UI, 3 Effects, 4 Assets, 5 AI, 6 Design, 7 Weapons, 8 Playground, 9 Agents)");
-    console().addCommand("ed_tab", "ed_tab [level|ui|effects|design|tables|agents|weapons|ai|assets|playground]: show or switch the studio's tab (audio: the Assets tab, where the player is; brain and mockup: the old names of ai and design)",
+    watch("ed_tab", [ed] { return static_cast<double>(ed->studioTab()); }, "editor: the studio's tab (0 Level, 1 Tables, 2 UI, 3 Effects, 4 Assets, 5 AI, 6 Design, 7 Weapons, 8 Playground, 9 Agents, 10 Entity)");
+    console().addCommand("ed_tab", "ed_tab [level|ui|effects|design|tables|agents|weapons|ai|assets|playground|entity]: show or switch the studio's tab (audio: the Assets tab, where the player is; brain and mockup: the old names of ai and design)",
                          [ed](const Console::Args& a, std::string& out) {
                              if (a.size() > 1) {
                                  using T = Editor::StudioTab;
-                                 ed->setStudioTab(a[1] == "tables" ? T::Tables : a[1] == "ui" ? T::Ui : a[1] == "effects" ? T::Effects : a[1] == "audio" || a[1] == "assets" ? T::Assets : a[1] == "ai" || a[1] == "brain" ? T::Ai : a[1] == "design" || a[1] == "mockup" ? T::Design : a[1] == "weapons" ? T::Weapons : a[1] == "playground" ? T::Playground : a[1] == "agents" ? T::Agents : T::Level);
+                                 ed->setStudioTab(a[1] == "tables" ? T::Tables : a[1] == "ui" ? T::Ui : a[1] == "effects" ? T::Effects : a[1] == "audio" || a[1] == "assets" ? T::Assets : a[1] == "ai" || a[1] == "brain" ? T::Ai : a[1] == "design" || a[1] == "mockup" ? T::Design : a[1] == "weapons" ? T::Weapons : a[1] == "playground" ? T::Playground : a[1] == "agents" ? T::Agents : a[1] == "entity" ? T::Entity : T::Level);
                              }
-                             static const char* kNames[] = {"level", "tables", "ui", "effects", "assets", "ai", "design", "weapons", "playground", "agents"};
+                             static const char* kNames[] = {"level", "tables", "ui", "effects", "assets", "ai", "design", "weapons", "playground", "agents", "entity"};
                              out += std::format("tab {}\n", kNames[static_cast<int>(ed->studioTab())]);
                          });
     console().addCommand("ed_select", "ed_select <entity>: select an entity as a click in the view would (a level one as its entry, a spawned one in the scene tree)",

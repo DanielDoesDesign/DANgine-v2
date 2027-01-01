@@ -1,0 +1,40 @@
+#pragma once
+// The studio's Entity tab (docs/editor/editor.md): any prefab built on a bench (bench.h), with every
+// component it carries listed (scene_tree.h's componentTypes: nothing to register). The same for a cube,
+// a turret, a zombie or a gun: the tab only knows "create this name" in the bench's own scene, never
+// the running level's.
+//
+// The engine puts its primitives on the bench's prefab list; the game adds its own recipes:
+//
+//   setBenchPrefabs({.add = [](Scene& bench) { registerProps(bench); ... },
+//                    .update = [](Scene& bench, float dt, const Camera& camera) { agentVisualSystem(bench, dt, camera); },
+//                    .source = [](std::string_view kind) { return std::string("assets/data/props.csv"); }});
+//   setComponentHelp("Spawner", "Makes waves of mobs every few seconds.");
+#include <functional>
+#include <string>
+#include <string_view>
+
+namespace dangine {
+
+struct Scene;
+struct Camera;
+
+struct BenchPrefabs {
+    // Adds the game's recipes to the bench scene's `prefabs` (once per bench scene). It must touch only that
+    // scene: no console commands, watches or event subscribers, which would then point at the bench.
+    std::function<void(Scene& bench)> add;
+    // Each render: what draws the look (sprites dressed, animated). No gameplay. May be null.
+    std::function<void(Scene& bench, float dt, const Camera& camera)> update;
+    // Where a kind's values come from, for its tooltip ("assets/agents/zombie_grunt.json"); may be null or return "".
+    std::function<std::string(std::string_view kind)> source;
+};
+void setBenchPrefabs(BenchPrefabs prefabs);
+
+// What a component does, in a plain sentence, for its tooltip; by its short name ("Health"). The engine
+// describes its own and its modules'.
+void setComponentHelp(const std::string& component, std::string text);
+
+// The tab, and its console command ed_entity. Once.
+void registerEntityTab();
+
+} // namespace dangine

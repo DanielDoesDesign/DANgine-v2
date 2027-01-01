@@ -775,7 +775,7 @@ private:
     // layouts in the UI come later: docs/design/STUDIO.md).
 public:
     // The studio's tabs along the top, each a workspace with its own dock space (editor_studio_tabs.cpp).
-    enum class StudioTab { Level, Tables, Ui, Effects, Assets, Ai, Design, Weapons, Playground, Agents };
+    enum class StudioTab { Level, Tables, Ui, Effects, Assets, Ai, Design, Weapons, Playground, Agents, Entity };
     StudioTab studioTab() const { return studioTab_; }
     std::string studioTabName() const; // its name on the bar: "Level", "Weapons", "Playground"...
     // The open level's document, set aside while a tab's own game runs (StudioWorkspace::game) and put
