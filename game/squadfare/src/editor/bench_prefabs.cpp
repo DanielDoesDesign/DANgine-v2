@@ -109,18 +109,37 @@ void addPrefabs(Scene& bench) {
     addAgentsAndGuns(bench);
 }
 
-// The file a kind's values are read from (its tooltip).
-std::string sourceOf(std::string_view kind) {
-    for (const char* table : {"buildings", "props"})
-        if (const DataTable* t = dataTable(table); t && t->findRow(std::string(kind)) >= 0) return std::string("its row in assets/data/") + table + ".csv";
+// The files a kind is made from: its tooltip and its right-click menu.
+std::vector<PrefabFile> filesOf(std::string_view kind) {
+    const std::string id(kind), data = "game/squadfare/assets/data/", agents = "game/squadfare/assets/agents/", src = "game/squadfare/src/";
+    const auto inTable = [&](const char* table) {
+        const DataTable* t = dataTable(table);
+        return t && t->findRow(id) >= 0;
+    };
+    const PrefabFile shared{"shared JSON", agents + "agent.json", "", "what every agent shares"};
+    if (inTable("buildings"))
+        return {{"CSV", data + "buildings.csv", id + ",", "its row: health, cost, size, models"},
+                {"Recipe", src + "buildings/building.cpp", "EntityId spawnBuilding(", "adds its components"}};
+    if (inTable("props"))
+        return {{"CSV", data + "props.csv", id + ",", "its row: model and scale"}, {"Recipe", src + "gameplay_elements/props.cpp", "EntityId spawnProp(", "adds its components"}};
     if (kind == "player") {
         const PlayerArchetype* a = findPlayerArchetype("");
-        return a ? "assets/agents/" + a->id + ".json (and agent.json, what every agent shares)" : "";
+        std::vector<PrefabFile> files;
+        if (a) files.push_back({"JSON", agents + a->id + ".json", "", "its values"});
+        files.push_back(shared);
+        files.push_back({"Recipe", src + "agents/agent_factory.cpp", "Agent spawnPlayerAgent(", "adds its components"});
+        return files;
     }
-    if (findMobArchetype(std::string(kind))) return "assets/agents/" + std::string(kind) + ".json (and agent.json, what every agent shares)";
-    if (gunOf(kind)) return "its row in assets/data/guns.csv and assets/guns/" + std::string(kind) + ".json. Only its model and size reach components; the rest (damage, projectile, grip, muzzle) is read straight from those files";
-    if (kind == "gun_pickup") return "the gun it holds (assets/data/guns.csv and assets/guns)";
-    return ""; // the bike: in its recipe
+    if (findMobArchetype(id))
+        return {{"JSON", agents + id + ".json", "", "its values"}, shared, {"Recipe", src + "agents/agent_factory.cpp", "EntityId spawnMob(", "adds its components"}};
+    if (gunOf(kind))
+        return {{"JSON", "game/squadfare/assets/guns/" + id + ".json", "", "its model and size, which reach components; its grip, muzzle and aim are read straight from the file"},
+                {"CSV", data + "guns.csv", id + ",", "its row: damage, cost, fire rate. Read straight from the table, not in components"},
+                {"Recipe", src + "editor/bench_prefabs.cpp", "EntityId buildGun(", "shows its model here: no gun is an entity in the game yet"}};
+    if (kind == "bike") return {{"Recipe", src + "vehicles/bike.cpp", "void registerBikes(", "adds its components; its values are in it"}};
+    if (kind == "gun_pickup")
+        return {{"CSV", data + "guns.csv", "", "the gun it holds"}, {"Recipe", src + "gameplay_elements/gun_pickup.cpp", "void registerGunPickups(", "adds its components"}};
+    return {}; // the engine's own
 }
 
 void addComponentHelp() {
@@ -168,7 +187,7 @@ std::string noKeep(std::string_view kind) {
 
 void registerBenchPrefabs() {
     addComponentHelp();
-    setBenchPrefabs({.add = addPrefabs, .update = drawLooks, .source = sourceOf, .noKeep = noKeep});
+    setBenchPrefabs({.add = addPrefabs, .update = drawLooks, .files = filesOf, .noKeep = noKeep});
 }
 
 } // namespace squadfare

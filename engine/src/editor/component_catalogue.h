@@ -15,6 +15,8 @@ void catalogueComponentDetails();
 // A table of a component's fields and their types, by its full name ("dangine::combat::Health"), for the
 // inspector of what stands on the bench; and a button to its files.
 void componentFieldDocs(const std::string& full);
+// Where a component is defined, by its full name: false until the source is read, or when it is not found.
+bool findComponentDefinition(const std::string& full, std::string& file, int& line);
 // The console command ed_components. Once.
 void registerComponentCatalogue();
 

@@ -226,6 +226,7 @@ add_library(dangine_editor STATIC
     src/editor/bench.cpp
     src/editor/entity_tab.cpp
     src/editor/source_reader.cpp
+    src/editor/open_source.cpp
     src/editor/component_index.cpp
     src/editor/type_docs_ui.cpp
     src/editor/component_catalogue.cpp

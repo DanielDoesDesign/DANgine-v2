@@ -8,16 +8,25 @@
 //
 //   setBenchPrefabs({.add = [](Scene& bench) { registerProps(bench); ... },
 //                    .update = [](Scene& bench, float dt, const Camera& camera) { agentVisualSystem(bench, dt, camera); },
-//                    .source = [](std::string_view kind) { return std::string("assets/data/props.csv"); }});
+//                    .files = [](std::string_view kind) { return std::vector<PrefabFile>{{"CSV", "game/mine/assets/data/props.csv", "crate,"}}; }});
 //   setComponentHelp("Spawner", "Makes waves of mobs every few seconds.");
 #include <functional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace dangine {
 
 struct Scene;
 struct Camera;
+
+// A source file a prefab is made from: a row of its tooltip, and "Open <what>" in its right-click menu.
+struct PrefabFile {
+    std::string what; // "JSON", "CSV", "Recipe"
+    std::string path; // from the repository's root: "game/squadfare/assets/data/props.csv"
+    std::string at;   // how the line to open starts ("turret,", "EntityId spawnMob("); "": the top
+    std::string note; // what it gives the prefab, for the tooltip; may be ""
+};
 
 struct BenchPrefabs {
     // Adds the game's recipes to the bench scene's `prefabs` (once per bench scene). It must touch only that
@@ -25,8 +34,8 @@ struct BenchPrefabs {
     std::function<void(Scene& bench)> add;
     // Each render: what draws the look (sprites dressed, animated). No gameplay. May be null.
     std::function<void(Scene& bench, float dt, const Camera& camera)> update;
-    // Where a kind's values come from, for its tooltip ("assets/agents/zombie_grunt.json"); may be null or return "".
-    std::function<std::string(std::string_view kind)> source;
+    // The files a kind is made from. May be null, or return none for a kind that is not the game's.
+    std::function<std::vector<PrefabFile>(std::string_view kind)> files;
     // Why a kind's edits cannot be kept for all of it ("": they can): the game never applies its tweaks. May be null.
     std::function<std::string(std::string_view kind)> noKeep;
 };

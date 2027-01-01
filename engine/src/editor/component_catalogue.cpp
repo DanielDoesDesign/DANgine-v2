@@ -2,6 +2,7 @@
 
 #include "component_index.h"
 #include "entity_tab_ui.h"
+#include "open_source.h"
 #include "type_docs_ui.h"
 
 #include <dangine/console.h>
@@ -43,7 +44,7 @@ Catalogue& cat() {
 
 void startReading() {
     const std::filesystem::path gameFolder = sourceAssets().parent_path(); // <root>/game/squadfare/assets
-    const std::filesystem::path root = gameFolder.parent_path().parent_path();
+    const std::filesystem::path root = sourceRoot();
     cat().reading.execute([root, game = gameFolder.filename().string(), used = usedComponentTypes()](ParallelTask&) {
         Catalogue& c = cat();
         c.error.clear();
@@ -292,6 +293,15 @@ void componentFieldDocs(const std::string& full) {
     entitytab::typeFieldsTable(*it, s.index.types);
     if (ImGui::SmallButton("Files that use it")) s.picked = full;
     tooltip("Shows this component as the list of all components does: what it is, and every file that works with it.");
+}
+
+bool findComponentDefinition(const std::string& full, std::string& file, int& line) {
+    const Catalogue& s = cat();
+    if (!s.reading.isFinished()) return false;
+    const auto it = std::ranges::find_if(s.index.entries, [&](const ComponentEntry& c) { return c.inProgram && c.full == full; });
+    if (it == s.index.entries.end() || it->file.empty()) return false;
+    file = it->file, line = it->line;
+    return true;
 }
 
 void registerComponentCatalogue() {

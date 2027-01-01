@@ -4,6 +4,7 @@
 
 #include "component_catalogue.h"
 #include "entity_tab_ui.h"
+#include "open_source.h"
 
 #include <dangine/components.h>
 #include <dangine/console.h>
@@ -209,6 +210,55 @@ bool knows(const std::string& kind) {
     return own && std::ranges::any_of(own->prefabs.list(), [&](std::string_view k) { return k == kind; }); // one list() call: each builds it again
 }
 
+std::vector<PrefabFile> filesOf(const std::string& kind) {
+    std::vector<PrefabFile> files = st().game.files ? st().game.files(kind) : std::vector<PrefabFile>{};
+    if (files.empty()) files.push_back({"Recipe", "engine/src/scene/primitive_prefabs.cpp", "void addPrimitivePrefabs(", "makes it, its size and colour"});
+    return files;
+}
+
+// Every source file of a prefab.
+std::string prefabTip(const std::string& kind) {
+    std::string tip = kind;
+    for (const PrefabFile& f : filesOf(kind)) tip += std::format("\n\n{}: {}{}", f.what, f.path, f.note.empty() ? "" : "\n" + f.note);
+    return tip + "\n\nRight click to open one in VS Code.";
+}
+
+void openSource(const std::string& path, int line) {
+    std::string error;
+    st().message = openInVsCode(path, line, error) ? "" : error;
+}
+
+// Every component on an entity and its children, each once.
+void addComponentsOf(const Scene& scene, EntityId e, std::map<std::string, std::string>& byFull) {
+    for (const ComponentType& c : componentTypes(scene, e)) byFull.try_emplace(c.full, c.name);
+    for (EntityId child : childrenOf(scene, e)) addComponentsOf(scene, child, byFull);
+}
+
+// The prefab's right-click menu: its source files, and the code of its components (it stands on the bench: a right click picks it).
+void prefabMenu(const std::string& kind) {
+    State& s = st();
+    if (!ImGui::BeginPopupContextItem()) return;
+    if (ImGui::IsWindowAppearing() && kind != s.kind) pick(kind);
+    for (const PrefabFile& f : filesOf(kind)) {
+        if (ImGui::MenuItem(std::format("Open {}", f.what).c_str(), f.path.substr(f.path.rfind('/') + 1).c_str())) openSource(f.path, lineStartingWith(f.path, f.at));
+        tooltip(f.path);
+    }
+    if (ImGui::BeginMenu("Open component definition")) {
+        std::map<std::string, std::string> byFull;
+        if (!s.build && s.kind == kind && s.root != kNoEntity && s.scene->registry.alive(s.root)) addComponentsOf(*s.scene, s.root, byFull);
+        for (const auto& [full, name] : byFull) {
+            std::string file;
+            int line = 0;
+            const bool found = findComponentDefinition(full, file, line);
+            if (ImGui::MenuItem(std::format("{}##{}", name, full).c_str(), file.substr(file.rfind('/') + 1).c_str(), false, found)) openSource(file, line);
+            if (found) tooltip(std::format("{}:{}", file, line));
+        }
+        if (byFull.empty()) ImGui::TextDisabled("Nothing was built");
+        ImGui::EndMenu();
+    }
+    ImGui::EndPopup();
+}
+
 void listPanel() {
     State& s = st();
     ImGui::TextUnformatted("Prefabs");
@@ -217,7 +267,7 @@ void listPanel() {
              "An entity is only a number. What it is comes from the components attached to it: give it a Transform and a ModelVisual "
              "and it is a thing you can see; add Health and it can be hurt. This is what ECS means: Entities, their Components, and "
              "Systems (the code that runs over every entity carrying certain components).\n\n"
-             "Click a name to run its recipe here.");
+             "Click a name to run its recipe here. Right click it to open the files it is made from in VS Code.");
     if (!s.scene) return ImGui::TextDisabled("Starting the bench...");
     ImGui::SetNextItemWidth(-FLT_MIN);
     ImGui::InputTextWithHint("##filter", "filter", &s.filter);
@@ -235,10 +285,8 @@ void listPanel() {
         if (!ImGui::CollapsingHeader(std::format("{} ({})###{}", folder, byFolder[folder].size(), folder).c_str(), ImGuiTreeNodeFlags_DefaultOpen)) continue;
         for (const std::string& kind : byFolder[folder]) {
             if (ImGui::Selectable(std::format("{}##{}", kind, folder).c_str(), kind == s.kind)) pick(kind);
-            const std::string from = s.game.source ? s.game.source(kind) : std::string();
-            tooltip(std::format("Builds a {} on the bench.\n\n{}", kind,
-                                from.empty() ? std::string("Its values are in the recipe's C++ code.")
-                                             : "The recipe (C++) adds the components; their values come from " + from + "."));
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip)) tooltip(prefabTip(kind));
+            prefabMenu(kind);
         }
     }
     if (folders.empty()) ImGui::TextDisabled("None match");
@@ -394,6 +442,11 @@ void registerEntityTab() {
                                  if (s.scene) buildPicked(*s.scene);
                              }
                              out += describeTab();
+                         });
+    console().addCommand("ed_entity_files", "ed_entity_files <prefab>: the source files its right-click menu opens in the studio's Entity tab, and the line of each (0: not found)",
+                         [](const Console::Args& a, std::string& out) {
+                             if (a.size() < 2) return void(out += "ed_entity_files <prefab>\n");
+                             for (const PrefabFile& f : filesOf(a[1])) out += std::format("{}: {}:{}\n", f.what, f.path, lineStartingWith(f.path, f.at));
                          });
     setStudioWorkspace("Entity", {.workspace = workspace,
                                   .render = [](Renderer& r, Scene* game) {
