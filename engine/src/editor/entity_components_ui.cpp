@@ -9,7 +9,10 @@
 #include <dangine/scene_tree.h>
 
 #include <imgui.h>
+#include <imgui_internal.h> // ImStristr
+#include <imgui_stdlib.h>
 
+#include <algorithm>
 #include <format>
 #include <optional>
 
@@ -67,14 +70,86 @@ void entityTree(const Scene& scene, EntityId e, EntityId& picked, BenchInspector
     ImGui::PopID();
 }
 
+constexpr const char* kSceneNode = "dangine::SceneNode";
+
+std::string shortNameOf(const std::string& full) { return full.rfind("::") == std::string::npos ? full : full.substr(full.rfind("::") + 2); }
+
+// "Are you sure": the component whose X was clicked, taken off this copy.
+void removeModal(Scene& scene, EntityId e, BenchInspector& inspector) {
+    constexpr const char* kTitle = "Remove component?";
+    if (!inspector.removing.empty() && !ImGui::IsPopupOpen(kTitle)) ImGui::OpenPopup(kTitle);
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+    if (!ImGui::BeginPopupModal(kTitle, nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) return;
+    const std::string name = shortNameOf(inspector.removing);
+    ImGui::Text("Are you sure you want to remove %s?", name.c_str());
+    if (const std::string help = componentHelp(name); !help.empty()) {
+        ImGui::PushTextWrapPos(ImGui::GetFontSize() * 26.0f);
+        ImGui::TextDisabled("%s", help.c_str());
+        ImGui::PopTextWrapPos();
+    }
+    ImGui::TextDisabled("Only from this copy on the bench. Reset brings it back.");
+    bool close = false;
+    if (ImGui::Button("Remove")) {
+        removeComponentByName(scene, e, inspector.removing);
+        inspector.added.erase(std::format("{} {}", e, name));
+        if (inspector.picked == name) inspector.picked.clear();
+        close = true;
+    }
+    ImGui::SetItemDefaultFocus();
+    ImGui::SameLine();
+    close |= ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape);
+    if (close) inspector.removing.clear(), ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
+}
+
+// Under the components: every other kind there is, to add one with its starting values.
+void addComponentButton(Scene& scene, EntityId e, BenchInspector& inspector) {
+    ImGui::Spacing();
+    if (ImGui::Button("Add component", ImVec2(-FLT_MIN, 0.0f))) inspector.addFilter.clear(), ImGui::OpenPopup("##add_component");
+    tooltip("Puts another component on this copy, with its starting values. Nothing is saved: Reset takes it off again.\n\n"
+            "No gameplay runs on the bench, so it will not act here. Some components also expect others beside them, or data only the game's recipe gives.");
+    ImGui::SetNextWindowSize(ImVec2(ImGui::GetFontSize() * 22.0f, ImGui::GetFontSize() * 24.0f));
+    if (!ImGui::BeginPopup("##add_component")) return;
+    if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    ImGui::InputTextWithHint("##add_filter", "search components", &inspector.addFilter);
+    ImGui::BeginChild("##add_list");
+    std::vector<ComponentType> types;
+    for (const std::string& full : usedComponentTypes()) types.push_back({shortNameOf(full), full});
+    std::ranges::stable_sort(types, {}, &ComponentType::name);
+    const std::vector<ComponentType> has = componentTypes(scene, e);
+    for (const ComponentType& c : types) {
+        if (c.full == kSceneNode || std::ranges::any_of(has, [&](const ComponentType& h) { return h.full == c.full; })) continue;
+        if (!inspector.addFilter.empty() && !ImStristr(c.full.c_str(), nullptr, inspector.addFilter.c_str(), nullptr)) continue;
+        const bool picked = ImGui::Selectable(std::format("{}##{}", c.name, c.full).c_str());
+        tooltip(componentTip(c));
+        ImGui::SameLine();
+        ImGui::TextDisabled("%s", c.full.substr(0, c.full.size() - c.name.size()).c_str()); // whose it is: two can share a name
+        if (!picked) continue;
+        if (addComponentByName(scene, e, c.full)) inspector.added.insert(std::format("{} {}", e, c.name));
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndChild();
+    ImGui::EndPopup();
+}
+
 // What the components' sections say on a bench: their tooltips, the mark at the right of each row, their fields' types.
 void fillSections(const Scene& scene, EntityId e, BenchInspector& inspector) {
     inspector.tip = componentTip;
-    inspector.mark = [&scene, e](const ComponentType& c) {
+    inspector.rowEnd = inspector.addRemove ? ImGui::GetFrameHeight() + ImGui::GetStyle().ItemSpacing.x : 0.0f;
+    inspector.mark = [&scene, e, &inspector](const ComponentType& c) {
         const Mark mark = markOf(scene, e, c);
-        ImGui::SameLine(ImGui::GetContentRegionMax().x - ImGui::CalcTextSize("name only").x);
+        ImGui::SameLine(ImGui::GetContentRegionMax().x - inspector.rowEnd - ImGui::CalcTextSize("name only").x);
         ImGui::TextColored(markColour(mark), "%s", markName(mark));
         tooltip(std::string("\n") + markHelp(mark), ImGuiHoveredFlags_AllowWhenOverlappedByItem); // under the row's own
+        if (!inspector.addRemove) return;
+        const bool tree = c.full == kSceneNode;
+        ImGui::SameLine(ImGui::GetContentRegionMax().x - ImGui::GetFrameHeight());
+        ImGui::BeginDisabled(tree);
+        if (ImGui::Button("X##remove", ImVec2(ImGui::GetFrameHeight(), 0.0f))) inspector.removing = c.full;
+        ImGui::EndDisabled();
+        tooltip(tree ? "Its place in the tree cannot be removed: its parent or children would be left pointing at nothing." : "Remove " + c.name + " from this copy. Asks first.",
+                ImGuiHoveredFlags_AllowWhenDisabled);
     };
     inspector.docs = [&scene, e, files = inspector.filesButton](const ComponentType& c) {
         if (!ImGui::TreeNodeEx("Every field and its type", markOf(scene, e, c) == Mark::NameOnly ? ImGuiTreeNodeFlags_DefaultOpen : 0)) return;
@@ -107,6 +182,9 @@ void benchComponentsUi(Scene& bench, EntityId root, EntityId& picked, BenchInspe
     inspector.noKeep = picked != root ? "This is a part: only values on the whole thing can be kept" : entitytab::whyNotKept(kind);
     fillSections(bench, picked, inspector);
     studioComponentsUi(bench, picked, inspector);
+    if (!inspector.addRemove) return;
+    addComponentButton(bench, picked, inspector);
+    removeModal(bench, picked, inspector);
 }
 
 std::string describeComponents(const Scene& scene, EntityId root) {

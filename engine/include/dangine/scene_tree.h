@@ -58,6 +58,11 @@ std::vector<std::string> componentsOf(const Scene& scene, EntityId e);
 // The C++ name of every component type this program's code uses with a registry, on an entity or not
 // (registry.h records each by itself): sorted, each once; unnamed namespaces left out of the names.
 std::vector<std::string> usedComponentTypes();
+// Adds the component of that C++ name ("dangine::combat::Health") to e with its starting values, or takes
+// it off; for tools, which have only the name. False: no such type, it cannot be made empty, or e has it
+// already (add) or has none (remove). Not SceneNode: attachChild and detachChild keep both its ends.
+bool addComponentByName(Scene& scene, EntityId e, const std::string& full);
+bool removeComponentByName(Scene& scene, EntityId e, const std::string& full);
 
 // The eye: ViewHidden on or off (its children are hidden with it, as Hidden does).
 void setViewHidden(Scene& scene, EntityId e, bool hidden);

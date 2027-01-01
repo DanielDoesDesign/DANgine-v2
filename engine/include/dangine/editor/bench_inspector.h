@@ -14,6 +14,7 @@
 
 #include <functional>
 #include <map>
+#include <set>
 #include <string>
 
 namespace dangine {
@@ -24,10 +25,15 @@ struct BenchInspector {
     // The values before the first edit of each field ("entity Component.field"): a kept edit's "was".
     // Cleared by the tab when it builds again.
     std::map<std::string, nlohmann::json> before;
+    bool addRemove = false; // an X on each component, and Add component under them (the Entity tab)
+    std::string removing;   // the component (full name) whose X asked "are you sure"
+    std::set<std::string> added; // "entity Component" put on here by hand, not by the recipe: cannot be kept. Cleared with `before`
+    std::string addFilter;
     bool filesButton = false; // "Files that use it" under a component's fields (the Entity tab)
     // Filled by benchComponentsUi:
     std::function<std::string(const ComponentType&)> tip;  // a component's tooltip
     std::function<void(const ComponentType&)> mark;        // drawn at the right of its row
+    float rowEnd = 0.0f;                                   // pixels the row leaves free at its right (for the X)
     std::function<void(const ComponentType&)> docs;        // drawn under its fields when it is open
 };
 

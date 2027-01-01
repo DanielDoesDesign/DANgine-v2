@@ -121,10 +121,10 @@ void buildPicked(Scene& own) {
     if (s.root != kNoEntity && own.registry.alive(s.root)) own.registry.destroy(s.root); // its children with it
     own.playerEntity = kNoEntity;
     s.bench.resetCollision(); // a building's box stays behind otherwise
-    s.inspector.picked.clear(), s.inspector.before.clear();
+    s.inspector.picked.clear(), s.inspector.before.clear(), s.inspector.added.clear(), s.inspector.removing.clear();
     s.root = own.prefabs.create(s.kind, glm::vec3(0.0f));
     s.picked = s.root;
-    s.inspector.filesButton = true;
+    s.inspector.filesButton = s.inspector.addRemove = true;
     s.message = s.root == kNoEntity ? "Nothing was built for " + s.kind : "";
     if (s.root == kNoEntity) return;
     applyTweaks(own, s.root); // as a level does after its recipe (levels.cpp)
@@ -359,6 +359,18 @@ void registerEntityTab() {
                          [](const Console::Args& a, std::string& out) {
                              if (a.size() < 2) return void(out += "ed_entity_files <prefab>\n");
                              for (const PrefabFile& f : filesOf(a[1])) out += std::format("{}: {}:{}\n", f.what, f.path, lineStartingWith(f.path, f.at));
+                         });
+    console().addCommand("ed_entity_component", "ed_entity_component <add|remove> <full name>: adds a component with its starting values to the entity picked on the studio's "
+                                                "Entity tab bench, or takes it off (that copy only); no name: lists every one there is",
+                         [](const Console::Args& a, std::string& out) {
+                             State& s = st();
+                             if (a.size() < 3) {
+                                 for (const std::string& full : usedComponentTypes()) out += full + "\n";
+                                 return;
+                             }
+                             if (!s.scene || !s.scene->registry.alive(s.picked)) return void(out += "nothing on the bench\n");
+                             const bool ok = a[1] == "add" ? addComponentByName(*s.scene, s.picked, a[2]) : a[1] == "remove" && removeComponentByName(*s.scene, s.picked, a[2]);
+                             out += ok ? "done\n" : "not done: no such component, or it is there already (add) or not there (remove)\n";
                          });
     setStudioWorkspace("Entity", {.workspace = workspace,
                                   .render = [](Renderer& r, Scene* game) {

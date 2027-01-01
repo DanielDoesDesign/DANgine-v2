@@ -66,6 +66,7 @@ rebindable in F2 > Settings > Bindings (kept in engine_settings.json); the other
 | `ed_effect` | ed_effect [<name>] [standing\|circling\|flying] [side\|top\|iso] [probe]: open an effect in the studio's Effects tab (without a name: the one open plays on), and set its preview (probe: read it back next frame, the pixels covered) |
 | `ed_effects` | ed_effects: the studio's Effects tab: the effect open, its emitters, the preview |
 | `ed_entity` | ed_entity [prefab]: the studio's Entity tab: builds a prefab on its bench, then lists its entities and their components (editable, read only, or name only: not reflected) |
+| `ed_entity_component` | ed_entity_component <add\|remove> <full name>: adds a component with its starting values to the entity picked on the studio's Entity tab bench, or takes it off (that copy only); no name: lists every one there is |
 | `ed_entity_files` | ed_entity_files <prefab>: the source files its right-click menu opens in the studio's Entity tab, and the line of each (0: not found) |
 | `ed_env` | ed_env: the open level's environment (the Lighting panel): its own or the game's, and what the scene shows |
 | `ed_levels` | ed_levels: the level files the studio's Open level dialog lists (name, title, kind, size) |

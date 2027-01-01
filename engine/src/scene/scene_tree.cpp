@@ -154,11 +154,37 @@ std::vector<ComponentType> componentTypes(const Scene& scene, EntityId e) {
 
 std::vector<std::string> usedComponentTypes() {
     std::vector<std::string> out;
-    for (const char* raw : detail::recordedComponentTypes()) out.push_back(fullName(raw));
+    for (const detail::RecordedComponent& c : detail::recordedComponentTypes()) out.push_back(fullName(c.name));
     std::ranges::sort(out);
     const auto repeats = std::ranges::unique(out);
     out.erase(repeats.begin(), repeats.end());
     return out;
+}
+
+namespace {
+const detail::RecordedComponent* findRecorded(const std::string& full) {
+    if (full == "dangine::SceneNode") return nullptr; // attachChild and detachChild keep both its ends
+    for (const detail::RecordedComponent& c : detail::recordedComponentTypes())
+        if (fullName(c.name) == full) return &c;
+    return nullptr;
+}
+bool carries(const Scene& scene, EntityId e, const std::string& full) {
+    return std::ranges::any_of(componentTypes(scene, e), [&](const ComponentType& c) { return c.full == full; });
+}
+} // namespace
+
+bool addComponentByName(Scene& scene, EntityId e, const std::string& full) {
+    const detail::RecordedComponent* c = findRecorded(full);
+    if (!c || !c->add || !scene.registry.alive(e) || carries(scene, e, full)) return false;
+    c->add(scene.registry, e);
+    return true;
+}
+
+bool removeComponentByName(Scene& scene, EntityId e, const std::string& full) {
+    const detail::RecordedComponent* c = findRecorded(full);
+    if (!c || !scene.registry.alive(e) || !carries(scene, e, full)) return false;
+    c->remove(scene.registry, e);
+    return true;
 }
 
 std::vector<std::string> componentsOf(const Scene& scene, EntityId e) {

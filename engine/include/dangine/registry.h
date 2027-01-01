@@ -18,12 +18,15 @@
 #include <functional>
 #include <memory>
 #include <tuple>
+#include <type_traits>
 #include <typeindex>
 #include <typeinfo>
 #include <unordered_map>
 #include <vector>
 
 namespace dangine {
+
+class Registry;
 
 // An entity is just an id; 0 is never a live entity.
 using EntityId = std::uint32_t;
@@ -36,14 +39,28 @@ inline std::size_t nextComponentTypeId() {
     static std::atomic<std::size_t> next{0};
     return next++;
 }
-// The C++ name (typeid) of every type this program's code uses as a component. Each fills itself in
-// before main() just by being compiled: a component no entity has had yet is in it too.
-inline std::vector<const char*>& recordedComponentTypes() {
-    static std::vector<const char*> names;
-    return names;
+// Every type this program's code uses as a component: its C++ name (typeid), and adding and removing one
+// without naming the type (tools). Each fills itself in before main() just by being compiled: a component
+// no entity has had yet is in it too.
+struct RecordedComponent {
+    const char* name;
+    void (*add)(Registry&, EntityId); // with its starting values; null when it has none
+    void (*remove)(Registry&, EntityId);
+};
+inline std::vector<RecordedComponent>& recordedComponentTypes() {
+    static std::vector<RecordedComponent> types;
+    return types;
+}
+template <class T> void addStartingComponent(Registry& reg, EntityId e);
+template <class T> void removeComponent(Registry& reg, EntityId e);
+template <class T> bool recordComponentType() {
+    RecordedComponent c{typeid(T).name(), nullptr, &removeComponent<T>};
+    if constexpr (std::is_default_constructible_v<T>) c.add = &addStartingComponent<T>;
+    recordedComponentTypes().push_back(c);
+    return true;
 }
 template <class T> struct ComponentTypeRecord {
-    static inline const bool recorded = (recordedComponentTypes().push_back(typeid(T).name()), true);
+    static inline const bool recorded = recordComponentType<T>();
 };
 template <class T> std::size_t componentTypeId() {
     static_cast<void>(&ComponentTypeRecord<T>::recorded); // every registry call comes through here: using T records it
@@ -244,5 +261,10 @@ private:
     std::uint64_t structure_ = 1; // structure()
     int iterating_ = 0;
 };
+
+namespace detail {
+template <class T> void addStartingComponent(Registry& reg, EntityId e) { reg.add<T>(e); }
+template <class T> void removeComponent(Registry& reg, EntityId e) { reg.remove<T>(e); }
+} // namespace detail
 
 } // namespace dangine

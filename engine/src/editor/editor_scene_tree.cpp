@@ -22,6 +22,7 @@
 #include <dangine/tweaks.h>
 
 #include <imgui.h>
+#include <imgui_internal.h> // WorkRect
 
 #include <map>
 
@@ -305,7 +306,11 @@ void Editor::componentsUi(Scene& scene, EntityId e, BenchInspector* bench) {
         ImGui::PushID(c.full.c_str());
         ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_SpanAvailWidth | ImGuiTreeNodeFlags_FramePadding;
         if (bench && bench->picked == c.name) flags |= ImGuiTreeNodeFlags_Selected;
+        ImGuiWindow* window = ImGui::GetCurrentWindow();
+        const float right = window->WorkRect.Max.x;
+        if (bench) window->WorkRect.Max.x -= bench->rowEnd; // the row ends before its X, so a click there is the X's alone
         const bool open = ImGui::TreeNodeEx(c.name.c_str(), flags);
+        window->WorkRect.Max.x = right;
         if (bench) {
             if (ImGui::IsItemClicked()) bench->picked = c.name;
             if (bench->tip && ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip) && ImGui::BeginTooltip()) {
@@ -416,6 +421,7 @@ void Editor::benchFieldMenu(Scene& bench, EntityId e, const TypeInfo& type, cons
     const std::string why = !kTweaksEnabled ? "Tweaks are off in release builds"
                             : type.name == "Transform" ? "A kept place, turn or size would go on every one of them at once"
                             : !inspector.noKeep.empty() ? inspector.noKeep
+                            : inspector.added.contains(std::format("{} {}", e, type.name)) ? "You added this component here: the recipe does not, so the game would have nowhere to put the value"
                             : !kind ? "It has no kind to keep it for" : "";
     const Name* name = bench.registry.get<Name>(e);
     if (ImGui::MenuItem(("Keep for all " + (name ? name->kind : std::string("of its kind"))).c_str(), nullptr, false, why.empty())) {
