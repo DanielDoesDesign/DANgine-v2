@@ -16,6 +16,8 @@
 #include <dangine/data_table.h>
 #include <dangine/reflect.h>
 
+#include <nlohmann/json_fwd.hpp>
+
 #include <filesystem>
 #include <functional>
 #include <string>
@@ -41,7 +43,13 @@ bool writeDataTable(std::string_view name, const DataTable& table, std::string& 
 // stay in the file). Saving writes each row's section back into its file, the rest of the file kept
 // (only files whose section changed are written). A table already loaded is read again from the files.
 void bindTableToFiles(std::string_view name, std::string_view folder, std::string_view section);
-// Whether the table is bound to a folder of files (bindTableToFiles).
+// The same for a folder of prefab files (prefab_files.h, whose addPrefabFolder calls this): a column per
+// component field, "Health.max", a vector's cell as "1;0.5;0". Filling in a cell of a component the prefab
+// lacks adds that component when the table is saved; emptying one puts the field back to its C++ default.
+void bindTableToPrefabs(std::string_view name, std::string_view folder);
+// That row's cells onto a prefab file's components.
+void rowIntoComponents(const DataTable& table, int row, nlohmann::ordered_json& components);
+// Whether the table is bound to a folder of files (bindTableToFiles, bindTableToPrefabs).
 bool dataTableInFiles(std::string_view name);
 // The table as its file(s) hold it now, as CSV text, without touching the loaded table (the Tables tab
 // tells a reload from an edit by it). False when there is nothing to read.

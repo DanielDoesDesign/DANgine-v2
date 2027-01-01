@@ -124,6 +124,7 @@ add_library(dangine STATIC
     src/scene/levels.cpp
     src/scene/environment.cpp
     src/scene/light_prefabs.cpp
+    src/scene/prefab_files.cpp
     src/scene/primitive_prefabs.cpp
     src/scene/design.cpp
     src/scene/look_references.cpp

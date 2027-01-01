@@ -16,7 +16,7 @@ set(engine_test_files
     test_data_table.cpp test_grid_map.cpp test_grid_mesh.cpp test_physics.cpp test_brushes.cpp
     test_collision_tiles.cpp test_portal_math.cpp test_areas.cpp test_area_lighting.cpp test_area_stream.cpp
     test_area_cull.cpp test_heightfield_chunks.cpp test_chunk_stream.cpp test_chunk_render.cpp
-    test_chunk_scatter.cpp test_chunk_lighting.cpp test_gltf_model.cpp test_scene_level.cpp test_debug_draw.cpp test_primitives.cpp test_scene_machine.cpp test_parallel_task.cpp test_ui_panels.cpp test_relative_windows.cpp test_reflect.cpp test_input_commands.cpp
+    test_chunk_scatter.cpp test_chunk_lighting.cpp test_gltf_model.cpp test_scene_level.cpp test_debug_draw.cpp test_primitives.cpp test_scene_machine.cpp test_parallel_task.cpp test_ui_panels.cpp test_relative_windows.cpp test_reflect.cpp test_prefab_files.cpp test_input_commands.cpp
     # engine modules
     test_pixelcam.cpp
     test_sprites.cpp test_sprites8.cpp

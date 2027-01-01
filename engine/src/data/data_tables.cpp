@@ -26,6 +26,7 @@ struct Entry {
     DataTable table;
     bool loaded = false, failed = false;
     bool inFiles = false;         // bindTableToFiles: a folder of files, a row each
+    bool prefabs = false;         // bindTableToPrefabs: the section holds components, a column per field
     std::string folder, section;  // assets/<folder>/<id>.json, the object under `section` ("" the top)
     std::uint64_t seen = ~0ull; // the version the callbacks last ran for
     std::vector<std::function<void(const DataTable&)>> listeners;
@@ -98,6 +99,29 @@ Json cellValue(const std::string& text) {
     return text;
 }
 
+// A component field's cell, and back: a vector as "1;0.5;0", the rest as above. The field's reflected type
+// says which it is; without one, the text does.
+std::string fieldCellText(const Json& v) {
+    if (!v.is_array()) return cellText(v);
+    std::string out;
+    for (const Json& part : v) out += (out.empty() ? "" : ";") + cellText(part);
+    return out;
+}
+Json fieldCellValue(const std::string& component, const std::string& field, const std::string& text) {
+    const TypeInfo* type = findType(component);
+    const FieldInfo* f = type ? type->field(field) : nullptr;
+    if (f && f->type == FieldType::String) return text;
+    if (f && f->type == FieldType::Bool && (text == "1" || text == "0")) return text == "1";
+    if (text.find(';') == std::string::npos) return cellValue(text);
+    Json list = Json::array();
+    for (const auto part : std::views::split(text, ';')) {
+        Json v = cellValue(std::string(part.begin(), part.end()));
+        if (!v.is_number()) return text;
+        list.push_back(std::move(v));
+    }
+    return list;
+}
+
 // The rows of a bound table, read from its files, as a table (column order: as first met).
 bool readFiles(const Entry& e, DataTable& out, std::string& error) {
     if (!out.parse("id\n", error)) return false;
@@ -117,6 +141,12 @@ bool readFiles(const Entry& e, DataTable& out, std::string& error) {
         if (!sec) continue; // a file of the folder without this table's section
         const int row = out.addRow(p.stem().string());
         for (const auto& [key, v] : sec->items()) {
+            if (e.prefabs) {
+                if (v.is_object())
+                    for (const auto& [field, value] : v.items())
+                        if (!value.is_object()) out.setCell(row, out.addColumn(key + "." + field), fieldCellText(value));
+                continue;
+            }
             if (v.is_object() || v.is_array()) continue;
             out.setCell(row, out.addColumn(key), cellText(v));
         }
@@ -137,7 +167,8 @@ bool writeFiles(const Entry& e, const DataTable& t, const fs::path& dir, std::st
         Json& sec = e.section.empty() ? file : file[e.section];
         if (!sec.is_object()) sec = Json::object();
         const Json before = sec;
-        for (int c = 1; c < t.columnCount(); ++c) {
+        if (e.prefabs) rowIntoComponents(t, row, sec);
+        for (int c = 1; !e.prefabs && c < t.columnCount(); ++c) {
             const std::string& text = t.cell(row, c);
             if (text.empty()) sec.erase(t.columnName(c));
             else sec[t.columnName(c)] = cellValue(text);
@@ -188,6 +219,23 @@ void bindTableToFiles(std::string_view name, std::string_view folder, std::strin
     Entry& e = entryOf(name);
     e.inFiles = true, e.folder = std::string(folder), e.section = std::string(section);
     if (e.loaded) load(name, e, nullptr); // read before the binding: from the files now (the listeners at the next poll)
+}
+
+void bindTableToPrefabs(std::string_view name, std::string_view folder) {
+    entryOf(name).prefabs = true;
+    bindTableToFiles(name, folder, "components");
+}
+
+void rowIntoComponents(const DataTable& table, int row, Json& components) {
+    for (int c = 1; c < table.columnCount(); ++c) {
+        const std::string& column = table.columnName(c);
+        const std::size_t dot = column.rfind('.');
+        if (dot == std::string::npos) continue;
+        const std::string component = column.substr(0, dot), field = column.substr(dot + 1);
+        const std::string& text = table.cell(row, c);
+        if (!text.empty()) components[component][field] = fieldCellValue(component, field, text);
+        else if (const auto it = components.find(component); it != components.end()) it->erase(field);
+    }
 }
 
 bool dataTableInFiles(std::string_view name) {

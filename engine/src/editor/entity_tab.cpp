@@ -12,6 +12,7 @@
 #include <dangine/editor/bench_inspector.h>
 #include <dangine/editor/frames.h>
 #include <dangine/editor/studio_workspace.h>
+#include <dangine/prefab_files.h>
 #include <dangine/prefabs.h>
 #include <dangine/primitive_prefabs.h>
 #include <dangine/probe.h>
@@ -47,6 +48,7 @@ struct State {
     bool frame = false;         // and turn the view to its size (a new pick, not a Reset)
     EntityId root = kNoEntity;  // what was built
     EntityId picked = kNoEntity; // whose components show: the root, or one of its children
+    PrefabCopy made;            // what the root was like when built: Save writes what differs
     BenchInspector inspector;   // its components' sections; the one clicked has its shapes drawn
     std::string filter;
     std::string message;
@@ -125,11 +127,24 @@ void buildPicked(Scene& own) {
     s.root = own.prefabs.create(s.kind, glm::vec3(0.0f));
     s.picked = s.root;
     s.inspector.filesButton = s.inspector.addRemove = true;
+    s.inspector.saves = !prefabFilePath(s.kind).empty();
     s.message = s.root == kNoEntity ? "Nothing was built for " + s.kind : "";
     if (s.root == kNoEntity) return;
     applyTweaks(own, s.root); // as a level does after its recipe (levels.cpp)
     if (Transform* t = own.registry.get<Transform>(s.root)) t->position = glm::vec3(0.0f); // a tweaked position is a level's place, not the bench's
     if (PrevPose* p = own.registry.get<PrevPose>(s.root)) p->position = glm::vec3(0.0f);
+    s.made = rememberPrefab(own, s.root);
+}
+
+// The copy's changes into its prefab's file, then the copy made again from it.
+bool saveBuilt() {
+    State& s = st();
+    if (!s.scene || s.root == kNoEntity || !s.scene->registry.alive(s.root)) return s.message = "Nothing on the bench", false;
+    std::string message;
+    const bool ok = savePrefabFile(*s.scene, s.root, s.kind, s.made, message);
+    if (ok) buildPicked(*s.scene);
+    s.message = message;
+    return ok;
 }
 
 // The view onto the whole of what was built.
@@ -274,8 +289,19 @@ void componentsPanel() {
     if (!s.message.empty()) ImGui::TextWrapped("%s", s.message.c_str());
     if (!s.scene || s.root == kNoEntity || !s.scene->registry.alive(s.root)) return ImGui::TextDisabled("Pick a prefab at the left");
     if (ImGui::Button("Reset")) s.build = true;
-    tooltip("Builds it again from its recipe: this copy, and anything changed on it, goes.");
+    tooltip(s.inspector.saves ? "Builds it again from its file: this copy, and anything changed on it since the last Save, goes."
+                              : "Builds it again from its recipe: this copy, and anything changed on it, goes.");
+    ImGui::SameLine();
+    ImGui::BeginDisabled(!s.inspector.saves);
+    const bool save = ImGui::Button("Save");
+    ImGui::EndDisabled();
+    tooltip(s.inspector.saves ? std::format("Writes what you changed on {} (values, components added or removed) into assets/{}. The game uses it for every one it makes "
+                                            "from now on; those already in an open level change when it loads again.\n\nChanges to its child entities are not saved: "
+                                            "its file holds only the prefab itself.", s.kind, prefabFilePath(s.kind))
+                              : s.kind + " has no prefab file: it is made by a recipe in the code, so there is nothing to save into.",
+            ImGuiHoveredFlags_AllowWhenDisabled);
     benchComponentsUi(*s.scene, s.root, s.picked, s.inspector, s.kind);
+    if (save) saveBuilt(); // after the components: it makes the entity again
 }
 
 void viewPanel(Renderer* r) {
@@ -371,6 +397,22 @@ void registerEntityTab() {
                              if (!s.scene || !s.scene->registry.alive(s.picked)) return void(out += "nothing on the bench\n");
                              const bool ok = a[1] == "add" ? addComponentByName(*s.scene, s.picked, a[2]) : a[1] == "remove" && removeComponentByName(*s.scene, s.picked, a[2]);
                              out += ok ? "done\n" : "not done: no such component, or it is there already (add) or not there (remove)\n";
+                         });
+    console().addCommand("ed_entity_set", "ed_entity_set <Component.field> <value>: changes a field of the entity picked on the studio's Entity tab bench (value as JSON, or text)",
+                         [](const Console::Args& a, std::string& out) {
+                             State& s = st();
+                             const std::size_t dot = a.size() > 2 ? a[1].rfind('.') : std::string::npos;
+                             if (dot == std::string::npos || !s.scene || !s.scene->registry.alive(s.picked)) return void(out += "ed_entity_set <Component.field> <value>, with a prefab on the bench\n");
+                             const TypeInfo* t = findType(a[1].substr(0, dot));
+                             const FieldInfo* f = t && t->component && t->has(s.scene->registry, s.picked) ? t->field(a[1].substr(dot + 1)) : nullptr;
+                             nlohmann::json value = nlohmann::json::parse(a[2], nullptr, false);
+                             if (value.is_discarded()) value = a[2];
+                             out += f && fieldFromJson(*f, t->get(s.scene->registry, s.picked), value) ? "done\n" : "not done: no such field on it, or not its kind of value\n";
+                         });
+    console().addCommand("ed_entity_save", "ed_entity_save: saves the changes made on the studio's Entity tab bench into the prefab's file (its Save button)",
+                         [](const Console::Args&, std::string& out) {
+                             saveBuilt();
+                             out += st().message + "\n";
                          });
     setStudioWorkspace("Entity", {.workspace = workspace,
                                   .render = [](Renderer& r, Scene* game) {

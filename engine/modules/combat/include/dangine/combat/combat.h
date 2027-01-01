@@ -33,6 +33,9 @@ CombatStats& stats();
 // The cvar cb_friendly_fire, the watches (cb_*) and the commands (cb_fire, cb_drop, cb_explode,
 // cb_hit, cb_list). Clears the stats; the defined weapons and the subscribers stay.
 void registerCombat(Scene& scene);
+// The module's components a designer tunes, for the inspector, the tweaks and prefab files (reflect.h,
+// prefab_files.h). Once; registerCombat calls it, a game does when it reads prefab files before a scene runs.
+void registerCombatReflection();
 
 // Drops every defined projectile and explosion and every subscriber (tests).
 void resetCombat();

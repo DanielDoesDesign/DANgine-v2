@@ -274,8 +274,8 @@ void Editor::componentsUi(Scene& scene, EntityId e, BenchInspector* bench) {
     const std::vector<ComponentType> comps = componentTypes(scene, e);
     const bool tweakable = std::ranges::any_of(comps, [&](const ComponentType& c) { const TypeInfo* t = reflectionOf(scene, e, c); return t && !t->live; });
     if (bench) {
-        ImGui::TextDisabled("Edits change this copy only");
-        ImGui::SetItemTooltip("Nothing is saved and the game does not see it: Reset brings the recipe's values back.\nTo keep one, right click its field.");
+        ImGui::TextDisabled(bench->saves ? "Edits change this copy until you press Save" : "Edits change this copy only");
+        ImGui::SetItemTooltip(bench->saves ? "Save writes them into the prefab's file, for every one the game makes from then on.\nReset brings the file's values back." : "Nothing is saved and the game does not see it: Reset brings the recipe's values back.\nTo keep one, right click its field.");
     } else if (tweakable && kTweaksEnabled) {
         const Name* name = reg.get<Name>(e);
         const LevelRef* ref = reg.get<LevelRef>(e);

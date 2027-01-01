@@ -6,6 +6,7 @@
 #include <dangine/console.h>
 #include <dangine/cvar.h>
 #include <dangine/devtools.h>
+#include <dangine/prefab_files.h>
 #include <dangine/reflect.h>
 
 #include <format>
@@ -51,18 +52,22 @@ bool vec3At(const Console::Args& a, std::size_t at, glm::vec3& v) {
 }
 } // namespace
 
-// The module's components a designer tunes, for the inspector and the tweaks (reflect.h): once.
-static void reflectCombat() {
+void registerCombatReflection() {
     static bool done = false;
     if (done) return;
     done = true;
     DANGINE_REFLECT_COMPONENT(Health, DANGINE_FIELD(value), DANGINE_FIELD(max));
     DANGINE_REFLECT_COMPONENT(Hurtbox, DANGINE_FIELD(radius, "Radius", 0.0f, 2.0f), DANGINE_FIELD(height, "Height", 0.0f, 4.0f));
     DANGINE_REFLECT_COMPONENT(Team, DANGINE_FIELD(id, "Team", 0.0f, 8.0f));
+    // A prefab file gives the health a thing has at most: it starts with all of it, unless the file says less.
+    finishPrefabsWith<Health>([](Scene& s, EntityId e, const PrefabComponents& file) {
+        const auto h = file.find("Health");
+        if (h == file.end() || !h->contains("value")) s.registry.get<Health>(e)->value = s.registry.get<Health>(e)->max;
+    });
 }
 
 void registerCombat(Scene& scene) {
-    reflectCombat();
+    registerCombatReflection();
     // Where hits find it: the hurtbox's upright capsule (drawn as its cylinder), red.
     registerComponentShape<Hurtbox>("Hurtbox", [](const Hurtbox& h, const Registry&, EntityId, ShapeList& out) {
         out.push_back(ComponentShape::cylinder(glm::vec3(0.0f), h.radius, h.height, {1.0f, 0.35f, 0.3f, 1.0f}));

@@ -87,7 +87,7 @@ void removeModal(Scene& scene, EntityId e, BenchInspector& inspector) {
         ImGui::TextDisabled("%s", help.c_str());
         ImGui::PopTextWrapPos();
     }
-    ImGui::TextDisabled("Only from this copy on the bench. Reset brings it back.");
+    ImGui::TextDisabled("%s", inspector.saves ? "From this copy, until you press Save. Reset brings it back." : "Only from this copy on the bench. Reset brings it back.");
     bool close = false;
     if (ImGui::Button("Remove")) {
         removeComponentByName(scene, e, inspector.removing);
@@ -106,7 +106,8 @@ void removeModal(Scene& scene, EntityId e, BenchInspector& inspector) {
 void addComponentButton(Scene& scene, EntityId e, BenchInspector& inspector) {
     ImGui::Spacing();
     if (ImGui::Button("Add component", ImVec2(-FLT_MIN, 0.0f))) inspector.addFilter.clear(), ImGui::OpenPopup("##add_component");
-    tooltip("Puts another component on this copy, with its starting values. Nothing is saved: Reset takes it off again.\n\n"
+    tooltip(std::string("Puts another component on this copy, with its starting values. ") +
+            (inspector.saves ? "Save writes it into the prefab's file" : "Nothing is saved") + ": Reset takes it off again.\n\n"
             "No gameplay runs on the bench, so it will not act here. Some components also expect others beside them, or data only the game's recipe gives.");
     ImGui::SetNextWindowSize(ImVec2(ImGui::GetFontSize() * 22.0f, ImGui::GetFontSize() * 24.0f));
     if (!ImGui::BeginPopup("##add_component")) return;

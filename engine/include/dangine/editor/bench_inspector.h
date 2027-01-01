@@ -29,6 +29,7 @@ struct BenchInspector {
     std::string removing;   // the component (full name) whose X asked "are you sure"
     std::set<std::string> added; // "entity Component" put on here by hand, not by the recipe: cannot be kept. Cleared with `before`
     std::string addFilter;
+    bool saves = false;  // the tab can save the copy into its prefab's file (prefab_files.h)
     bool filesButton = false; // "Files that use it" under a component's fields (the Entity tab)
     // Filled by benchComponentsUi:
     std::function<std::string(const ComponentType&)> tip;  // a component's tooltip
