@@ -71,6 +71,8 @@ TEST_CASE("prefab files: a table over them") {
     REQUIRE(t);
     CHECK(t->getString(t->findRow("hut"), "Tint.color") == "1;0.5;0");
     CHECK(t->getString(t->findRow("wall"), "Tint.color") == "");
+    REQUIRE(tableType("test_prefabs"));
+    CHECK(tableType("test_prefabs")->field("Health.max")->type == FieldType::Int);
     t->setCell(t->findRow("hut"), t->findColumn("Health.max"), "300"); // an edit not saved: the next one made has it
     Scene scene;
     CHECK(scene.registry.get<combat::Health>(spawnPrefabFile(scene, "hut", {}))->max == 300);

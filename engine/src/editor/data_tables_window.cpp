@@ -9,6 +9,8 @@
 // edits, sync() puts the edits back and raises the "changed on disk" notice (Reload / Keep mine).
 #include <dangine/editor/data_tables_window.h>
 
+#include "entity_tab_ui.h"
+
 #include <dangine/data_tables.h>
 #include <dangine/editor/asset_picker.h>
 #include <dangine/editor/editor.h>
@@ -170,10 +172,18 @@ const std::string& columnHelp(const std::string& table, const std::string& colum
         const auto written = std::filesystem::last_write_time(source().helpFile ? source().helpFile() : std::filesystem::path(), ec);
         if (!ec && written != st.helpWritten) loadHelp(st);
     }
-    const auto t = st.help.find(table);
-    if (t == st.help.end()) return none;
-    const auto c = t->second.find(column);
-    return c == t->second.end() ? none : c->second;
+    if (const auto t = st.help.find(table); t != st.help.end())
+        if (const auto c = t->second.find(column); c != t->second.end()) return c->second;
+    const std::size_t dot = column.rfind('.'); // a prefab table's "Health.max" (prefab_files.h): what the component is
+    if (dot == std::string::npos) return none;
+    static std::map<std::string, std::string> texts;
+    const auto [it, isNew] = texts.try_emplace(column);
+    if (isNew) {
+        const std::string component = column.substr(0, dot), about = entitytab::componentHelp(component.substr(component.rfind(':') + 1));
+        it->second = std::format("{} of the component {}.{}{}\nBlank: it lacks that component, or keeps the starting value.", column.substr(dot + 1), component,
+                                 about.empty() ? "" : " ", about);
+    }
+    return it->second;
 }
 
 DataTable* tableOf(const Sheet& s) { return source().table ? source().table(s.name) : nullptr; }
@@ -480,7 +490,7 @@ bool saveRow(Sheet& s, const std::string& id) {
     DataTable* t = tableOf(s);
     const int r = t ? t->findRow(id) : -1;
     const auto it = s.savedRows.find(id);
-    if (r < 0 || it == s.savedRows.end()) return s.status = std::format("{}.csv has no row {} yet: Save the table", s.name, id), false;
+    if (r < 0 || it == s.savedRows.end()) return s.status = std::format("{} has no row {} yet: Save the table", s.name, id), false;
     if (!source().write) return s.status = "this game's tables save whole: Save the table", false;
     DataTable file = s.saved;
     for (int c = 1; c < t->columnCount(); ++c)
@@ -495,7 +505,7 @@ bool saveRow(Sheet& s, const std::string& id) {
     const std::string text = t->serialize();
     s.dirty = text != s.savedText;
     s.mine = s.dirty ? text : std::string();
-    s.status = std::format("saved row {} into {}.csv", id, s.name);
+    s.status = std::format("saved row {} of {}", id, s.name);
     return true;
 }
 
@@ -919,6 +929,8 @@ void registerDataTablesCommands() {
         static std::vector<std::string> shown;
         const std::string list = tableColumnChoices(table, column);
         shown = list.empty() ? std::vector<std::string>{} : paramChoices(list);
+        const TypeInfo* type = list.empty() ? tableType(table) : nullptr;
+        if (const FieldInfo* f = type ? type->field(column) : nullptr) shown = f->choices; // an enum's names (reflect.h)
         return shown;
     };
     registerDataTablesCommands(std::move(src));

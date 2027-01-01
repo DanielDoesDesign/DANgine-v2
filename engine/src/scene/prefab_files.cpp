@@ -10,6 +10,7 @@
 #include <dangine/tweaks.h>
 
 #include <algorithm>
+#include <deque>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -125,11 +126,32 @@ bool writeJson(const fs::path& path, const Json& file, std::string& error) {
     return true;
 }
 
+// Says what each column of a prefab table is: its component field's type, for the tables window's cells, and
+// the link that shows a cell's tweak in the inspector and spreads it to the live entities (tweaks.h).
+void describeColumns(const std::string& table, const DataTable& t) {
+    static std::deque<TypeInfo> types; // kept: the tables window holds on to them
+    TypeInfo row{.name = table};
+    for (int c = 1; c < t.columnCount(); ++c) {
+        const std::string& column = t.columnName(c);
+        const std::size_t dot = column.rfind('.');
+        const TypeInfo* type = dot == std::string::npos ? nullptr : findType(column.substr(0, dot));
+        const FieldInfo* f = type ? type->field(column.substr(dot + 1)) : nullptr;
+        if (!f) continue;
+        row.fields.push_back(*f);
+        row.fields.back().name = column;
+        linkTableColumn(type->name, f->name, table, column);
+    }
+    const TypeInfo* before = tableType(table);
+    if (!before || !std::ranges::equal(before->fields, row.fields, {}, &FieldInfo::name, &FieldInfo::name)) reflectTable(table, types.emplace_back(std::move(row)));
+}
+
 } // namespace
 
 void addPrefabFolder(std::string_view table, std::string_view folder) {
     bindTableToPrefabs(table, folder);
-    if (std::ranges::find(folders(), table, &Folder::table) == folders().end()) folders().push_back({.table = std::string(table), .path = std::string(folder)});
+    if (std::ranges::find(folders(), table, &Folder::table) != folders().end()) return;
+    folders().push_back({.table = std::string(table), .path = std::string(folder)});
+    onDataTableChanged(table, [name = std::string(table)](const DataTable& t) { describeColumns(name, t); });
 }
 
 std::vector<std::string> prefabFilesOf(std::string_view table) {

@@ -10,7 +10,7 @@
 // default. Every folder of prefab files is also a data table (data_tables.h), a row per prefab and a column
 // per field ("Health.max"), so the Tables tab and its tweaks work on the same values.
 //
-//   addPrefabFolder("buildings", "prefabs/buildings");          // once, before the table is read
+//   addPrefabFolder("buildings", "prefabs/buildings");          // once, after the components are reflected
 //   finishPrefabsWith<Building>([](Scene& s, EntityId e, const PrefabComponents&) { ... }); // its collision box
 //   const EntityId e = spawnPrefabFile(scene, "turret", at, yawDeg);
 //   Building b;  readPrefabComponent("turret", b);              // its values, with nothing made
@@ -33,7 +33,8 @@ namespace dangine {
 struct Scene;
 using PrefabComponents = nlohmann::ordered_json; // component name -> its fields
 
-// The files of assets/<folder> are prefabs, and the data table `table`.
+// The files of assets/<folder> are prefabs, and the data table `table`. Once the components are reflected:
+// their fields say what each column holds.
 void addPrefabFolder(std::string_view table, std::string_view folder);
 // The prefabs of a folder, by its table, in file name order.
 std::vector<std::string> prefabFilesOf(std::string_view table);
