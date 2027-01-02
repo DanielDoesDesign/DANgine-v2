@@ -6,9 +6,7 @@
   "visual": {
     "system": "three_piece",
     "visual_type": "PlayableCharacter",
-    "visual_id": "MaleNoGun",
     "legs_sheet": "assets/sprites/player/legs.json",
-    "torso_sheet": "assets/sprites/player/torso.json",
-    "head_mesh": ""
+    "torso_sheet": "assets/sprites/player/torso.json"
   }
 }

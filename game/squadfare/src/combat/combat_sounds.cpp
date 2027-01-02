@@ -40,7 +40,7 @@ EntityId gunSoundOf(Scene& scene, EntityId shooter) {
 }
 } // namespace
 
-void playGunSound(Scene& scene, EntityId shooter, const GunSpec& gun) {
+void playGunSound(Scene& scene, EntityId shooter, const Gun& gun) {
     const std::string event = gun.id + "_fire";
     if (!findSoundEvent(event)) return;
     emitSound(scene, gunSoundOf(scene, shooter), event);

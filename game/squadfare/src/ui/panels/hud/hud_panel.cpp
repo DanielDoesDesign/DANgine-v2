@@ -35,7 +35,7 @@ namespace cb = dangine::combat;
 namespace {
 
 // _get_ammo_text: "current / max", "∞" without an ammo type ("inf": the pixel font has no ∞), "-- / --" for no gun.
-std::string ammoText(const GunSpec* gun, const Inventory* inv) {
+std::string ammoText(const Gun* gun, const Inventory* inv) {
     if (!gun) return "-- / --";
     const AmmoType* ammo = gun->ammo.empty() ? nullptr : findAmmoType(gun->ammo);
     if (!ammo) return "inf";
@@ -104,7 +104,7 @@ public:
         const Inventory* inv = reg.get<Inventory>(player);
         const GunController* guns = reg.get<GunController>(player); // the possessed agent's
         for (int slot = 1; slot <= 3; ++slot) {
-            const GunSpec* gun = guns ? guns->inSlot(slot) : nullptr;
+            const Gun* gun = guns ? guns->inSlot(slot) : nullptr;
             const std::string id = std::format("slot{}", slot);
             text(id + "_name", gun ? gun->name : "Empty");
             text(id + "_ammo", ammoText(gun, inv));

@@ -16,13 +16,13 @@ struct LaserTrace {
     glm::vec3 end{0.0f};
     bool wall = false; // ended on the level
 };
-LaserTrace laserTrace(dangine::Scene& scene, const glm::vec3& muzzle, const glm::vec3& dir, const GunSpec& gun, dangine::EntityId shooter);
+LaserTrace laserTrace(dangine::Scene& scene, const glm::vec3& muzzle, const glm::vec3& dir, const Gun& gun, dangine::EntityId shooter);
 // The shotgun's spread (shotgun.cpp): the direction `degrees` off `forward`, `spin` radians round it.
 glm::vec3 coneDirection(const glm::vec3& forward, float degrees, float spin);
 // What the repair gun would heal (repair_gun.cpp): the damaged building or teammate nearest the aim
 // within `latch`, within `reach` of the shooter; with none, the shooter itself when it is hurt.
 // kNoEntity: nothing to heal, it does not fire.
-dangine::EntityId repairTarget(dangine::Scene& scene, dangine::EntityId shooter, const glm::vec3& shooterAt, const glm::vec3& aim, const GunSpec& gun);
+dangine::EntityId repairTarget(dangine::Scene& scene, dangine::EntityId shooter, const glm::vec3& shooterAt, const glm::vec3& aim, const Gun& gun);
 
 void registerProjectileLauncher(); // guns/projectile_launcher.cpp: "projectile"
 void registerShotgun();            // guns/shotgun/shotgun.cpp: "shotgun"

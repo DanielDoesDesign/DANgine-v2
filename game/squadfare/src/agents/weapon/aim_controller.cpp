@@ -100,7 +100,7 @@ void aimSystem(Scene& scene) {
     const CollisionWorld& level = scene.world.collision;
     reg.each<AimController, Intent, Transform>([&](EntityId e, AimController& a, Intent& in, const Transform& t) {
         const GunController* guns = reg.get<GunController>(e);
-        const GunSpec* gun = guns ? guns->active() : nullptr;
+        const Gun* gun = guns ? guns->active() : nullptr;
         a.radius = gun ? gunAim(gun->id).radius : kDefaultAimRadius; // update_aim_radius
         a.body = t.position;
         a.valid = in.hasAim;
@@ -146,7 +146,7 @@ void drawAimPrediction(Scene& scene, const GunSystem& guns) {
     if (!g_predict || !g_predict->asBool()) return;
     const std::optional<ShotPlan> shot = guns.plan(scene, scene.playerEntity); // the possessed agent's
     if (!shot || !shot->gun) return;
-    const GunSpec& gun = *shot->gun;
+    const Gun& gun = *shot->gun;
     const EntityId me = scene.playerEntity;
     if (gun.fire == "projectile") {
         const combat::ProjectileSpec* spec = combat::findProjectile(gun.projectile);

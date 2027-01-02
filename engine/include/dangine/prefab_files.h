@@ -51,6 +51,16 @@ template <class T> bool readPrefabComponent(std::string_view id, T& out) {
     return type && readPrefabComponent(id, *type, &out);
 }
 
+// Writes the fields of `value` that differ from the prefab's component into its file (an editor of one
+// component: a gun's). A tweak left on a field written goes: the file holds it now.
+// `before`: the component as the file has it.
+bool writePrefabComponent(std::string_view id, const TypeInfo& type, const void* before, const void* value, std::string& message);
+template <class T> bool writePrefabComponent(std::string_view id, const T& value, std::string& message) {
+    T before;
+    readPrefabComponent(id, before);
+    return writePrefabComponent(id, *typeOf<T>(), &before, &value, message);
+}
+
 // The prefab as an entity: Name, Transform (at `position`, facing `yawDeg`), its file's components, then what
 // finishes them. kNoEntity: no such prefab file.
 EntityId spawnPrefabFile(Scene& scene, std::string_view id, const glm::vec3& position, float yawDeg = 0.0f);

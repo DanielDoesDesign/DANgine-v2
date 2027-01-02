@@ -145,6 +145,24 @@ void describeColumns(const std::string& table, const DataTable& t) {
     if (!before || !std::ranges::equal(before->fields, row.fields, {}, &FieldInfo::name, &FieldInfo::name)) reflectTable(table, types.emplace_back(std::move(row)));
 }
 
+// Writes a prefab's file (the source tree's and the one next to the game), forgets the tweaks of the fields
+// it now holds (`settled`, "Health.max": a tweak left on one would hide it), and reads the folder again.
+bool commitFile(const Folder& folder, std::string_view id, const Json& file, const std::vector<std::string>& settled, std::string& error) {
+    const std::string name = std::string(id) + ".json", table = folder.table;
+    if (!sourceAssets().empty() && !writeJson(sourceAssets() / folder.path / name, file, error)) return false;
+    if (!writeJson(fs::path(executableDir()) / "assets" / folder.path / name, file, error)) return false;
+    std::vector<std::string> keys;
+    for (const Tweak& t : tweaks()) {
+        const bool here = t.scope == Tweak::Scope::Cell ? t.table == table && t.row == id : t.scope == Tweak::Scope::Kind && t.kind == id;
+        const std::string field = t.scope == Tweak::Scope::Cell ? t.column : t.component + "." + t.field;
+        if (here && std::ranges::find(settled, field) != settled.end()) keys.push_back(t.key());
+    }
+    for (const std::string& key : keys) dropTweak(key);
+    std::string ignored;
+    reloadDataTable(table, ignored);
+    return true;
+}
+
 } // namespace
 
 void addPrefabFolder(std::string_view table, std::string_view folder) {
@@ -178,6 +196,23 @@ bool readPrefabComponent(std::string_view id, const TypeInfo& type, void* out) {
     if (!all || it == all->end()) return false;
     for (const auto& [name, value] : it->items())
         if (const FieldInfo* f = type.field(name)) fieldFromJson(*f, out, value);
+    return true;
+}
+
+bool writePrefabComponent(std::string_view id, const TypeInfo& type, const void* before, const void* value, std::string& message) {
+    const Folder* folder = folderOf(id);
+    Json file;
+    if (!folder || !readJson(dataTablePath(folder->table) / (std::string(id) + ".json"), file)) return message = std::format("{} has no prefab file that reads", id), false;
+    std::vector<std::string> settled;
+    for (const FieldInfo& f : type.fields) {
+        const nlohmann::json now = fieldToJson(f, value);
+        if (now == fieldToJson(f, before)) continue;
+        file["components"][type.name][f.name] = Json(now);
+        settled.push_back(type.name + "." + f.name);
+    }
+    if (settled.empty()) return message = "Nothing to save: no value was changed", true;
+    if (!commitFile(*folder, id, file, settled, message)) return false;
+    message = std::format("Saved {}.json", id);
     return true;
 }
 
@@ -256,19 +291,7 @@ bool savePrefabFile(const Scene& scene, EntityId e, std::string_view id, const P
     }
     if (changes.empty()) return message = "Nothing to save: no value was changed by hand", true;
 
-    std::string error;
-    if (!sourceAssets().empty() && !writeJson(sourceAssets() / folder->path / name, file, error)) return message = error, false;
-    if (!writeJson(fs::path(executableDir()) / "assets" / folder->path / name, file, error)) return message = error, false;
-    // The file holds these now: a tweak left on one would hide it.
-    std::vector<std::string> keys;
-    for (const Tweak& t : tweaks()) {
-        const bool here = t.scope == Tweak::Scope::Cell ? t.table == folder->table && t.row == id : t.scope == Tweak::Scope::Kind && t.kind == id;
-        const std::string field = t.scope == Tweak::Scope::Cell ? t.column : t.component + "." + t.field;
-        if (here && std::ranges::find(settled, field) != settled.end()) keys.push_back(t.key());
-    }
-    for (const std::string& key : keys) dropTweak(key);
-    std::string ignored;
-    reloadDataTable(folder->table, ignored);
+    if (!commitFile(*folder, id, file, settled, message)) return false;
     message = std::format("Saved {}: ", name);
     for (std::size_t i = 0; i < changes.size(); ++i) message += (i ? ", " : "") + changes[i];
     return true;

@@ -68,32 +68,12 @@
       ]
     },
     {
-      "column": "system",
-      "row": "light_player",
-      "table": "visuals",
-      "value": "one_piece",
-      "was": "three_piece"
-    },
-    {
-      "column": "visual_id",
-      "row": "light_player",
-      "table": "visuals",
-      "value": "",
-      "was": "MaleNoGun"
-    },
-    {
-      "column": "system",
-      "row": "zombie_scout",
-      "table": "visuals",
-      "value": "three_piece",
-      "was": "one_piece"
-    },
-    {
-      "column": "proto_mesh",
-      "row": "zombie_scout",
-      "table": "visuals",
-      "value": "",
-      "was": "assets/models/mobs/ghost/ghost.obj"
+      "component": "Hurtbox",
+      "field": "radius",
+      "index": 46,
+      "level": "riverlands",
+      "value": 0.4,
+      "was": 0.4
     }
   ]
 }

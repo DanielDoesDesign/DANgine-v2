@@ -23,9 +23,8 @@
     "loot": "basic_enemy"
   },
   "visual": {
-    "system": "one_piece",
+    "system": "three_piece",
     "visual_type": "EnemyMob",
-    "visual_id": "FemaleSpear",
-    "proto_mesh": "assets/models/mobs/ghost/ghost.obj"
+    "visual_id": "FemaleSpear"
   }
 }

@@ -1,7 +1,7 @@
 #pragma once
 // Turrets (gameplay/buildings/SmallTurret/small_turret.gd): a turret keeps one target, an enemy agent
 // within its detection radius (10 m), and fires at it every 0.5 s (the "turret_bullet" row of
-// assets/data/projectiles.csv: 30 m/s); when the target dies or leaves, the nearest other enemy.
+// assets/prefabs/projectiles: 30 m/s); when the target dies or leaves, the nearest other enemy.
 // Its Pivot (building_parts.h's BuildingPivot) turns to face the target, and shots leave from the
 // Muzzle on it. Only the small turret shoots: the source's big Turret (turret.gd) is a plain Building.
 #include <dangine/scene.h>

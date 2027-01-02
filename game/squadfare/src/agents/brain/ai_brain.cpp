@@ -48,11 +48,10 @@ struct AiBrainState {
 
 constexpr dangine::log::Channel kAiLog{"ai"};
 
-// guns.csv's repair gun's slot (its fire mode "repair"); 6 when the table has none.
+// The repair gun's slot (its fire mode "repair"); 6 when there is none.
 int repairSlot() {
-    if (const DataTable* t = dataTable("guns"))
-        for (int r = 0; r < t->rowCount(); ++r)
-            if (t->getString(r, "fire") == "repair") return t->getInt(r, "slot");
+    for (const Gun& g : gunKinds())
+        if (g.fire == "repair") return g.slot;
     return 6;
 }
 

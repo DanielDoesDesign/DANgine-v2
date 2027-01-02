@@ -1,9 +1,0 @@
-id,slot,name,fire,interval,speed,pellets,spread,range,damage,knockback,damp,pierce,heal,reach,latch,ammo,cost,base_ammo,classes
-machine_gun,1,Machine Gun,projectile,0.12,40,,,,,,,,,,,bullets,3,60,Light|Medium|Heavy
-grenade_launcher,2,Grenade Launcher,projectile,0.76,6.87,,,,,,,,,,,grenades,5,10,Medium|Heavy
-disc_launcher,3,Disc Launcher,projectile,1.85,6.53,,,,,,,,,,,discs,4,10,Light|Medium|Heavy
-shotgun,4,Shotgun,shotgun,0.8,,7,12,20,15,2,20,,,,,bullets,4,30,Light|Medium|Heavy
-laser_rifle,5,Laser Rifle,laser,1.2,,,,40,80,7.5,20,3,,,,,5,0,Light
-repair_gun,6,Repair Gun,repair,0.25,,,,,,,,,10,8,2,,50,0,Medium|Heavy
-plasma_launcher,7,Plasma Launcher,projectile,1.5,6,,,,,,,,,,,,6,0,Medium|Heavy
-mortar_gun,8,Mortar Gun,projectile,3.5,14,,,,,,,,,,,,8,0,Heavy

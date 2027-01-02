@@ -49,7 +49,8 @@ void dataTablesRowPanel();
 // One row of a table as the same form, for an inspector (the Agents and Weapons tabs): a field per
 // column, with the table's Save / Revert / Undo. An edit changes the live table (the game takes it at
 // once), not saved until Save. A note when the table or the row is not there.
-void dataTablesRowForm(std::string_view table, std::string_view row);
+// Only the columns that start with `columns`, when given: one component of a prefab ("GunAim.").
+void dataTablesRowForm(std::string_view table, std::string_view row, std::string_view columns = {});
 // The pinned rows (the tick in the Tables tab), every table's, editable: Quick Edit's Quick tables panel.
 void dataTablesQuickPanel();
 // A menu item (the studio's View menu, Quick Edit's menu) that opens and closes the window.

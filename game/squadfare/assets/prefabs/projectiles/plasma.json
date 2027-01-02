@@ -1,0 +1,29 @@
+{
+  "components": {
+    "Projectile": {
+      "speed": 6,
+      "lifetime": 5,
+      "radius": 0.15,
+      "gravity": 0,
+      "bounce": 0,
+      "damage": 60,
+      "knockback": 10,
+      "damp": 20,
+      "hit_type": "bullet",
+      "on_hit": "stop",
+      "on_world": "stop",
+      "on_expire": "stop"
+    },
+    "ProjectileLook": {
+      "mesh": "dot",
+      "radius": 0.07,
+      "height": 0,
+      "colour": [
+        1,
+        1,
+        1
+      ],
+      "shadow": 0.05
+    }
+  }
+}

@@ -30,7 +30,6 @@ add_library(squadfare_game STATIC
     src/gameplay_elements/training_target.cpp
     src/guns/explosions/explosions.cpp
     src/guns/gun.cpp
-    src/guns/gun_file.cpp
     src/guns/gun_controller.cpp
     src/guns/gun_visual.cpp
     src/guns/laser_rifle/laser_rifle.cpp

@@ -1175,7 +1175,7 @@ void dataTablesQuickPanel() {
 
 namespace {
 // A row of `s` as a form under its table's Save / Revert / Undo (the side panel, an inspector's).
-void rowForm(Sheet& s, int row, const char* pickNote) {
+void rowForm(Sheet& s, int row, const char* pickNote, std::string_view columns = {}) {
     DataTable& t = *tableOf(s);
     const float em = ImGui::GetFontSize();
     ImGui::Text("%s", s.name.c_str());
@@ -1205,13 +1205,14 @@ void rowForm(Sheet& s, int row, const char* pickNote) {
         return c < 0 ? std::string() : t.cell(row, c);
     };
     for (int c = 1; c < t.columnCount(); ++c) {
+        if (!t.columnName(c).starts_with(columns)) continue;
         if (!tableColumnShown(s.name, t.columnName(c), cellOf)) continue; // not a field of the choice made
         const std::string locked = tableColumnLocked(s.name, t.columnName(c));
         ImGui::TableNextRow();
         ImGui::PushID(c);
         ImGui::TableSetColumnIndex(0);
         ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted(t.columnName(c).c_str());
+        ImGui::TextUnformatted(t.columnName(c).c_str() + columns.size());
         if (const std::string& help = columnHelp(s.name, t.columnName(c)); !help.empty()) ImGui::SetItemTooltip("%s", help.c_str());
         ImGui::TableSetColumnIndex(1);
         std::string was;
@@ -1235,12 +1236,12 @@ void dataTablesRowPanel() {
     rowForm(s, s.selected, "Click a row's id to edit it here.");
 }
 
-void dataTablesRowForm(std::string_view table, std::string_view row) {
+void dataTablesRowForm(std::string_view table, std::string_view row, std::string_view columns) {
     if (!dataTablesRegistered()) return ImGui::TextDisabled("No data tables");
     Sheet* s = findSheet(table);
     if (!s || !tableOf(*s)) return ImGui::TextDisabled("No table %.*s", static_cast<int>(table.size()), table.data());
     ImGui::PushID(s->name.c_str());
-    rowForm(*s, tableOf(*s)->findRow(row), std::format("{} has no row '{}'", s->name, row).c_str());
+    rowForm(*s, tableOf(*s)->findRow(row), std::format("{} has no row '{}'", s->name, row).c_str(), columns);
     ImGui::PopID();
 }
 

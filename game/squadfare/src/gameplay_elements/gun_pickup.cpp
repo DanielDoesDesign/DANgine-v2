@@ -24,17 +24,17 @@ namespace {
 constexpr std::string_view kKind = "gun_pickup";
 
 const ParamSpec kParams[] = {
-    {"gun", ParamKind::Choice, "machine_gun", "the gun lying here (a guns.csv id)", "guns"},
+    {"gun", ParamKind::Choice, "machine_gun", "the gun lying here (a gun's id)", "guns"},
 };
 
-const GunSpec* specOf(const std::string& id) {
-    for (const GunSpec& g : gunSpecs())
+const Gun* specOf(const std::string& id) {
+    for (const Gun& g : gunKinds())
         if (g.id == id) return &g;
     return nullptr;
 }
 
 // The gun's model at its scale, its lowest point on the ground (the model's origin is the grip).
-void show(Scene& scene, EntityId e, const GunSpec& gun) {
+void show(Scene& scene, EntityId e, const Gun& gun) {
     Registry& reg = scene.registry;
     Transform* t = reg.get<Transform>(e);
     if (!t) return;
@@ -53,7 +53,7 @@ void registerGunPickups(Scene& scene) {
     PrefabRegistry& p = scene.prefabs;
     registerParamChoices("guns", [] {
         std::vector<std::string> ids;
-        for (const GunSpec& g : gunSpecs()) ids.push_back(g.id);
+        for (const Gun& g : gunKinds()) ids.push_back(g.id);
         return ids;
     });
     p.names = [prev = std::move(p.names)]() -> const std::vector<std::string_view>& {
@@ -69,12 +69,12 @@ void registerGunPickups(Scene& scene) {
         reg.add<Name>(e, {std::string(kind)});
         reg.add<Transform>(e, {.position = at, .yawDeg = yawDeg});
         reg.add<GunPickup>(e, {.gun = kParams[0].fallback});
-        if (const GunSpec* g = specOf(kParams[0].fallback)) show(*s, e, *g);
+        if (const Gun* g = specOf(kParams[0].fallback)) show(*s, e, *g);
         return e;
     };
     p.look = [prev = std::move(p.look)](std::string_view kind) { // the default gun, as show() lays it
         if (kind != kKind) return prev ? prev(kind) : PrefabLook{};
-        const GunSpec* g = specOf(kParams[0].fallback);
+        const Gun* g = specOf(kParams[0].fallback);
         if (!g || g->model.empty()) return PrefabLook{};
         return PrefabLook{{{.kind = PrefabLook::Kind::Model, .path = g->model, .size = glm::vec3(g->scale), .ground = true}}};
     };
@@ -91,8 +91,8 @@ void registerGunPickups(Scene& scene) {
         GunPickup* pick = sc.registry.get<GunPickup>(e);
         if (!pick) return;
         pick->gun = entry.value("gun", std::string(kParams[0].fallback));
-        if (const GunSpec* g = specOf(pick->gun)) show(sc, e, *g);
-        else log::warn("gun_pickup: no gun '{}' in guns.csv", pick->gun);
+        if (const Gun* g = specOf(pick->gun)) show(sc, e, *g);
+        else log::warn("gun_pickup: no gun '{}' in assets/prefabs/guns", pick->gun);
     };
 }
 
@@ -102,7 +102,7 @@ void gunPickupSystem(Scene& scene) {
     const Transform* player = scene.playerEntity != kNoEntity ? reg.get<Transform>(scene.playerEntity) : nullptr;
     std::vector<EntityId> taken;
     reg.each<GunPickup>([&](EntityId e, GunPickup& pick) {
-        const GunSpec* g = specOf(pick.gun);
+        const Gun* g = specOf(pick.gun);
         const Transform* t = reg.get<Transform>(e);
         if (!g || !t) return;
         const ModelVisual* v = reg.get<ModelVisual>(e);

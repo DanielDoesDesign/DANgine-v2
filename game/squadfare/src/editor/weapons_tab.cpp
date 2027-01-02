@@ -3,7 +3,6 @@
 #include "editor/game_preview.h"
 
 #include "guns/gun.h"
-#include "guns/gun_file.h"
 
 #include <dangine/assets.h>
 #include <dangine/components.h>
@@ -16,6 +15,7 @@
 #include <dangine/editor/scale_field.h>
 #include <dangine/editor/studio_workspace.h>
 #include <dangine/particles/effect.h>
+#include <dangine/prefab_files.h>
 #include <dangine/scene.h>
 
 #include <imgui.h>
@@ -38,7 +38,7 @@ constexpr int kGrip = 0, kMuzzle = 1; // the points, in this order
 
 struct State {
     std::string open;           // the gun's id ("" none)
-    GunFile edit;               // its file as edited
+    Gun edit;                   // it as edited: its look and links
     std::vector<BenchPoint> points{{.name = "grip"}, {.name = "muzzle"}}; // edit.grip, edit.muzzle while editing
     bool dirty = false;
     std::string message;
@@ -52,35 +52,39 @@ State& st() {
 }
 
 BenchPoint toPoint(const char* name, const GunPoint& p) {
-    return {.name = name, .position = p.position, .pitchDeg = p.pitchDeg, .yawDeg = p.yawDeg, .rollDeg = p.rollDeg};
+    return {.name = name, .position = p.position, .pitchDeg = p.rotation.x, .yawDeg = p.rotation.y, .rollDeg = p.rotation.z};
 }
-GunPoint fromPoint(const BenchPoint& p) { return {.position = p.position, .pitchDeg = p.pitchDeg, .yawDeg = p.yawDeg, .rollDeg = p.rollDeg}; }
+GunPoint fromPoint(const BenchPoint& p) { return {.position = p.position, .rotation = {p.pitchDeg, p.yawDeg, p.rollDeg}}; }
 
 void openGun(const std::string& id) {
     State& s = st();
-    if (s.dirty) reloadGunFiles(); // the unsaved edit the running game held goes back to the file
-    GunFile f;
-    std::string error;
-    if (!loadGunFile(id, f, &error)) f = {}, f.id = id, s.message = error + ": a new one is saved on Save";
-    else s.message.clear();
-    s.open = id, s.edit = f, s.dirty = false;
-    s.points = {toPoint("grip", f.grip), toPoint("muzzle", f.muzzle)};
+    if (s.dirty) reloadGunKinds(); // the unsaved edit the running game held goes back to the file
+    s.open.clear(), s.edit = {}, s.dirty = false, s.message.clear();
+    for (const Gun& g : gunKinds())
+        if (g.id == id) s.open = id, s.edit = g;
+    s.points = {toPoint("grip", s.edit.grip), toPoint("muzzle", s.edit.muzzle)};
     s.bench.selectedPoint = kMuzzle;
+}
+
+// The look and links edited here onto the gun as it is now: its other values may have been edited in the tables since.
+Gun editedGun() {
+    const State& s = st();
+    Gun gun = s.edit;
+    for (const Gun& g : gunKinds())
+        if (g.id == s.open) gun = g;
+    gun.model = s.edit.model, gun.scale = s.edit.scale, gun.projectile = s.edit.projectile, gun.muzzleEffect = s.edit.muzzleEffect;
+    gun.grip = fromPoint(s.points[kGrip]), gun.muzzle = fromPoint(s.points[kMuzzle]);
+    return gun;
 }
 
 bool save() {
     State& s = st();
-    if (s.open.empty()) return false;
-    s.edit.grip = fromPoint(s.points[kGrip]), s.edit.muzzle = fromPoint(s.points[kMuzzle]);
-    std::string error;
-    if (!saveGunFile(s.edit, &error)) return s.message = error, false;
-    reloadGunFiles(); // the game's guns take it at once
+    if (s.open.empty() || !saveGun(editedGun(), s.message)) return false; // the game's guns take it at once
     s.dirty = false;
-    s.message = std::format("Saved guns/{}.json", s.open);
     return true;
 }
 
-// The ids of a table's rows (projectiles.csv).
+// The ids of a table's rows (the projectiles).
 std::vector<std::string> rowIds(const char* table) {
     std::vector<std::string> ids;
     if (const DataTable* t = dataTable(table))
@@ -134,9 +138,9 @@ void listPanel() {
     ImGui::PopStyleColor();
     if (s.dirty) ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.3f, 1.0f), "%s has unsaved changes", s.open.c_str());
     ImGui::BeginChild("##guns", ImVec2(0, 0), ImGuiChildFlags_Borders);
-    for (const GunSpec& g : gunSpecs())
+    for (const Gun& g : gunKinds())
         if (ImGui::Selectable(std::format("{}  {}##{}", g.slot, g.name, g.id).c_str(), g.id == s.open) && g.id != s.open) openGun(g.id);
-    if (gunSpecs().empty()) ImGui::TextDisabled("No guns in guns.csv");
+    if (gunKinds().empty()) ImGui::TextDisabled("No guns in assets/prefabs/guns");
     ImGui::EndChild();
 }
 
@@ -158,7 +162,7 @@ void gunPanel() {
     if (ImGui::Button("Revert")) openGun(s.open);
     ImGui::EndDisabled();
     ImGui::SameLine();
-    ImGui::TextDisabled("guns/%s.json%s", s.open.c_str(), s.dirty ? " *" : "");
+    ImGui::TextDisabled("%s%s", prefabFilePath(s.open).c_str(), s.dirty ? " *" : "");
     if (!s.message.empty()) ImGui::TextWrapped("%s", s.message.c_str());
     ImGui::PushItemWidth(-ImGui::GetFontSize() * 7.0f);
     ImGui::SeparatorText("Model");
@@ -174,7 +178,7 @@ void gunPanel() {
     ImGui::SetItemTooltip("The model's size in the hand and on the floor (one number: X, Y and Z stay together)");
     ImGui::SeparatorText("Links");
     edited(pickName("projectile", s.edit.projectile, rowIds("projectiles")));
-    ImGui::SetItemTooltip("What fire mode \"projectile\" launches (projectiles.csv); its look is the projectile's file");
+    ImGui::SetItemTooltip("What fire mode \"projectile\" launches (assets/prefabs/projectiles)");
     edited(pickName("muzzle effect", s.edit.muzzleEffect, particles::effectNames()));
     ImGui::SetItemTooltip("A particle effect (assets/effects) on each shot, at the muzzle (played from step 8 of the plan)");
     ImGui::SeparatorText("Points");
@@ -187,25 +191,23 @@ void gunPanel() {
         if (picked) edited(benchPointFields(p, 0.002f));
     }
     ImGui::PopItemWidth();
-    // Its rows in the tables kept a file per thing (the gun file's "aim", the projectile's own file):
-    // the table's form, live in the running game, saved by its own Save.
-    if (ImGui::CollapsingHeader("Aim (recoil)")) dataTablesRowForm("gun_aim", s.open);
+    // Another component of the gun's file, and one of its projectile's: their tables' forms, live in the
+    // running game, saved by their own Save.
+    if (ImGui::CollapsingHeader("Aim (recoil)")) dataTablesRowForm("guns", s.open, "GunAim.");
     if (!s.edit.projectile.empty() && ImGui::CollapsingHeader(std::format("Projectile look: {}###proj_look", s.edit.projectile).c_str()))
-        dataTablesRowForm("projectile_visuals", s.edit.projectile);
+        dataTablesRowForm("projectiles", s.edit.projectile, "ProjectileLook.");
 }
 
 // The open gun in the player's hand in the tab's running game (sf_weapon <id>): on a pick, and again
 // once the game is up after a launch (until the level answers, it is sent each frame). An edit shows
-// in the game as it is made (previewGunFile: the grip, the muzzle, the model...), saved or not.
+// in the game as it is made (previewGun: the grip, the muzzle, the model...), saved or not.
 void syncHeldGun() {
     static std::string held; // what the game said it holds
     if (!studioTabGameRunning()) return held.clear();
     State& s = st();
     const std::string& open = s.open;
     if (s.dirty) {
-        GunFile live = s.edit;
-        live.grip = fromPoint(s.points[kGrip]), live.muzzle = fromPoint(s.points[kMuzzle]);
-        previewGunFile(live);
+        previewGun(editedGun());
     }
     if (open.empty() || open == held) return;
     const std::string reply = console().exec("sf_weapon " + open);
@@ -259,7 +261,7 @@ void registerWeaponsTab() {
                                        hookBench();
                                        st().bench.render(r, game);
                                    },
-                                   .hint = "Weapons: pick a gun; " + Bench::hint() + "; Save writes assets/guns/<id>.json",
+                                   .hint = "Weapons: pick a gun; " + Bench::hint() + "; Save writes assets/prefabs/guns/<id>.json",
                                    .describe = [] { return describe() + "preview: " + previewDescribe("weapons"); },
                                    .game = previewStudioGame("weapons", true)}); // the game on the Preview's Launch button
 }

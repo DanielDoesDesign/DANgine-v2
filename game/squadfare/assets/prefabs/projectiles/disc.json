@@ -1,0 +1,32 @@
+{
+  "components": {
+    "Projectile": {
+      "speed": 10,
+      "lifetime": 2,
+      "radius": 0.1,
+      "gravity": 0,
+      "bounce": 0,
+      "damage": 8,
+      "knockback": 5,
+      "damp": 2.5,
+      "hit_type": "disc_direct",
+      "on_hit": "explode",
+      "on_world": "explode",
+      "on_expire": "stop",
+      "explosion": "disc_explosion"
+    },
+    "ProjectileLook": {
+      "mesh": "design",
+      "radius": 0.2,
+      "height": 0.03,
+      "design": "disc-projectile-1",
+      "colour": [
+        0.06,
+        0.2,
+        1
+      ],
+      "shadow": 0.3,
+      "effect": "disc_trail"
+    }
+  }
+}

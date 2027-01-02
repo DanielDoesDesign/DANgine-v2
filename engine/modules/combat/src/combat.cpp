@@ -59,6 +59,17 @@ void registerCombatReflection() {
     DANGINE_REFLECT_COMPONENT(Health, DANGINE_FIELD(value), DANGINE_FIELD(max));
     DANGINE_REFLECT_COMPONENT(Hurtbox, DANGINE_FIELD(radius, "Radius", 0.0f, 2.0f), DANGINE_FIELD(height, "Height", 0.0f, 4.0f));
     DANGINE_REFLECT_COMPONENT(Team, DANGINE_FIELD(id, "Team", 0.0f, 8.0f));
+    // A projectile as a prefab: the values of its spec, the flight itself left out.
+    {
+        using Self = ProjectileSpec;
+        const auto contact = [](const char* name, OnContact Self::*at) { return reflect::choice(name, at, {"explode", "stop", "pass", "bounce"}); };
+        std::vector<FieldInfo> fields{DANGINE_FIELD(speed), DANGINE_FIELD(lifetime), DANGINE_FIELD(radius), DANGINE_FIELD(gravity),
+                                      DANGINE_FIELD(bounce, "Bounce", 0.0f, 1.0f), DANGINE_FIELD(damage), DANGINE_FIELD(knockback), DANGINE_FIELD(damp),
+                                      DANGINE_FIELD(hitType), contact("onHit", &Self::onHit), contact("onWorld", &Self::onWorld),
+                                      contact("onExpire", &Self::onExpire), DANGINE_FIELD(explosion), DANGINE_FIELD(health), DANGINE_FIELD(impactDamage)};
+        for (FieldInfo& f : fields) f.at = [inSpec = f.at](void* p) { return inSpec(&static_cast<Projectile*>(p)->spec); };
+        reflectComponent<Projectile>("Projectile", std::move(fields));
+    }
     // A prefab file gives the health a thing has at most: it starts with all of it, unless the file says less.
     finishPrefabsWith<Health>([](Scene& s, EntityId e, const PrefabComponents& file) {
         const auto h = file.find("Health");

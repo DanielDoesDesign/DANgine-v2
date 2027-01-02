@@ -18,7 +18,7 @@
 namespace dangine::combat {
 
 // What a projectile does when it meets something, or when its lifetime runs out.
-enum class OnContact : std::uint8_t {
+enum class OnContact : int { // an int: reflected (reflect.h)
     Explode, // its explosion (if any) where it is, then gone
     Stop,    // gone (bullets)
     Pass,    // carries on (a grenade's direct hit: each target once)

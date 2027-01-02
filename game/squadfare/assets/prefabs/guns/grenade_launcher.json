@@ -1,0 +1,45 @@
+{
+  "components": {
+    "Gun": {
+      "name": "Grenade Launcher",
+      "slot": 2,
+      "fire": "projectile",
+      "projectile": "grenade",
+      "interval": 0.76,
+      "speed": 6.87,
+      "ammo": "grenades",
+      "cost": 5,
+      "base_ammo": 10,
+      "classes": "Medium|Heavy",
+      "model": "assets/models/guns/grenade_launcher/grenade_launcher.obj",
+      "scale": 1.0,
+      "grip": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "grip_rotation": [
+        0,
+        0,
+        0
+      ],
+      "muzzle": [
+        0.0,
+        -0.0132,
+        0.3204
+      ],
+      "muzzle_rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    "GunAim": {
+      "mode": "first_bounce",
+      "recoil": 0,
+      "recoil_max": 0,
+      "recoil_recover": 0,
+      "radius": 4.0
+    }
+  }
+}

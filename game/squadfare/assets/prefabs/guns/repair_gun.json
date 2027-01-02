@@ -1,0 +1,45 @@
+{
+  "components": {
+    "Gun": {
+      "name": "Repair Gun",
+      "slot": 6,
+      "fire": "repair",
+      "interval": 0.25,
+      "heal": 10,
+      "reach": 8,
+      "latch": 2,
+      "cost": 50,
+      "base_ammo": 0,
+      "classes": "Medium|Heavy",
+      "model": "assets/models/guns/repair_gun/repair_gun.obj",
+      "scale": 1.0,
+      "grip": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "grip_rotation": [
+        0,
+        0,
+        0
+      ],
+      "muzzle": [
+        0.0,
+        0.04,
+        0.14
+      ],
+      "muzzle_rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    "GunAim": {
+      "mode": "direct",
+      "recoil": 0,
+      "recoil_max": 0,
+      "recoil_recover": 0,
+      "radius": 6.0
+    }
+  }
+}

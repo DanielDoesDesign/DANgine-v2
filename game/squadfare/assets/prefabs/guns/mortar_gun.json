@@ -1,0 +1,44 @@
+{
+  "components": {
+    "Gun": {
+      "name": "Mortar Gun",
+      "slot": 8,
+      "fire": "projectile",
+      "projectile": "mortar",
+      "interval": 3.5,
+      "speed": 14,
+      "cost": 8,
+      "base_ammo": 0,
+      "classes": "Heavy",
+      "model": "assets/models/guns/mortar_gun/mortar_gun.obj",
+      "scale": 1.0,
+      "grip": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "grip_rotation": [
+        0,
+        0,
+        0
+      ],
+      "muzzle": [
+        0.0,
+        0.0998,
+        0.6052
+      ],
+      "muzzle_rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    "GunAim": {
+      "mode": "direct",
+      "recoil": 0,
+      "recoil_max": 0,
+      "recoil_recover": 0,
+      "radius": 10.0
+    }
+  }
+}

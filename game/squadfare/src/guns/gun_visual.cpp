@@ -20,12 +20,12 @@ constexpr glm::vec3 kHand(0.12707755f, 0.50614583f, -0.15277693f);
 // A point's frame in the model's space (Transform's order: yaw, pitch, roll).
 glm::mat4 pointMatrix(const GunPoint& p) {
     Transform t;
-    t.position = p.position, t.yawDeg = p.yawDeg, t.pitchDeg = p.pitchDeg, t.rollDeg = p.rollDeg;
+    t.position = p.position, t.pitchDeg = p.rotation.x, t.yawDeg = p.rotation.y, t.rollDeg = p.rotation.z;
     return modelMatrix(t);
 }
 } // namespace
 
-glm::mat4 heldGunMatrix(const Scene& scene, EntityId owner, const GunSpec& gun, float headingDeg, float pitchDeg) {
+glm::mat4 heldGunMatrix(const Scene& scene, EntityId owner, const Gun& gun, float headingDeg, float pitchDeg) {
     const Registry& reg = scene.registry;
     const Transform* body = reg.get<Transform>(owner);
     if (!body) return glm::mat4(1.0f);
@@ -40,7 +40,7 @@ glm::mat4 heldGunMatrix(const Scene& scene, EntityId owner, const GunSpec& gun, 
     return modelMatrix(hand) * glm::scale(glm::mat4(1.0f), glm::vec3(gun.scale)) * glm::inverse(pointMatrix(gun.grip));
 }
 
-MuzzleFrame muzzleFrame(const glm::mat4& gunMatrix, const GunSpec& gun) {
+MuzzleFrame muzzleFrame(const glm::mat4& gunMatrix, const Gun& gun) {
     const glm::mat4 m = gunMatrix * pointMatrix(gun.muzzle);
     MuzzleFrame f;
     f.at = glm::vec3(m[3]);
@@ -49,7 +49,7 @@ MuzzleFrame muzzleFrame(const glm::mat4& gunMatrix, const GunSpec& gun) {
     return f;
 }
 
-void poseHeldGun(Scene& scene, EntityId owner, HeldGun& held, const GunSpec* active, float pitchDeg) {
+void poseHeldGun(Scene& scene, EntityId owner, HeldGun& held, const Gun* active, float pitchDeg) {
     Registry& reg = scene.registry;
     if (held.hand != kNoEntity && !reg.alive(held.hand)) held = {}; // gone with a level
     if (owner == kNoEntity || !reg.alive(owner)) return;

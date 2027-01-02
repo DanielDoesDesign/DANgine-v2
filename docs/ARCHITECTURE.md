@@ -64,20 +64,6 @@ names a game concept ("slime", "sword", "quest"). When a feature needs both side
 goes in the engine (generic, tested, documented in its header) and the **meaning** goes in the game,
 which registers it through hooks:
 
-| Hook | The game says |
-|---|---|
-| `Game` (`game.h`) | the game layer itself: init, update, render, escape, on the engine's host |
-| `EditorLayer` (`editor_host.h`) | its additions to the editor: hooks and settings |
-| `PrefabRegistry` (`scene.prefabs`) | its prefabs: names, spawning, level-file params, editor folders |
-| `LevelHooks` | generators, its params on level entities, fix-ups after loading, what the player carries across, its level greeting, what respawn takes |
-| `SleepRules`, `StoryHooks`, `Scene::say`, `Scene::flashRed`, `Scene::takeControl`, `Scene::lookText` | its sleepers; quest rewards and items; its HUD lines; hurt flashes; its menu giving way to commands; what the crosshair is on |
-| errand kinds, conversation effects | its own bot jobs and dialogue actions |
-| `EditorHooks`, `DataTableSource`, editor settings | its marks and panels in the editor; its data tables |
-| engine menu items, MCP tools, watches, console commands, cvars | its own entries in the engine's tools |
-
-Example: the engine plays animation clips on named bones and fires their events; the game decides
-that an axe's primary attack plays `overhead_chop` and lands the blow on its `hit` event. Details in
-@ref scene.
 
 ## Composition over inheritance
 
@@ -88,13 +74,7 @@ The rule that matters most inside each layer.
 - **Behaviour lives in systems**: free functions over a `Scene` (engine) or the game's context that
   iterate `registry.each<A, B>(...)`. A system reads and writes only the components it names.
 - **Prefabs** assemble components; data tables (CSV) give the numbers.
-- **Add a feature by adding a component and a system**, not by subclassing or by adding a flag to an
-  unrelated component. Removing the system must remove the feature and nothing else.
-- Engine classes that hold state (Renderer, CollisionWorld, PlayerController) are small and
-  concrete; the only virtual interfaces are at real seams (the `Renderer` backend, `App`).
-- Prefer a free function over a member function when it needs only public data.
-- Prefer data (JSON, CSV, Blockbench files) over code for content: levels, cutscenes, conversations,
-  animation clips, weapon stats.
+- **Add a feature by adding a component and a system**, if you need to add a component to the existing ECS in order for a new feature to work, you need to stop and run it past the user so that they understand the structure of the feature and what is going into it. BEFORE building it. 
 
 ## Where things go
 

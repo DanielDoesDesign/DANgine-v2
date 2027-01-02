@@ -10,6 +10,7 @@
 #include "gameplay_elements/gun_pickup.h"
 #include "gameplay_elements/props.h"
 #include "guns/gun.h"
+#include "guns/projectiles/projectiles.h"
 #include "vehicles/bike.h"
 
 #include <dangine/assets.h>
@@ -35,10 +36,10 @@ namespace {
 
 constexpr std::uint32_t kBenchSeed = 1; // a mob's on the bench: the game's own seeds are not drawn from
 
-const GunSpec* gunOf(std::string_view id) {
-    for (const GunSpec& g : gunSpecs())
-        if (g.id == id) return &g;
-    return nullptr;
+// Is it a row of that table?
+bool isIn(const char* table, std::string_view kind) {
+    const DataTable* t = dataTable(table);
+    return t && t->findRow(kind) >= 0;
 }
 
 // An agent as the game's own factory makes it, at the bench's middle.
@@ -60,21 +61,9 @@ EntityId buildAgent(Scene& bench, std::string_view kind, const glm::vec3& at) {
     return e;
 }
 
-// A gun as the game has it today: its model at its scale, and nothing else. Its numbers (damage,
-// projectile, grip, muzzle) are in guns.csv and its gun file, not in components.
-EntityId buildGun(Scene& bench, const GunSpec& gun, const glm::vec3& at, float yawDeg) {
-    Registry& reg = bench.registry;
-    const EntityId e = reg.create();
-    reg.add<Name>(e, {gun.id});
-    reg.add<Transform>(e, {.position = at, .yawDeg = yawDeg, .scale = glm::vec3(gun.scale)});
-    const ModelAsset* m = bench.renderer && !gun.model.empty() ? bench.assets.model(*bench.renderer, gun.model) : nullptr;
-    if (m) reg.add<ModelVisual>(e, {.model = m, .lift = -m->obj.boundsMin.y * gun.scale}); // standing on the grid
-    return e;
-}
-
-// The player, the mobs and the guns: not prefabs in a level (the game makes them through its own
-// functions), so named here, for the bench only.
-void addAgentsAndGuns(Scene& bench) {
+// The player, the mobs, the guns and the projectiles: not placed in a level (the game makes the agents
+// through its own functions and looks the rest up by name), so listed here, for the bench only.
+void addAgentsAndWeapons(Scene& bench) {
     Scene* s = &bench;
     PrefabRegistry& p = bench.prefabs;
     p.names = [prev = std::move(p.names)]() -> const std::vector<std::string_view>& {
@@ -82,17 +71,21 @@ void addAgentsAndGuns(Scene& bench) {
         all = prev ? prev() : std::vector<std::string_view>{};
         all.push_back("player");
         for (const MobArchetype& m : mobArchetypes()) all.push_back(m.id);
-        for (const GunSpec& g : gunSpecs()) all.push_back(g.id);
+        for (const Gun& g : gunKinds()) all.push_back(g.id);
+        static std::vector<std::string> projectiles; // what the list's names point into
+        projectiles = prefabFilesOf("projectiles");
+        all.insert(all.end(), projectiles.begin(), projectiles.end());
         return all;
     };
     p.spawn = [s, prev = std::move(p.spawn)](std::string_view kind, const glm::vec3& at, float yawDeg) {
-        if (const GunSpec* g = gunOf(kind)) return buildGun(*s, *g, at, yawDeg);
+        if (isIn("guns", kind) || isIn("projectiles", kind)) return spawnPrefabFile(*s, kind, at, yawDeg);
         if (const EntityId e = buildAgent(*s, kind, at); e != kNoEntity) return e;
         return prev ? prev(kind, at, yawDeg) : kNoEntity;
     };
     p.group = [prev = std::move(p.group)](std::string_view kind) {
         if (kind == "player" || findMobArchetype(std::string(kind))) return std::string_view("Agents");
-        if (gunOf(kind)) return std::string_view("Guns");
+        if (isIn("guns", kind)) return std::string_view("Guns");
+        if (isIn("projectiles", kind)) return std::string_view("Projectiles");
         return prev ? prev(kind) : std::string_view();
     };
 }
@@ -107,25 +100,23 @@ void addPrefabs(Scene& bench) {
     registerProps(bench);
     registerBikes(bench);
     registerGunPickups(bench);
-    addAgentsAndGuns(bench);
+    registerGunPrefabs();
+    registerProjectilePrefabs();
+    addAgentsAndWeapons(bench);
 }
 
 // The files a kind is made from: its tooltip and its right-click menu.
 std::vector<PrefabFile> filesOf(std::string_view kind) {
     const std::string id(kind), data = "game/squadfare/assets/data/", agents = "game/squadfare/assets/agents/", src = "game/squadfare/src/";
-    const auto inTable = [&](const char* table) {
-        const DataTable* t = dataTable(table);
-        return t && t->findRow(id) >= 0;
-    };
     const PrefabFile shared{"shared JSON", agents + "agent.json", "", "what every agent shares"};
     if (const std::string file = prefabFilePath(kind); !file.empty()) {
         std::vector<PrefabFile> files{{"JSON", "game/squadfare/assets/" + file, "", "its components and their values"}};
-        if (inTable("buildings"))
+        if (isIn("buildings", kind))
             files.insert(files.end(), {{"shapes", src + "buildings/building_parts.cpp", "", "what it looks like, for a kind with no model"},
                                        {"code", src + "buildings/building.cpp", "void finishBuilding(", "adds its collision box and its look"}});
         return files;
     }
-    if (inTable("props"))
+    if (isIn("props", kind))
         return {{"CSV", data + "props.csv", id + ",", "its row: model and scale"}, {"Recipe", src + "gameplay_elements/props.cpp", "EntityId spawnProp(", "adds its components"}};
     if (kind == "player") {
         const PlayerArchetype* a = findPlayerArchetype("");
@@ -137,13 +128,9 @@ std::vector<PrefabFile> filesOf(std::string_view kind) {
     }
     if (findMobArchetype(id))
         return {{"JSON", agents + id + ".json", "", "its values"}, shared, {"Recipe", src + "agents/agent_factory.cpp", "EntityId spawnMob(", "adds its components"}};
-    if (gunOf(kind))
-        return {{"JSON", "game/squadfare/assets/guns/" + id + ".json", "", "its model and size, which reach components; its grip, muzzle and aim are read straight from the file"},
-                {"CSV", data + "guns.csv", id + ",", "its row: damage, cost, fire rate. Read straight from the table, not in components"},
-                {"Recipe", src + "editor/bench_prefabs.cpp", "EntityId buildGun(", "shows its model here: no gun is an entity in the game yet"}};
     if (kind == "bike") return {{"Recipe", src + "vehicles/bike.cpp", "void registerBikes(", "adds its components; its values are in it"}};
     if (kind == "gun_pickup")
-        return {{"CSV", data + "guns.csv", "", "the gun it holds"}, {"Recipe", src + "gameplay_elements/gun_pickup.cpp", "void registerGunPickups(", "adds its components"}};
+        return {{"Recipe", src + "gameplay_elements/gun_pickup.cpp", "void registerGunPickups(", "adds its components"}};
     return {}; // the engine's own
 }
 
@@ -176,6 +163,10 @@ void addComponentHelp() {
         {"PartVisual", "A marker: its look is made of pieces (legs and a torso)."},
         {"Torso", "Links the legs to the torso sprite, a child entity that can aim up and down."},
         {"ProtoMesh", "A stand-in model shown in place of its sprite sheet."},
+        {"Gun", "A gun: how it fires, what it costs, its model and where it is held. Agents hold it by name: no gun in play is an entity of its own."},
+        {"GunAim", "How a gun's arm angle follows the aim, and how hard each shot kicks it up."},
+        {"Projectile", "Something in flight: its speed, fall, damage, and what it does when it hits or runs out of time."},
+        {"ProjectileLook", "What a projectile looks like in flight: a shape or a design, its shadow, the effect it streams."},
         {"GunPickup", "A gun lying on the floor: which one. Walking over it gives it to the player."},
     };
     for (const auto& [name, text] : kHelp) setComponentHelp(name, text);
@@ -184,7 +175,6 @@ void addComponentHelp() {
 // The kinds whose tweaks nothing in the game reads yet.
 std::string noKeep(std::string_view kind) {
     if (kind == "player") return "The game does not apply kept values to the player yet: change assets/agents (the Agents tab)";
-    if (gunOf(kind)) return "No gun in the game is an entity of this kind yet, so nothing would use it: change its files (the Weapons tab)";
     return "";
 }
 

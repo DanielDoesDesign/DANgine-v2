@@ -19,6 +19,8 @@
 #include "buildings/turret.h"
 #include "buildings/upgradable.h"
 #include "guns/gun.h"
+#include "guns/gun_aim.h"
+#include "guns/projectiles/projectiles.h"
 #include "interaction/carry.h"
 #include "interaction/interaction.h"
 #include "items/armor.h"
@@ -57,11 +59,6 @@ void tables() {
                     DANGINE_FIELD(headMesh));
     DANGINE_REFLECT(AmmoType, DANGINE_FIELD(id), DANGINE_FIELD(name), DANGINE_FIELD(maxStack), DANGINE_FIELD(pickupAmount),
                     DANGINE_FIELD(unitAmount), DANGINE_FIELD(unitCost));
-    DANGINE_REFLECT(GunSpec, DANGINE_FIELD(id), DANGINE_FIELD(name), DANGINE_FIELD(slot), DANGINE_FIELD(fire), DANGINE_FIELD(interval),
-                    DANGINE_FIELD(speed), DANGINE_FIELD(pellets), DANGINE_FIELD(spread), DANGINE_FIELD(range),
-                    DANGINE_FIELD(damage), DANGINE_FIELD(knockback), DANGINE_FIELD(damp), DANGINE_FIELD(pierce), DANGINE_FIELD(heal),
-                    DANGINE_FIELD(reach), DANGINE_FIELD(latch), DANGINE_FIELD(ammo), DANGINE_FIELD(cost),
-                    DANGINE_FIELD(baseAmmo));
     DANGINE_REFLECT(ArmorClass, DANGINE_FIELD(id), DANGINE_FIELD(mass), DANGINE_FIELD(jetpackBurnRate), DANGINE_FIELD(suitCost));
     DANGINE_REFLECT(MoveRules, DANGINE_FIELD(speedFactor), DANGINE_FIELD(mass), DANGINE_FIELD(baseSpeed), DANGINE_FIELD(runMultiplier),
                     DANGINE_FIELD(dodgeSpeed), DANGINE_FIELD(dodgeDuration), DANGINE_FIELD(dodgeCooldown), DANGINE_FIELD(lungeSpeed),
@@ -75,10 +72,6 @@ void tables() {
                     DANGINE_FIELD_AS(maxDamage, "damage"), DANGINE_FIELD(knockback), DANGINE_FIELD(damagePower),
                     DANGINE_FIELD(knockbackPower), DANGINE_FIELD_AS(horizontalMult, "horizontal"),
                     DANGINE_FIELD_AS(verticalMult, "vertical"), DANGINE_FIELD_AS(upwardBias, "upward"), DANGINE_FIELD(damp));
-    DANGINE_REFLECT(cb::ProjectileSpec, DANGINE_FIELD_AS(name, "id"), DANGINE_FIELD(speed), DANGINE_FIELD(lifetime), DANGINE_FIELD(radius),
-                    DANGINE_FIELD(gravity), DANGINE_FIELD(bounce), DANGINE_FIELD(health), DANGINE_FIELD(impactDamage),
-                    DANGINE_FIELD(damage), DANGINE_FIELD(knockback), DANGINE_FIELD(damp), DANGINE_FIELD(hitType),
-                    DANGINE_FIELD(explosion));
 }
 
 // The tables whose rows read into those structs (the tables window types their cells by them).
@@ -87,12 +80,10 @@ void tableTypes() {
     reflectTable("players", *typeOf<PlayerArchetype>());
     reflectTable("visuals", *typeOf<AgentVisualRow>());
     reflectTable("ammo", *typeOf<AmmoType>());
-    reflectTable("guns", *typeOf<GunSpec>());
     reflectTable("armor", *typeOf<ArmorClass>());
     reflectTable("movement", *typeOf<MoveRules>());
     reflectTable("spawner_difficulty", *typeOf<SpawnerDifficulty>());
     reflectTable("explosions", *typeOf<cb::ExplosionSpec>());
-    reflectTable("projectiles", *typeOf<cb::ProjectileSpec>());
 }
 
 // The component fields the factory fills from a table row (the row: the entity's kind, a mob archetype;
@@ -119,6 +110,24 @@ std::vector<FieldInfo> buildingModelFields() {
     return fields;
 }
 
+// A gun's points are two fields each: where, and how it is turned.
+std::vector<FieldInfo> gunFields() {
+    using Self = Gun;
+    std::vector<FieldInfo> fields{DANGINE_FIELD(name), DANGINE_FIELD(slot), DANGINE_FIELD(fire), DANGINE_FIELD(projectile), DANGINE_FIELD(interval),
+                                  DANGINE_FIELD(speed), DANGINE_FIELD(pellets), DANGINE_FIELD(spread), DANGINE_FIELD(range), DANGINE_FIELD(damage),
+                                  DANGINE_FIELD(knockback), DANGINE_FIELD(damp), DANGINE_FIELD(pierce), DANGINE_FIELD(heal), DANGINE_FIELD(reach),
+                                  DANGINE_FIELD(latch), DANGINE_FIELD(ammo), DANGINE_FIELD(cost), DANGINE_FIELD(baseAmmo), DANGINE_FIELD(classes),
+                                  DANGINE_FIELD(model), DANGINE_FIELD(scale), DANGINE_FIELD(muzzleEffect)};
+    const auto point = [&](const char* name, GunPoint Gun::*point, glm::vec3 GunPoint::*part) {
+        FieldInfo f{.name = name, .label = reflect::labelOf(name), .type = FieldType::Vec3};
+        f.at = [point, part](void* gun) -> void* { return &(static_cast<Gun*>(gun)->*point.*part); };
+        fields.push_back(std::move(f));
+    };
+    point("grip", &Gun::grip, &GunPoint::position), point("grip_rotation", &Gun::grip, &GunPoint::rotation);
+    point("muzzle", &Gun::muzzle, &GunPoint::position), point("muzzle_rotation", &Gun::muzzle, &GunPoint::rotation);
+    return fields;
+}
+
 void components() {
     // Run-time state (read only in tools): what the studio's component panels show when one is opened.
     DANGINE_REFLECT_LIVE(Mover, DANGINE_FIELD(state), DANGINE_FIELD(facing), DANGINE_FIELD(cooldown), DANGINE_FIELD(burstLeft));
@@ -141,6 +150,11 @@ void components() {
     DANGINE_REFLECT_COMPONENT(Building, DANGINE_FIELD(size), DANGINE_FIELD(cost), DANGINE_FIELD(menuOrder), DANGINE_FIELD(requiresFlat),
                               DANGINE_FIELD(footprint), DANGINE_FIELD(needsNear), DANGINE_FIELD(nearRange), DANGINE_FIELD(power));
     reflectComponent<BuildingVisual>("BuildingVisual", buildingModelFields());
+    DANGINE_REFLECT_COMPONENT(GunAim, DANGINE_CHOICE(mode, "direct", "first_bounce"), DANGINE_FIELD(recoil), DANGINE_FIELD(recoilMax),
+                              DANGINE_FIELD(recoilRecover), DANGINE_FIELD(radius));
+    reflectComponent<Gun>("Gun", gunFields());
+    DANGINE_REFLECT_COMPONENT(ProjectileLook, DANGINE_CHOICE(mesh, "dot", "sphere", "cylinder", "design"), DANGINE_FIELD(radius), DANGINE_FIELD(height),
+                              DANGINE_FIELD(design), DANGINE_COLOUR(colour), DANGINE_FIELD(shadow), DANGINE_FIELD(effect));
     DANGINE_REFLECT_COMPONENT(HealthBar, DANGINE_CHOICE(style, "health", "building", "wave"), DANGINE_FIELD(lift, "Lift", -5.0f, 10.0f));
     DANGINE_REFLECT_COMPONENT(Income, DANGINE_FIELD(amount), DANGINE_FIELD(every, "Every (seconds)", 0.0f, 60.0f));
     DANGINE_REFLECT_COMPONENT(Upgradable, DANGINE_FIELD(level), DANGINE_FIELD(maxLevel));
@@ -166,9 +180,7 @@ std::string dump() {
     dumpRows(out, "players", playerArchetypes());
     dumpRows(out, "visuals", agentVisualRows());
     dumpRows(out, "ammo", ammoTypes());
-    dumpRows(out, "guns", gunSpecs());
-    for (const GunSpec& g : gunSpecs())
-        for (const std::string& c : g.classes) out += std::format("[guns] {} class {}\n", g.id, c);
+    for (const Gun& g : gunKinds()) out += std::format("[guns] {}\n", g.id) + describe(*typeOf<Gun>(), &g) + describe(*typeOf<GunAim>(), &gunAim(g.id));
     dumpRows(out, "armor", armorClasses());
     for (const ArmorClass& a : armorClasses())
         for (const std::string& s : a.slots) out += std::format("[armor] {} slot {}\n", a.id, s);
@@ -186,11 +198,13 @@ std::string dump() {
     if (const DataTable* t = dataTable("explosions"))
         for (int row = 0; row < t->rowCount(); ++row)
             if (const cb::ExplosionSpec* x = cb::findExplosion(t->id(row))) out += "[explosions]\n" + describe(*typeOf<cb::ExplosionSpec>(), x);
-    if (const DataTable* t = dataTable("projectiles"))
-        for (int row = 0; row < t->rowCount(); ++row)
-            if (const cb::ProjectileSpec* p = cb::findProjectile(t->id(row)))
-                out += "[projectiles]\n" + describe(*typeOf<cb::ProjectileSpec>(), p) +
-                       std::format("on = {} {} {}\n", static_cast<int>(p->onHit), static_cast<int>(p->onWorld), static_cast<int>(p->onExpire));
+    for (const std::string& id : prefabFilesOf("projectiles"))
+        if (const cb::ProjectileSpec* spec = cb::findProjectile(id)) {
+            const cb::Projectile p{.spec = *spec};
+            out += std::format("[projectiles] {}\n", id) + describe(*typeOf<cb::Projectile>(), &p);
+            ProjectileLook look;
+            if (readPrefabComponent(id, look)) out += "look:\n" + describe(*typeOf<ProjectileLook>(), &look);
+        }
     return out;
 }
 
@@ -198,14 +212,12 @@ std::string dump() {
 
 // The tables kept as a file per thing, like the source's resources (data_tables.h's bindTableToFiles):
 // an agent archetype per file (assets/agents: the player's, each mob's, and agent.json for what every
-// agent shares, as agent.tscn), a gun's recoil in its gun file, a projectile's look in its own.
+// agent shares, as agent.tscn).
 void bindTableFiles() {
     bindTableToFiles("players", "agents", "player");
     bindTableToFiles("mobs", "agents", "mob");
     bindTableToFiles("visuals", "agents", "visual"); // each archetype's look (AgentVisualConfig)
     bindTableToFiles("movement", "agents", "movement");
-    bindTableToFiles("gun_aim", "guns", "aim");
-    bindTableToFiles("projectile_visuals", "projectiles", "visual");
 }
 
 // The prefabs kept as files of components (prefab_files.h), a table each.
@@ -213,6 +225,9 @@ void addPrefabFolders() {
     addPrefabFolder("buildings", "prefabs/buildings");
     for (const char* column : {"model", "model_half_damaged", "model_quarter_damaged", "model_destroyed"})
         setTableColumnAsset("buildings", std::string("BuildingVisual.") + column, "model");
+    addPrefabFolder("guns", "prefabs/guns");
+    setTableColumnAsset("guns", "Gun.model", "model");
+    addPrefabFolder("projectiles", "prefabs/projectiles");
 }
 
 void registerSquadfareReflection() {

@@ -1,0 +1,45 @@
+{
+  "components": {
+    "Gun": {
+      "name": "Disc Launcher",
+      "slot": 3,
+      "fire": "projectile",
+      "projectile": "disc",
+      "interval": 1.85,
+      "speed": 6.53,
+      "ammo": "discs",
+      "cost": 4,
+      "base_ammo": 10,
+      "classes": "Light|Medium|Heavy",
+      "model": "assets/models/guns/disc_launcher/disc_launcher.obj",
+      "scale": 1.2,
+      "grip": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "grip_rotation": [
+        0,
+        0,
+        0
+      ],
+      "muzzle": [
+        0.0,
+        0.02,
+        0.202
+      ],
+      "muzzle_rotation": [
+        0.0,
+        0.0,
+        90.0
+      ]
+    },
+    "GunAim": {
+      "mode": "direct",
+      "recoil": 0,
+      "recoil_max": 0,
+      "recoil_recover": 0,
+      "radius": 10.0
+    }
+  }
+}

@@ -34,8 +34,8 @@ bool button(const Canvas2D& r, const ScreenPointer& p, float x, float y, float w
     return false;
 }
 
-const GunSpec* gunById(const std::string& id) {
-    for (const GunSpec& g : gunSpecs())
+const Gun* gunById(const std::string& id) {
+    for (const Gun& g : gunKinds())
         if (g.id == id) return &g;
     return nullptr;
 }
@@ -77,7 +77,7 @@ int StationScreen::totalCost() const {
     const ArmorClass* a = findArmorClass(pending_.armor);
     int total = a ? a->suitCost : 0;
     for (const Slot& s : pending_.slots) {
-        const GunSpec* g = s.gun.empty() ? nullptr : gunById(s.gun);
+        const Gun* g = s.gun.empty() ? nullptr : gunById(s.gun);
         if (!g) continue;
         total += g->cost;
         if (const AmmoType* ammo = g->ammo.empty() ? nullptr : findAmmoType(g->ammo); ammo && ammo->unitCost > 0) total += s.stacks * ammo->unitCost;
@@ -95,7 +95,7 @@ void StationScreen::purchase(Scene& scene) {
     std::vector<std::string> ids;
     for (const Slot& s : pending_.slots) {
         ids.push_back(s.gun);
-        const GunSpec* g = s.gun.empty() ? nullptr : gunById(s.gun);
+        const Gun* g = s.gun.empty() ? nullptr : gunById(s.gun);
         if (g && !g->ammo.empty() && g->baseAmmo > 0) inv->add(g->ammo, g->baseAmmo * s.stacks); // grant ammo
     }
     if (GunController* guns = possessedGuns(scene)) guns->setLoadout(ids);
@@ -168,7 +168,7 @@ void StationScreen::draw(const Canvas2D& r, glm::vec2 canvas, Scene& scene) {
     const ArmorClass* armor = findArmorClass(pending_.armor);
     for (std::size_t i = 0; i < pending_.slots.size(); ++i) {
         Slot& slot = pending_.slots[i];
-        const GunSpec* g = slot.gun.empty() ? nullptr : gunById(slot.gun);
+        const Gun* g = slot.gun.empty() ? nullptr : gunById(slot.gun);
         x = x0 + pad;
         const std::string label = (armor && i < armor->slots.size() ? armor->slots[i] : std::string("Slot")) + ":";
         draw::screenText(r, x, y + 3.0f, label, kLabel);
@@ -176,8 +176,8 @@ void StationScreen::draw(const Canvas2D& r, glm::vec2 canvas, Scene& scene) {
         const float gunW = textW("Grenade Launcher") + 10.0f;
         if (button(r, p, x, y, gunW, rowH, g ? g->name : std::string("[Select Gun]"))) { // _open_gun_picker
             pickerGuns_.clear();
-            for (const GunSpec& c : gunSpecs())
-                if (std::find(c.classes.begin(), c.classes.end(), pending_.armor) != c.classes.end()) pickerGuns_.push_back(c.id);
+            for (const Gun& c : gunKinds())
+                if (armorMayCarry(c, pending_.armor)) pickerGuns_.push_back(c.id);
             if (!pickerGuns_.empty()) {
                 pickerSlot_ = static_cast<int>(i);
                 pickerIndex_ = 0;
@@ -223,7 +223,7 @@ void StationScreen::draw(const Canvas2D& r, glm::vec2 canvas, Scene& scene) {
         const float px = (x0 + x1) * 0.5f - pw * 0.5f, py = (y0 + y1) * 0.5f - ph * 0.5f;
         draw::screenRect(r, px, py, pw, ph, {0.05f, 0.06f, 0.09f, 0.98f});
         draw::screenFrame(r, px, py, pw, ph, kTitle);
-        const GunSpec* g = gunById(pickerGuns_[static_cast<std::size_t>(pickerIndex_)]);
+        const Gun* g = gunById(pickerGuns_[static_cast<std::size_t>(pickerIndex_)]);
         float yy = py + pad;
         int step = screenSelector(r, p, px + pad, yy, pw - pad * 2.0f, rowH, g ? g->name : std::string("?"), true);
         if (in.pressed(Key::Left)) step = -1;
@@ -237,7 +237,7 @@ void StationScreen::draw(const Canvas2D& r, glm::vec2 canvas, Scene& scene) {
             draw::screenText(r, px + pad, yy + 3.0f, stats, kText);
             yy += rowH;
             std::string classes = "Classes: ";
-            for (std::size_t k = 0; k < g->classes.size(); ++k) classes += (k ? ", " : "") + g->classes[k];
+            for (const char c : g->classes) classes += c == '|' ? std::string(", ") : std::string(1, c);
             draw::screenText(r, px + pad, yy + 3.0f, classes, kText);
         }
         const float bw = 70.0f, cy = py + ph - pad - rowH;

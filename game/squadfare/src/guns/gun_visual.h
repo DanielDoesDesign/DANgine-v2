@@ -5,7 +5,7 @@
 // hand's yaw follows the aim and its pitch is the arm's (apply_aim_intent, _update_pitch). Switching
 // guns shows the new one only (_enable_weapon / _disable_weapon).
 //
-// Here: the model from guns.csv's `model` column on a child entity of the agent, posed each tick.
+// Here: the gun's model (Gun::model) on a child entity of the agent, posed each tick.
 // Every agent's lives in its GunController (gun_controller.h).
 #include "guns/gun.h"
 
@@ -28,18 +28,18 @@ struct HeldGun {
     std::string shown;
 };
 
-// The gun's model in the world as `owner` holds it: its grip point (gun_file.h) on the hand marker,
+// The gun's model in the world as `owner` holds it: its grip point (gun.h) on the hand marker,
 // facing `headingDeg` (math::headingDeg: its +z that way), raised `pitchDeg` (+ up), at the gun's
 // scale. Identity when `owner` has no Transform.
-glm::mat4 heldGunMatrix(const dangine::Scene& scene, dangine::EntityId owner, const GunSpec& gun, float headingDeg, float pitchDeg);
+glm::mat4 heldGunMatrix(const dangine::Scene& scene, dangine::EntityId owner, const Gun& gun, float headingDeg, float pitchDeg);
 // The gun's muzzle point in the world, from its model matrix: where shots leave, the way they go (its
 // +z) and a projectile's up (its +y), both unit.
 struct MuzzleFrame {
     glm::vec3 at{0.0f}, forward{0.0f, 0.0f, 1.0f}, up{0.0f, 1.0f, 0.0f};
 };
-MuzzleFrame muzzleFrame(const glm::mat4& gunMatrix, const GunSpec& gun);
+MuzzleFrame muzzleFrame(const glm::mat4& gunMatrix, const Gun& gun);
 
 // Shows `active` (null: none) in `owner`'s hand, the arm raised `pitchDeg` (+ up).
-void poseHeldGun(dangine::Scene& scene, dangine::EntityId owner, HeldGun& held, const GunSpec* active, float pitchDeg);
+void poseHeldGun(dangine::Scene& scene, dangine::EntityId owner, HeldGun& held, const Gun* active, float pitchDeg);
 
 } // namespace squadfare

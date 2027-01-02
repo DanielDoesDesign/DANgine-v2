@@ -1,0 +1,47 @@
+{
+  "components": {
+    "Gun": {
+      "name": "Laser Rifle",
+      "slot": 5,
+      "fire": "laser",
+      "interval": 1.2,
+      "range": 40,
+      "damage": 80,
+      "knockback": 7.5,
+      "damp": 20,
+      "pierce": 3,
+      "cost": 5,
+      "base_ammo": 0,
+      "classes": "Light",
+      "model": "assets/models/guns/laser_rifle/laser_rifle.obj",
+      "scale": 1.0,
+      "grip": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "grip_rotation": [
+        0,
+        0,
+        0
+      ],
+      "muzzle": [
+        0.0041,
+        0.0886,
+        0.72
+      ],
+      "muzzle_rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    "GunAim": {
+      "mode": "direct",
+      "recoil": 0,
+      "recoil_max": 0,
+      "recoil_recover": 0,
+      "radius": 8.0
+    }
+  }
+}

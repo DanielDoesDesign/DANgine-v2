@@ -46,7 +46,7 @@ simple graphics, but craftly made. Old school vibes.
 
 ## The render pipeline
 
-- The game draws only into **A** (sub-viewports) and **B** (the viewport: what a release build shows). Debug draws into **C**, the editor into **D**, each its own target over B (`docs/design/RENDER_PIPELINE.md`).
+- The game draws only into **A** (adjustable low-res view) and **B** (the hud and more consistent resolution of the game). Debug draws into **C**, the editor into **D**, each its own target over B (`docs/design/RENDER_PIPELINE.md`).
 - A and B stages may be added through the API. **Always ask me before** adding a stage to C or D, adding a new drawing path, or drawing anything over the picture with ImGui (its background or foreground lists). Nothing that belongs to the picture is drawn by ImGui at `sceneRect`.
 - The code guards it too: a broken rule is a `guard` assert (an error in the log; debug builds stop). Guards 1–2 are in `render/stages.cpp`, 3–4 in `engine/src/render/pipeline_guards.h`, the closed C and D lists in `dangine/render/dev_stages.h`. Never silence a guard, or grow `dev_stages.h`, to make something fit: fix the cause or ask me. The guards' checks are the regression suite (`ctest --preset regression`, release build), run now and then, not while developing.
 

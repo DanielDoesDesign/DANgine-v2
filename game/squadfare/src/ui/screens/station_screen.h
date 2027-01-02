@@ -36,7 +36,7 @@ public:
 
 private:
     struct Slot {
-        std::string gun; // a guns.csv id; empty: [Select Gun]
+        std::string gun; // a gun's id; empty: [Select Gun]
         int stacks = 1;
     };
     struct Loadout {

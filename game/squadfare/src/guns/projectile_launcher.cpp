@@ -1,5 +1,5 @@
 // The projectile guns (MachineGun.gd, GrenadeLauncher.gd, DiscLauncher.gd, PlasmaBallLauncher.gd,
-// MortarGun.gd): each launches its projectile (projectiles.csv) at its own muzzle velocity.
+// MortarGun.gd): each launches its projectile (assets/prefabs/projectiles) at its own muzzle velocity.
 #include "guns/fire_modes.h"
 #include "guns/gun.h"
 

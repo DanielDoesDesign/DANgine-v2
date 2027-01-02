@@ -43,7 +43,7 @@ dangine::PlayerAction gunSlotAction(int slot);
 // The shot an agent's gun would fire now (fire's own muzzle and direction), for the aim controller's
 // projectile arc.
 struct ShotPlan {
-    const GunSpec* gun = nullptr;
+    const Gun* gun = nullptr;
     glm::vec3 muzzle{0.0f};
     glm::vec3 dir{0.0f, 0.0f, -1.0f}; // unit: the muzzle's way (toward the aim, raised by the arm's pitch)
     glm::vec3 aim{0.0f};
@@ -52,7 +52,7 @@ struct ShotPlan {
 
 struct GunController {
     // The guns by slot (the inventory station's purchase; Station_UI): ids, "" an empty slot. Empty:
-    // every gun in its own slot (guns.csv's), as the source's PlayerAgent and its bots start.
+    // every gun in its own slot (Gun.slot), as the source's PlayerAgent and its bots start.
     std::vector<std::string> loadout;
     int slot = 3;         // the slot in hand: the Disc Launcher at start (equip_slot(3))
     float cooldown = 0.0f; // seconds until the gun in hand fires again
@@ -60,14 +60,14 @@ struct GunController {
     float trackedDeg = 0.0f; // the arm's angle toward the aim (gun_aim.h)
     float recoilDeg = 0.0f;  // the machine gun's climb, easing back
     bool reaches = true;     // first_bounce: the aimed point is in reach
-    const GunSpec* solvedGun = nullptr; // what the last first_bounce solve was for
+    const Gun* solvedGun = nullptr; // what the last first_bounce solve was for
     glm::vec3 solvedFrom{0.0f}, solvedAt{0.0f};
     int sinceSolve = 0; // ticks since that solve (sf_aim_solve_ticks)
     int shots = 0;
     HeldGun held; // the gun drawn in its hand
 
-    const GunSpec* inSlot(int s) const; // null: none in that slot
-    const GunSpec* active() const { return inSlot(slot); }
+    const Gun* inSlot(int s) const; // null: none in that slot
+    const Gun* active() const { return inSlot(slot); }
     bool select(int s); // equip_slot: false when the slot is empty
     // The station's purchase: the bought guns in slots 1..n, the first equipped.
     void setLoadout(const std::vector<std::string>& gunIds);
@@ -78,8 +78,8 @@ struct GunController {
     int pitch() const;          // the torso's column level: 0..6, 3 flat, 6 the highest (the source's pitch_index)
 };
 
-// The gun guns.csv puts in `slot` (1..8), null when none.
-const GunSpec* gunInTableSlot(int slot);
+// The gun whose file puts it in `slot` (1..8), null when none.
+const Gun* gunInTableSlot(int slot);
 // The possessed agent's controller (scene.playerEntity), null when none: the HUD, the station, the
 // pickups, the commands.
 GunController* possessedGuns(dangine::Scene& scene);
@@ -92,7 +92,7 @@ public:
     // The fixed tick: every agent's GunController by its intent (the slot asked for, the arm, the
     // trigger), its torso and the gun in its hand.
     void update(dangine::Scene& scene, float dt);
-    // Launches a projectile (projectiles.csv) from the player towards `target` (or along the view).
+    // Launches a projectile (assets/prefabs/projectiles) from the player towards `target` (or along the view).
     dangine::EntityId fireFromPlayer(dangine::Scene& scene, const std::string& projectile, const glm::vec3* target);
     // The shot `shooter`'s gun in hand would fire now (none: no gun, no aim).
     std::optional<ShotPlan> plan(const dangine::Scene& scene, dangine::EntityId shooter) const;
@@ -102,7 +102,7 @@ public:
 
 private:
     // One shot of `gun` from `shooter` towards `aim`, the arm raised `pitchDeg`.
-    bool fire(dangine::Scene& scene, dangine::EntityId shooter, const GunSpec& gun, const glm::vec3* aim, float pitchDeg);
+    bool fire(dangine::Scene& scene, dangine::EntityId shooter, const Gun& gun, const glm::vec3* aim, float pitchDeg);
     dangine::particles::ParticleSystem* particles_ = nullptr;
 };
 

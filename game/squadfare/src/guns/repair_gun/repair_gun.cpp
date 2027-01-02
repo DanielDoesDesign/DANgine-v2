@@ -27,7 +27,7 @@ bool hurtAgent(const Registry& reg, EntityId e) {
 }
 } // namespace
 
-EntityId repairTarget(Scene& scene, EntityId shooter, const glm::vec3& shooterAt, const glm::vec3& aim, const GunSpec& gun) {
+EntityId repairTarget(Scene& scene, EntityId shooter, const glm::vec3& shooterAt, const glm::vec3& aim, const Gun& gun) {
     Registry& reg = scene.registry;
     EntityId best = kNoEntity;
     float bestDistance = std::numeric_limits<float>::max();

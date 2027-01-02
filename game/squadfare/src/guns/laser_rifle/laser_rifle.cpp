@@ -14,7 +14,7 @@ namespace squadfare {
 using namespace dangine;
 namespace cb = dangine::combat;
 
-LaserTrace laserTrace(Scene& scene, const glm::vec3& muzzle, const glm::vec3& dir, const GunSpec& gun, EntityId shooter) {
+LaserTrace laserTrace(Scene& scene, const glm::vec3& muzzle, const glm::vec3& dir, const Gun& gun, EntityId shooter) {
     LaserTrace out;
     glm::vec3 from = muzzle;
     out.end = muzzle + dir * gun.range;

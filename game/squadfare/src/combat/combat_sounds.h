@@ -18,11 +18,11 @@ struct Scene;
 
 namespace squadfare {
 
-struct GunSpec;
+struct Gun;
 
 // The bounce and explosion subscribers (Combat::init).
 void registerCombatSounds();
 // The gunshot of `gun` fired by `shooter`.
-void playGunSound(dangine::Scene& scene, dangine::EntityId shooter, const GunSpec& gun);
+void playGunSound(dangine::Scene& scene, dangine::EntityId shooter, const Gun& gun);
 
 } // namespace squadfare

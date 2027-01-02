@@ -54,7 +54,7 @@ std::optional<glm::vec3> flatAim(const Scene& scene, const Transform& t, const g
 }
 
 // Where `shooter`'s shot of `gun` leaves and goes (fire and plan both).
-std::optional<ShotPlan> shotFrom(const Scene& scene, EntityId shooter, const GunSpec& gun, const glm::vec3* aim, float pitchDeg) {
+std::optional<ShotPlan> shotFrom(const Scene& scene, EntityId shooter, const Gun& gun, const glm::vec3* aim, float pitchDeg) {
     const Transform* t = scene.registry.get<Transform>(shooter);
     if (!t) return std::nullopt;
     const auto flat = flatAim(scene, *t, aim);
@@ -82,8 +82,8 @@ PlayerAction gunSlotAction(int slot) {
     return slot >= 1 && slot <= kGunSlots ? actions[static_cast<std::size_t>(slot - 1)] : -1;
 }
 
-const GunSpec* gunInTableSlot(int slot) {
-    for (const GunSpec& g : gunSpecs())
+const Gun* gunInTableSlot(int slot) {
+    for (const Gun& g : gunKinds())
         if (g.slot == slot) return &g;
     return nullptr;
 }
@@ -93,11 +93,11 @@ const GunController* possessedGuns(const Scene& scene) { return scene.registry.g
 
 // ---- GunController: one agent's guns ----
 
-const GunSpec* GunController::inSlot(int s) const {
+const Gun* GunController::inSlot(int s) const {
     if (loadout.empty()) return gunInTableSlot(s);
     if (s < 1 || s > static_cast<int>(loadout.size())) return nullptr;
     const std::string& id = loadout[static_cast<std::size_t>(s - 1)];
-    for (const GunSpec& g : gunSpecs())
+    for (const Gun& g : gunKinds())
         if (!id.empty() && g.id == id) return &g;
     return nullptr;
 }
@@ -118,8 +118,8 @@ void GunController::setLoadout(const std::vector<std::string>& gunIds) {
 }
 
 bool GunController::give(const std::string& gunId) {
-    const GunSpec* gun = nullptr;
-    for (const GunSpec& g : gunSpecs())
+    const Gun* gun = nullptr;
+    for (const Gun& g : gunKinds())
         if (g.id == gunId) gun = &g;
     if (!gun) return false;
     if (loadout.empty()) return select(gun->slot), true; // all eight already: just in hand
@@ -169,7 +169,7 @@ void switchSlot(GunController& g, const PlayerInput& in) {
 void track(Scene& scene, EntityId e, GunController& g, const glm::vec3* aim) {
     DANGINE_ZONE("gun track");
     ++g.sinceSolve;
-    const GunSpec* gun = g.active();
+    const Gun* gun = g.active();
     if (!gun || !aim) { g.trackedDeg = 0.0f, g.reaches = true; return; }
     const auto shot = shotFrom(scene, e, *gun, aim, 0.0f);
     if (!shot) return; // the point straight below: keep the last angle
@@ -233,27 +233,27 @@ void GunSystem::init(Scene& scene, particles::ParticleSystem& particles) {
     watch("sf_gun_reaches", [mine] { const GunController* g = mine(); return g && g->reaches ? 1.0 : 0.0; }, "Squadfare: 1 when the possessed agent's first_bounce gun can land its first bounce on its aimed point");
 
     Console& con = console();
-    con.addCommand("sf_fire", "sf_fire [projectile] [x z]: launch a projectile (projectiles.csv) from the player, towards (x, z) or along the view",
+    con.addCommand("sf_fire", "sf_fire [projectile] [x z]: launch a projectile (assets/prefabs/projectiles) from the player, towards (x, z) or along the view",
                    [this, sc](const Console::Args& a, std::string& out) {
                        const GunController* g = possessedGuns(*sc);
-                       const GunSpec* gun = g ? g->active() : nullptr;
+                       const Gun* gun = g ? g->active() : nullptr;
                        const std::string what = a.size() > 1 ? a[1] : (gun && !gun->projectile.empty() ? gun->projectile : "disc");
                        glm::vec3 target(0.0f);
                        const bool aimed = a.size() > 3 && number(a[2], target.x) && number(a[3], target.z);
                        const EntityId e = fireFromPlayer(*sc, what, aimed ? &target : nullptr);
                        out += e ? std::format("entity {}\n", e) : std::format("can't fire '{}' (cb_list)\n", what);
                    });
-    con.addCommand("sf_weapon", "sf_weapon [slot|id]: the possessed agent's gun in hand (1..8, or a guns.csv id)", [sc](const Console::Args& a, std::string& out) {
+    con.addCommand("sf_weapon", "sf_weapon [slot|id]: the possessed agent's gun in hand (1..8, or a gun's id)", [sc](const Console::Args& a, std::string& out) {
         GunController* g = possessedGuns(*sc);
         if (!g) return void(out += "nobody possessed with guns\n");
         if (a.size() > 1) {
             float n = 0.0f;
             int slot = number(a[1], n) ? static_cast<int>(n) : 0;
-            for (const GunSpec& spec : gunSpecs())
+            for (const Gun& spec : gunKinds())
                 if (spec.id == a[1]) slot = spec.slot;
             if (!g->select(slot)) return void(out += std::format("no gun '{}'\n", a[1]));
         }
-        const GunSpec* gun = g->active();
+        const Gun* gun = g->active();
         out += gun ? std::format("{} {}\n", gun->slot, gun->name) : "none\n";
     });
     con.addCommand("sf_pitch", "sf_pitch [0..6|auto]: hold the possessed agent's arm at a pitch level (3 flat, 6 the highest: +30 degrees), or follow its aim again (auto, the default)",
@@ -272,7 +272,7 @@ void GunSystem::update(Scene& scene, float dt) {
     const PlayerAction shoot = moveActions().shoot;
     reg.each<GunController, Intent>([&](EntityId e, GunController& g, Intent& in) {
         switchSlot(g, in);
-        const GunSpec* gun = g.active();
+        const Gun* gun = g.active();
         const GunAim& aimRow = gunAim(gun ? gun->id : std::string());
         g.recoilDeg = std::max(0.0f, g.recoilDeg - aimRow.recoilRecover * dt); // always easing back, against each shot's kick
         const glm::vec3* aim = aimOf(in);
@@ -291,12 +291,12 @@ void GunSystem::update(Scene& scene, float dt) {
 std::optional<ShotPlan> GunSystem::plan(const Scene& scene, EntityId shooter) const {
     const GunController* g = scene.registry.get<GunController>(shooter);
     const Intent* in = scene.registry.get<Intent>(shooter);
-    const GunSpec* gun = g ? g->active() : nullptr;
+    const Gun* gun = g ? g->active() : nullptr;
     if (!gun || !in) return std::nullopt;
     return shotFrom(scene, shooter, *gun, aimOf(*in), g->pitchDegrees());
 }
 
-bool GunSystem::fire(Scene& scene, EntityId shooter, const GunSpec& gun, const glm::vec3* aim, float pitchDeg) {
+bool GunSystem::fire(Scene& scene, EntityId shooter, const Gun& gun, const glm::vec3* aim, float pitchDeg) {
     const FireMode* mode = findFireMode(gun.fire);
     if (!mode || !particles_) return false;
     const auto planned = shotFrom(scene, shooter, gun, aim, pitchDeg);

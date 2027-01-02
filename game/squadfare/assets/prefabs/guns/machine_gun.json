@@ -1,0 +1,45 @@
+{
+  "components": {
+    "Gun": {
+      "name": "Machine Gun",
+      "slot": 1,
+      "fire": "projectile",
+      "projectile": "mg_bullet",
+      "interval": 0.12,
+      "speed": 40,
+      "ammo": "bullets",
+      "cost": 3,
+      "base_ammo": 60,
+      "classes": "Light|Medium|Heavy",
+      "model": "assets/models/guns/machine_gun/machine_gun.obj",
+      "scale": 1.0,
+      "grip": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "grip_rotation": [
+        0,
+        0,
+        0
+      ],
+      "muzzle": [
+        0.0,
+        0.0061,
+        0.3881
+      ],
+      "muzzle_rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    "GunAim": {
+      "mode": "direct",
+      "recoil": 1.5,
+      "recoil_max": 15,
+      "recoil_recover": 6.25,
+      "radius": 1.0
+    }
+  }
+}
